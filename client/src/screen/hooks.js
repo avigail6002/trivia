@@ -1,0 +1,106 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { TIMED } from './heat.js';
+
+// גודל אלמנט (רוחב/גובה בפיקסלים), מתעדכן בשינוי גודל
+export function useBox() {
+  const ref = useRef(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      setBox((b) => (Math.abs(b.w - w) < 0.5 && Math.abs(b.h - h) < 0.5 ? b : { w, h }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, box];
+}
+
+// גודל rem בפיקסלים – תואם לנוסחה ב-screen.css (html.sx-html)
+const remNow = () => Math.min(window.innerWidth * 0.0083333, window.innerHeight * 0.0148148);
+const vpNow = () => ({ w: window.innerWidth, h: window.innerHeight, rem: remNow() });
+export function useRem() {
+  return useViewport().rem;
+}
+export function useViewport() {
+  const [vp, setVp] = useState(vpNow);
+  useEffect(() => {
+    const on = () => setVp(vpNow());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return vp;
+}
+
+// שלבי אנימציה מתוזמנים: מחזיר כמה מהזמנים ב-schedule כבר עברו מאז שהמפתח השתנה
+export function usePhase(key, schedule) {
+  const [st, setSt] = useState({ key, n: 0 });
+  if (st.key !== key) setSt({ key, n: 0 });
+  useEffect(() => {
+    const ts = schedule.map((ms, i) =>
+      setTimeout(() => setSt((s) => (s.key === key ? { key, n: Math.max(s.n, i + 1) } : s)), ms));
+    return () => ts.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return st.key === key ? st.n : 0;
+}
+
+// שניות שנותרו לשלב מתוזמן (open / est_open) – כולל שלב ההערכה בסקר
+export function useLeft(state, serverNow) {
+  const [left, setLeft] = useState(0);
+  const stage = state?.stage;
+  const openedAt = state?.opened_at;
+  const limit = state?.time_limit_sec;
+  useEffect(() => {
+    if (!TIMED.includes(stage) || !openedAt || !limit) { setLeft(0); return undefined; }
+    const end = openedAt + limit * 1000;
+    const tick = () => setLeft(Math.max(0, Math.ceil((end - serverNow()) / 1000)));
+    tick();
+    const t = setInterval(tick, 200);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, openedAt, limit]);
+  return left;
+}
+
+// שעון מקומי שמתעדכן כל ms (לטבעות הזמן בבום)
+export function useNow(ms, on = true) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return undefined;
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms, on]);
+  return now;
+}
+
+// מספר שעולה/יורד בהדרגה
+export function useCountUp(to, dur = 1300) {
+  const [v, setV] = useState(to);
+  const cur = useRef(to);
+  useEffect(() => {
+    const from = cur.current;
+    if (from === to) return undefined;
+    let raf;
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      const x = Math.round(from + (to - from) * e);
+      cur.current = x;
+      setV(x);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, dur]);
+  return v;
+}
+
+export function CountUp({ to, dur }) {
+  return useCountUp(Math.round(to || 0), dur).toLocaleString('en-US');
+}

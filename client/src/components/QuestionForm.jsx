@@ -1,0 +1,618 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api.js';
+import {
+  BANDS, bandOf, bandOfAcc, QTYPES, TYPE_ORDER, SCALES, typeOf,
+  numberAccuracy, pointsFor, fmt, fmtNum, isPrime,
+} from '../admin/heat.js';
+import Modal from './Modal.jsx';
+import { HeatChip } from './HeatChip.jsx';
+
+const PRESETS = [100, 70, 40, 10, 0];
+const DEFAULT_PERCENTS = [0, 0, 0, 0];   // שאלה חדשה מתחילה נקייה – כל התשובות 0%
+const BOOM_MAX = 999999999;
+const MEDIA_MODES = [
+  { k: 'before', icon: '⏮', label: 'לפני השאלה', desc: 'שלב בפני עצמו: המדיה מוצגת על כל המסך, ובלחיצה הבאה נפתחת השאלה' },
+  { k: 'with', icon: '🖼', label: 'יחד עם השאלה', desc: 'המדיה מוצגת על המסך לצד נוסח השאלה בזמן המענה' },
+  { k: 'after', icon: '⏭', label: 'אחרי השאלה', desc: 'שלב בפני עצמו אחרי החשיפה – למשל תמונה מהנופש כחלק מהחוויה' },
+];
+const MEDIA_KIND_NAME = { image: 'תמונה', video: 'וידאו', audio: 'אודיו' };
+const MEDIA_SECS = [0, 5, 10, 15, 30];
+const MIN_OPTS = 2;
+const MAX_OPTS = 4;
+
+const blankOptions = () => DEFAULT_PERCENTS.map((percent) => ({ text: '', percent }));
+
+const EMPTY = {
+  text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 20, options: [],
+  answer_value: '', unit: '', scale: 'percent', tolerance: '', ask_option: 1,
+  target: '', target_random: true, target_prime: false, media: null,
+};
+
+const PLACEHOLDER = {
+  choice: 'למשל: כמה ספרים יש בתנ״ך?',
+  number: 'למשל: כמה תושבים יש בירושלים? (במאות אלפים)',
+  poll: 'למשל: מה המאכל הכי טעים בשבת?',
+  boom: 'למשל: המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו!',
+};
+
+let keySeq = 0;
+const withKeys = (opts) => opts.map((o) => ({ ...o, key: ++keySeq }));
+
+function clampPct(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  const n = Math.round(Number(v));
+  if (Number.isNaN(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+const isNum = (v) => v !== '' && v !== null && v !== undefined && !Number.isNaN(Number(v));
+
+// חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
+export default function QuestionForm({ question, categories, onClose, onSaved }) {
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const focusKey = useRef(null);
+  const isEdit = Boolean(question?.id);
+
+  useEffect(() => {
+    if (!question) return;
+    const type = typeOf(question.type);
+    const opts = question.options?.length
+      ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0 }))
+      : blankOptions();
+    setForm({
+      ...EMPTY,
+      ...question,
+      type,
+      category: question.category || '',
+      options: withKeys(opts),
+      answer_value: question.answer_value ?? '',
+      unit: question.unit || '',
+      scale: question.scale || 'percent',
+      tolerance: question.tolerance ?? '',
+      ask_option: question.ask_option || 1,
+      target: question.target ?? '',
+      target_random: question.id ? question.target == null : true,
+      target_prime: Boolean(question.target_prime),
+      media: question.media ? { ...question.media } : null,
+    });
+    setError('');
+  }, [question]);
+
+  const { type } = form;
+  const hasOptions = type === 'choice' || type === 'poll';
+  const isChoice = type === 'choice';
+  const isPoll = type === 'poll';
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setOpt = (i, patch) => setForm((f) => ({
+    ...f, options: f.options.map((o, j) => (j === i ? { ...o, ...patch } : o)),
+  }));
+
+  const addOption = () => setForm((f) => {
+    if (f.options.length >= MAX_OPTS) return f;
+    const [o] = withKeys([{ text: '', percent: 0 }]);
+    focusKey.current = o.key;
+    return { ...f, options: [...f.options, o] };
+  });
+  const removeOption = (i) => setForm((f) => {
+    if (f.options.length <= MIN_OPTS) return f;
+    const ask = Number(f.ask_option);
+    return {
+      ...f,
+      options: f.options.filter((_, j) => j !== i),
+      ask_option: ask === i + 1 ? 1 : ask > i + 1 ? ask - 1 : ask,
+    };
+  });
+  const sortHot = () => setForm((f) => ({
+    ...f, options: [...f.options].sort((a, b) => (Number(b.percent) || 0) - (Number(a.percent) || 0)),
+  }));
+  const moveOpt = (i, d) => setForm((f) => {
+    const j = i + d;
+    if (j < 0 || j >= f.options.length) return f;
+    const list = [...f.options];
+    [list[i], list[j]] = [list[j], list[i]];
+    const ask = Number(f.ask_option);
+    const nextAsk = ask === i + 1 ? j + 1 : ask === j + 1 ? i + 1 : ask;
+    return { ...f, options: list, ask_option: nextAsk };
+  });
+
+  const validate = () => {
+    if (!form.text.trim()) return type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : 'יש לכתוב את נוסח השאלה';
+    if (hasOptions) {
+      const filled = form.options.filter((o) => o.text.trim());
+      if (filled.length !== form.options.length) return 'יש תשובה ללא טקסט – מלאו אותה או הסירו אותה';
+      if (filled.length < MIN_OPTS) return 'צריך לפחות שתי תשובות';
+      if (filled.length > MAX_OPTS) return 'אפשר עד ארבע תשובות';
+    }
+    if (isChoice) {
+      if (form.options.some((o) => !isNum(o.percent))) return 'יש לקבוע אחוז לכל תשובה';
+      if (form.options.some((o) => Number(o.percent) < 0 || Number(o.percent) > 100)) return 'האחוז חייב להיות בין 0 ל-100';
+      if (!form.options.some((o) => Number(o.percent) > 0)) return 'לפחות תשובה אחת צריכה להיות חמה (מעל 0%)';
+    }
+    if (isPoll) {
+      const a = Number(form.ask_option);
+      if (!(a >= 1 && a <= form.options.length)) return 'יש לבחור על איזו תשובה שואלים בשלב ההערכה';
+    }
+    if (type === 'number') {
+      if (!isNum(form.answer_value)) return 'יש להזין את התשובה הנכונה (מספר)';
+      if (!Number.isInteger(Number(form.answer_value)) || Number(form.answer_value) < 0) {
+        return 'בטלפון מקישים מספרים שלמים בלבד – התשובה צריכה להיות מספר שלם וחיובי (השתמשו ביחידה, למשל "במיליונים")';
+      }
+      if (form.tolerance !== '' && !(Number(form.tolerance) > 0)) return 'גבול הטעות חייב להיות מספר חיובי';
+      if (form.scale === 'log' && form.tolerance !== '' && !(Number(form.tolerance) > 1)) return 'בסולם יחסי K חייב להיות גדול מ-1';
+      if (form.scale === 'log' && Number(form.answer_value) <= 0) return 'בסולם יחסי התשובה חייבת להיות גדולה מ-0';
+      const needsRange = form.scale === 'linear' || (form.scale === 'percent' && Number(form.answer_value) === 0);
+      if (needsRange && !(Number(form.tolerance) > 0)) {
+        return form.scale === 'linear' ? 'בסולם ליניארי חובה לקבוע טווח' : 'כשהתשובה היא 0 משתמשים בטווח ליניארי – יש לקבוע אותו';
+      }
+    }
+    if (type === 'boom' && !form.target_random) {
+      const t = Number(form.target);
+      if (form.target === '' || !Number.isInteger(t) || t < 0 || t > BOOM_MAX) return 'המספר הסודי חייב להיות מספר שלם חיובי (עד 9 ספרות)';
+    }
+    if (type !== 'boom') {
+      const t = Number(form.time_limit_sec);
+      if (!t || t < 5 || t > 120) return 'זמן המענה חייב להיות בין 5 ל-120 שניות';
+    }
+    return '';
+  };
+
+  const buildBody = () => {
+    const body = {
+      text: form.text.trim(),
+      type,
+      category: (form.category || '').trim(),
+      difficulty: Number(form.difficulty),
+      time_limit_sec: type === 'boom' ? Number(form.time_limit_sec) || 20 : Number(form.time_limit_sec),
+      options: [],
+      answer_value: null, unit: null, scale: null, tolerance: null, ask_option: null,
+      target: null, target_prime: 0,
+      media: form.media ? { file: form.media.file, kind: form.media.kind, mode: form.media.mode || 'with', sec: form.media.kind === 'image' ? Number(form.media.sec) || 0 : 0 } : null,
+    };
+    if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent) }));
+    if (isPoll) {
+      body.options = form.options.map((o) => ({ text: o.text.trim() }));
+      body.ask_option = Number(form.ask_option) || 1;
+    }
+    if (type === 'number') {
+      body.answer_value = Number(form.answer_value);
+      body.unit = form.unit.trim();
+      body.scale = form.scale;
+      body.tolerance = form.tolerance === '' ? SCALES[form.scale].def : Number(form.tolerance);
+    }
+    if (type === 'boom') {
+      body.target = form.target_random ? null : Number(form.target);
+      body.target_prime = form.target_prime ? 1 : 0;
+    }
+    return body;
+  };
+
+  const handleSubmit = async () => {
+    const msg = validate();
+    if (msg) { setError(msg); return; }
+    const body = buildBody();
+    setBusy(true);
+    try {
+      if (isEdit) await api(`/api/questions/${question.id}`, { method: 'PUT', body });
+      else await api('/api/questions', { method: 'POST', body });
+      onSaved(!isEdit);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hasBoiling = form.options.some((o) => Number(o.percent) >= 90);
+  const texts = form.options.map((o) => o.text.trim()).filter(Boolean);
+  const hasDup = new Set(texts).size !== texts.length;
+
+  return (
+    <Modal
+      open={Boolean(question)} wide
+      title={isEdit ? `עריכת שאלה ${question.id}` : 'שאלה חדשה'}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
+      </>}
+    >
+      {error && <div className="alert alert-error">{error}</div>}
+
+      <div className="type-switch four" role="radiogroup" aria-label="סוג השאלה">
+        {TYPE_ORDER.map((t) => (
+          <button
+            key={t} type="button" role="radio" aria-checked={type === t}
+            className={type === t ? 'on' : ''} onClick={() => setForm((f) => ({ ...f, type: t }))}
+          >
+            <span className="ts-icon">{QTYPES[t].icon}</span>
+            <span><b>{QTYPES[t].label}</b><small>{QTYPES[t].desc}</small></span>
+          </button>
+        ))}
+      </div>
+
+      <div className="field">
+        <label htmlFor="f_text">{type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : 'נוסח השאלה'}</label>
+        <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} />
+        {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
+      </div>
+
+      {hasOptions && (
+        <fieldset className="options">
+          <legend>
+            תשובות ({form.options.length}/{MAX_OPTS})
+            {isChoice && <span className="legend-hint"> · כמה כל תשובה "חמה"? 100% = מדויק, 0% = קפוא</span>}
+            {isPoll && <span className="legend-hint"> · אין תשובה נכונה. סמנו ★ את התשובה שעליה ישאלו "כמה אחוז בחרו בה?"</span>}
+          </legend>
+
+          {isChoice && (
+            <div className="heat-legend">
+              {BANDS.slice().reverse().map((b) => (
+                <span key={b.name} style={{ background: b.color, color: b.ink }}>{b.name} {b.min}+</span>
+              ))}
+            </div>
+          )}
+
+          {form.options.map((o, i) => {
+            const b = bandOf(o.percent);
+            const asked = isPoll && Number(form.ask_option) === i + 1;
+            return (
+              <div
+                className={`qopt ${isPoll ? 'is-poll' : ''} ${asked ? 'asked' : ''}`} key={o.key}
+                style={isChoice ? { '--heat': b.color } : undefined}
+              >
+                <div className="qopt-main">
+                  <span className="opt-num">{i + 1}</span>
+                  <input
+                    type="text" value={o.text} placeholder={`תשובה ${i + 1}`}
+                    ref={(el) => { if (el && focusKey.current === o.key) { el.focus(); focusKey.current = null; } }}
+                    onChange={(e) => setOpt(i, { text: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (i === form.options.length - 1) addOption();
+                        else e.currentTarget.closest('.options')?.querySelectorAll('.qopt-main input[type=text]')[i + 1]?.focus();
+                      }
+                    }}
+                  />
+                  {isChoice && <HeatChip percent={o.percent === '' ? 0 : o.percent} className="qopt-chip" />}
+                  {isPoll && (
+                    <button
+                      type="button" className={`ask-btn ${asked ? 'on' : ''}`} aria-pressed={asked}
+                      title="על התשובה הזו ישאלו בשלב ההערכה"
+                      onClick={() => setForm((f) => ({ ...f, ask_option: i + 1 }))}
+                    >{asked ? '★ שואלים עליה' : '☆'}</button>
+                  )}
+                  <span className="qopt-tools">
+                    <button type="button" className="icon-btn" title="למעלה" disabled={i === 0} onClick={() => moveOpt(i, -1)}>▲</button>
+                    <button type="button" className="icon-btn" title="למטה" disabled={i === form.options.length - 1} onClick={() => moveOpt(i, 1)}>▼</button>
+                    <button
+                      type="button" className="icon-btn danger" title="הסרת התשובה"
+                      disabled={form.options.length <= MIN_OPTS} onClick={() => removeOption(i)}
+                    >✕</button>
+                  </span>
+                </div>
+                {isChoice && (
+                  <div className="qopt-heat">
+                    <input
+                      type="range" min="0" max="100" step="5" className="heat-range"
+                      value={o.percent === '' ? 0 : o.percent} aria-label={`אחוז לתשובה ${i + 1}`}
+                      onChange={(e) => setOpt(i, { percent: Number(e.target.value) })}
+                    />
+                    <input
+                      type="number" min="0" max="100" className="pct-input" value={o.percent}
+                      onChange={(e) => setOpt(i, { percent: clampPct(e.target.value) })}
+                      aria-label="אחוז"
+                    />
+                    <span className="presets">
+                      {PRESETS.map((p) => (
+                        <button
+                          type="button" key={p} className={Number(o.percent) === p ? 'on' : ''}
+                          style={{ '--c': bandOf(p).color }} onClick={() => setOpt(i, { percent: p })}
+                        >{p}</button>
+                      ))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          <div className="options-foot">
+            <button type="button" className="btn btn-outline btn-sm" disabled={form.options.length >= MAX_OPTS} onClick={addOption}>+ הוספת תשובה</button>
+            {isChoice && <button type="button" className="btn btn-ghost btn-sm" onClick={sortHot}>מיון מהחם לקר ↓</button>}
+          </div>
+          {isChoice && !hasBoiling && form.options.length > 0 && (
+            <p className="soft-warn">שימו לב: אין אף תשובה "רותחת" (90% ומעלה). זה מותר, אבל בדרך כלל יש תשובה מדויקת.</p>
+          )}
+          {hasDup && <p className="soft-warn">יש שתי תשובות עם אותו טקסט.</p>}
+          {isPoll && (
+            <p className="hint poll-explain">
+              <b>איך זה עובד:</b> שלב א – כולם מצביעים 1–{form.options.length} (לא נספר בניקוד).
+              שלב ב – שואלים: "כמה אחוז בחרו ב<b>{form.options[Number(form.ask_option) - 1]?.text || `תשובה ${form.ask_option}`}</b>?"
+              וכל אחד מקיש מספר וסולמית. הדיוק נמדד מול התוצאה האמיתית בסולם ליניארי (טעות של 50 נקודות אחוז = 0).
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {type === 'number' && <NumberFields form={form} setForm={setForm} />}
+      {type === 'boom' && <BoomFields form={form} setForm={setForm} />}
+
+      <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />
+
+
+      <div className="row">
+        <div className="field">
+          <label htmlFor="f_category">קטגוריה</label>
+          <input type="text" id="f_category" list="categoryList" value={form.category || ''} onChange={set('category')} />
+          <datalist id="categoryList">
+            {categories.map((c) => <option key={c} value={c} />)}
+          </datalist>
+        </div>
+        <div className="field">
+          <label htmlFor="f_difficulty">רמת קושי</label>
+          <select id="f_difficulty" value={form.difficulty} onChange={set('difficulty')}>
+            <option value="1">קל</option>
+            <option value="2">בינוני</option>
+            <option value="3">קשה</option>
+          </select>
+        </div>
+        {type !== 'boom' && (
+          <div className="field">
+            <label htmlFor="f_time">זמן מענה (שניות)</label>
+            <input
+              type="number" id="f_time" min="5" max="120"
+              value={form.time_limit_sec} onChange={set('time_limit_sec')}
+            />
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------- שאלה מספרית ----------
+function NumberFields({ form, setForm }) {
+  const [guess, setGuess] = useState('');
+  const sc = SCALES[form.scale] || SCALES.percent;
+  const truth = Number(form.answer_value);
+  const hasTruth = isNum(form.answer_value);
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const tolPlaceholder = sc.def == null ? 'חובה' : `ברירת מחדל ${sc.def}`;
+  const zeroTruth = form.scale === 'percent' && hasTruth && truth === 0;
+
+  // ניחושים לדוגמה סביב התשובה
+  const factors = form.scale === 'log' ? [0.1, 0.5, 0.8, 1, 1.25, 2, 10] : [0.5, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
+  const samples = hasTruth && truth > 0
+    ? [...new Set(factors.map((f) => Math.round(truth * f)))].filter((g) => g >= 0)
+    : [];
+  const unit = form.unit?.trim();
+
+  return (
+    <fieldset className="options number-fields">
+      <legend>התשובה ואופן הניקוד</legend>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="f_ans">התשובה הנכונה</label>
+          <input type="number" id="f_ans" min="0" step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם" />
+        </div>
+        <div className="field">
+          <label htmlFor="f_unit">יחידה (לא חובה)</label>
+          <input type="text" id="f_unit" value={form.unit} onChange={(e) => setF({ unit: e.target.value })} placeholder='למשל: "במיליונים", "שנים", "ק״מ"' />
+        </div>
+      </div>
+
+      <label>סולם הדיוק</label>
+      <div className="scale-cards">
+        {Object.entries(SCALES).map(([k, s]) => (
+          <label key={k} className={`choice ${form.scale === k ? 'on' : ''}`}>
+            <input type="radio" name="scale" checked={form.scale === k} onChange={() => setF({ scale: k, tolerance: '' })} />
+            <b>{s.label}{k === 'percent' && ' (מומלץ)'}</b>
+            <small>{s.explain}</small>
+          </label>
+        ))}
+      </div>
+
+      <div className="field field-inline tol-field">
+        <label htmlFor="f_tol">{zeroTruth ? 'טווח (התשובה 0, לכן הסולם ליניארי)' : sc.tolLabel}</label>
+        <input
+          type="number" id="f_tol" min="0" step="any" value={form.tolerance} placeholder={zeroTruth ? 'חובה' : tolPlaceholder}
+          onChange={(e) => setF({ tolerance: e.target.value })}
+        />
+        <span className="hint">{zeroTruth ? 'יחידות' : sc.tolUnit}</span>
+      </div>
+
+      <div className="preview-box">
+        <div className="preview-try">
+          <label htmlFor="f_guess">נסו ניחוש:</label>
+          <input type="number" id="f_guess" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="מספר" />
+          <PreviewLine form={form} guess={guess} unit={unit} />
+        </div>
+        {samples.length > 0 && (
+          <table className="preview-table">
+            <thead><tr><th>ניחוש</th><th>דיוק</th><th>נקודות (איטי ← מהיר)</th></tr></thead>
+            <tbody>
+              {samples.map((g) => {
+                const acc = numberAccuracy(form, g);
+                return (
+                  <tr key={g} className={g === truth ? 'exact' : ''}>
+                    <td>{fmtNum(g)}{unit ? ` ${unit}` : ''}</td>
+                    <td>{acc == null ? '—' : <AccChip acc={acc} />}</td>
+                    <td>{acc == null ? '—' : `${fmt(pointsFor(acc, 1))} – ${fmt(pointsFor(acc, 1.5))}`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <p className="hint" style={{ margin: '6px 0 0' }}>
+          נקודות = 1000 × דיוק² × מכפיל מהירות (×1.0 עד ×1.5) · פגיעה מדויקת +200. חישוב משוער לתצוגה בלבד.
+        </p>
+      </div>
+    </fieldset>
+  );
+}
+
+function AccChip({ acc }) {
+  const b = bandOfAcc(acc);
+  return <span className="heat-chip" style={{ background: b.color, color: b.ink }}><b>{Math.round(acc * 100)}%</b> {b.name}</span>;
+}
+
+function PreviewLine({ form, guess, unit }) {
+  if (guess === '') return <span className="hint">הקלידו מספר כדי לראות כמה נקודות הוא שווה</span>;
+  const acc = numberAccuracy(form, guess);
+  if (acc == null) return <span className="hint">השלימו את התשובה הנכונה ואת גבול הטעות</span>;
+  return (
+    <span className="preview-line">
+      ניחוש <b>{fmtNum(guess)}{unit ? ` ${unit}` : ''}</b> → דיוק <AccChip acc={acc} /> → כ-<b>{fmt(pointsFor(acc, 1.15))}</b> נקודות
+      <small> (בין {fmt(pointsFor(acc, 1))} ל-{fmt(pointsFor(acc, 1.5))} לפי המהירות)</small>
+    </span>
+  );
+}
+
+// ---------- שאלת בום ----------
+function BoomFields({ form, setForm }) {
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const t = Number(form.target);
+  const validTarget = form.target !== '' && Number.isInteger(t) && t >= 0 && t <= BOOM_MAX;
+  const mentionsPrime = /ראשוני/.test(form.text);
+  return (
+    <fieldset className="options boom-fields">
+      <legend>המספר הסודי</legend>
+      <div className="choice-cards">
+        <label className={`choice ${form.target_random ? 'on' : ''}`}>
+          <input type="radio" name="target_mode" checked={form.target_random} onChange={() => setF({ target_random: true })} />
+          <b>הגרלה אוטומטית (מומלץ)</b>
+          <small>השרת מגריל מספר בן 4 ספרות ברגע פתיחת הבום. אף אחד – גם לא המנחה – לא יודע אותו מראש.</small>
+        </label>
+        <label className={`choice ${!form.target_random ? 'on' : ''}`}>
+          <input type="radio" name="target_mode" checked={!form.target_random} onChange={() => setF({ target_random: false })} />
+          <b>מספר קבוע</b>
+          <small>
+            <input
+              type="number" min="0" max={BOOM_MAX} className="target-input" value={form.target} placeholder="למשל 10341"
+              onFocus={() => setF({ target_random: false })}
+              onChange={(e) => setF({ target: e.target.value.replace(/\D/g, '').slice(0, 9), target_random: false })}
+            />
+            <span> כל מספר שלם, גם מעל 9999 (עד 9 ספרות)</span>
+          </small>
+        </label>
+      </div>
+      <label className="check-line">
+        <input type="checkbox" checked={form.target_prime} onChange={(e) => setF({ target_prime: e.target.checked })} />
+        ראשוני בלבד – ההגרלה תבחר רק מספר ראשוני
+      </label>
+      {!form.target_random && validTarget && form.target_prime && !isPrime(t) && (
+        <p className="soft-warn">{t} אינו מספר ראשוני – אם הסיפור מדבר על "ראשוני", כדאי לבחור מספר ראשוני.</p>
+      )}
+      {mentionsPrime && !form.target_prime && form.target_random && (
+        <p className="soft-warn">הסיפור מזכיר "מספר ראשוני" – כדאי לסמן "ראשוני בלבד".</p>
+      )}
+      <p className="hint" style={{ marginTop: 8 }}>
+        בבום כל שחקן גמר מקיש מספר שוב ושוב (ההקשה נשלחת אוטומטית כשמגיעים למספר הספרות של המספר הסודי, או בסולמית),
+        ומקבל רק "רותח/חם/פושר/קר/קפוא" ו"התחממת/התקררת" – בלי למעלה/למטה.
+        לכל ניחוש יש 10 שניות. הראשון שפוגע מנצח בפרק. אין זמן מענה כולל לשאלה הזו.
+      </p>
+    </fieldset>
+  );
+}
+
+// ---------- מדיה מצורפת: תמונה / וידאו / אודיו ----------
+function MediaFields({ form, setForm, isBoom }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const fileRef = useRef(null);
+  const m = form.media;
+  const setMedia = (patch) => setForm((f) => ({ ...f, media: patch === null ? null : { ...(f.media || {}), ...patch } }));
+
+  const upload = async (file) => {
+    if (!file) return;
+    setErr('');
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api('/api/questions/media', { method: 'POST', body: fd });
+      setMedia({ file: r.file, kind: r.kind, url: r.url, name: r.name, mode: m?.mode || (isBoom ? 'before' : 'with') });
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <fieldset className="options media-fields">
+      <legend>מדיה (לא חובה) · תמונה, וידאו או אודיו</legend>
+      {err && <div className="alert alert-error">{err}</div>}
+      {m ? (
+        <div className="media-row">
+          <div className="media-preview">
+            {m.kind === 'image' && <img src={m.url} alt="" />}
+            {m.kind === 'video' && <video src={m.url} controls preload="metadata" />}
+            {m.kind === 'audio' && <audio src={m.url} controls preload="metadata" />}
+          </div>
+          <div className="media-info">
+            <b>{MEDIA_KIND_NAME[m.kind] || 'קובץ'}</b>{m.name ? <small> · {m.name}</small> : null}
+            <div className="media-actions">
+              <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>החלפה</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMedia(null)}>הסרה</button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="btn btn-outline" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? 'מעלה…' : '📎 בחירת קובץ'}
+        </button>
+      )}
+      <input
+        ref={fileRef} type="file" hidden accept="image/*,video/*,audio/*"
+        onChange={(e) => upload(e.target.files?.[0])}
+      />
+      {m && (
+        <>
+          <label style={{ marginTop: 10 }}>מתי להציג?</label>
+          <div className="choice-cards media-modes">
+            {MEDIA_MODES.map((o) => {
+              const disabled = isBoom && o.k !== 'before';
+              return (
+                <label key={o.k} className={`choice ${(m.mode || 'with') === o.k ? 'on' : ''} ${disabled ? 'disabled' : ''}`}>
+                  <input type="radio" name="media_mode" disabled={disabled} checked={(m.mode || 'with') === o.k} onChange={() => setMedia({ mode: o.k })} />
+                  <b>{o.icon} {o.label}</b>
+                  <small>{o.desc}</small>
+                </label>
+              );
+            })}
+          </div>
+          {isBoom && <p className="hint">בשאלת בום המדיה מוצגת תמיד לפני הבום.</p>}
+          {m.kind === 'image' && (
+            <>
+              <label style={{ marginTop: 10 }}>כמה זמן התמונה מוצגת?</label>
+              <div className="presets media-secs">
+                {MEDIA_SECS.map((s) => (
+                  <button
+                    type="button" key={s} className={(Number(m.sec) || 0) === s ? 'on' : ''}
+                    onClick={() => setMedia({ sec: s })}
+                  >{s ? `${s} שנ׳` : 'ללא הגבלה'}</button>
+                ))}
+                <input
+                  type="number" min="0" max="120" className="pct-input" aria-label="שניות"
+                  value={m.sec || ''} placeholder="שניות"
+                  onChange={(e) => setMedia({ sec: Math.max(0, Math.min(120, Math.round(Number(e.target.value) || 0))) })}
+                />
+              </div>
+              <p className="hint">
+                {Number(m.sec) > 0
+                  ? `על המסך יופיע טיימר, ואחרי ${m.sec} שניות התמונה תיעלם.${(m.mode || 'with') === 'with' ? ' השחקנים ימשיכו לענות בלי לראות אותה – מתאים לשאלות זיכרון.' : ''}`
+                  : 'התמונה תישאר על המסך עד הלחיצה הבאה של המנחה.'}
+              </p>
+            </>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}

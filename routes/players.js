@@ -1,0 +1,146 @@
+// ניהול שחקנים: רשימה, רישום מראש של טלפון ושם, אייקון (תמונה / טקסט וצבע), עריכה ומחיקה
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const express = require('express');
+const multer = require('multer');
+const { db, AVATAR_DIR } = require('../db');
+const { avatarOf } = require('../services/players');
+
+const router = express.Router();
+
+const MIME_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      fs.mkdirSync(AVATAR_DIR, { recursive: true });
+      cb(null, AVATAR_DIR);
+    },
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + MIME_EXT[file.mimetype]),
+  }),
+  limits: { fileSize: MAX_AVATAR_BYTES, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (MIME_EXT[file.mimetype]) return cb(null, true);
+    const err = new Error('BAD_TYPE');
+    err.code = 'BAD_TYPE';
+    cb(err);
+  },
+});
+
+const PLAYER_SQL = `
+  SELECT p.*,
+    (SELECT COUNT(*) FROM game_players WHERE player_id = p.id) AS games_count,
+    COALESCE((SELECT SUM(points) FROM answers WHERE player_id = p.id), 0) AS total_points
+  FROM players p`;
+
+function toPlayer(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    avatar: avatarOf(row),
+    avatar_text: row.avatar_text || '',
+    avatar_color: row.avatar_color || '',
+    games_count: row.games_count ?? 0,
+    total_points: row.total_points ?? 0,
+    created_at: row.created_at,
+  };
+}
+
+const getPlayer = (id) => toPlayer(db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id));
+
+function removeAvatarFile(file) {
+  if (!file) return;
+  const full = path.join(AVATAR_DIR, path.basename(file));
+  fs.rm(full, { force: true }, () => {});
+}
+
+function readBody(body = {}) {
+  const phone = String(body.phone || '').replace(/\D/g, '');
+  const name = String(body.name || '').trim();
+  const avatar_text = String(body.avatar_text ?? '').trim();
+  const avatar_color = String(body.avatar_color ?? '').trim();
+  const errors = [];
+  if (phone.length < 9 || phone.length > 10) errors.push('מספר הטלפון חייב להכיל 9 או 10 ספרות');
+  if (!name) errors.push('חסר שם');
+  if (name.length > 40) errors.push('השם ארוך מדי');
+  if (Array.from(avatar_text).length > 12) errors.push('הטקסט באייקון ארוך מדי (עד 12 תווים)');
+  if (avatar_color && !/^#[0-9a-fA-F]{6}$/.test(avatar_color)) errors.push('צבע האייקון חייב להיות בפורמט ‎#RRGGBB');
+  return { phone, name, avatar_text, avatar_color, error: errors.join(' · ') };
+}
+
+router.get('/', (req, res) => {
+  res.json(db.prepare(`${PLAYER_SQL} ORDER BY p.name`).all().map(toPlayer));
+});
+
+router.post('/', (req, res) => {
+  const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
+  if (error) return res.status(400).json({ error });
+  if (db.prepare('SELECT 1 FROM players WHERE phone = ?').get(phone)) {
+    return res.status(409).json({ error: 'מספר הטלפון כבר רשום' });
+  }
+  const r = db.prepare('INSERT INTO players (phone, name, avatar_text, avatar_color) VALUES (?, ?, ?, ?)')
+    .run(phone, name, avatar_text, avatar_color);
+  res.status(201).json(getPlayer(Number(r.lastInsertRowid)));
+});
+
+router.put('/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
+  if (error) return res.status(400).json({ error });
+  if (db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
+    return res.status(409).json({ error: 'מספר הטלפון כבר רשום לשחקן אחר' });
+  }
+  const r = db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ? WHERE id = ?')
+    .run(phone, name, avatar_text, avatar_color, id);
+  if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  res.json(getPlayer(id));
+});
+
+// העלאת תמונת אייקון (שדה file)
+router.post('/:id/avatar', (req, res) => {
+  const id = Number(req.params.id);
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      if (req.file) removeAvatarFile(req.file.filename);
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 3MB)'
+        : err.code === 'BAD_TYPE' ? 'אפשר להעלות רק תמונה מסוג png, jpg, webp או gif'
+        : 'שגיאה בהעלאת התמונה';
+      return res.status(400).json({ error: message });
+    }
+    if (!req.file) return res.status(400).json({ error: 'לא נבחרה תמונה' });
+    const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
+    if (!old) {
+      removeAvatarFile(req.file.filename);
+      return res.status(404).json({ error: 'השחקן לא נמצא' });
+    }
+    db.prepare('UPDATE players SET avatar_file = ? WHERE id = ?').run(req.file.filename, id);
+    removeAvatarFile(old.avatar_file);
+    res.json(getPlayer(id));
+  });
+});
+
+router.delete('/:id/avatar', (req, res) => {
+  const id = Number(req.params.id);
+  const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
+  if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  db.prepare('UPDATE players SET avatar_file = NULL WHERE id = ?').run(id);
+  removeAvatarFile(old.avatar_file);
+  res.json(getPlayer(id));
+});
+
+router.delete('/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const { n } = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE player_id = ?').get(id);
+  if (n) return res.status(409).json({ error: 'לשחקן יש תשובות במשחקים קודמים ולכן אי אפשר למחוק אותו' });
+  const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
+  const r = db.prepare('DELETE FROM players WHERE id = ?').run(id);
+  if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  removeAvatarFile(old && old.avatar_file);
+  res.json({ ok: true });
+});
+
+module.exports = router;

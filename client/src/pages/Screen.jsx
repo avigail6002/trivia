@@ -1,0 +1,46 @@
+import { useMemo } from 'react';
+import { useParams } from 'react-router';
+import { useGameState } from '../live.js';
+import ScreenStage from '../screen/ScreenStage.jsx';
+import DemoBar from '../screen/DemoBar.jsx';
+import { useDemo } from '../screen/demo.js';
+import { useLeft } from '../screen/hooks.js';
+import { normalizeSnapshot } from '../screen/normalize.js';
+import '../styles/screen.css';
+
+// מסך ההקרנה באולם. גלוי ללא סיסמה, ולא מציג תשובות עד החשיפה.
+// /screen/demo – מצב הדגמה עם נתונים מדומים, ללא שרת.
+export default function Screen() {
+  const { id } = useParams();
+  return id === 'demo' ? <DemoScreen /> : <LiveScreen id={id} />;
+}
+
+function LiveScreen({ id }) {
+  const { state, error, serverNow: liveNow } = useGameState(`/api/screen/${id}`, id);
+  const snap = useMemo(() => normalizeSnapshot(state), [state]);
+  // מוקפא: השעון "עומד" ברגע ההקפאה, כך שכל הטיימרים על המסך קופאים
+  const pausedAt = snap?.paused?.at ?? null;
+  const serverNow = useMemo(() => (pausedAt ? () => pausedAt : liveNow), [pausedAt, liveNow]);
+  const left = useLeft(snap, serverNow);
+  if (!snap) {
+    return (
+      <div className="sx-root sx-loading">
+        <div className="sx-bg" aria-hidden><i /><i /><i /></div>
+        <div className="sx-loading-in">
+          <div className="sx-logo"><span className="sx-logo-hot">חם</span><span className="sx-logo-and">ו</span><span className="sx-logo-cold">קר</span></div>
+          <p>{error || 'טוען…'}</p>
+        </div>
+      </div>
+    );
+  }
+  return <ScreenStage state={snap} left={left} serverNow={serverNow} />;
+}
+
+const demoNow = () => Date.now();
+
+function DemoScreen() {
+  const demo = useDemo();
+  const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
+  const left = useLeft(snap, demoNow);
+  return <ScreenStage state={snap} left={left} serverNow={demoNow} demoBar={<DemoBar demo={demo} />} />;
+}

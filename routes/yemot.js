@@ -1,0 +1,605 @@
+// נקודת הקצה שימות המשיח פונה אליה (שלוחה מסוג type=api) – SPEC-v3 סעיפים 10, 14.5
+//
+// ימות שולחת בקשה בכל שלב בשיחה, עם ApiCallId, ApiPhone והערכים שהמתקשר הקיש (כל הערכים שנאספו בשיחה).
+// השרת מחזיר שורת פקודות טקסט, למשל:
+//   id_list_message=t-תשובתך נקלטה&read=t-שאלה 3.t-הקישו תשובה=ans_12,yes,1,1,15,No,yes,yes,,1.2.3.4,1,Ok,None,
+//
+// סדר הפרמטרים של read במצב הקשה:
+//   שם המשתנה, לבקש שוב אם כבר קיים, מקסימום ספרות, מינימום ספרות, שניות המתנה, אופן השמעת ההקשה,
+//   חסימת כוכבית, חסימת אפס, תו להחלפה, ספרות מותרות (מופרדות בנקודה), מספר ניסיונות,
+//   לאפשר ריק (Ok), ערך כשאין הקשה, חסימת החלפת מקלדת
+//
+// מספר (שאלה מספרית / הערכה בסקר): max=9, min=1, בלי חסימת אפס. המתקשר מסיים בסולמית (#) –
+// זו ההתנהגות הרגילה של read בימות: ההקשה נגמרת ב-# או כשמגיעים למקסימום הספרות.
+// בום: max = מספר הספרות של המספר הסודי, min=1 (פחות ספרות – מסיימים בסולמית). ערך ריק (None) = הדחה.
+//
+// מצב שקט (YEMOT_QUIET, ברירת מחדל: פעיל): חוץ מהפתיח (קוד המשחק, הצטרפות, בחירת אייקון) אין הקראות.
+// במהלך המשחק הטלפון שותק, ואחרי הקשה שנקלטה מושמע צליל אישור (YEMOT_ACK_SOUND, ברירת מחדל f-ack =
+// הקובץ ack.wav בשלוחה). YEMOT_SILENCE = ההודעה ה"ריקה" בזמן המתנה (ברירת מחדל f-silence = silence.wav).
+// את שני הקבצים יש להעלות לשלוחה – ראו התיקייה yemot-sounds.
+//
+// לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, vote_<id>, est_<id>, boom_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
+const express = require('express');
+const fs = require('node:fs');
+const path = require('node:path');
+const game = require('../services/game');
+const { bandOf } = require('../services/scoring');
+const { DATA_DIR } = require('../db');
+
+const router = express.Router();
+
+const TOKEN = process.env.YEMOT_TOKEN || '';
+const WAIT_SEC = Number(process.env.YEMOT_WAIT_SEC) || 4;
+const WAIT_REPEAT = process.env.YEMOT_WAIT_REPEAT || 't-ממתינים';   // הודעה שחוזרת בזמן ההמתנה (אפשר f-קובץ)
+const READ_QUESTION = process.env.YEMOT_READ_QUESTION === '1';     // להקריא את השאלה והתשובות בטלפון
+const TTS_MS_PER_CHAR = Number(process.env.YEMOT_TTS_MS_PER_CHAR) || 80; // הערכת זמן השמעה (לדדליין בבום)
+const QUIET = process.env.YEMOT_QUIET !== '0';                      // בלי הקראות במהלך המשחק
+// ברירות המחדל הן הודעות מערכת מובנות של ימות – לא צריך להעלות קבצים (m-1006 = ביפ, m-1292 = הודעת שקט).
+// אם העליתם לשלוחה את ack.wav / silence.wav אפשר להגדיר YEMOT_ACK_SOUND=f-ack ו-YEMOT_SILENCE=f-silence
+const ACK = process.env.YEMOT_ACK_SOUND || 'm-1006';                // צליל "ההקשה נקלטה"
+const SILENCE = process.env.YEMOT_SILENCE || 'm-1292';              // הודעה שקטה (בזמן המתנה / שאלה פתוחה)
+const SHORT_FILES = new Set([ACK, SILENCE]);
+const EMPTY = 'None';
+const MAX_CODE_ATTEMPTS = 4;
+const KINDS = {
+  answer: { prefix: 'ans' }, number: { prefix: 'num' }, vote: { prefix: 'vote' }, estimate: { prefix: 'est' },
+};
+
+// מצב כל שיחה פעילה, לפי ApiCallId
+const calls = new Map();
+setInterval(() => {
+  const old = Date.now() - 60 * 60 * 1000;
+  for (const [id, st] of calls) if (st.lastSeen < old) calls.delete(id);
+}, 10 * 60 * 1000).unref();
+
+// ---------- בניית פקודות לימות ----------
+// תווים שאסורים בטקסט להקראה כי יש להם משמעות בפקודה
+const clean = (s) => String(s).replace(/[.\-"'&|=,#*]/g, ' ').replace(/\s+/g, ' ').trim();
+const t = (s) => 't-' + clean(s);
+const msgs = (...parts) => parts.flat().filter(Boolean).join('.');
+const say = (parts) => (parts.length ? `id_list_message=${msgs(...parts)}&` : '');
+const HANGUP = 'go_to_folder=hangup';
+
+function read(messages, name, { max = 1, min = 1, sec = WAIT_SEC, digits = [], blockZero = false } = {}) {
+  // כל הספרות מותרות (חוץ מכוכבית) והבדיקה נעשית בשרת: הקשה "אסורה" לא מפעילה את מנגנון השגיאה של ימות
+  const ops = [
+    name, 'yes', max, min, sec, 'No',
+    'yes', blockZero ? 'yes' : 'no', '', digits.join('.'), 3,
+    'Ok', EMPTY, '',
+  ];
+  return `read=${messages}=${ops.join(',')}`;
+}
+
+// הערכת זמן ההשמעה של הודעות טקסט (במילישניות)
+const playback = (parts) => parts.flat().filter(Boolean)
+  .reduce((ms, p) => ms + 250 + (p.startsWith('t-') ? p.length * TTS_MS_PER_CHAR : SHORT_FILES.has(p) ? 600 : 2000), 0);
+
+const last = (v) => (Array.isArray(v) ? v[v.length - 1] : v);
+const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
+const pct = (acc) => Math.round((Number(acc) || 0) * 100);
+const round = (n) => Math.round(Number(n) || 0);
+
+// ---------- פענוח הבקשה ----------
+// לא משתמשים ב-req.query / req.body: ימות שולחת את כל ערכי השיחה בכל בקשה, ומשתנה שחוזר הרבה פעמים
+// "נשבר" אצל qs (מעל 20 מופעים הוא הופך מרשימה לאובייקט) ויש מגבלה של 1000 מפתחות. כאן – תמיד המופע האחרון, כמחרוזת
+function parseParams(req) {
+  const map = new Map();
+  const add = (text) => {
+    if (!text) return;
+    for (const [k, v] of new URLSearchParams(text)) map.set(k, v);   // מופע מאוחר דורס מוקדם
+  };
+  const url = req.originalUrl || req.url || '';
+  const qi = url.indexOf('?');
+  add(qi >= 0 ? url.slice(qi + 1) : '');
+  if (typeof req.rawBody === 'string') add(req.rawBody);
+  else if (req.body && typeof req.body === 'object') {
+    for (const [k, v] of Object.entries(req.body)) {
+      const x = last(v);
+      if (typeof x === 'string' || typeof x === 'number') map.set(k, String(x));
+    }
+  }
+  return map;
+}
+
+// שמות המשתנים: <סוג>_<מספר שאלה>_<מונה> / wait_<מונה> / icon_<מונה> / code_<מונה> / boom_<שאלה>_<מונה>
+const VAR_RE = /^(ans|num|vote|est|wait|icon|code|boom)_(?:(\d+)_)?(\d+)$/;
+const PREFIX_KIND = { ans: 'answer', num: 'number', vote: 'vote', est: 'estimate' };
+function ourVars(params) {
+  const out = [];
+  for (const k of params.keys()) {
+    const m = k.match(VAR_RE);
+    if (m) out.push({ name: k, prefix: m[1], qid: m[2] ? Number(m[2]) : null, seq: Number(m[3]) });
+  }
+  return out;
+}
+
+// ---------- יומן אבחון ----------
+// כל בקשה נרשמת לקובץ data/yemot-log/<תאריך>.jsonl, ו-500 האחרונות לכל משחק נשמרות בזיכרון לעמוד המנחה
+const LOG_DIR = path.join(DATA_DIR, 'yemot-log');
+fs.mkdirSync(LOG_DIR, { recursive: true });
+const recent = new Map();   // gameId → [אירועים]
+function logEvent(ev) {
+  const day = new Date().toISOString().slice(0, 10);
+  fs.appendFile(path.join(LOG_DIR, `${day}.jsonl`), JSON.stringify(ev) + '\n', () => {});
+  const key = ev.game ?? 0;
+  if (!recent.has(key)) recent.set(key, []);
+  const list = recent.get(key);
+  list.push(ev);
+  if (list.length > 500) list.splice(0, list.length - 500);
+}
+const logFor = (gameId) => recent.get(Number(gameId)) || [];
+// אחרי אתחול השרת: היומן בזיכרון נטען מהקובץ של היום, כדי שהמנחה תראה גם מה שקרה לפני האתחול
+try {
+  const file = path.join(LOG_DIR, `${new Date().toISOString().slice(0, 10)}.jsonl`);
+  if (fs.existsSync(file)) {
+    for (const line of fs.readFileSync(file, 'utf8').split('\n').slice(-5000)) {
+      if (!line) continue;
+      try {
+        const ev = JSON.parse(line);
+        const key = ev.game ?? 0;
+        if (!recent.has(key)) recent.set(key, []);
+        recent.get(key).push(ev);
+      } catch { /* שורה חתוכה */ }
+    }
+    for (const list of recent.values()) if (list.length > 500) list.splice(0, list.length - 500);
+  }
+} catch (err) { console.error('yemot log load', err); }
+
+// ---------- הבקשה ----------
+router.all('/', (req, res) => {
+  const t0 = Date.now();
+  const p = parseParams(req);
+  res.type('text/plain; charset=utf-8');
+
+  if (TOKEN && p.get('token') !== TOKEN && !(req.session && req.session.admin)) {
+    return res.status(403).send(HANGUP);
+  }
+  const callId = p.get('ApiCallId');
+  if (!callId) return res.status(400).send('missing ApiCallId');
+
+  if (p.get('hangup') === 'yes') {
+    const st0 = calls.get(callId);
+    logEvent({ t: t0, call: callId, phone: st0 && st0.phone, game: st0 && st0.gameId, ev: 'hangup' });
+    calls.delete(callId);
+    return res.send('');
+  }
+
+  const vars = ourVars(p);
+  let st = calls.get(callId);
+  let recovered = false;
+  if (!st) {
+    const raw = String(p.get('ApiPhone') || '').replace(/\D/g, '');
+    const digits = normPhone(raw);
+    st = { phone: digits || 'anon-' + callId, rawPhone: raw, expect: null, attempts: 0, waits: 0, told: new Set(), boomN: 0, iconN: 0, seq: 0, done: new Set() };
+    calls.set(callId, st);
+    // שיחה שכבר באמצע (יש בה ערכים שלנו) אבל השרת לא מכיר אותה = השרת אותחל. ממשיכים בלי לבקש קוד
+    if (vars.length) {
+      st.seq = Math.max(...vars.map((v) => v.seq));
+      st.iconN = st.seq;
+      const found = digits ? game.resumeForPhone(digits, [raw]) : null;
+      if (found) {
+        st.gameId = found.gameId;
+        st.playerId = found.playerId;
+        st.told.add('lobby');
+        recovered = true;
+      }
+    }
+  }
+  st.lastSeen = Date.now();
+
+  // איזו הקשה הגיעה עכשיו: המשתנה שביקשנו. אם הוא לא קיים בבקשה (המצב אבד) – המשתנה הכי חדש שעוד לא טופל
+  let expected = st.expect;
+  let raw;
+  if (expected && p.has(expected.name)) raw = p.get(expected.name);
+  else {
+    const cand = vars.filter((v) => v.seq > 0 && !st.done.has(v.name) && (v.prefix in PREFIX_KIND || v.prefix === 'wait'))
+      .sort((a, b) => b.seq - a.seq)[0];
+    if (cand && (recovered || (expected && expected.kind !== 'guess'))) {
+      expected = recoverExpect(st, cand);
+      if (expected) raw = p.get(cand.name);
+    }
+  }
+  if (expected && st.done.has(expected.name)) { raw = undefined; st.dup = true; }   // בקשה חוזרת – כבר טופל
+  if (expected && raw !== undefined) st.done.add(expected.name);
+  st.expect = expected;
+  st.note = null;
+
+  let out;
+  try {
+    out = step(st, raw);
+  } catch (err) {
+    console.error('yemot error', err);
+    out = say([t('אירעה תקלה במערכת')]) + HANGUP;
+    st.note = 'error: ' + err.message;
+  }
+  res.send(out);
+  logEvent({
+    t: t0, ms: Date.now() - t0, call: callId, phone: st.phone, player: st.playerId ?? null, game: st.gameId ?? null,
+    method: req.method, urlLen: (req.originalUrl || '').length, bodyLen: (req.rawBody || '').length, keys: p.size,
+    var: expected ? expected.name : null, value: raw ?? null, recovered: recovered || undefined, dup: st.dup || undefined,
+    note: st.note, next: st.expect ? st.expect.name : null, reply: out.slice(0, 160),
+  });
+  st.dup = false;
+});
+
+// משחזר "מה ביקשנו" משם המשתנה עצמו (כשהמצב בזיכרון אבד או נדרס)
+function recoverExpect(st, v) {
+  if (v.prefix === 'wait') return { kind: 'wait', name: v.name };
+  const kind = PREFIX_KIND[v.prefix];
+  if (!kind || !st.gameId) return null;
+  const item = game.items(st.gameId).find((i) => i.question_id === v.qid);
+  if (!item) return null;
+  return { kind, name: v.name, qid: v.qid, n: item.question.options.length };
+}
+
+function receipt(kind, r, shown) {
+  if (r.status === 'ok') {
+    return kind === 'vote' ? `קלטנו את הצבעתך לתשובה ${shown}`
+      : kind === 'answer' ? `קלטנו את תשובה ${shown}`
+      : `קלטנו את המספר ${shown}`;
+  }
+  return r.status === 'duplicate' ? 'כבר ענית על שאלה זו'
+    : r.status === 'eliminated' ? 'הודחת ואינך יכול לענות כרגע'
+    : r.status === 'spectator' ? 'תוכלו לשחק מהפרק הבא'
+    : r.status === 'invalid' ? 'ההקשה אינה תקינה'
+    : 'הזמן לשאלה זו הסתיים';
+}
+
+const TREND_WORD = { warmer: 'התחממת', colder: 'התקררת', same: 'אותו דבר' };
+
+// משוב אחרי חשיפה – פעם אחת לכל פריט
+function feedback(st, g, ch, list, item, out) {
+  const key = `rev:${ch ? ch.id : 0}:${item.index}`;
+  if (st.told.has(key)) return;
+  st.told.add(key);
+  const no = game.itemNo(list, item);
+  const { status, cp } = game.playerStatus(g, st.playerId);
+  const elimHere = Boolean(cp && cp.eliminated_at === no && cp.eliminated_reason === 'score');
+  const wasIn = status === 'active' || status === 'gallery' || elimHere;
+  if (!wasIn) return;
+  const q = item.question;
+
+  if (q.type === 'poll') {
+    const pr = game.pollResult(g.id, item);
+    out.push(t(`${round(pr.actual)} אחוז בחרו בתשובה ${pr.ask_option}`));
+  }
+  const kind = q.type === 'poll' ? 'estimate' : 'answer';
+  const a = game.getAnswer(g.id, q.id, st.playerId, kind) || game.getAnswer(g.id, q.id, st.playerId, 'gallery');
+  if (a) {
+    out.push(t(`${bandOf(a.accuracy).name}!`), t(`דיוק ${pct(a.accuracy)} אחוז`), t(`קיבלת ${round(a.points)} נקודות`));
+  } else {
+    out.push(t('לא נקלטה תשובה לשאלה זו'));
+  }
+  if (elimHere) {
+    out.push(t(g && game.settingsOf(g).eliminated_mode === 'gallery'
+      ? 'הודחת. אפשר להמשיך לענות מהיציע' : 'הודחת. נתראה בפרק הבא'));
+  } else if (status === 'active') {
+    out.push(t('שרדת'));
+  }
+}
+
+function chapterEndNews(st, g, ch, out) {
+  const key = `end:${ch.id}`;
+  if (st.told.has(key)) return;
+  st.told.add(key);
+  const stand = game.playerStanding(g.id, st.playerId);
+  if (ch.winner_id === st.playerId) {
+    if (!out.some((m) => m.includes('ניצחת בפרק'))) out.push(t('ניצחת בפרק!'));
+  }
+  else if (ch.winner_id) {
+    const w = game.playerRows(g).find((r) => r.id === ch.winner_id);
+    if (w) out.push(t(`המנצח בפרק ${w.name}`));
+  }
+  out.push(t(`מקומך ${stand.rank} בטבלת הערב`), t(`יש לך ${round(stand.evening_score)} נקודות`));
+}
+
+function questionIntro(item, no, kind) {
+  const q = item.question;
+  const parts = [];
+  if (kind === 'vote') {
+    parts.push(t('שאלת סקר'));
+    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${o.text}`))); }
+    parts.push(t('הקישו את בחירתכם'));
+  } else if (kind === 'estimate') {
+    const opt = q.options[(q.ask_option || 1) - 1];
+    parts.push(t('הערכה!'), t(`כמה אחוז בחרו בתשובה ${q.ask_option || 1}?`));
+    if (READ_QUESTION && opt) parts.push(t(opt.text));
+    parts.push(t('הקישו מספר וסיימו בסולמית'));
+  } else if (q.type === 'number') {
+    parts.push(t(`שאלה ${no}`));
+    if (READ_QUESTION) parts.push(t(q.text));
+    if (q.unit) parts.push(t(`התשובה ב${q.unit.replace(/^ב/, '')}`));
+    parts.push(t('הקישו את המספר וסיימו בסולמית'));
+  } else {
+    parts.push(t(`שאלה ${no}`));
+    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${o.text}`))); }
+    parts.push(t(`הקישו 1 עד ${q.options.length}`));
+  }
+  return parts;
+}
+
+// איזו הקשה מצופה עכשיו בשלב הפתוח: answer | number | vote | estimate | null
+function openKind(g, q) {
+  if (!q || g.status !== 'live') return null;
+  if (g.q_state === 'est_open') return 'estimate';
+  if (g.q_state !== 'open') return null;
+  return q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : q.type === 'choice' ? 'answer' : null;
+}
+
+// הקשה שהגיעה בזמן "המתנה" – נקלטת כתשובה לשאלה הפתוחה
+function earlyPress(st, g, digits, out, fromIcon = false) {
+  if (!digits) return;
+  const item = game.currentItem(g);
+  const q = item && item.question;
+  const kind = openKind(g, q);
+  if (!kind) { st.note = `press "${digits}" while waiting – no open question`; return; }
+  if (kind === 'answer' || kind === 'vote') {
+    const d = Number(digits.slice(-1));
+    if (!(d >= 1 && d <= q.options.length)) { st.note = `early press "${digits}" – invalid digit`; return; }
+    const r = game.submit(g.id, st.playerId, q.id, kind, d);
+    st.note = `early submit ${kind} ${d}: ${r.status}`;
+    if (r.status === 'ok') out.push(QUIET ? ACK : t(receipt(kind, r, d)));
+    return;
+  }
+  // שאלה מספרית / הערכה: בהמתנה נקלטת רק ספרה אחת, אז לא קולטים (מספר חתוך היה ננעל כתשובה שגויה).
+  // הטלפון עובר מיד לשאלה הפתוחה, והשחקן מקיש את המספר המלא
+  if (!fromIcon) { st.note = `early press "${digits}" on number question – asked again`; return; }
+  const n = Number(digits);
+  const r = game.submit(g.id, st.playerId, q.id, kind === 'number' ? 'answer' : 'estimate', n);
+  st.note = `early submit ${kind} ${n}: ${r.status}`;
+  if (r.status === 'ok') out.push(QUIET ? ACK : t(receipt('number', r, n)));
+}
+
+// קליטת ההקשה האחרונה
+function handleInput(st, g, expected, value, out) {
+  if (!expected) return;
+  const empty = value === undefined || value === null || value === '' || value === EMPTY;
+  if (expected.kind === 'icon') {
+    const digits = empty ? '' : String(value).replace(/\D/g, '');
+    if (!digits) return;
+    const r = game.pickIcon(g.id, st.playerId, Number(digits));
+    st.note = `icon ${digits}: ${r.status}`;
+    // מסך האייקונים כבר נסגר ושאלה נפתחה – ההקשה היא בעצם תשובה
+    if (r.status === 'closed') { st.iconDone = g.id; earlyPress(st, g, digits, out, true); return; }
+    if (r.status === 'ok') { st.iconDone = g.id; out.push(t('האייקון נבחר בהצלחה')); }
+    else if (r.status === 'taken') out.push(t('האייקון הזה כבר נבחר. בחרו מספר אחר'));
+    else if (r.status === 'invalid') out.push(t(`הקישו מספר בין 1 ל-${game.ICONS.length}`));
+    return;
+  }
+  if (expected.kind === 'guess') {
+    if (empty) {
+      const r = game.boomTimeout(g.id, st.playerId);
+      if (r.status === 'early') st.boomKeep = r.remainingMs; // תקלה בקו – לא מדיחים, ולא מאריכים את הזמן
+      if (r.status === 'out' && !QUIET) out.push(t('הזמן עבר. הודחת'));
+      return;
+    }
+    const r = game.boomGuess(g.id, st.playerId, Number(String(value).replace(/\D/g, '')));
+    st.note = `boom guess ${value}: ${r.status}`;
+    if (QUIET) {
+      if (r.status === 'win' || r.status === 'ok') out.push(ACK);
+      return;
+    }
+    if (r.status === 'win') out.push(t('פגעת! ניצחת בפרק!'));
+    else if (r.status === 'ok') out.push(t([bandOf(r.heat).name, TREND_WORD[r.trend]].filter(Boolean).join(' ')));
+    else if (r.status === 'out') out.push(t('הודחת'));
+    else if (r.status === 'invalid') out.push(t('יש להקיש מספר'));
+    return;
+  }
+  if (expected.kind === 'wait') {
+    // הקשה שהגיעה בזמן ההמתנה, אבל שאלה כבר פתוחה (השחקן ראה אותה על המסך לפני שהטלפון הספיק לעבור לשאלה)
+    if (!empty) earlyPress(st, g, String(value).replace(/\D/g, ''), out);
+    return;
+  }
+  if (!KINDS[expected.kind]) return;
+  if (empty) { st.note = 'empty (timeout / # only)'; return; }
+  if (expected.kind === 'answer' || expected.kind === 'vote') {
+    const digit = Number(String(value).replace(/\D/g, '').slice(-1));
+    if (!Number.isInteger(digit) || digit < 1 || digit > expected.n) { st.note = `invalid digit "${value}" – asked again`; return; }
+    const r = game.submit(g.id, st.playerId, expected.qid, expected.kind, digit);
+    st.note = `submit ${expected.kind} ${digit}: ${r.status}`;
+    out.push(QUIET ? quietReceipt(expected.kind, r, digit) : t(receipt(expected.kind, r, digit)));
+    return;
+  }
+  // number / estimate
+  const digits = String(value).replace(/\D/g, '');
+  if (!digits) { st.note = `invalid number "${value}" – asked again`; return; }
+  const n = Number(digits);
+  const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
+  st.note = `submit ${expected.kind} ${n}: ${r.status}`;
+  out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
+}
+
+// במצב שקט: צליל אישור כשנקלט; כשלא נקלט – אומרים למה (אחרת השחקן חושב שהכול בסדר)
+function quietReceipt(kind, r, shown) {
+  if (r.status === 'ok') return ACK;
+  if (r.status === 'duplicate') return null;
+  return t(receipt(kind, r, shown));
+}
+
+// מספר טלפון אחיד: 972501234567 / +972-50-... / 0501234567 → 0501234567
+function normPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('972')) d = '0' + d.slice(3);
+  if (d.length === 9 && !d.startsWith('0')) d = '0' + d;
+  return d;
+}
+
+// מחליט מה להשמיע למתקשר עכשיו
+function step(st, value) {
+  const expected = st.expect;
+  st.expect = null;
+  const out = [];
+
+  // 1. הצטרפות בקוד משחק
+  if (!st.gameId) {
+    if (expected && expected.kind === 'code') {
+      const g = value && value !== EMPTY ? game.findLiveGameByCode(value) : null;
+      if (g) {
+        const player = game.playerByPhone(st.phone, [st.rawPhone]);
+        st.gameId = g.id;
+        st.playerId = player.id;
+        const { joined } = game.joinGame(g.id, player.id);
+        const { status: now } = game.playerStatus(game.getGame(g.id), player.id);
+        const mid = g.status === 'live' && g.chapter_no > 0;
+        out.push(t(joined ? `הצטרפתם למשחק ${g.name}` : `חזרתם למשחק ${g.name}`));
+        if (mid && now === 'active') out.push(t('נקלטתם! אתם במשחק כבר מהשאלה הזו'));
+        else if (mid && now === 'spectator') out.push(t('נקלטתם! הפרק הזה כבר בגמר. תשחקו מהפרק הבא'));
+        else if (mid && now === 'eliminated') out.push(t('הודחתם בפרק הזה. נתראה בפרק הבא'));
+        else out.push(t('בהצלחה'));
+        // פריט שכבר נחשף / פרק שכבר הסתיים לפני ההצטרפות – בלי משוב
+        const ch = game.currentChapter(g);
+        if (ch && g.q_state === 'revealed') st.told.add(`rev:${ch.id}:${g.current_q_index}`);
+        if (ch && g.q_state === 'chapter_end') st.told.add(`end:${ch.id}`);
+      } else {
+        st.attempts++;
+        if (st.attempts >= MAX_CODE_ATTEMPTS) return say([t('לא התקבל קוד תקין. להתראות')]) + HANGUP;
+        return askCode(st, value && value !== EMPTY ? 'הקוד שגוי או שהמשחק עדיין לא התחיל' : null);
+      }
+    } else {
+      return askCode(st, 'ברוכים הבאים למשחק חם וקר');
+    }
+  }
+
+  let g = game.getGame(st.gameId);
+  if (!g) return say([t('המשחק אינו קיים יותר')]) + HANGUP;
+  game.joinGame(g.id, st.playerId); // גם אחרי איפוס משחק השחקן נשאר רשום
+
+  // המשחק מוקפא: לא קולטים הקשות ולא מדיחים, רק ממתינים בשקט עד ההמשך
+  if (game.isPaused(g.id)) {
+    const parts = [];
+    if (!st.told.has('paused')) { st.told.add('paused'); parts.push(t('המשחק מוקפא. המתינו')); }
+    st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
+    if (expected && value !== undefined && value !== EMPTY) st.note = 'paused: press ignored';
+    return read(msgs(...(parts.length ? parts : [SILENCE])), st.expect.name, { sec: WAIT_SEC });
+  }
+  st.told.delete('paused');
+
+  // 2. קליטת תשובה / הצבעה / הערכה / ניחוש
+  handleInput(st, g, expected, value, out);
+
+  g = game.getGame(st.gameId);
+  const list = game.items(g.id);
+  const item = game.currentItem(g, list);
+  const ch = game.currentChapter(g);
+  const no = game.itemNo(list, item);
+  const { status } = game.playerStatus(g, st.playerId);
+  const s = game.settingsOf(g);
+
+  // 3. משוב אחרי חשיפה / סוף פרק (במצב שקט – בלי הקראה; התוצאות מוצגות על המסך)
+  if (!QUIET && item && ch && g.q_state === 'revealed') feedback(st, g, ch, list, item, out);
+  if (!QUIET && ch && g.q_state === 'chapter_end') chapterEndNews(st, g, ch, out);
+
+  // 4. סוף המשחק
+  if (g.status === 'ended') {
+    if (QUIET) return say([...out, t('המשחק הסתיים. תודה שהשתתפתם')]) + HANGUP;
+    const stand = game.playerStanding(g.id, st.playerId);
+    return say([...out,
+      t('המשחק הסתיים'),
+      t(`צברת ${round(stand.evening_score)} נקודות`),
+      t(`מקומך ${stand.rank} מתוך ${stand.players}`),
+      t('תודה שהשתתפתם ולהתראות'),
+    ]) + HANGUP;
+  }
+
+  // 4א. מסך בחירת האייקונים פתוח (לא בזמן שאלה פתוחה או בום): מקישים את מספר האייקון וסולמית
+  const busy = ['open', 'est_open', 'boom'].includes(g.q_state) && g.status === 'live';
+  if (!game.isAvatarPick(g.id) && st.iconDone === g.id) st.iconDone = null; // נפתח שוב בהמשך – אפשר לבחור מחדש
+  if (game.isAvatarPick(g.id) && !busy && st.iconDone !== g.id) {
+    const parts = [...out];
+    if (!st.told.has('iconintro')) {
+      st.told.add('iconintro');
+      parts.push(t('בחירת אייקון'), t('הקישו את מספר האייקון שעל המסך וסולמית'));
+    }
+    const name = `icon_${++st.seq}`;
+    st.expect = { kind: 'icon', name };
+    return read(msgs(...(parts.length ? parts : [SILENCE])), name, { max: 3, min: 1, sec: 10, blockZero: false });
+  }
+
+  if (g.status === 'live' && item && ch && ch.status === 'live') {
+    const q = item.question;
+    // 5. בום: שחקן גמר מנחש שוב ושוב
+    if (g.q_state === 'boom') {
+      if (status === 'active') {
+        const parts = [...out];
+        if (QUIET) {
+          if (!parts.length) parts.push(SILENCE);
+        } else if (!st.told.has(`boom:${ch.id}`)) {
+          st.told.add(`boom:${ch.id}`);
+          parts.push(t('שאלת בום!'));
+          if (READ_QUESTION) parts.push(t(q.text));
+          parts.push(t('הקישו מספר וסולמית'));
+        } else if (!parts.length) {
+          parts.push(t('הקישו מספר'));
+        }
+        const name = `boom_${q.id}_${++st.seq}`;   // מונה ייחודי לשיחה – גם אחרי אתחול שרת לא חוזר על שם ישן
+        st.expect = { kind: 'guess', name, qid: q.id };
+        let sec = s.boom_guess_sec;
+        if (st.boomKeep != null) { sec = Math.max(2, Math.ceil(st.boomKeep / 1000)); st.boomKeep = null; }
+        else game.boomPrompted(g.id, st.playerId, playback(parts));
+        const max = Math.min(9, game.boomDigits(g.id));
+        return read(msgs(...parts), name, { max, min: 1, sec, blockZero: false });
+      }
+      if (!QUIET && !st.told.has(`boomwatch:${ch.id}`) && status !== 'eliminated') {
+        st.told.add(`boomwatch:${ch.id}`);
+        out.push(t('שאלת הבום מתחילה. צופים בגמר'));
+      }
+    }
+
+    // 6. שלב פתוח שהשחקן עוד לא הגיב בו (פעיל, או ביציע)
+    const canAnswer = status === 'active' || status === 'gallery';
+    if (canAnswer && (g.q_state === 'open' || g.q_state === 'est_open')) {
+      const kind = g.q_state === 'est_open' ? 'estimate'
+        : q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : 'answer';
+      const storedKinds = kind === 'vote' ? ['vote'] : status === 'gallery' ? ['gallery']
+        : [kind === 'number' ? 'answer' : kind];
+      const answered = storedKinds.some((k) => game.getAnswer(g.id, q.id, st.playerId, k));
+      if (!answered) {
+        const remaining = Math.ceil((g.q_opened_at + q.time_limit_sec * 1000 - Date.now()) / 1000);
+        if (remaining >= 1) {
+          // שם ייחודי לכל בקשה: ערך ישן מהשיחה (למשל אחרי "חזרה לשאלה") לא ייקלט בטעות
+          const name = `${KINDS[kind].prefix}_${q.id}_${++st.seq}`;
+          const sec = Math.max(remaining, 2);
+          // במצב שקט: בלי הוראות ובלי הקראת השאלה – רק ממתינים להקשה
+          const prompt = QUIET ? SILENCE : msgs(...questionIntro(item, no, kind));
+          if (kind === 'answer' || kind === 'vote') {
+            st.expect = { kind, name, qid: q.id, n: q.options.length };
+            // בלי הגבלת ספרות בימות – ספרה לא תקינה נבדקת בשרת והשאלה פשוט נשאלת שוב
+            return say(out) + read(prompt, name, { sec });
+          }
+          st.expect = { kind, name, qid: q.id };
+          return say(out) + read(prompt, name, { max: 9, min: 1, sec, blockZero: false });
+        }
+      }
+    }
+
+    // 7. צופה (הצטרף באמצע פרק)
+    if (!QUIET && status === 'spectator' && !st.told.has(`spec:${ch.id}`)) {
+      st.told.add(`spec:${ch.id}`);
+      out.push(t('הפרק כבר התחיל'), t('תוכלו לשחק מהפרק הבא'));
+    }
+  }
+
+  // 8. המתנה: ימות תפנה שוב לשרת בעוד כמה שניות
+  st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
+  const firstWait = st.waits++ === 0 || out.length > 0;
+  let waitText;
+  if (QUIET) {
+    // הפתיח בלבד: הודעת המתנה אחת לפני תחילת המשחק. אחר כך – שקט
+    if ((g.status === 'draft' || !ch) && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת המשחק'); }
+    else waitText = SILENCE;
+  } else if (g.status === 'draft') waitText = t('המשחק עוד לא התחיל. המתינו');
+  else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
+  else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
+  return say(out) + read(waitText, st.expect.name, { sec: WAIT_SEC });
+}
+
+// הקוד נבדק בשרת (מינימום ספרה אחת): קוד קצר או # לא מפעילים את מנגנון השגיאה של ימות
+function askCode(st, introText) {
+  const name = `code_${++st.seq}`;
+  st.expect = { kind: 'code', name };
+  return read(msgs(introText && t(introText), t('הקישו את קוד המשחק בן ארבע הספרות')), name,
+    { max: 4, min: 1, sec: 10, blockZero: false });
+}
+
+router.logFor = logFor;
+module.exports = router;

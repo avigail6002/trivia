@@ -1,0 +1,279 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FlipProvider, useFlipEngine } from './flip.js';
+import { usePhase, useViewport } from './hooks.js';
+import { TIMED, isFire, firstName } from './heat.js';
+import Avatar from '../components/Avatar.jsx';
+import { sound } from './sound.js';
+import { disposeConfetti } from './confetti.js';
+import { AvatarPicker, Embers, IntroCard, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
+import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
+import BoomView from './BoomView.jsx';
+import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
+
+const Q_STAGES = ['open', 'closed', 'est_open', 'est_closed', 'revealed'];
+const NO_BOARD = ['open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
+const NONE = [];
+const FINALE_MS = 7000;
+
+// איזו "סצנה" להציג לפי ה-snapshot
+function sceneOf(state) {
+  const { game, stage, question: q, chapter } = state;
+  if (game.status === 'ended') return 'podium';
+  if (stage === 'chapter_end') return 'chapterEnd';
+  if (game.status === 'draft' || !chapter) return 'lobby';
+  if ((stage === 'media' || stage === 'media_after') && q?.media) return 'media';
+  if (stage === 'idle') return chapter.item_no == null || chapter.item_no <= 1 ? 'chapterIntro' : 'wait';
+  if (stage === 'boom' || q?.type === 'boom') return q || state.boom ? 'boom' : 'wait';
+  if (q && Q_STAGES.includes(stage)) return 'question';
+  return 'wait';
+}
+
+// הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
+export default function ScreenStage({ state, left, serverNow, demoBar, overlay }) {
+  const rootRef = useRef(null);
+  const run = useFlipEngine(rootRef);
+  useLayoutEffect(() => { run(); });
+  useScreenDocument();
+  const vp = useViewport();
+
+  const scene = sceneOf(state);
+  const { stage } = state;
+  const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
+  const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed' ? REVEAL_SCHEDULE : NONE);
+  const finale = useFinale(state, scene);
+  const boomIntro = useBoomIntro(state, scene, serverNow);
+
+  useCues(state, { scene, phase, phaseKey, left });
+
+  const showScene = finale ? 'boom' : scene;
+  const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);
+
+  let view = null;
+  const props = { state, phase, left, serverNow, vp };
+  if (showScene === 'podium') view = <Podium state={state} />;
+  else if (showScene === 'lobby') view = <Lobby state={state} />;
+  else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
+  else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
+  else if (showScene === 'question') view = <QuestionView {...props} />;
+  else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
+  const picker = !!state.avatarPick && !['question', 'boom'].includes(showScene);
+
+  const urgent = scene === 'question' && TIMED.includes(stage) && left > 0 && left <= 5;
+  const heatBg = showScene === 'question' || showScene === 'chapterIntro' || showScene === 'wait';
+  const cls = [
+    'sx-root',
+    heatBg ? 'sx-heatbg' : '',
+    showScene === 'boom' ? 'sx-boom' : '',
+    urgent ? 'sx-urgent' : '',
+    showScene === 'lobby' ? 'sx-is-lobby' : '',
+    showScene === 'podium' || showScene === 'chapterEnd' ? 'sx-is-end' : '',
+    state.paused ? 'is-paused' : '',
+  ].join(' ');
+
+  return (
+    <FlipProvider value={run}>
+      <div className={cls} ref={rootRef}>
+        <div className="sx-bg" aria-hidden><i /><i /><i /></div>
+        <div className="sx-grad" aria-hidden><i /></div>
+        {showScene === 'boom' && <Embers />}
+        <div className="sx-vignette" aria-hidden />
+        <main className="sx-main">{view}</main>
+        {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
+        {scene === 'wait' && <IntroCard state={state} kind="wait" />}
+        {boomIntro && <IntroCard key={boomIntro} state={state} kind="boom" />}
+        {showLB && <EveningBoard players={state.players} overlay sub={state.chapter ? `פרק ${state.chapter.number}` : null} />}
+        {picker && <AvatarPicker players={state.players} />}
+        <JoinToasts players={state.players} lobby={scene === 'lobby'} />
+        {state.paused && (
+          <div className="sx-paused">
+            <div className="sx-paused-in">
+              <span className="sx-paused-ic">❄</span>
+              <b>המשחק מוקפא</b>
+              <small>עוד רגע ממשיכים…</small>
+            </div>
+          </div>
+        )}
+        <SoundControls />
+        {overlay}
+        {demoBar}
+      </div>
+    </FlipProvider>
+  );
+}
+
+// שלב מדיה: לפני השאלה (media) או אחריה (media_after) – המדיה על כל המסך
+function MediaView({ state, left, serverNow }) {
+  const { question: q, stage } = state;
+  const after = stage === 'media_after';
+  return (
+    <div className={`sx-mediaview ${after ? 'is-after' : 'is-before'}`}>
+      <TopBar state={state} left={left} serverNow={serverNow} phase={5} />
+      <div className="sx-mediaview-stage">
+        <TimedMedia key={`${q.id}:${stage}`} media={q.media} openedAt={state.opened_at} serverNow={serverNow} big />
+      </div>
+      {after && q.text && <div className="sx-mediaview-cap"><QuestionText q={q} small /></div>}
+    </div>
+  );
+}
+
+// מחווה למי שמצטרף באמצע המשחק: כרטיס קטן "הצטרף/ה למשחק!" עם האייקון, למשך כמה שניות
+function JoinToasts({ players, lobby }) {
+  const seen = useRef(null);
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    const ids = new Set(players.map((p) => p.id));
+    if (seen.current && !lobby) {
+      const fresh = players.filter((p) => !seen.current.has(p.id));
+      if (fresh.length) {
+        sound.play('bubble');
+        const at = Date.now();
+        setList((l) => [...l, ...fresh.map((p) => ({ p, at, key: `${p.id}:${at}` }))].slice(-4));
+      }
+    }
+    seen.current = ids;
+  }, [players, lobby]);
+  useEffect(() => {
+    if (!list.length) return undefined;
+    const t = setTimeout(() => setList((l) => l.filter((x) => Date.now() - x.at < 4500)), 4600);
+    return () => clearTimeout(t);
+  }, [list]);
+  if (!list.length) return null;
+  return (
+    <div className="sx-joins">
+      {list.map(({ p, key }) => (
+        <div key={key} className="sx-join-toast">
+          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
+          <span><b>{firstName(p.name)}</b> הצטרף/ה למשחק! 👋</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// מצב מסמך: גודל rem יחסי למסך ורקע כהה; ניקוי ביציאה
+function useScreenDocument() {
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    html.classList.add('sx-html');
+    return () => { html.classList.remove('sx-html'); disposeConfetti(); };
+  }, []);
+}
+
+// אם עברנו מהבום ישר לסוף הפרק בלי שראינו את הפגיעה – מציגים קודם את רגע הפגיעה
+function useFinale(state, scene) {
+  const [finale, setFinale] = useState(null);
+  const prevScene = useRef(scene);
+  const seen = useRef(new Set());
+  const winner = state.boom?.winner_id ?? state.chapter?.winner_id ?? null;
+  const key = winner != null ? `${state.chapter?.number}:${winner}` : null;
+  useEffect(() => {
+    if (scene === 'boom' && state.boom?.winner_id != null && key) seen.current.add(key);
+    if (scene === 'chapterEnd' && prevScene.current === 'boom' && key && !seen.current.has(key) && state.boom) {
+      seen.current.add(key);
+      setFinale(key);
+    }
+    prevScene.current = scene;
+  }, [scene, key, state.boom]);
+  useEffect(() => {
+    if (!finale) return undefined;
+    const t = setTimeout(() => setFinale(null), FINALE_MS);
+    return () => clearTimeout(t);
+  }, [finale]);
+  return finale;
+}
+
+// כרטיס "שאלת בום" לזמן קצר בכניסה לבום
+function useBoomIntro(state, scene, serverNow) {
+  const [intro, setIntro] = useState(null);
+  const prev = useRef(null);
+  const key = `${state.chapter?.number}:${state.index}`;
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = scene;
+    if (scene !== 'boom' || state.boom?.winner_id != null) return;
+    const fresh = (was && was !== 'boom') || (state.opened_at && serverNow() - state.opened_at < 4000);
+    if (fresh && !(state.boom?.guesses?.length)) setIntro(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, key]);
+  useEffect(() => {
+    if (!intro) return undefined;
+    const t = setTimeout(() => setIntro(null), 3300);
+    return () => clearTimeout(t);
+  }, [intro]);
+  return scene === 'boom' ? intro : null;
+}
+
+// צלילים לפי מעברים בין snapshots
+function useCues(state, { scene, phase, phaseKey, left }) {
+  const prev = useRef({});
+  const { stage, index } = state;
+  const lobby = scene === 'lobby';
+
+  // הגעת תגובות (diff לפי player_id+kind) / הצטרפות ללובי
+  useEffect(() => {
+    const p = prev.current;
+    const keys = new Set(state.responses.filter((r) => r.kind !== 'gallery').map((r) => `${r.player_id}:${r.kind}`));
+    if (p.index === index && p.respKeys) {
+      let fresh = 0;
+      keys.forEach((k) => { if (!p.respKeys.has(k)) fresh++; });
+      if (fresh && TIMED.includes(stage)) sound.play('pop');
+    }
+    p.respKeys = keys;
+    const ids = new Set(state.players.map((x) => x.id));
+    if (lobby && p.lobbyIds) {
+      let joined = 0;
+      ids.forEach((id) => { if (!p.lobbyIds.has(id)) joined++; });
+      if (joined) sound.play('bubble');
+    }
+    p.lobbyIds = lobby ? ids : null;
+    p.index = index;
+  }, [state.responses, state.players, index, lobby, stage]);
+
+  // מעברי שלבים
+  useEffect(() => {
+    const p = prev.current;
+    const before = p.stageKey;
+    p.stageKey = `${index}:${stage}`;
+    if (!before || before === p.stageKey || lobby) return;
+    if (stage === 'open' || stage === 'est_open') sound.play('open');
+    if (stage === 'boom') sound.play('boomIntro');
+    if (stage === 'closed' || stage === 'est_closed') { sound.play('timeup'); sound.play('suspense'); }
+    if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
+    if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, stage, lobby]);
+
+  // פתיחת מסך בחירת האייקונים
+  useEffect(() => {
+    const was = prev.current.pick;
+    prev.current.pick = !!state.avatarPick;
+    if (state.avatarPick && was === false) sound.play('chime');
+  }, [state.avatarPick]);
+
+  // חמש השניות האחרונות: טיקים + דופק לב שמתחזק
+  useEffect(() => {
+    if (scene !== 'question' || !TIMED.includes(stage) || left <= 0) return;
+    if (left <= 10 && left > 5) sound.play('heartbeat');
+    if (left > 5) return;
+    sound.play(left <= 3 ? 'tickHi' : 'tick');
+    sound.play(left <= 3 ? 'heartbeatHard' : 'heartbeat');
+  }, [left, stage, scene]);
+
+  // שלבי החשיפה
+  useEffect(() => {
+    if (scene !== 'question' || stage !== 'revealed') return;
+    const elim = (state.elimination?.eliminated || []).length;
+    const out = state.game.settings?.eliminated_mode !== 'gallery';
+    if (phase === 0) sound.play('reveal');
+    if (phase === 1) {
+      const kind = state.question?.type === 'poll' ? 'estimate' : 'answer';
+      const fire = state.responses.some((r) => r.kind === kind && isFire(r.accuracy));
+      sound.play(fire ? 'crown' : 'pop');
+    }
+    if (phase === 2) sound.play('swoosh');
+    if (phase === 3 && elim) sound.play('iceRise');
+    if (phase === 3 && !elim) sound.play('points');
+    if (phase === 4 && elim) sound.play(out ? 'fall' : 'swoosh');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phaseKey, phase]);
+}

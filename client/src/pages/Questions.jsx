@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+import QuestionForm from '../components/QuestionForm.jsx';
+import ImportDialog from '../components/ImportDialog.jsx';
+import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
+import { DIFFICULTY, QTYPES, SCALES, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from '../admin/heat.js';
+
+export { DIFFICULTY };
+
+// תקציר התשובה לפי סוג השאלה
+export function OptionChips({ question }) {
+  const type = typeOf(question.type);
+  const options = question.options || [];
+  if (type === 'poll') {
+    const ask = Number(question.ask_option) || 1;
+    return (
+      <div className="opt-chips">
+        {options.map((o, i) => (
+          <span key={i} className={`poll-chip ${i + 1 === ask ? 'asked' : ''}`} title={i + 1 === ask ? 'שואלים עליה בשלב ההערכה' : undefined}>
+            {i + 1 === ask && '★ '}{o.text}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  if (type === 'number') {
+    const sc = SCALES[question.scale] || SCALES.percent;
+    const tol = question.tolerance ?? sc.def;
+    const tolText = question.scale === 'log' ? `K=${tol}` : question.scale === 'linear' ? `טווח ${tol}` : `T=${tol}%`;
+    return (
+      <div className="opt-chips">
+        <span className="answer-chip">✓ {fmtNum(question.answer_value)}{question.unit ? ` ${question.unit}` : ''}</span>
+        <span className="poll-chip">סולם {sc.label} · {tolText}</span>
+      </div>
+    );
+  }
+  if (type === 'boom') {
+    return (
+      <div className="opt-chips">
+        <span className="answer-chip boom">
+          {question.target != null ? `🎯 יעד ${question.target}` : '🎲 הגרלה אוטומטית'}
+          {question.target_prime ? ' · ראשוני' : ''}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="opt-chips">
+      {hottestFirst(options).map((o) => (
+        <HeatChip key={o.n} percent={o.percent ?? 0} text={o.text} showName={false} />
+      ))}
+    </div>
+  );
+}
+
+export default function Questions() {
+  const toast = useToast();
+  const [filters, setFilters] = useState({ q: '', category: '', type: '' });
+  const [difficulty, setDifficulty] = useState('');
+  const [search, setSearch] = useState('');
+  const [data, setData] = useState({ total: 0, items: [] });
+  const [loaded, setLoaded] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [editing, setEditing] = useState(null); // null = סגור, {} = חדשה, שאלה = עריכה
+  const [importOpen, setImportOpen] = useState(false);
+
+  // חיפוש עם השהיה קצרה כדי לא לפנות לשרת בכל הקשה
+  useEffect(() => {
+    const t = setTimeout(() => setFilters((f) => ({ ...f, q: search })), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const reload = useCallback(async () => {
+    const [list, cats] = await Promise.all([
+      api('/api/questions?' + new URLSearchParams(filters)),
+      api('/api/questions/categories'),
+    ]);
+    setData(list);
+    setCategories(cats);
+    setLoaded(true);
+  }, [filters]);
+
+  useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
+
+  const handleDelete = async (q) => {
+    if (!confirm(`למחוק את השאלה:\n"${q.text}"?`)) return;
+    try {
+      await api(`/api/questions/${q.id}`, { method: 'DELETE' });
+      toast('השאלה נמחקה');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const handleSaved = (isNew) => {
+    setEditing(null);
+    toast(isNew ? 'השאלה נוספה למאגר' : 'השאלה עודכנה');
+    reload();
+  };
+
+  const { total } = data;
+  // סינון רמת קושי בצד הלקוח (השרת מסנן לפי טקסט, קטגוריה וסוג)
+  const items = difficulty ? data.items.filter((q) => String(q.difficulty) === difficulty) : data.items;
+  const countText = !loaded ? 'טוען…'
+    : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
+    : `${total} שאלות במאגר`;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>מאגר השאלות</h1>
+          <p className="subtitle">{countText}</p>
+        </div>
+        <div className="actions">
+          <a className="btn btn-ghost" href="/api/questions/template.csv">הורדת תבנית לאקסל</a>
+          <button className="btn btn-outline" onClick={() => setImportOpen(true)}>ייבוא מקובץ</button>
+          <button className="btn btn-primary" onClick={() => setEditing({})}>+ שאלה חדשה</button>
+        </div>
+      </div>
+
+      <div className="card toolbar">
+        <input
+          type="search" placeholder="חיפוש בשאלות ובתשובות…"
+          value={search} onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="seg" role="radiogroup" aria-label="סוג">
+          {[['', 'הכול'], ...TYPE_ORDER.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
+            <button
+              key={v} type="button" role="radio" aria-checked={filters.type === v}
+              className={filters.type === v ? 'on' : ''} onClick={() => setFilters({ ...filters, type: v })}
+            >{l}</button>
+          ))}
+        </div>
+        <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+          <option value="">כל הקטגוריות</option>
+          {categories.map((c) => <option key={c}>{c}</option>)}
+        </select>
+        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+          <option value="">כל רמות הקושי</option>
+          {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </div>
+
+      <div className="card table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>#</th><th>סוג</th><th>שאלה ותשובות</th><th>קטגוריה</th><th>קושי</th><th>זמן</th><th /></tr>
+          </thead>
+          <tbody>
+            {items.map((q) => (
+              <tr key={q.id}>
+                <td className="num">{q.id}</td>
+                <td><TypeBadge type={q.type} /></td>
+                <td>
+                  <div className="q-text">{q.text}</div>
+                  <OptionChips question={q} />
+                </td>
+                <td>{q.category && <span className="badge badge-cat">{q.category}</span>}</td>
+                <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
+                <td className="num">{typeOf(q.type) === 'boom' ? '—' : `${q.time_limit_sec}״`}</td>
+                <td className="row-actions">
+                  <button className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => handleDelete(q)}>מחיקה</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {loaded && items.length === 0 && <div className="empty">לא נמצאו שאלות.</div>}
+      </div>
+
+      <QuestionForm
+        question={editing} categories={categories}
+        onClose={() => setEditing(null)} onSaved={handleSaved}
+      />
+      <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={reload} />
+    </>
+  );
+}

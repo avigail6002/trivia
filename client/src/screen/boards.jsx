@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import Avatar from '../components/Avatar.jsx';
+import { useFlipSync } from './flip.js';
+import { CountUp } from './hooks.js';
+import { confetti } from './confetti.js';
+import { sound } from './sound.js';
+import { fmt } from './heat.js';
+import { Logo, Token } from './parts.jsx';
+
+// דירוג הערב (SPEC §8): ניצחונות בפרקים, ואז נקודות ערב. אם השרת שלח rank – הוא קובע.
+export function eveningOrder(players) {
+  return [...players]
+    .filter((p) => p.status !== 'spectator' || (p.evening_score ?? 0) > 0)
+    .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)
+      || (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0)
+      || (b.evening_score ?? 0) - (a.evening_score ?? 0));
+}
+
+// ---------- לובי ----------
+export function Lobby({ state }) {
+  useFlipSync();
+  const { game, players } = state;
+  const code = String(game.join_code ?? '');
+  const n = players.length;
+  const size = n <= 24 ? 'lg' : n <= 48 ? 'md' : 'sm';
+  return (
+    <div className="sx-lobby">
+      <div className="sx-lobby-head">
+        <Logo />
+        <h1 className="sx-lobby-name">{game.name}</h1>
+      </div>
+      <div className="sx-join">
+        <div className="sx-join-step">
+          <span className="sx-join-n">1</span>
+          <div>
+            <small>התקשרו לקו המשחק</small>
+            <b dir="ltr" className="sx-phone">{state.yemotPhone || '—'}</b>
+          </div>
+        </div>
+        <div className="sx-join-arrow">←</div>
+        <div className="sx-join-step sx-join-code">
+          <span className="sx-join-n">2</span>
+          <div>
+            <small>הקישו את קוד המשחק</small>
+            <div className="sx-code" dir="ltr">
+              {[...code].map((d, i) => <span key={i} style={{ '--i': i }}>{d}</span>)}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="sx-lobby-count"><b key={n} className="sx-bump">{n}</b> {n === 1 ? 'משתתף הצטרף' : 'משתתפים הצטרפו'}</div>
+      <div className="sx-bubbles">
+        {players.map((p, i) => (
+          <Token key={p.id} p={p} size={size} enter="pop" name style={{ '--d': `${(i * 0.37) % 3}s` }} className="sx-bob" />
+        ))}
+        {!n && <div className="sx-lobby-empty">ממתינים למשתתף הראשון…</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- טבלת הערב ----------
+export function EveningBoard({ players, title = 'טבלת הערב', sub, highlight, overlay }) {
+  useFlipSync();
+  const rows = eveningOrder(players).slice(0, 10);
+  return (
+    <div className={`sx-lb ${overlay ? 'is-overlay' : ''}`}>
+      <div className="sx-lb-panel">
+        <h2 className="sx-lb-title"><span>✦</span> {title} <span>✦</span></h2>
+        {sub && <div className="sx-lb-sub">{sub}</div>}
+        <div className="sx-lb-cols"><span>מקום</span><span /><span>שם</span><span>ניצחונות בפרקים</span><span>נקודות הערב</span></div>
+        <ol className="sx-lb-list">
+          {rows.map((p, i) => {
+            const rank = p.rank ?? i + 1;
+            const wins = p.chapter_wins ?? 0;
+            return (
+              <li key={p.id} className="sx-lb-row" data-flip={`lb:${p.id}`} data-flip-enter="pop" data-flip-delay={i * 80}>
+                <div className={`sx-lb-in ${rank <= 3 ? `is-r${rank}` : ''} ${p.id === highlight ? 'is-hl' : ''}`}>
+                  <span className="sx-lb-rank">{rank}</span>
+                  <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+                  <span className="sx-lb-name">{p.name}</span>
+                  <span className="sx-lb-wins">{wins > 0 ? (wins <= 4 ? '👑'.repeat(wins) : `👑 ×${wins}`) : <i>—</i>}</span>
+                  <span className="sx-lb-score"><CountUp to={p.evening_score ?? 0} /></span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {!rows.length && <p className="sx-lb-empty">אין עדיין משתתפים</p>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- סוף פרק: חגיגת המנצח, ואז טבלת הערב ----------
+const CELEBRATE_MS = 8500;
+export function ChapterEnd({ state }) {
+  const { chapter } = state;
+  const winnerId = chapter?.winner_id ?? state.boom?.winner_id ?? null;
+  const winner = state.players.find((p) => p.id === winnerId) || null;
+  const [board, setBoard] = useState(!winner);
+  useEffect(() => {
+    if (!winner) return undefined;
+    const ts = [
+      setTimeout(() => { sound.play('fanfare'); confetti({ x: 0.5, y: 0.4, count: 220, spread: 110, power: 21 }); }, 500),
+      setTimeout(() => confetti({ rain: true, count: 220 }), 1100),
+      setTimeout(() => confetti({ x: 0.15, y: 0.75, count: 90, spread: 50 }), 2300),
+      setTimeout(() => confetti({ x: 0.85, y: 0.75, count: 90, spread: 50 }), 2500),
+      setTimeout(() => { setBoard(true); sound.play('swoosh'); }, CELEBRATE_MS),
+    ];
+    return () => ts.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [winnerId]);
+
+  if (board || state.showLeaderboard || !winner) {
+    return <EveningBoard players={state.players} sub={chapter ? `אחרי פרק ${chapter.number}` : null} highlight={winnerId} />;
+  }
+  const target = state.boom?.target ?? state.question?.target ?? null;
+  return (
+    <div className="sx-champ">
+      <div className="sx-champ-rays" aria-hidden />
+      <div className="sx-champ-in">
+        <div className="sx-champ-kicker">מנצח/ת פרק {chapter?.number ?? ''}</div>
+        <div className="sx-champ-crown2">👑</div>
+        <span className="sx-champ-av"><Avatar avatar={winner.avatar || {}} name={winner.name} className="sx-av" size={48} /></span>
+        <h1 className="sx-champ-name">{winner.name}</h1>
+        <div className="sx-champ-chips">
+          {target != null && <span>המספר הסודי <b dir="ltr">{target}</b></span>}
+          <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>
+          {(winner.chapter_wins ?? 0) > 0 && <span>ניצחונות הערב <b>{winner.chapter_wins}</b></span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- סוף הערב: בימת המנצחים ----------
+export function Podium({ state }) {
+  const top = eveningOrder(state.players);
+  const [first, second, third] = top;
+  useEffect(() => {
+    const ts = [
+      setTimeout(() => sound.play('drum'), 200),
+      setTimeout(() => { sound.play('fanfare'); confetti({ rain: true, count: 260 }); }, 2700),
+      setTimeout(() => confetti({ x: 0.5, y: 0.42, count: 180, spread: 100, power: 20 }), 2900),
+      setTimeout(() => confetti({ x: 0.2, y: 0.7, count: 90, spread: 50 }), 4200),
+      setTimeout(() => confetti({ x: 0.8, y: 0.7, count: 90, spread: 50 }), 4400),
+    ];
+    return () => ts.forEach(clearTimeout);
+  }, []);
+  const place = (p) => (p === first ? 1 : p === second ? 2 : 3);
+  const wins = (p) => ((p.chapter_wins ?? 0) > 0 ? ` · 👑 ${p.chapter_wins}` : '');
+  return (
+    <div className="sx-pod">
+      <div className="sx-pod-head">
+        <div className="sx-pod-kicker">✦ {state.game.name} ✦</div>
+        <h1>מנצחי הערב</h1>
+      </div>
+      <div className="sx-pod-stage">
+        {[second, first, third].map((p) => p && (
+          <div key={p.id} className={`sx-pod-col sx-pod-${place(p)}`}>
+            <div className="sx-pod-who">
+              {place(p) === 1 && <div className="sx-pod-crown">👑</div>}
+              <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+              <div className="sx-pod-name">{p.name}</div>
+              <div className="sx-pod-score">{fmt(p.evening_score)} נק׳{wins(p)}</div>
+            </div>
+            <div className="sx-pod-block"><span>{place(p)}</span></div>
+          </div>
+        ))}
+      </div>
+      {top.length > 3 && (
+        <div className="sx-pod-rest">
+          {top.slice(3, 9).map((p, i) => (
+            <div key={p.id} className="sx-pod-chip" style={{ '--i': i }}>
+              <b>{p.rank ?? i + 4}</b>
+              <span className="sx-pod-chip-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+              <span>{p.name}</span>
+              <em>{fmt(p.evening_score)}</em>
+            </div>
+          ))}
+        </div>
+      )}
+      {!top.length && <p className="sx-lb-empty">לא היו משתתפים</p>}
+    </div>
+  );
+}
