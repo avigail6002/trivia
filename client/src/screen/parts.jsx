@@ -17,19 +17,23 @@ export function MediaBox({ media, className = '', big = false }) {
     el.play().catch(() => { el.muted = true; el.play().catch(() => {}); });
   }, [media?.url]);
   if (!media) return null;
-  const cls = `sx-media sx-media-${media.kind} ${big ? 'is-big' : ''} ${className}`;
+  const caption = (media.caption || '').trim();
+  const cls = `sx-media sx-media-${media.kind} ${big ? 'is-big' : ''} ${caption ? 'has-cap' : ''} ${className}`;
+  // משפט ליווי: כתובית בתחתית המדיה
+  const cap = caption ? <div className="sx-media-cap" dir="auto">{caption}</div> : null;
   if (media.kind === 'video') {
-    return <div className={cls}><video ref={ref} src={media.url} playsInline controls={false} /></div>;
+    return <div className={cls}><video ref={ref} src={media.url} playsInline controls={false} />{cap}</div>;
   }
   if (media.kind === 'audio') {
     return (
       <div className={cls}>
         <div className="sx-audio-viz" aria-hidden>{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>
         <audio ref={ref} src={media.url} controls />
+        {cap}
       </div>
     );
   }
-  return <div className={cls}><img src={media.url} alt="" draggable={false} /></div>;
+  return <div className={cls}><img src={media.url} alt={caption} draggable={false} />{cap}</div>;
 }
 
 // ---------- תמונה עם זמן הצגה מוגבל: טיימר ברור ואז היעלמות ----------

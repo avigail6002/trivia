@@ -154,8 +154,8 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key }) => (
         <div key={key} className="sx-join-toast">
-          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
-          <span><b>{firstName(p.name)}</b> הצטרף/ה למשחק! 👋</span>
+          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={28} />
+          <span><b>{firstName(p.name)}</b> הצטרף/ה</span>
         </div>
       ))}
     </div>

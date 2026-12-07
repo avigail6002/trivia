@@ -4,6 +4,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
+import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DIFFICULTY, QTYPES, SCALES, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from '../admin/heat.js';
 
@@ -58,7 +59,8 @@ export function OptionChips({ question }) {
 export default function Questions() {
   const toast = useToast();
   const confirm = useConfirm();
-  const [filters, setFilters] = useState({ q: '', category: '', type: '' });
+  const [filters, setFilters] = useState({ q: '', type: '' });
+  const [catSel, setCatSel] = useState([]); // קטגוריות שנבחרו – ריק = הכל
   const [difficulty, setDifficulty] = useState('');
   const [search, setSearch] = useState('');
   const [data, setData] = useState({ total: 0, items: [] });
@@ -103,8 +105,8 @@ export default function Questions() {
   };
 
   const { total } = data;
-  // סינון רמת קושי בצד הלקוח (השרת מסנן לפי טקסט, קטגוריה וסוג)
-  const items = difficulty ? data.items.filter((q) => String(q.difficulty) === difficulty) : data.items;
+  // סינון קטגוריות (בחירה מרובה) ורמת קושי בצד הלקוח (השרת מסנן לפי טקסט וסוג)
+  const items = data.items.filter((q) => catMatch(catSel, q) && (!difficulty || String(q.difficulty) === difficulty));
   const countText = !loaded ? 'טוען…'
     : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
     : `${total} שאלות במאגר`;
@@ -136,10 +138,7 @@ export default function Questions() {
             >{l}</button>
           ))}
         </div>
-        <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
-          <option value="">כל הקטגוריות</option>
-          {categories.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        <CategoryMulti categories={categories} value={catSel} onChange={setCatSel} />
         <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
           <option value="">כל רמות הקושי</option>
           {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

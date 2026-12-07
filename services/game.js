@@ -313,7 +313,7 @@ function snapshot(id, { host = false } = {}) {
     answer_value: q.type === 'number' && (host || revealed) ? q.answer_value : null,
     ask_option: q.type === 'poll' ? q.ask_option : null,
     target: q.type === 'boom' && (host || chapterEnd) ? (ch && ch.boom_target != null ? ch.boom_target : q.target) : null,
-    media: q.media ? { url: q.media.url, kind: q.media.kind, mode: mediaMode(item), sec: q.media.sec || 0 } : null,
+    media: q.media ? { url: q.media.url, kind: q.media.kind, mode: mediaMode(item), sec: q.media.sec || 0, caption: q.media.caption || '' } : null,
   } : null;
 
   let responses = [];
@@ -936,8 +936,7 @@ function openBoom(g, ch, item, s) {
       .run(now + BOOM_FIRST_LEAD_MS + s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ch.id);
     update(g.id, { current_q_index: item.index, q_state: 'boom', q_opened_at: now });
   });
-  const finalists = activeCount(ch.id);
-  if (finalists === 0) return endChapter(mustGame(g.id), ch, null, 0, items(g.id), item);
+  // הבום נפתח תמיד – גם בלי שחקנים או עם שחקן אחד (לבדיקה / משחק לבד). סגירה ידנית: "סגירת הבום והכרעה"
   startBoomTicker(g.id);
 }
 
@@ -973,7 +972,8 @@ function resolveBoom(ctx, batch = []) {
   const alive = cpRows(ctx.ch.id).filter((r) => r.status === 'active');
   const guessCount = (pid) => db.prepare(`SELECT COUNT(*) AS n FROM answers
     WHERE game_id = ? AND question_id = ? AND player_id = ? AND kind = 'guess'`).get(ctx.g.id, ctx.item.question_id, pid).n;
-  if (alive.length === 1 && guessCount(alive[0].player_id) > 0) {
+  // נשאר אחד מתוך כמה שחקני גמר – הוא המנצח. שחקן גמר יחיד מלכתחילה (משחק לבד) ממשיך לנחש עד פגיעה
+  if (alive.length === 1 && finalistIds(ctx).length > 1 && guessCount(alive[0].player_id) > 0) {
     return endChapter(ctx.g, ctx.ch, alive[0].player_id, ctx.s.boom_bonus, ctx.list, ctx.item);
   }
   if (alive.length === 0) {

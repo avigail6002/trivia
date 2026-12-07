@@ -1046,14 +1046,14 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-ft-time { flex-basis: 100%; text-align: center; margin: 0; padding: 0; border: 0; font-size: .8em; line-height: 1.1; }
 
 /* ==========================================================================
-   בחשיפה: האש עוברת למעלה (רותח) והקרח למטה (קפוא) – כמו מדחום
+   תמיד (בכל השלבים): האש למעלה (רותח) והקרח למטה (קפוא) – כמו מדחום, ובהתאם לרקע
    ========================================================================== */
-.sx-reveal .sx-fire { bottom: auto; top: -3rem; height: 30rem; width: 50rem; transform: scaleY(-1); }
-.sx-reveal .sx-fire.is-l { left: -5rem; }
-.sx-reveal .sx-fire.is-r { right: -5rem; transform: scale(-1, -1); }
-.sx-reveal .sx-frost { top: auto; bottom: -4rem; transform: scaleY(-1); }
-.sx-reveal .sx-frost.is-r { transform: scale(-1, -1); }
-.sx-reveal .sx-frost span { animation-name: sx-snow-up; }
+.sx-root .sx-fire { bottom: auto; top: -3rem; height: 30rem; width: 50rem; transform: scaleY(-1); }
+.sx-root .sx-fire.is-l { left: -5rem; }
+.sx-root .sx-fire.is-r { right: -5rem; transform: scale(-1, -1); }
+.sx-root .sx-frost { top: auto; bottom: -4rem; transform: scaleY(-1); }
+.sx-root .sx-frost.is-r { transform: scale(-1, -1); }
+.sx-root .sx-frost span { animation-name: sx-snow-up; }
 @keyframes sx-snow-up { 0% { translate: 0 22rem; rotate: 0deg; opacity: 0; } 20% { opacity: 1; } 100% { translate: 2rem 4rem; rotate: 200deg; opacity: 0; } }
 
 /* לוגו 7-בום */
@@ -1065,3 +1065,47 @@ html.sx-html, html.sx-html body { background: #07080F; }
 @keyframes sx-flash-soft { 0% { opacity: 0; } 10% { opacity: .7; } 100% { opacity: 0; } }
 .sx-boom-flash { animation-name: sx-flash-soft; }
 .sx-hit-flash { animation: sx-flash-soft .8s ease-out forwards; }
+
+/* ---------- משפט ליווי למדיה: כתובית בתחתית התמונה / הסרטון ---------- */
+.sx-media-cap {
+  position: absolute; inset-inline: 0; bottom: 0; z-index: 2;
+  padding: 2.4rem 3rem 1.4rem; text-align: center; text-wrap: balance;
+  font-family: var(--head); font-weight: 800; font-size: 2.4rem; line-height: 1.3; color: #fff;
+  text-shadow: 0 .2rem .6rem rgba(0,0,0,.85);
+  background: linear-gradient(to top, rgba(6,8,16,.94), rgba(6,8,16,.72) 60%, rgba(6,8,16,0));
+  animation: sx-cap-in .6s .3s cubic-bezier(.2,.8,.2,1) both;
+}
+.sx-media.is-big .sx-media-cap { font-size: 3.4rem; padding: 3.2rem 5rem 2rem; }
+.sx-media-audio .sx-media-cap { position: static; background: none; padding: 0; font-size: 2.6rem; }
+@keyframes sx-cap-in { from { opacity: 0; translate: 0 1rem; } to { opacity: 1; translate: 0 0; } }
+
+/* ---------- מצטרף באמצע המשחק: פס קטן ועדין בפינה, בלי להסיח את הדעת ---------- */
+.sx-joins { bottom: auto; top: 11rem; inset-inline-start: 1.2rem; gap: .5rem; }
+.sx-join-toast {
+  gap: .6rem; padding: .3rem 1.1rem .3rem .4rem; border-radius: 2rem;
+  background: rgba(8,10,20,.72); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.35);
+  font-size: 1.4rem; font-weight: 600; color: rgba(245,247,255,.85);
+  animation: sx-join-in-soft .5s ease-out both, sx-join-out .5s 4s ease-in both;
+}
+.sx-join-toast .sx-av { width: 2.8rem; height: 2.8rem; }
+.sx-join-toast b { color: #fff; font-weight: 800; }
+@keyframes sx-join-in-soft { from { opacity: 0; translate: 1.5rem 0; } }
+
+/* ---------- קרח בפינות: מעבר רך לרקע, בלי קצה חד ----------
+   הקרח הימני הפוך אופקית, לכן מרכז הזוהר (--mx) נמדד מהצד ההפוך: 10% = הפינה הימנית במסך.
+   המסכה במערכת הצירים של האלמנט עצמו – מתהפכת יחד איתו ונשארת צמודה לפינת המסך. */
+.sx-root .sx-frost.is-r { --mx: 10%; }
+.sx-root .sx-frost {
+  -webkit-mask: radial-gradient(95% 115% at var(--mx) 0%, #000 40%, rgba(0,0,0,.55) 62%, transparent 82%);
+          mask: radial-gradient(95% 115% at var(--mx) 0%, #000 40%, rgba(0,0,0,.55) 62%, transparent 82%);
+}
+
+/* שליטה מהמסך: תפריט "עוד פעולות" */
+.sx-rm-more { position: relative; display: inline-flex; }
+.sx-rm-menu {
+  position: absolute; bottom: calc(100% + .6rem); inset-inline-end: 0; display: flex; flex-direction: column; gap: .35rem;
+  padding: .5rem; border-radius: .8rem; background: rgba(8,13,24,.97); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 .6rem 2rem rgba(0,0,0,.6);
+}
+.sx-rm-menu .sx-rm-btn { justify-content: flex-start; text-decoration: none; }
+.sx-rm-btn.is-danger { color: #FFC2CF; border-color: rgba(255,60,110,.6); }

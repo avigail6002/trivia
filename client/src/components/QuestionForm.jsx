@@ -167,7 +167,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       options: [],
       answer_value: null, unit: null, scale: null, tolerance: null, ask_option: null,
       target: null, target_prime: 0,
-      media: form.media ? { file: form.media.file, kind: form.media.kind, mode: form.media.mode || 'with', sec: form.media.kind === 'image' ? Number(form.media.sec) || 0 : 0 } : null,
+      media: form.media ? { file: form.media.file, kind: form.media.kind, mode: form.media.mode || 'with', sec: form.media.kind === 'image' ? Number(form.media.sec) || 0 : 0, caption: (form.media.caption || '').trim() } : null,
     };
     if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent) }));
     if (isPoll) {
@@ -193,9 +193,11 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
     const body = buildBody();
     setBusy(true);
     try {
-      if (isEdit) await api(`/api/questions/${question.id}`, { method: 'PUT', body });
-      else await api('/api/questions', { method: 'POST', body });
-      onSaved(!isEdit);
+      // השאלה השמורה חוזרת מהשרת – כדי שמי שפתח את הטופס (למשל עורך המשחק) יוכל להשתמש בה מיד
+      const saved = isEdit
+        ? await api(`/api/questions/${question.id}`, { method: 'PUT', body })
+        : await api('/api/questions', { method: 'POST', body });
+      onSaved(!isEdit, saved);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -588,6 +590,13 @@ function MediaFields({ form, setForm, isBoom }) {
             })}
           </div>
           {isBoom && <p className="hint">בשאלת בום המדיה מוצגת תמיד לפני הבום.</p>}
+          <label style={{ marginTop: 10 }} htmlFor="media_caption">משפט שיופיע על המסך (לא חובה)</label>
+          <input
+            id="media_caption" type="text" maxLength={140} value={m.caption || ''}
+            placeholder="למשל: שימו לב לפרט הקטן בפינה…"
+            onChange={(e) => setMedia({ caption: e.target.value })}
+          />
+          <p className="hint">הסבר או ליווי קצר שמוצג כשורת כתובית בתחתית התמונה / הסרטון. {(m.caption || '').length}/140</p>
           {m.kind === 'image' && (
             <>
               <label style={{ marginTop: 10 }}>כמה זמן התמונה מוצגת?</label>

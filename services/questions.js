@@ -26,6 +26,7 @@ const numOrNull = (v) => (v == null ? null : Number(v));
 // mode: before = שלב בפני עצמו לפני השאלה · with = יחד עם נוסח השאלה · after = שלב בפני עצמו אחרי החשיפה
 const MEDIA_KINDS = ['image', 'video', 'audio'];
 const MEDIA_MODES = ['before', 'with', 'after'];
+const MEDIA_CAPTION_MAX = 140;
 const MEDIA_FILE_RE = /^[a-f0-9]{16,40}\.[a-z0-9]{2,5}$/;
 const BOOM_MAX = 999999999;   // בום: עד 9 ספרות (מגבלת ההקשה בטלפון)
 
@@ -38,15 +39,18 @@ function parseMedia(v) {
   const kind = MEDIA_KINDS.includes(m.kind) ? m.kind : 'image';
   // משך הצגת תמונה בשניות (0 = עד הלחיצה הבאה). רק לתמונות
   const sec = Math.round(Number(m.sec));
+  // משפט הסבר/ליווי שמוצג על המסך יחד עם המדיה (לא חובה)
+  const caption = String(m.caption ?? '').replace(/\s+/g, ' ').trim().slice(0, MEDIA_CAPTION_MAX);
   return {
     file: String(m.file),
     kind,
     mode: MEDIA_MODES.includes(m.mode) ? m.mode : 'with',
     sec: kind === 'image' && sec >= 1 && sec <= 120 ? sec : 0,
+    caption,
     url: '/media/' + m.file,
   };
 }
-const mediaJson = (m) => (m ? JSON.stringify({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0 }) : '');
+const mediaJson = (m) => (m ? JSON.stringify({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0, ...(m.caption ? { caption: m.caption } : {}) }) : '');
 
 // שורה מטבלת questions → Question לפי SPEC
 function toQuestion(row) {

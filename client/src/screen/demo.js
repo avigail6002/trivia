@@ -42,7 +42,8 @@ const ITEMS = [
   { id: 201, type: 'choice', category: 'תנ״ך', text: 'כמה ספרים יש בתנ״ך?', options: [['24', 100], ['22', 70], ['39', 40], ['12', 10]] },
   { id: 202, type: 'number', category: 'חשבון', text: 'כמה דקות יש בשבוע?', unit: 'דקות', answer: 10080 },
   { id: 203, type: 'poll', category: 'סקר', text: 'מה אתם הכי אוהבים לשתות בבוקר?', options: [['קפה'], ['תה'], ['מיץ'], ['מים']], ask: 1 },
-  { id: 204, type: 'choice', category: 'טבע', text: 'כמה רגליים יש לעכביש?', options: [['8', 100], ['6', 60], ['10', 40], ['4', 10]] },
+  { id: 204, type: 'choice', category: 'טבע', text: 'כמה רגליים יש לעכביש?', options: [['8', 100], ['6', 60], ['10', 40], ['4', 10]],
+    media: { kind: 'image', mode: 'with', sec: 0, caption: 'רמז: עכביש הוא בכלל לא חרק!', url: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%231b2a1f%22%2F%3E%3Cg%20stroke%3D%22%232b2b2b%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M180%20140%20Q120%2090%2070%20110%20M180%20150%20Q110%20130%2060%20160%20M185%20160%20Q120%20180%2070%20220%20M190%20170%20Q150%20220%20110%20260%20M220%20140%20Q280%2090%20330%20110%20M220%20150%20Q290%20130%20340%20160%20M215%20160%20Q280%20180%20330%20220%20M210%20170%20Q250%20220%20290%20260%22%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2242%22%20ry%3D%2250%22%20fill%3D%22%233a3a3a%22%2F%3E%3Ccircle%20cx%3D%22200%22%20cy%3D%22130%22%20r%3D%2230%22%20fill%3D%22%234a4a4a%22%2F%3E%3Ccircle%20cx%3D%22190%22%20cy%3D%22124%22%20r%3D%226%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%22124%22%20r%3D%226%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22191%22%20cy%3D%22125%22%20r%3D%223%22%20fill%3D%22%23111%22%2F%3E%3Ccircle%20cx%3D%22211%22%20cy%3D%22125%22%20r%3D%223%22%20fill%3D%22%23111%22%2F%3E%3C%2Fsvg%3E' } },
   { id: 205, type: 'number', category: 'חשבון', text: 'כמה שניות יש ביממה?', unit: 'שניות', answer: 86400 },
   { id: 206, type: 'choice', category: 'גאוגרפיה', text: 'איזו מדינה היא הגדולה בעולם בשטחה?', options: [['רוסיה', 100], ['קנדה', 75], ['סין', 50], ['ברזיל', 20]] },
   { id: 207, type: 'boom', category: 'בום', text: 'המערכת בחרה מספר סודי בן ארבע ספרות – מצאו אותו!', target: 4271 },
@@ -279,6 +280,7 @@ export function buildSnapshot({ stepIdx, k, lobbyCount, openedAt, mode, times, l
         answer_value: revealed && it.type === 'number' ? it.answer : null,
         ask_option: it.ask ?? null,
         target: null,
+        media: it.media || null, // הדגמת מדיה עם משפט ליווי (ש4)
       },
       players,
       responses,
@@ -331,6 +333,19 @@ export function buildSnapshot({ stepIdx, k, lobbyCount, openedAt, mode, times, l
   };
 }
 
+// ריצה עצמית: כמה זמן להשאיר כל שלב על המסך (אחרי שכל התגובות הגיעו) לפני המעבר לבא
+function holdFor(step) {
+  if (step.id === 'end') return 10000;
+  if (step.id === 'evening') return 6500;
+  if (step.scene === 'chapter_end') return 7500;
+  if (step.scene === 'boom') return step.hit ? 8500 : 2500;
+  if (step.scene === 'intro') return 4500;
+  if (step.scene === 'lobby') return 2500;
+  if (step.stage === 'revealed') return 8000;
+  if (step.stage === 'open' || step.stage === 'est_open') return 1800;
+  return 2600;
+}
+
 // בקר ההדגמה
 const urlParam = (name) => {
   try { return new URLSearchParams(window.location.search).get(name); } catch { return null; }
@@ -348,6 +363,7 @@ export function useDemo() {
   const [auto, setAuto] = useState(true);
   const [mode, setMode] = useState(() => (urlParam('gallery') ? 'gallery' : 'out'));
   const [lb, setLb] = useState(false);
+  const [play, setPlay] = useState(() => urlParam('play') != null); // ריצה עצמית בין השלבים
   const step = STEPS[stepIdx];
   const max = maxFor(step);
   const count = step.scene === 'lobby' ? lobbyCount : Math.min(k, max);
@@ -383,14 +399,23 @@ export function useDemo() {
 
   // הגעה אוטומטית של תגובות / ניחושים
   useEffect(() => {
-    if (!auto || !max || count >= max) return undefined;
+    if (!(auto || play) || !max || count >= max) return undefined;
     const boom = step.scene === 'boom';
     const delay = boom
       ? (count === 0 ? 4200 : 1300 + Math.random() * 1000)
       : (count === 0 ? 1400 : 450 + Math.random() * 1200);
     const t = setTimeout(add, delay);
     return () => clearTimeout(t);
-  }, [auto, max, count, add, step.scene]);
+  }, [auto, play, max, count, add, step.scene]);
+
+  // ריצה עצמית: מחכים שכל התגובות יגיעו, משאירים את השלב רגע על המסך ועוברים לבא (בסוף – מתחילים מחדש)
+  useEffect(() => {
+    if (!play || (max && count < max)) return undefined;
+    const t = setTimeout(() => {
+      if (stepIdx >= STEPS.length - 1) { setLobbyCount(3); go(0); } else go(stepIdx + 1);
+    }, holdFor(step));
+    return () => clearTimeout(t);
+  }, [play, max, count, stepIdx, step, go]);
 
   const state = useMemo(
     () => buildSnapshot({ stepIdx, k: count, lobbyCount, openedAt, mode, times, lb }),
@@ -399,7 +424,7 @@ export function useDemo() {
 
   return {
     state, step, stepIdx, steps: STEPS, go, next: () => go(stepIdx + 1), prev: () => go(stepIdx - 1),
-    add, fill, auto, setAuto, mode, setMode, lb, setLb, count, max,
+    add, fill, auto, setAuto, mode, setMode, lb, setLb, count, max, play, setPlay,
     restart: () => { setOpenedAt(Date.now()); setK(0); setTimes([]); },
   };
 }

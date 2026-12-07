@@ -69,6 +69,9 @@ export function secondaryFor(state) {
   const isPoll = typeOf(state.question?.type) === 'poll';
   if (state.stage === 'open' && !isPoll) return { action: 'reveal', label: 'סגירה וחשיפה מיד' };
   if (state.stage === 'est_open') return { action: 'reveal', label: 'סגירה וחשיפה מיד' };
+  if (state.stage === 'boom') {
+    return { action: 'reveal', label: 'סגירת הבום והכרעה', confirm: 'לסגור את הבום עכשיו? המנצח: הניחוש הקרוב ביותר (ואם אין ניחושים – הניקוד הגבוה בפרק).' };
+  }
   if (state.stage === 'chapter_end' && state.chapter && state.chapter.number < state.chapter.count) {
     return { action: 'end', label: 'סיום הערב', confirm: 'לסיים את הערב עכשיו ולהציג את הפודיום?' };
   }

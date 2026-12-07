@@ -1029,3 +1029,88 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .brand svg { height: 46px; width: auto; }
 .login-logo { margin: 0 0 6px; line-height: 0; }
 .login-logo svg { height: 120px; width: auto; }
+
+/* משפט הליווי של המדיה במסך המנחה */
+.host-media { flex-wrap: wrap; }
+.host-media-cap { flex: 1 1 100%; font-weight: 600; color: var(--ink, #161B2E); background: #FFF6E5; border: 1px solid #FFD9A8; border-radius: 8px; padding: 6px 10px; }
+
+/* עורך משחק: כפתור "שאלה חדשה" ליד כותרת המאגר */
+.pool-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pool-head h2 { margin: 0; }
+
+/* עריכת שאלה ישירות מעורך המשחק */
+.is-editable { cursor: pointer; border-radius: 4px; transition: background .15s, color .15s; }
+.is-editable:hover { background: rgba(255, 122, 0, .08); color: #b34700; text-decoration: underline dotted; text-underline-offset: 3px; }
+.pool-list li { position: relative; }
+.pool-edit { flex: none; align-self: flex-start; opacity: .55; }
+.pool-list li:hover .pool-edit, .pool-edit:focus-visible { opacity: 1; }
+.item .edit-btn { flex: none; }
+
+/* סינון קטגוריות בבחירה מרובה */
+.cat-multi { position: relative; display: inline-block; }
+.cat-multi-btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 150px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; color: inherit; cursor: pointer;
+}
+.cat-multi-btn.is-on { border-color: #ff7a00; background: #FFF4EA; font-weight: 700; }
+.cat-multi-pop {
+  position: absolute; z-index: 50; top: calc(100% + 4px); inset-inline-start: 0; min-width: 220px; max-width: 320px;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px;
+}
+.cat-multi-pop label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; flex: 1; margin: 0; font-weight: 400; }
+.cat-multi-pop label:hover { background: #FBF7EE; }
+.cat-multi-pop input { width: auto; margin: 0; }
+.cat-multi-all { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0 !important; margin-bottom: 4px !important; }
+.cat-multi-list { max-height: 280px; overflow-y: auto; }
+.cat-multi-row { display: flex; align-items: center; }
+.cat-multi-row .cat-only { font-size: .8em; padding: 2px 8px; opacity: 0; }
+.cat-multi-row:hover .cat-only, .cat-multi-row .cat-only:focus-visible { opacity: 1; }
+
+/* ---------- יומן ותוצאות ---------- */
+.report-tabs { margin: 0 0 16px; }
+.report-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .report-grid { grid-template-columns: 1fr; } }
+.report-side { position: sticky; top: 12px; max-height: calc(100vh - 40px); overflow: auto; padding: 14px; }
+.report-side h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.report-players, .report-qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.report-players button, .report-qlist button {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px;
+  background: none; font: inherit; color: inherit; text-align: start; cursor: pointer;
+}
+.report-players button:hover, .report-qlist button:hover { background: #FBF7EE; }
+.report-players button.on, .report-qlist button.on { background: #FFF4EA; border-color: #ff7a00; }
+.rp-rank { min-width: 1.6em; font-weight: 800; color: #888; text-align: center; }
+.rp-name { flex: 1; font-weight: 700; }
+.rp-score { font-weight: 800; white-space: nowrap; }
+.report-qlist button { flex-direction: column; align-items: stretch; gap: 2px; }
+.report-qlist button span { font-weight: 600; line-height: 1.3; }
+.report-qlist small { color: #888; }
+.report-main { display: grid; gap: 12px; min-width: 0; }
+.report-player-head { display: flex; align-items: center; gap: 14px; }
+.report-player-head h2 { margin: 0; }
+.report-player-head .hint { margin: 2px 0 0; }
+.report-total { margin-inline-start: auto; text-align: end; display: grid; }
+.report-total b { font-size: 1.8rem; }
+.report-chapter { padding: 12px 14px; overflow-x: auto; }
+.rc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rc-score { margin-inline-start: auto; }
+.rc-st-eliminated { background: #E3F2FD; color: #0b4a7a; }
+.rc-st-gallery { background: #F1ECF7; }
+.report-table { font-size: .92rem; }
+.report-table td { vertical-align: top; }
+.rt-q { display: flex; gap: 6px; align-items: flex-start; font-weight: 600; }
+.rt-kind { color: #888; }
+.rt-explain { color: #555; font-size: .86rem; line-height: 1.45; min-width: 260px; }
+.rt-none td { opacity: .7; }
+.rt-vote td, .rt-gallery td { background: #FAFAFA; }
+.rt-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.report-key { margin: 8px 0 0; }
+.report-presses-bar { padding: 0 0 12px; }
+.presses-table tr.is-bad td { background: #FFF1F0; }
+.report-clean { display: grid; gap: 12px; max-width: 900px; }
+.report-clean h2 { font-size: 1.1rem; margin: 0 0 6px; }
+.report-clean-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.report-clean-row input { width: auto; }
+.report-danger { border: 1px solid #f3b3b3; }
+.rt-calc { display: block; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; color: #333; text-align: right; }
+.rt-q { min-width: 200px; }

@@ -6,6 +6,8 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, QTYPES, STATUS, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from './heat.js';
 import { FlowStrip, groupChapters, modeSummary } from './flow.jsx';
+import QuestionForm from '../components/QuestionForm.jsx';
+import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 
 let seq = 0;
 const newKey = () => `k${++seq}`;
@@ -49,6 +51,7 @@ export default function GameEditor() {
   const [stops, setStops] = useState(() => new Set());   // שאלות שלפניהן הריצה האוטומטית עוצרת
   const toggleStop = (qid) => setStops((s) => { const n = new Set(s); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
   const [pool, setPool] = useState([]);
+  const [formQ, setFormQ] = useState(null); // טופס שאלה מתוך עורך המשחק: null = סגור, {} = חדשה, שאלה = עריכה
   const [loaded, setLoaded] = useState(isNew);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -179,6 +182,9 @@ export default function GameEditor() {
     else toast(`${where}: ${picked.length} שאלות הדחה + בום 💥`);
   };
 
+  // עריכת שאלה במקום – פותח את אותו טופס של מאגר השאלות
+  const editQuestion = (q) => { if (q?.id) setFormQ(q); };
+
   const renameChapter = (n, title) => setTitles((t) => ({ ...t, [n]: title }));
 
   // ---------- שמירה ----------
@@ -238,13 +244,13 @@ export default function GameEditor() {
   // ---------- מאגר ----------
   const [poolSearch, setPoolSearch] = useState('');
   const [poolType, setPoolType] = useState('');
-  const [poolCat, setPoolCat] = useState('');
+  const [poolCat, setPoolCat] = useState([]); // קטגוריות שנבחרו – ריק = הכל
   const inGame = new Set(items.map((i) => i.question_id));
   const cats = [...new Set(pool.map((q) => q.category).filter(Boolean))].sort();
   const s = poolSearch.trim();
   const available = pool.filter((q) => !inGame.has(q.id)
     && (!poolType || typeOf(q.type) === poolType)
-    && (!poolCat || q.category === poolCat)
+    && catMatch(poolCat, q)
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && typeOf(q.type) === 'boom').length;
 
@@ -269,6 +275,7 @@ export default function GameEditor() {
           </p>
         </div>
         <div className="actions">
+          {!isNew && <Link className="btn btn-outline" to={`/admin/games/${id}/report`} onClick={leave}>📋 יומן ותוצאות</Link>}
           {!isNew && <Link className="btn btn-gold" to={`/admin/host/${id}`} onClick={leave}>▶ לוח המנחה</Link>}
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>
@@ -424,6 +431,7 @@ export default function GameEditor() {
                           onRemove={() => removeItem(it.key)}
                           stop={stops.has(it.question_id)} auto={settings.autoplay}
                           onStop={() => toggleStop(it.question_id)}
+                          onEdit={() => editQuestion(it.question)}
                         />
                       );
                     })}
@@ -441,7 +449,10 @@ export default function GameEditor() {
         </div>
 
         <aside className="card pool-card">
-          <h2>מאגר השאלות</h2>
+          <div className="pool-head">
+            <h2>מאגר השאלות</h2>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}>+ שאלה חדשה</button>
+          </div>
           <p className="hint">שאלות נוספות לסוף המשחק · שאלת בום סוגרת את הפרק</p>
           <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
           <div className="pool-filters">
@@ -451,10 +462,7 @@ export default function GameEditor() {
               ))}
             </div>
             {cats.length > 0 && (
-              <select value={poolCat} onChange={(e) => setPoolCat(e.target.value)}>
-                <option value="">כל הקטגוריות</option>
-                {cats.map((c) => <option key={c}>{c}</option>)}
-              </select>
+              <CategoryMulti categories={cats} value={poolCat} onChange={setPoolCat} />
             )}
           </div>
           <ul className="pool-list">
@@ -466,7 +474,7 @@ export default function GameEditor() {
                 <li key={q.id} className={t === 'boom' ? 'pool-boom' : ''}>
                   <button type="button" className="pool-add" onClick={() => addQuestions([q])} title="הוספה למשחק">+</button>
                   <div className="pool-body">
-                    <div className="pool-text">{q.text}</div>
+                    <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>
                     <div className="pool-meta">
                       <TypeBadge type={q.type} />
                       {q.category && <span className="badge badge-cat">{q.category}</span>}
@@ -474,6 +482,7 @@ export default function GameEditor() {
                       {hint && <span className="badge">{hint}</span>}
                     </div>
                   </div>
+                  <button type="button" className="icon-btn pool-edit" onClick={() => editQuestion(q)} title="עריכת השאלה">✎</button>
                 </li>
               );
             })}
@@ -486,11 +495,31 @@ export default function GameEditor() {
           )}
         </aside>
       </div>
+
+      {/* שאלה חדשה: נשמרת במאגר הכללי ומתווספת מיד לסוף המשחק הזה.
+          עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
+      <QuestionForm
+        question={formQ} categories={cats}
+        onClose={() => setFormQ(null)}
+        onSaved={(created, q) => {
+          setFormQ(null);
+          if (!q?.id) return;
+          if (!created) {
+            setPool((list) => list.map((x) => (x.id === q.id ? q : x)));
+            setItems((list) => list.map((i) => (i.question_id === q.id ? { ...i, question: q } : i)));
+            toast('השאלה עודכנה ✓');
+            return;
+          }
+          setPool((list) => [q, ...list.filter((x) => x.id !== q.id)]);
+          addQuestions([q]);
+          toast('השאלה נשמרה במאגר ונוספה למשחק – לא לשכוח "שמירת המשחק"');
+        }}
+      />
     </div>
   );
 }
 
-function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, stop, auto, onStop }) {
+function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, stop, auto, onStop, onEdit }) {
   const q = it.question || {};
   const t = typeOf(q.type);
   const locked = it.played;
@@ -508,7 +537,7 @@ function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragO
         <span className="drag-handle" aria-hidden>{locked ? '🔒' : '⋮⋮'}</span>
         <span className="opt-num">{n}</span>
         <div className="item-text">
-          <div className="pick-text">{q.text || `שאלה ${it.question_id}`}</div>
+          <div className="pick-text is-editable" title="לחיצה לעריכת השאלה" onClick={onEdit}>{q.text || `שאלה ${it.question_id}`}</div>
           <div className="item-meta">
             <TypeBadge type={q.type} />
             <span className={`role-label ${t === 'boom' ? 'boom' : ''}`}>{role}</span>
@@ -524,6 +553,7 @@ function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragO
             onClick={onStop}
           >✋</button>
         )}
+        <button type="button" className="icon-btn edit-btn" title="עריכת השאלה" onClick={onEdit}>✎</button>
         {!locked && (
           <span className="item-tools">
             <button type="button" className="icon-btn" title="למעלה" onClick={onUp}>▲</button>

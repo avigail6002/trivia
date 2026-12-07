@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;800;900&display=swap">
 <style>
-/* קליפ של 10 שניות בלופ: שאלת בום → מתקשרים → מקישים → מתחממים → לוגו.
+/* קליפ של כ-16 שניות בלופ: מסך משחק מונפש (חשיפה, פתיח בום, ניחוש, פגיעה) → מתקשרים → מקישים → מתחממים → לוגו.
    כל התנועה מחושבת מפונקציה אחת render(t), כך שאפשר גם "לצלם" כל רגע ל-GIF. */
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -38,6 +38,12 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
     <g id="flame"><use href="#flameP" fill="url(#fo)"/><use href="#flameP" fill="url(#fm)" transform="translate(14 44) scale(.72)"/><use href="#flameP" fill="url(#fc)" transform="translate(29 86) scale(.42)"/></g>
     <g id="flake" fill="none" stroke="#E6FAFF" stroke-width="3" stroke-linecap="round"><path d="M0 -14 V14 M-12 -7 L12 7 M-12 7 L12 -7"/></g>
     <polygon id="burstP" fill="url(#burstG)" stroke="#FFF3B0" stroke-width="2" stroke-linejoin="round" points="78.0,4.8 86.5,21.5 99.2,8.9 101.0,27.0 117.6,20.4 111.1,37.7 128.0,36.6 116.8,51.0 132.6,57.2 116.3,66.3 128.4,78.8 110.8,81.3 118.0,96.8 100.3,94.0 99.8,111.5 86.7,99.8 78.0,114.8 69.3,99.8 56.2,111.5 55.7,94.0 38.0,96.8 45.2,81.3 27.6,78.8 39.7,66.3 23.4,57.2 39.2,51.0 28.0,36.6 44.9,37.7 38.4,20.4 55.0,27.0 56.8,8.9 69.5,21.5"/>
+    <clipPath id="tvClip"><rect x="40" y="380" width="1000" height="562.5" rx="24"/></clipPath>
+    <linearGradient id="tvEdge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B8F1FF"/><stop offset=".5" stop-color="#FFD23F"/><stop offset="1" stop-color="#FF4D00"/></linearGradient>
+    <linearGradient id="revG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6A00" stop-opacity=".9"/><stop offset=".45" stop-color="#2a1c2a"/><stop offset="1" stop-color="#1D6FD6" stop-opacity=".85"/></linearGradient>
+    <linearGradient id="warmG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140a12"/><stop offset=".6" stop-color="#24100c"/><stop offset="1" stop-color="#4a1a06"/></linearGradient>
+    <radialGradient id="explG"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".3" stop-color="#FFE066"/><stop offset=".7" stop-color="#FF6A00" stop-opacity=".6"/><stop offset="1" stop-color="#FF2E00" stop-opacity="0"/></radialGradient>
+    <linearGradient id="boomTxt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE066"/><stop offset="1" stop-color="#FF2E00"/></linearGradient>
   </defs>
 
   <!-- רקע קבוע -->
@@ -48,37 +54,65 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
   <path fill="url(#icicle)" d="M0 0 H1080 V26 L1050 34 L1036 110 L1018 36 L980 40 L968 78 L952 42 L900 44 L884 140 L866 46 L820 40 L806 92 L792 40 L740 44 L726 70 L710 42 L660 40 L644 120 L628 42 L580 38 L566 84 L552 40 L500 44 L486 150 L470 46 L420 40 L406 74 L392 42 L340 44 L326 106 L310 42 L262 40 L250 68 L236 40 L190 42 L174 128 L158 44 L110 40 L96 88 L82 40 L40 36 L28 64 L16 32 L0 30 Z"/>
   <g id="snow"></g>
 
-  <!-- סצנה א: שאלת הבום -->
-  <g id="sA">
-    <text id="capA1" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FF4D6D">שאלת הבום</text>
-    <text id="capA2" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FFD23F" opacity="0">פגיעה בול!</text>
-    <g transform="translate(540 500)">
-      <text y="-118" text-anchor="middle" font-size="36" font-weight="500" fill="#B8E6FF">המספר הסודי</text>
-      <rect id="tbox" x="-150" y="-92" width="300" height="184" rx="32" fill="#0b0d18" stroke="#FFD23F" stroke-width="5"/>
-      <text id="tq" y="52" text-anchor="middle" font-size="150" font-weight="900" fill="#FFD23F">?</text>
-      <text id="tn" y="52" text-anchor="middle" font-size="140" font-weight="900" fill="#FFF3B0" opacity="0">73</text>
-    </g>
-    <g transform="translate(540 705)"><g id="g1">
-      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#3EC5FF" stroke-width="4"/>
-      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#F5F7FF">52</text>
-      <use href="#flake" transform="translate(-40 0) scale(1.7)"/>
-      <text x="-140" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#3EC5FF">קר</text>
-    </g></g>
-    <g transform="translate(540 820)"><g id="g2">
-      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#FF7A00" stroke-width="4"/>
-      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#F5F7FF">68</text>
-      <use href="#flame" transform="translate(-56 -29) scale(.33)"/>
-      <text x="-140" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#FF7A00">חם</text>
-    </g></g>
-    <g transform="translate(540 935)"><g id="g3">
-      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#2A0E00" fill-opacity=".9" stroke="#FFD23F" stroke-width="5"/>
-      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#FFF3B0">73</text>
-      <text x="-110" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#FFD23F">בול!</text>
-    </g></g>
-    <g id="rays" fill="#FFE066"></g>
-    <g transform="translate(540 640)"><g id="boomS" opacity="0">
-      <use href="#burstP" transform="translate(-78 -54)"/>
-      <text y="13" text-anchor="middle" font-weight="900" font-size="36" fill="#2A0E00">בום!</text>
+  <!-- סצנה א: צילום אמיתי ממסך המשחק -->
+  <g id="sF">
+    <text id="fc1" x="540" y="300" text-anchor="middle" font-weight="900" font-size="92" fill="#FFD23F">חושפים: חם או קר?</text>
+    <text id="fc2" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FF4D6D" opacity="0">שאלת הבום!</text>
+    <text id="fc2b" x="540" y="300" text-anchor="middle" font-weight="900" font-size="92" fill="#FF7A00" opacity="0">מתחמם... מתקרר...</text>
+    <text id="fc3" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FFD23F" opacity="0">פגיעה בול!</text>
+    <rect x="34" y="374" width="1012" height="574.5" rx="30" fill="#000" stroke="url(#tvEdge)" stroke-width="8"/>
+    <g clip-path="url(#tvClip)"><g id="tvIn" transform="translate(40 380)">
+      <rect width="1000" height="563" fill="#07080F"/>
+      <!-- א: חשיפה – חם או קר -->
+      <g id="m1">
+        <rect width="1000" height="563" fill="url(#revG)"/>
+        <g id="m1av"></g>
+        <rect x="690" y="62" width="292" height="480" rx="18" fill="#0b0d18" fill-opacity=".92" stroke="#ffffff" stroke-opacity=".12"/>
+        <text x="962" y="118" font-size="36" font-weight="900" fill="#F5F7FF">כמה ספרים</text>
+        <text x="962" y="162" font-size="36" font-weight="900" fill="#F5F7FF">יש בתנ"ך?</text>
+        <g id="m1opts"></g>
+      </g>
+      <!-- ב: פתיח שאלת הבום -->
+      <g id="m2" opacity="0">
+        <rect width="1000" height="563" fill="#0a0710"/>
+        <g transform="translate(500 290)">
+          <g id="rays2" stroke="#FFB020" stroke-width="3" opacity="0">
+            <path d="M-700 0 H700 M0 -700 V700 M-500 -500 L500 500 M-500 500 L500 -500 M-700 -260 L700 260 M-700 260 L700 -260"/>
+          </g>
+          <circle id="r2a" fill="none" stroke="#FF0044" stroke-width="7" r="0" opacity="0"/>
+          <circle id="r2b" fill="none" stroke="#FFD23F" stroke-width="5" r="0" opacity="0"/>
+          <circle id="r2c" fill="none" stroke="#FF0044" stroke-width="4" r="0" opacity="0"/>
+          <text id="cd" y="92" text-anchor="middle" font-size="260" font-weight="900" fill="#FF0044" stroke="#FF6A8A" stroke-width="4">3</text>
+          <g id="boomT" opacity="0"><text y="80" text-anchor="middle" font-size="230" font-weight="900" fill="url(#boomTxt)" stroke="#2A0E00" stroke-width="4">בום!</text></g>
+          <text id="sub2" y="190" text-anchor="middle" font-size="32" font-weight="800" fill="#FF6A8A" opacity="0">שאלה שביעית · הגמר</text>
+        </g>
+        <rect id="fl2" width="1000" height="563" fill="#FFF3B0" opacity="0"/>
+      </g>
+      <!-- ג+ד: ניחושים ופגיעה -->
+      <g id="m3" opacity="0">
+        <rect width="1000" height="563" fill="url(#warmG)"/>
+        <g id="m3fl"></g>
+        <circle id="expl" cx="180" cy="300" r="0" fill="url(#explG)" opacity="0"/>
+        <g id="hitBurstP"><g id="hitBurst" opacity="0"><use href="#burstP" transform="translate(-78 -60)"/></g></g>
+        <circle id="shock1" r="0" fill="none" stroke="#FFF3B0" stroke-width="10" opacity="0"/>
+        <circle id="shock2" r="0" fill="none" stroke="#FF6A00" stroke-width="7" opacity="0"/>
+        <g id="m3av"></g>
+        <g id="parts"></g>
+        <rect x="690" y="62" width="292" height="480" rx="18" fill="#0b0d18" fill-opacity=".92" stroke="#FF4D6D" stroke-opacity=".35"/>
+        <text x="962" y="112" font-size="32" font-weight="900" fill="#F5F7FF">המערכת בחרה</text>
+        <text x="962" y="152" font-size="30" font-weight="900" fill="#F5F7FF">מספר סודי – מצאו!</text>
+        <text x="836" y="206" text-anchor="middle" font-size="19" font-weight="800" fill="#FFB27A">המספר הסודי · 4 ספרות</text>
+        <g id="m3dig"></g>
+        <g id="m3rows"></g>
+        <g id="hitT" opacity="0"><text y="-50" text-anchor="middle" font-size="34" font-weight="900" fill="#FFD23F">פגיעה!</text><text y="45" text-anchor="middle" font-size="100" font-weight="900" fill="url(#boomTxt)" stroke="#2A0E00" stroke-width="3">4271</text></g>
+        <g id="conf"></g>
+        <rect id="hitFlash" width="1000" height="563" fill="#FFF8D6" opacity="0"/>
+        <g transform="translate(250 485)"><g id="winP" opacity="0"><rect x="-150" y="-30" width="300" height="58" rx="29" fill="#FFD23F"/><text y="10" text-anchor="middle" font-size="26" font-weight="900" fill="#2A0E00">מנצח בפרק! · 500 נק׳</text></g></g>
+      </g>
+      <!-- פס עליון -->
+      <rect width="1000" height="40" fill="#000" fill-opacity=".55"/>
+      <text id="barT" x="975" y="28" font-size="22" font-weight="800" fill="#FFD23F">שאלה 1 · פרק 2</text>
+      <text x="25" y="28" text-anchor="end" font-size="22" font-weight="900" fill="#FF7A00">7-בום</text>
     </g></g>
   </g>
 
@@ -150,7 +184,7 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
     </g></g>
     <g id="pill" opacity="0">
       <rect x="190" y="985" width="700" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#FFD23F" stroke-opacity=".7" stroke-width="2"/>
-      <text x="540" y="1045" text-anchor="middle" font-weight="800" font-size="38" fill="#FFE9A8">תאריך ________ · מקום ________</text>
+      <text x="540" y="1045" text-anchor="middle" font-weight="800" font-size="38" fill="#FFE9A8">מחכים לכם...</text>
     </g>
   </g>
 
@@ -162,7 +196,7 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
 </div>
 <script>
 (() => {
-  const D = 10; // אורך הלופ בשניות
+  const D = 16.25; // אורך הלופ בשניות
   const NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
   const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
@@ -184,7 +218,6 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
     .map(([x, y, sx, sy], i) => ({ x, y, sx, sy, k: 9 + (i * 5) % 7, ph: i * 1.3, el: mk('use', { href: '#flame' }, $('flames')) }));
   const sparks = [160, 330, 520, 690, 880, 990].map((x, i) => ({ x, ph: i * 0.37, el: mk('circle', { cx: x, cy: 1250, r: 4 + (i % 3) }, $('sparks')) }));
   const snow = [[120, 150], [330, 120], [760, 140], [950, 170], [560, 110], [240, 260]].map(([x, y], i) => ({ x, y, ph: i * 0.19, el: mk('use', { href: '#flake' }, $('snow')) }));
-  const rays = Array.from({ length: 16 }, (_, i) => ({ a: (i / 16) * TAU + 0.2, d: 380 + (i % 3) * 90, el: mk('circle', { r: 8 + (i % 3) * 3 }, $('rays')) }));
   const arcs = [1, 2, 3].map((i) => {
     const r = 200 + i * 62, a = (40 * Math.PI) / 180, x = r * Math.cos(a), y = r * Math.sin(a);
     return mk('path', { d: `M${x} ${-y} A${r} ${r} 0 0 1 ${x} ${y} M${-x} ${-y} A${r} ${r} 0 0 0 ${-x} ${y}` }, $('arcs'));
@@ -201,47 +234,243 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
   }));
   const PRESS = [['7', 5.35], ['3', 5.75], ['#', 6.15]];
 
+  // ציר זמן: 0–8.5 מסך משחק מונפש, ואחריו הסצנות המונפשות (שומרות על התזמון הפנימי שלהן דרך mapOld)
+  const MAP = [[9.75, 3.0], [11.35, 5.0], [12.95, 6.8], [14.35, 8.4], [16.25, 10.0]];
+  const mapOld = (x) => { if (x < MAP[0][0]) return 2.99; for (let i = 1; i < MAP.length; i++) { const [a, oa] = MAP[i - 1], [b, ob] = MAP[i]; if (x < b) return oa + ((ob - oa) * (x - a)) / (b - a); } return 10; };
+  // ---- מסך המשחק המונפש: הכול וקטורי (צורות וטקסט), בלי תמונות ----
+  const HIT = 7.25; // רגע הפגיעה בול
+  const FEND = HIT + 2.5;
+  window.__ready = Promise.resolve();
+  const mkAv = (parent, col, letter) => {
+    const g = mk('g', {}, parent), s = mk('g', {}, g);
+    const ring = mk('circle', { r: 40, fill: 'none', stroke: '#FFB020', 'stroke-width': 6, opacity: 0 }, s);
+    mk('circle', { r: 30, fill: col, stroke: '#fff', 'stroke-width': 3 }, s);
+    const tx = mk('text', { y: 11, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 900, fill: '#fff' }, s);
+    tx.textContent = letter;
+    const ice = mk('g', { opacity: 0 }, s);
+    mk('circle', { r: 31, fill: '#B8F1FF', 'fill-opacity': 0.85, stroke: '#E6FAFF', 'stroke-width': 3 }, ice);
+    mk('path', { d: 'M-14 -20 L-2 -4 L-10 6 L4 22 M-2 -4 L14 -10', fill: 'none', stroke: '#3EC5FF', 'stroke-width': 3, 'stroke-linecap': 'round' }, ice);
+    return { g, s, ring, ice };
+  };
+  // א: שחקנים עפים למקום לפי החום
+  const AV1 = [['#FF9A1F', 'מ', 1], ['#3BB273', 'ח', 0.7], ['#9B5DE5', 'א', 1], ['#F15BB5', 'ש', 0.4], ['#00BBF9', 'ר', 0.08], ['#E9C46A', 'י', 0.7], ['#E63946', 'ד', 0.4], ['#2EC4B6', 'ל', 0.08]];
+  const av1 = AV1.map(([c, l, h], i) => {
+    const a = mkAv($('m1av'), c, l);
+    const lab = mk('text', { y: 58, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 900, fill: heat(h), opacity: 0 }, a.g);
+    lab.textContent = Math.round(h * 100) + '%';
+    return { ...a, lab, h, x0: 75 + i * 76, x1: 72 + i * 78 + (i % 2) * 12, y1: 88 + (1 - h) * 390 };
+  });
+  let opt0 = null;
+  [['100%', '24', 1], ['70%', '22', 0.7], ['40%', '39', 0.4], ['10%', '12', 0.1]].forEach(([p, n, h], i) => {
+    const col = heat(h), y = 196 + i * 74;
+    const g = mk('g', {}, $('m1opts'));
+    mk('rect', { x: 710, y, width: 252, height: 56, rx: 12, fill: col, 'fill-opacity': 0.2, stroke: col, 'stroke-width': 2 }, g);
+    const a = mk('text', { x: 945, y: y + 38, 'font-size': 26, 'font-weight': 900, fill: col }, g); a.textContent = p;
+    const b = mk('text', { x: 728, y: y + 38, 'text-anchor': 'end', 'font-size': 28, 'font-weight': 900, fill: '#F5F7FF' }, g); b.textContent = n;
+    if (i === 0) opt0 = g;
+  });
+  // ג+ד: שני פיינליסטים, ניחושים ופגיעה
+  const fl3 = Array.from({ length: 8 }, (_, i) => ({ x: -30 + i * 95, s: 0.75 + (i % 3) * 0.15, ph: i * 1.7, el: mk('use', { href: '#flame' }, $('m3fl')) }));
+  const avA = mkAv($('m3av'), '#FF9A1F', 'מ');
+  const avB = mkAv($('m3av'), '#3BB273', 'ח');
+  // ניחושים לסירוגין – כל ניחוש מקפיץ את השחקן למעלה (מתחמם) או למטה (מתקרר) לפי החום
+  const PL = { A: { av: avA, x: 170, col: '#FF9A1F' }, B: { av: avB, x: 565, col: '#3BB273' } };
+  // הניחושים האחרונים מהדמו (המספר הסודי 4271): 4300, 4320, 4255, 4262, 4276 – ואז 4271 בול
+  const HEAT = (v) => Math.max(0, 1 - Math.log(1 + Math.abs(v - 4271)) / Math.log(9000));
+  const GUESS = [[4.15, 'A', 4300], [4.77, 'B', 4320], [5.39, 'A', 4255], [6.01, 'B', 4262], [6.63, 'A', 4276], [HIT, 'A', 4271]]
+    .map(([t, p, v]) => [t, p, v, HEAT(v)]).map(([t, p, v, h], i, all) => {
+    const prev = all.slice(0, i).reverse().find((g) => g[1] === p);
+    const trend = h >= 1 ? 'hit' : !prev ? 'first' : h > prev[3] ? 'up' : 'down';
+    return { t, p, v, h, trend };
+  });
+  const tagOf = (g) => (g.trend === 'hit' ? ['בול!', '#FFD23F'] : g.trend === 'up' ? ['▲ מתחמם', '#FF7A00'] : g.trend === 'down' ? ['▼ מתקרר', '#3EC5FF'] : [g.h >= 0.9 ? 'רותח' : g.h >= 0.7 ? 'חם' : g.h >= 0.4 ? 'פושר' : 'קר', heat(g.h)]);
+  const yOf = (h) => 342 - cl((h - 0.35) / 0.65) * 205; // החום הקרוב ליעד "נמתח" כדי שהתנועה תיראה
+  const crown = mk('path', { d: 'M-26 0 L-32 -32 L-14 -14 L0 -40 L14 -14 L32 -32 L26 0 Z', fill: '#FFD23F', stroke: '#B8860B', 'stroke-width': 3, 'stroke-linejoin': 'round', opacity: 0 }, avA.s);
+  const mkBub = (parent) => {
+    const g = mk('g', { transform: 'translate(0 76)' }, parent), s = mk('g', { opacity: 0 }, g);
+    const r = mk('rect', { x: -70, y: -26, width: 140, height: 88, rx: 14, fill: '#0b0d18', stroke: '#fff', 'stroke-width': 3 }, s);
+    const n = mk('text', { y: 11, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 900, fill: '#F5F7FF' }, s);
+    const tg = mk('text', { y: 48, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 900 }, s);
+    return { s, r, n, tg };
+  };
+  const bubA = mkBub(avA.g), bubB = mkBub(avB.g);
+  const dig = [...'4271'].map((d, i) => {
+    const g = mk('g', { transform: `translate(${717 + i * 64} 222)` }, $('m3dig'));
+    const r = mk('rect', { width: 54, height: 70, rx: 10, fill: '#2a1a10', stroke: '#FFB020', 'stroke-opacity': 0.5, 'stroke-width': 2 }, g);
+    const t = mk('text', { x: 27, y: 50, 'text-anchor': 'middle', 'font-size': 42, 'font-weight': 900, fill: '#FFD23F' }, g);
+    t.textContent = '?';
+    return { d, r, t };
+  });
+  // רשימת הניחושים בצד: החדש למעלה, הישנים יורדים
+  const rows = GUESS.map((gu) => {
+    const [word, col] = tagOf(gu);
+    const s = mk('g', { opacity: 0 }, $('m3rows'));
+    mk('rect', { x: 708, y: 0, width: 256, height: 44, rx: 10, fill: col, 'fill-opacity': gu.trend === 'hit' ? 0.3 : 0.12, stroke: col, 'stroke-opacity': 0.6 }, s);
+    mk('circle', { cx: 942, cy: 22, r: 12, fill: PL[gu.p].col }, s);
+    const a = mk('text', { x: 918, y: 32, 'font-size': 26, 'font-weight': 900, fill: '#F5F7FF' }, s); a.textContent = gu.v;
+    const b = mk('text', { x: 726, y: 32, 'text-anchor': 'end', 'font-size': 22, 'font-weight': 900, fill: col }, s); b.textContent = word;
+    return { s, t0: gu.t };
+  });
+  const CC = ['#FFD23F', '#FF4D6D', '#3EC5FF', '#7CFFB2', '#FF7A00', '#B8F1FF'];
+  // ניצוצות שעפים מנקודת הפגיעה לכל הכיוונים
+  const parts = Array.from({ length: 22 }, (_, i) => {
+    const a = (i / 22) * TAU + (i % 3) * 0.13, v = 230 + ((i * 37) % 170);
+    return { a, v, el: mk('circle', { r: 4 + (i % 4) * 2, fill: ['#FFF3B0', '#FFD23F', '#FF7A00', '#FF2E00'][i % 4], opacity: 0 }, $('parts')) };
+  });
+  const conf = Array.from({ length: 40 }, (_, i) => ({ x: (i * 97) % 680, d: (i % 7) * 0.06, v: 260 + ((i * 53) % 220), rot: 200 + ((i * 71) % 400), ph: i, el: mk('rect', { x: -6, y: -9, width: 12, height: 18, rx: 2, fill: CC[i % 6], opacity: 0 }, $('conf')) }));
+
+  function renderTV(tr) {
+    const in1 = tr < 1.9, in2 = tr >= 1.9 && tr < 3.9, in3 = tr >= 3.9;
+    set($('m1'), { opacity: in1 ? 1 : 0 });
+    set($('m2'), { opacity: in2 ? 1 : 0 });
+    set($('m3'), { opacity: in3 ? 1 : 0 });
+    $('barT').textContent = in1 ? 'שאלה 1 · פרק 2' : 'שאלה 7 · שאלת הבום';
+    if (in1) {
+      av1.forEach((a, i) => {
+        const p = seg(tr, 0.15 + i * 0.06, 0.95 + i * 0.06);
+        const X = a.x0 + (a.x1 - a.x0) * eo(p), Y = 500 + (a.y1 - 500) * bo(p);
+        set(a.g, { transform: `translate(${X.toFixed(1)} ${Y.toFixed(1)})` });
+        const landed = seg(tr, 1.0 + i * 0.06, 1.2 + i * 0.06);
+        const hot = a.h >= 0.99, cold = a.h <= 0.1;
+        set(a.lab, { opacity: landed.toFixed(2) });
+        set(a.ring, { opacity: hot ? (landed * (0.6 + 0.4 * Math.sin(tr * 14))).toFixed(2) : 0 });
+        set(a.s, { transform: `scale(${(hot ? 1 + 0.08 * landed * Math.sin(tr * 14) : 1).toFixed(3)})` });
+        set(a.ice, { opacity: cold ? seg(tr, 1.3, 1.5).toFixed(2) : 0 });
+      });
+      set(opt0, { opacity: (0.75 + 0.25 * Math.sin(tr * 12)).toFixed(2) });
+    }
+    if (in2) {
+      const u = tr - 1.9;
+      const n = u < 0.25 ? '3' : u < 0.5 ? '2' : u < 0.7 ? '1' : '';
+      const cu = u < 0.25 ? u / 0.25 : u < 0.5 ? (u - 0.25) / 0.25 : (u - 0.5) / 0.2;
+      $('cd').textContent = n;
+      set($('cd'), { opacity: n ? 1 : 0, transform: `scale(${(1.35 - 0.35 * eo(cl(cu))).toFixed(3)})` });
+      const b = seg(u, 0.75, 1.05);
+      set($('boomT'), { opacity: u >= 0.75 ? 1 : 0, transform: `scale(${Math.max(0.001, bo(b)).toFixed(3)})` });
+      set($('fl2'), { opacity: u >= 0.7 ? (0.85 * (1 - seg(u, 0.7, 1.0))).toFixed(2) : 0 });
+      set($('rays2'), { opacity: u >= 0.75 ? (0.8 * seg(u, 0.75, 0.95)).toFixed(2) : 0, transform: `rotate(${(u * 25).toFixed(1)})` });
+      ['r2a', 'r2b', 'r2c'].forEach((id, k) => {
+        const q = u - 0.75 - k * 0.35;
+        const qq = q < 0 ? 0 : q % 1;
+        set($(id), { r: (30 + 560 * eo(qq)).toFixed(1), opacity: q < 0 ? 0 : (1 - qq).toFixed(2) });
+      });
+      set($('sub2'), { opacity: seg(u, 1.1, 1.3).toFixed(2) });
+    }
+    if (in3) {
+      fl3.forEach((f) => {
+        const k = 1 + 0.1 * Math.sin(tr * 9 + f.ph);
+        set(f.el, { transform: `translate(${f.x} 563) scale(${f.s} ${(f.s * k).toFixed(3)}) translate(0 -160)` });
+      });
+      // ניחושים: כל שחקן קופץ למיקום לפי החום של הניחוש האחרון שלו
+      const posOf = {};
+      for (const key of ['A', 'B']) {
+        const P = PL[key], mine = GUESS.filter((g) => g.p === key && g.t <= tr);
+        const last = mine[mine.length - 1], before = mine[mine.length - 2];
+        const h0 = before ? before.h : 0.12, h1 = last ? last.h : 0.12;
+        // החלקה רכה למיקום החדש (כמו בדמו) עם הרמה קלה ופעימה עדינה – בלי קפיצה
+        const q = last ? seg(tr, last.t, last.t + 0.7) : 1;
+        const y = yOf(h0) + (yOf(h1) - yOf(h0)) * eio(q) - (last ? 8 * Math.sin(Math.PI * q) : 0);
+        if (!(key === 'A' && tr >= HIT)) set(P.av.s, { transform: `scale(${(1 + (last ? 0.07 * Math.sin(Math.PI * q) : 0)).toFixed(3)})` });
+        posOf[key] = { x: P.x, y };
+        set(P.av.g, { transform: `translate(${P.x} ${y.toFixed(1)})` });
+        const hh = last ? h1 : 0;
+        if (key === 'A' && tr >= HIT) continue;
+        set(P.av.ring, { opacity: (hh * (0.55 + 0.35 * Math.sin(tr * 14))).toFixed(2), stroke: heat(hh) });
+      }
+      const bub = (B, key) => {
+        const mine = GUESS.filter((g) => g.p === key && g.t <= tr), last = mine[mine.length - 1];
+        if (!last) { set(B.s, { opacity: 0 }); return; }
+        const [word, col] = tagOf(last);
+        B.n.textContent = String(last.v); B.tg.textContent = word;
+        set(B.tg, { fill: col }); set(B.r, { stroke: col });
+        const x = eo(seg(tr, last.t, last.t + 0.4)), first = mine.length === 1;
+        set(B.s, { opacity: (first ? x : 0.4 + 0.6 * x).toFixed(3), transform: `scale(${(0.94 + 0.06 * x).toFixed(3)})` });
+      };
+      bub(bubA, 'A'); bub(bubB, 'B');
+      rows.forEach((r, j) => {
+        const own = seg(tr, r.t0, r.t0 + 0.4);
+        const newer = GUESS.slice(j + 1).reduce((n, g) => n + eio(seg(tr, g.t, g.t + 0.4)), 0);
+        set(r.s, { opacity: (own * (1 - seg(newer, 3, 3.4))).toFixed(2), transform: `translate(${(40 * (1 - eo(own))).toFixed(1)} ${(318 + newer * 54).toFixed(1)})` });
+      });
+      const cx = posOf.A.x, cy = posOf.A.y;
+      set($('expl'), { cx, cy: cy.toFixed(1) });
+      // פגיעה: הבזק, כדור אש, כוכב פיצוץ, גלי הדף וניצוצות
+      const ex = seg(tr, HIT, HIT + 0.9);
+      set($('expl'), { r: (30 + 420 * eo(ex)).toFixed(1), opacity: tr < HIT ? 0 : (1 - eio(ex)).toFixed(2) });
+      set($('hitFlash'), { opacity: tr < HIT ? 0 : (0.85 * (1 - seg(tr, HIT, HIT + 0.35))).toFixed(3) });
+      const bu = seg(tr, HIT, HIT + 0.7);
+      set($('hitBurstP'), { transform: `translate(${cx} ${cy.toFixed(1)})` });
+      set($('hitBurst'), { opacity: tr < HIT ? 0 : (1 - seg(tr, HIT + 0.45, HIT + 0.9)).toFixed(2), transform: `rotate(${(bu * 40).toFixed(1)}) scale(${(0.2 + 2.2 * eo(bu)).toFixed(3)})` });
+      [['shock1', 0], ['shock2', 0.15]].forEach(([sid, d]) => {
+        const k = seg(tr, HIT + d, HIT + d + 0.8);
+        set($(sid), { cx, cy: cy.toFixed(1), r: (20 + 520 * eo(k)).toFixed(1), opacity: tr < HIT + d ? 0 : (1 - k).toFixed(2) });
+      });
+      parts.forEach((p) => {
+        const k = tr - HIT;
+        if (k < 0 || k > 1.1) { set(p.el, { opacity: 0 }); return; }
+        set(p.el, { opacity: (1 - k / 1.1).toFixed(2), cx: (cx + Math.cos(p.a) * p.v * k).toFixed(1), cy: (cy + Math.sin(p.a) * p.v * k + 160 * k * k).toFixed(1) });
+      });
+      // רעידה קלה של המסך
+      const sh = tr >= HIT && tr < HIT + 0.45 ? 9 * (1 - seg(tr, HIT, HIT + 0.45)) : 0;
+      set($('tvIn'), { transform: `translate(${(40 + sh * Math.sin(tr * 90)).toFixed(1)} ${(380 + sh * Math.cos(tr * 77)).toFixed(1)})` });
+      const ph = pop(tr, HIT + 0.2, 0.35);
+      set($('hitT'), { opacity: ph.o, transform: `translate(370 190) scale(${ph.s.toFixed(3)})` });
+      dig.forEach((d, i) => {
+        const on = tr >= HIT + 0.35 + i * 0.18;
+        d.t.textContent = on ? d.d : '?';
+        set(d.r, { fill: on ? '#FFD23F' : '#2a1a10' });
+        set(d.t, { fill: on ? '#2A0E00' : '#FFD23F' });
+      });
+      conf.forEach((c) => {
+        const q = tr - HIT - 0.15 - c.d;
+        if (q < 0) { set(c.el, { opacity: 0 }); return; }
+        set(c.el, { opacity: 1, transform: `translate(${(c.x + 18 * Math.sin(q * 5 + c.ph)).toFixed(1)} ${(-20 + q * c.v).toFixed(1)}) rotate(${(q * c.rot).toFixed(0)})` });
+      });
+      if (tr >= HIT) set(avA.ring, { opacity: (0.6 + 0.4 * Math.sin(tr * 14)).toFixed(2), stroke: '#FFD23F' });
+      set(avB.ice, { opacity: seg(tr, HIT + 0.65, HIT + 0.85).toFixed(2) });
+      const w = eo(seg(tr, HIT + 1.05, HIT + 1.4));
+      set(avA.s, { transform: `scale(${(1 + 0.35 * w).toFixed(3)})` });
+      const cr = seg(tr, HIT + 1.2, HIT + 1.5);
+      set(crown, { opacity: cl(cr * 3).toFixed(2), transform: `translate(0 ${(-44 - 40 * (1 - bo(cr))).toFixed(1)})` });
+      const pw = pop(tr, HIT + 1.6, 0.35);
+      set($('winP'), { opacity: pw.o, transform: `scale(${pw.s.toFixed(3)})` });
+    }
+  }
+
+
   function render(T) {
-    const t = ((T % D) + D) % D;
+    const tr = ((T % D) + D) % D; // זמן אמיתי בלופ
+    const t = mapOld(tr);         // זמן פנימי לסצנות המונפשות
 
     // ---- רקע חי ----
-    const sA = vis(t, -1, 3.0), sB = vis(t, 3.0, 5.0), sC = vis(t, 5.0, 6.8), sD = vis(t, 6.8, 8.4), sE = vis(t, 8.4, 10.01);
-    const fadeIn = seg(t, 0, 0.15); // כניסה רכה בתחילת הלופ
+    const sB = vis(t, 3.0, 5.0), sC = vis(t, 5.0, 6.8), sD = vis(t, 6.8, 8.4), sE = vis(t, 8.4, 10.01);
     const pHeat = eio(seg(t, 6.95, 7.8));
-    const boost = 0.35 * sD * pHeat + 0.25 * (1 - seg(t, 1.95, 2.6)) * (t >= 1.95 ? 1 : 0);
-    set($('hot'), { opacity: (0.75 * sD * pHeat + 0.5 * (t >= 1.95 ? 1 - seg(t, 1.95, 2.8) : 0)).toFixed(3) });
+    const boost = 0.35 * sD * pHeat;
+    set($('hot'), { opacity: (0.75 * sD * pHeat).toFixed(3) });
     flames.forEach((f) => {
-      const k = 1 + 0.09 * Math.sin((TAU * f.k * t) / D + f.ph) + boost;
-      const sy = f.sy * k, sx = f.sx * (1 + 0.04 * Math.sin((TAU * (f.k + 3) * t) / D + f.ph));
+      const k = 1 + 0.09 * Math.sin((TAU * f.k * tr) / D + f.ph) + boost;
+      const sy = f.sy * k, sx = f.sx * (1 + 0.04 * Math.sin((TAU * (f.k + 3) * tr) / D + f.ph));
       set(f.el, { transform: `translate(${f.x} ${f.y + 160 * f.sy}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(0 -160)` });
     });
     sparks.forEach((s) => {
-      const p = ((t / 2.5 + s.ph) % 1);
+      const p = ((tr / (D / 6) + s.ph) % 1);
       set(s.el, { transform: `translate(${(-30 * p).toFixed(1)} ${(-420 * p).toFixed(1)})`, opacity: (Math.min(p / 0.12, 1) * (1 - p)).toFixed(3) });
     });
     snow.forEach((s) => {
-      const p = ((t / 5 + s.ph) % 1);
+      const p = ((tr / (D / 3) + s.ph) % 1);
       set(s.el, { transform: `translate(${(s.x + 40 * p).toFixed(1)} ${(s.y + 380 * p).toFixed(1)}) rotate(${(200 * p).toFixed(0)})`, opacity: (Math.min(p / 0.15, 1) * (1 - p)).toFixed(3) });
     });
 
-    // ---- סצנה א: בום ----
-    const hit = 1.95;
-    const shake = t >= hit ? 18 * (1 - seg(t, hit, 2.45)) : 0;
-    set($('sA'), { opacity: (sA * fadeIn).toFixed(3), transform: `translate(${(shake * Math.sin(t * 97)).toFixed(1)} ${(shake * Math.cos(t * 83)).toFixed(1)})` });
-    [['g1', 0.35], ['g2', 0.95], ['g3', 1.55]].forEach(([id, t0]) => { const p = pop(t, t0); set($(id), { opacity: p.o, transform: `scale(${p.s.toFixed(3)})` }); });
-    const reveal = seg(t, 1.72, 1.9);
-    set($('tq'), { opacity: (1 - reveal).toFixed(3) });
-    set($('tn'), { opacity: reveal.toFixed(3) });
-    set($('tbox'), { stroke: reveal > 0.5 ? '#FFF3B0' : '#FFD23F' });
-    const cap = seg(t, hit, hit + 0.2);
-    set($('capA1'), { opacity: (1 - cap).toFixed(3) });
-    set($('capA2'), { opacity: cap.toFixed(3) });
-    const bx = seg(t, hit, hit + 0.32);
-    const bS = t < hit ? 0.001 : bo(bx) * 5.2 * (1 + 0.04 * Math.sin(t * 20));
-    set($('boomS'), { opacity: t < hit ? 0 : (1 - seg(t, 2.55, 2.85)).toFixed(3), transform: `scale(${bS.toFixed(3)}) rotate(${(-8 + 8 * bx).toFixed(1)})` });
-    const rx = eo(seg(t, hit, 2.75));
-    rays.forEach((r) => set(r.el, { cx: (540 + Math.cos(r.a) * r.d * rx).toFixed(1), cy: (640 + Math.sin(r.a) * r.d * rx).toFixed(1), opacity: t < hit ? 0 : (1 - rx).toFixed(3) }));
-    set($('flash'), { opacity: t < hit ? 0 : (0.75 * (1 - seg(t, hit, 2.35))).toFixed(3) });
+    // ---- סצנה א: צילום מהמשחק ----
+    set($('sF'), { opacity: Math.min(seg(tr, 0, 0.2), 1 - seg(tr, FEND - 0.18, FEND)).toFixed(3) });
+    renderTV(tr);
+    set($('fc1'), { opacity: vis(tr, -1, 1.9, 0.15).toFixed(3) });
+    set($('fc2'), { opacity: vis(tr, 1.9, 4.1, 0.15).toFixed(3) });
+    set($('fc2b'), { opacity: vis(tr, 4.1, HIT, 0.15).toFixed(3) });
+    if (tr < 3.9) set($('tvIn'), { transform: 'translate(40 380)' });
+    set($('fc3'), { opacity: vis(tr, HIT, FEND + 1, 0.15).toFixed(3) });
+    const cut = Math.max(...[1.9, 3.9, HIT].map((c) => (tr >= c ? 1 - seg(tr, c, c + 0.25) : 0)));
+    set($('flash'), { opacity: (0.3 * cut).toFixed(3) });
 
     // ---- סצנה ב: מתקשרים ----
     set($('sB'), { opacity: sB.toFixed(3) });
@@ -301,7 +530,7 @@ svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);
   let raf = 0, start = performance.now();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const loop = (now) => { render((now - start) / 1000); raf = requestAnimationFrame(loop); };
-  if (reduce) render(9.6); else raf = requestAnimationFrame(loop);
+  if (reduce) render(13.6); else raf = requestAnimationFrame(loop);
   // לייצוא GIF: עוצר את הניגון ומצייר רגע מסוים (במילישניות)
   window.__seek = (ms) => { cancelAnimationFrame(raf); render(ms / 1000); };
 })();

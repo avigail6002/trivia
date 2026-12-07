@@ -602,4 +602,53 @@ function askCode(st, introText) {
 }
 
 router.logFor = logFor;
+
+// ---------- יומן ההקשות המלא: קריאה וניקוי (עמוד "יומן ותוצאות" בניהול) ----------
+const LOG_FILE_RE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+const logFiles = () => fs.readdirSync(LOG_DIR).filter((f) => LOG_FILE_RE.test(f)).sort();
+// כל האירועים של משחק מכל קבצי היומן (הישן קודם)
+function readAllFor(gameId, limit = 20000) {
+  const id = Number(gameId);
+  const out = [];
+  for (const f of logFiles()) {
+    for (const line of fs.readFileSync(path.join(LOG_DIR, f), 'utf8').split('\n')) {
+      if (!line) continue;
+      try { const ev = JSON.parse(line); if (Number(ev.game) === id) out.push(ev); } catch { /* שורה חתוכה */ }
+    }
+  }
+  return out.slice(-limit);
+}
+// מוחק את אירועי המשחק מהקבצים ומהזיכרון. מחזיר כמה נמחקו
+function clearFor(gameId) {
+  const id = Number(gameId);
+  let removed = 0;
+  for (const f of logFiles()) {
+    const file = path.join(LOG_DIR, f);
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    const keep = lines.filter((line) => {
+      if (!line) return false;
+      try { if (Number(JSON.parse(line).game) === id) { removed += 1; return false; } } catch { /* משאירים */ }
+      return true;
+    });
+    if (keep.length === lines.filter(Boolean).length) continue;
+    if (keep.length) fs.writeFileSync(file, keep.join('\n') + '\n'); else fs.unlinkSync(file);
+  }
+  recent.delete(id);
+  return removed;
+}
+const logFileInfo = () => logFiles().map((f) => ({ day: f.slice(0, 10), size: fs.statSync(path.join(LOG_DIR, f)).size }));
+// מחיקת קבצי יומן של ימים לפני תאריך (YYYY-MM-DD). היום עצמו לא נמחק
+function deleteLogsBefore(day) {
+  const today = new Date().toISOString().slice(0, 10);
+  let n = 0;
+  for (const f of logFiles()) {
+    const d = f.slice(0, 10);
+    if (d < day && d < today) { fs.unlinkSync(path.join(LOG_DIR, f)); n += 1; }
+  }
+  return n;
+}
+router.readAllFor = readAllFor;
+router.clearLogFor = clearFor;
+router.logFileInfo = logFileInfo;
+router.deleteLogsBefore = deleteLogsBefore;
 module.exports = router;

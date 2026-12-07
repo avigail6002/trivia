@@ -1,0 +1,428 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { api } from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import Avatar from '../components/Avatar.jsx';
+import { TypeBadge } from '../components/HeatChip.jsx';
+import { STATUS, bandOfAcc, fmt, fmtNum, pct, typeOf } from './heat.js';
+
+// יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
+// קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
+
+const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום' };
+const REASON = { score: 'ניקוד מצטבר נמוך בפרק', timeout: 'לא הקיש ניחוש בזמן (בום)', boom: 'הפסיד בבום' };
+const STAGE_NAME = { active: 'במשחק', eliminated: 'הודח', gallery: 'ביציע', spectator: 'צופה (הצטרף באמצע)' };
+const sec = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)} שנ׳`;
+
+// מה השחקן הקיש – בניסוח קריא
+function pressedText(a, q) {
+  if (!q) return a.digit != null ? `הקיש ${a.digit}` : fmtNum(a.value);
+  if (a.digit != null) {
+    const o = q.options?.[a.digit - 1];
+    return `${a.digit}${o ? ` · ${o.text}` : ''}${o && a.kind !== 'vote' ? ` (${o.percent ?? 0}%)` : ''}`;
+  }
+  if (a.kind === 'estimate' || (a.kind === 'gallery' && typeOf(q.type) === 'poll')) return `${fmtNum(a.value)}%`;
+  return `${fmtNum(a.value)}${q.unit ? ` ${q.unit}` : ''}`;
+}
+
+// הסבר החישוב של הנקודות – מפורק מתוך הערכים השמורים (דיוק, זמן, נקודות)
+function explain(a, q, settings, pollActual) {
+  if (a.kind === 'vote') return 'הצבעה בלבד – בלי ניקוד (קובעת את האחוזים לשלב ההערכה)';
+  if (a.kind === 'guess') {
+    const base = `חום ${pct(a.accuracy)}${a.correct ? ' · פגיעה בול! 🎯' : ''}`;
+    return a.points ? `${base} · ${fmt(a.points)} נק׳ ערב (כל ניחוש של שחקן גמר שלא ניצח)` : base;
+  }
+  const acc = Number(a.accuracy) || 0;
+  const t = typeOf(q?.type);
+  const why = t === 'choice' ? 'אחוז החום של התשובה שנבחרה'
+    : t === 'number' ? `קרבה לערך האמת ${fmtNum(q?.answer_value)}${q?.unit ? ` ${q.unit}` : ''}`
+    : t === 'poll' ? `קרבה לאחוז המצביעים בפועל${pollActual != null ? ` (${Math.round(pollActual)}%)` : ''}`
+    : '';
+  const pre = a.kind === 'gallery' ? 'מהיציע – נקודות ערב בלבד, לא נספר בפרק. ' : '';
+  if (acc <= 0) return `${pre}דיוק 0% (${why}) → 0 נקודות`;
+  const bonus = acc === 1 ? Number(settings?.exact_bonus) || 0 : 0;
+  const core = 1000 * acc * acc;
+  const mult = (Number(a.points) - bonus) / core;
+  return (
+    <>
+      {pre}דיוק {pct(acc)} ({why}) · מהירות ×{mult.toFixed(2)} (ענה אחרי {sec(a.ms)}){bonus ? ` · בונוס פגיעה מדויקת ${fmt(bonus)}` : ''}
+      <span className="rt-calc" dir="ltr">1000 × {acc.toFixed(2)}² × {mult.toFixed(2)}{bonus ? ` + ${fmt(bonus)}` : ''} = {fmt(a.points)}</span>
+    </>
+  );
+}
+
+export default function GameReport() {
+  const { id } = useParams();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('players');
+  const [pid, setPid] = useState(null);
+  const [qid, setQid] = useState(null);
+
+  const load = useCallback(() => api(`/api/games/${id}/report`).then(setData).catch((e) => setError(e.message)), [id]);
+  useEffect(() => { load(); }, [load]);
+
+  const view = useMemo(() => {
+    if (!data) return null;
+    const qById = new Map(data.items.map((i) => [i.question_id, i]));
+    // מספר הפריט בפרק (1..) – כך נשמרת שעת ההדחה
+    const noInChapter = new Map();
+    const counter = {};
+    for (const it of data.items) { counter[it.chapter] = (counter[it.chapter] || 0) + 1; noInChapter.set(it.question_id, counter[it.chapter]); }
+    // אחוז המצביעים בפועל בכל שאלת סקר
+    const pollActual = new Map();
+    for (const it of data.items) {
+      if (typeOf(it.question.type) !== 'poll') continue;
+      const votes = data.answers.filter((a) => a.question_id === it.question_id && a.kind === 'vote');
+      if (votes.length) pollActual.set(it.question_id, (100 * votes.filter((v) => v.digit === (it.question.ask_option || 1)).length) / votes.length);
+    }
+    const byPlayer = new Map(data.players.map((p) => [p.id, p]));
+    return { qById, noInChapter, pollActual, byPlayer };
+  }, [data]);
+
+  if (error) return <div className="alert alert-error">{error}</div>;
+  if (!data || !view) return <p className="subtitle">טוען…</p>;
+
+  const { game, players, chapters, items, answers, settings, standings } = data;
+  const curPid = pid ?? players[0]?.id ?? null;
+  const curQid = qid ?? items[0]?.question_id ?? null;
+
+  return (
+    <div className="report">
+      <div className="page-head">
+        <div>
+          <p className="crumbs"><Link to="/admin/games">משחקים</Link> ‹</p>
+          <h1>📋 יומן ותוצאות · {game.name}</h1>
+          <p className="subtitle">
+            קוד <span className="code-chip">{game.join_code}</span> · <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>
+            {' '}· {players.length} שחקנים · {answers.length} תגובות שמורות · {chapters.length} פרקים
+          </p>
+        </div>
+        <div className="actions">
+          <button className="btn btn-outline" onClick={() => { load(); toast('עודכן'); }}>⟳ רענון</button>
+          <Link className="btn btn-gold" to={`/admin/host/${game.id}`}>▶ לוח המנחה</Link>
+        </div>
+      </div>
+
+      <div className="seg report-tabs" role="tablist">
+        {[['players', '👤 לפי שחקן'], ['questions', '❓ לפי שאלה'], ['presses', '📞 כל ההקשות'], ['clean', '🧹 ניקוי']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'players' && (
+        <PlayersTab {...{ players, chapters, items, answers, settings, standings, view, curPid, setPid }} />
+      )}
+      {tab === 'questions' && (
+        <QuestionsTab {...{ players, items, answers, settings, view, curQid, setQid }} />
+      )}
+      {tab === 'presses' && <PressesTab gameId={game.id} view={view} players={players} />}
+      {tab === 'clean' && <CleanTab game={game} reload={load} toast={toast} confirm={confirm} />}
+    </div>
+  );
+}
+
+// ---------- לפי שחקן ----------
+function PlayersTab({ players, chapters, items, answers, settings, standings, view, curPid, setPid }) {
+  if (!players.length) return <div className="card"><p className="hint">עוד אין שחקנים במשחק הזה.</p></div>;
+  const p = view.byPlayer.get(curPid);
+  const mine = answers.filter((a) => a.player_id === curPid);
+  const chNums = [...new Set(items.map((i) => i.chapter))];
+  const sum = (list) => list.reduce((s, a) => s + (Number(a.points) || 0), 0);
+  const bonusTotal = chapters.filter((c) => c.winner_id === curPid).reduce((s, c) => s + (Number(c.winner_bonus) || 0), 0);
+  return (
+    <div className="report-grid">
+      <aside className="card report-side">
+        <h2>טבלת הערב</h2>
+        <ol className="report-players">
+          {players.map((pl) => (
+            <li key={pl.id}>
+              <button type="button" className={pl.id === curPid ? 'on' : ''} onClick={() => setPid(pl.id)}>
+                <span className="rp-rank">{pl.rank}</span>
+                <Avatar avatar={pl.avatar} name={pl.name} size={30} />
+                <span className="rp-name">{pl.name}</span>
+                <span className="rp-score">{pl.chapter_wins ? `🏆${pl.chapter_wins} · ` : ''}{fmt(pl.evening_score)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="report-main">
+        <div className="card report-player-head">
+          <Avatar avatar={p.avatar} name={p.name} size={56} />
+          <div>
+            <h2>{p.name}</h2>
+            <p className="hint" dir="auto">{p.phone || ''} · מקום {p.rank} בערב</p>
+          </div>
+          <div className="report-total">
+            <b>{fmt(p.evening_score)}</b>
+            <small>
+              נקודות ערב = {fmt(sum(mine))} מהשאלות{bonusTotal ? ` + ${fmt(bonusTotal)} בונוס בום` : ''}
+              {p.chapter_wins ? ` · ניצח ב-${p.chapter_wins} פרקים` : ''}
+            </small>
+          </div>
+        </div>
+        {chNums.map((n) => {
+          const ch = chapters.find((c) => c.number === n);
+          const st = standings.find((s) => s.chapter === n && s.player_id === curPid);
+          const chItems = items.filter((i) => i.chapter === n);
+          const chAns = mine.filter((a) => chItems.some((i) => i.question_id === a.question_id));
+          const chScore = sum(chAns.filter((a) => a.kind === 'answer' || a.kind === 'estimate'));
+          const won = ch && ch.winner_id === curPid;
+          return (
+            <div key={n} className="card report-chapter">
+              <div className="rc-head">
+                <b>פרק {n}{ch?.title ? ` · ${ch.title}` : ''}</b>
+                {!ch && <span className="badge">עוד לא נפתח</span>}
+                {st && <span className={`badge rc-st-${st.status}`}>{won ? 'ניצח בפרק 🏆' : STAGE_NAME[st.status] || st.status}</span>}
+                {st?.eliminated_at && <span className="hint">הודח בשאלה {st.eliminated_at}{st.eliminated_reason ? ` – ${REASON[st.eliminated_reason] || st.eliminated_reason}` : ''}</span>}
+                <span className="rc-score">ניקוד בפרק: <b>{fmt(chScore)}</b>{won && ch.winner_bonus ? ` · בונוס בום +${fmt(ch.winner_bonus)}` : ''}</span>
+              </div>
+              <table className="table report-table">
+                <thead><tr><th>#</th><th>שאלה</th><th>מה הקיש</th><th>זמן</th><th>חום</th><th>נקודות</th><th>הסבר</th></tr></thead>
+                <tbody>
+                  {chItems.map((it) => {
+                    const rows = chAns.filter((a) => a.question_id === it.question_id).sort((a, b) => a.seq - b.seq || a.id - b.id);
+                    const no = view.noInChapter.get(it.question_id);
+                    if (!rows.length) {
+                      return (
+                        <tr key={it.question_id} className="rt-none">
+                          <td className="num">{no}</td>
+                          <td><QText it={it} /></td>
+                          <td colSpan={5} className="hint">{ch ? 'אין תגובה שמורה (לא הקיש / לא השתתף / השאלה עוד לא נשאלה)' : '—'}</td>
+                        </tr>
+                      );
+                    }
+                    return rows.map((a, k) => (
+                      <AnswerRow key={a.id} a={a} q={it.question} first={k === 0} span={rows.length} no={no} it={it}
+                        settings={settings} pollActual={view.pollActual.get(it.question_id)} />
+                    ));
+                  })}
+                </tbody>
+              </table>
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+function QText({ it }) {
+  return (
+    <div className="rt-q">
+      <TypeBadge type={it.question.type} />
+      <span>{it.question.text}</span>
+    </div>
+  );
+}
+
+function AnswerRow({ a, q, first, span, no, it, settings, pollActual, who }) {
+  const b = a.accuracy != null ? bandOfAcc(a.accuracy) : null;
+  return (
+    <tr className={`rt-${a.kind}`}>
+      {first && <td className="num" rowSpan={span}>{no}</td>}
+      {first && !who && <td rowSpan={span}><QText it={it} /></td>}
+      {who && <td>{who}</td>}
+      <td><small className="rt-kind">{KIND_LABEL[a.kind] || a.kind}{a.seq ? ` ${a.seq}` : ''}</small> <b dir="auto">{pressedText(a, q)}</b></td>
+      <td className="num">{sec(a.ms)}</td>
+      <td>{b ? <span className="heat-chip" style={{ background: b.color, color: b.ink }}>{pct(a.accuracy)}</span> : '—'}</td>
+      <td className="num"><b>{a.kind === 'vote' ? '—' : fmt(a.points)}</b></td>
+      <td className="rt-explain">{explain(a, q, settings, pollActual)}</td>
+    </tr>
+  );
+}
+
+// ---------- לפי שאלה ----------
+function QuestionsTab({ players, items, answers, settings, view, curQid, setQid }) {
+  const it = view.qById.get(curQid);
+  if (!it) return <div className="card"><p className="hint">אין שאלות במשחק.</p></div>;
+  const q = it.question;
+  const rows = answers.filter((a) => a.question_id === curQid)
+    .sort((a, b) => (b.points - a.points) || a.player_id - b.player_id || a.seq - b.seq);
+  const answered = new Set(rows.map((a) => a.player_id));
+  const silent = players.filter((p) => !answered.has(p.id));
+  const t = typeOf(q.type);
+  return (
+    <div className="report-grid">
+      <aside className="card report-side">
+        <h2>שאלות המשחק</h2>
+        <ol className="report-qlist">
+          {items.map((i) => (
+            <li key={i.question_id}>
+              <button type="button" className={i.question_id === curQid ? 'on' : ''} onClick={() => setQid(i.question_id)}>
+                <small>פרק {i.chapter} · {view.noInChapter.get(i.question_id)}</small>
+                <span>{i.question.text}</span>
+                <small>{answers.filter((a) => a.question_id === i.question_id && a.kind !== 'vote').length} תגובות</small>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="report-main">
+        <div className="card">
+          <QText it={it} />
+          <p className="hint report-key">
+            {t === 'choice' && <>תשובות: {q.options.map((o, i) => `${i + 1}. ${o.text} (${o.percent ?? 0}%)`).join(' · ')}</>}
+            {t === 'number' && <>ערך האמת: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b></>}
+            {t === 'poll' && <>שואלים על תשובה {q.ask_option || 1}: {q.options[(q.ask_option || 1) - 1]?.text}{view.pollActual.has(curQid) ? ` · הצביעו בפועל ${Math.round(view.pollActual.get(curQid))}%` : ''}</>}
+            {t === 'boom' && <>המספר הסודי בפרק: <b>{q.target ?? 'הוגרל בפתיחת הבום'}</b></>}
+            {' '}· זמן מענה {q.time_limit_sec} שנ׳ · בונוס פגיעה {fmt(settings.exact_bonus)}
+          </p>
+        </div>
+        <div className="card">
+          <table className="table report-table">
+            <thead><tr><th>#</th><th>שחקן</th><th>מה הקיש</th><th>זמן</th><th>חום</th><th>נקודות</th><th>הסבר</th></tr></thead>
+            <tbody>
+              {rows.map((a, k) => {
+                const p = view.byPlayer.get(a.player_id);
+                return (
+                  <AnswerRow key={a.id} a={a} q={q} first no={k + 1} span={1} it={it} settings={settings}
+                    pollActual={view.pollActual.get(curQid)}
+                    who={<span className="rt-who"><Avatar avatar={p?.avatar} name={p?.name} size={24} /> {p?.name || `#${a.player_id}`}</span>} />
+                );
+              })}
+              {!rows.length && <tr><td colSpan={7} className="hint">אין תגובות שמורות לשאלה הזו</td></tr>}
+            </tbody>
+          </table>
+          {silent.length > 0 && rows.length > 0 && <p className="hint">בלי תגובה שמורה: {silent.map((p) => p.name).join(', ')}</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ---------- כל ההקשות מימות ----------
+const pressed = (r) => r.value != null && r.value !== 'None' && r.value !== '';
+const isBad = (r) => (pressed(r) && !/: ok$|: win$|icon .*: ok/.test(r.note || '')) || r.ms > 1500 || r.recovered || /error/.test(r.note || '');
+
+function PressesTab({ gameId, view, players }) {
+  const [rows, setRows] = useState(null);
+  const [who, setWho] = useState('');
+  const [onlyPress, setOnlyPress] = useState(true);
+  const [onlyBad, setOnlyBad] = useState(false);
+  const [live, setLive] = useState(false);
+  const [q, setQ] = useState('');
+  const load = useCallback(() => api(`/api/games/${gameId}/presses`).then(setRows).catch(() => setRows([])), [gameId]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!live) return undefined;
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, [live, load]);
+  if (!rows) return <p className="subtitle">טוען…</p>;
+  const s = q.trim();
+  const list = rows.filter((r) => (!who || String(r.player) === who)
+    && (!onlyPress || pressed(r) || r.ev)
+    && (!onlyBad || isBad(r))
+    && (!s || JSON.stringify(r).includes(s)));
+  return (
+    <div className="card">
+      <div className="toolbar report-presses-bar">
+        <select value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">כל השחקנים</option>
+          {players.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
+        </select>
+        <input type="search" placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="check-line"><input type="checkbox" checked={onlyPress} onChange={(e) => setOnlyPress(e.target.checked)} /> רק הקשות ואירועים</label>
+        <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק חריגות</label>
+        <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>
+        <span className="hint">{list.length} מתוך {rows.length}</span>
+      </div>
+      <div className="table-wrap">
+        <table className="table report-table presses-table">
+          <thead><tr><th>זמן</th><th>שחקן</th><th>משתנה</th><th>הקשה</th><th>מה קרה</th><th>שיחה</th></tr></thead>
+          <tbody>
+            {list.slice(0, 2000).map((r, i) => (
+              <tr key={`${r.t}:${r.call}:${i}`} className={isBad(r) ? 'is-bad' : ''}>
+                <td dir="ltr" className="num">{new Date(r.t).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
+                <td>{view.byPlayer.get(r.player)?.name || <span dir="ltr">{r.phone || '—'}</span>}</td>
+                <td dir="ltr">{r.var || r.ev || ''}</td>
+                <td dir="ltr"><b>{pressed(r) ? r.value : ''}</b></td>
+                <td>{r.note || (pressed(r) ? 'ההקשה לא טופלה' : r.ev === 'hangup' ? 'ניתוק' : '')}{r.recovered ? ' · שוחזר אחרי אתחול' : ''}{r.dup ? ' · כפולה' : ''}{r.ms > 1500 ? ` · איטי ${r.ms}ms` : ''}</td>
+                <td dir="ltr"><small>{String(r.call || '').slice(-6)}</small></td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={6} className="hint">אין רשומות{rows.length ? ' שמתאימות לסינון' : ' ביומן של המשחק הזה'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {list.length > 2000 && <p className="hint">מוצגות 2000 הרשומות האחרונות. אפשר לצמצם בסינון.</p>}
+    </div>
+  );
+}
+
+// ---------- ניקוי ----------
+function CleanTab({ game, reload, toast, confirm }) {
+  const [files, setFiles] = useState(null);
+  const loadFiles = useCallback(() => api('/api/games/logs/files').then(setFiles).catch(() => setFiles([])), []);
+  useEffect(() => { loadFiles(); }, [loadFiles]);
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const [before, setBefore] = useState(monthAgo);
+  const kb = (n) => `${Math.max(1, Math.round(n / 1024))}KB`;
+
+  const clearPresses = async () => {
+    if (!(await confirm({ title: 'לנקות את יומן ההקשות?', text: `כל ההקשות שנרשמו למשחק "${game.name}" יימחקו מהיומן. הניקוד והתוצאות לא משתנים.`, ok: 'ניקוי היומן', tone: 'danger' }))) return;
+    try {
+      const r = await api(`/api/games/${game.id}/presses`, { method: 'DELETE' });
+      toast(`נמחקו ${r.removed} רשומות מהיומן`);
+      loadFiles();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const deleteOld = async () => {
+    if (!(await confirm({ title: 'למחוק יומנים ישנים?', text: `קבצי יומן ההקשות (של כל המשחקים) מלפני ${before.split('-').reverse().join('/')} יימחקו. היום עצמו נשמר תמיד.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    try {
+      const r = await api(`/api/games/logs/files?before=${before}`, { method: 'DELETE' });
+      toast(`נמחקו ${r.removed} קבצים`);
+      loadFiles();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const resetResults = async () => {
+    if (!(await confirm({
+      title: 'למחוק את כל התוצאות של המשחק?',
+      text: 'כל התשובות, הפרקים והניקוד של המשחק יימחקו והוא יחזור לטיוטה. השחקנים יוסרו מהמשחק (הם נשארים ברשימת השחקנים הכללית). אי אפשר לבטל.',
+      ok: 'מחיקת התוצאות', tone: 'danger',
+    }))) return;
+    try {
+      await api(`/api/games/${game.id}/reset`, { method: 'POST' });
+      toast('התוצאות נמחקו והמשחק חזר לטיוטה');
+      reload();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  return (
+    <div className="report-clean">
+      <div className="card">
+        <h2>📞 יומן ההקשות של המשחק הזה</h2>
+        <p className="hint">מוחק רק את רישום ההקשות (לאבחון). התשובות, הניקוד וטבלת הערב נשארים כמו שהם.</p>
+        <button className="btn btn-danger" onClick={clearPresses}>ניקוי יומן ההקשות של "{game.name}"</button>
+      </div>
+      <div className="card">
+        <h2>🗂 קבצי היומן במחשב (כל המשחקים)</h2>
+        <p className="hint">קובץ אחד לכל יום. אפשר למחוק ימים ישנים כדי לפנות מקום.</p>
+        {files && (
+          <p className="hint">
+            {files.length ? <>{files.length} ימים · סה״כ {kb(files.reduce((s, f) => s + f.size, 0))} · {files.map((f) => `${f.day.split('-').reverse().join('/')} (${kb(f.size)})`).join(' · ')}</> : 'אין קבצי יומן'}
+          </p>
+        )}
+        <div className="report-clean-row">
+          <label htmlFor="rep_before">מחיקת כל הימים שלפני</label>
+          <input type="date" id="rep_before" value={before} onChange={(e) => setBefore(e.target.value)} />
+          <button className="btn btn-outline" disabled={!before} onClick={deleteOld}>מחיקה</button>
+        </div>
+      </div>
+      <div className="card report-danger">
+        <h2>⚠ מחיקת כל התוצאות של המשחק</h2>
+        <p className="hint">
+          להתחלה נקייה של אותו משחק (למשל אחרי משחק ניסיון). השאלות וההגדרות נשמרות.
+          אם רוצים להתחיל מחדש <b>ולהשאיר את השחקנים</b> – משתמשים ב"התחלה מחדש" בלוח המנחה.
+        </p>
+        <button className="btn btn-danger" disabled={game.status === 'draft'} onClick={resetResults}>מחיקת כל התוצאות</button>
+        {game.status === 'draft' && <p className="hint">המשחק בטיוטה – אין תוצאות למחוק.</p>}
+      </div>
+    </div>
+  );
+}

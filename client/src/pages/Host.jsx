@@ -462,6 +462,7 @@ function HostMedia({ media }) {
       {media.kind === 'video' && <video src={media.url} muted controls preload="metadata" />}
       {media.kind === 'audio' && <audio src={media.url} controls preload="none" />}
       <span className="badge">🖼 מדיה · {MEDIA_MODE_LABEL[media.mode] || media.mode}</span>
+      {media.caption && <span className="host-media-cap">💬 {media.caption}</span>}
     </div>
   );
 }
@@ -484,7 +485,7 @@ function YemotLog({ gameId, byId }) {
   const list = onlyBad ? rows.filter(bad) : rows.filter((r) => pressed(r) || r.note || r.ev);
   return (
     <details className="card yemot-log" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>📞 יומן ימות המשיח {open && <small>· מתעדכן כל 3 שניות</small>}</summary>
+      <summary>📞 יומן ימות המשיח {open && <small>· מתעדכן כל 3 שניות · <a href={`/admin/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
       <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק הקשות שלא נקלטו / חריגות</label>
       <div className="yl-table">
         {list.slice(0, 120).map((r, i) => (
