@@ -272,10 +272,10 @@ export default function GameEditor() {
           <p className="subtitle">
             {!isNew && <>קוד <span className="code-chip">{meta.join_code}</span> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
             {modeSummary(items) || 'עוד אין שאלות'}
+            {!isNew && <> · <Link className="link-quiet" to={`/admin/games/${id}/report`} onClick={leave} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
         </div>
         <div className="actions">
-          {!isNew && <Link className="btn btn-outline" to={`/admin/games/${id}/report`} onClick={leave}>📋 יומן ותוצאות</Link>}
           {!isNew && <Link className="btn btn-gold" to={`/admin/host/${id}`} onClick={leave}>▶ לוח המנחה</Link>}
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>

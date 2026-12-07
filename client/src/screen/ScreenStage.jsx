@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
-import { usePhase, useViewport } from './hooks.js';
+import { useOnce, usePhase, useViewport } from './hooks.js';
 import { TIMED, isFire, firstName, unit01 } from './heat.js';
 import Avatar from '../components/Avatar.jsx';
 import { sound } from './sound.js';
@@ -291,6 +291,15 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
   }, [running, left, limit]);
   useEffect(() => () => sound.tension(null), []);
 
+  // מוזיקת רקע: מלאה בין השאלות, חלשה יותר כשהשעון רץ, שקטה בבום (שם יש דופק ומתח משלו)
+  // ובזמן וידאו/אודיו של שאלה (כדי לא להתנגש בקול שלהם)
+  const mkind = state.question?.media?.kind;
+  const mediaSound = (mkind === 'video' || mkind === 'audio')
+    && (scene === 'media' || (scene === 'question' && state.question?.media?.mode === 'with' && stage !== 'revealed'));
+  const musicLevel = scene === 'boom' || mediaSound ? 0 : state.paused ? 0.3 : running ? 0.5 : 1;
+  useEffect(() => { sound.music(musicLevel); }, [musicLevel]);
+  useEffect(() => () => sound.music(0), []);
+
   // שלבי החשיפה
   useEffect(() => {
     if (scene !== 'question' || stage !== 'revealed') return;
@@ -314,7 +323,8 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
 // פתיל בוער לרוחב המסך – מתקצר עד סוף הזמן
 function Fuse({ state, serverNow }) {
   const total = (state.time_limit_sec || 1) * 1000;
-  const elapsed = Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0)));
+  // מחושב פעם אחת בלבד – אחרת הפתיל קופץ קדימה בכל רענון ונגמר מוקדם
+  const elapsed = useOnce(`${state.opened_at}:${total}`, () => Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0))));
   return (
     <div className="sx-fuse" aria-hidden>
       <i style={{ animationDuration: `${total}ms`, animationDelay: `${-elapsed}ms` }} />

@@ -302,7 +302,7 @@ async function run(seeded) {
   await pollAll(P);
   check('choice prompt', P[0].lastVar.startsWith(`ans_${qYears.id}_`) && P[0].last.includes('שאלה 1') && P[0].last.includes('הקישו 1 עד 4') && P[0].digitsAllowed === '', P[0].last);
   sc = await screen(gid);
-  check('screen: question shown, percents hidden while open', sc.stage === 'open' && sc.question.type === 'choice' && sc.question.options.every((o) => o.percent === null) && sc.time_limit_sec === 20, sc.question);
+  check('screen: question shown, percents hidden while open', sc.stage === 'open' && sc.question.type === 'choice' && sc.question.options.every((o) => o.percent === null) && sc.time_limit_sec === 10, sc.question);
   const picks1 = [1, 1, 1, 2, 2, 3];
   for (let i = 0; i < 6; i++) await P[i].press(picks1[i]);
   check('answer receipt', P[0].last.includes('קלטנו את תשובה 1'), P[0].last);

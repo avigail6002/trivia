@@ -1109,3 +1109,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
 }
 .sx-rm-menu .sx-rm-btn { justify-content: flex-start; text-decoration: none; }
 .sx-rm-btn.is-danger { color: #FFC2CF; border-color: rgba(255,60,110,.6); }
+
+/* כפתור מוזיקת הרקע כבוי */
+.sx-mute.is-off { position: relative; }
+.sx-mute.is-off::after { content: ''; position: absolute; inset: 22% 48%; background: currentColor; transform: rotate(45deg); border-radius: 2px; }

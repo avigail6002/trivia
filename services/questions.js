@@ -113,7 +113,7 @@ function validate(input = {}) {
     type,
     category: clean(input.category),
     difficulty: blank(input.difficulty) ? 2 : Number(input.difficulty),
-    time_limit_sec: blank(input.time_limit_sec) ? 20 : Number(input.time_limit_sec),
+    time_limit_sec: blank(input.time_limit_sec) ? 10 : Number(input.time_limit_sec),
     options: hasOptions ? rawOptions
       .map((o) => (o && typeof o === 'object' ? o : { text: o }))
       .filter((o) => clean(o.text) !== '')

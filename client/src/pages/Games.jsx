@@ -75,9 +75,9 @@ export default function Games() {
               <footer className="gc-actions">
                 <Link className="btn btn-gold btn-sm" to={`/admin/host/${g.id}`}>▶ לוח המנחה</Link>
                 <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/edit`}>עריכה</Link>
-                <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">📋 יומן ותוצאות</Link>
                 <a className="btn btn-ghost btn-sm" href={`/screen/${g.id}`} target="_blank" rel="noreferrer">מסך ↗</a>
                 <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g)}>מחיקה</button>
+                <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
               </footer>
             </article>
           );

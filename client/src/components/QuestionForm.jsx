@@ -6,6 +6,8 @@ import {
 } from '../admin/heat.js';
 import Modal from './Modal.jsx';
 import { HeatChip } from './HeatChip.jsx';
+import { useToast } from './Toast.jsx';
+import { removeDraft, saveDraft } from './drafts.js';
 
 const PRESETS = [100, 70, 40, 10, 0];
 const DEFAULT_PERCENTS = [0, 0, 0, 0];   // שאלה חדשה מתחילה נקייה – כל התשובות 0%
@@ -23,7 +25,7 @@ const MAX_OPTS = 4;
 const blankOptions = () => DEFAULT_PERCENTS.map((percent) => ({ text: '', percent }));
 
 const EMPTY = {
-  text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 20, options: [],
+  text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 10, options: [],
   answer_value: '', unit: '', scale: 'percent', tolerance: '', ask_option: 1,
   target: '', target_random: true, target_prime: false, media: null,
 };
@@ -52,10 +54,23 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const focusKey = useRef(null);
+  const draftId = useRef(null);      // הטיוטה שממנה נפתח הטופס (אם נפתח מטיוטה)
+  const [openSeq, setOpenSeq] = useState(0);
+  const toast = useToast();
   const isEdit = Boolean(question?.id);
 
   useEffect(() => {
     if (!question) return;
+    setOpenSeq((n) => n + 1);
+    // המשך עבודה על טיוטה שמורה
+    if (question._draft) {
+      const d = question._draft;
+      draftId.current = d.did;
+      setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: d.form?.media || null });
+      setError('');
+      return;
+    }
+    draftId.current = null;
     const type = typeOf(question.type);
     const opts = question.options?.length
       ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0 }))
@@ -197,12 +212,27 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       const saved = isEdit
         ? await api(`/api/questions/${question.id}`, { method: 'PUT', body })
         : await api('/api/questions', { method: 'POST', body });
+      removeDraft(draftId.current);
+      draftId.current = null;
       onSaved(!isEdit, saved);
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
+  };
+
+  // שמירה כטיוטה: בלי בדיקות תקינות. נשמרת בדפדפן בלבד – לא נכנסת למאגר ולא למשחקים עד שמשלימים ושומרים
+  const handleDraft = () => {
+    const did = draftId.current || `d${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+    const { options, ...rest } = form;
+    saveDraft({
+      did, qid: question?.id || null, savedAt: Date.now(),
+      form: { ...rest, options: options.map(({ key, ...o }) => o) },
+    });
+    draftId.current = did;
+    toast?.('נשמר כטיוטה – אפשר להמשיך ממנה בעמוד "מאגר השאלות"');
+    onClose();
   };
 
   const hasBoiling = form.options.some((o) => Number(o.percent) >= 90);
@@ -217,6 +247,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       onSubmit={handleSubmit}
       footer={<>
         <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
+        <button type="button" className="btn btn-outline" disabled={busy} onClick={handleDraft} title="שמירה בלי להשלים את כל השדות – השאלה לא תיכנס למאגר עד שתשלימו אותה">שמירה כטיוטה</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}
     >
@@ -348,10 +379,10 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       <div className="row">
         <div className="field">
           <label htmlFor="f_category">קטגוריה</label>
-          <input type="text" id="f_category" list="categoryList" value={form.category || ''} onChange={set('category')} />
-          <datalist id="categoryList">
-            {categories.map((c) => <option key={c} value={c} />)}
-          </datalist>
+          <CategoryPicker
+            key={openSeq} value={form.category || ''} categories={categories}
+            onChange={(v) => setForm((f) => ({ ...f, category: v }))}
+          />
         </div>
         <div className="field">
           <label htmlFor="f_difficulty">רמת קושי</label>
@@ -372,6 +403,50 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
         )}
       </div>
     </Modal>
+  );
+}
+
+// ---------- קטגוריה: בחירה מהרשימה הקיימת, או הקלדת קטגוריה חדשה ----------
+const NEW_CAT = '__new__';
+function CategoryPicker({ value, categories, onChange }) {
+  const list = categories || [];
+  const [typing, setTyping] = useState(() => Boolean(value) && !list.includes(value));
+  const focusNow = useRef(false);
+  // קטגוריה שנטענה ואינה ברשימה (למשל מטיוטה) – מציגים אותה בשדה ההקלדה
+  useEffect(() => {
+    if (value && !list.includes(value)) setTyping(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  if (typing) {
+    return (
+      <div className="cat-pick">
+        <input
+          type="text" id="f_category" value={value} placeholder="שם הקטגוריה החדשה"
+          ref={(el) => { if (el && focusNow.current) { el.focus(); focusNow.current = false; } }}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {list.length > 0 && (
+          <button
+            type="button" className="btn btn-ghost btn-sm"
+            onClick={() => { setTyping(false); if (!list.includes(value.trim())) onChange(''); else onChange(value.trim()); }}
+          >מהרשימה</button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <select
+      id="f_category" value={list.includes(value) ? value : ''}
+      onChange={(e) => {
+        if (e.target.value === NEW_CAT) { focusNow.current = true; setTyping(true); onChange(''); }
+        else onChange(e.target.value);
+      }}
+    >
+      <option value="">— ללא קטגוריה —</option>
+      {list.map((c) => <option key={c} value={c}>{c}</option>)}
+      <option value={NEW_CAT}>➕ קטגוריה חדשה…</option>
+    </select>
   );
 }
 

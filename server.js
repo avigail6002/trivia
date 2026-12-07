@@ -20,7 +20,8 @@ if (process.execArgv.some((a) => a.startsWith('--watch'))) {
 
 app.use(express.json());
 // rawBody: נקודת הקצה של ימות מפענחת את הגוף בעצמה (בלי מגבלות המערך/המפתחות של qs)
-app.use(express.urlencoded({ extended: true, limit: '2mb', verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
+// parameterLimit: שיחה ארוכה מאוד שולחת הרבה ערכים – ברירת המחדל (1000) הייתה מחזירה שגיאה במקום תשובה לימות
+app.use(express.urlencoded({ extended: true, limit: '2mb', parameterLimit: 100000, verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'change-me',
   resave: false,

@@ -104,3 +104,11 @@ export function useCountUp(to, dur = 1300) {
 export function CountUp({ to, dur }) {
   return useCountUp(Math.round(to || 0), dur).toLocaleString('en-US');
 }
+
+// ערך שמחושב פעם אחת לכל מפתח (למשל היסט ההתחלה של אנימציית טיימר).
+// חשוב: animation-delay שמשתנה באמצע אנימציה גורם לה לקפוץ קדימה – לכן מקבעים אותו.
+export function useOnce(key, compute) {
+  const ref = useRef(null);
+  if (!ref.current || ref.current.key !== key) ref.current = { key, v: compute() };
+  return ref.current.v;
+}

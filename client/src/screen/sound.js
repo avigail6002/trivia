@@ -284,19 +284,154 @@ function stopDrone() {
   d.oscs.forEach((o) => o.stop(t + 0.8));
 }
 
+// ---- מוזיקת רקע: לולאה נעימה וקצבית, מסונתזת ומשתנה (לא חוזרת על עצמה בדיוק) ----
+// I–V–vi–IV ברה מז'ור, 100 BPM. ארבעה חלקים מתחלפים כל 4 תיבות: בסיס, ארפג'ו, ארפג'ו גבוה, חלק רגוע
+let musicOn = (() => { try { return localStorage.getItem('sx-music') !== '0'; } catch { return true; } })();
+let musicLevel = 0;            // 0..1 – נקבע לפי מה שקורה במסך (למשל חלש יותר בזמן שאלה, שקט בבום)
+let mus = null;                // { bus, timer, step, next }
+const BPM = 100;
+const S16 = 60 / BPM / 4;
+const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+const PROG = [
+  { bass: 38, ch: [62, 66, 69, 74] },   // D
+  { bass: 45, ch: [61, 64, 69, 73] },   // A
+  { bass: 47, ch: [62, 66, 71, 74] },   // Bm
+  { bass: 43, ch: [62, 67, 71, 74] },   // G
+];
+const ARP = [
+  [0, 1, 2, 1, 3, 2, 1, 2],
+  [0, 2, 1, 3, 2, 1, 2, 3],
+  [3, 2, 1, 2, 0, 1, 2, 1],
+  [0, 1, 2, 3, 2, 1, 0, 2],
+];
+
+function mnote({ at, f, type = 'triangle', dur = 0.3, gain = 0.03, attack = 0.006, lp }) {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, at);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  if (lp) {
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.value = lp;
+    o.connect(fl); fl.connect(g);
+  } else o.connect(g);
+  g.connect(mus.bus);
+  o.start(at);
+  o.stop(at + dur + 0.05);
+}
+function mkick(at, gain = 0.22) {
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(110, at);
+  o.frequency.exponentialRampToValueAtTime(42, at + 0.22);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
+  o.connect(g); g.connect(mus.bus);
+  o.start(at); o.stop(at + 0.3);
+}
+function mhat(at, gain = 0.018) {
+  const src = ctx.createBufferSource();
+  src.buffer = noise();
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 7500;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+  src.connect(hp); hp.connect(g); g.connect(mus.bus);
+  src.start(at, Math.random()); src.stop(at + 0.06);
+}
+function musicStep(n, at) {
+  const s = n % 16;
+  const bar = Math.floor(n / 16);
+  const part = Math.floor(bar / 4) % 4;           // החלק הנוכחי
+  const { bass, ch } = PROG[bar % 4];
+  const calm = part === 3;
+  // תופים: בס ב-1 וב-3, היי-האט עדין בין לבין
+  if (s === 0 || s === 8) mkick(at, calm ? 0.12 : 0.2);
+  if (!calm && s === 10 && part === 2) mkick(at, 0.1);
+  if (s % 4 === 2) mhat(at, calm ? 0.008 : 0.016);
+  if (part >= 1 && !calm && s % 2 === 1) mhat(at, 0.006);
+  // בס: שורש בתבנית קפיצית
+  if ([0, 6, 8, 11, 14].includes(s)) {
+    const m = s === 14 ? bass + 7 : bass;
+    mnote({ at, f: mtof(m), type: 'triangle', dur: S16 * (s === 0 || s === 8 ? 3 : 1.6), gain: 0.085, lp: 600 });
+  }
+  // פד רך לכל תיבה
+  if (s === 0) ch.slice(0, 3).forEach((m) => mnote({ at, f: mtof(m - 12), type: 'sine', dur: S16 * 16, gain: 0.012, attack: 0.4 }));
+  // ארפג'ו (שמיניות)
+  if (part !== 0 && s % 2 === 0) {
+    const pat = ARP[(bar + part) % ARP.length];
+    const m = ch[pat[s / 2]] + (part === 2 ? 12 : 0);
+    mnote({ at, f: mtof(m), type: 'triangle', dur: calm ? 0.6 : 0.32, gain: calm ? 0.02 : 0.026, lp: 3200 });
+  }
+  // בחלק הבסיס: מלודיה קצרה ונדירה
+  if (part === 0 && (s === 0 || s === 6 || s === 12) && bar % 2 === 1) {
+    mnote({ at, f: mtof(ch[(s / 6) % 4] + 12), type: 'sine', dur: 0.5, gain: 0.022 });
+  }
+}
+function musicTick() {
+  if (!mus) return;
+  while (mus.next < ctx.currentTime + 0.3) {
+    musicStep(mus.step, mus.next);
+    mus.next += S16;
+    mus.step += 1;
+  }
+}
+function applyMusic() {
+  if (!ctx || ctx.state !== 'running') return;
+  const want = musicOn && !muted && musicLevel > 0;
+  if (want && !mus) {
+    const bus = ctx.createGain();
+    bus.gain.value = 0.0001;
+    bus.connect(master);
+    mus = { bus, step: 0, next: ctx.currentTime + 0.1, timer: setInterval(musicTick, 90) };
+  }
+  if (!mus) return;
+  const t = ctx.currentTime;
+  if (want) {
+    mus.bus.gain.cancelScheduledValues(t);
+    mus.bus.gain.setTargetAtTime(0.6 * musicLevel, t, 0.6);
+  } else {
+    const m = mus;
+    mus = null;
+    m.bus.gain.cancelScheduledValues(t);
+    m.bus.gain.setTargetAtTime(0.0001, t, 0.5);
+    setTimeout(() => { clearInterval(m.timer); m.bus.disconnect(); }, 3000);
+  }
+}
+
 export const sound = {
   get ready() { return !!ctx && ctx.state === 'running'; },
   get muted() { return muted; },
   unlock() {
     const c = ensure();
-    if (c && c.state === 'suspended') c.resume().then(emit, () => {});
+    if (c && c.state === 'suspended') c.resume().then(() => { emit(); applyMusic(); }, () => {});
+    else applyMusic();
     emit();
   },
   setMuted(m) {
     muted = m;
     try { localStorage.setItem('sx-muted', m ? '1' : '0'); } catch { /* ignore */ }
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.75, ctx.currentTime, 0.05);
+    applyMusic();
     emit();
+  },
+  get musicOn() { return musicOn; },
+  setMusicOn(on) {
+    musicOn = on;
+    try { localStorage.setItem('sx-music', on ? '1' : '0'); } catch { /* ignore */ }
+    applyMusic();
+    emit();
+  },
+  // עוצמת המוזיקה לפי מה שקורה במסך: 0 = שקט, 1 = מלא
+  music(level) {
+    musicLevel = Math.max(0, Math.min(1, Number(level) || 0));
+    applyMusic();
   },
   subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
   play(name) {

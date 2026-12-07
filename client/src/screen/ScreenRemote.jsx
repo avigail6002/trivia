@@ -4,6 +4,7 @@ import { useGameState } from '../live.js';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { primaryFor, secondaryFor } from '../admin/hostFlow.js';
+import { sound } from './sound.js';
 
 // שליטה במשחק ישירות ממסך ההקרנה – רק כשהמחשב מחובר כמנהל.
 // פס כפתורים שקוף בתחתית (מתגלה בתנועת עכבר) + קיצורי מקלדת:
@@ -98,6 +99,7 @@ function Remote({ id }) {
       case 'KeyS': if (secondary) { e.preventDefault(); act(secondary.action, undefined, secondary.confirm); } break;
       case 'KeyP': e.preventDefault(); togglePause(); break;
       case 'KeyL': e.preventDefault(); toggleBoard(); break;
+      case 'KeyB': e.preventDefault(); sound.unlock(); sound.setMusicOn(!sound.musicOn); break;
       case 'KeyA': e.preventDefault(); togglePick(); break;
       case 'KeyR': e.preventDefault(); toggleAuto(); break;
       case 'Slash': case 'KeyH': e.preventDefault(); setHelp((h) => !h); break;
@@ -163,6 +165,7 @@ function Remote({ id }) {
               <dt>S</dt><dd>סגירה וחשיפה מיד</dd>
               <dt>P</dt><dd>השהיה / המשך</dd>
               <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
+              <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>
               <dt>A</dt><dd>מסך בחירת אייקונים</dd>
               <dt>R</dt><dd>מעבר אוטומטי</dd>
               <dt>F</dt><dd>מסך מלא</dd>

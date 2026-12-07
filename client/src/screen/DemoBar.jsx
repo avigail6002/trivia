@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sound } from './sound.js';
 
 // סרגל שליטה צף למצב הדגמה – באותם קיצורים של מסך ההקרנה האמיתי:
 // רווח/Enter/← – השלב הבא · → – הקודם · S – כל התגובות מיד (ואם כבר הגיעו – הלאה)
@@ -26,6 +27,7 @@ export default function DemoBar({ demo }) {
       case 'KeyP': case 'KeyR': e.preventDefault(); setPlay((p) => !p); break;
       case 'KeyA': e.preventDefault(); fill(); break;
       case 'KeyL': e.preventDefault(); setLb((x) => !x); break;
+      case 'KeyB': e.preventDefault(); sound.unlock(); sound.setMusicOn(!sound.musicOn); break;
       case 'KeyG': e.preventDefault(); setMode((m) => (m === 'gallery' ? 'out' : 'gallery')); break;
       case 'KeyD': e.preventDefault(); setHidden((x) => !x); break;
       case 'KeyH': case 'Slash': e.preventDefault(); setHelp((h) => !h); break;
@@ -54,6 +56,7 @@ export default function DemoBar({ demo }) {
           <dt>A</dt><dd>כל התגובות מיד</dd>
           <dt>+</dt><dd>תגובה / ניחוש אחד</dd>
           <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
+          <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>
           <dt>G</dt><dd>מודחים: יציע / יציאה</dd>
           <dt>F</dt><dd>מסך מלא</dd>
           <dt>D</dt><dd>הסתרת / הצגת סרגל ההדגמה</dd>

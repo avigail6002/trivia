@@ -238,5 +238,7 @@ function migrate() {
 }
 
 migrate();
+// אינדקס לחישובי ניקוד לפי שחקן (סכום הנקודות של כל שחקן בערב, דף השחקנים) – ביצועים בלבד, לא משנה תוצאות
+db.exec('CREATE INDEX IF NOT EXISTS idx_answers_player_game ON answers (player_id, game_id)');
 
 module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR };

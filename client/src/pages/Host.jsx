@@ -485,7 +485,7 @@ function YemotLog({ gameId, byId }) {
   const list = onlyBad ? rows.filter(bad) : rows.filter((r) => pressed(r) || r.note || r.ev);
   return (
     <details className="card yemot-log" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>📞 יומן ימות המשיח {open && <small>· מתעדכן כל 3 שניות · <a href={`/admin/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
+      <summary>יומן הקשות (ימות המשיח) {open && <small>· מתעדכן כל 3 שניות · <a href={`/admin/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
       <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק הקשות שלא נקלטו / חריגות</label>
       <div className="yl-table">
         {list.slice(0, 120).map((r, i) => (

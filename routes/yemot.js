@@ -38,7 +38,10 @@ const QUIET = process.env.YEMOT_QUIET !== '0';                      // בלי ה
 // אם העליתם לשלוחה את ack.wav / silence.wav אפשר להגדיר YEMOT_ACK_SOUND=f-ack ו-YEMOT_SILENCE=f-silence
 const ACK = process.env.YEMOT_ACK_SOUND || 'm-1006';                // צליל "ההקשה נקלטה"
 const SILENCE = process.env.YEMOT_SILENCE || 'm-1292';              // הודעה שקטה (בזמן המתנה / שאלה פתוחה)
-const SHORT_FILES = new Set([ACK, SILENCE]);
+// צליל "ההקשה לא נקלטה" במצב שקט: ברירת המחדל – צליל האישור פעמיים (ביפ-ביפ), כדי שלא יהיה צורך בקובץ נוסף.
+// אפשר להעלות קובץ משלכם ולהגדיר YEMOT_NACK_SOUND=f-nack
+const NACK = process.env.YEMOT_NACK_SOUND || `${ACK}.${ACK}`;
+const SHORT_FILES = new Set([ACK, SILENCE, ...NACK.split('.')]);
 const EMPTY = 'None';
 const MAX_CODE_ATTEMPTS = 4;
 const KINDS = {
@@ -207,10 +210,18 @@ router.all('/', (req, res) => {
   let out;
   try {
     out = step(st, raw);
+    st.errors = 0;
   } catch (err) {
+    // תקלה רגעית: לא מנתקים את המתקשר – מעבירים להמתנה, וימות תפנה שוב בעוד כמה שניות.
+    // רק אחרי 5 תקלות רצופות באותה שיחה – ניתוק (כדי לא להשאיר מתקשר תקוע לנצח)
     console.error('yemot error', err);
-    out = say([t('אירעה תקלה במערכת')]) + HANGUP;
     st.note = 'error: ' + err.message;
+    st.errors = (st.errors || 0) + 1;
+    if (st.errors >= 5) out = say([t('אירעה תקלה במערכת')]) + HANGUP;
+    else {
+      st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
+      out = read(t('רגע אחד'), st.expect.name, { sec: WAIT_SEC });
+    }
   }
   res.send(out);
   logEvent({
@@ -335,7 +346,7 @@ function earlyPress(st, g, digits, out, fromIcon = false) {
   if (!kind) { st.note = `press "${digits}" while waiting – no open question`; return; }
   if (kind === 'answer' || kind === 'vote') {
     const d = Number(digits.slice(-1));
-    if (!(d >= 1 && d <= q.options.length)) { st.note = `early press "${digits}" – invalid digit`; return; }
+    if (!(d >= 1 && d <= q.options.length)) { st.note = `early press "${digits}" – invalid digit`; if (QUIET) out.push(NACK); return; }
     const r = game.submit(g.id, st.playerId, q.id, kind, d);
     st.note = `early submit ${kind} ${d}: ${r.status}`;
     if (r.status === 'ok') out.push(QUIET ? ACK : t(receipt(kind, r, d)));
@@ -377,6 +388,7 @@ function handleInput(st, g, expected, value, out) {
     st.note = `boom guess ${value}: ${r.status}`;
     if (QUIET) {
       if (r.status === 'win' || r.status === 'ok') out.push(ACK);
+      else if (r.status === 'invalid') out.push(NACK);
       return;
     }
     if (r.status === 'win') out.push(t('פגעת! ניצחת בפרק!'));
@@ -394,7 +406,11 @@ function handleInput(st, g, expected, value, out) {
   if (empty) { st.note = 'empty (timeout / # only)'; return; }
   if (expected.kind === 'answer' || expected.kind === 'vote') {
     const digit = Number(String(value).replace(/\D/g, '').slice(-1));
-    if (!Number.isInteger(digit) || digit < 1 || digit > expected.n) { st.note = `invalid digit "${value}" – asked again`; return; }
+    if (!Number.isInteger(digit) || digit < 1 || digit > expected.n) {
+      st.note = `invalid digit "${value}" – asked again`;
+      out.push(QUIET ? NACK : t(`הקישו מספר בין 1 ל-${expected.n}`));
+      return;
+    }
     const r = game.submit(g.id, st.playerId, expected.qid, expected.kind, digit);
     st.note = `submit ${expected.kind} ${digit}: ${r.status}`;
     out.push(QUIET ? quietReceipt(expected.kind, r, digit) : t(receipt(expected.kind, r, digit)));
@@ -402,18 +418,18 @@ function handleInput(st, g, expected, value, out) {
   }
   // number / estimate
   const digits = String(value).replace(/\D/g, '');
-  if (!digits) { st.note = `invalid number "${value}" – asked again`; return; }
+  if (!digits) { st.note = `invalid number "${value}" – asked again`; out.push(QUIET ? NACK : t('יש להקיש מספר')); return; }
   const n = Number(digits);
   const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
   st.note = `submit ${expected.kind} ${n}: ${r.status}`;
   out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
 }
 
-// במצב שקט: צליל אישור כשנקלט; כשלא נקלט – אומרים למה (אחרת השחקן חושב שהכול בסדר)
-function quietReceipt(kind, r, shown) {
+// במצב שקט: בלי הקראות – צליל אישור כשנקלט, וצליל "לא נקלט" (ביפ-ביפ) כשלא (אחרת השחקן חושב שהכול בסדר)
+function quietReceipt(kind, r) {
   if (r.status === 'ok') return ACK;
   if (r.status === 'duplicate') return null;
-  return t(receipt(kind, r, shown));
+  return NACK;
 }
 
 // מספר טלפון אחיד: 972501234567 / +972-50-... / 0501234567 → 0501234567
@@ -456,7 +472,7 @@ function step(st, value) {
         return askCode(st, value && value !== EMPTY ? 'הקוד שגוי או שהמשחק עדיין לא התחיל' : null);
       }
     } else {
-      return askCode(st, 'ברוכים הבאים למשחק חם וקר');
+      return askCode(st, 'ברוכים הבאים למשחק שבע בום');
     }
   }
 

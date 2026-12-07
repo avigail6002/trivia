@@ -4,6 +4,7 @@ import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
 import { TIMED, bandOf, firstName } from './heat.js';
 import { sound } from './sound.js';
+import { useOnce } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 
 // ---------- מדיה של שאלה: תמונה / וידאו / אודיו ----------
@@ -52,6 +53,8 @@ export function TimedMedia({ media, openedAt, serverNow, className = '', big = f
   const msLeft = active ? Math.max(0, end - now) : null;
   const left = msLeft == null ? null : Math.ceil(msLeft / 1000);
   const gone = msLeft === 0;
+  // היסט ההתחלה מחושב פעם אחת – אחרת הטבעת והפס קופצים קדימה בכל רענון
+  const mStart = useOnce(end, () => (active ? -(sec * 1000 - Math.max(0, end - serverNow())) : 0));
 
   // צלילים: טיק בשלוש השניות האחרונות, והיעלמות
   const lastLeft = useRef(null);
@@ -76,13 +79,13 @@ export function TimedMedia({ media, openedAt, serverNow, className = '', big = f
           <circle className="sx-mtimer-bg" cx="50" cy="50" r="44" />
           <circle
             key={end} className="sx-mtimer-fg" cx="50" cy="50" r="44" pathLength="1"
-            style={{ animationDuration: `${sec * 1000}ms`, animationDelay: `${-(sec * 1000 - msLeft)}ms` }}
+            style={{ animationDuration: `${sec * 1000}ms`, animationDelay: `${mStart}ms` }}
           />
         </svg>
         <b key={left}>{left}</b>
       </div>
       <div className="sx-mtimer-msg">{urgent ? 'התמונה נעלמת…' : `התמונה תיעלם בעוד ${left} שניות`}</div>
-      <div className="sx-mtimer-bar"><i style={{ animationDuration: `${sec * 1000}ms`, animationDelay: `${-(sec * 1000 - msLeft)}ms` }} key={end} /></div>
+      <div className="sx-mtimer-bar"><i style={{ animationDuration: `${sec * 1000}ms`, animationDelay: `${mStart}ms` }} key={end} /></div>
     </div>
   );
 }
@@ -219,6 +222,9 @@ function Counter({ state }) {
 
 function TimerRing({ state, left, serverNow }) {
   const { stage } = state;
+  // היסט ההתחלה מחושב פעם אחת לכל פתיחה – animation-delay שמשתנה באמצע גורם לקפיצות
+  const total = (state.time_limit_sec || 1) * 1000;
+  const elapsed = useOnce(`${state.opened_at}:${stage}:${total}`, () => Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0))));
   if (!TIMED.includes(stage)) {
     if (stage === 'idle' || stage === 'boom' || stage === 'media' || stage === 'media_after') return null;
     const done = stage === 'revealed';
@@ -230,8 +236,6 @@ function TimerRing({ state, left, serverNow }) {
       </div>
     );
   }
-  const total = (state.time_limit_sec || 1) * 1000;
-  const elapsed = Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0)));
   const urgent = left <= 5;
   return (
     <div className={`sx-ring ${urgent ? 'is-urgent' : ''} ${left === 0 ? 'is-zero' : ''}`}>
@@ -424,7 +428,6 @@ export function InfoStrip({ state }) {
   if (!code && !game.id) return null;
   return (
     <div className="sx-info" aria-label="פרטי הצטרפות">
-      {game.id != null && <span>משחק <b dir="ltr">#{game.id}</b></span>}
       {code && <span className="sx-info-code">קוד <b dir="ltr">{code}</b></span>}
       {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
     </div>

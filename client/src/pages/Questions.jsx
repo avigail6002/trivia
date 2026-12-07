@@ -5,6 +5,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
+import { removeDraft, useDrafts } from '../components/drafts.js';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DIFFICULTY, QTYPES, SCALES, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from '../admin/heat.js';
 
@@ -68,6 +69,7 @@ export default function Questions() {
   const [categories, setCategories] = useState([]);
   const [editing, setEditing] = useState(null); // null = סגור, {} = חדשה, שאלה = עריכה
   const [importOpen, setImportOpen] = useState(false);
+  const drafts = useDrafts();
 
   // חיפוש עם השהיה קצרה כדי לא לפנות לשרת בכל הקשה
   useEffect(() => {
@@ -102,6 +104,12 @@ export default function Questions() {
     setEditing(null);
     toast(isNew ? 'השאלה נוספה למאגר' : 'השאלה עודכנה');
     reload();
+  };
+
+  const deleteDraft = async (d) => {
+    if (!(await confirm({ title: 'למחוק את הטיוטה?', text: d.form?.text ? `"${d.form.text}"` : 'טיוטה ללא נוסח', ok: 'מחק', tone: 'danger' }))) return;
+    removeDraft(d.did);
+    toast('הטיוטה נמחקה');
   };
 
   const { total } = data;
@@ -144,6 +152,28 @@ export default function Questions() {
           {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
+
+      {drafts.length > 0 && (
+        <div className="card drafts-card">
+          <h2>📝 טיוטות ({drafts.length}) <small>· שמורות במחשב הזה בלבד, ולא נכנסות למאגר ולמשחקים עד שמשלימים ושומרים</small></h2>
+          <ul className="drafts-list">
+            {drafts.map((d) => {
+              const t = typeOf(d.form?.type);
+              return (
+                <li key={d.did}>
+                  <span className="draft-type">{QTYPES[t]?.icon}</span>
+                  <span className="draft-text">
+                    {d.form?.text?.trim() || <i>ללא נוסח</i>}
+                    <small>{d.qid ? `עריכה של שאלה ${d.qid} · ` : ''}{new Date(d.savedAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>
+                  </span>
+                  <button className="btn btn-outline btn-sm" onClick={() => setEditing({ id: d.qid || undefined, _draft: d })}>המשך עריכה</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => deleteDraft(d)}>מחיקה</button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="card table-wrap">
         <table className="table">
