@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { STATUS } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 
@@ -9,6 +10,7 @@ export { STATUS };
 
 export default function Games() {
   const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const [games, setGames] = useState([]);
   const [details, setDetails] = useState({}); // id -> פרטי המשחק המלאים (לסיכום המצבים)
@@ -26,7 +28,7 @@ export default function Games() {
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
 
   const handleDelete = async (g) => {
-    if (!confirm(`למחוק את המשחק "${g.name}" ואת כל התוצאות שלו?`)) return;
+    if (!(await confirm({ title: 'מחיקת משחק', text: `למחוק את המשחק "${g.name}" ואת כל התוצאות שלו?`, ok: 'מחק', tone: 'danger' }))) return;
     try {
       await api(`/api/games/${g.id}`, { method: 'DELETE' });
       toast('המשחק נמחק');

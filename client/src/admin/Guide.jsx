@@ -20,7 +20,7 @@ export default function Guide() {
       <div className="page-head">
         <div>
           <h1>מדריך למנחה</h1>
-          <p className="subtitle">כל מה שצריך לדעת כדי להריץ ערב "חם וקר" – בלי מונחים טכניים</p>
+          <p className="subtitle">כל מה שצריך לדעת כדי להריץ ערב "7-בום" – בלי מונחים טכניים</p>
         </div>
       </div>
 

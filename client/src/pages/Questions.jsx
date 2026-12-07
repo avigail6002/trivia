@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
@@ -56,6 +57,7 @@ export function OptionChips({ question }) {
 
 export default function Questions() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [filters, setFilters] = useState({ q: '', category: '', type: '' });
   const [difficulty, setDifficulty] = useState('');
   const [search, setSearch] = useState('');
@@ -84,7 +86,7 @@ export default function Questions() {
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
 
   const handleDelete = async (q) => {
-    if (!confirm(`למחוק את השאלה:\n"${q.text}"?`)) return;
+    if (!(await confirm({ title: 'למחוק את השאלה?', text: `"${q.text}"`, ok: 'מחק', tone: 'danger' }))) return;
     try {
       await api(`/api/questions/${q.id}`, { method: 'DELETE' });
       toast('השאלה נמחקה');

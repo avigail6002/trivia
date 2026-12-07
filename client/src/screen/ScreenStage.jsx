@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
 import { usePhase, useViewport } from './hooks.js';
-import { TIMED, isFire, firstName } from './heat.js';
+import { TIMED, isFire, firstName, unit01 } from './heat.js';
 import Avatar from '../components/Avatar.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, IntroCard, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
+import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
@@ -43,7 +43,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const finale = useFinale(state, scene);
   const boomIntro = useBoomIntro(state, scene, serverNow);
 
-  useCues(state, { scene, phase, phaseKey, left });
+  useCues(state, { scene, phase, phaseKey, left, rootRef });
 
   const showScene = finale ? 'boom' : scene;
   const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);
@@ -58,13 +58,21 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
   const picker = !!state.avatarPick && !['question', 'boom'].includes(showScene);
 
-  const urgent = scene === 'question' && TIMED.includes(stage) && left > 0 && left <= 5;
+  const timed = scene === 'question' && TIMED.includes(stage) && !state.paused;
+  const urgent = timed && left > 0 && left <= 5;
+  const limit = state.time_limit_sec || 0;
+  const frac = timed && limit ? Math.max(0, Math.min(1, left / limit)) : 1;
+  const tLevel = !timed ? '' : left <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
+  const temp = roomTemp(state, scene, phase);
   const heatBg = showScene === 'question' || showScene === 'chapterIntro' || showScene === 'wait';
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
     showScene === 'boom' ? 'sx-boom' : '',
     urgent ? 'sx-urgent' : '',
+    tLevel,
+    showScene === 'question' && stage !== 'revealed' ? 'sx-q-pre' : '',
+    showScene === 'question' && stage === 'revealed' ? 'sx-reveal' : '',
     showScene === 'lobby' ? 'sx-is-lobby' : '',
     showScene === 'podium' || showScene === 'chapterEnd' ? 'sx-is-end' : '',
     state.paused ? 'is-paused' : '',
@@ -72,11 +80,14 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
 
   return (
     <FlipProvider value={run}>
-      <div className={cls} ref={rootRef}>
+      <div className={cls} ref={rootRef} style={{ '--temp': temp }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
+        {showScene !== 'podium' && <ThermalEdges />}
         {showScene === 'boom' && <Embers />}
         <div className="sx-vignette" aria-hidden />
+        {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
+        {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
         {scene === 'wait' && <IntroCard state={state} kind="wait" />}
@@ -87,12 +98,13 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {state.paused && (
           <div className="sx-paused">
             <div className="sx-paused-in">
-              <span className="sx-paused-ic">❄</span>
-              <b>המשחק מוקפא</b>
+              <span className="sx-paused-ic">⏸</span>
+              <b>השהיה</b>
               <small>עוד רגע ממשיכים…</small>
             </div>
           </div>
         )}
+        <InfoStrip state={state} />
         <SoundControls />
         {overlay}
         {demoBar}
@@ -204,7 +216,15 @@ function useBoomIntro(state, scene, serverNow) {
 }
 
 // צלילים לפי מעברים בין snapshots
-function useCues(state, { scene, phase, phaseKey, left }) {
+function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
+  const shake = (kind = 'sx-shake-sm') => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.classList.remove('sx-shake-sm', 'sx-shake-lg');
+    void el.offsetWidth;
+    el.classList.add(kind);
+    setTimeout(() => el.classList.remove(kind), 700);
+  };
   const prev = useRef({});
   const { stage, index } = state;
   const lobby = scene === 'lobby';
@@ -236,8 +256,8 @@ function useCues(state, { scene, phase, phaseKey, left }) {
     p.stageKey = `${index}:${stage}`;
     if (!before || before === p.stageKey || lobby) return;
     if (stage === 'open' || stage === 'est_open') sound.play('open');
-    if (stage === 'boom') sound.play('boomIntro');
-    if (stage === 'closed' || stage === 'est_closed') { sound.play('timeup'); sound.play('suspense'); }
+    if (stage === 'boom') { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); }
+    if (stage === 'closed' || stage === 'est_closed') { sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
     if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,14 +270,26 @@ function useCues(state, { scene, phase, phaseKey, left }) {
     if (state.avatarPick && was === false) sound.play('chime');
   }, [state.avatarPick]);
 
-  // חמש השניות האחרונות: טיקים + דופק לב שמתחזק
+  // הטיימר: מחצית הזמן – טיק כל שנייה; 10 אחרונות – דופק; 5 אחרונות – טיק חד + דופק חזק
+  const limit = state.time_limit_sec || 0;
+  const running = scene === 'question' && TIMED.includes(stage) && !state.paused;
   useEffect(() => {
-    if (scene !== 'question' || !TIMED.includes(stage) || left <= 0) return;
+    if (!running || left <= 0) return;
+    if (left > 5 && limit && left <= limit / 2) sound.play('tick');
     if (left <= 10 && left > 5) sound.play('heartbeat');
     if (left > 5) return;
     sound.play(left <= 3 ? 'tickHi' : 'tick');
     sound.play(left <= 3 ? 'heartbeatHard' : 'heartbeat');
-  }, [left, stage, scene]);
+    if (left <= 3) shake('sx-shake-sm');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left, running]);
+
+  // שכבת מתח רציפה בזמן שהשעון רץ
+  useEffect(() => {
+    if (!running || left <= 0) { sound.tension(null); return; }
+    sound.tension(limit ? 1 - left / limit : 0.5);
+  }, [running, left, limit]);
+  useEffect(() => () => sound.tension(null), []);
 
   // שלבי החשיפה
   useEffect(() => {
@@ -269,11 +301,32 @@ function useCues(state, { scene, phase, phaseKey, left }) {
       const kind = state.question?.type === 'poll' ? 'estimate' : 'answer';
       const fire = state.responses.some((r) => r.kind === kind && isFire(r.accuracy));
       sound.play(fire ? 'crown' : 'pop');
+      if (fire) sound.play('ignite');
     }
     if (phase === 2) sound.play('swoosh');
-    if (phase === 3 && elim) sound.play('iceRise');
+    if (phase === 3 && elim) { sound.play('iceRise'); sound.play('shatter'); }
     if (phase === 3 && !elim) sound.play('points');
     if (phase === 4 && elim) sound.play(out ? 'fall' : 'swoosh');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phaseKey, phase]);
+}
+
+// פתיל בוער לרוחב המסך – מתקצר עד סוף הזמן
+function Fuse({ state, serverNow }) {
+  const total = (state.time_limit_sec || 1) * 1000;
+  const elapsed = Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0)));
+  return (
+    <div className="sx-fuse" aria-hidden>
+      <i style={{ animationDuration: `${total}ms`, animationDelay: `${-elapsed}ms` }} />
+    </div>
+  );
+}
+
+// "טמפרטורת החדר": ממוצע החום של התשובות אחרי החשיפה (0 קפוא – 1 רותח)
+function roomTemp(state, scene, phase) {
+  if (scene !== 'question' || state.stage !== 'revealed' || phase < 1) return 0.5;
+  const kind = state.question?.type === 'poll' ? 'estimate' : 'answer';
+  const vals = state.responses.filter((r) => r.kind === kind).map((r) => unit01(r.accuracy)).filter((v) => v != null);
+  if (!vals.length) return 0.5;
+  return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
 }

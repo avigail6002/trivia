@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, QTYPES, STATUS, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from './heat.js';
 import { FlowStrip, groupChapters, modeSummary } from './flow.jsx';
@@ -38,6 +39,7 @@ export default function GameEditor() {
   const isNew = !id;
   const navigate = useNavigate();
   const toast = useToast();
+  const confirm = useConfirm();
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
@@ -204,16 +206,33 @@ export default function GameEditor() {
         toast('המשחק נשמר');
         await load();
       }
+      return true;
     } catch (err) {
       setError(err.message);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const leave = (e) => {
-    if (dirty && !confirm('יש שינויים שלא נשמרו. לצאת בלי לשמור?')) e.preventDefault();
+  // יציאה עם שינויים שלא נשמרו: חלון בחירה – לצאת בלי לשמור / לשמור ולצאת / להישאר
+  const leave = async (e) => {
+    if (!dirty) return;
+    e.preventDefault();
+    const to = e.currentTarget.getAttribute('href');
+    const choice = await confirm({
+      title: 'יש שינויים שלא נשמרו',
+      text: 'לצאת בלי לשמור? השינויים יאבדו.',
+      ok: 'צא בלי לשמור',
+      extra: { label: 'שמור וצא', value: 'save' },
+      cancel: 'הישאר',
+      tone: 'warn',
+    });
+    if (!choice) return;
+    if (choice === 'save' && !(await save())) return;
+    setBaseline(bodyJson);
+    navigate(to);
   };
 
   // ---------- מאגר ----------

@@ -3,6 +3,8 @@ import { useParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
+import ScreenRemote from '../screen/ScreenRemote.jsx';
+import Logo7Boom from '../components/Logo7Boom.jsx';
 import { useDemo } from '../screen/demo.js';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
@@ -27,13 +29,13 @@ function LiveScreen({ id }) {
       <div className="sx-root sx-loading">
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-loading-in">
-          <div className="sx-logo"><span className="sx-logo-hot">חם</span><span className="sx-logo-and">ו</span><span className="sx-logo-cold">קר</span></div>
+          <div className="sx-logo"><Logo7Boom animated height={64} /></div>
           <p>{error || 'טוען…'}</p>
         </div>
       </div>
     );
   }
-  return <ScreenStage state={snap} left={left} serverNow={serverNow} />;
+  return <ScreenStage state={snap} left={left} serverNow={serverNow} overlay={<ScreenRemote id={id} />} />;
 }
 
 const demoNow = () => Date.now();

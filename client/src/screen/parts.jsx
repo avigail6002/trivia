@@ -4,6 +4,7 @@ import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
 import { TIMED, bandOf, firstName } from './heat.js';
 import { sound } from './sound.js';
+import Logo7Boom from '../components/Logo7Boom.jsx';
 
 // ---------- מדיה של שאלה: תמונה / וידאו / אודיו ----------
 export function MediaBox({ media, className = '', big = false }) {
@@ -146,10 +147,8 @@ export function Token({ p, size = 'md', flipKey, enter = 'fly', delay = 0, arc, 
 
 export function Logo({ small }) {
   return (
-    <div className={`sx-logo ${small ? 'sx-logo-sm' : ''}`} aria-label="חם וקר">
-      <span className="sx-logo-hot">חם</span>
-      <span className="sx-logo-and">ו</span>
-      <span className="sx-logo-cold">קר</span>
+    <div className={`sx-logo ${small ? 'sx-logo-sm' : ''}`}>
+      <Logo7Boom animated height={64} />
     </div>
   );
 }
@@ -314,6 +313,46 @@ export function Embers({ n = 34 }) {
   );
 }
 
+// ---------- אש וקרח: להבות עולות מהפינות התחתונות, כפור מתפשט מהפינות העליונות ----------
+// העוצמה של כל צד נקבעת לפי --temp על השורש (0 קפוא – 1 רותח)
+const FLAMES = Array.from({ length: 7 }, (_, i) => ({
+  x: 6 + i * 14 + ((i * 37) % 6), w: 9 + ((i * 53) % 5), h: 50 + ((i * 71) % 48), d: 1 + ((i * 29) % 7) / 10, delay: -((i * 13) % 10) / 10,
+}));
+const SPARKS = Array.from({ length: 10 }, (_, i) => ({ x: 5 + ((i * 41) % 90), d: 2.2 + ((i * 17) % 20) / 10, delay: -((i * 23) % 30) / 10, s: 0.35 + ((i * 7) % 5) / 10 }));
+// להבה מסוגננת: שלוש שכבות (אדום-כתום בחוץ, כתום-צהוב, ליבה לבנה-צהובה)
+const FLAME_PATH = 'M50 160 C22 160 6 140 8 112 C10 84 30 70 34 44 C36 30 32 18 28 8 C46 18 58 34 60 52 C64 40 70 32 78 26 C78 44 92 64 92 100 C92 136 76 160 50 160 Z';
+function Flame({ f }) {
+  return (
+    <svg className="sx-flame" viewBox="0 0 100 160" preserveAspectRatio="none"
+      style={{ left: `${f.x}%`, width: `${f.w}rem`, height: `${f.h}%`, animationDuration: `${f.d}s`, animationDelay: `${f.delay}s` }}>
+      <path className="sx-flame-o" d={FLAME_PATH} />
+      <path className="sx-flame-m" d={FLAME_PATH} />
+      <path className="sx-flame-c" d={FLAME_PATH} />
+    </svg>
+  );
+}
+export function ThermalEdges() {
+  return (
+    <div className="sx-thermal" aria-hidden>
+      <svg width="0" height="0" style={{ position: 'absolute' }}>
+        <defs>
+          <linearGradient id="sxFlameO" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FF2E00" /><stop offset=".55" stopColor="#FF6A00" /><stop offset="1" stopColor="#FF9A1F" stopOpacity=".2" /></linearGradient>
+          <linearGradient id="sxFlameM" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FF9A00" /><stop offset=".6" stopColor="#FFC21A" /><stop offset="1" stopColor="#FFE066" stopOpacity=".3" /></linearGradient>
+          <linearGradient id="sxFlameC" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".5" stopColor="#FFF3B0" /><stop offset="1" stopColor="#FFE066" stopOpacity="0" /></linearGradient>
+        </defs>
+      </svg>
+      {['is-l', 'is-r'].map((side) => (
+        <div key={`f${side}`} className={`sx-fire ${side}`}>
+          {FLAMES.map((f, i) => <Flame key={i} f={f} />)}
+          {SPARKS.map((k, i) => <b key={i} className="sx-spark" style={{ left: `${k.x}%`, animationDuration: `${k.d}s`, animationDelay: `${k.delay}s`, width: `${k.s}rem`, height: `${k.s}rem` }} />)}
+        </div>
+      ))}
+      <div className="sx-frost is-l"><span>❄</span><span>❅</span><span>❆</span></div>
+      <div className="sx-frost is-r"><span>❄</span><span>❆</span><span>❅</span></div>
+    </div>
+  );
+}
+
 // ---------- רצועת היציע (רקע; האייקונים עצמם בשכבת ה-Field) ----------
 export function GalleryStrip({ n }) {
   return (
@@ -331,10 +370,15 @@ export function IntroCard({ state, kind }) {
   if (kind === 'boom') {
     return (
       <div className="sx-intro sx-intro-boom">
+        <div className="sx-boom-count" aria-hidden>
+          {[7, 6, 5, 4, 3, 2, 1].map((n, i) => <b key={n} style={{ '--i': i }}>{n}</b>)}
+        </div>
+        <div className="sx-boom-flash" aria-hidden />
+        <div className="sx-boom-cracks" aria-hidden><i /><i /><i /><i /><i /><i /></div>
         <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
         <div className="sx-intro-in">
-          <div className="sx-intro-kicker">הגמר</div>
-          <div className="sx-intro-mode sx-boomtxt">שאלת בום <span>💥</span></div>
+          <div className="sx-intro-kicker">שאלה שביעית · הגמר</div>
+          <div className="sx-intro-mode sx-boomtxt">בום!</div>
           <p className="sx-intro-sub">{active} שחקנים · מצאו את המספר הסודי · מי שפוגע ראשון – מנצח</p>
         </div>
       </div>
@@ -369,6 +413,52 @@ export function IntroCard({ state, kind }) {
   );
 }
 
+// ---------- פס מידע קבוע: מספר משחק + קוד הצטרפות + טלפון ----------
+export function InfoStrip({ state }) {
+  const { game } = state;
+  const code = String(game.join_code ?? '');
+  if (!code && !game.id) return null;
+  return (
+    <div className="sx-info" aria-label="פרטי הצטרפות">
+      {game.id != null && <span>משחק <b dir="ltr">#{game.id}</b></span>}
+      {code && <span className="sx-info-code">קוד <b dir="ltr">{code}</b></span>}
+      {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
+    </div>
+  );
+}
+
+// ---------- מסך מלא (גם במקש F) ----------
+function FullscreenButton() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    const onKey = (e) => {
+      if (e.key !== 'f' && e.key !== 'F' && e.key !== 'כ') return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
+      toggleFullscreen();
+    };
+    document.addEventListener('fullscreenchange', sync);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+  return (
+    <button
+      type="button" className="sx-mute sx-fs" title={on ? 'יציאה ממסך מלא (F)' : 'מסך מלא (F)'}
+      onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
+    >
+      {on ? '🗗' : '⛶'}
+    </button>
+  );
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
 // ---------- צלילים: כפתור השתקה + רמז הפעלה ----------
 export function SoundControls() {
   const [, force] = useState(0);
@@ -388,6 +478,7 @@ export function SoundControls() {
   const ready = sound.ready;
   return (
     <div className="sx-sound">
+      <FullscreenButton />
       <button
         type="button" className="sx-mute"
         title={sound.muted ? 'הפעלת צלילים' : 'השתקה'}

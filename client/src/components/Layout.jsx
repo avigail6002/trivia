@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth.jsx';
+import Logo7Boom from './Logo7Boom.jsx';
 
 // תפריט עליון
 const NAV = [
@@ -22,7 +23,7 @@ export default function Layout() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <NavLink className="brand" to="/admin"><span className="brand-mark" aria-hidden>🌡</span>חם וקר <small>מערכת ניהול</small></NavLink>
+          <NavLink className="brand" to="/admin" aria-label="7-בום – מערכת ניהול"><Logo7Boom height={46} /> <small>מערכת ניהול</small></NavLink>
           <nav className="nav">
             {NAV.map((n) => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}
           </nav>

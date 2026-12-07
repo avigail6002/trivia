@@ -875,3 +875,157 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
   .kb-head .actions { display: none; }
   .kb-svg, .kb-key, .kb-flow { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ============================================================
+   חלון אישור מעוצב (במקום confirm של הדפדפן)
+   ============================================================ */
+dialog.confirm-dialog {
+  --tone: #FF7A00; --tone-2: #FFD23F;
+  width: min(460px, 92vw); padding: 0; border: 0; border-radius: 22px; overflow: visible;
+  background: #fff; color: var(--ink); text-align: center;
+  box-shadow: 0 30px 80px rgba(7, 8, 15, .45), 0 0 0 1px rgba(0,0,0,.04);
+  animation: cd-pop .38s cubic-bezier(.3, .8, .35, 1.35) both;
+}
+dialog.confirm-dialog.is-danger { --tone: #E8121B; --tone-2: #FF7A00; }
+dialog.confirm-dialog.is-info { --tone: #1A5CFF; --tone-2: #3EC5FF; }
+dialog.confirm-dialog::backdrop { background: rgba(7, 8, 15, .55); backdrop-filter: blur(5px); animation: cd-fade .25s ease-out both; }
+.confirm-in { position: relative; padding: 54px 28px 24px; border-radius: inherit; overflow: hidden; }
+.confirm-in::before { content: ''; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(90deg, var(--tone-2), var(--tone)); }
+.confirm-ic {
+  position: absolute; top: -34px; left: 50%; translate: -50% 0;
+  width: 68px; height: 68px; display: grid; place-items: center; border-radius: 50%;
+  font-size: 30px; color: #fff; background: radial-gradient(circle at 35% 30%, var(--tone-2), var(--tone));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--tone) 45%, transparent), 0 0 0 6px #fff;
+  animation: cd-ic .6s .1s cubic-bezier(.3, .8, .35, 1.6) both;
+}
+dialog.confirm-dialog { margin-top: max(60px, 22vh); }
+.confirm-in h2 { margin: 0 0 8px; font-family: var(--font-head); font-size: 26px; font-weight: 900; color: var(--navy); }
+.confirm-in p { margin: 0 0 22px; font-size: 18px; line-height: 1.5; color: #3B3F4A; white-space: pre-line; overflow-wrap: anywhere; }
+.confirm-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.confirm-foot .btn { min-width: 120px; justify-content: center; padding: 10px 18px; font-size: 17px; border-radius: 12px; }
+.confirm-ok { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--tone-2), var(--tone)); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); transition: transform .15s, box-shadow .15s; }
+.confirm-ok:hover { transform: translateY(-2px); box-shadow: 0 10px 22px color-mix(in srgb, var(--tone) 45%, transparent); }
+@keyframes cd-pop { from { opacity: 0; transform: translateY(24px) scale(.9); } }
+@keyframes cd-fade { from { opacity: 0; } }
+@keyframes cd-ic { from { opacity: 0; scale: .3; rotate: -40deg; } }
+
+/* תיקון: האייקון העליון של חלון האישור נחתך (overflow של הכרטיס) – עכשיו הוא בתוך הזרימה */
+.confirm-in { padding-top: 30px; }
+.confirm-ic {
+  position: relative; top: auto; left: auto; translate: none;
+  margin: 0 auto 14px; box-shadow: 0 10px 26px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+/* ניגודיות כפתור האישור */
+dialog.confirm-dialog.is-warn .confirm-ok { color: #2A1000; }
+dialog.confirm-dialog.is-danger { --tone: #C8102E; --tone-2: #F0441E; }
+
+/* ============================================================
+   7-בום – שכבת עיצוב "זירה תרמית" למערכת הניהול
+   פלטה: דיו כהה + אש (כתום-צהוב) + קרח (תכלת). Heebo לכותרות, טקסט גדול יותר.
+   (שכבה אחרונה – דורסת משתנים וכללים קיימים, בלי לגעת ב-markup)
+   ============================================================ */
+:root {
+  --navy: #161B2E;
+  --navy-2: #252C48;
+  --gold: #FF7A00;
+  --gold-soft: #FFC58F;
+  --gold-pale: #FFF1E2;
+  --cream: #F3F5FA;
+  --paper: #FFFFFF;
+  --burgundy: #C8102E;
+  --ink: #1E2233;
+  --muted: #5E6478;
+  --line: #E1E5EE;
+  --success: #1F8A55;
+  --fire-grad: linear-gradient(135deg, #FFD23F, #FF8A1F 55%, #FF3B1F);
+  --thermo-grad: linear-gradient(90deg, #3EC5FF, #B8F1FF 25%, #FFD23F 60%, #FF7A00 80%, #FF2E00);
+  --font-head: 'Heebo', 'Assistant', 'Arial', sans-serif;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(22, 27, 46, .05), 0 8px 26px rgba(22, 27, 46, .08);
+}
+body { font-size: 17px; background: var(--cream); }
+h1 { font-size: 2.1rem; font-weight: 900; letter-spacing: -.3px; }
+h2 { font-size: 1.45rem; font-weight: 800; }
+h3 { font-weight: 800; }
+
+/* כותרת עליונה: כהה, עם פס-מדחום מקרח לאש */
+.topbar { background: linear-gradient(180deg, #0E1120, #161B2E); border-bottom: 0; position: relative; }
+.topbar::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--thermo-grad); }
+.topbar-inner { height: 72px; }
+.brand { color: #FFD23F; font-weight: 900; align-items: center; }
+.brand small { color: #8FD8FF; }
+.nav a, .nav span { padding: 9px 18px; border-radius: 10px; font-size: 1.02rem; }
+.nav a:hover { background: rgba(255, 255, 255, .08); }
+.nav a.active { color: #FFD23F; background: rgba(255, 122, 0, .14); box-shadow: inset 0 -3px 0 #FF7A00; border-radius: 10px 10px 0 0; }
+.topbar .btn-link { color: #FFC58F; }
+
+/* עמוד */
+.page-head { border-bottom: 2px solid var(--line); }
+.page-head h1 { position: relative; }
+.card { border-radius: 16px; padding: 22px; border-color: var(--line); }
+
+/* כפתורים */
+.btn { font: 700 1rem var(--font-body); padding: 10px 20px; border-radius: 11px; }
+.btn-sm { padding: 5px 12px; font-size: .9rem; border-radius: 9px; }
+.btn-lg { padding: 14px 28px; font-size: 1.12rem; }
+.btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--navy-2); box-shadow: 0 0 0 3px rgba(255, 122, 0, .35); }
+.btn-gold { background: var(--fire-grad); border-color: transparent; color: #2A1000; box-shadow: 0 4px 14px rgba(255, 110, 0, .28); }
+.btn-gold:hover:not(:disabled) { background: var(--fire-grad); filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255, 110, 0, .35); }
+.btn-outline { border-color: #FFB36B; color: var(--navy); }
+.btn-outline:hover:not(:disabled) { background: var(--gold-pale); border-color: var(--gold); }
+.btn-danger:hover:not(:disabled) { background: #FDE8EB; }
+.btn:focus-visible, .icon-btn:focus-visible, .seg button:focus-visible, .nav a:focus-visible { outline: 3px solid #3EC5FF; outline-offset: 2px; }
+.icon-btn { width: 32px; height: 32px; font-size: .9rem; }
+.seg { border-color: var(--line); }
+.seg button { font-size: .95rem; padding: 8px 16px; }
+.seg button.on { background: var(--navy); color: #FFD23F; }
+
+/* טפסים */
+label { font-size: .98rem; font-weight: 700; }
+input[type=text], input[type=password], input[type=number], input[type=search], select, textarea {
+  font-size: 1.05rem; padding: 11px 14px; border-radius: 10px; border-color: #D5DAE5;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 122, 0, .16); }
+
+/* טבלאות ותגיות */
+.badge-cat { background: #EEF7FD; border-color: #B8E3FA; color: #0F4C75; }
+.code-chip { font-family: var(--font-head); font-weight: 900; }
+.status-live { background: #1F8A55; border-color: #1F8A55; }
+.status-ended { background: #EEF1F7; border-color: var(--line); color: var(--muted); }
+
+/* כרטיסי משחקים */
+.game-cards { gap: 20px; }
+.game-card { border-top: 0; position: relative; overflow: hidden; transition: transform .15s, box-shadow .15s; }
+.game-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--thermo-grad); }
+.game-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(22, 27, 46, .12); }
+.gc-id { color: var(--gold); font-weight: 900; }
+
+/* משטחים חמימים ישנים → בהירים-קרירים */
+.dialog-foot, .preview-box { background: #F7F8FC; }
+.chapter { background: #FAFBFE; }
+.chapter-num { color: var(--gold); }
+.boom-target { color: #FFD23F; }
+dialog { border-color: var(--line); border-radius: 16px; box-shadow: 0 24px 70px rgba(14, 17, 32, .3); }
+dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px); }
+
+/* מסך כניסה: זירה כהה עם אש למטה וקרח למעלה */
+.login-page {
+  background:
+    radial-gradient(60% 45% at 50% 105%, rgba(255, 90, 0, .55), transparent 70%),
+    radial-gradient(55% 40% at 50% -5%, rgba(62, 197, 255, .35), transparent 70%),
+    #0B0D18;
+}
+.login-card { border: 0; outline: 0; border-radius: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
+.login-card h1 { font-size: 2.6rem; }
+.login-heat { width: 160px; height: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-card, .btn-gold { transition: none; }
+  .game-card:hover, .btn-gold:hover:not(:disabled) { transform: none; }
+}
+
+/* לוגו 7-בום */
+.brand svg { height: 46px; width: auto; }
+.login-logo { margin: 0 0 6px; line-height: 0; }
+.login-logo svg { height: 120px; width: auto; }

@@ -1,0 +1,76 @@
+// זרימת המנחה: מה הפעולה הבאה בכל שלב. משותף ללוח המנחה ולשליטה ממסך ההקרנה
+import { typeOf } from './heat.js';
+
+// השלב הכללי של הערב
+export function phaseOf(state) {
+  const { game, stage, chapter } = state;
+  if (game.status === 'draft') return 'draft';
+  if (game.status === 'ended') return 'ended';
+  if (stage === 'chapter_end') return 'chapter_end';
+  if (!chapter) return 'lobby';
+  if (stage === 'boom') return 'boom';
+  if (stage === 'idle' || !stage) return 'ready';
+  return 'question';
+}
+
+// הפעולה הראשית המומלצת לפי השלב
+export function primaryFor(state) {
+  const { game, stage, chapter, question: q, counts = {} } = state;
+  const phase = phaseOf(state);
+  const isPoll = typeOf(q?.type) === 'poll';
+  const isBoomQ = typeOf(q?.type) === 'boom';
+  switch (phase) {
+    case 'draft':
+      return { action: 'start', label: 'פתיחת הלובי', icon: '▶', disabled: !state.total, hint: 'השחקנים יוכלו להתקשר ולהצטרף' };
+    case 'lobby':
+      return { action: 'chapter', label: 'פתיחת פרק 1', icon: '▶', disabled: !state.total, hint: `${counts.players ?? 0} שחקנים בפנים` };
+    case 'ready':
+      if (q?.media?.mode === 'before') return { action: 'next', label: 'הצגת המדיה (לפני השאלה)', icon: '🖼', hint: 'הלחיצה הבאה תפתח את השאלה' };
+      return isBoomQ
+        ? { action: 'next', label: 'פתיחת שאלת הבום', icon: '💥', cls: 'boom' }
+        : { action: 'next', label: chapter?.item_no > 1 ? 'פתיחת השאלה הבאה' : 'פתיחת השאלה הראשונה', icon: '▶' };
+    case 'question':
+      switch (stage) {
+        case 'open': return { action: 'close', label: isPoll ? 'סגירת ההצבעה' : 'סגירת השאלה', icon: '■' };
+        case 'closed': return isPoll
+          ? { action: 'open_estimate', label: 'פתיחת שלב ההערכה', icon: '📊' }
+          : { action: 'reveal', label: 'חשיפה והדחה', icon: '✦' };
+        case 'est_open': return { action: 'close', label: 'סגירת ההערכה', icon: '■' };
+        case 'est_closed': return { action: 'reveal', label: 'חשיפה והדחה', icon: '✦' };
+        case 'media': return isBoomQ
+          ? { action: 'next', label: 'פתיחת שאלת הבום', icon: '💥', cls: 'boom' }
+          : { action: 'next', label: 'פתיחת השאלה', icon: '▶' };
+        case 'revealed':
+          if (state.media_after) return { action: 'next', label: 'הצגת המדיה (אחרי השאלה)', icon: '🖼' };
+        // fallthrough
+        case 'media_after': {
+          const left = chapter ? chapter.items - chapter.item_no : 0;
+          const toBoom = state.next_item ? state.next_item.type === 'boom' && state.next_item.same_chapter : left === 1;
+          return toBoom
+            ? { action: 'next', label: 'לשאלת הבום 💥', icon: '💥', cls: 'boom' }
+            : { action: 'next', label: 'השאלה הבאה', icon: '▶' };
+        }
+        default: return null;
+      }
+    case 'boom':
+      return { action: null, label: 'הבום רץ – ממתינים לפגיעה', icon: '💥', disabled: true, cls: 'boom' };
+    case 'chapter_end': {
+      const more = chapter && chapter.number < chapter.count;
+      return more
+        ? { action: 'chapter', label: `פתיחת פרק ${chapter.number + 1}`, icon: '▶' }
+        : { action: 'end', label: 'סיום הערב והכרזה', icon: '🏆' };
+    }
+    default: return null;
+  }
+}
+
+export function secondaryFor(state) {
+  if (state.game.status !== 'live') return null;
+  const isPoll = typeOf(state.question?.type) === 'poll';
+  if (state.stage === 'open' && !isPoll) return { action: 'reveal', label: 'סגירה וחשיפה מיד' };
+  if (state.stage === 'est_open') return { action: 'reveal', label: 'סגירה וחשיפה מיד' };
+  if (state.stage === 'chapter_end' && state.chapter && state.chapter.number < state.chapter.count) {
+    return { action: 'end', label: 'סיום הערב', confirm: 'לסיים את הערב עכשיו ולהציג את הפודיום?' };
+  }
+  return null;
+}

@@ -185,7 +185,7 @@ export function maxFor(step) {
 }
 
 const GAME = (status, mode) => ({
-  id: 'demo', name: 'ערב חם וקר – הדגמה', join_code: '4827', status,
+  id: 'demo', name: 'ערב 7-בום – הדגמה', join_code: '4827', status,
   settings: { eliminated_mode: mode, exact_bonus: EXACT_BONUS, boom_bonus: BOOM_BONUS, boom_guess_sec: GUESS_SEC, finalists: 2 },
 });
 

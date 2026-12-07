@@ -223,7 +223,66 @@ const SOUNDS = {
     tone({ f: 1400, f2: 120, t: 0.1, dur: 1.1, gain: 0.08 });
     tone({ f: 90, f2: 40, t: 1.15, dur: 0.4, gain: 0.35 });
   },
+  // ---- זירה תרמית ----
+  // בס עמוק – מתחת לפיצוצים ולרגעי שיא
+  sub: () => { tone({ f: 58, f2: 30, dur: 1.2, gain: 0.8, attack: 0.004 }); tone({ type: 'triangle', f: 116, f2: 50, dur: 0.5, gain: 0.25 }); },
+  // צליל שנבנה ועולה – לפני חשיפה
+  riser: () => {
+    hiss({ type: 'bandpass', f: 250, f2: 5200, dur: 1.6, gain: 0.16, q: 3, attack: 1.5 });
+    tone({ type: 'sawtooth', f: 110, f2: 440, dur: 1.6, gain: 0.04, attack: 1.4 });
+    tone({ type: 'sawtooth', f: 111, f2: 445, dur: 1.6, gain: 0.03, attack: 1.4 });
+  },
+  // התלקחות – 100%
+  ignite: () => {
+    hiss({ type: 'lowpass', f: 300, f2: 4200, dur: 0.5, gain: 0.45, attack: 0.02 });
+    hiss({ type: 'bandpass', f: 900, dur: 1.1, gain: 0.16, q: 0.6, attack: 0.1 });
+    tone({ f: 70, f2: 34, dur: 0.7, gain: 0.55 });
+  },
+  // קרח נסדק – הקפאה
+  shatter: () => {
+    for (let i = 0; i < 9; i++) hiss({ type: 'highpass', f: 3000 + Math.random() * 4000, t: i * 0.035 + Math.random() * 0.02, dur: 0.05, gain: 0.3, attack: 0.001 });
+    [B6, G6, E6].forEach((f, i) => tone({ type: 'triangle', f, t: 0.05 + i * 0.06, dur: 0.4, gain: 0.04 }));
+  },
+  // פיצוץ בום מלא
+  boomBlast: () => {
+    SOUNDS.sub();
+    hiss({ type: 'lowpass', f: 2400, f2: 60, dur: 2.2, gain: 0.9, attack: 0.002 });
+    hiss({ type: 'highpass', f: 4000, dur: 0.4, gain: 0.3, attack: 0.002 });
+  },
+  // ספירה מהירה לפני בום
+  count: () => { tone({ type: 'square', f: 880, dur: 0.05, gain: 0.07 }); tone({ f: 60, f2: 40, dur: 0.09, gain: 0.3 }); },
 };
+
+// ---- שכבת מתח רציפה: דרון נמוך שמתחזק ככל שהזמן אוזל ----
+let drone = null;
+function startDrone() {
+  if (drone || !ctx) return;
+  const g = ctx.createGain();
+  g.gain.value = 0.0001;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 180;
+  lp.connect(g);
+  g.connect(master);
+  const oscs = [55, 55.4, 82.4].map((f) => {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    o.connect(lp);
+    o.start();
+    return o;
+  });
+  drone = { g, lp, oscs };
+}
+function stopDrone() {
+  if (!drone) return;
+  const d = drone;
+  drone = null;
+  const t = ctx.currentTime;
+  d.g.gain.cancelScheduledValues(t);
+  d.g.gain.setTargetAtTime(0.0001, t, 0.12);
+  d.oscs.forEach((o) => o.stop(t + 0.8));
+}
 
 export const sound = {
   get ready() { return !!ctx && ctx.state === 'running'; },
@@ -243,5 +302,14 @@ export const sound = {
   play(name) {
     if (!ctx || muted || ctx.state !== 'running') return;
     try { SOUNDS[name]?.(); } catch { /* ignore */ }
+  },
+  // מתח רציף: level 0..1 (null = כיבוי). עולה בעוצמה ובבהירות ככל שהזמן אוזל
+  tension(level) {
+    if (level == null || !ctx || ctx.state !== 'running') { if (ctx) stopDrone(); return; }
+    startDrone();
+    const t = ctx.currentTime;
+    const v = Math.max(0, Math.min(1, level));
+    drone.g.gain.setTargetAtTime(0.012 + v * 0.05, t, 0.4);
+    drone.lp.frequency.setTargetAtTime(160 + v * v * 1100, t, 0.4);
   },
 };

@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api.js';
+import { useGameState } from '../live.js';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { primaryFor, secondaryFor } from '../admin/hostFlow.js';
+
+// שליטה במשחק ישירות ממסך ההקרנה – רק כשהמחשב מחובר כמנהל.
+// פס כפתורים שקוף בתחתית (מתגלה בתנועת עכבר) + קיצורי מקלדת:
+// רווח/Enter – הפעולה הבאה · S – סגירה וחשיפה מיד · P – השהיה/המשך
+// L – טבלה · A – בחירת אייקונים · R – אוטומטי · Esc – הסתרת טבלה/אייקונים · ? – עזרה
+export default function ScreenRemote({ id }) {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    api('/api/me').then((r) => setAdmin(!!r.admin)).catch(() => {});
+  }, []);
+  return admin ? <Remote id={id} /> : null;
+}
+
+const TIMED = ['open', 'est_open'];
+
+function Remote({ id }) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { state, setState, reload } = useGameState(`/api/games/${id}/host`, id);
+  const [busy, setBusy] = useState(false);
+  const [awake, setAwake] = useState(true);
+  const [help, setHelp] = useState(false);
+  const busyRef = useRef(false);
+  const keyHandler = useRef(() => {});
+
+  // הפס מתעמעם אחרי 3 שניות בלי תנועת עכבר
+  useEffect(() => {
+    let t;
+    const wake = () => { setAwake(true); clearTimeout(t); t = setTimeout(() => setAwake(false), 3000); };
+    wake();
+    window.addEventListener('mousemove', wake);
+    return () => { window.removeEventListener('mousemove', wake); clearTimeout(t); };
+  }, []);
+
+  const act = async (action, body, confirmText) => {
+    if (!action || busyRef.current) return;
+    if (confirmText && !(await confirm({ title: 'לאשר את הפעולה?', text: confirmText, ok: 'כן, להמשיך', tone: 'warn' }))) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const res = await api(`/api/games/${id}/${action}`, { method: 'POST', body });
+      if (res && res.game) setState(res);
+      else reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const live = state?.game?.status === 'live';
+  const paused = !!state?.paused;
+  const primary = state ? primaryFor(state) : null;
+  const secondary = state ? secondaryFor(state) : null;
+  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && state.stage !== 'boom';
+
+  const doPrimary = () => {
+    if (paused) return act('resume');
+    if (primary?.action && !primary.disabled) return act(primary.action, undefined, primary.confirm);
+    return undefined;
+  };
+  const togglePause = () => live && act(paused ? 'resume' : 'pause');
+  const toggleBoard = () => live && act('leaderboard', { show: !state.showLeaderboard });
+  const togglePick = () => pickAllowed && act('avatars', { show: !state.avatarPick });
+  const toggleAuto = () => live && act('auto', { on: !state.auto?.on });
+
+  keyHandler.current = (e) => {
+    if (!state || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
+    const key = e.key === ' ' || e.key === 'Enter' ? 'primary' : e.code;
+    // רווח/Enter על כפתור ממוקד – מפעיל את הכפתור עצמו, לא את "הפעולה הבאה"
+    if (key === 'primary' && e.target instanceof HTMLElement && e.target.closest('button, a, [role=button]')) return;
+    switch (key) {
+      case 'primary': e.preventDefault(); doPrimary(); break;
+      case 'KeyS': if (secondary) { e.preventDefault(); act(secondary.action, undefined, secondary.confirm); } break;
+      case 'KeyP': e.preventDefault(); togglePause(); break;
+      case 'KeyL': e.preventDefault(); toggleBoard(); break;
+      case 'KeyA': e.preventDefault(); togglePick(); break;
+      case 'KeyR': e.preventDefault(); toggleAuto(); break;
+      case 'Slash': case 'KeyH': e.preventDefault(); setHelp((h) => !h); break;
+      case 'Escape':
+        if (help) setHelp(false);
+        else if (state.avatarPick) act('avatars', { show: false });
+        else if (state.showLeaderboard) act('leaderboard', { show: false });
+        break;
+      default:
+    }
+  };
+  useEffect(() => {
+    const h = (e) => keyHandler.current(e);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+
+  if (!state) return null;
+  const stop = (fn) => (e) => { e.stopPropagation(); e.currentTarget.blur(); fn(); };
+
+  return (
+    <>
+      <div className={`sx-remote ${awake ? 'is-awake' : ''}`} role="toolbar" aria-label="שליטה במשחק">
+        {paused ? (
+          <button type="button" className="sx-rm-btn is-main" disabled={busy} onClick={stop(() => act('resume'))}>▶ המשך <kbd>רווח</kbd></button>
+        ) : primary && (
+          <button type="button" className={`sx-rm-btn is-main ${primary.cls === 'boom' ? 'is-boom' : ''}`} disabled={busy || !primary.action || primary.disabled} onClick={stop(doPrimary)}>
+            {primary.icon} {primary.label} <kbd>רווח</kbd>
+          </button>
+        )}
+        {secondary && <button type="button" className="sx-rm-btn" disabled={busy} onClick={stop(() => act(secondary.action, undefined, secondary.confirm))}>{secondary.label} <kbd>S</kbd></button>}
+        {live && <button type="button" className={`sx-rm-btn ${paused ? 'is-on' : ''}`} disabled={busy} aria-label="השהיה / המשך" title="השהיה / המשך (P)" onClick={stop(togglePause)}>⏸ <kbd>P</kbd></button>}
+        {live && <button type="button" className={`sx-rm-btn ${state.showLeaderboard ? 'is-on' : ''}`} disabled={busy} aria-label="טבלה" title="טבלה (L)" onClick={stop(toggleBoard)}>🏆 <kbd>L</kbd></button>}
+        {pickAllowed && <button type="button" className={`sx-rm-btn ${state.avatarPick ? 'is-on' : ''}`} disabled={busy} aria-label="בחירת אייקונים" title="בחירת אייקונים (A)" onClick={stop(togglePick)}>🎭 <kbd>A</kbd></button>}
+        {live && <button type="button" className={`sx-rm-btn ${state.auto?.on ? 'is-on' : ''}`} disabled={busy} aria-label="מעבר אוטומטי" title="מעבר אוטומטי (R)" onClick={stop(toggleAuto)}>⟳ <kbd>R</kbd></button>}
+        <button type="button" className="sx-rm-btn" aria-label="קיצורי מקלדת" title="קיצורי מקלדת (H)" onClick={stop(() => setHelp((h) => !h))}>?</button>
+      </div>
+      {help && (
+        <div className="sx-rm-help" onClick={() => setHelp(false)}>
+          <div className="sx-rm-help-in">
+            <h2>קיצורי מקלדת</h2>
+            <dl>
+              <dt>רווח / Enter</dt><dd>הפעולה הבאה{primary?.label ? ` (${primary.label})` : ''}</dd>
+              <dt>S</dt><dd>סגירה וחשיפה מיד</dd>
+              <dt>P</dt><dd>השהיה / המשך</dd>
+              <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
+              <dt>A</dt><dd>מסך בחירת אייקונים</dd>
+              <dt>R</dt><dd>מעבר אוטומטי</dd>
+              <dt>F</dt><dd>מסך מלא</dd>
+              <dt>Esc</dt><dd>הסתרת טבלה / אייקונים</dd>
+            </dl>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

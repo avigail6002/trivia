@@ -70,6 +70,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const inQ = state.players.filter((p) => p.status === 'active' || elimIds.has(p.id));
   const resp = state.responses.filter((r) => r.kind === kind && pmap.has(r.player_id));
   const respMap = new Map(resp.map((r) => [r.player_id, r]));
+  // זמן התגובה: מי שענה הכי מהר מקבל ברק
+  const fastestMs = resp.reduce((m, r) => (r.ms > 0 && r.ms < m ? r.ms : m), Infinity);
   const trayOrder = [...resp].sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0)).map((r) => r.player_id).filter((id) => inQ.some((p) => p.id === id));
 
   const gal = useGallery(state, ph >= 0 && ph < 4 ? elimIds : null);
@@ -156,10 +158,10 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
         if (fire) { cls += ' is-fire'; z = 4; }
         tag = !r ? null
           : fire
-            ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}</span>
-            : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}</span>;
+            ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>
+            : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
       } else {
-        tag = <span key="cs" className="sx-ft-tag is-score" style={{ '--d': `${delay + 500}ms` }}><b>{fmt(scoreOf(p.id))}</b></span>;
+        tag = <span key="cs" className="sx-ft-tag is-score" style={{ '--d': `${delay + 500}ms` }}><b>{fmt(scoreOf(p.id))}</b>{r && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
       }
     }
     if (isElim && ph >= 3) cls += ' is-iced';
@@ -273,4 +275,10 @@ function AnswerBlock({ q, state }) {
       {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} revealed={o.percent != null} />)}
     </div>
   );
+}
+
+// זמן תגובה ליד התוצאה: 3.4״ (והמהיר ביותר – ⚡)
+function RespTime({ ms, fast }) {
+  if (!(ms > 0)) return null;
+  return <em className={fast ? 'sx-ft-time is-fast' : 'sx-ft-time'}>{fast ? '⚡' : '⏱'}{(ms / 1000).toFixed(1)}״</em>;
 }

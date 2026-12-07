@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import Avatar from '../components/Avatar.jsx';
 
@@ -15,6 +16,7 @@ const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.a
 
 export default function Players() {
   const toast = useToast();
+  const confirm = useConfirm();
   const [players, setPlayers] = useState([]);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
@@ -23,7 +25,7 @@ export default function Players() {
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
 
   const handleDelete = async (p) => {
-    if (!confirm(`למחוק את ${p.name}?`)) return;
+    if (!(await confirm({ title: 'מחיקת שחקן', text: `למחוק את ${p.name}?`, ok: 'מחק', tone: 'danger' }))) return;
     try {
       await api(`/api/players/${p.id}`, { method: 'DELETE' });
       toast('השחקן נמחק');

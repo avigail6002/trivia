@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7-בום – קליפ קצר</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;800;900&display=swap">
+<style>
+/* קליפ של 10 שניות בלופ: שאלת בום → מתקשרים → מקישים → מתחממים → לוגו.
+   כל התנועה מחושבת מפונקציה אחת render(t), כך שאפשר גם "לצלם" כל רגע ל-GIF. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#06070d;color:#F5F7FF;font:16px/1.5 Heebo,Arial,sans-serif;display:grid;place-items:center;overflow-x:clip}
+.wrap{width:min(100vw,calc(100vh * .8));padding:clamp(0px,1.5vw,16px)}
+svg.clip{display:block;width:100%;height:auto;border-radius:clamp(0px,2vw,24px);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.clip text{font-family:Heebo,Arial,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+<svg class="clip" id="clip" viewBox="0 0 1080 1350" role="img" aria-label="7-בום: שאלת בום, מתקשרים, מקישים ומתחממים">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a2e"/><stop offset=".45" stop-color="#0b0d18"/><stop offset="1" stop-color="#1c0b06"/></linearGradient>
+    <radialGradient id="iceGlow" cx=".5" cy="0" r=".7"><stop offset="0" stop-color="#3EC5FF" stop-opacity=".45"/><stop offset="1" stop-color="#3EC5FF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="fireGlow" cx=".5" cy="1" r=".75"><stop offset="0" stop-color="#FF6A00" stop-opacity=".7"/><stop offset="1" stop-color="#FF6A00" stop-opacity="0"/></radialGradient>
+    <radialGradient id="hotGlow" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#FF4D00" stop-opacity=".55"/><stop offset="1" stop-color="#FF4D00" stop-opacity="0"/></radialGradient>
+    <linearGradient id="seven" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6FAFF"/><stop offset=".28" stop-color="#3EC5FF"/><stop offset=".5" stop-color="#FFD23F"/><stop offset=".78" stop-color="#FF7A00"/><stop offset="1" stop-color="#FF2E00"/></linearGradient>
+    <radialGradient id="burstG" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#FFF6C2"/><stop offset=".45" stop-color="#FFC21A"/><stop offset="1" stop-color="#FF4D00"/></radialGradient>
+    <linearGradient id="fo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF2E00"/><stop offset=".55" stop-color="#FF6A00"/><stop offset="1" stop-color="#FF9A1F" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="fm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF9A00"/><stop offset=".6" stop-color="#FFC21A"/><stop offset="1" stop-color="#FFE066" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="fc" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#FFF3B0"/><stop offset="1" stop-color="#FFE066" stop-opacity="0"/></linearGradient>
+    <radialGradient id="bombG" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3a4470"/><stop offset=".55" stop-color="#1b2038"/><stop offset="1" stop-color="#0a0c18"/></radialGradient>
+    <linearGradient id="icicle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6FAFF"/><stop offset="1" stop-color="#7FD6FF" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="phoneG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE066"/><stop offset="1" stop-color="#FF7A00"/></linearGradient>
+    <path id="flameP" d="M50 160 C22 160 6 140 8 112 C10 84 30 70 34 44 C36 30 32 18 28 8 C46 18 58 34 60 52 C64 40 70 32 78 26 C78 44 92 64 92 100 C92 136 76 160 50 160 Z"/>
+    <g id="flame"><use href="#flameP" fill="url(#fo)"/><use href="#flameP" fill="url(#fm)" transform="translate(14 44) scale(.72)"/><use href="#flameP" fill="url(#fc)" transform="translate(29 86) scale(.42)"/></g>
+    <g id="flake" fill="none" stroke="#E6FAFF" stroke-width="3" stroke-linecap="round"><path d="M0 -14 V14 M-12 -7 L12 7 M-12 7 L12 -7"/></g>
+    <polygon id="burstP" fill="url(#burstG)" stroke="#FFF3B0" stroke-width="2" stroke-linejoin="round" points="78.0,4.8 86.5,21.5 99.2,8.9 101.0,27.0 117.6,20.4 111.1,37.7 128.0,36.6 116.8,51.0 132.6,57.2 116.3,66.3 128.4,78.8 110.8,81.3 118.0,96.8 100.3,94.0 99.8,111.5 86.7,99.8 78.0,114.8 69.3,99.8 56.2,111.5 55.7,94.0 38.0,96.8 45.2,81.3 27.6,78.8 39.7,66.3 23.4,57.2 39.2,51.0 28.0,36.6 44.9,37.7 38.4,20.4 55.0,27.0 56.8,8.9 69.5,21.5"/>
+  </defs>
+
+  <!-- רקע קבוע -->
+  <rect width="1080" height="1350" fill="url(#sky)"/>
+  <rect width="1080" height="520" fill="url(#iceGlow)"/>
+  <rect y="830" width="1080" height="520" fill="url(#fireGlow)"/>
+  <rect id="hot" width="1080" height="1350" fill="url(#hotGlow)" opacity="0"/>
+  <path fill="url(#icicle)" d="M0 0 H1080 V26 L1050 34 L1036 110 L1018 36 L980 40 L968 78 L952 42 L900 44 L884 140 L866 46 L820 40 L806 92 L792 40 L740 44 L726 70 L710 42 L660 40 L644 120 L628 42 L580 38 L566 84 L552 40 L500 44 L486 150 L470 46 L420 40 L406 74 L392 42 L340 44 L326 106 L310 42 L262 40 L250 68 L236 40 L190 42 L174 128 L158 44 L110 40 L96 88 L82 40 L40 36 L28 64 L16 32 L0 30 Z"/>
+  <g id="snow"></g>
+
+  <!-- סצנה א: שאלת הבום -->
+  <g id="sA">
+    <text id="capA1" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FF4D6D">שאלת הבום</text>
+    <text id="capA2" x="540" y="300" text-anchor="middle" font-weight="900" font-size="100" fill="#FFD23F" opacity="0">פגיעה בול!</text>
+    <g transform="translate(540 500)">
+      <text y="-118" text-anchor="middle" font-size="36" font-weight="500" fill="#B8E6FF">המספר הסודי</text>
+      <rect id="tbox" x="-150" y="-92" width="300" height="184" rx="32" fill="#0b0d18" stroke="#FFD23F" stroke-width="5"/>
+      <text id="tq" y="52" text-anchor="middle" font-size="150" font-weight="900" fill="#FFD23F">?</text>
+      <text id="tn" y="52" text-anchor="middle" font-size="140" font-weight="900" fill="#FFF3B0" opacity="0">73</text>
+    </g>
+    <g transform="translate(540 705)"><g id="g1">
+      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#3EC5FF" stroke-width="4"/>
+      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#F5F7FF">52</text>
+      <use href="#flake" transform="translate(-40 0) scale(1.7)"/>
+      <text x="-140" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#3EC5FF">קר</text>
+    </g></g>
+    <g transform="translate(540 820)"><g id="g2">
+      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#FF7A00" stroke-width="4"/>
+      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#F5F7FF">68</text>
+      <use href="#flame" transform="translate(-56 -29) scale(.33)"/>
+      <text x="-140" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#FF7A00">חם</text>
+    </g></g>
+    <g transform="translate(540 935)"><g id="g3">
+      <rect x="-250" y="-48" width="500" height="96" rx="48" fill="#2A0E00" fill-opacity=".9" stroke="#FFD23F" stroke-width="5"/>
+      <text x="140" y="22" text-anchor="middle" font-size="64" font-weight="900" fill="#FFF3B0">73</text>
+      <text x="-110" y="18" text-anchor="middle" font-size="52" font-weight="900" fill="#FFD23F">בול!</text>
+    </g></g>
+    <g id="rays" fill="#FFE066"></g>
+    <g transform="translate(540 640)"><g id="boomS" opacity="0">
+      <use href="#burstP" transform="translate(-78 -54)"/>
+      <text y="13" text-anchor="middle" font-weight="900" font-size="36" fill="#2A0E00">בום!</text>
+    </g></g>
+  </g>
+
+  <!-- סצנה ב: מתקשרים -->
+  <g id="sB" opacity="0">
+    <text x="540" y="300" text-anchor="middle" font-weight="900" font-size="120" fill="#F5F7FF">מתקשרים</text>
+    <g transform="translate(540 680)">
+      <g id="arcs" fill="none" stroke="#FFD23F" stroke-width="14" stroke-linecap="round"></g>
+      <g id="phone"><g transform="scale(15) translate(-12 -12)">
+        <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" fill="url(#phoneG)" stroke="#7A3A00" stroke-width=".35" stroke-linejoin="round"/>
+      </g></g>
+    </g>
+    <text x="540" y="1020" text-anchor="middle" font-weight="800" font-size="52" fill="#B8E6FF">מכל טלפון – גם כשר</text>
+  </g>
+
+  <!-- סצנה ג: מקישים -->
+  <g id="sC" opacity="0">
+    <text x="540" y="290" text-anchor="middle" font-weight="900" font-size="120" fill="#F5F7FF">מקישים</text>
+    <g transform="translate(540 430)">
+      <rect id="disp" x="-210" y="-62" width="420" height="124" rx="30" fill="#0b0d18" stroke="#3EC5FF" stroke-width="4"/>
+      <text id="typed" y="32" text-anchor="middle" font-size="92" font-weight="900" fill="#F5F7FF"></text>
+      <path id="check" d="M-170 0 l22 22 l40 -44" fill="none" stroke="#7CFFB2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+    </g>
+    <g id="keys"></g>
+  </g>
+
+  <!-- סצנה ד: מתחממים -->
+  <g id="sD" opacity="0">
+    <text x="540" y="290" text-anchor="middle" font-weight="900" font-size="120" fill="#F5F7FF">ומתחממים!</text>
+    <rect x="495" y="510" width="90" height="440" rx="45" fill="#0b0d18" stroke="#E6FAFF" stroke-opacity=".7" stroke-width="5"/>
+    <circle cx="540" cy="980" r="78" fill="#0b0d18" stroke="#E6FAFF" stroke-opacity=".7" stroke-width="5"/>
+    <rect id="merc" x="515" y="900" width="50" height="80" rx="25" fill="#3EC5FF"/>
+    <circle id="bulb" cx="540" cy="980" r="58" fill="#3EC5FF"/>
+    <g stroke="#E6FAFF" stroke-opacity=".5" stroke-width="4" stroke-linecap="round">
+      <path d="M600 560 h26 M600 620 h18 M600 680 h26 M600 740 h18 M600 800 h26 M600 860 h18"/>
+    </g>
+    <text x="465" y="580" text-anchor="start" font-size="44" font-weight="800" fill="#FF7A00">רותח</text>
+    <text x="465" y="880" text-anchor="start" font-size="44" font-weight="800" fill="#3EC5FF">קפוא</text>
+    <text id="pct" x="790" y="760" text-anchor="middle" font-size="120" font-weight="900" fill="#3EC5FF">0%</text>
+    <g transform="translate(540 515)"><g id="topF" opacity="0"><use href="#flame" transform="translate(-60 -192) scale(1.2)"/></g></g>
+  </g>
+
+  <!-- סצנה ה: לוגו -->
+  <g id="sE" opacity="0">
+    <g transform="translate(540 330)"><g id="logoS"><g transform="translate(-327.5 -125) scale(2.5)">
+      <g transform="translate(0 -6)"><use href="#burstP"/></g>
+      <text x="78" y="58" text-anchor="middle" font-weight="900" font-size="38" fill="#2A0E00">בום</text>
+      <rect x="133" y="47" width="14" height="8" rx="4" fill="#FFD23F"/>
+      <path d="M160 14 H234 Q240 14 237 20 L199 94 Q197 98 192 98 H180 Q175 98 177 93 L210 32 H160 Q154 32 154 26 V20 Q154 14 160 14 Z" fill="url(#seven)"/>
+      <path d="M172 20 V26 M184 20 V26 M196 20 V26 M208 20 V26" stroke="#0E1120" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+      <path d="M234 14 Q240 4 232 -2 Q226 -7 232 -12" fill="none" stroke="#D9C39A" stroke-width="3" stroke-linecap="round"/>
+      <g transform="translate(232 -12)"><g id="lspk"><path d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z" fill="#FFF3B0"/><circle r="3.5" fill="#FF7A00"/></g></g>
+    </g></g></g>
+    <text id="tE1" x="540" y="600" text-anchor="middle" font-weight="900" font-size="78" fill="#F5F7FF">ערב טריוויה מהטלפון</text>
+    <text id="tE2" x="540" y="668" text-anchor="middle" font-weight="500" font-size="40" fill="#B8E6FF">מתקשרים · מקישים · מתחממים</text>
+    <g transform="translate(540 860)"><g id="bombE">
+      <g transform="translate(-98 -124.6) scale(.7)">
+        <circle cx="140" cy="178" r="112" fill="url(#bombG)"/>
+        <ellipse cx="100" cy="122" rx="30" ry="18" fill="#fff" opacity=".18" transform="rotate(-30 100 122)"/>
+        <rect x="112" y="52" width="56" height="30" rx="8" fill="#2a3152"/>
+        <path d="M140 52 Q150 20 180 18 Q206 16 214 -6" fill="none" stroke="#D9C39A" stroke-width="7" stroke-linecap="round"/>
+        <path d="M214 -34 L221 -14 L242 -6 L221 2 L214 22 L207 2 L186 -6 L207 -14 Z" fill="#FFF3B0"/><circle cx="214" cy="-6" r="8" fill="#FF7A00"/>
+        <ellipse cx="106" cy="178" rx="17" ry="22" fill="#fff"/><ellipse cx="174" cy="178" rx="17" ry="22" fill="#fff"/>
+        <circle cx="110" cy="184" r="9" fill="#0b0d18"/><circle cx="178" cy="184" r="9" fill="#0b0d18"/>
+        <circle cx="113" cy="180" r="3" fill="#fff"/><circle cx="181" cy="180" r="3" fill="#fff"/>
+        <ellipse cx="80" cy="222" rx="16" ry="9" fill="#FF6A8A" opacity=".55"/><ellipse cx="200" cy="222" rx="16" ry="9" fill="#FF6A8A" opacity=".55"/>
+        <path d="M118 226 Q140 250 162 226" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+      </g>
+    </g></g>
+    <g id="pill" opacity="0">
+      <rect x="190" y="985" width="700" height="96" rx="48" fill="#0b0d18" fill-opacity=".85" stroke="#FFD23F" stroke-opacity=".7" stroke-width="2"/>
+      <text x="540" y="1045" text-anchor="middle" font-weight="800" font-size="38" fill="#FFE9A8">תאריך ________ · מקום ________</text>
+    </g>
+  </g>
+
+  <!-- להבות וניצוצות למטה -->
+  <g id="flames"></g>
+  <g id="sparks" fill="#FFF3B0"></g>
+  <rect id="flash" width="1080" height="1350" fill="#FFF3B0" opacity="0" pointer-events="none"/>
+</svg>
+</div>
+<script>
+(() => {
+  const D = 10; // אורך הלופ בשניות
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+  const set = (el, attrs) => { for (const k in attrs) el.setAttribute(k, attrs[k]); };
+  const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const seg = (t, a, b) => cl((t - a) / (b - a));
+  const eo = (x) => 1 - Math.pow(1 - x, 3);
+  const eio = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const bo = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const vis = (t, a, b, f = 0.18) => Math.min(seg(t, a, a + f), 1 - seg(t, b - f, b));
+  const pop = (t, t0, d = 0.3) => { const x = seg(t, t0, t0 + d); return { o: cl(x * 3), s: Math.max(0.001, bo(x)) }; };
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (c1, c2, x) => { const a = hex(c1), b = hex(c2); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * x)).join(',')})`; };
+  const heat = (p) => (p < 0.5 ? mix('#3EC5FF', '#FFD23F', p * 2) : mix('#FFD23F', '#FF2E00', (p - 0.5) * 2));
+  const TAU = Math.PI * 2;
+
+  // ---- בניית אלמנטים חוזרים ----
+  const flames = [[-30, 1150, 1.5, 1.3], [90, 1120, 1.3, 1.5], [210, 1170, 1.2, 1.1], [320, 1140, 1.4, 1.35], [450, 1175, 1.2, 1.1], [560, 1130, 1.45, 1.45], [700, 1170, 1.2, 1.1], [810, 1125, 1.4, 1.5], [940, 1160, 1.4, 1.25]]
+    .map(([x, y, sx, sy], i) => ({ x, y, sx, sy, k: 9 + (i * 5) % 7, ph: i * 1.3, el: mk('use', { href: '#flame' }, $('flames')) }));
+  const sparks = [160, 330, 520, 690, 880, 990].map((x, i) => ({ x, ph: i * 0.37, el: mk('circle', { cx: x, cy: 1250, r: 4 + (i % 3) }, $('sparks')) }));
+  const snow = [[120, 150], [330, 120], [760, 140], [950, 170], [560, 110], [240, 260]].map(([x, y], i) => ({ x, y, ph: i * 0.19, el: mk('use', { href: '#flake' }, $('snow')) }));
+  const rays = Array.from({ length: 16 }, (_, i) => ({ a: (i / 16) * TAU + 0.2, d: 380 + (i % 3) * 90, el: mk('circle', { r: 8 + (i % 3) * 3 }, $('rays')) }));
+  const arcs = [1, 2, 3].map((i) => {
+    const r = 200 + i * 62, a = (40 * Math.PI) / 180, x = r * Math.cos(a), y = r * Math.sin(a);
+    return mk('path', { d: `M${x} ${-y} A${r} ${r} 0 0 1 ${x} ${y} M${-x} ${-y} A${r} ${r} 0 0 0 ${-x} ${y}` }, $('arcs'));
+  });
+  const keys = {};
+  ['123', '456', '789', '*0#'].forEach((row, r) => [...row].forEach((ch, c) => {
+    const g = mk('g', { transform: `translate(${400 + c * 140} ${600 + r * 128})` }, $('keys'));
+    const wave = mk('circle', { r: 54, fill: 'none', stroke: '#FFD23F', 'stroke-width': 5, opacity: 0 }, g);
+    const inner = mk('g', {}, g);
+    const circ = mk('circle', { r: 54, fill: '#151a2e', stroke: '#3EC5FF', 'stroke-opacity': 0.5, 'stroke-width': 3 }, inner);
+    const tx = mk('text', { y: 20, 'text-anchor': 'middle', 'font-size': 58, 'font-weight': 800, fill: '#F5F7FF' }, inner);
+    tx.textContent = ch;
+    keys[ch] = { wave, inner, circ, tx };
+  }));
+  const PRESS = [['7', 5.35], ['3', 5.75], ['#', 6.15]];
+
+  function render(T) {
+    const t = ((T % D) + D) % D;
+
+    // ---- רקע חי ----
+    const sA = vis(t, -1, 3.0), sB = vis(t, 3.0, 5.0), sC = vis(t, 5.0, 6.8), sD = vis(t, 6.8, 8.4), sE = vis(t, 8.4, 10.01);
+    const fadeIn = seg(t, 0, 0.15); // כניסה רכה בתחילת הלופ
+    const pHeat = eio(seg(t, 6.95, 7.8));
+    const boost = 0.35 * sD * pHeat + 0.25 * (1 - seg(t, 1.95, 2.6)) * (t >= 1.95 ? 1 : 0);
+    set($('hot'), { opacity: (0.75 * sD * pHeat + 0.5 * (t >= 1.95 ? 1 - seg(t, 1.95, 2.8) : 0)).toFixed(3) });
+    flames.forEach((f) => {
+      const k = 1 + 0.09 * Math.sin((TAU * f.k * t) / D + f.ph) + boost;
+      const sy = f.sy * k, sx = f.sx * (1 + 0.04 * Math.sin((TAU * (f.k + 3) * t) / D + f.ph));
+      set(f.el, { transform: `translate(${f.x} ${f.y + 160 * f.sy}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(0 -160)` });
+    });
+    sparks.forEach((s) => {
+      const p = ((t / 2.5 + s.ph) % 1);
+      set(s.el, { transform: `translate(${(-30 * p).toFixed(1)} ${(-420 * p).toFixed(1)})`, opacity: (Math.min(p / 0.12, 1) * (1 - p)).toFixed(3) });
+    });
+    snow.forEach((s) => {
+      const p = ((t / 5 + s.ph) % 1);
+      set(s.el, { transform: `translate(${(s.x + 40 * p).toFixed(1)} ${(s.y + 380 * p).toFixed(1)}) rotate(${(200 * p).toFixed(0)})`, opacity: (Math.min(p / 0.15, 1) * (1 - p)).toFixed(3) });
+    });
+
+    // ---- סצנה א: בום ----
+    const hit = 1.95;
+    const shake = t >= hit ? 18 * (1 - seg(t, hit, 2.45)) : 0;
+    set($('sA'), { opacity: (sA * fadeIn).toFixed(3), transform: `translate(${(shake * Math.sin(t * 97)).toFixed(1)} ${(shake * Math.cos(t * 83)).toFixed(1)})` });
+    [['g1', 0.35], ['g2', 0.95], ['g3', 1.55]].forEach(([id, t0]) => { const p = pop(t, t0); set($(id), { opacity: p.o, transform: `scale(${p.s.toFixed(3)})` }); });
+    const reveal = seg(t, 1.72, 1.9);
+    set($('tq'), { opacity: (1 - reveal).toFixed(3) });
+    set($('tn'), { opacity: reveal.toFixed(3) });
+    set($('tbox'), { stroke: reveal > 0.5 ? '#FFF3B0' : '#FFD23F' });
+    const cap = seg(t, hit, hit + 0.2);
+    set($('capA1'), { opacity: (1 - cap).toFixed(3) });
+    set($('capA2'), { opacity: cap.toFixed(3) });
+    const bx = seg(t, hit, hit + 0.32);
+    const bS = t < hit ? 0.001 : bo(bx) * 5.2 * (1 + 0.04 * Math.sin(t * 20));
+    set($('boomS'), { opacity: t < hit ? 0 : (1 - seg(t, 2.55, 2.85)).toFixed(3), transform: `scale(${bS.toFixed(3)}) rotate(${(-8 + 8 * bx).toFixed(1)})` });
+    const rx = eo(seg(t, hit, 2.75));
+    rays.forEach((r) => set(r.el, { cx: (540 + Math.cos(r.a) * r.d * rx).toFixed(1), cy: (640 + Math.sin(r.a) * r.d * rx).toFixed(1), opacity: t < hit ? 0 : (1 - rx).toFixed(3) }));
+    set($('flash'), { opacity: t < hit ? 0 : (0.75 * (1 - seg(t, hit, 2.35))).toFixed(3) });
+
+    // ---- סצנה ב: מתקשרים ----
+    set($('sB'), { opacity: sB.toFixed(3) });
+    const pIn = pop(t, 3.05, 0.35);
+    const ringOn = t > 3.3 && t < 4.85 && ((t - 3.3) % 0.75) < 0.5;
+    const rot = ringOn ? 13 * Math.sin(TAU * 14 * t) : 0;
+    set($('phone'), { transform: `scale(${pIn.s.toFixed(3)}) rotate(${rot.toFixed(1)})` });
+    arcs.forEach((a, i) => {
+      const ph = ((t - 3.3) * 1.6 - i * 0.2);
+      const tri = t < 3.3 ? 0 : 1 - Math.abs(((ph % 1) + 1) % 1 * 2 - 1);
+      set(a, { opacity: (tri * 0.9).toFixed(3) });
+    });
+
+    // ---- סצנה ג: מקישים ----
+    set($('sC'), { opacity: sC.toFixed(3) });
+    for (const ch in keys) {
+      const k = keys[ch];
+      const pr = PRESS.find(([c]) => c === ch);
+      const x = pr ? seg(t, pr[1], pr[1] + 0.38) : 0;
+      const on = Math.sin(Math.PI * x);
+      set(k.inner, { transform: `scale(${(1 - 0.12 * on).toFixed(3)})` });
+      set(k.circ, { fill: on > 0.01 ? mix('#151a2e', '#FF7A00', on) : '#151a2e' });
+      set(k.wave, { r: (54 + 60 * x).toFixed(1), opacity: x > 0 && x < 1 ? (1 - x).toFixed(3) : 0 });
+    }
+    $('typed').textContent = t < 5.42 ? '' : t < 5.82 ? '7' : '73';
+    const ok = seg(t, 6.22, 6.4);
+    set($('typed'), { fill: ok > 0.5 ? '#7CFFB2' : '#F5F7FF' });
+    set($('disp'), { stroke: ok > 0.5 ? '#7CFFB2' : '#3EC5FF' });
+    set($('check'), { opacity: ok.toFixed(3) });
+
+    // ---- סצנה ד: מתחממים ----
+    set($('sD'), { opacity: sD.toFixed(3) });
+    const p = 0.06 + 0.94 * pHeat;
+    const top = 930 - 400 * p;
+    const col = heat(p);
+    set($('merc'), { y: top.toFixed(1), height: (990 - top).toFixed(1), fill: col });
+    set($('bulb'), { fill: col });
+    $('pct').textContent = Math.round(pHeat * 100) + '%';
+    const full = seg(t, 7.8, 8.05);
+    set($('pct'), { fill: col, transform: `translate(790 730) scale(${(1 + 0.12 * Math.sin(Math.PI * full)).toFixed(3)}) translate(-790 -730)` });
+    const fp = pop(t, 7.78, 0.35);
+    set($('topF'), { opacity: fp.o, transform: `scale(${(fp.s * (1 + 0.06 * Math.sin(t * 22))).toFixed(3)} ${(fp.s * (1 + 0.1 * Math.sin(t * 17))).toFixed(3)})` });
+
+    // ---- סצנה ה: לוגו ----
+    set($('sE'), { opacity: (sE * (1 - seg(t, 9.82, 10))).toFixed(3) });
+    const lp = pop(t, 8.45, 0.45);
+    set($('logoS'), { transform: `scale(${lp.s.toFixed(3)})` });
+    set($('lspk'), { transform: `scale(${(0.8 + 0.4 * Math.abs(Math.sin(t * 9))).toFixed(3)}) rotate(${(t * 200 % 360).toFixed(0)})` });
+    set($('tE1'), { opacity: seg(t, 8.7, 8.95).toFixed(3) });
+    set($('tE2'), { opacity: seg(t, 8.85, 9.1).toFixed(3) });
+    const hop = Math.abs(Math.sin(Math.PI * (t - 8.5) / 0.6));
+    set($('bombE'), { opacity: seg(t, 8.6, 8.8).toFixed(3), transform: `translate(0 ${(-30 * hop).toFixed(1)}) scale(${(1 + 0.03 * (1 - hop)).toFixed(3)} ${(1 - 0.03 * (1 - hop)).toFixed(3)})` });
+    set($('pill'), { opacity: seg(t, 9.0, 9.25).toFixed(3) });
+  }
+
+  // ---- ניגון ----
+  let raf = 0, start = performance.now();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loop = (now) => { render((now - start) / 1000); raf = requestAnimationFrame(loop); };
+  if (reduce) render(9.6); else raf = requestAnimationFrame(loop);
+  // לייצוא GIF: עוצר את הניגון ומצייר רגע מסוים (במילישניות)
+  window.__seek = (ms) => { cancelAnimationFrame(raf); render(ms / 1000); };
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth.jsx';
+import Logo7Boom from '../components/Logo7Boom.jsx';
 
 export default function Login() {
   const { admin, login } = useAuth();
@@ -28,8 +29,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="ornament">✦ ✦ ✦</div>
-        <h1>7 בום</h1>
+        <h1 className="login-logo"><Logo7Boom animated height={120} /></h1>
         <div className="login-heat" aria-hidden><span /><span /><span /><span /><span /></div>
         <p className="subtitle">כניסה למערכת הניהול</p>
         {error && <div className="alert alert-error">{error}</div>}
