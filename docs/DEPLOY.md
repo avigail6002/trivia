@@ -22,7 +22,7 @@
 1. נרשמים ב־[railway.com](https://railway.com) (אפשר עם חשבון GitHub).
 2. **New Project → Deploy from GitHub repo** ובוחרים את המאגר.
 3. Railway מזהה את הקובץ `railway.json` שבשורש הפרויקט:
-   - **Build:** `npm ci --include=dev && npm run build` (בונה את צד הלקוח עם Vite; `--include=dev` נחוץ כי Vite הוא תלות פיתוח, ובלעדיו הבנייה נכשלת כש־`NODE_ENV=production`).
+   - **Build:** `npm install --include=dev && npm run build` (בונה את צד הלקוח עם Vite; `--include=dev` נחוץ כי Vite הוא תלות פיתוח. לא `npm ci`: הוא מוחק את node_modules ונכשל מול תיקיית המטמון של Railway – EBUSY).
    - **Start:** `npm start` (מריץ `node server.js`).
    - **Healthcheck:** `/api/health` – Railway לא יעביר תעבורה לגרסה חדשה עד שהכתובת הזו עונה.
 4. את `PORT` Railway מגדיר לבד – לא צריך להגדיר אותו.
