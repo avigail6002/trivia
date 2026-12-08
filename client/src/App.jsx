@@ -3,6 +3,7 @@ import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
 import Landing from './pages/Landing.jsx';
+import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
 import Account, { MockPay } from './pages/Account.jsx';
 import Ideas from './pages/Ideas.jsx';
@@ -26,9 +27,9 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/signup" element={<SoonGate><Signup /></SoonGate>} />
         <Route path="/forgot" element={<Forgot />} />
         <Route path="/reset/:token" element={<Reset />} />
         <Route path="/terms" element={<Legal doc="terms" />} />

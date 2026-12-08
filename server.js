@@ -57,6 +57,10 @@ app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '7d', fallthrough: fals
 app.use('/media', express.static(MEDIA_DIR, { maxAge: '7d', fallthrough: false }));
 
 app.use('/api', require('./routes/auth'));
+// מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה (הכניסה, המשחק והטלפון עובדים כרגיל)
+app.get('/api/public/config', (req, res) => {
+  res.json({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'live', contact: process.env.CONTACT_EMAIL || '' });
+});
 // מחירים לדף הנחיתה – ציבורי
 app.get('/api/public/products', (req, res) => {
   res.json(require('./services/products').listActive().map(({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days }) =>

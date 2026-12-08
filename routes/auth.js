@@ -34,6 +34,7 @@ function startSession(req, res, account) {
 }
 
 router.post('/signup', (req, res) => {
+  if (process.env.SITE_MODE === 'soon') return res.status(403).json({ error: 'ההרשמה תיפתח בקרוב' });
   const ip = ipOf(req);
   if (!rl.hit('signup-ip', ip, ...LIMITS.signupIp)) return res.status(429).json({ error: TOO_MANY });
   const { email, name, phone, password, error } = accounts.validateSignup(req.body || {});

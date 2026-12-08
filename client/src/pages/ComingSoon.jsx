@@ -1,0 +1,40 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { useAuth } from '../auth.jsx';
+import Logo7Boom from '../components/Logo7Boom.jsx';
+import '../styles/landing.css';
+
+// מצב "בקרוב" (SITE_MODE=soon בשרת): הציבור רואה דף המתנה וההרשמה סגורה.
+// מי שמחובר (את) רואה את האתר המלא; הכניסה דרך /login נשארת פתוחה.
+export function SoonGate({ children }) {
+  const { account } = useAuth() || {};
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => {
+    fetch('/api/public/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({ mode: 'live' }));
+  }, []);
+  if (!cfg) return null;
+  if (cfg.mode === 'soon' && !account) return <ComingSoon contact={cfg.contact} />;
+  return children;
+}
+
+export default function ComingSoon({ contact = '' }) {
+  useEffect(() => {
+    const prev = document.title;
+    document.title = '7-בום – בקרוב';
+    return () => { document.title = prev; };
+  }, []);
+  return (
+    <div className="ln-root ln-soon" dir="rtl" lang="he">
+      <main className="ln-soon-in">
+        <Logo7Boom height={170} animated title="7-בום" />
+        <h1 className="ln-soon-title">בקרוב!</h1>
+        <p className="ln-soon-text">
+          משחק טריוויה חי לשמחות ולמפגשים משפחתיים – כל אחד משחק מכל טלפון, גם כשר.
+          <br />אנחנו מסיימים את ההכנות האחרונות.
+        </p>
+        {contact && <p className="ln-soon-text">ליצירת קשר: <a href={`mailto:${contact}`}>{contact}</a></p>}
+        <Link to="/login" className="ln-soon-login">כניסה</Link>
+      </main>
+    </div>
+  );
+}

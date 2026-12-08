@@ -250,3 +250,15 @@
   }
   .ln-btn:hover, .ln-price-card:hover { transform: none; }
 }
+
+/* ===== מצב "בקרוב" ===== */
+.ln-soon { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 2rem 1.2rem;
+  background: radial-gradient(60% 45% at 50% -5%, rgba(255, 90, 0, .45), transparent 70%),
+              radial-gradient(55% 40% at 50% 105%, rgba(62, 197, 255, .3), transparent 70%), #07080F; }
+.ln-soon-in { max-width: 40rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.ln-soon-title { margin: .5rem 0 0; font-family: 'Heebo', 'Assistant', sans-serif; font-weight: 900; font-size: clamp(2.6rem, 8vw, 4.5rem);
+  background: linear-gradient(180deg, #FFF3A6, #FFB800 45%, #FF5A0A); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ln-soon-text { margin: 0; color: #DDE3F0; font-size: 1.2rem; line-height: 1.7; }
+.ln-soon-text a { color: #7FD8FF; }
+.ln-soon-login { margin-top: 1.5rem; color: #8A93A8; font-size: .95rem; text-decoration: underline; }
+.ln-soon-login:hover, .ln-soon-login:focus-visible { color: #fff; }
