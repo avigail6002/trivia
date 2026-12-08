@@ -1,7 +1,7 @@
 import { prefersReduced } from './heat.js';
 
 // קונפטי על קנבס אחד במסך מלא
-const COLORS = ['#B8955A', '#D9C39A', '#F7F3EA', '#FF3B1F', '#FF8A1F', '#F2C14E', '#4FB3E8', '#2F6FD6'];
+const COLORS = ['#B8955A', '#D9C39A', '#F7F3EA', '#FF5A0A', '#FF8A1F', '#F2C14E', '#4FB3E8', '#2F6FD6'];
 let canvas = null;
 let c2d = null;
 let parts = [];

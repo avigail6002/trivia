@@ -8,11 +8,24 @@ export function colorFor(seed = '') {
   return PALETTE[h % PALETTE.length];
 }
 
+// הטקסט שבאייקון: מה שמזהה את השחקן הכי ברור – טקסט קצר במלואו (שם, כינוי, מספר או אימוג'י),
+// אחרת המילה הראשונה (השם הפרטי), ורק כשגם היא ארוכה מאוד – ראשי תיבות
+const ICON_MAX = 6;
 export function initialsOf(text = '') {
-  const words = String(text).trim().split(/\s+/).filter(Boolean);
+  const s = String(text).trim().replace(/\s+/g, ' ');
+  const words = s.split(' ').filter(Boolean);
   if (!words.length) return '?';
+  if ([...s].length <= ICON_MAX) return s;
+  if ([...words[0]].length <= ICON_MAX) return words[0];
   if (words.length === 1) return [...words[0]].slice(0, 2).join('');
   return [...words[0]][0] + [...words[1]][0];
+}
+
+// גודל הגופן לפי אורך הטקסט, כדי שגם שם של 5–6 אותיות ייכנס בעיגול
+function fontFor(label, size) {
+  const n = [...label].length;
+  const k = n <= 2 ? 0.38 : n === 3 ? 0.32 : n === 4 ? 0.26 : n === 5 ? 0.22 : 0.19;
+  return Math.max(9, size * k);
 }
 
 export default function Avatar({ avatar = {}, name = '', size = 48, className = '', style, title }) {
@@ -30,15 +43,17 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
       </span>
     );
   }
+  const shown = initialsOf(label);
   return (
     <span
       className={`avatar ${className}`} title={title ?? name}
       style={{
         ...base, background: bg, color: '#fff', fontWeight: 700,
-        fontFamily: "'Assistant', sans-serif", fontSize: size * 0.38, lineHeight: 1,
+        fontFamily: "'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1,
+        whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
       }}
     >
-      {initialsOf(label)}
+      {shown}
     </span>
   );
 }

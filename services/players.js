@@ -6,14 +6,18 @@ const PALETTE = [
 
 const avatarUrl = (file) => (file ? '/avatars/' + file : null);
 
+// הטקסט שבאייקון כשאין תמונה ולא נבחרה מילה: מה שמזהה את השחקן הכי ברור –
+// שם קצר במלואו, אחרת השם הפרטי, ורק בשם פרטי ארוך מאוד – ראשי תיבות. "שחקן 1234" (רישום אוטומטי) → 1234
+const ICON_MAX = 6;
 function initials(name) {
-  const s = String(name || '').trim();
-  const auto = s.match(/^שחקן\s+(\d+)$/);   // שם אוטומטי "שחקן 1234"
+  const s = String(name || '').trim().replace(/\s+/g, ' ');
+  const auto = s.match(/^שחקן (\d+)$/);
   if (auto) return auto[1];
-  const words = s.split(/\s+/).filter(Boolean);
+  const words = s.split(' ').filter(Boolean);
   if (!words.length) return '?';
-  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('');
-  return Array.from(words[0])[0] + Array.from(words[1])[0];
+  if (Array.from(s).length <= ICON_MAX) return s;
+  if (Array.from(words[0]).length <= ICON_MAX) return words[0];
+  return words.length > 1 ? Array.from(words[0])[0] + Array.from(words[1])[0] : Array.from(words[0]).slice(0, 2).join('');
 }
 
 const defaultColor = (id) => PALETTE[Math.abs(Number(id) || 0) % PALETTE.length];

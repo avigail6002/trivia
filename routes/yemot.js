@@ -44,6 +44,9 @@ const NACK = process.env.YEMOT_NACK_SOUND || `${ACK}.${ACK}`;
 const SHORT_FILES = new Set([ACK, SILENCE, ...NACK.split('.')]);
 const EMPTY = 'None';
 const MAX_CODE_ATTEMPTS = 4;
+// ספרה שהוקשה בהמתנה + המשך המספר בבקשה הבאה: מחברים רק אם ההמשך הגיע תוך הזמן הזה.
+// (ביומנים: המשך הקלדה רציף הגיע תוך פחות משנייה; הקלדה מחדש של כל המספר – אחרי 3.5 שניות ויותר)
+const PREFIX_JOIN_MS = Number(process.env.YEMOT_PREFIX_JOIN_MS) || 2000;
 const KINDS = {
   answer: { prefix: 'ans' }, number: { prefix: 'num' }, vote: { prefix: 'vote' }, estimate: { prefix: 'est' },
 };
@@ -164,6 +167,7 @@ router.all('/', (req, res) => {
     const st0 = calls.get(callId);
     logEvent({ t: t0, call: callId, phone: st0 && st0.phone, game: st0 && st0.gameId, ev: 'hangup' });
     calls.delete(callId);
+    if (st0 && st0.gameId && st0.playerId) game.dropPresence(st0.gameId, st0.playerId);
     return res.send('');
   }
 
@@ -224,6 +228,13 @@ router.all('/', (req, res) => {
     }
   }
   res.send(out);
+  // מי מחובר כרגע (לטבלת המחוברים ולהודעה "חזר/ה למשחק" במסך) – בזיכרון בלבד, לא משפיע על המשחק
+  try {
+    if (st.gameId && st.playerId) {
+      if (out.includes(HANGUP)) game.dropPresence(st.gameId, st.playerId);
+      else game.touchPresence(st.gameId, st.playerId);
+    }
+  } catch (err) { console.error('presence', err); }
   logEvent({
     t: t0, ms: Date.now() - t0, call: callId, phone: st.phone, player: st.playerId ?? null, game: st.gameId ?? null,
     method: req.method, urlLen: (req.originalUrl || '').length, bodyLen: (req.rawBody || '').length, keys: p.size,
@@ -256,6 +267,24 @@ function receipt(kind, r, shown) {
     : 'הזמן לשאלה זו הסתיים';
 }
 
+// מה שומע מי שהודח עכשיו – לפי הגדרת המשחק
+function elimWords(g) {
+  return game.settingsOf(g).eliminated_mode === 'gallery'
+    ? [t('הודחת ועברת ליציע'), t('אפשר להמשיך לענות על השאלות מהיציע')]
+    : [t('הודחת. נתראה בפרק הבא'), t('אפשר להישאר על הקו ולהמתין')];
+}
+
+// מצב שקט: בלי משוב מלא – רק מי שהודח בשאלה הזו שומע מה קורה איתו (פעם אחת)
+function quietElimNotice(st, g, ch, list, item, out) {
+  const key = `rev:${ch.id}:${item.index}`;
+  if (st.told.has(key)) return;
+  const no = game.itemNo(list, item);
+  const { cp } = game.playerStatus(g, st.playerId);
+  if (!(cp && cp.eliminated_at === no && cp.eliminated_reason === 'score')) return;
+  st.told.add(key);
+  out.push(...elimWords(g));
+}
+
 const TREND_WORD = { warmer: 'התחממת', colder: 'התקררת', same: 'אותו דבר' };
 
 // משוב אחרי חשיפה – פעם אחת לכל פריט
@@ -282,8 +311,7 @@ function feedback(st, g, ch, list, item, out) {
     out.push(t('לא נקלטה תשובה לשאלה זו'));
   }
   if (elimHere) {
-    out.push(t(g && game.settingsOf(g).eliminated_mode === 'gallery'
-      ? 'הודחת. אפשר להמשיך לענות מהיציע' : 'הודחת. נתראה בפרק הבא'));
+    out.push(...elimWords(g));
   } else if (status === 'active') {
     out.push(t('שרדת'));
   }
@@ -349,16 +377,29 @@ function earlyPress(st, g, digits, out, fromIcon = false) {
     if (!(d >= 1 && d <= q.options.length)) { st.note = `early press "${digits}" – invalid digit`; if (QUIET) out.push(NACK); return; }
     const r = game.submit(g.id, st.playerId, q.id, kind, d);
     st.note = `early submit ${kind} ${d}: ${r.status}`;
-    if (r.status === 'ok') out.push(QUIET ? ACK : t(receipt(kind, r, d)));
+    if (r.status === 'ok' || r.status === 'duplicate') out.push(QUIET ? quietReceipt(kind, r) : t(receipt(kind, r, d)));
     return;
   }
   // שאלה מספרית / הערכה: בהמתנה נקלטת רק ספרה אחת, אז לא קולטים (מספר חתוך היה ננעל כתשובה שגויה).
   // הטלפון עובר מיד לשאלה הפתוחה, והשחקן מקיש את המספר המלא
-  if (!fromIcon) { st.note = `early press "${digits}" on number question – asked again`; return; }
+  // הספרות שהוקשו בהמתנה נשמרות כתחילת המספר: אם המשך המספר מגיע מיד (הקלדה רציפה) – מחברים.
+  // אם הוא מגיע אחרי הפסקה – השחקן הקליד מחדש את כל המספר, והספרה המוקדמת נזנחת
+  if (!fromIcon) {
+    // כבר ענה על השאלה הזו – לא שומרים תחילת מספר (הטלפון ממילא לא יחזור לשאלה), ואומרים לו שכבר ענה
+    const stored = kind === 'number' ? 'answer' : 'estimate';
+    if ([stored, 'gallery'].some((k) => game.getAnswer(g.id, q.id, st.playerId, k))) {
+      st.note = `early press "${digits}" on number question: duplicate`;
+      out.push(QUIET ? quietReceipt('number', { status: 'duplicate' }) : t(receipt('number', { status: 'duplicate' })));
+      return;
+    }
+    st.numPrefix = { qid: q.id, kind, digits, at: Date.now() };
+    st.note = `early press "${digits}" on number question – kept as prefix`;
+    return;
+  }
   const n = Number(digits);
   const r = game.submit(g.id, st.playerId, q.id, kind === 'number' ? 'answer' : 'estimate', n);
   st.note = `early submit ${kind} ${n}: ${r.status}`;
-  if (r.status === 'ok') out.push(QUIET ? ACK : t(receipt('number', r, n)));
+  if (r.status === 'ok' || r.status === 'duplicate') out.push(QUIET ? quietReceipt('number', r) : t(receipt('number', r, n)));
 }
 
 // קליטת ההקשה האחרונה
@@ -403,7 +444,14 @@ function handleInput(st, g, expected, value, out) {
     return;
   }
   if (!KINDS[expected.kind]) return;
-  if (empty) { st.note = 'empty (timeout / # only)'; return; }
+  // ספרות מוקדמות מההמתנה (ראו earlyPress): מצטרפות רק אם ההמשך הגיע תוך זמן קצר
+  let prefix = '';
+  if (expected.kind === 'number' || expected.kind === 'estimate') {
+    const pre = st.numPrefix;
+    st.numPrefix = null;
+    if (pre && pre.qid === expected.qid && pre.kind === expected.kind && Date.now() - pre.at <= PREFIX_JOIN_MS) prefix = pre.digits;
+  }
+  if (empty && !prefix) { st.note = 'empty (timeout / # only)'; return; }
   if (expected.kind === 'answer' || expected.kind === 'vote') {
     const digit = Number(String(value).replace(/\D/g, '').slice(-1));
     if (!Number.isInteger(digit) || digit < 1 || digit > expected.n) {
@@ -417,18 +465,19 @@ function handleInput(st, g, expected, value, out) {
     return;
   }
   // number / estimate
-  const digits = String(value).replace(/\D/g, '');
+  // "None" (רק סולמית / נגמר הזמן) אחרי ספרה מוקדמת: המספר הוא הספרה המוקדמת עצמה
+  const digits = prefix + (empty ? '' : String(value).replace(/\D/g, ''));
   if (!digits) { st.note = `invalid number "${value}" – asked again`; out.push(QUIET ? NACK : t('יש להקיש מספר')); return; }
   const n = Number(digits);
   const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
-  st.note = `submit ${expected.kind} ${n}: ${r.status}`;
+  st.note = `submit ${expected.kind} ${n}: ${r.status}${prefix ? ` (joined early "${prefix}")` : ''}`;
   out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
 }
 
 // במצב שקט: בלי הקראות – צליל אישור כשנקלט, וצליל "לא נקלט" (ביפ-ביפ) כשלא (אחרת השחקן חושב שהכול בסדר)
 function quietReceipt(kind, r) {
   if (r.status === 'ok') return ACK;
-  if (r.status === 'duplicate') return null;
+  if (r.status === 'duplicate') return t('כבר ענית');   // לא צליל שגיאה: התשובה הראשונה נקלטה
   return NACK;
 }
 
@@ -449,7 +498,11 @@ function step(st, value) {
   // 1. הצטרפות בקוד משחק
   if (!st.gameId) {
     if (expected && expected.kind === 'code') {
-      const g = value && value !== EMPTY ? game.findLiveGameByCode(value) : null;
+      let g = value && value !== EMPTY ? game.findLiveGameByCode(value) : null;
+      if (!g && value && value !== EMPTY) {
+        g = game.findLiveGameByPartialCode(value);
+        if (g) st.note = `partial code "${value}" → game ${g.id}`;
+      }
       if (g) {
         const player = game.playerByPhone(st.phone, [st.rawPhone]);
         st.gameId = g.id;
@@ -482,11 +535,17 @@ function step(st, value) {
 
   // המשחק מוקפא: לא קולטים הקשות ולא מדיחים, רק ממתינים בשקט עד ההמשך
   if (game.isPaused(g.id)) {
+    // ההודעה מושמעת פעם אחת בלבד (id_list_message), וההמתנה עצמה שקטה. אם ההודעה הייתה בתוך ה-read,
+    // ימות הייתה חוזרת עליה בכל סבב המתנה שבו לא הוקש כלום (3 פעמים בכל בקשה)
     const parts = [];
     if (!st.told.has('paused')) { st.told.add('paused'); parts.push(t('המשחק מוקפא. המתינו')); }
     st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
-    if (expected && value !== undefined && value !== EMPTY) st.note = 'paused: press ignored';
-    return read(msgs(...(parts.length ? parts : [SILENCE])), st.expect.name, { sec: WAIT_SEC });
+    if (expected && value !== undefined && value !== EMPTY) {
+      st.note = 'paused: press ignored';
+      // הקשה בזמן הקפאה לא נקלטת: צפצוף כפול, כדי שהשחקן לא ילחץ שוב ושוב בלי לדעת מה קורה
+      if (!parts.length) parts.push(QUIET ? NACK : t('המשחק מוקפא'));
+    }
+    return say(parts) + read(SILENCE, st.expect.name, { sec: WAIT_SEC });
   }
   st.told.delete('paused');
 
@@ -498,11 +557,12 @@ function step(st, value) {
   const item = game.currentItem(g, list);
   const ch = game.currentChapter(g);
   const no = game.itemNo(list, item);
-  const { status } = game.playerStatus(g, st.playerId);
+  const { status, cp: myCp } = game.playerStatus(g, st.playerId);
   const s = game.settingsOf(g);
 
   // 3. משוב אחרי חשיפה / סוף פרק (במצב שקט – בלי הקראה; התוצאות מוצגות על המסך)
   if (!QUIET && item && ch && g.q_state === 'revealed') feedback(st, g, ch, list, item, out);
+  if (QUIET && item && ch && g.q_state === 'revealed') quietElimNotice(st, g, ch, list, item, out);
   if (!QUIET && ch && g.q_state === 'chapter_end') chapterEndNews(st, g, ch, out);
 
   // 4. סוף המשחק
@@ -555,6 +615,10 @@ function step(st, value) {
         const max = Math.min(9, game.boomDigits(g.id));
         return read(msgs(...parts), name, { max, min: 1, sec, blockZero: false });
       }
+      if (!st.told.has(`boomwatch:${ch.id}`) && myCp && myCp.eliminated_reason === 'draw') {
+        st.told.add(`boomwatch:${ch.id}`);
+        out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שאלת הבום מתחילה. צופים בגמר'));
+      }
       if (!QUIET && !st.told.has(`boomwatch:${ch.id}`) && status !== 'eliminated') {
         st.told.add(`boomwatch:${ch.id}`);
         out.push(t('שאלת הבום מתחילה. צופים בגמר'));
@@ -601,8 +665,9 @@ function step(st, value) {
   let waitText;
   if (QUIET) {
     // הפתיח בלבד: הודעת המתנה אחת לפני תחילת המשחק. אחר כך – שקט
-    if ((g.status === 'draft' || !ch) && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת המשחק'); }
-    else waitText = SILENCE;
+    // (מושמעת פעם אחת לפני ההמתנה – לא בתוך ה-read, שם ימות הייתה חוזרת עליה בכל סבב)
+    if ((g.status === 'draft' || !ch) && !st.told.has('lobby')) { st.told.add('lobby'); out.push(t('המתינו לתחילת המשחק')); }
+    waitText = SILENCE;
   } else if (g.status === 'draft') waitText = t('המשחק עוד לא התחיל. המתינו');
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;

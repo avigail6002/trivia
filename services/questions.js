@@ -28,13 +28,27 @@ const MEDIA_KINDS = ['image', 'video', 'audio'];
 const MEDIA_MODES = ['before', 'with', 'after'];
 const MEDIA_CAPTION_MAX = 140;
 const MEDIA_FILE_RE = /^[a-f0-9]{16,40}\.[a-z0-9]{2,5}$/;
+const DEFAULT_TIME = 15;        // זמן המענה כברירת מחדל (שניות)
 const BOOM_MAX = 999999999;   // בום: עד 9 ספרות (מגבלת ההקשה בטלפון)
 
+// מדיה של שאלה: עד קובץ אחד לכל מועד – לפני השאלה, יחד איתה ואחריה (אפשר גם את שלושתם).
+// מקבל מערך, אובייקט בודד (המבנה הישן) או JSON של אחד מהם. מחזיר מערך לפי הסדר before → with → after (ריק = אין מדיה)
 function parseMedia(v) {
   let m = v;
   if (typeof v === 'string') {
     try { m = v ? JSON.parse(v) : null; } catch { m = null; }
   }
+  const raw = Array.isArray(m) ? m : m ? [m] : [];
+  const bySlot = {};
+  for (const x of raw) {
+    const one = parseOneMedia(x);
+    if (one && !bySlot[one.mode]) bySlot[one.mode] = one;
+  }
+  return MEDIA_MODES.filter((k) => bySlot[k]).map((k) => bySlot[k]);
+}
+
+// קובץ מדיה בודד → אובייקט תקין, או null
+function parseOneMedia(m) {
   if (!m || typeof m !== 'object' || !MEDIA_FILE_RE.test(String(m.file || ''))) return null;
   const kind = MEDIA_KINDS.includes(m.kind) ? m.kind : 'image';
   // משך הצגת תמונה בשניות (0 = עד הלחיצה הבאה). רק לתמונות
@@ -50,7 +64,9 @@ function parseMedia(v) {
     url: '/media/' + m.file,
   };
 }
-const mediaJson = (m) => (m ? JSON.stringify({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0, ...(m.caption ? { caption: m.caption } : {}) }) : '');
+const mediaJson = (list) => (list && list.length
+  ? JSON.stringify(list.map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0, ...(m.caption ? { caption: m.caption } : {}) })))
+  : '');
 
 // שורה מטבלת questions → Question לפי SPEC
 function toQuestion(row) {
@@ -63,7 +79,7 @@ function toQuestion(row) {
     type,
     category: row.category || '',
     difficulty: row.difficulty ?? 2,
-    time_limit_sec: row.time_limit_sec ?? 20,
+    time_limit_sec: row.time_limit_sec ?? DEFAULT_TIME,
     options: hasOptions ? parseOptions(row.options).map((o) => ({
       text: String(o.text ?? ''),
       percent: type === 'poll' || o.percent == null ? null : Number(o.percent),
@@ -113,7 +129,7 @@ function validate(input = {}) {
     type,
     category: clean(input.category),
     difficulty: blank(input.difficulty) ? 2 : Number(input.difficulty),
-    time_limit_sec: blank(input.time_limit_sec) ? 10 : Number(input.time_limit_sec),
+    time_limit_sec: blank(input.time_limit_sec) ? DEFAULT_TIME : Number(input.time_limit_sec),
     options: hasOptions ? rawOptions
       .map((o) => (o && typeof o === 'object' ? o : { text: o }))
       .filter((o) => clean(o.text) !== '')
@@ -128,7 +144,11 @@ function validate(input = {}) {
     media: parseMedia(input.media),
   };
   const errors = [];
-  if (input.media && typeof input.media === 'object' && input.media.file && !q.media) errors.push('קובץ המדיה אינו תקין');
+  {
+    const given = (Array.isArray(input.media) ? input.media : input.media ? [input.media] : [])
+      .filter((m) => m && typeof m === 'object' && m.file);
+    if (given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
+  }
   if (!q.text) errors.push('חסר נוסח השאלה');
   if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, מספרית, סקר או בום');
 
@@ -206,6 +226,6 @@ function updateQuestion(id, q) {
 }
 
 module.exports = {
-  TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
+  TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
   toQuestion, getQuestion, validate, insertQuestion, updateQuestion,
 };

@@ -25,9 +25,9 @@ const MAX_OPTS = 4;
 const blankOptions = () => DEFAULT_PERCENTS.map((percent) => ({ text: '', percent }));
 
 const EMPTY = {
-  text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 10, options: [],
+  text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 15, options: [],
   answer_value: '', unit: '', scale: 'percent', tolerance: '', ask_option: 1,
-  target: '', target_random: true, target_prime: false, media: null,
+  target: '', target_random: true, target_prime: false, media: [],
 };
 
 const PLACEHOLDER = {
@@ -66,7 +66,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
     if (question._draft) {
       const d = question._draft;
       draftId.current = d.did;
-      setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: d.form?.media || null });
+      setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: toMediaList(d.form?.media) });
       setError('');
       return;
     }
@@ -89,7 +89,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       target: question.target ?? '',
       target_random: question.id ? question.target == null : true,
       target_prime: Boolean(question.target_prime),
-      media: question.media ? { ...question.media } : null,
+      media: toMediaList(question.media),
     });
     setError('');
   }, [question]);
@@ -182,7 +182,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       options: [],
       answer_value: null, unit: null, scale: null, tolerance: null, ask_option: null,
       target: null, target_prime: 0,
-      media: form.media ? { file: form.media.file, kind: form.media.kind, mode: form.media.mode || 'with', sec: form.media.kind === 'image' ? Number(form.media.sec) || 0 : 0, caption: (form.media.caption || '').trim() } : null,
+      // בבום – קובץ אחד בלבד, תמיד לפני הבום
+      media: (type === 'boom' ? toMediaList(form.media).slice(0, 1).map((m) => ({ ...m, mode: 'before' })) : toMediaList(form.media))
+        .map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.kind === 'image' ? Number(m.sec) || 0 : 0, caption: (m.caption || '').trim() })),
     };
     if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent) }));
     if (isPoll) {
@@ -596,13 +598,50 @@ function BoomFields({ form, setForm }) {
   );
 }
 
-// ---------- מדיה מצורפת: תמונה / וידאו / אודיו ----------
+// ---------- מדיה מצורפת: תמונה / וידאו / אודיו – עד קובץ אחד לכל מועד (לפני / עם השאלה / אחרי) ----------
+// form.media הוא מערך [{file, kind, url, name, mode, sec, caption}]. אפשר את שלושת המועדים יחד
+export const toMediaList = (m) => (Array.isArray(m) ? m : m ? [m] : [])
+  .filter((x) => x && x.file).map((x) => ({ ...x, mode: x.mode || 'with' }));
+
 function MediaFields({ form, setForm, isBoom }) {
+  const list = toMediaList(form.media);
+  // בבום: קובץ אחד בלבד, שמוצג תמיד לפני הבום
+  const slots = isBoom ? MEDIA_MODES.filter((o) => o.k === 'before') : MEDIA_MODES;
+  const slotMedia = (k) => (isBoom ? list[0] || null : list.find((m) => m.mode === k) || null);
+  const setSlot = (k, patch) => setForm((f) => {
+    const cur = toMediaList(f.media);
+    const mine = isBoom ? cur[0] : cur.find((m) => m.mode === k);
+    const rest = cur.filter((m) => m !== mine);
+    if (patch === null) return { ...f, media: rest };
+    const next = { ...(mine || {}), ...patch, mode: k };
+    return { ...f, media: [...rest, next].sort((a, b) => MEDIA_ORDER[a.mode] - MEDIA_ORDER[b.mode]) };
+  });
+  const count = list.length;
+
+  return (
+    <fieldset className="options media-fields">
+      <legend>מדיה (לא חובה) · תמונה, וידאו או אודיו{count ? ` · ${count} ${count === 1 ? 'קובץ' : 'קבצים'}` : ''}</legend>
+      <p className="hint" style={{ marginTop: 0 }}>
+        {isBoom
+          ? 'בשאלת בום המדיה מוצגת תמיד לפני הבום.'
+          : 'אפשר לצרף קובץ לכל אחד מהמועדים – לפני השאלה, בזמן השאלה ואחריה – או לכמה מהם יחד.'}
+      </p>
+      <div className="media-slots">
+        {slots.map((o) => (
+          <MediaSlot key={o.k} slot={o} m={slotMedia(o.k)} onChange={(patch) => setSlot(o.k, patch)} />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const MEDIA_ORDER = { before: 0, with: 1, after: 2 };
+
+function MediaSlot({ slot, m, onChange }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const fileRef = useRef(null);
-  const m = form.media;
-  const setMedia = (patch) => setForm((f) => ({ ...f, media: patch === null ? null : { ...(f.media || {}), ...patch } }));
+  const capId = `media_caption_${slot.k}`;
 
   const upload = async (file) => {
     if (!file) return;
@@ -612,7 +651,7 @@ function MediaFields({ form, setForm, isBoom }) {
       const fd = new FormData();
       fd.append('file', file);
       const r = await api('/api/questions/media', { method: 'POST', body: fd });
-      setMedia({ file: r.file, kind: r.kind, url: r.url, name: r.name, mode: m?.mode || (isBoom ? 'before' : 'with') });
+      onChange({ file: r.file, kind: r.kind, url: r.url, name: r.name, sec: r.kind === 'image' ? m?.sec || 0 : 0 });
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -622,56 +661,46 @@ function MediaFields({ form, setForm, isBoom }) {
   };
 
   return (
-    <fieldset className="options media-fields">
-      <legend>מדיה (לא חובה) · תמונה, וידאו או אודיו</legend>
+    <div className={`media-slot ${m ? 'has-file' : ''}`}>
+      <div className="media-slot-head">
+        <b>{slot.icon} {slot.label}</b>
+        <small>{slot.desc}</small>
+        {!m && (
+          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+            {busy ? 'מעלה…' : '📎 בחירת קובץ'}
+          </button>
+        )}
+      </div>
       {err && <div className="alert alert-error">{err}</div>}
-      {m ? (
-        <div className="media-row">
-          <div className="media-preview">
-            {m.kind === 'image' && <img src={m.url} alt="" />}
-            {m.kind === 'video' && <video src={m.url} controls preload="metadata" />}
-            {m.kind === 'audio' && <audio src={m.url} controls preload="metadata" />}
-          </div>
-          <div className="media-info">
-            <b>{MEDIA_KIND_NAME[m.kind] || 'קובץ'}</b>{m.name ? <small> · {m.name}</small> : null}
-            <div className="media-actions">
-              <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>החלפה</button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMedia(null)}>הסרה</button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="btn btn-outline" disabled={busy} onClick={() => fileRef.current?.click()}>
-          {busy ? 'מעלה…' : '📎 בחירת קובץ'}
-        </button>
-      )}
       <input
         ref={fileRef} type="file" hidden accept="image/*,video/*,audio/*"
         onChange={(e) => upload(e.target.files?.[0])}
       />
       {m && (
         <>
-          <label style={{ marginTop: 10 }}>מתי להציג?</label>
-          <div className="choice-cards media-modes">
-            {MEDIA_MODES.map((o) => {
-              const disabled = isBoom && o.k !== 'before';
-              return (
-                <label key={o.k} className={`choice ${(m.mode || 'with') === o.k ? 'on' : ''} ${disabled ? 'disabled' : ''}`}>
-                  <input type="radio" name="media_mode" disabled={disabled} checked={(m.mode || 'with') === o.k} onChange={() => setMedia({ mode: o.k })} />
-                  <b>{o.icon} {o.label}</b>
-                  <small>{o.desc}</small>
-                </label>
-              );
-            })}
+          <div className="media-row">
+            <div className="media-preview">
+              {m.kind === 'image' && <img src={m.url} alt="" />}
+              {m.kind === 'video' && <video src={m.url} controls preload="metadata" />}
+              {m.kind === 'audio' && <audio src={m.url} controls preload="metadata" />}
+            </div>
+            <div className="media-info">
+              <b>{MEDIA_KIND_NAME[m.kind] || 'קובץ'}</b>{m.name ? <small> · {m.name}</small> : null}
+              <div className="media-actions">
+                <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+                  {busy ? 'מעלה…' : 'החלפה'}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>הסרה</button>
+              </div>
+            </div>
           </div>
-          {isBoom && <p className="hint">בשאלת בום המדיה מוצגת תמיד לפני הבום.</p>}
-          <label style={{ marginTop: 10 }} htmlFor="media_caption">משפט שיופיע על המסך (לא חובה)</label>
+          <label style={{ marginTop: 10 }} htmlFor={capId}>משפט שיופיע על המסך (לא חובה)</label>
           <input
-            id="media_caption" type="text" maxLength={140} value={m.caption || ''}
+            id={capId} type="text" maxLength={140} value={m.caption || ''}
             placeholder="למשל: שימו לב לפרט הקטן בפינה…"
-            onChange={(e) => setMedia({ caption: e.target.value })}
+            onChange={(e) => onChange({ caption: e.target.value })}
           />
-          <p className="hint">הסבר או ליווי קצר שמוצג כשורת כתובית בתחתית התמונה / הסרטון. {(m.caption || '').length}/140</p>
+          <p className="hint">כתובית בתחתית התמונה / הסרטון. {(m.caption || '').length}/140</p>
           {m.kind === 'image' && (
             <>
               <label style={{ marginTop: 10 }}>כמה זמן התמונה מוצגת?</label>
@@ -679,24 +708,24 @@ function MediaFields({ form, setForm, isBoom }) {
                 {MEDIA_SECS.map((s) => (
                   <button
                     type="button" key={s} className={(Number(m.sec) || 0) === s ? 'on' : ''}
-                    onClick={() => setMedia({ sec: s })}
+                    onClick={() => onChange({ sec: s })}
                   >{s ? `${s} שנ׳` : 'ללא הגבלה'}</button>
                 ))}
                 <input
                   type="number" min="0" max="120" className="pct-input" aria-label="שניות"
                   value={m.sec || ''} placeholder="שניות"
-                  onChange={(e) => setMedia({ sec: Math.max(0, Math.min(120, Math.round(Number(e.target.value) || 0))) })}
+                  onChange={(e) => onChange({ sec: Math.max(0, Math.min(120, Math.round(Number(e.target.value) || 0))) })}
                 />
               </div>
               <p className="hint">
                 {Number(m.sec) > 0
-                  ? `על המסך יופיע טיימר, ואחרי ${m.sec} שניות התמונה תיעלם.${(m.mode || 'with') === 'with' ? ' השחקנים ימשיכו לענות בלי לראות אותה – מתאים לשאלות זיכרון.' : ''}`
+                  ? `על המסך יופיע טיימר, ואחרי ${m.sec} שניות התמונה תיעלם.${slot.k === 'with' ? ' השחקנים ימשיכו לענות בלי לראות אותה – מתאים לשאלות זיכרון.' : ''}`
                   : 'התמונה תישאר על המסך עד הלחיצה הבאה של המנחה.'}
               </p>
             </>
           )}
         </>
       )}
-    </fieldset>
+    </div>
   );
 }

@@ -31,7 +31,7 @@ const SCHEMA = {
     options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום []
     category       TEXT    DEFAULT '',
     difficulty     INTEGER DEFAULT 2,
-    time_limit_sec INTEGER DEFAULT 20,
+    time_limit_sec INTEGER DEFAULT 15,
     answer_value   REAL,                                -- מספרית: ערך האמת
     unit           TEXT    NOT NULL DEFAULT '',         -- מספרית: יחידה ("במיליונים")
     scale          TEXT    NOT NULL DEFAULT 'percent',  -- מספרית: percent | log | linear
@@ -39,7 +39,7 @@ const SCHEMA = {
     ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו"
     target         INTEGER,                             -- בום: המספר הסודי (NULL = הגרלה בפתיחה)
     target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד
-    media          TEXT    NOT NULL DEFAULT '',         -- JSON {file, kind: image|video|audio, mode: before|with|after} או ריק
+    media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
     created_at    TEXT    DEFAULT (datetime('now','localtime'))
   )`,
   players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (

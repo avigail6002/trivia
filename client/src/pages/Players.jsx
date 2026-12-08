@@ -35,6 +35,63 @@ export default function Players() {
     }
   };
 
+  const resetIcons = async () => {
+    const ok = await confirm({
+      title: 'איפוס האייקונים של כל השחקנים',
+      text: `האייקונים של כל ${players.length} השחקנים יחזרו להיות השם שלהם על רקע צבעוני.`,
+      body: (
+        <ul>
+          <li>תמונות שהועלו – יימחקו</li>
+          <li>אייקונים שנבחרו במסך הבחירה, מילים וצבעים – יתאפסו</li>
+          <li>השמות, הטלפונים והתוצאות – <b>לא משתנים</b></li>
+        </ul>
+      ),
+      ok: 'איפוס אייקונים', tone: 'warn',
+    });
+    if (!ok) return;
+    try {
+      const r = await api('/api/players/reset-icons', { method: 'POST' });
+      toast(`האייקונים אופסו (${r.changed})`);
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  // מחיקה מלאה: שני שלבי אישור, השני דורש להקליד "מחיקה"
+  const deleteAll = async () => {
+    const ok = await confirm({
+      title: `למחוק את כל ${players.length} השחקנים?`,
+      text: 'מתחילים מאפס – כמו מערכת חדשה. אי אפשר לבטל את זה.',
+      body: (
+        <ul>
+          <li>כל השחקנים, הטלפונים והאייקונים <b>יימחקו</b></li>
+          <li>כל התשובות, הניקוד והזוכים בפרקים – בכל המשחקים – <b>יימחקו</b></li>
+          <li>המשחקים והשאלות עצמם <b>נשארים</b></li>
+          <li>מי שיתקשר שוב – יירשם מחדש אוטומטית</li>
+        </ul>
+      ),
+      ok: 'המשך', tone: 'danger',
+    });
+    if (!ok) return;
+    let typed = '';
+    const sure = await confirm({
+      title: 'אישור אחרון',
+      text: 'כדי למחוק את כל השחקנים, הקלידו את המילה: מחיקה',
+      body: <input type="text" autoFocus aria-label="אישור" onChange={(e) => { typed = e.target.value; }} />,
+      ok: 'מחיקת כל השחקנים', tone: 'danger',
+    });
+    if (!sure) return;
+    if (typed.trim() !== 'מחיקה') { toast('לא נמחק דבר – המילה שהוקלדה אינה "מחיקה"', 'error'); return; }
+    try {
+      const r = await api('/api/players/delete-all', { method: 'POST', body: { confirm: 'DELETE_ALL' } });
+      toast(`נמחקו ${r.deleted} שחקנים`);
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
   // סטטיסטיקת ערבים (v3) – מוצגת רק אם השרת מחזיר אותה
   const winsOf = (p) => p.chapter_wins ?? p.wins;
   const hasWins = players.some((p) => winsOf(p) != null);
@@ -51,7 +108,13 @@ export default function Players() {
             {players.length} שחקנים · מי שמתקשר בפעם הראשונה נרשם אוטומטית לפי מספר הטלפון, ואפשר לשנות כאן את שמו והאייקון שלו
           </p>
         </div>
-        <div className="actions">
+        <div className="actions danger-zone">
+          {players.length > 0 && (
+            <>
+              <button className="btn btn-outline" onClick={resetIcons} title="כל האייקונים חוזרים לשם השחקן על רקע צבעוני">↺ איפוס אייקונים</button>
+              <button className="btn btn-danger" onClick={deleteAll} title="מחיקת כל השחקנים והתוצאות שלהם">🗑 מחיקת כל השחקנים</button>
+            </>
+          )}
           <button className="btn btn-primary" onClick={() => setEditing({})}>+ רישום שחקן</button>
         </div>
       </div>
@@ -220,8 +283,9 @@ function PlayerForm({ player, onClose, onSaved, onChanged }) {
             <label htmlFor="p_avatar_text">מילה לאייקון (לא חובה)</label>
             <input
               type="text" id="p_avatar_text" maxLength={20} value={form.avatar_text} onChange={set('avatar_text')}
-              placeholder="כינוי – יוצגו ראשי התיבות שלו במקום השם"
+              placeholder="ריק = השם הפרטי יופיע באייקון"
             />
+            <p className="hint">מה שכתוב כאן מופיע באייקון במקום השם (עד 6 תווים מוצגים במלואם). אפשר גם אימוג׳י.</p>
           </div>
         </div>
       </div>

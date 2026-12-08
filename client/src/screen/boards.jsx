@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import { useFlipSync } from './flip.js';
 import { CountUp } from './hooks.js';
@@ -7,22 +7,43 @@ import { sound } from './sound.js';
 import { fmt } from './heat.js';
 import { Logo, Token } from './parts.jsx';
 
-// דירוג הערב (SPEC §8): ניצחונות בפרקים, ואז נקודות ערב. אם השרת שלח rank – הוא קובע.
+// דירוג הערב: נקודות הערב, ובשוויון ניצחונות בפרקים. אם השרת שלח rank – הוא קובע.
 export function eveningOrder(players) {
   return [...players]
     .filter((p) => p.status !== 'spectator' || (p.evening_score ?? 0) > 0)
     .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)
-      || (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0)
-      || (b.evening_score ?? 0) - (a.evening_score ?? 0));
+      || (b.evening_score ?? 0) - (a.evening_score ?? 0)
+      || (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0));
 }
 
 // ---------- לובי ----------
+// גודל האייקונים בלובי: מתחילים לפי מספר המשתתפים, ואם עדיין לא נכנס – מקטינים (ובסוף מסתירים שמות)
+const LOBBY_STEPS = [['lg', true], ['md', true], ['sm', true], ['xs', true], ['xs', false]];
+function useLobbyFit(n) {
+  const ref = useRef(null);
+  const start = n <= 20 ? 0 : n <= 40 ? 1 : n <= 70 ? 2 : 3;
+  const [step, setStep] = useState(start);
+  const cur = Math.max(step, start);
+  useLayoutEffect(() => {
+    // משתתף יצא / התאפס – מתחילים שוב מהגודל הטבעי
+    if (step > start && n <= 1) { setStep(start); return; }
+    const el = ref.current;
+    if (el && el.scrollHeight > el.clientHeight + 2 && cur < LOBBY_STEPS.length - 1) setStep(cur + 1);
+  });
+  useEffect(() => {
+    const onResize = () => setStep(0);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return { ref, size: LOBBY_STEPS[cur][0], names: LOBBY_STEPS[cur][1] };
+}
+
 export function Lobby({ state }) {
   useFlipSync();
   const { game, players } = state;
   const code = String(game.join_code ?? '');
   const n = players.length;
-  const size = n <= 24 ? 'lg' : n <= 48 ? 'md' : 'sm';
+  const fit = useLobbyFit(n);
   return (
     <div className="sx-lobby">
       <div className="sx-lobby-head">
@@ -49,9 +70,9 @@ export function Lobby({ state }) {
         </div>
       </div>
       <div className="sx-lobby-count"><b key={n} className="sx-bump">{n}</b> {n === 1 ? 'משתתף הצטרף' : 'משתתפים הצטרפו'}</div>
-      <div className="sx-bubbles">
+      <div className="sx-bubbles" ref={fit.ref}>
         {players.map((p, i) => (
-          <Token key={p.id} p={p} size={size} enter="pop" name style={{ '--d': `${(i * 0.37) % 3}s` }} className="sx-bob" />
+          <Token key={p.id} p={p} size={fit.size} enter="pop" name={fit.names} style={{ '--d': `${(i * 0.37) % 3}s` }} className="sx-bob" />
         ))}
         {!n && <div className="sx-lobby-empty">ממתינים למשתתף הראשון…</div>}
       </div>
@@ -78,7 +99,7 @@ export function EveningBoard({ players, title = 'טבלת הערב', sub, highli
                 <div className={`sx-lb-in ${rank <= 3 ? `is-r${rank}` : ''} ${p.id === highlight ? 'is-hl' : ''}`}>
                   <span className="sx-lb-rank">{rank}</span>
                   <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
-                  <span className="sx-lb-name">{p.name}</span>
+                  <span className="sx-lb-name">{p.name}{p.id === highlight && <em className="sx-lb-tag">👑 ניצח/ה בפרק</em>}</span>
                   <span className="sx-lb-wins">{wins > 0 ? (wins <= 4 ? '👑'.repeat(wins) : `👑 ×${wins}`) : <i>—</i>}</span>
                   <span className="sx-lb-score"><CountUp to={p.evening_score ?? 0} /></span>
                 </div>
@@ -153,6 +174,7 @@ export function Podium({ state }) {
   return (
     <div className="sx-pod">
       <div className="sx-pod-head">
+        <Logo small />
         <div className="sx-pod-kicker">✦ {state.game.name} ✦</div>
         <h1>מנצחי הערב</h1>
       </div>

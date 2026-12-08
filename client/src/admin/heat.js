@@ -3,8 +3,8 @@
 
 // 100% בדיוק = "אש" (רק עליו V). 90–99 = רותח
 export const BANDS = [
-  { min: 100, name: 'אש', color: '#E8121B', ink: '#fff' },
-  { min: 90, name: 'רותח', color: '#FF3B1F', ink: '#fff' },
+  { min: 100, name: 'אש', color: '#FFB800', ink: '#2A1600' },
+  { min: 90, name: 'רותח', color: '#FF5A0A', ink: '#fff' },
   { min: 70, name: 'חם', color: '#FF8A1F', ink: '#fff' },
   { min: 40, name: 'פושר', color: '#F2C14E', ink: '#3a2a00' },
   { min: 15, name: 'קר', color: '#4FB3E8', ink: '#06283d' },
@@ -92,7 +92,7 @@ export function boomHeat(guess, target) {
   return clamp01(1 - Math.log(1 + Math.abs(guess - target)) / span);
 }
 
-export const DEFAULT_SETTINGS = { eliminated_mode: 'gallery', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: 2 };
+export const DEFAULT_SETTINGS = { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: 2 };
 export const ELIM_PER_CHAPTER = 6;
 
 export const fmt = (x) => (x == null || Number.isNaN(Number(x)) ? '—' : Math.round(Number(x)).toLocaleString('he-IL'));

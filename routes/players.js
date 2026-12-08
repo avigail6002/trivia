@@ -132,6 +132,44 @@ router.delete('/:id/avatar', (req, res) => {
   res.json(getPlayer(id));
 });
 
+// עדכון המסכים של משחקים פעילים אחרי שינוי מרוכז בשחקנים
+function notifyLiveGames() {
+  const game = require('../services/game');
+  for (const { id } of db.prepare(`SELECT id FROM games WHERE status = 'live'`).all()) game.notify(id);
+}
+
+// איפוס האייקונים של כל השחקנים: תמונות, מילים וצבעים – כולם חוזרים לאייקון האוטומטי (לפי השם)
+router.post('/reset-icons', (req, res) => {
+  const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
+  const r = db.prepare(`UPDATE players SET avatar_text = '', avatar_color = '', avatar_file = NULL`).run();
+  for (const f of files) removeAvatarFile(f.avatar_file);
+  notifyLiveGames();
+  res.json({ ok: true, changed: r.changes });
+});
+
+// מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש
+router.post('/delete-all', (req, res) => {
+  if (req.body?.confirm !== 'DELETE_ALL') return res.status(400).json({ error: 'חסר אישור למחיקה' });
+  let deleted = 0;
+  const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
+  db.exec('BEGIN');
+  try {
+    db.exec('DELETE FROM answers');
+    db.exec('DELETE FROM chapter_players');
+    db.exec('DELETE FROM game_players');
+    db.exec('UPDATE chapters SET winner_id = NULL, winner_bonus = 0');
+    deleted = db.prepare('DELETE FROM players').run().changes;
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    console.error(e);
+    return res.status(500).json({ error: 'המחיקה נכשלה. לא נמחק דבר.' });
+  }
+  for (const f of files) removeAvatarFile(f.avatar_file);
+  notifyLiveGames();
+  res.json({ ok: true, deleted });
+});
+
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE player_id = ?').get(id);

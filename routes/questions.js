@@ -82,11 +82,11 @@ router.get('/categories', (req, res) => {
 router.get('/template.csv', (req, res) => {
   const pad = (arr) => [...arr, ...Array(TEMPLATE_HEADER.length - arr.length).fill('')];
   const examples = [
-    pad(['כמה שנים הלכו בני ישראל במדבר?', 'אמריקאית', 'תנ"ך', '10', '', '', '', '', '', '',
+    pad(['כמה שנים הלכו בני ישראל במדבר?', 'אמריקאית', 'תנ"ך', '15', '', '', '', '', '', '',
       '40', '100', '39', '80', '50', '40', '20', '10']),
-    pad(['כמה פסוקים יש בתורה?', 'מספרית', 'תנ"ך', '10', '5845', 'פסוקים', 'percent', '100']),
-    pad(['מה גובה הר החרמון?', 'מספרית', 'גאוגרפיה', '10', '2814', 'מטרים', 'linear', '1000']),
-    pad(['איזה מאכל שבת הכי טעים?', 'סקר', 'סקרים', '10', '', '', '', '', '1', '',
+    pad(['כמה פסוקים יש בתורה?', 'מספרית', 'תנ"ך', '15', '5845', 'פסוקים', 'percent', '100']),
+    pad(['מה גובה הר החרמון?', 'מספרית', 'גאוגרפיה', '15', '2814', 'מטרים', 'linear', '1000']),
+    pad(['איזה מאכל שבת הכי טעים?', 'סקר', 'סקרים', '15', '', '', '', '', '1', '',
       'חמין', '', 'קוגל', '', 'דגים', '', 'סלטים', '']),
     pad(['המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו', 'בום', 'בום', '', '', '', '', '', '', 'כן']),
   ];
@@ -101,6 +101,58 @@ router.post('/', (req, res) => {
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
   const id = Q.insertQuestion(q);
   res.status(201).json(Q.getQuestion(id));
+});
+
+// עדכון מרוכז של כמה שאלות: {ids: [...], set: {time_limit_sec?, difficulty?, category?, media_sec?}}
+// רק השדות שנשלחו משתנים. זמן מענה לא חל על שאלות בום (אין להן זמן כולל); media_sec – רק לתמונות
+router.post('/bulk', (req, res) => {
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const set = req.body?.set || {};
+  if (!ids.length) return res.status(400).json({ error: 'לא נבחרו שאלות' });
+  const has = (k) => set[k] !== undefined && set[k] !== null && set[k] !== '';
+  const errors = [];
+  if (has('time_limit_sec')) {
+    const t = Number(set.time_limit_sec);
+    if (!Number.isInteger(t) || t < 5 || t > 120) errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
+  }
+  if (has('difficulty') && ![1, 2, 3].includes(Number(set.difficulty))) errors.push('רמת הקושי חייבת להיות 1, 2 או 3');
+  if (has('media_sec')) {
+    const m = Number(set.media_sec);
+    if (!Number.isInteger(m) || m < 0 || m > 120) errors.push('זמן הצגת התמונה חייב להיות בין 0 ל-120 שניות');
+  }
+  if (set.category !== undefined && set.category !== null && clean(set.category).length > 60) errors.push('שם הקטגוריה ארוך מדי');
+  const fields = ['time_limit_sec', 'difficulty', 'media_sec'].filter(has);
+  if (set.category !== undefined && set.category !== null) fields.push('category');
+  if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
+  if (!fields.length) return res.status(400).json({ error: 'לא נבחר מה לשנות' });
+
+  let changed = 0;
+  let skippedBoom = 0;
+  db.exec('BEGIN');
+  try {
+    for (const id of ids) {
+      const q = Q.getQuestion(id);
+      if (!q) continue;
+      const next = { ...q, media: q.media };
+      if (has('time_limit_sec')) {
+        if (q.type === 'boom') skippedBoom++;
+        else next.time_limit_sec = Number(set.time_limit_sec);
+      }
+      if (has('difficulty')) next.difficulty = Number(set.difficulty);
+      if (set.category !== undefined && set.category !== null) next.category = clean(set.category);
+      if (has('media_sec')) {
+        next.media = q.media.map((m) => (m.kind === 'image' ? { ...m, sec: Number(set.media_sec) } : m));
+      }
+      Q.updateQuestion(id, next);
+      changed++;
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    console.error(e);
+    return res.status(500).json({ error: 'שגיאה בעדכון השאלות. לא נשמר דבר.' });
+  }
+  res.json({ changed, skipped_boom: skippedBoom });
 });
 
 router.put('/:id', (req, res) => {

@@ -3,6 +3,7 @@
 let ctx = null;
 let master = null;
 let noiseBuf = null;
+// שני מתגים נפרדים: muted = צלילי האפקטים (ברירת מחדל: פועלים), musicOn = מנגינת הרקע
 let muted = (() => { try { return localStorage.getItem('sx-muted') === '1'; } catch { return false; } })();
 const subs = new Set();
 const emit = () => subs.forEach((f) => f());
@@ -13,7 +14,7 @@ function ensure() {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = muted ? 0 : 0.75;
+  master.gain.value = 0.75;
   const comp = ctx.createDynamicsCompressor();
   master.connect(comp);
   // הד עדין – תחושה של אולפן / אולם, נותן "נפח" לכל הצלילים
@@ -284,28 +285,26 @@ function stopDrone() {
   d.oscs.forEach((o) => o.stop(t + 0.8));
 }
 
-// ---- מוזיקת רקע: לולאה נעימה וקצבית, מסונתזת ומשתנה (לא חוזרת על עצמה בדיוק) ----
-// I–V–vi–IV ברה מז'ור, 100 BPM. ארבעה חלקים מתחלפים כל 4 תיבות: בסיס, ארפג'ו, ארפג'ו גבוה, חלק רגוע
+// ---- מוזיקת רקע: פסנתר חשמלי חם ורך, בס עדין ומקצב שקט (בלי תופים "פופיים") ----
+// רה מז'ור, 80 BPM: Dmaj7 – Bm7 – Gmaj7 – A7. ארבעה חלקים מתחלפים כל 4 תיבות (≈12 שניות),
+// ומלודיה קצרה שנבחרת מחדש בכל תיבה – כך שהלולאה לא חוזרת על עצמה בדיוק ולא "חופרת"
 let musicOn = (() => { try { return localStorage.getItem('sx-music') !== '0'; } catch { return true; } })();
 let musicLevel = 0;            // 0..1 – נקבע לפי מה שקורה במסך (למשל חלש יותר בזמן שאלה, שקט בבום)
 let mus = null;                // { bus, timer, step, next }
-const BPM = 100;
+const BPM = 80;
 const S16 = 60 / BPM / 4;
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 const PROG = [
-  { bass: 38, ch: [62, 66, 69, 74] },   // D
-  { bass: 45, ch: [61, 64, 69, 73] },   // A
-  { bass: 47, ch: [62, 66, 71, 74] },   // Bm
-  { bass: 43, ch: [62, 67, 71, 74] },   // G
+  { bass: 38, ch: [54, 57, 61, 62] },   // Dmaj7  (F#3 A3 C#4 D4)
+  { bass: 35, ch: [54, 57, 59, 62] },   // Bm7    (F#3 A3 B3 D4)
+  { bass: 43, ch: [54, 59, 62, 66] },   // Gmaj7  (F#3 B3 D4 F#4)
+  { bass: 45, ch: [55, 57, 61, 64] },   // A7     (G3 A3 C#4 E4)
 ];
-const ARP = [
-  [0, 1, 2, 1, 3, 2, 1, 2],
-  [0, 2, 1, 3, 2, 1, 2, 3],
-  [3, 2, 1, 2, 0, 1, 2, 1],
-  [0, 1, 2, 3, 2, 1, 0, 2],
-];
+const PENTA = [74, 76, 78, 81, 83, 86];  // רה פנטטונית – כל צליל מתאים לכל אקורד
+// מספר "אקראי" קבוע לפי מיקום – מגוון, אבל בלי קפיצות פתאומיות
+const rnd = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
-function mnote({ at, f, type = 'triangle', dur = 0.3, gain = 0.03, attack = 0.006, lp }) {
+function voice(at, f, { type = 'sine', gain = 0.02, attack = 0.01, dur = 1.5, lp, lpEnd }) {
   const o = ctx.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(f, at);
@@ -313,65 +312,82 @@ function mnote({ at, f, type = 'triangle', dur = 0.3, gain = 0.03, attack = 0.00
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(gain, at + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  let node = o;
   if (lp) {
     const fl = ctx.createBiquadFilter();
     fl.type = 'lowpass';
-    fl.frequency.value = lp;
-    o.connect(fl); fl.connect(g);
-  } else o.connect(g);
+    fl.frequency.setValueAtTime(lp, at);
+    if (lpEnd) fl.frequency.exponentialRampToValueAtTime(lpEnd, at + dur * 0.7);
+    o.connect(fl);
+    node = fl;
+  }
+  node.connect(g);
   g.connect(mus.bus);
   o.start(at);
   o.stop(at + dur + 0.05);
 }
-function mkick(at, gain = 0.22) {
-  const o = ctx.createOscillator();
-  o.frequency.setValueAtTime(110, at);
-  o.frequency.exponentialRampToValueAtTime(42, at + 0.22);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
-  o.connect(g); g.connect(mus.bus);
-  o.start(at); o.stop(at + 0.3);
+// פסנתר חשמלי: צליל יסוד רך + "פעמון" עדין שדועך מהר + עוד מתנד מעט מכוון-לא-מדויק (חמימות)
+function epiano(at, m, vel = 1, dur = 2.4) {
+  const f = mtof(m);
+  voice(at, f, { gain: 0.02 * vel, attack: 0.012, dur, lp: 2400, lpEnd: 800 });
+  voice(at, f * 1.004, { gain: 0.008 * vel, attack: 0.012, dur: dur * 0.8, lp: 1800 });
+  voice(at, f * 2, { gain: 0.006 * vel, attack: 0.005, dur: 0.45 });
 }
-function mhat(at, gain = 0.018) {
+function msoftkick(at, gain = 0.07) {
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(75, at);
+  o.frequency.exponentialRampToValueAtTime(42, at + 0.25);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 160;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+  o.connect(lp); lp.connect(g); g.connect(mus.bus);
+  o.start(at); o.stop(at + 0.4);
+}
+function mshaker(at, gain = 0.006) {
   const src = ctx.createBufferSource();
   src.buffer = noise();
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 7500;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 5200;
+  bp.Q.value = 1.2;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
-  src.connect(hp); hp.connect(g); g.connect(mus.bus);
-  src.start(at, Math.random()); src.stop(at + 0.06);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+  src.connect(bp); bp.connect(g); g.connect(mus.bus);
+  src.start(at, Math.random()); src.stop(at + 0.1);
 }
 function musicStep(n, at) {
   const s = n % 16;
   const bar = Math.floor(n / 16);
-  const part = Math.floor(bar / 4) % 4;           // החלק הנוכחי
+  const part = Math.floor(bar / 4) % 4;   // 0 בסיס · 1 + מלודיה · 2 מלא · 3 הפוגה רכה
   const { bass, ch } = PROG[bar % 4];
-  const calm = part === 3;
-  // תופים: בס ב-1 וב-3, היי-האט עדין בין לבין
-  if (s === 0 || s === 8) mkick(at, calm ? 0.12 : 0.2);
-  if (!calm && s === 10 && part === 2) mkick(at, 0.1);
-  if (s % 4 === 2) mhat(at, calm ? 0.008 : 0.016);
-  if (part >= 1 && !calm && s % 2 === 1) mhat(at, 0.006);
-  // בס: שורש בתבנית קפיצית
-  if ([0, 6, 8, 11, 14].includes(s)) {
-    const m = s === 14 ? bass + 7 : bass;
-    mnote({ at, f: mtof(m), type: 'triangle', dur: S16 * (s === 0 || s === 8 ? 3 : 1.6), gain: 0.085, lp: 600 });
+  const swing = s % 2 === 1 ? S16 * 0.28 : 0;
+  // פסנתר: אקורד בתחילת התיבה, ונגיעות רכות לפי החלק
+  if (s === 0) ch.forEach((m, i) => epiano(at + i * 0.012, m, part === 3 ? 0.8 : 1, part === 3 ? 3.4 : 2.4));
+  if (part === 0 && s === 10) ch.slice(1).forEach((m) => epiano(at, m, 0.55, 1.4));
+  if (part === 1 && (s === 6 || s === 10)) ch.slice(1).forEach((m) => epiano(at + swing, m, 0.5, 1.2));
+  if (part === 2 && (s === 6 || s === 12)) ch.slice(1).forEach((m) => epiano(at, m, 0.55, 1.3));
+  // בס עגול
+  if (s === 0) voice(at, mtof(bass), { gain: 0.07, attack: 0.03, dur: 1.6, lp: 380 });
+  if (part !== 3 && s === 8) voice(at, mtof(bass + 7), { gain: 0.05, attack: 0.03, dur: 1.1, lp: 380 });
+  if (part === 2 && s === 14) voice(at, mtof(bass + 12), { gain: 0.035, attack: 0.03, dur: 0.5, lp: 380 });
+  // מקצב שקט: "פעימה" עמומה ושייקר עם סווינג קל
+  if (part !== 3 && (s === 0 || s === 8)) msoftkick(at, part === 0 ? 0.05 : 0.07);
+  if (part !== 3 && s % 2 === 1) mshaker(at + swing, s % 4 === 3 ? 0.007 : 0.004);
+  // פד מיתרים רך בחלק המלא ובהפוגה
+  if ((part === 2 || part === 3) && s === 0) {
+    [ch[0] - 12, ch[2] - 12].forEach((m) => voice(at, mtof(m), { type: 'sawtooth', gain: 0.0045, attack: 1.2, dur: S16 * 16 + 0.6, lp: 650 }));
   }
-  // פד רך לכל תיבה
-  if (s === 0) ch.slice(0, 3).forEach((m) => mnote({ at, f: mtof(m - 12), type: 'sine', dur: S16 * 16, gain: 0.012, attack: 0.4 }));
-  // ארפג'ו (שמיניות)
-  if (part !== 0 && s % 2 === 0) {
-    const pat = ARP[(bar + part) % ARP.length];
-    const m = ch[pat[s / 2]] + (part === 2 ? 12 : 0);
-    mnote({ at, f: mtof(m), type: 'triangle', dur: calm ? 0.6 : 0.32, gain: calm ? 0.02 : 0.026, lp: 3200 });
-  }
-  // בחלק הבסיס: מלודיה קצרה ונדירה
-  if (part === 0 && (s === 0 || s === 6 || s === 12) && bar % 2 === 1) {
-    mnote({ at, f: mtof(ch[(s / 6) % 4] + 12), type: 'sine', dur: 0.5, gain: 0.022 });
+  // מלודיה: עד שלושה צלילים בתיבה, נבחרים מחדש בכל תיבה
+  if ((part === 1 || part === 2) && [0, 6, 10].includes(s) && rnd(bar, s) > 0.35) {
+    const m = PENTA[Math.floor(rnd(bar + 7, s) * PENTA.length)] - (part === 1 ? 12 : 0);
+    voice(at + swing, mtof(m), { gain: 0.016, attack: 0.02, dur: 1.1, lp: 3000 });
+    voice(at + swing, mtof(m) * 3, { gain: 0.002, attack: 0.005, dur: 0.35 });
   }
 }
 function musicTick() {
@@ -384,7 +400,7 @@ function musicTick() {
 }
 function applyMusic() {
   if (!ctx || ctx.state !== 'running') return;
-  const want = musicOn && !muted && musicLevel > 0;
+  const want = musicOn && musicLevel > 0;   // המנגינה נשלטת בנפרד מהצלילים
   if (want && !mus) {
     const bus = ctx.createGain();
     bus.gain.value = 0.0001;
@@ -417,7 +433,7 @@ export const sound = {
   setMuted(m) {
     muted = m;
     try { localStorage.setItem('sx-muted', m ? '1' : '0'); } catch { /* ignore */ }
-    if (master) master.gain.setTargetAtTime(m ? 0 : 0.75, ctx.currentTime, 0.05);
+    if (m && ctx) stopDrone();
     applyMusic();
     emit();
   },
@@ -440,7 +456,7 @@ export const sound = {
   },
   // מתח רציף: level 0..1 (null = כיבוי). עולה בעוצמה ובבהירות ככל שהזמן אוזל
   tension(level) {
-    if (level == null || !ctx || ctx.state !== 'running') { if (ctx) stopDrone(); return; }
+    if (level == null || muted || !ctx || ctx.state !== 'running') { if (ctx) stopDrone(); return; }
     startDrone();
     const t = ctx.currentTime;
     const v = Math.max(0, Math.min(1, level));

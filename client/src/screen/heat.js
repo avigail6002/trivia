@@ -2,7 +2,7 @@
 // 100% בדיוק = "אש" (רק עליו מסמנים V). 90–99 = רותח, בלי V
 export const BANDS = [
   { key: 'fire', name: 'אש', lo: 100, hi: 100, color: '#FFB800' },
-  { key: 'boiling', name: 'רותח', lo: 90, hi: 100, color: '#FF3B1F' },
+  { key: 'boiling', name: 'רותח', lo: 90, hi: 100, color: '#FF5A0A' },
   { key: 'hot', name: 'חם', lo: 70, hi: 90, color: '#FF8A1F' },
   { key: 'warm', name: 'פושר', lo: 40, hi: 70, color: '#F2C14E' },
   { key: 'cold', name: 'קר', lo: 15, hi: 40, color: '#4FB3E8' },

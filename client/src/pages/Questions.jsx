@@ -69,6 +69,7 @@ export default function Questions() {
   const [categories, setCategories] = useState([]);
   const [editing, setEditing] = useState(null); // null = סגור, {} = חדשה, שאלה = עריכה
   const [importOpen, setImportOpen] = useState(false);
+  const [sel, setSel] = useState(() => new Set()); // שאלות מסומנות לעריכה מרוכזת
   const drafts = useDrafts();
 
   // חיפוש עם השהיה קצרה כדי לא לפנות לשרת בכל הקשה
@@ -112,9 +113,19 @@ export default function Questions() {
     toast('הטיוטה נמחקה');
   };
 
+  const toggleSel = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
   const { total } = data;
   // סינון קטגוריות (בחירה מרובה) ורמת קושי בצד הלקוח (השרת מסנן לפי טקסט וסוג)
   const items = data.items.filter((q) => catMatch(catSel, q) && (!difficulty || String(q.difficulty) === difficulty));
+  const shownIds = items.map((q) => q.id);
+  const allShownSel = shownIds.length > 0 && shownIds.every((id) => sel.has(id));
+  const toggleAllShown = () => setSel((cur) => {
+    const n = new Set(cur);
+    if (allShownSel) shownIds.forEach((id) => n.delete(id)); else shownIds.forEach((id) => n.add(id));
+    return n;
+  });
+  const selected = data.items.filter((q) => sel.has(q.id));
   const countText = !loaded ? 'טוען…'
     : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
     : `${total} שאלות במאגר`;
@@ -175,15 +186,35 @@ export default function Questions() {
         </div>
       )}
 
+      {selected.length > 0 && (
+        <BulkBar
+          selected={selected} categories={categories}
+          onClear={() => setSel(new Set())}
+          onDone={() => { setSel(new Set()); reload(); }}
+        />
+      )}
+
       <div className="card table-wrap">
         <table className="table">
           <thead>
-            <tr><th>#</th><th>סוג</th><th>שאלה ותשובות</th><th>קטגוריה</th><th>קושי</th><th>זמן</th><th /></tr>
+            <tr>
+              <th className="sel">
+                <input
+                  type="checkbox" checked={allShownSel} onChange={toggleAllShown}
+                  title={allShownSel ? 'ביטול הסימון' : 'סימון כל השאלות המוצגות – לשינוי זמן מענה, קושי או קטגוריה לכולן יחד'}
+                  aria-label="סימון כל המוצגות"
+                />
+              </th>
+              <th>#</th><th>סוג</th><th>שאלה ותשובות</th><th>קטגוריה</th><th>קושי</th><th>זמן</th><th />
+            </tr>
           </thead>
           <tbody>
-            {items.map((q) => (
-              <tr key={q.id}>
-                <td className="num">{q.id}</td>
+            {items.map((q, i) => (
+              <tr key={q.id} className={sel.has(q.id) ? 'is-selected' : ''}>
+                <td className="sel">
+                  <input type="checkbox" checked={sel.has(q.id)} onChange={() => toggleSel(q.id)} aria-label={`סימון שאלה ${i + 1}`} />
+                </td>
+                <td className="num" title={`מזהה פנימי: ${q.id}`}>{i + 1}</td>
                 <td><TypeBadge type={q.type} /></td>
                 <td>
                   <div className="q-text">{q.text}</div>
@@ -209,5 +240,96 @@ export default function Questions() {
       />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={reload} />
     </>
+  );
+}
+
+// ---------- עריכה מרוכזת: שינוי זמן מענה / קושי / קטגוריה / זמן הצגת תמונה לכל השאלות המסומנות ----------
+const BULK_TIMES = [10, 15, 20, 30];
+function BulkBar({ selected, categories, onClear, onDone }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [time, setTime] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [category, setCategory] = useState(null); // null = לא משנים
+  const [mediaSec, setMediaSec] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const n = selected.length;
+  const booms = selected.filter((q) => typeOf(q.type) === 'boom').length;
+  const withImages = selected.filter((q) => (q.media || []).some((m) => m.kind === 'image')).length;
+  const changes = [];
+  if (time !== '') changes.push(`זמן מענה: ${time} שניות${booms ? ` (לא חל על ${booms} שאלות בום)` : ''}`);
+  if (difficulty) changes.push(`רמת קושי: ${DIFFICULTY[difficulty]}`);
+  if (category !== null) changes.push(category.trim() ? `קטגוריה: ${category.trim()}` : 'הסרת הקטגוריה');
+  if (mediaSec !== '') changes.push(`זמן הצגת תמונות: ${Number(mediaSec) ? `${mediaSec} שניות` : 'עד הלחיצה הבאה'} (${withImages} שאלות עם תמונה)`);
+
+  const apply = async () => {
+    if (!changes.length) { toast('בחרו מה לשנות', 'error'); return; }
+    const t = Number(time);
+    if (time !== '' && (!Number.isInteger(t) || t < 5 || t > 120)) { toast('זמן המענה צריך להיות בין 5 ל-120 שניות', 'error'); return; }
+    const ok = await confirm({
+      title: `לעדכן ${n} שאלות?`,
+      body: <ul>{changes.map((c) => <li key={c}>{c}</li>)}</ul>,
+      ok: 'עדכון', tone: 'info',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const set = {};
+      if (time !== '') set.time_limit_sec = t;
+      if (difficulty) set.difficulty = Number(difficulty);
+      if (category !== null) set.category = category.trim();
+      if (mediaSec !== '') set.media_sec = Number(mediaSec);
+      const r = await api('/api/questions/bulk', { method: 'POST', body: { ids: selected.map((q) => q.id), set } });
+      toast(`עודכנו ${r.changed} שאלות`);
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="bulk-bar" role="region" aria-label="עריכה מרוכזת">
+      <b>✓ {n} שאלות מסומנות</b>
+      <label className="bulk-field">⏱ זמן מענה
+        <select value={BULK_TIMES.includes(Number(time)) || time === '' ? time : 'x'} onChange={(e) => setTime(e.target.value === 'x' ? '25' : e.target.value)}>
+          <option value="">ללא שינוי</option>
+          {BULK_TIMES.map((t) => <option key={t} value={t}>{t} שניות</option>)}
+          <option value="x">אחר…</option>
+        </select>
+        {time !== '' && !BULK_TIMES.includes(Number(time)) && (
+          <input type="number" min="5" max="120" value={time} onChange={(e) => setTime(e.target.value)} aria-label="שניות" />
+        )}
+      </label>
+      <label className="bulk-field">קושי
+        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+          <option value="">ללא שינוי</option>
+          {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </label>
+      <label className="bulk-field">קטגוריה
+        <input
+          list="bulk-cats" placeholder="ללא שינוי" value={category ?? ''}
+          onChange={(e) => setCategory(e.target.value === '' ? null : e.target.value)}
+        />
+        <datalist id="bulk-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+      </label>
+      {withImages > 0 && (
+        <label className="bulk-field" title="כמה זמן תמונה מצורפת מוצגת על המסך">🖼 זמן תמונה
+          <select value={mediaSec} onChange={(e) => setMediaSec(e.target.value)}>
+            <option value="">ללא שינוי</option>
+            <option value="0">עד הלחיצה הבאה</option>
+            {[5, 10, 15, 30].map((s) => <option key={s} value={s}>{s} שניות</option>)}
+          </select>
+        </label>
+      )}
+      <button type="button" className="btn btn-gold btn-sm" disabled={busy || !changes.length} onClick={apply}>
+        {busy ? 'מעדכן…' : 'עדכון השאלות המסומנות'}
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>ביטול הסימון</button>
+      {booms > 0 && time !== '' && <span className="bulk-note">לשאלות בום אין זמן מענה כולל – הן לא ישתנו בזמן (שעון הניחוש בבום נקבע בהגדרות המשחק).</span>}
+    </div>
   );
 }

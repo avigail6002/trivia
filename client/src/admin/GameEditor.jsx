@@ -7,6 +7,7 @@ import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, QTYPES, STATUS, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from './heat.js';
 import { FlowStrip, groupChapters, modeSummary } from './flow.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
+import Avatar from '../components/Avatar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 
 let seq = 0;
@@ -17,6 +18,19 @@ const qtype = (it) => typeOf(it.question?.type);
 function makeItem(q) {
   return { key: newKey(), question_id: q.id, question: q, played: false };
 }
+
+// איך נבחרים שחקני הגמר לבום של הפרק
+const DRAW_OPTIONS = [
+  { k: 'elim', label: 'לפי ההדחות בשאלות הפרק (רגיל)' },
+  { k: 'all', label: '🎲 הגרלה מכל השחקנים' },
+  { k: 'top', label: '🎲 הגרלה מבין המובילים בטבלת הערב' },
+  { k: 'chapter_top', label: '🎲 הגרלה מבין המובילים בפרק' },
+  { k: 'list', label: '🎲 הגרלה מרשימת שמות' },
+];
+
+// ההגדרות המומלצות – לאיפוס אחרי ניסויים
+const RECOMMENDED_TIME = 15;   // זמן מענה מומלץ לכל שאלה (שניות)
+const RECOMMENDED = { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, autoplay: false, finalists: 2 };
 
 function shuffle(list) {
   const a = [...list];
@@ -48,7 +62,10 @@ export default function GameEditor() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [titles, setTitles] = useState({}); // מספר פרק → כותרת
   const [items, setItems] = useState([]);
-  const [stops, setStops] = useState(() => new Set());   // שאלות שלפניהן הריצה האוטומטית עוצרת
+  const [stops, setStops] = useState(() => new Set());
+  const [boomFin, setBoomFin] = useState({});            // {question_id של בום: כמה שחקנים יגיעו אליו}
+  const [boomDraw, setBoomDraw] = useState({});          // {question_id של בום: {from, top, ids}} – הגרלת שחקני הגמר
+  const [allPlayers, setAllPlayers] = useState([]);      // לבחירת שמות להגרלה
   const toggleStop = (qid) => setStops((s) => { const n = new Set(s); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
   const [pool, setPool] = useState([]);
   const [formQ, setFormQ] = useState(null); // טופס שאלה מתוך עורך המשחק: null = סגור, {} = חדשה, שאלה = עריכה
@@ -61,11 +78,13 @@ export default function GameEditor() {
 
   // ---------- טעינה ----------
   const load = useCallback(async () => {
-    const [qs, g] = await Promise.all([
+    const [qs, g, ps] = await Promise.all([
       api('/api/questions'),
       isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
+      api('/api/players').catch(() => []),
     ]);
     setPool(qs.items || []);
+    setAllPlayers(Array.isArray(ps) ? ps : []);
     if (g) {
       setMeta({ status: g.status, join_code: g.join_code, id: g.id });
       setName(g.name || '');
@@ -79,6 +98,8 @@ export default function GameEditor() {
         autoplay: Boolean(s.autoplay),
       });
       setStops(new Set((s.stops || []).map(Number)));
+      setBoomFin(Object.fromEntries(Object.entries(s.boom_finalists || {}).map(([k, v]) => [Number(k), Number(v)])));
+      setBoomDraw(Object.fromEntries(Object.entries(s.boom_draw || {}).map(([k, v]) => [Number(k), { ...v }])));
       setTitles(Object.fromEntries((g.chapters || []).map((c) => [Number(c.number), c.title || ''])));
       setItems((g.items || []).map((it) => ({
         key: newKey(), question_id: it.question_id, question: it.question, played: Boolean(it.played),
@@ -104,10 +125,19 @@ export default function GameEditor() {
       finalists: 2,
       autoplay: Boolean(settings.autoplay),
       stops: items.map((i) => i.question_id).filter((qid) => stops.has(qid)),
+      boom_finalists: Object.fromEntries(items.filter((i) => qtype(i) === 'boom')
+        .map((i) => [i.question_id, Math.min(10, Math.max(1, Math.round(Number(boomFin[i.question_id]) || 2)))])),
+      boom_draw: Object.fromEntries(items.filter((i) => qtype(i) === 'boom' && boomDraw[i.question_id]?.from && boomDraw[i.question_id].from !== 'elim')
+        .map((i) => {
+          const d = boomDraw[i.question_id];
+          return [i.question_id, d.from === 'list' ? { from: 'list', ids: d.ids || [] }
+            : d.from === 'all' ? { from: 'all' }
+            : { from: d.from, top: Math.min(100, Math.max(1, Math.round(Number(d.top) || 5))) }];
+        })),
     },
     chapters: groups.map((g) => ({ number: g.number, title: (titles[g.number] || '').trim() })),
     items: groups.flatMap((g) => g.items.map((it) => ({ question_id: it.question_id, chapter: g.number }))),
-  }), [name, settings, titles, groups, items, stops]);
+  }), [name, settings, titles, groups, items, stops, boomFin, boomDraw]);
 
   const bodyJson = JSON.stringify(body);
   useEffect(() => { if (loaded && baseline === null) setBaseline(bodyJson); }, [loaded, baseline, bodyJson]);
@@ -187,12 +217,72 @@ export default function GameEditor() {
 
   const renameChapter = (n, title) => setTitles((t) => ({ ...t, [n]: title }));
 
+  // ---------- איפוס להגדרות מומלצות ----------
+  const resetRecommended = async () => {
+    const booms = items.filter((i) => qtype(i) === 'boom');
+    const finChanged = booms.filter((i) => (Number(boomFin[i.question_id]) || 2) !== 2).length;
+    const drawChanged = booms.filter((i) => boomDraw[i.question_id]?.from && boomDraw[i.question_id].from !== 'elim').length;
+    // שאלות במשחק (לא בום ולא כאלה ששוחקו) שזמן המענה שלהן שונה מהמומלץ
+    const timeQs = items.filter((i) => qtype(i) !== 'boom' && !i.played && Number(i.question?.time_limit_sec) !== RECOMMENDED_TIME);
+    const same = (b) => (b ? <small className="sub-note"> · כבר כך ✓</small> : null);
+    const lines = [
+      [<>💥 <b>כל שאלות הבום – 2 שחקנים בבום</b></>, finChanged === 0, finChanged ? `${finChanged} בומים ישתנו` : ''],
+      [<>🎯 <b>שחקני הגמר נקבעים לפי הדחות</b> (בלי הגרלה)</>, drawChanged === 0, drawChanged ? `${drawChanged} בומים עם הגרלה יחזרו להדחות` : ''],
+      [<>🚪 <b>משחק בשיטת הדחות</b> – מי שהודח יוצא עד הפרק הבא. עושה אקשן וכיף</>, settings.eliminated_mode === 'out'],
+      [<>🎯 <b>בונוס פגיעה מדויקת</b> – 200 נק׳</>, Number(settings.exact_bonus) === 200],
+      [<>💥 <b>בונוס לזוכה בבום</b> – 500 נק׳</>, Number(settings.boom_bonus) === 500],
+      [<>⏱ <b>שעון ניחוש בבום</b> – 10 שניות</>, Number(settings.boom_guess_sec) === 10],
+      [<>▶ <b>ריצה ידנית</b> – המנחה מתקדם בלחיצה (הריצה האוטומטית כבויה)</>, !settings.autoplay],
+      [<>✋ <b>ביטול כל העצירות</b> שסומנו לפני שאלות</>, stops.size === 0],
+      [<>⏱ <b>זמן מענה אחיד – {RECOMMENDED_TIME} שניות</b> לכל שאלות המשחק</>, timeQs.length === 0,
+        timeQs.length ? `${timeQs.length} שאלות ישתנו – גם במאגר, ונשמר מיד` : ''],
+    ];
+    const changes = lines.filter(([, ok]) => !ok).length;
+    const ok = await confirm({
+      title: 'איפוס להגדרות המומלצות',
+      text: changes ? 'כך המשחק יחזור לרגיל – הגדרות שנבדקו ועובדות טוב בערב אמיתי:' : 'כל ההגדרות כבר במצב המומלץ 👌',
+      body: (
+        <>
+          <ul>
+            {lines.map(([label, isSame, note], i) => (
+              <li key={i}>{label}{same(isSame)}{note ? <small className="sub-note"> · {note}</small> : null}</li>
+            ))}
+          </ul>
+          <p className="hint">
+            לא משתנים: נוסח השאלות, הסדר, כותרות הפרקים והשחקנים. זמני המענה נשמרים במאגר מיד; שאר ההגדרות – אחרי לחיצה על "שמירה".
+            <br />עוד המלצות: פרק של 6 שאלות הדחה + בום (אפשר "🎲 בניית פרק אוטומטית"), ובמסך ההקרנה – צלילים פועלים 🔊 ומנגינת רקע 🎵 לפי הטעם (הכפתורים בפינת המסך).
+          </p>
+        </>
+      ),
+      ok: changes ? `החלת ההגדרות המומלצות (${changes})` : 'סגירה', tone: 'info', icon: '↺',
+    });
+    if (!ok || !changes) return;
+    if (timeQs.length) {
+      try {
+        const ids = timeQs.map((i) => i.question_id);
+        await api('/api/questions/bulk', { method: 'POST', body: { ids, set: { time_limit_sec: RECOMMENDED_TIME } } });
+        const fix = (q) => (ids.includes(q.id) ? { ...q, time_limit_sec: RECOMMENDED_TIME } : q);
+        setItems((list) => list.map((i) => (ids.includes(i.question_id) ? { ...i, question: fix(i.question) } : i)));
+        setPool((list) => list.map(fix));
+      } catch (err) {
+        toast(err.message, 'error');
+        return;
+      }
+    }
+    setSettings((st) => ({ ...st, ...RECOMMENDED }));
+    setBoomFin(Object.fromEntries(booms.map((i) => [i.question_id, 2])));
+    setBoomDraw({});
+    setStops(new Set());
+    toast('ההגדרות המומלצות הוחלו – לא לשכוח "שמירה"');
+  };
+
   // ---------- שמירה ----------
   const validate = () => {
     if (!body.name) return 'יש לתת שם למשחק';
     const s = body.settings;
     if (s.exact_bonus < 0 || s.boom_bonus < 0) return 'בונוס לא יכול להיות שלילי';
     if (!(s.boom_guess_sec >= 3 && s.boom_guess_sec <= 60)) return 'שעון הניחוש בבום צריך להיות בין 3 ל-60 שניות';
+    if (Object.values(s.boom_draw).some((d) => d.from === 'list' && !d.ids.length)) return 'בהגרלה מרשימת שמות צריך לסמן לפחות שחקן אחד';
     return '';
   };
 
@@ -310,6 +400,12 @@ export default function GameEditor() {
               <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
             </div>
 
+            <div className="settings-reset">
+              <button type="button" className="btn btn-outline btn-sm" onClick={resetRecommended} title="מחזיר את כל הגדרות המשחק למצב המומלץ – עם פירוט לפני שמשנים">
+                ↺ איפוס להגדרות מומלצות
+              </button>
+            </div>
+
             <div className="field">
               <label>מה קורה למי שהודח?</label>
               <div className="choice-cards">
@@ -318,7 +414,7 @@ export default function GameEditor() {
                     type="radio" name="eliminated_mode" checked={settings.eliminated_mode === 'gallery'}
                     onChange={() => setSettings((st) => ({ ...st, eliminated_mode: 'gallery' }))}
                   />
-                  <b>🪑 עובר ליציע (מומלץ)</b>
+                  <b>🪑 עובר ליציע</b>
                   <small>
                     המודח ממשיך לענות על השאלות, והאייקון שלו מוצג שקוף ברצועת "יציע" בצד המסך.
                     הוא צובר נקודות יציע לטבלת הערב בלבד – בלי להשפיע על הפרק – ולא משתתף בבום. כולם נשארים מעורבים.
@@ -329,10 +425,10 @@ export default function GameEditor() {
                     type="radio" name="eliminated_mode" checked={settings.eliminated_mode === 'out'}
                     onChange={() => setSettings((st) => ({ ...st, eliminated_mode: 'out' }))}
                   />
-                  <b>🚪 יוצא עד הפרק הבא</b>
+                  <b>🚪 יוצא עד הפרק הבא (מומלץ)</b>
                   <small>
                     המודח רק צופה. הטלפון אומר לו "הודחת, נתראה בפרק הבא" וממתין.
-                    מתח גבוה יותר – אבל מי שהודח מוקדם מחכה עד סוף הפרק.
+                    משחק בשיטת הדחות: מתח ואקשן – אבל מי שהודח מוקדם מחכה עד סוף הפרק.
                   </small>
                 </label>
               </div>
@@ -369,7 +465,7 @@ export default function GameEditor() {
               <div className="field">
                 <label>👥 שחקנים בבום</label>
                 <span className="fixed-val">2</span>
-                <p className="hint">קבוע. ההדחות מתוכננות כך שבבום יישארו שניים.</p>
+                <p className="hint">ברירת המחדל: 2. אפשר לשנות לכל בום בנפרד בכותרת הפרק שלו.</p>
               </div>
             </div>
           </section>
@@ -388,9 +484,14 @@ export default function GameEditor() {
               {warnCount > 0 && <> · <span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></>}
             </p>
 
-            {groups.map((g) => {
-              const chItems = g.items;
+            {groups.map((g0) => {
+              const chItems = g0.items;
               let elimNo = 0;
+              // בפרק עם הגרלה אין הדחות – האזהרות על מספר שאלות ההדחה לא רלוונטיות
+              const bq = g0.endsWithBoom ? chItems.find((it) => qtype(it) === 'boom')?.question_id : null;
+              const drawOn = Boolean(bq && boomDraw[bq]?.from && boomDraw[bq].from !== 'elim');
+              const warnings = drawOn ? g0.warnings.filter((w) => !w.includes('שאלות הדחה')) : g0.warnings;
+              const g = { ...g0, warnings, ok: warnings.length === 0 };
               return (
                 <div key={g.number} className={`chapter ${chItems.length && !g.ok ? 'has-warn' : ''}`} onDrop={(e) => { e.preventDefault(); setDragKey(null); }}>
                   <div className="chapter-head">
@@ -399,12 +500,30 @@ export default function GameEditor() {
                       type="text" className="chapter-title" value={titles[g.number] || ''} placeholder="כותרת הפרק (לא חובה)"
                       onChange={(e) => renameChapter(g.number, e.target.value)}
                     />
+                    {g.endsWithBoom && (() => {
+                      return bq ? (
+                        <label className="chapter-fin" title="כמה שחקנים יגיעו לבום של הפרק. ההדחות בשאלות הפרק מחושבות לפי המספר הזה">
+                          💥 {drawOn ? 'מגרילים לבום' : 'לבום מגיעים'}
+                          <input
+                            type="number" min="1" max="10" value={boomFin[bq] ?? 2}
+                            onChange={(e) => setBoomFin((m) => ({ ...m, [bq]: e.target.value === '' ? '' : Number(e.target.value) }))}
+                          />
+                          שחקנים
+                        </label>
+                      ) : null;
+                    })()}
                     {chItems.length > 0 && (
                       <span className={`chapter-status ${g.ok ? 'ok' : 'warn'}`}>
-                        {g.elim} שאלות הדחה{g.endsWithBoom ? ' + בום' : ''} {g.ok ? '✓' : '⚠'}
+                        {g.elim} {drawOn ? 'שאלות + בום בהגרלה 🎲' : `שאלות הדחה${g.endsWithBoom ? ' + בום' : ''}`} {g.ok ? '✓' : '⚠'}
                       </span>
                     )}
                   </div>
+                  {bq && (
+                    <BoomPick
+                      d={boomDraw[bq]} n={Math.round(Number(boomFin[bq]) || 2)} players={allPlayers}
+                      onChange={(next) => setBoomDraw((m) => ({ ...m, [bq]: next }))}
+                    />
+                  )}
                   {g.warnings.length > 0 && (
                     <ul className="chapter-warn">{g.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
                   )}
@@ -515,6 +634,60 @@ export default function GameEditor() {
           toast('השאלה נשמרה במאגר ונוספה למשחק – לא לשכוח "שמירת המשחק"');
         }}
       />
+    </div>
+  );
+}
+
+// בחירת אופן ההגעה לבום: הדחות (רגיל) או הגרלה – מכולם / מהמובילים / מרשימת שמות
+function BoomPick({ d, n, players, onChange }) {
+  const from = d?.from || 'elim';
+  const top = d?.top ?? 5;
+  const ids = new Set((d?.ids || []).map(Number));
+  const [q, setQ] = useState('');
+  const set = (patch) => onChange({ from, top, ids: [...ids], ...patch });
+  const toggle = (pid) => {
+    const next = new Set(ids);
+    if (next.has(pid)) next.delete(pid); else next.add(pid);
+    set({ ids: [...next] });
+  };
+  const shownPlayers = players.filter((p) => !q.trim() || (p.name || '').includes(q.trim()) || ids.has(p.id));
+  const explain = from === 'elim'
+    ? `ההדחות בשאלות הפרק מצמצמות את השחקנים עד ש-${n} מגיעים לבום.`
+    : from === 'all' ? `אין הדחות בפרק: כולם עונים על כל השאלות, ובפתיחת הבום המערכת מגרילה ${n} מכל השחקנים.`
+    : from === 'top' ? `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${top} המובילים בטבלת הערב.`
+    : from === 'chapter_top' ? `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${top} שצברו הכי הרבה נקודות בפרק הזה.`
+    : `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${ids.size} השחקנים שסימנתם (מי שלא הצטרף למשחק – לא ייכלל).`;
+  return (
+    <div className="boom-pick">
+      <label>
+        <span>👥 איך נבחרים שחקני הבום? </span>
+        <select value={from} onChange={(e) => set({ from: e.target.value })}>
+          {DRAW_OPTIONS.map((o) => <option key={o.k} value={o.k}>{o.label}</option>)}
+        </select>
+      </label>
+      {(from === 'top' || from === 'chapter_top') && (
+        <label>
+          מבין
+          {' '}<input type="number" min="1" max="100" value={top} onChange={(e) => set({ top: e.target.value === '' ? '' : Number(e.target.value) })} />{' '}
+          המובילים
+        </label>
+      )}
+      {from === 'list' && (
+        <input type="search" placeholder="חיפוש שם…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 160 }} />
+      )}
+      <p className="hint">{explain}</p>
+      {from === 'list' && (
+        <div className="boom-pick-names">
+          {shownPlayers.map((p) => (
+            <label key={p.id} className={`name-chip ${ids.has(p.id) ? 'on' : ''}`}>
+              <input type="checkbox" checked={ids.has(p.id)} onChange={() => toggle(p.id)} />
+              <Avatar avatar={p.avatar || {}} name={p.name} size={22} />
+              {p.name}
+            </label>
+          ))}
+          {!players.length && <span className="hint">עוד אין שחקנים רשומים – אפשר לרשום אותם בעמוד "שחקנים".</span>}
+        </div>
+      )}
     </div>
   );
 }

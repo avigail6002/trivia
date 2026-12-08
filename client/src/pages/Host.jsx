@@ -10,7 +10,9 @@ import { STATUS, bandOfAcc, elimQuota, fmt, fmtNum, typeOf } from '../admin/heat
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
+import { sinceText } from '../screen/OnlinePanel.jsx';
 
+const DRAW_LABEL = { all: 'מכל השחקנים', top: 'מהמובילים בערב', chapter_top: 'מהמובילים בפרק', list: 'מרשימת שמות' };
 const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם השאלה', after: 'אחרי השאלה' };
 
 // לוח המנחה – v3 (docs/SPEC-v3.md §14.2, §14.4)
@@ -151,6 +153,8 @@ export default function Host() {
         e.preventDefault(); act(sec.action, undefined, sec.confirm); break;
       case 'KeyT':
         e.preventDefault(); setBoard((b) => ((b || 'chapter') === 'chapter' ? 'evening' : 'chapter')); break;
+      case 'KeyO':
+        e.preventDefault(); setBoard((b) => (b === 'online' ? null : 'online')); break;
       case 'KeyP':
         e.preventDefault(); window.open(`/screen/${id}`, '_blank', 'noreferrer'); break;
       case 'KeyH': case 'Slash': case 'F1':
@@ -180,7 +184,8 @@ export default function Host() {
   const timed = TIMED.includes(state.stage) && state.opened_at && state.time_limit_sec;
   const left = timed ? Math.max(0, Math.ceil((state.opened_at + state.time_limit_sec * 1000 - now) / 1000)) : 0;
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
-  const finalists = game.settings?.finalists ?? 2;
+  // יעד הפרק: לפי שאלת הבום שסוגרת אותו (null – פרק בלי בום, אין הדחות)
+  const finalists = state.chapter ? state.chapter.finalists ?? null : game.settings?.finalists ?? 2;
   const boardMode = board || (['chapter_end', 'ended', 'lobby', 'draft'].includes(phase) ? 'evening' : 'chapter');
 
   const respondKind = state.stage === 'est_open' || state.stage === 'est_closed' ? 'estimate' : qType === 'poll' ? 'vote' : null;
@@ -368,16 +373,19 @@ export default function Host() {
             <div className="seg small">
               <button type="button" className={boardMode === 'chapter' ? 'on' : ''} onClick={() => setBoard('chapter')}>בפרק</button>
               <button type="button" className={boardMode === 'evening' ? 'on' : ''} onClick={() => setBoard('evening')}>טבלת הערב</button>
+              <button type="button" className={boardMode === 'online' ? 'on' : ''} onClick={() => setBoard('online')} title="מחוברים עכשיו בטלפון (O)">מחוברים</button>
             </div>
           </div>
           <div className="hp-counts">
             <span title="פעילים בפרק">🟢 {counts.active ?? players.filter((p) => p.status === 'active').length}</span>
             <span title="סך הכול">👥 {counts.players ?? players.length}</span>
+            <span title="מחוברים עכשיו בטלפון">📞 {players.filter((p) => p.online).length}</span>
             {players.some((p) => p.status === 'gallery') && <span title="ביציע">🪑 {players.filter((p) => p.status === 'gallery').length}</span>}
           </div>
-          {boardMode === 'chapter'
-            ? <ChapterList players={players} responded={responded} elimination={state.elimination} />
-            : <EveningList players={players} />}
+          {boardMode === 'online' ? <OnlineList players={players} />
+            : boardMode === 'chapter'
+              ? <ChapterList players={players} responded={responded} elimination={state.elimination} />
+              : <EveningList players={players} />}
         </aside>
       </div>
     </div>
@@ -388,16 +396,19 @@ export default function Host() {
 function Funnel({ chapter, counts, finalists, stage, qType }) {
   const active = counts.active ?? 0;
   const r = chapter.elim_left ?? 0;
-  const quota = qType !== 'boom' && ['idle', 'open', 'closed', 'est_open', 'est_closed'].includes(stage) ? elimQuota(active, r, finalists) : null;
+  const draw = chapter.draw;   // שחקני הגמר מוגרלים – אין הדחות בפרק
+  const quota = qType !== 'boom' && ['idle', 'open', 'closed', 'est_open', 'est_closed'].includes(stage) ? (finalists == null || draw ? 0 : elimQuota(active, r, finalists)) : null;
   const dots = Array.from({ length: chapter.items || 0 }, (_, i) => i + 1);
   return (
     <div className="funnel card">
       <div className="funnel-text">
         <span>נשארו <b>{active}</b></span>
         <span>·</span>
-        <span>יעד <b>{finalists}</b> בבום</span>
-        {qType !== 'boom' && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
-        {quota != null && <span className="funnel-quota">בשאלה הזו יודחו כ-<b>{quota}</b></span>}
+        {finalists == null ? <span>פרק בלי בום – <b>אין הדחות</b></span>
+          : draw ? <span>🎲 <b>{finalists}</b> יוגרלו לבום {DRAW_LABEL[draw] || ''} – <b>בלי הדחות</b></span>
+          : <span>יעד <b>{finalists}</b> בבום</span>}
+        {finalists != null && !draw && qType !== 'boom' && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
+        {quota != null && !draw && <span className="funnel-quota">בשאלה הזו יודחו כ-<b>{quota}</b></span>}
       </div>
       {dots.length > 0 && (
         <div className="chapter-dots" aria-label="התקדמות בפרק">
@@ -428,7 +439,7 @@ function QuestionPanel({ state, byId }) {
         {type === 'number' && q.unit && <span className="badge">יחידה: {q.unit}</span>}
       </div>
       <h2>{q.text}</h2>
-      {q.media && <HostMedia media={q.media} />}
+      {(q.media_list?.length ? q.media_list : q.media ? [q.media] : []).map((m) => <HostMedia key={m.mode} media={m} />)}
 
       {type === 'boom' && (
         <div className="truth-line">
@@ -533,6 +544,7 @@ const KEY_HELP = [
   { k: 'F', code: 'KeyF', c: '#0369A1', t: 'הקפאת המשחק', d: 'הקפאה / המשך – השעונים עומדים' },
   { k: 'R', code: 'KeyR', c: '#15803D', t: 'ריצה אוטומטית', d: 'הפעלה / עצירה' },
   { k: 'T', code: 'KeyT', c: '#0E7490', t: 'רשימת השחקנים בצד', d: 'מעבר בין "בפרק" ל"טבלת הערב"' },
+  { k: 'O', code: 'KeyO', c: '#15803D', t: 'מחוברים עכשיו', d: 'רשימת השחקנים שמחוברים בטלפון כרגע' },
   { k: 'P', code: 'KeyP', c: '#0E7490', t: 'פתיחת מסך ההקרנה', d: 'בלשונית חדשה' },
   { k: 'H', code: 'KeyH', c: '#64748B', t: 'המסך הזה', d: 'גם ? או F1' },
   { k: 'Esc', code: 'Escape', c: '#B91C1C', t: 'ביטול', d: 'מבטל סימון כפתור, סוגר אייקונים / טבלה' },
@@ -896,7 +908,7 @@ function Podium({ players }) {
 function sortEvening(players) {
   return [...players].sort((a, b) => (a.rank != null && b.rank != null
     ? a.rank - b.rank
-    : (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0) || (b.evening_score ?? 0) - (a.evening_score ?? 0)));
+    : (b.evening_score ?? 0) - (a.evening_score ?? 0) || (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0)));
 }
 
 function ChapterList({ players, responded, elimination }) {
@@ -923,6 +935,35 @@ function ChapterList({ players, responded, elimination }) {
               </small>
             </span>
             <b className="hp-score" title="ניקוד בפרק">{fmt(p.chapter_score)}</b>
+          </li>
+        );
+      })}
+      {players.length === 0 && <li className="empty-li">עוד לא הצטרפו שחקנים</li>}
+    </ol>
+  );
+}
+
+// מחוברים עכשיו בטלפון (לפי השיחות הפעילות בימות)
+function OnlineList({ players }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
+  const sorted = [...players].sort((a, b) => Number(b.online) - Number(a.online) || String(a.name).localeCompare(String(b.name), 'he'));
+  return (
+    <ol className="hp-list online">
+      {sorted.map((p) => {
+        const st = PLAYER_STATUS[p.status] || PLAYER_STATUS.active;
+        return (
+          <li key={p.id} className={p.online ? 'is-online' : 'is-offline'}>
+            <span className="rank" title={p.online ? 'מחובר' : 'לא בשיחה'}>{p.online ? '🟢' : '⚪'}</span>
+            <Avatar avatar={p.avatar} name={p.name} size={34} />
+            <span className="hp-name">
+              <b>{p.name}</b>
+              <small>
+                <span className={`st-label st-${p.status}`}>{st.label}</span>
+                {p.phone && <span dir="ltr"> · {p.phone}</span>}
+              </small>
+            </span>
+            <small className="hp-since">{p.online ? sinceText(p.online_since, now) : 'לא בשיחה'}</small>
           </li>
         );
       })}

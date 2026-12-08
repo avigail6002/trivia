@@ -25,7 +25,7 @@ export function primaryFor(state) {
     case 'lobby':
       return { action: 'chapter', label: 'פתיחת פרק 1', icon: '▶', disabled: !state.total, hint: `${counts.players ?? 0} שחקנים בפנים` };
     case 'ready':
-      if (q?.media?.mode === 'before') return { action: 'next', label: 'הצגת המדיה (לפני השאלה)', icon: '🖼', hint: 'הלחיצה הבאה תפתח את השאלה' };
+      if (q?.media_before) return { action: 'next', label: 'הצגת המדיה (לפני השאלה)', icon: '🖼', hint: 'הלחיצה הבאה תפתח את השאלה' };
       return isBoomQ
         ? { action: 'next', label: 'פתיחת שאלת הבום', icon: '💥', cls: 'boom' }
         : { action: 'next', label: chapter?.item_no > 1 ? 'פתיחת השאלה הבאה' : 'פתיחת השאלה הראשונה', icon: '▶' };

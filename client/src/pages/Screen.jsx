@@ -5,16 +5,16 @@ import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
 import ScreenRemote from '../screen/ScreenRemote.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
-import { useDemo } from '../screen/demo.js';
+import { SCENARIOS, useDemo } from '../screen/demo.js';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import '../styles/screen.css';
 
 // מסך ההקרנה באולם. גלוי ללא סיסמה, ולא מציג תשובות עד החשיפה.
-// /screen/demo – מצב הדגמה עם נתונים מדומים, ללא שרת.
+// /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
-  return id === 'demo' ? <DemoScreen /> : <LiveScreen id={id} />;
+  return SCENARIOS[id] ? <DemoScreen key={id} scenario={SCENARIOS[id]} /> : <LiveScreen id={id} />;
 }
 
 function LiveScreen({ id }) {
@@ -38,11 +38,9 @@ function LiveScreen({ id }) {
   return <ScreenStage state={snap} left={left} serverNow={serverNow} overlay={<ScreenRemote id={id} />} />;
 }
 
-const demoNow = () => Date.now();
-
-function DemoScreen() {
-  const demo = useDemo();
+function DemoScreen({ scenario }) {
+  const demo = useDemo(scenario);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
-  const left = useLeft(snap, demoNow);
-  return <ScreenStage state={snap} left={left} serverNow={demoNow} demoBar={<DemoBar demo={demo} />} />;
+  const left = useLeft(snap, demo.now);
+  return <ScreenStage state={snap} left={left} serverNow={demo.now} demoBar={<DemoBar demo={demo} />} />;
 }

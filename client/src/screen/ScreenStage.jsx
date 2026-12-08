@@ -5,7 +5,7 @@ import { TIMED, isFire, firstName, unit01 } from './heat.js';
 import Avatar from '../components/Avatar.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
+import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
@@ -44,6 +44,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const boomIntro = useBoomIntro(state, scene, serverNow);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef });
+  const timeUp = useTimeUp(state, scene);
 
   const showScene = finale ? 'boom' : scene;
   const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);
@@ -56,7 +57,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
   else if (showScene === 'question') view = <QuestionView {...props} />;
   else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
-  const picker = !!state.avatarPick && !['question', 'boom'].includes(showScene);
+  // בחירת אייקונים: מוצגת בכל שלב (גם באמצע המשחק), חוץ משאלה פתוחה ומהבום – אז השחקנים עונים והטלפון לא שואל על אייקון
+  const picker = !!state.avatarPick && showScene !== 'boom' && !(showScene === 'question' && TIMED.includes(stage));
 
   const timed = scene === 'question' && TIMED.includes(stage) && !state.paused;
   const urgent = timed && left > 0 && left <= 5;
@@ -89,6 +91,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
+        {timeUp && <TimeUpFx key={timeUp} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
         {scene === 'wait' && <IntroCard state={state} kind="wait" />}
         {boomIntro && <IntroCard key={boomIntro} state={state} kind="boom" />}
@@ -98,8 +101,9 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {state.paused && (
           <div className="sx-paused">
             <div className="sx-paused-in">
-              <span className="sx-paused-ic">⏸</span>
-              <b>השהיה</b>
+              <Logo small />
+              <span className="sx-paused-ic">❄️</span>
+              <b>המשחק מוקפא</b>
               <small>עוד רגע ממשיכים…</small>
             </div>
           </div>
@@ -129,20 +133,27 @@ function MediaView({ state, left, serverNow }) {
 }
 
 // מחווה למי שמצטרף באמצע המשחק: כרטיס קטן "הצטרף/ה למשחק!" עם האייקון, למשך כמה שניות
+// הודעה קטנה כששחקן הצטרף באמצע המשחק, או חזר (התקשר שוב) אחרי ניתוק
 function JoinToasts({ players, lobby }) {
   const seen = useRef(null);
+  const wasOnline = useRef(null);
   const [list, setList] = useState([]);
   useEffect(() => {
     const ids = new Set(players.map((p) => p.id));
+    const onNow = new Set(players.filter((p) => p.online).map((p) => p.id));
     if (seen.current && !lobby) {
-      const fresh = players.filter((p) => !seen.current.has(p.id));
-      if (fresh.length) {
+      const fresh = players.filter((p) => !seen.current.has(p.id)).map((p) => ({ p, back: false }));
+      const back = players.filter((p) => seen.current.has(p.id) && onNow.has(p.id) && !wasOnline.current.has(p.id))
+        .map((p) => ({ p, back: true }));
+      const all = [...fresh, ...back];
+      if (all.length) {
         sound.play('bubble');
         const at = Date.now();
-        setList((l) => [...l, ...fresh.map((p) => ({ p, at, key: `${p.id}:${at}` }))].slice(-4));
+        setList((l) => [...l, ...all.map((x) => ({ ...x, at, key: `${x.p.id}:${at}` }))].slice(-4));
       }
     }
     seen.current = ids;
+    wasOnline.current = onNow;
   }, [players, lobby]);
   useEffect(() => {
     if (!list.length) return undefined;
@@ -152,10 +163,10 @@ function JoinToasts({ players, lobby }) {
   if (!list.length) return null;
   return (
     <div className="sx-joins">
-      {list.map(({ p, key }) => (
+      {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
           <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={28} />
-          <span><b>{firstName(p.name)}</b> הצטרף/ה</span>
+          <span><b>{firstName(p.name)}</b> {back ? 'חזר/ה למשחק 📞' : 'הצטרף/ה'}</span>
         </div>
       ))}
     </div>
@@ -257,7 +268,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
     if (!before || before === p.stageKey || lobby) return;
     if (stage === 'open' || stage === 'est_open') sound.play('open');
     if (stage === 'boom') { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); }
-    if (stage === 'closed' || stage === 'est_closed') { sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
+    if (stage === 'closed' || stage === 'est_closed') { shake('sx-shake-lg'); sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
     if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -318,6 +329,45 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
     if (phase === 4 && elim) sound.play(out ? 'fall' : 'swoosh');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phaseKey, phase]);
+}
+
+// "הזמן נגמר": מופעל רק במעבר אמיתי משאלה פתוחה לסגורה (לא בטעינת דף באמצע), ונעלם אחרי 2.8 שניות
+function useTimeUp(state, scene) {
+  const { stage, index } = state;
+  const prev = useRef(null);
+  const [fx, setFx] = useState(null);
+  useEffect(() => {
+    const was = prev.current;
+    const key = `${state.chapter?.number}:${index}:${stage}`;
+    prev.current = { key, stage };
+    const closed = stage === 'closed' || stage === 'est_closed';
+    if (!was || !closed || scene !== 'question' || state.paused) return undefined;
+    if (!(was.stage === 'open' || was.stage === 'est_open')) return undefined;
+    setFx(key);
+    const t = setTimeout(() => setFx((f) => (f === key ? null : f)), 2800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, index]);
+  return fx;
+}
+
+// עשן שממלא את המסך, גל הדף אפור וחותמת "הזמן נגמר!" – הפתיל כבה
+const SMOKE = Array.from({ length: 16 }, (_, i) => ({
+  x: (i * 61) % 100, y: 55 + ((i * 37) % 45), s: 22 + ((i * 13) % 18), d: (i % 6) * 0.07, dx: ((i * 29) % 21) - 10,
+}));
+function TimeUpFx() {
+  return (
+    <div className="sx-timeup" aria-hidden>
+      <div className="sx-timeup-dim" />
+      <div className="sx-timeup-smoke">
+        {SMOKE.map((p, i) => (
+          <i key={i} style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.s}rem`, height: `${p.s}rem`, animationDelay: `${p.d}s`, '--dx': `${p.dx}rem` }} />
+        ))}
+      </div>
+      <div className="sx-timeup-ring" />
+      <div className="sx-timeup-stamp"><span>⏱</span>הזמן נגמר!</div>
+    </div>
+  );
 }
 
 // פתיל בוער לרוחב המסך – מתקצר עד סוף הזמן

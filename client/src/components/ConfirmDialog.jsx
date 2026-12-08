@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 // if (!(await confirm({ title: 'מחיקה', text: '...', ok: 'מחק', tone: 'danger' }))) return;
 // אפשר להוסיף כפתור נוסף: extra: { label: 'שמור וצא', value: 'save' } – ואז מוחזר 'save'.
 // tone: 'danger' (אדום) | 'warn' (כתום) | 'info' (כחול)
+// body: תוכן נוסף (רשימה, פרטים) שמוצג מתחת לטקסט
 
 const ConfirmContext = createContext(async () => false);
 
@@ -58,6 +59,7 @@ function ConfirmBox({ req, onDone }) {
         <div className="confirm-ic" aria-hidden>{req.icon || ICONS[tone] || ICONS.warn}</div>
         {req.title && <h2>{req.title}</h2>}
         {req.text && <p>{req.text}</p>}
+        {req.body && <div className="confirm-body">{req.body}</div>}
         <div className="confirm-foot">
           <button type="button" className={`btn confirm-ok is-${tone}`} onClick={() => onDone(true)}>
             {req.ok || 'אישור'}

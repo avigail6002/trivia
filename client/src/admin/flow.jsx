@@ -20,7 +20,7 @@ export function chapterStatus(items = []) {
   const endsWithBoom = items.length > 0 && qtype(items[items.length - 1]) === 'boom';
   const warnings = [];
   if (!items.length) return { elim, endsWithBoom, ok: false, warnings };
-  if (!endsWithBoom) warnings.push('הפרק לא נגמר בשאלת בום 💥 – הוסיפו שאלת בום בסופו, אחרת לא יהיה מנצח בפרק.');
+  if (!endsWithBoom) warnings.push('הפרק לא נגמר בשאלת בום 💥 – הוסיפו שאלת בום בסופו, אחרת לא יהיה מנצח בפרק ולא יהיו בו הדחות.');
   if (booms === 0 || endsWithBoom) {
     if (elim === 0) warnings.push('אין בפרק שאלות הדחה – כל השחקנים יגיעו ישר לבום.');
     else if (elim < ELIM_PER_CHAPTER) warnings.push(`יש רק ${elim} שאלות הדחה (מומלץ ${ELIM_PER_CHAPTER}) – ההדחות יהיו חדות יותר בכל שאלה.`);

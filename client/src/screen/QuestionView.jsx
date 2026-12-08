@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
 import { fmt, hash01, heatColor, isFire, spread, trayLayout, unit01 } from './heat.js';
 import { GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
@@ -21,6 +22,27 @@ const NAME_H = 4.8; // שם + תווית מתחת לאווטאר
 // 5 – סיכום
 export const REVEAL_SCHEDULE = [1100, 3100, 5900, 8100, 9700];
 
+// מגש העונים: כמה שיותר גדול, אבל תמיד בתוך המסגרת. עם הרבה עונים – האייקונים מוקטנים ונכנסות עוד שורות.
+// השורות ממורכזות אנכית במגש; העונה הראשון בשורה התחתונה
+function fitTray(keys, { x0, x1, bottom }, avPx, rem) {
+  const n = keys.length;
+  const frameH = TRAY_H * rem - 1.2 * rem;             // גובה פנימי (בלי המסגרת והכותרת)
+  const mid = bottom - (TRAY_H * rem) / 2;
+  let k = TRAY_K, stepW, stepH, perRow, rows;
+  for (; ; k -= 0.02) {
+    // הגודל של אייקון + שם + תווית, כולם מוקטנים יחד (scale)
+    stepW = (avPx + 4.2 * rem) * k;
+    stepH = (avPx + 5.2 * rem) * k;
+    perRow = Math.max(1, Math.floor((x1 - x0) / stepW) + 1);
+    rows = Math.max(1, Math.ceil(n / perRow));
+    if (rows * stepH <= frameH || k <= 0.2) break;
+  }
+  if (rows * stepH > frameH) stepH = frameH / rows;     // גם בגודל המינימלי – דוחסים את השורות, לא גולשים
+  const yBottom = mid + ((rows - 1) / 2) * stepH - 0.6 * rem * (k / TRAY_K);
+  const pos = trayLayout(keys, { x0, x1, y1: yBottom }, { w: stepW, h: stepH });
+  return { k, pos };
+}
+
 export function avFor(n) {
   return n <= 8 ? 6.6 : n <= 12 ? 6 : n <= 18 ? 5.2 : n <= 28 ? 4.4 : 3.6;
 }
@@ -40,9 +62,10 @@ export function galleryItems(list, vp, top) {
   const step = 5.4 * rem;
   const rows = Math.max(1, Math.floor((y1 - y0) / step) + 1);
   const cols = Math.ceil(n / rows);
-  const k = cols > 1 ? 0.42 : 0.56;
   const colW = (9 * rem) / (cols + 1); // הרצועה: 1.4rem מהשמאל, ברוחב 9rem
   const rowStep = cols > 1 ? Math.min(step, (y1 - y0) / Math.max(1, Math.ceil(n / cols) - 1)) : Math.min(step, (y1 - y0) / Math.max(1, n - 1));
+  // עם הרבה מודחים – האייקונים קטנים מספיק כדי לא לגלוש מהרצועה ולא לעלות זה על זה
+  const k = Math.max(0.16, Math.min(cols > 1 ? 0.42 : 0.56, (colW * 0.95) / (6 * rem), (rowStep * 0.95) / (6 * rem)));
   return list.map((p, i) => ({
     p, av: 6, k, x: 1.4 * rem + colW * (1 + (i % cols)), y: y0 + Math.floor(i / cols) * rowStep, cls: 'is-gal', name: cols === 1, z: 1,
   }));
@@ -57,6 +80,12 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const kind = poll ? (estStage || revealed ? 'estimate' : 'vote') : 'answer';
   const outMode = state.game.settings?.eliminated_mode !== 'gallery';
   const ph = revealed ? phase : -1;
+  // שאלה / תשובות ארוכות: התוכן מוקטן עד שנכנס כולו במסגרת (בלי חיתוך)
+  const cardRef = useRef(null);
+  const bodyRef = useRef(null);
+  const panelRef = useRef(null);
+  useAutoFit(cardRef, bodyRef);
+  useAutoFit(panelRef);
 
   const pmap = useMemo(() => new Map(state.players.map((p) => [p.id, p])), [state.players]);
   const itemNo = chapter?.item_no ?? null;
@@ -90,10 +119,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
     let iceY = null;
     // מגש (לפני החשיפה, ובשני שלביה הראשונים – כולל סימון ה-V)
     if (ph < 2) {
-      const k = TRAY_K;
-      const step = { w: avPx * k + 2.6 * rem, h: avPx * k + 3.2 * rem };
-      const box = { x0: galW + 4 * rem, x1: W - 4 * rem, y0: H - TRAY_H * rem, y1: H - 1.8 * rem - (TRAY_H * rem) / 2 - 0.6 * rem };
-      const pos = trayLayout(trayOrder, box, step);
+      const { k, pos } = fitTray(trayOrder, { x0: galW + 4 * rem, x1: W - 4 * rem, bottom: H - 1.8 * rem }, avPx, rem);
       trayOrder.forEach((id, i) => { const pt = pos.get(id); if (pt) items.set(id, { ...pt, k, delay: 0, i }); });
       return { items, iceY };
     }
@@ -161,7 +187,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
             ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>
             : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
       } else {
-        tag = <span key="cs" className="sx-ft-tag is-score" style={{ '--d': `${delay + 500}ms` }}><b>{fmt(scoreOf(p.id))}</b>{r && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
+        tag = <span key="cs" className={`sx-ft-tag is-score ${fire ? 'is-fire-score' : ''}`} style={{ '--d': `${delay + 500}ms` }}>{fire && <i className="sx-ft-fire" aria-label="אש">🔥</i>}<b>{fmt(scoreOf(p.id))}</b>{r && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
       }
     }
     if (isElim && ph >= 3) cls += ' is-iced';
@@ -193,18 +219,18 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       {gal.show && <GalleryStrip n={galList.length} />}
 
       {!revealed && (
-        <section className={`sx-qcard ${withMedia ? 'has-media' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
+        <section ref={cardRef} className={`sx-qcard ${withMedia ? 'has-media' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
           {withMedia && <TimedMedia key={`${q.id}:${state.opened_at}`} media={withMedia} openedAt={state.opened_at} serverNow={serverNow} className="sx-qmedia" />}
-          <div className="sx-qcard-body">
+          <div className="sx-qcard-body" ref={bodyRef}>
             {poll && estStage ? pollPrompt(q) : <QuestionText q={q} />}
             <OpenBody q={q} stage={stage} />
           </div>
         </section>
       )}
-      {!revealed && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className="sx-tray3-h">{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
+      {!revealed && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
       {revealed && (
-        <aside className="sx-panel">
+        <aside className="sx-panel" ref={panelRef}>
           <QuestionText q={q} small text={poll ? pollPrompt(q, true) : undefined} />
           <AnswerBlock q={q} state={state} />
           {ph >= 4 && (

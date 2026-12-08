@@ -112,3 +112,31 @@ export function useOnce(key, compute) {
   if (!ref.current || ref.current.key !== key) ref.current = { key, v: compute() };
   return ref.current.v;
 }
+
+// התאמה אוטומטית: כשהתוכן גבוה מהמסגרת (שאלה / תשובות ארוכות) – מקטינים את התוכן (zoom) עד שהוא נכנס כולו.
+// לא חותכים טקסט אף פעם. ref = המסגרת בגובה קבוע; target = מה מקטינים (ברירת מחדל: כל הילדים של המסגרת)
+export function useAutoFit(ref, targetRef = null) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const fit = () => {
+      const targets = targetRef?.current ? [targetRef.current] : [...el.children];
+      targets.forEach((t) => { t.style.zoom = ''; });
+      let z = 1;
+      for (let i = 0; i < 8; i++) {
+        const need = el.scrollHeight;
+        const have = el.clientHeight;
+        if (!have || need <= have + 1) break;
+        z = Math.max(0.3, z * (have / need) * 0.97);
+        targets.forEach((t) => { t.style.zoom = String(z); });
+        if (z <= 0.3) break;
+      }
+    };
+    fit();
+    // תמונות / גופנים שנטענים אחר כך, ושינוי גודל חלון
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(el);
+    const t = setTimeout(fit, 400);
+    return () => { ro.disconnect(); clearTimeout(t); };
+  });
+}

@@ -153,6 +153,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
       {gal.show && <GalleryStrip n={gal.list.length} />}
       <aside className="sx-panel sx-panel-boom">
         <QuestionText q={q} small />
+        {boom.drawn && <div className="sx-drawn">🎲 שחקני הגמר נבחרו בהגרלה</div>}
         <div className="sx-secret">
           <small>המספר הסודי · {digits} ספרות</small>
           <div className={`sx-secret-d ${digits > 6 ? 'is-long' : ''}`} dir="ltr">

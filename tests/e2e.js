@@ -243,7 +243,7 @@ async function run(seeded) {
 
   // ---------- שחקנים ואייקון ----------
   const pA = (await api('POST', '/api/players', { name: 'אברהם כהן', phone: '0500000001', avatar_color: '#123456' })).data;
-  check('player avatar defaults', pA.avatar && pA.avatar.text === 'אכ' && pA.avatar.color === '#123456' && pA.avatar.url === null, pA);
+  check('player avatar defaults', pA.avatar && pA.avatar.text === 'אברהם' && pA.avatar.color === '#123456' && pA.avatar.url === null, pA);
   const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a2dd1f0b0000000049454e44ae426082', 'hex');
   const fdA = new FormData();
   fdA.append('file', new Blob([png], { type: 'image/png' }), 'a.png');
@@ -302,7 +302,7 @@ async function run(seeded) {
   await pollAll(P);
   check('choice prompt', P[0].lastVar.startsWith(`ans_${qYears.id}_`) && P[0].last.includes('שאלה 1') && P[0].last.includes('הקישו 1 עד 4') && P[0].digitsAllowed === '', P[0].last);
   sc = await screen(gid);
-  check('screen: question shown, percents hidden while open', sc.stage === 'open' && sc.question.type === 'choice' && sc.question.options.every((o) => o.percent === null) && sc.time_limit_sec === 10, sc.question);
+  check('screen: question shown, percents hidden while open', sc.stage === 'open' && sc.question.type === 'choice' && sc.question.options.every((o) => o.percent === null) && sc.time_limit_sec === 15, sc.question);
   const picks1 = [1, 1, 1, 2, 2, 3];
   for (let i = 0; i < 6; i++) await P[i].press(picks1[i]);
   check('answer receipt', P[0].last.includes('קלטנו את תשובה 1'), P[0].last);
@@ -430,7 +430,7 @@ async function run(seeded) {
   sc = await screen(gid);
   check('chapter_end: winner, others out, target revealed', sc.stage === 'chapter_end' && sc.chapter.winner_id === id.P3 && sc.boom.winner_id === id.P3
     && sc.boom.target === 4321 && sc.question.target === 4321 && sc.boom.out.includes(id.P2) && playerOf(sc, id.P2).status === 'eliminated'
-    && playerOf(sc, id.P3).chapter_wins === 1 && playerOf(sc, id.P3).rank === 1 && sc.boom.bonus === 500 && Object.keys(sc.boom.deadlines).length === 0, sc.boom);
+    && playerOf(sc, id.P3).chapter_wins === 1 && playerOf(sc, id.P3).rank === 1 + sc.players.filter((p) => p.evening_score > playerOf(sc, id.P3).evening_score).length && sc.boom.bonus === 500 && Object.keys(sc.boom.deadlines).length === 0, sc.boom);
   s = await host(gid);
   const p2pts = s.players.find((p) => p.id === id.P2);
   const p3 = s.players.find((p) => p.id === id.P3);

@@ -188,11 +188,11 @@ table.table { width: 100%; border-collapse: collapse; }
 /* תג חום */
 .heat-chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 99px;
-  font-size: .8rem; font-weight: 600; white-space: nowrap; line-height: 1.6; max-width: 100%;
+  font-size: .8rem; font-weight: 600; line-height: 1.35; padding-block: 2px; max-width: 100%;
   box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); transition: background .2s;
 }
 .heat-chip b { font-variant-numeric: tabular-nums; }
-.heat-chip-text { overflow: hidden; text-overflow: ellipsis; max-width: 16em; }
+.heat-chip-text { white-space: normal; overflow-wrap: anywhere; max-width: 22em; }
 .heat-chip-name { font-weight: 700; opacity: .92; }
 .opt-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .poll-chip { font-size: .8rem; padding: 1px 9px; border-radius: 99px; border: 1px dashed var(--gold-soft); color: var(--navy); background: #fff; }
@@ -471,6 +471,8 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 
 /* מצב פרק */
 .chapter.has-warn { border-color: #E9CF95; }
+.chapter-fin { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; color: #8A3A12; background: #FFF1E6; border: 1px solid #F3C9A8; border-radius: 99px; padding: 2px 4px 2px 10px; white-space: nowrap; }
+.chapter-fin input { width: 3.4em !important; padding: 2px 4px !important; text-align: center; font-weight: 800; }
 .chapter-status { font-size: .8rem; font-weight: 700; padding: 2px 10px; border-radius: 99px; white-space: nowrap; border: 1px solid; }
 .chapter-status.ok { color: var(--success); background: #E7F0EA; border-color: #B9CFC0; }
 .chapter-status.warn { color: #8A6A2E; background: #FBF3E2; border-color: #E9CF95; }
@@ -1009,11 +1011,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shado
 dialog { border-color: var(--line); border-radius: 16px; box-shadow: 0 24px 70px rgba(14, 17, 32, .3); }
 dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px); }
 
-/* מסך כניסה: זירה כהה עם אש למטה וקרח למעלה */
+/* מסך כניסה: זירה כהה – אש למעלה וקרח למטה (כמו ה-7 בלוגו) */
 .login-page {
   background:
-    radial-gradient(60% 45% at 50% 105%, rgba(255, 90, 0, .55), transparent 70%),
-    radial-gradient(55% 40% at 50% -5%, rgba(62, 197, 255, .35), transparent 70%),
+    radial-gradient(60% 45% at 50% -5%, rgba(255, 90, 0, .55), transparent 70%),
+    radial-gradient(55% 40% at 50% 105%, rgba(62, 197, 255, .35), transparent 70%),
     #0B0D18;
 }
 .login-card { border: 0; outline: 0; border-radius: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
@@ -1026,9 +1028,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 }
 
 /* לוגו 7-בום */
-.brand svg { height: 46px; width: auto; }
+.brand svg { height: 58px; width: auto; }
 .login-logo { margin: 0 0 6px; line-height: 0; }
-.login-logo svg { height: 120px; width: auto; }
+.login-logo svg { height: 170px; width: auto; max-width: 100%; }
 
 /* משפט הליווי של המדיה במסך המנחה */
 .host-media { flex-wrap: wrap; }
@@ -1135,3 +1137,56 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .draft-text small { color: var(--muted); font-size: .78rem; }
 .cat-pick { display: flex; gap: 6px; align-items: center; }
 .cat-pick input { flex: 1; min-width: 0; }
+
+/* לוח המנחה: מחוברים עכשיו */
+.hp-list.online li.is-offline { opacity: .55; }
+.hp-since { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+
+/* ===== חלון אישור עם פרטים (רשימת שינויים) ===== */
+dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: max(30px, 8vh); }
+.confirm-body { text-align: start; margin: -8px 0 20px; max-height: 52vh; overflow: auto; font-size: 15.5px; line-height: 1.5; color: #3B3F4A; }
+.confirm-body ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.confirm-body li b { color: var(--navy); }
+.confirm-body .hint { margin-top: 10px; }
+.confirm-body input[type="text"] { width: 100%; margin-top: 8px; }
+
+/* ===== מאגר השאלות: בחירה מרובה ועריכה מרוכזת ===== */
+.table td.sel, .table th.sel { width: 34px; text-align: center; }
+.table td.sel input, .table th.sel input { width: 18px; height: 18px; cursor: pointer; accent-color: var(--navy); }
+.table tr.is-selected td { background: color-mix(in srgb, #FFD23F 14%, transparent); }
+.bulk-bar {
+  position: sticky; top: 8px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: 12px 16px; margin-bottom: 14px; border-radius: 14px;
+  background: var(--navy, #1B2A41); color: #fff; box-shadow: 0 10px 26px rgba(7, 8, 15, .22);
+}
+.bulk-bar b { font-size: 16px; }
+.bulk-bar .bulk-field { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.bulk-bar select, .bulk-bar input { min-width: 0; width: auto; padding: 5px 8px; border-radius: 8px; font-size: 14px; }
+.bulk-bar input[type="number"] { width: 72px; }
+.bulk-bar input[list] { width: 140px; }
+.bulk-bar .btn-ghost { color: #fff; }
+.bulk-bar .bulk-note { flex-basis: 100%; font-size: 13px; opacity: .8; }
+
+/* ===== טופס שאלה: עד שלושה קובצי מדיה (לפני / עם השאלה / אחרי) ===== */
+.media-slots { display: grid; gap: 12px; }
+.media-slot { border: 1px dashed rgba(27, 42, 65, .25); border-radius: 12px; padding: 12px; }
+.media-slot.has-file { border-style: solid; background: rgba(27, 42, 65, .03); }
+.media-slot-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.media-slot-head b { font-size: 15.5px; }
+.media-slot-head small { color: #6E675B; }
+.media-slot-head .btn { margin-inline-start: auto; }
+
+/* ===== עורך המשחק: אופן בחירת שחקני הגמר לבום ===== */
+.boom-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: rgba(232, 18, 27, .05); font-size: 14px; }
+.boom-pick select { width: auto; padding: 5px 8px; font-size: 14px; }
+.boom-pick input[type="number"] { width: 64px; padding: 5px 6px; }
+.boom-pick .boom-pick-names { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.boom-pick .name-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-radius: 99px; border: 1px solid rgba(27, 42, 65, .2); background: #fff; cursor: pointer; font-size: 13.5px; }
+.boom-pick .name-chip.on { border-color: var(--navy); background: var(--navy); color: #fff; }
+.boom-pick .name-chip input { display: none; }
+.boom-pick .hint { flex-basis: 100%; margin: 0; }
+
+/* ===== עמוד השחקנים: פעולות איפוס ===== */
+.danger-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.settings-reset { display: flex; justify-content: flex-end; margin: -4px 0 6px; }

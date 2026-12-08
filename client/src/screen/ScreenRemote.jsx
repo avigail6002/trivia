@@ -5,6 +5,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { sound } from './sound.js';
+import OnlinePanel from './OnlinePanel.jsx';
 
 // שליטה במשחק ישירות ממסך ההקרנה – רק כשהמחשב מחובר כמנהל.
 // פס כפתורים שקוף בתחתית (מתגלה בתנועת עכבר) + קיצורי מקלדת:
@@ -29,6 +30,7 @@ function Remote({ id }) {
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [online, setOnline] = useState(false);
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
 
@@ -100,11 +102,14 @@ function Remote({ id }) {
       case 'KeyP': e.preventDefault(); togglePause(); break;
       case 'KeyL': e.preventDefault(); toggleBoard(); break;
       case 'KeyB': e.preventDefault(); sound.unlock(); sound.setMusicOn(!sound.musicOn); break;
+      case 'KeyN': e.preventDefault(); sound.unlock(); sound.setMuted(!sound.muted); break;
       case 'KeyA': e.preventDefault(); togglePick(); break;
       case 'KeyR': e.preventDefault(); toggleAuto(); break;
+      case 'KeyO': e.preventDefault(); setOnline((o) => !o); break;
       case 'Slash': case 'KeyH': e.preventDefault(); setHelp((h) => !h); break;
       case 'Escape':
         if (help) setHelp(false);
+        else if (online) setOnline(false);
         else if (menu) setMenu(false);
         else if (state.avatarPick) act('avatars', { show: false });
         else if (state.showLeaderboard) act('leaderboard', { show: false });
@@ -140,6 +145,7 @@ function Remote({ id }) {
         {live && <button type="button" className={`sx-rm-btn ${paused ? 'is-on' : ''}`} disabled={busy} aria-label="השהיה / המשך" title="השהיה / המשך (P)" onClick={stop(togglePause)}>⏸ <kbd>P</kbd></button>}
         {live && <button type="button" className={`sx-rm-btn ${state.showLeaderboard ? 'is-on' : ''}`} disabled={busy} aria-label="טבלה" title="טבלה (L)" onClick={stop(toggleBoard)}>🏆 <kbd>L</kbd></button>}
         {pickAllowed && <button type="button" className={`sx-rm-btn ${state.avatarPick ? 'is-on' : ''}`} disabled={busy} aria-label="בחירת אייקונים" title="בחירת אייקונים (A)" onClick={stop(togglePick)}>🎭 <kbd>A</kbd></button>}
+        <button type="button" className={`sx-rm-btn ${online ? 'is-on' : ''}`} aria-label="מחוברים עכשיו" title="מחוברים עכשיו (O)" onClick={stop(() => setOnline((o) => !o))}>👥 <kbd>O</kbd></button>
         {live && <button type="button" className={`sx-rm-btn ${state.auto?.on ? 'is-on' : ''}`} disabled={busy} aria-label="מעבר אוטומטי" title="מעבר אוטומטי (R)" onClick={stop(toggleAuto)}>⟳ <kbd>R</kbd></button>}
         {state.game.status !== 'draft' && (
           <span className="sx-rm-more">
@@ -155,6 +161,7 @@ function Remote({ id }) {
         )}
         <button type="button" className="sx-rm-btn" aria-label="קיצורי מקלדת" title="קיצורי מקלדת (H)" onClick={stop(() => setHelp((h) => !h))}>?</button>
       </div>
+      {online && <OnlinePanel players={state.players} onClose={() => setOnline(false)} />}
       {help && (
         <div className="sx-rm-help" onClick={() => setHelp(false)}>
           <div className="sx-rm-help-in">
@@ -166,8 +173,10 @@ function Remote({ id }) {
               <dt>P</dt><dd>השהיה / המשך</dd>
               <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
               <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>
+              <dt>N</dt><dd>הפעלת / השתקת הצלילים (בלי המנגינה)</dd>
               <dt>A</dt><dd>מסך בחירת אייקונים</dd>
               <dt>R</dt><dd>מעבר אוטומטי</dd>
+              <dt>O</dt><dd>טבלת השחקנים המחוברים עכשיו</dd>
               <dt>F</dt><dd>מסך מלא</dd>
               <dt>M</dt><dd>עוד פעולות: התחלה מחדש, סיום הערב, לוח המנחה</dd>
               <dt>Esc</dt><dd>הסתרת טבלה / אייקונים</dd>

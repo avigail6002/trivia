@@ -3,12 +3,12 @@ import { sound } from './sound.js';
 
 // סרגל שליטה צף למצב הדגמה – באותם קיצורים של מסך ההקרנה האמיתי:
 // רווח/Enter/← – השלב הבא · → – הקודם · S – כל התגובות מיד (ואם כבר הגיעו – הלאה)
-// P / R – ריצה עצמית: הפעלה / השהיה · L – טבלה · A – כל התגובות · + – תגובה אחת
+// P / R – ריצה עצמית: הפעלה / השהיה · Z – הקפאה / המשך · L – טבלה · A – כל התגובות · + – תגובה אחת
 // G – יציע/יציאה · D – הסתרת הסרגל · H / ? – עזרה · Esc – סגירת עזרה/טבלה · F – מסך מלא
 export default function DemoBar({ demo }) {
   const [hidden, setHidden] = useState(false);
   const [help, setHelp] = useState(false);
-  const { step, stepIdx, steps, go, next, prev, add, fill, auto, setAuto, lb, setLb, mode, setMode, count, max, restart, play, setPlay } = demo;
+  const { step, stepIdx, steps, go, next, prev, add, fill, auto, setAuto, lb, setLb, mode, setMode, count, max, restart, play, setPlay, paused, togglePause } = demo;
 
   const keyHandler = useRef(() => {});
   keyHandler.current = (e) => {
@@ -24,10 +24,12 @@ export default function DemoBar({ demo }) {
     if (e.key === '+' || e.code === 'NumpadAdd') { e.preventDefault(); add(); return; }
     switch (e.code) {
       case 'KeyS': e.preventDefault(); fillOrNext(); break;
+      case 'KeyZ': e.preventDefault(); togglePause(); break;
       case 'KeyP': case 'KeyR': e.preventDefault(); setPlay((p) => !p); break;
       case 'KeyA': e.preventDefault(); fill(); break;
       case 'KeyL': e.preventDefault(); setLb((x) => !x); break;
       case 'KeyB': e.preventDefault(); sound.unlock(); sound.setMusicOn(!sound.musicOn); break;
+      case 'KeyN': e.preventDefault(); sound.unlock(); sound.setMuted(!sound.muted); break;
       case 'KeyG': e.preventDefault(); setMode((m) => (m === 'gallery' ? 'out' : 'gallery')); break;
       case 'KeyD': e.preventDefault(); setHidden((x) => !x); break;
       case 'KeyH': case 'Slash': e.preventDefault(); setHelp((h) => !h); break;
@@ -52,11 +54,13 @@ export default function DemoBar({ demo }) {
           <dt>רווח / Enter / ←</dt><dd>השלב הבא</dd>
           <dt>→</dt><dd>השלב הקודם</dd>
           <dt>P / R</dt><dd>ריצה עצמית – הפעלה / השהיה</dd>
+          <dt>Z</dt><dd>הקפאת ההדמיה (שעון, תגובות וריצה) / המשך</dd>
           <dt>S</dt><dd>כל התגובות מיד (ואם כבר הגיעו – הלאה)</dd>
           <dt>A</dt><dd>כל התגובות מיד</dd>
           <dt>+</dt><dd>תגובה / ניחוש אחד</dd>
           <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
           <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>
+          <dt>N</dt><dd>הפעלת / השתקת הצלילים (בלי המנגינה)</dd>
           <dt>G</dt><dd>מודחים: יציע / יציאה</dd>
           <dt>F</dt><dd>מסך מלא</dd>
           <dt>D</dt><dd>הסתרת / הצגת סרגל ההדגמה</dd>
@@ -67,7 +71,7 @@ export default function DemoBar({ demo }) {
   );
 
   if (hidden) {
-    return <>{helpBox}<button type="button" className="sx-demo-pill" onClick={() => setHidden(false)}>הדגמה{play ? ' ▶' : ''} ▴</button></>;
+    return <>{helpBox}<button type="button" className="sx-demo-pill" onClick={() => setHidden(false)}>הדגמה{paused ? ' ❄' : play ? ' ▶' : ''} ▴</button></>;
   }
   const lobby = step.scene === 'lobby';
   const boom = step.scene === 'boom';
@@ -79,6 +83,9 @@ export default function DemoBar({ demo }) {
         <span className="sx-demo-tag">מצב הדגמה</span>
         <button type="button" className={play ? 'is-on' : ''} onClick={stop(() => setPlay((p) => !p))} title="ריצה עצמית בין כל השלבים (P / R)">
           {play ? '⏸ השהיה' : '▶ הרצה'}
+        </button>
+        <button type="button" className={paused ? 'is-on' : ''} onClick={stop(togglePause)} title="הקפאת ההדמיה – השעון, התגובות והריצה העצמית נעצרים (Z)">
+          {paused ? '▶ המשך' : '❄ הקפאה'}
         </button>
         <span className="sx-demo-sep" />
         <button type="button" onClick={stop(prev)} disabled={stepIdx === 0} title="הקודם (→)">→</button>

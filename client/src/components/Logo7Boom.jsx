@@ -1,81 +1,126 @@
 import { useId } from 'react';
 
-// לוגו "7-בום": ה-7 הוא מדחום – קרח למעלה, אש למטה – ופתיל בוער בקצהו.
-// לידו בועת פיצוץ עם המילה "בום". SVG עצמאי (בלי תלות ב-CSS חיצוני).
-// animated – ניצוץ מהבהב ובועה פועמת (מכבד prefers-reduced-motion).
+// לוגו "7-בום": מימין 7 עגול וזורם – משיכת מכחול אחת עבה שמתחממת למעלה (להבות בסגנון המשחק)
+// ומתקררת למטה עד טיפת קרח; משמאל, צמוד, "בום" בגופן עגול ושמנמן עם הילה חמה.
+// SVG עצמאי. animated – להבות מרצדות, "בום" פועם וניצוצות מנצנצים (מכבד prefers-reduced-motion).
 
-const BURST = (() => {
-  const cx = 78, cy = 52, n = 14, pts = [];
-  for (let i = 0; i < n * 2; i++) {
-    const r = i % 2 ? 33 : 47 + ((i * 7) % 4) * 1.5;
-    const a = (Math.PI * i) / n - Math.PI / 2;
-    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a) * 0.92).toFixed(1)}`);
-  }
-  return pts.join(' ');
-})();
+const VB_X = 14, VB_Y = -8, VB_W = 280, VB_H = 158;
+
+// אותה צורת להבה כמו בחשיפה במשחק (parts.jsx) – תיבה 100×160, בסיס למטה
+const FLAME_PATH = 'M50 160 C22 160 6 140 8 112 C10 84 30 70 34 44 C36 30 32 18 28 8 C46 18 58 34 60 52 C64 40 70 32 78 26 C78 44 92 64 92 100 C92 136 76 160 50 160 Z';
+// להבות על הפס העליון של ה-7: [מרכז x, בסיס y, רוחב, גובה, השהיה]
+const FLAMES = [[214, 30, 20, 30, 0], [237, 27, 26, 44, -0.25], [261, 27, 21, 34, -0.12]];
+
+// ניצוצות עגולים: [x, y, r, השהיה]
+const SPARKS = [[48, 22, 3.2, 0], [36, 100, 2.4, -0.6], [190, 4, 2.8, -1.1], [286, 8, 2.4, -0.3], [160, 130, 2.2, -0.9]];
 
 export default function Logo7Boom({ height = 64, animated = false, className = '', title = '7-בום' }) {
   const uid = useId().replace(/:/g, '');
   const g = (n) => `l7b${uid}${n}`;
+  const url = (n) => `url(#${g(n)})`;
   return (
     <svg
       className={`l7b ${animated ? 'l7b-anim' : ''} ${className}`}
-      viewBox="0 -27 252 131" height={height} width={Math.round((height * 252) / 131)}
-      role="img" aria-label={title} style={{ display: 'inline-block', verticalAlign: 'middle' }}
+      viewBox={`${VB_X} ${VB_Y} ${VB_W} ${VB_H}`} height={height} width={Math.round((height * VB_W) / VB_H)}
+      role="img" aria-label={title} style={{ display: 'inline-block', verticalAlign: 'middle', overflow: 'visible' }}
     >
       <defs>
-        <linearGradient id={g('seven')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#E6FAFF" />
-          <stop offset=".28" stopColor="#3EC5FF" />
-          <stop offset=".5" stopColor="#FFD23F" />
-          <stop offset=".78" stopColor="#FF7A00" />
-          <stop offset="1" stopColor="#FF2E00" />
+        {/* ה-7: חם למעלה, קר למטה */}
+        <linearGradient id={g('seven')} x1="0" y1="14" x2="0" y2="136" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFE680" />
+          <stop offset=".22" stopColor="#FF9A00" />
+          <stop offset=".42" stopColor="#FF5A0A" />
+          <stop offset=".6" stopColor="#FFC93C" />
+          <stop offset=".78" stopColor="#5CCBFF" />
+          <stop offset="1" stopColor="#1A6BFF" />
         </linearGradient>
-        <radialGradient id={g('burst')} cx=".5" cy=".55" r=".6">
-          <stop offset="0" stopColor="#FFF6C2" />
-          <stop offset=".45" stopColor="#FFC21A" />
-          <stop offset="1" stopColor="#FF4D00" />
+        <linearGradient id={g('boom')} x1="0" y1="34" x2="0" y2="118" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFF3A6" />
+          <stop offset=".38" stopColor="#FFC21A" />
+          <stop offset=".7" stopColor="#FF6A00" />
+          <stop offset="1" stopColor="#FF1F4B" />
+        </linearGradient>
+        <linearGradient id={g('fo')} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FF4A00" /><stop offset=".55" stopColor="#FF6A00" /><stop offset="1" stopColor="#FF9A1F" stopOpacity=".25" />
+        </linearGradient>
+        <linearGradient id={g('fm')} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FF9A00" /><stop offset=".6" stopColor="#FFC21A" /><stop offset="1" stopColor="#FFE066" stopOpacity=".35" />
+        </linearGradient>
+        <linearGradient id={g('fc')} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FFFFFF" /><stop offset=".5" stopColor="#FFF3B0" /><stop offset="1" stopColor="#FFE066" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={g('halo')} cx=".5" cy=".5" r=".5">
+          <stop offset="0" stopColor="#FFB800" stopOpacity=".5" />
+          <stop offset=".55" stopColor="#FF5A0A" stopOpacity=".18" />
+          <stop offset="1" stopColor="#FF0044" stopOpacity="0" />
         </radialGradient>
-        <filter id={g('glow')} x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="b" />
-          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        <radialGradient id={g('drop')} cx=".36" cy=".32" r=".75">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset=".4" stopColor="#B8F1FF" />
+          <stop offset="1" stopColor="#1A6BFF" />
+        </radialGradient>
+        <filter id={g('soft')} x="-20%" y="-20%" width="140%" height="150%">
+          <feDropShadow dx="0" dy="3" stdDeviation="2.4" floodColor="#1A0610" floodOpacity=".55" />
         </filter>
       </defs>
       <style>{`
-        .l7b-anim .l7b-burst { transform-box: fill-box; transform-origin: center; animation: l7b-pulse 1.6s ease-in-out infinite; }
-        .l7b-anim .l7b-spark { transform-box: fill-box; transform-origin: center; animation: l7b-spark .35s steps(2) infinite alternate; }
-        .l7b-anim .l7b-fuse { stroke-dasharray: 4 3; animation: l7b-fuse 1s linear infinite; }
-        @keyframes l7b-pulse { 0%,100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.06) rotate(4deg); } }
-        @keyframes l7b-spark { from { transform: scale(.75) rotate(0deg); opacity: .8; } to { transform: scale(1.2) rotate(25deg); opacity: 1; } }
-        @keyframes l7b-fuse { to { stroke-dashoffset: -14; } }
-        @media (prefers-reduced-motion: reduce) { .l7b * { animation: none !important; } }
+        .l7b-anim .l7b-fl { transform-box: fill-box; transform-origin: 50% 100%; animation: l7b-flick .32s ease-in-out infinite alternate; }
+        .l7b-anim .l7b-fl-m { animation-duration: .26s; animation-direction: alternate-reverse; }
+        .l7b-anim .l7b-word { animation: l7b-pump 2.2s ease-in-out infinite; }
+        .l7b-anim .l7b-halo { transform-box: fill-box; transform-origin: center; animation: l7b-glow 2.2s ease-in-out infinite; }
+        .l7b-anim .l7b-sp { transform-box: fill-box; transform-origin: center; animation: l7b-tw 1.6s ease-in-out infinite; }
+        .l7b-anim .l7b-drop { transform-box: fill-box; transform-origin: 50% 0; animation: l7b-drip 2.8s ease-in-out infinite; }
+        .l7b-word { transform-box: fill-box; transform-origin: 50% 65%; transform: rotate(-4deg); }
+        @keyframes l7b-flick { from { transform: scale(.9, .84) skewX(-4deg); } to { transform: scale(1.05, 1.1) skewX(4deg); } }
+        @keyframes l7b-pump { 0%,100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(-4deg) scale(1.04); } }
+        @keyframes l7b-glow { 0%,100% { opacity: .75; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+        @keyframes l7b-tw { 0%,100% { opacity: .3; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.15); } }
+        @keyframes l7b-drip { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06, 1.1); } }
+        @media (prefers-reduced-motion: reduce) { .l7b-anim * { animation: none !important; } }
       `}</style>
 
-      {/* בועת הפיצוץ + "בום" */}
-      <g className="l7b-burst">
-        <polygon points={BURST} fill={`url(#${g('burst')})`} stroke="#FFF3B0" strokeWidth="2" strokeLinejoin="round" filter={`url(#${g('glow')})`} />
-        <text x="78" y="66" textAnchor="middle" fontFamily="Heebo, Assistant, Arial, sans-serif" fontWeight="900" fontSize="38" fill="#2A0E00" style={{ letterSpacing: '-1px' }}>בום</text>
+      {/* הילה חמה מאחורי "בום" */}
+      <ellipse className="l7b-halo" cx="122" cy="74" rx="96" ry="60" fill={url('halo')} />
+
+      {/* ===== "בום" ===== */}
+      <g className="l7b-word">
+        <text
+          x="122" y="108" textAnchor="middle"
+          fontFamily="Fredoka, 'Varela Round', Heebo, Arial, sans-serif" fontWeight="700" fontSize="96"
+          fill={url('boom')} stroke="#1A0610" strokeWidth="8" strokeLinejoin="round"
+          paintOrder="stroke" filter={url('soft')}
+        >בום</text>
       </g>
 
-      {/* מקף */}
-      <rect x="133" y="47" width="14" height="8" rx="4" fill="#FFD23F" />
-
-      {/* ה-7 כמדחום */}
+      {/* ===== ה-7: משיכה אחת עגולה ===== */}
+      {/* להבות בסגנון המשחק – מאחורי הפס */}
+      {FLAMES.map(([x, b, w, h, d], i) => (
+        <g key={i} transform={`translate(${x - w / 2} ${b - h}) scale(${w / 100} ${h / 160})`}>
+          <path className="l7b-fl" d={FLAME_PATH} fill={url('fo')} style={{ animationDelay: `${d}s` }} />
+          <path className="l7b-fl l7b-fl-m" d={FLAME_PATH} fill={url('fm')} transform="translate(14 44) scale(.72)" style={{ animationDelay: `${d - 0.1}s` }} />
+          <path className="l7b-fl" d={FLAME_PATH} fill={url('fc')} transform="translate(29 86) scale(.42 .46)" style={{ animationDelay: `${d - 0.05}s` }} />
+        </g>
+      ))}
       <path
-        d="M160 14 H234 Q240 14 237 20 L199 94 Q197 98 192 98 H180 Q175 98 177 93 L210 32 H160 Q154 32 154 26 V20 Q154 14 160 14 Z"
-        fill={`url(#${g('seven')})`} stroke="#0E1120" strokeOpacity=".35" strokeWidth="1.5" filter={`url(#${g('glow')})`}
+        d="M198 38 C220 28 248 26 274 32 C252 56 232 82 225 108"
+        fill="none" stroke="#1A0610" strokeWidth="32" strokeLinecap="round" strokeLinejoin="round"
       />
-      {/* קווי שנתות קטנים על ה-7 */}
-      <g stroke="#0E1120" strokeOpacity=".35" strokeWidth="2" strokeLinecap="round">
-        <path d="M172 20 V26 M184 20 V26 M196 20 V26 M208 20 V26" />
+      <path
+        d="M198 38 C220 28 248 26 274 32 C252 56 232 82 225 108"
+        fill="none" stroke={url('seven')} strokeWidth="22" strokeLinecap="round" strokeLinejoin="round"
+      />
+      {/* ברק אור עדין על הפס */}
+      <path d="M206 34 C224 28 244 27 260 29" fill="none" stroke="#FFFFFF" strokeOpacity=".6" strokeWidth="4" strokeLinecap="round" />
+      {/* טיפת קרח בקצה */}
+      <g className="l7b-drop">
+        <path d="M225 122 C215 135 214 143 225 147 C236 143 235 135 225 122 Z" fill={url('drop')} stroke="#1A0610" strokeWidth="3.5" strokeLinejoin="round" />
+        <circle cx="221.5" cy="138.5" r="2.2" fill="#FFFFFF" opacity=".9" />
       </g>
 
-      {/* פתיל וניצוץ */}
-      <path className="l7b-fuse" d="M234 14 Q240 4 232 -2 Q226 -7 232 -12" fill="none" stroke="#D9C39A" strokeWidth="3" strokeLinecap="round" />
-      <g className="l7b-spark">
-        <path d="M232 -24 L235 -15 L244 -12 L235 -9 L232 0 L229 -9 L220 -12 L229 -15 Z" fill="#FFF3B0" />
-        <circle cx="232" cy="-12" r="3.5" fill="#FF7A00" />
-      </g>
+      {/* ניצוצות */}
+      {SPARKS.map(([x, y, r, d], i) => (
+        <circle key={i} className="l7b-sp" cx={x} cy={y} r={r} fill={i % 2 ? '#B8F1FF' : '#FFE680'} style={{ animationDelay: `${d}s` }} />
+      ))}
     </svg>
   );
 }

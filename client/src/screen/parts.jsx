@@ -284,7 +284,7 @@ export function QuestionText({ q, small, text: override }) {
   const text = String(override ?? q?.text ?? '');
   const words = text.split(/\s+/).filter(Boolean);
   const len = text.length;
-  const cls = len > 110 ? 'sx-l3' : len > 60 ? 'sx-l2' : 'sx-l1';
+  const cls = len > 180 ? 'sx-l4' : len > 110 ? 'sx-l3' : len > 60 ? 'sx-l2' : 'sx-l1';
   return (
     <h1 key={`${q?.id}:${text}`} className={`sx-qtext ${cls} ${small ? 'sx-qtext-sm' : ''}`}>
       {words.map((w, i) => (
@@ -297,8 +297,11 @@ export function QuestionText({ q, small, text: override }) {
 // ---------- כרטיס תשובה ----------
 export function OptionCard({ o, revealed, i = 0 }) {
   const b = revealed ? bandOf(o.percent) : null;
+  // תשובה ארוכה: יורדת שורה ומוקטנת – אף פעם לא נחתכת
+  const len = String(o.text || '').length;
+  const long = len > 70 ? 'is-xlong' : len > 34 ? 'is-long' : '';
   return (
-    <div className={`sx-opt ${b ? 'is-hot' : ''}`} style={{ '--heat': b?.color, '--i': i }}>
+    <div className={`sx-opt ${b ? 'is-hot' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
       <span className="sx-opt-n">{o.n}</span>
       <span className="sx-opt-t">{o.text}</span>
       {b && <span className="sx-opt-p"><b>{o.percent}%</b><small>{b.name}</small></span>}
@@ -344,7 +347,7 @@ export function ThermalEdges() {
     <div className="sx-thermal" aria-hidden>
       <svg width="0" height="0" style={{ position: 'absolute' }}>
         <defs>
-          <linearGradient id="sxFlameO" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FF2E00" /><stop offset=".55" stopColor="#FF6A00" /><stop offset="1" stopColor="#FF9A1F" stopOpacity=".2" /></linearGradient>
+          <linearGradient id="sxFlameO" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FF4A00" /><stop offset=".55" stopColor="#FF6A00" /><stop offset="1" stopColor="#FF9A1F" stopOpacity=".2" /></linearGradient>
           <linearGradient id="sxFlameM" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FF9A00" /><stop offset=".6" stopColor="#FFC21A" /><stop offset="1" stopColor="#FFE066" stopOpacity=".3" /></linearGradient>
           <linearGradient id="sxFlameC" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".5" stopColor="#FFF3B0" /><stop offset="1" stopColor="#FFE066" stopOpacity="0" /></linearGradient>
         </defs>
@@ -385,7 +388,7 @@ export function IntroCard({ state, kind }) {
         <div className="sx-boom-cracks" aria-hidden><i /><i /><i /><i /><i /><i /></div>
         <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
         <div className="sx-intro-in">
-          <div className="sx-intro-kicker">שאלה שביעית · הגמר</div>
+          <div className="sx-intro-kicker">הגמר</div>
           <div className="sx-intro-mode sx-boomtxt">בום!</div>
           <p className="sx-intro-sub">{active} שחקנים · מצאו את המספר הסודי · מי שפוגע ראשון – מנצח</p>
         </div>
@@ -486,9 +489,17 @@ export function SoundControls() {
   return (
     <div className="sx-sound">
       <FullscreenButton />
+      {/* מנגינת הרקע והצלילים – כל אחד בנפרד (למשל: מנגינה כבויה, צלילים פועלים) */}
+      <button
+        type="button" className={`sx-mute ${sound.musicOn && ready ? '' : 'is-off'}`}
+        title={sound.musicOn ? 'השתקת מנגינת הרקע (B)' : 'הפעלת מנגינת הרקע (B)'} aria-pressed={sound.musicOn}
+        onClick={(e) => { e.stopPropagation(); sound.unlock(); sound.setMusicOn(!sound.musicOn); }}
+      >
+        🎵
+      </button>
       <button
         type="button" className="sx-mute"
-        title={sound.muted ? 'הפעלת צלילים' : 'השתקה'}
+        title={sound.muted ? 'הפעלת הצלילים (N)' : 'השתקת הצלילים – המנגינה לא מושפעת (N)'} aria-pressed={!sound.muted}
         onClick={(e) => { e.stopPropagation(); sound.unlock(); sound.setMuted(!sound.muted); }}
       >
         {sound.muted || !ready ? '🔇' : '🔊'}
