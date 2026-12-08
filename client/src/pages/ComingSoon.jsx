@@ -20,7 +20,7 @@ export function SoonGate({ children }) {
 export default function ComingSoon({ contact = '' }) {
   useEffect(() => {
     const prev = document.title;
-    document.title = '7-בום – בקרוב';
+    document.title = '7-בום | טריוויה משפחתית חיה שכולם משחקים מכל טלפון – גם כשר. בונים משחק בכמה דקות, מקרינים על המסך, והשמחה מתפוצצת!';
     return () => { document.title = prev; };
   }, []);
   return (

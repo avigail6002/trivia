@@ -114,7 +114,7 @@ export default function Landing() {
   const { account } = useAuth() || {};
   useEffect(() => {
     const prev = document.title;
-    document.title = '7-בום – משחק טריוויה חי מכל טלפון';
+    document.title = '7-בום | טריוויה משפחתית חיה שכולם משחקים מכל טלפון – גם כשר. בונים משחק בכמה דקות, מקרינים על המסך, והשמחה מתפוצצת!';
     return () => { document.title = prev; };
   }, []);
 
