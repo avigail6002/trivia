@@ -163,7 +163,7 @@ function UnlockDialog({ request, onClose }) {
 
       <div className="unlock-alt">
         <span>אין לכם קוד?</span>
-        <Link className="btn btn-outline btn-sm" to="/admin/account" onClick={onClose}>רכישת חבילה</Link>
+        {/* <Link className="btn btn-outline btn-sm" to="/admin/account" onClick={onClose}>רכישת חבילה</Link> */}
         <Link className="btn btn-outline btn-sm" to={CONTACT_ACTIVATE} onClick={onClose}>שליחת פנייה לניהול המערכת</Link>
       </div>
     </Modal>
