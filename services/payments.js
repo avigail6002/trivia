@@ -17,7 +17,8 @@ function activeProvider() {
 async function createCheckout(purchase) {
   const provider = activeProvider();
   if (!provider) {
-    const err = new Error('התשלום אינו זמין כרגע. נסו שוב מאוחר יותר');
+    const contact = process.env.CONTACT_EMAIL;
+    const err = new Error('התשלום באתר עדיין לא נפתח. לרכישה ולהפעלת משחק פנו אלינו' + (contact ? `: ${contact}` : ''));
     err.status = 503;
     throw err;
   }

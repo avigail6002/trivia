@@ -47,7 +47,7 @@
 | `NODE_ENV` | `production` | מצב ייצור (עוגיות מאובטחות וכו'). |
 | `DB_FILE` | `/data/trivia.db` | מיקום מסד הנתונים על הדיסק הקבוע. |
 | `SESSION_SECRET` | מחרוזת אקראית ארוכה | חתימת עוגיות ההתחברות. ליצירה: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-| `ADMIN_EMAIL` | `you@example.com` | כתובת המייל של חשבון המנהלת. |
+| `ADMIN_EMAIL` | `you@example.com` | כתובת המייל של חשבון המנהלת. אפשר כמה כתובות מופרדות בפסיק (`a@x.com,b@y.com`): כולן נכנסות לאותו חשבון. |
 | `ADMIN_PASSWORD` | סיסמה חזקה | סיסמת המנהלת. |
 | `PUBLIC_URL` | `https://7boom.co.il` | הכתובת הציבורית – משמשת לקישורי איפוס סיסמה ולחזרה מהסליקה. בלי `/` בסוף. |
 | `YEMOT_TOKEN` | מחרוזת אקראית | סוד משותף לבדיקת בקשות שמגיעות מימות המשיח. |

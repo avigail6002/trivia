@@ -39,7 +39,7 @@ router.post('/signup', (req, res) => {
   if (!rl.hit('signup-ip', ip, ...LIMITS.signupIp)) return res.status(429).json({ error: TOO_MANY });
   const { email, name, phone, password, error } = accounts.validateSignup(req.body || {});
   if (error) return res.status(400).json({ error });
-  if (accounts.byEmail(email)) return res.status(409).json({ error: 'כתובת המייל כבר רשומה. אפשר להתחבר או לשחזר סיסמה' });
+  if (accounts.byLoginEmail(email)) return res.status(409).json({ error: 'כתובת המייל כבר רשומה. אפשר להתחבר או לשחזר סיסמה' });
   let account;
   try {
     account = accounts.create({ email, name, phone, password });
@@ -71,7 +71,7 @@ router.post('/login', (req, res) => {
   }
 
   if (rl.blocked('login-email', email, ...LIMITS.loginEmail)) return res.status(429).json({ error: TOO_MANY });
-  const acc = accounts.byEmail(email);
+  const acc = accounts.byLoginEmail(email);
   if (!acc || !accounts.verifyPassword(password, acc.pass_hash)) {
     rl.hit('login-email', email, ...LIMITS.loginEmail);
     rl.hit('login-ip', ip, ...LIMITS.loginIp);

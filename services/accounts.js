@@ -34,6 +34,9 @@ function verifyPassword(pw, stored) {
 const byId = (id) => db.prepare('SELECT * FROM accounts WHERE id = ?').get(Number(id));
 const byEmail = (email) => db.prepare('SELECT * FROM accounts WHERE email = ?').get(normEmail(email));
 
+// כניסה במייל: כל הכתובות ב-ADMIN_EMAIL מובילות לאותו חשבון מנהלת (אותם משחקים ושאלות)
+const byLoginEmail = (email) => (adminEmails().includes(normEmail(email)) ? adminAccount() || byEmail(email) : byEmail(email));
+
 const publicView = (a) => (a ? { id: a.id, name: a.name, email: a.email, role: a.role, phone: a.phone, status: a.status } : null);
 
 function validateSignup(body = {}) {
@@ -72,11 +75,15 @@ function dropSessions(id) {
 
 const adminAccount = () => db.prepare(`SELECT * FROM accounts WHERE role = 'admin' ORDER BY id LIMIT 1`).get();
 
+// ADMIN_EMAIL יכול להכיל כמה כתובות מופרדות בפסיק: הראשונה היא חשבון המנהלת הראשי (בעלת הנתונים הקיימים)
+const adminEmails = () => String(process.env.ADMIN_EMAIL || '').split(/[,;\s]+/).map(normEmail).filter((e) => EMAIL_RE.test(e));
+
 // בהפעלת השרת: יוצר את חשבון המנהלת (פעם אחת) ומשייך אליו משחקים ושאלות בלי בעלים (נתונים קיימים)
 function ensureAdmin() {
+  const emails = adminEmails();
   let admin = adminAccount();
   if (!admin) {
-    const email = normEmail(process.env.ADMIN_EMAIL || 'admin@local');
+    const email = emails[0] || 'admin@local';
     const existing = byEmail(email);
     if (existing) {
       db.prepare(`UPDATE accounts SET role = 'admin' WHERE id = ?`).run(existing.id);
@@ -85,6 +92,11 @@ function ensureAdmin() {
       admin = create({ email, name: 'מנהלת', password: 'env', role: 'admin' });
     }
     console.log('נוצר חשבון מנהלת:', admin.email);
+  } else if (admin.email === 'admin@local' && emails[0] && !byEmail(emails[0])) {
+    // החשבון נוצר לפני ש-ADMIN_EMAIL הוגדר: מעדכנים למייל האמיתי
+    db.prepare('UPDATE accounts SET email = ? WHERE id = ?').run(emails[0], admin.id);
+    admin = byId(admin.id);
+    console.log('עודכן מייל חשבון המנהלת:', admin.email);
   }
   const g = db.prepare('UPDATE games SET owner_id = ? WHERE owner_id IS NULL').run(admin.id).changes;
   const q = db.prepare('UPDATE questions SET owner_id = ? WHERE owner_id IS NULL').run(admin.id).changes;
@@ -121,6 +133,6 @@ function consumeResetToken(token, password) {
 }
 
 module.exports = {
-  EMAIL_RE, normEmail, hashPassword, verifyPassword, safeEqual, byId, byEmail, publicView, validateSignup, create,
+  EMAIL_RE, normEmail, hashPassword, verifyPassword, safeEqual, byId, byEmail, byLoginEmail, publicView, validateSignup, create,
   touchLogin, setPassword, dropSessions, adminAccount, ensureAdmin, createResetToken, consumeResetToken,
 };

@@ -7,7 +7,7 @@ import '../styles/landing.css';
 // טיוטות בלבד – יש לבדוק עם עורך דין לפני פרסום. ערכים בסוגריים מרובעים [...] הם מקומות למילוי.
 
 const UPDATED = '[תאריך עדכון]';
-const CONTACT_EMAIL = '[כתובת מייל ליצירת קשר]';
+const CONTACT_EMAIL = '7boom.play@gmail.com';
 const CONTACT_PHONE = '[מספר טלפון]';
 const OPERATOR = '[שם העוסק / החברה, מספר עוסק]';
 
