@@ -6,14 +6,25 @@ import '../styles/landing.css';
 
 // מצב "בקרוב" (SITE_MODE=soon בשרת): הציבור רואה דף המתנה וההרשמה סגורה.
 // מי שמחובר (את) רואה את האתר המלא; הכניסה דרך /login נשארת פתוחה.
+// תצוגה מקדימה כמו לקוח (בלי להתחבר): ‎/?preview – נשמר ללשונית הנוכחית; ‎/?preview=off – מבטל
+function previewOn() {
+  try {
+    const p = new URLSearchParams(window.location.search).get('preview');
+    if (p === 'off') sessionStorage.removeItem('7b-preview');
+    else if (p !== null) sessionStorage.setItem('7b-preview', '1');
+    return sessionStorage.getItem('7b-preview') === '1';
+  } catch { return false; }
+}
+
 export function SoonGate({ children }) {
   const { account } = useAuth() || {};
   const [cfg, setCfg] = useState(null);
+  const [preview] = useState(previewOn);
   useEffect(() => {
     fetch('/api/public/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({ mode: 'live' }));
   }, []);
   if (!cfg) return null;
-  if (cfg.mode === 'soon' && !account) return <ComingSoon contact={cfg.contact} />;
+  if (cfg.mode === 'soon' && !account && !preview) return <ComingSoon contact={cfg.contact} />;
   return children;
 }
 
