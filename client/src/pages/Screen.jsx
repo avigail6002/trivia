@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
@@ -10,7 +10,7 @@ import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import '../styles/screen.css';
 
-// מסך ההקרנה באולם. גלוי ללא סיסמה, ולא מציג תשובות עד החשיפה.
+// מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
@@ -18,7 +18,10 @@ export default function Screen() {
 }
 
 function LiveScreen({ id }) {
-  const { state, error, serverNow: liveNow } = useGameState(`/api/screen/${id}`, id);
+  // מפתח המסך מגיע בקישור מלוח המנחה (?k=…). בלעדיו – רק בעל המשחק המחובר רואה את המסך
+  const [params] = useSearchParams();
+  const k = params.get('k') || '';
+  const { state, error, serverNow: liveNow } = useGameState(`/api/screen/${id}${k ? `?k=${encodeURIComponent(k)}` : ''}`, id, k);
   const snap = useMemo(() => normalizeSnapshot(state), [state]);
   // מוקפא: השעון "עומד" ברגע ההקפאה, כך שכל הטיימרים על המסך קופאים
   const pausedAt = snap?.paused?.at ?? null;

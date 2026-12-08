@@ -2,6 +2,8 @@
 const express = require('express');
 const { db } = require('../db');
 const game = require('../services/game');
+const purchases = require('../services/purchases');
+const { isAdmin, mustOwnGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const { GameError } = game;
@@ -12,28 +14,53 @@ const handle = (fn) => (req, res) => {
     res.json(fn(req) ?? { ok: true });
   } catch (err) {
     if (!err.status) console.error(err);
-    res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+    const body = { error: err.status ? err.message : 'שגיאה בשרת' };
+    if (err.need_purchase) body.need_purchase = true;
+    res.status(err.status || 500).json(body);
   }
 };
 
 const gameId = (req) => Number(req.params.id);
-const hostSnapshot = (req) => game.snapshot(gameId(req), { host: true });
+// פרטי החבילה ומפתח המסך – רק לבעל המשחק / למנהלת (לא במסך ההקרנה הציבורי)
+const ownerFields = (id) => {
+  const g = game.getGame(id);
+  return g ? { screen_key: g.screen_key, max_players: g.max_players, plan: g.plan, owner_id: g.owner_id } : {};
+};
+const hostSnapshot = (req) => ({ ...game.snapshot(gameId(req), { host: true }), ...ownerFields(gameId(req)) });
+const detail = (id) => ({ ...game.gameDetail(id), ...ownerFields(id) });
 
-router.get('/', handle(() => game.listGames()));
+// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404)
+router.param('id', (req, res, next, id) => {
+  try {
+    mustOwnGame(req, id);
+    next();
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+  }
+});
 
-// קבצי יומן ימות (לכל המשחקים): רשימה ומחיקת ימים ישנים
-router.get('/logs/files', handle(() => require('./yemot').logFileInfo()));
-router.delete('/logs/files', handle((req) => {
+// רשימת המשחקים של החשבון. מנהלת: ?owner=all (כולם) או ?owner=<מזהה חשבון>
+router.get('/', handle((req) => {
+  if (!isAdmin(req)) return game.listGames(req.account.id);
+  const o = String(req.query.owner || '');
+  const list = game.listGames(o === 'all' ? null : /^\d+$/.test(o) ? Number(o) : req.account.id);
+  const emails = new Map(db.prepare('SELECT id, email FROM accounts').all().map((a) => [a.id, a.email]));
+  return list.map((g) => ({ ...g, owner_email: emails.get(g.owner_id) || '' }));
+}));
+
+// קבצי יומן ימות (לכל המשחקים): רשימה ומחיקת ימים ישנים – למנהלת בלבד
+router.get('/logs/files', requireAdmin, handle(() => require('./yemot').logFileInfo()));
+router.delete('/logs/files', requireAdmin, handle((req) => {
   const before = String(req.query.before || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) throw new GameError('תאריך לא תקין');
   return { removed: require('./yemot').deleteLogsBefore(before) };
 }));
 
-router.post('/', handle((req) => game.gameDetail(game.saveGame(null, req.body || {}))));
+router.post('/', handle((req) => detail(game.saveGame(null, req.body || {}, { ownerId: req.account.id, checkOwner: !isAdmin(req) }))));
 
-router.get('/:id', handle((req) => game.gameDetail(gameId(req))));
+router.get('/:id', handle((req) => detail(gameId(req))));
 
-router.put('/:id', handle((req) => game.gameDetail(game.saveGame(gameId(req), req.body || {}))));
+router.put('/:id', handle((req) => detail(game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
 
 router.delete('/:id', handle((req) => {
   const g = game.mustGame(gameId(req));
@@ -51,7 +78,18 @@ const ACTIONS = {
 };
 for (const [route, fn] of Object.entries(ACTIONS)) {
   router.post(`/:id/${route}`, handle((req) => {
-    game[fn](gameId(req));
+    if (route === 'start' && !isAdmin(req)) {
+      // זכאות (מנוי / כרטיס אירוע / ניסיון) נקבעת יחד עם ההפעלה: אם ההפעלה נכשלת – הכרטיס לא נצרך
+      game.tx(() => {
+        const g = game.mustGame(gameId(req));
+        if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
+        if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
+        purchases.prepareStart(g, req.account);
+        game.start(g.id);
+      });
+    } else {
+      game[fn](gameId(req));
+    }
     return hostSnapshot(req);
   }));
 }

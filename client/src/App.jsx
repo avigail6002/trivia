@@ -1,7 +1,11 @@
 import { Routes, Route, Navigate } from 'react-router';
-import { AuthProvider, RequireAuth } from './auth.jsx';
+import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Layout from './components/Layout.jsx';
-import Login from './pages/Login.jsx';
+import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
+import Landing from './pages/Landing.jsx';
+import Legal from './pages/Legal.jsx';
+import Account, { MockPay } from './pages/Account.jsx';
+import Ideas from './pages/Ideas.jsx';
 import Questions from './pages/Questions.jsx';
 import Players from './pages/Players.jsx';
 import Games from './pages/Games.jsx';
@@ -11,15 +15,31 @@ import Guide from './admin/Guide.jsx';
 import Host from './pages/Host.jsx';
 import Screen from './pages/Screen.jsx';
 import Phone from './pages/Phone.jsx';
+import Manage, { Dashboard } from './manage/Manage.jsx';
+import Customers, { CustomerDetail } from './manage/Customers.jsx';
+import Products from './manage/Products.jsx';
+import Coupons from './manage/Coupons.jsx';
+import IdeaPacks, { IdeaPackDetail } from './manage/IdeaPacks.jsx';
+import Sales, { Audit } from './manage/Sales.jsx';
 
 export default function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/admin/login" element={<Login />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot" element={<Forgot />} />
+        <Route path="/reset/:token" element={<Reset />} />
+        <Route path="/terms" element={<Legal doc="terms" />} />
+        <Route path="/privacy" element={<Legal doc="privacy" />} />
+        <Route path="/accessibility" element={<Legal doc="accessibility" />} />
+        <Route path="/admin/login" element={<Navigate to="/login" replace />} />
+        <Route path="/billing/mock/:id" element={<RequireAuth><MockPay /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth><Layout /></RequireAuth>}>
           <Route index element={<Navigate to="games" replace />} />
           <Route path="questions" element={<Questions />} />
+          <Route path="ideas" element={<Ideas />} />
           <Route path="players" element={<Players />} />
           <Route path="games" element={<Games />} />
           <Route path="games/new" element={<GameEditor key="new" />} />
@@ -27,11 +47,23 @@ export default function App() {
           <Route path="games/:id/report" element={<GameReport />} />
           <Route path="host/:id" element={<Host />} />
           <Route path="guide" element={<Guide />} />
+          <Route path="account" element={<Account />} />
+          <Route path="manage" element={<RequireAdmin><Manage /></RequireAdmin>}>
+            <Route index element={<Dashboard />} />
+            <Route path="customers" element={<Customers />} />
+            <Route path="customers/:id" element={<CustomerDetail />} />
+            <Route path="products" element={<Products />} />
+            <Route path="coupons" element={<Coupons />} />
+            <Route path="ideas" element={<IdeaPacks />} />
+            <Route path="ideas/:id" element={<IdeaPackDetail />} />
+            <Route path="sales" element={<Sales />} />
+            <Route path="audit" element={<Audit />} />
+          </Route>
         </Route>
-        {/* מסך ההקרנה פתוח ללא סיסמה */}
+        {/* מסך ההקרנה: עם מפתח המסך (?k=) או לבעל המשחק המחובר */}
         <Route path="/screen/:id" element={<Screen />} />
         <Route path="/dev/phone" element={<RequireAuth><Phone /></RequireAuth>} />
-        <Route path="*" element={<Navigate to="/admin" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthProvider>
   );

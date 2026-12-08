@@ -11,6 +11,7 @@ import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { sinceText } from '../screen/OnlinePanel.jsx';
+import { PLAN_LABEL, screenUrl } from '../components/format.js';
 
 const DRAW_LABEL = { all: 'מכל השחקנים', top: 'מהמובילים בערב', chapter_top: 'מהמובילים בפרק', list: 'מרשימת שמות' };
 const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם השאלה', after: 'אחרי השאלה' };
@@ -80,6 +81,7 @@ export default function Host() {
   const [busy, setBusy] = useState(false);
   const [board, setBoard] = useState(null); // null = אוטומטי, 'chapter' | 'evening'
   const [help, setHelp] = useState(false);
+  const [needPurchase, setNeedPurchase] = useState(''); // הודעת "אין זכאות להפעלה" (402)
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
   const ticking = Boolean(state && (TIMED.includes(state.stage) || state.stage === 'boom' || state.auto?.next_at));
@@ -97,7 +99,8 @@ export default function Host() {
       if (res && res.game) setState(res);
       else reload();
     } catch (err) {
-      toast(err.message, 'error');
+      if (err.status === 402 || err.data?.need_purchase) setNeedPurchase(err.message);
+      else toast(err.message, 'error');
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -156,7 +159,7 @@ export default function Host() {
       case 'KeyO':
         e.preventDefault(); setBoard((b) => (b === 'online' ? null : 'online')); break;
       case 'KeyP':
-        e.preventDefault(); window.open(`/screen/${id}`, '_blank', 'noreferrer'); break;
+        e.preventDefault(); window.open(screenUrl(id, state.screen_key), '_blank', 'noreferrer'); break;
       case 'KeyH': case 'Slash': case 'F1':
         e.preventDefault(); setHelp(true); break;
       case 'Escape':
@@ -205,16 +208,29 @@ export default function Host() {
             {state.yemotPhone && <span dir="ltr">☎ {state.yemotPhone}</span>}
             <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>
             <span className="badge">{game.settings?.eliminated_mode === 'out' ? '🚪 מודחים יוצאים' : '🪑 מודחים ליציע'}</span>
+            {state.plan && (
+              <span className="badge plan-badge" title="החבילה שנקבעה למשחק בפתיחת הלובי">
+                {PLAN_LABEL[state.plan] || state.plan}{state.max_players ? ` · עד ${state.max_players} משתתפים` : ''}
+              </span>
+            )}
           </div>
         </div>
         <div className="actions">
-          <a className="btn btn-gold btn-sm" href={`/screen/${id}`} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
+          <a className="btn btn-gold btn-sm" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
           <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>
           <Link className="btn btn-ghost btn-sm" to={`/admin/games/${id}/edit`}>עריכת המשחק</Link>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)}>⌨ מקלדת <kbd>H</kbd></button>
           <Link className="btn btn-ghost btn-sm" to="/admin/guide" target="_blank">מדריך ?</Link>
         </div>
       </div>
+
+      {needPurchase && (
+        <div className="alert alert-info need-purchase" role="alert">
+          <span>{needPurchase}</span>
+          <Link className="btn btn-primary btn-sm" to="/admin/account">לרכישת כרטיס או מנוי</Link>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNeedPurchase('')}>סגירה</button>
+        </div>
+      )}
 
       <div className="host-grid">
         <section className="host-main">

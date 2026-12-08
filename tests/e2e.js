@@ -93,7 +93,7 @@ async function api(method, url, body, { raw = false } = {}) {
   return { status: res.status, data };
 }
 const host = async (gid) => (await api('GET', `/api/games/${gid}/host`)).data;
-const screen = async (gid) => (await fetch(`${BASE}/api/screen/${gid}`)).json();
+const screen = async (gid) => (await fetch(`${BASE}/api/screen/${gid}`, { headers: { cookie } })).json(); // מסך ההקרנה: בעלת המשחק מחוברת (או ?k=)
 async function control(gid, action, body) {
   const r = await api('POST', `/api/games/${gid}/${action}`, body);
   if (r.status !== 200) throw new Error(`${action} failed: ${JSON.stringify(r.data)}`);

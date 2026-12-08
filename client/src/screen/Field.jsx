@@ -1,4 +1,5 @@
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import { firstName, hash01 } from './heat.js';
 
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
@@ -38,7 +39,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
             {badge}
             {extra}
           </span>
-          {name && <span className="sx-ft-name">{firstName(p.name)}</span>}
+          {name && <FitText className="sx-ft-name" min={0.6}>{firstName(p.name)}</FitText>}
           {tag}
         </div>
       </div>

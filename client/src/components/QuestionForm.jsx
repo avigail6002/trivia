@@ -49,7 +49,8 @@ function clampPct(v) {
 const isNum = (v) => v !== '' && v !== null && v !== undefined && !Number.isNaN(Number(v));
 
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
-export default function QuestionForm({ question, categories, onClose, onSaved }) {
+// endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
+export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true }) {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -212,8 +213,8 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
     try {
       // השאלה השמורה חוזרת מהשרת – כדי שמי שפתח את הטופס (למשל עורך המשחק) יוכל להשתמש בה מיד
       const saved = isEdit
-        ? await api(`/api/questions/${question.id}`, { method: 'PUT', body })
-        : await api('/api/questions', { method: 'POST', body });
+        ? await api(`${endpoint}/${question.id}`, { method: 'PUT', body })
+        : await api(endpoint, { method: 'POST', body });
       removeDraft(draftId.current);
       draftId.current = null;
       onSaved(!isEdit, saved);
@@ -249,7 +250,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved })
       onSubmit={handleSubmit}
       footer={<>
         <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
-        <button type="button" className="btn btn-outline" disabled={busy} onClick={handleDraft} title="שמירה בלי להשלים את כל השדות – השאלה לא תיכנס למאגר עד שתשלימו אותה">שמירה כטיוטה</button>
+        {allowDraft && <button type="button" className="btn btn-outline" disabled={busy} onClick={handleDraft} title="שמירה בלי להשלים את כל השדות – השאלה לא תיכנס למאגר עד שתשלימו אותה">שמירה כטיוטה</button>}
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}
     >

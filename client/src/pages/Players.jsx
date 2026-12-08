@@ -4,6 +4,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import Avatar from '../components/Avatar.jsx';
+import { useAuth } from '../auth.jsx';
 
 const SWATCHES = [
   '#C0392B', '#7A1F2B', '#D35400', '#E67E22', '#B8955A', '#8A6A2E',
@@ -17,6 +18,7 @@ const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.a
 export default function Players() {
   const toast = useToast();
   const confirm = useConfirm();
+  const { isAdmin } = useAuth();   // פעולות גורפות ורישום ידני – למנהלת בלבד
   const [players, setPlayers] = useState([]);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
@@ -109,13 +111,13 @@ export default function Players() {
           </p>
         </div>
         <div className="actions danger-zone">
-          {players.length > 0 && (
+          {isAdmin && players.length > 0 && (
             <>
               <button className="btn btn-outline" onClick={resetIcons} title="כל האייקונים חוזרים לשם השחקן על רקע צבעוני">↺ איפוס אייקונים</button>
               <button className="btn btn-danger" onClick={deleteAll} title="מחיקת כל השחקנים והתוצאות שלהם">🗑 מחיקת כל השחקנים</button>
             </>
           )}
-          <button className="btn btn-primary" onClick={() => setEditing({})}>+ רישום שחקן</button>
+          {isAdmin && <button className="btn btn-primary" onClick={() => setEditing({})}>+ רישום שחקן</button>}
         </div>
       </div>
 

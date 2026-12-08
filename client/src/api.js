@@ -1,8 +1,9 @@
 // פנייה לשרת. מחזירה JSON, ובמקרה של שגיאה זורקת הודעה בעברית
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = {}) {
     super(message);
     this.status = status;
+    this.data = data;   // גוף התשובה המלא (למשל need_purchase)
   }
 }
 
@@ -23,6 +24,6 @@ export async function api(url, { body, method = 'GET' } = {}) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !url.startsWith('/api/login')) onUnauthorized();
-  if (!res.ok) throw new ApiError(data.error || 'אירעה שגיאה', res.status);
+  if (!res.ok) throw new ApiError(data.error || 'אירעה שגיאה', res.status, data);
   return data;
 }

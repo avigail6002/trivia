@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import Field from './Field.jsx';
 import { bandOf, firstName, fmt, heatColor, unit01 } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
@@ -171,7 +172,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
             return (
               <div key={`${g.player_id}:${g.seq}`} className="sx-feed-row" style={{ '--c': b?.color }}>
                 <span className="sx-feed-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
-                <span className="sx-feed-name">{firstName(p.name)}</span>
+                <FitText className="sx-feed-name" min={0.6}>{firstName(p.name)}</FitText>
                 <b dir="ltr">{g.value}</b>
                 <span className="sx-feed-band">{b?.name}</span>
                 {tr && <span className={`sx-feed-tr ${tr.c}`}>{tr.a}</span>}

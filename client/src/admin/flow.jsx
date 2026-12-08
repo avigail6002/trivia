@@ -64,7 +64,7 @@ export function FlowStrip({ items = [], chapters = [], current = -1, compact = f
         return (
           <Fragment key={it.key ?? `${it.position}-${i}`}>
             {newChapter && (
-              <span className="flow-chapter" title={chTitle || `פרק ${c}`}>
+              <span className="flow-chapter">
                 {compact ? `פ${c}` : (chTitle || `פרק ${c}`)}
               </span>
             )}

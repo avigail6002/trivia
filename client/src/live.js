@@ -8,8 +8,9 @@ function getSocket() {
   return socket;
 }
 
-// טוען את מצב המשחק מהשרת ומרענן אותו בכל פעם שהשרת מודיע על שינוי
-export function useGameState(url, gameId) {
+// טוען את מצב המשחק מהשרת ומרענן אותו בכל פעם שהשרת מודיע על שינוי.
+// screenKey: מפתח מסך ההקרנה (?k=) – בלעדיו רק בעל המשחק המחובר מקבל עדכונים
+export function useGameState(url, gameId, screenKey = '') {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   const offset = useRef(0); // הפרש בין שעון השרת לשעון המחשב
@@ -27,7 +28,7 @@ export function useGameState(url, gameId) {
 
   useEffect(() => {
     const s = getSocket();
-    const watch = () => s.emit('watch', gameId);
+    const watch = () => s.emit('watch', screenKey ? { id: gameId, k: screenKey } : gameId);
     reload();
     watch();
     s.on('connect', watch);
@@ -38,7 +39,7 @@ export function useGameState(url, gameId) {
       s.off('connect', reload);
       s.off('changed', reload);
     };
-  }, [gameId, reload]);
+  }, [gameId, screenKey, reload]);
 
   return { state, setState, error, reload, serverNow: () => Date.now() + offset.current };
 }

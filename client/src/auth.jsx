@@ -4,34 +4,73 @@ import { api, setUnauthorizedHandler } from './api.js';
 
 const AuthContext = createContext(null);
 
+// מצב הכניסה: account = null (לא מחובר) / אובייקט החשבון; ready = הבדיקה הראשונה הסתיימה
 export function AuthProvider({ children }) {
-  // null = עדיין בודקים, true/false = מחוברת או לא
-  const [admin, setAdmin] = useState(null);
+  const [me, setMe] = useState({ ready: false, admin: false, account: null });
+
+  const apply = useCallback((data) => {
+    setMe({ ready: true, admin: Boolean(data && data.admin), account: (data && data.account) || null });
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      apply(await api('/api/me'));
+    } catch {
+      apply(null);
+    }
+  }, [apply]);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setAdmin(false));
-    api('/api/me').then((me) => setAdmin(me.admin)).catch(() => setAdmin(false));
-  }, []);
+    setUnauthorizedHandler(() => apply(null));
+    refresh();
+  }, [apply, refresh]);
 
-  const login = useCallback(async (password) => {
-    await api('/api/login', { method: 'POST', body: { password } });
-    setAdmin(true);
-  }, []);
+  // login(email, password) – או login(password) בצורה הישנה (סיסמת המנהלת בלבד)
+  const login = useCallback(async (email, password) => {
+    const body = password === undefined ? { password: email } : { email, password };
+    const data = await api('/api/login', { method: 'POST', body });
+    if (data.account) apply(data);
+    else await refresh();
+    return data;
+  }, [apply, refresh]);
+
+  const signup = useCallback(async (fields) => {
+    const data = await api('/api/signup', { method: 'POST', body: fields });
+    apply(data);
+    return data;
+  }, [apply]);
 
   const logout = useCallback(async () => {
     await api('/api/logout', { method: 'POST' }).catch(() => {});
-    setAdmin(false);
-  }, []);
+    apply(null);
+  }, [apply]);
 
-  return <AuthContext.Provider value={{ admin, login, logout }}>{children}</AuthContext.Provider>;
+  const value = {
+    ready: me.ready,
+    account: me.account,
+    admin: me.admin,
+    isAdmin: me.admin,
+    loggedIn: Boolean(me.account),
+    login, signup, logout, refresh,
+  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
 
 export function RequireAuth({ children }) {
-  const { admin } = useAuth();
+  const { ready, account } = useAuth();
   const location = useLocation();
-  if (admin === null) return null;
-  if (!admin) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  if (!ready) return null;
+  if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  return children;
+}
+
+export function RequireAdmin({ children }) {
+  const { ready, account, isAdmin } = useAuth();
+  const location = useLocation();
+  if (!ready) return null;
+  if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!isAdmin) return <Navigate to="/admin" replace />;
   return children;
 }

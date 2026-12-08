@@ -505,9 +505,11 @@ function step(st, value) {
       }
       if (g) {
         const player = game.playerByPhone(st.phone, [st.rawPhone]);
+        const { joined, full } = game.joinGame(g.id, player.id);
+        // הגיעו למספר המשתתפים המרבי של החבילה
+        if (full) return say([t('המשחק מלא')]) + HANGUP;
         st.gameId = g.id;
         st.playerId = player.id;
-        const { joined } = game.joinGame(g.id, player.id);
         const { status: now } = game.playerStatus(game.getGame(g.id), player.id);
         const mid = g.status === 'live' && g.chapter_no > 0;
         out.push(t(joined ? `הצטרפתם למשחק ${g.name}` : `חזרתם למשחק ${g.name}`));

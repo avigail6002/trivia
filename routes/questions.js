@@ -7,8 +7,22 @@ const multer = require('multer');
 const { parse } = require('csv-parse/sync');
 const { db, MEDIA_DIR } = require('../db');
 const Q = require('../services/questions');
+const { isAdmin } = require('../middleware/auth');
 
 const router = express.Router();
+
+// המאגר שמוצג: של החשבון. מנהלת: ?owner=all (כל המאגרים) או ?owner=<מזהה חשבון>. null = ללא סינון
+function scopeOwner(req) {
+  if (!isAdmin(req)) return req.account.id;
+  const o = String(req.query.owner || '');
+  if (o === 'all') return null;
+  return /^\d+$/.test(o) ? Number(o) : req.account.id;
+}
+// שאלה שהחשבון רשאי לשנות (מנהלת – כל שאלה)
+const canEdit = (req, id) => {
+  const owner = Q.ownerOf(id);
+  return owner !== undefined && (isAdmin(req) || owner === req.account.id);
+};
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 // קובץ מדיה לשאלה (תמונה / וידאו / אודיו) – נשמר ב-data/media בשם אקראי
@@ -60,6 +74,8 @@ for (let n = 1; n <= Q.MAX_OPTIONS; n++) TEMPLATE_HEADER.push(`תשובה ${n}`,
 router.get('/', (req, res) => {
   const where = [];
   const params = [];
+  const owner = scopeOwner(req);
+  if (owner != null) { where.push('owner_id = ?'); params.push(owner); }
   const search = clean(req.query.q);
   if (search) {
     where.push('(text LIKE ? OR options LIKE ? OR category LIKE ?)');
@@ -69,12 +85,17 @@ router.get('/', (req, res) => {
   if (clean(req.query.type)) { where.push('type = ?'); params.push(clean(req.query.type)); }
   if (clean(req.query.difficulty)) { where.push('difficulty = ?'); params.push(Number(req.query.difficulty)); }
   const sql = `SELECT * FROM questions ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id`;
-  const { total } = db.prepare('SELECT COUNT(*) AS total FROM questions').get();
+  const { total } = owner != null
+    ? db.prepare('SELECT COUNT(*) AS total FROM questions WHERE owner_id = ?').get(owner)
+    : db.prepare('SELECT COUNT(*) AS total FROM questions').get();
   res.json({ total, items: db.prepare(sql).all(...params).map(Q.toQuestion) });
 });
 
 router.get('/categories', (req, res) => {
-  const rows = db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' ORDER BY category`).all();
+  const owner = scopeOwner(req);
+  const rows = owner != null
+    ? db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' AND owner_id = ? ORDER BY category`).all(owner)
+    : db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' ORDER BY category`).all();
   res.json(rows.map((r) => r.category));
 });
 
@@ -99,7 +120,7 @@ router.get('/template.csv', (req, res) => {
 router.post('/', (req, res) => {
   const { q, errors } = Q.validate(req.body || {});
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
-  const id = Q.insertQuestion(q);
+  const id = Q.insertQuestion(q, req.account.id);
   res.status(201).json(Q.getQuestion(id));
 });
 
@@ -131,6 +152,7 @@ router.post('/bulk', (req, res) => {
   db.exec('BEGIN');
   try {
     for (const id of ids) {
+      if (!canEdit(req, id)) continue;
       const q = Q.getQuestion(id);
       if (!q) continue;
       const next = { ...q, media: q.media };
@@ -158,6 +180,7 @@ router.post('/bulk', (req, res) => {
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
   const { q, errors } = Q.validate(req.body || {});
+  if (!canEdit(req, id)) return res.status(404).json({ error: 'השאלה לא נמצאה' });
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
   const old = Q.getQuestion(id);
   if (!old) return res.status(404).json({ error: 'השאלה לא נמצאה' });
@@ -172,6 +195,7 @@ router.put('/:id', (req, res) => {
 
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
+  if (!canEdit(req, id)) return res.status(404).json({ error: 'השאלה לא נמצאה' });
   // שאלה שכבר נענתה במשחק לא נמחקת, כדי לא לשנות ניקוד של משחקים קודמים
   const { used } = db.prepare('SELECT COUNT(*) AS used FROM answers WHERE question_id = ?').get(id);
   if (used) return res.status(409).json({ error: 'השאלה כבר נענתה במשחק ולכן אי אפשר למחוק אותה' });
@@ -242,7 +266,7 @@ router.post('/import', upload.single('file'), (req, res) => {
     legacy = !rows[0].some((c) => /יחידה/.test(String(c)));
   }
 
-  const exists = db.prepare('SELECT 1 FROM questions WHERE text = ?');
+  const exists = db.prepare('SELECT 1 FROM questions WHERE text = ? AND owner_id = ?');
   const result = { inserted: 0, duplicates: 0, errors: [] };
 
   db.exec('BEGIN');
@@ -251,8 +275,8 @@ router.post('/import', upload.single('file'), (req, res) => {
       if (rows[i].every((c) => clean(c) === '')) continue;
       const { q, errors } = Q.validate(rowToInput(rows[i], legacy));
       if (errors.length) { result.errors.push({ line: i + 1, message: errors.join(' · ') }); continue; }
-      if (exists.get(q.text)) { result.duplicates++; continue; }
-      Q.insertQuestion(q);
+      if (exists.get(q.text, req.account.id)) { result.duplicates++; continue; }
+      Q.insertQuestion(q, req.account.id);
       result.inserted++;
     }
     db.exec('COMMIT');

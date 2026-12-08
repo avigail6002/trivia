@@ -79,7 +79,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 [data-flip] > * { transform-origin: 0 0; }
 .sx-tok-av { position: relative; display: block; width: var(--av); height: var(--av); border-radius: 50%; }
 .sx-root .sx-av {
-  width: var(--av) !important; height: var(--av) !important; font-size: calc(var(--av) * .38) !important;
+  width: var(--av) !important; height: var(--av) !important; font-size: calc(var(--av) * var(--avk, .38)) !important;
   box-shadow: 0 0 0 calc(var(--av) * .05) rgba(247,243,234,.92), 0 .35rem 1rem rgba(0,0,0,.5);
   font-family: var(--body);
 }
@@ -121,6 +121,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-ft .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(255,255,255,.95), 0 .5rem 1.4rem rgba(0,0,0,.45); }
 .sx-ft-name {
   margin-top: .45rem; padding: .1rem .7rem; border-radius: 1rem; white-space: nowrap;
+  max-width: calc(var(--av) * 1.9 + 1.5rem); overflow: hidden; text-overflow: ellipsis;
   background: rgba(8,12,26,.78); color: #fff; font-weight: 800; line-height: 1.2;
   font-size: max(1.05rem, calc(var(--av) * .2));
   box-shadow: 0 .2rem .6rem rgba(0,0,0,.35);
@@ -228,7 +229,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-qnum span { font-size: 1.7rem; opacity: .8; }
 .sx-qnum-boom { font-size: 3.6rem !important; }
 .sx-chips { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
-.sx-chip { display: inline-block; max-width: 26rem; padding: .2rem .9rem; border-radius: 2rem; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: fit-content; }
+.sx-chip { display: inline-block; max-width: 34rem; padding: .2rem .9rem; border-radius: 2rem; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: fit-content; }
 .sx-chip-type { background: var(--gold); color: var(--navy); border-color: transparent; font-weight: 800; }
 .sx-chip-type.is-number { background: var(--cold); color: #08203A; }
 .sx-chip-type.is-poll { background: var(--warm); color: #3A2A05; }
@@ -581,7 +582,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-pod-av { display: block; width: var(--av); height: var(--av); }
 .sx-pod-1 .sx-av { box-shadow: 0 0 0 .4rem #F2C14E, 0 0 4rem rgba(242,193,78,.8) !important; }
 .sx-pod-crown { font-size: 4.6rem; margin-bottom: -2rem; z-index: 2; animation: sx-crown2 1s 3.1s cubic-bezier(.3,.7,.4,1.4) both; }
-.sx-pod-name { font-family: var(--head); font-size: 2.6rem; font-weight: 900; color: #fff; text-align: center; white-space: nowrap; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; }
+.sx-pod-name { font-family: var(--head); font-size: 2.6rem; font-weight: 900; color: #fff; text-align: center; white-space: nowrap; max-width: 30rem; overflow: hidden; text-overflow: ellipsis; }
 .sx-pod-score { font-size: 1.8rem; font-weight: 700; color: var(--gold-l); }
 .sx-pod-block { width: 100%; display: grid; place-items: start center; padding-top: 1rem; border-radius: 1.4rem 1.4rem 0 0; transform-origin: bottom; animation: sx-grow .9s cubic-bezier(.2,.8,.2,1) both; background: linear-gradient(180deg, #3A5482, #1F3150); border: .2rem solid rgba(217,195,154,.6); border-bottom: 0; box-shadow: inset 0 .3rem 0 rgba(255,255,255,.12), 0 0 3rem rgba(0,0,0,.4); }
 .sx-pod-block span { font-family: var(--head); font-weight: 900; font-size: 6rem; color: var(--gold); line-height: 1; }
@@ -1218,3 +1219,6 @@ html.sx-html, html.sx-html body { background: #07080F; }
 /* כרטיס השאלה: גלישה (אם יש) כלפי מטה ולא אל מעבר לראש המסך – כדי שההתאמה האוטומטית תמדוד נכון */
 .sx-qcard { justify-content: safe center; align-items: safe center; }
 .sx-qcard.has-media { align-items: safe center; }
+
+/* שמות על המגרש: מאפשרים ריחוף עכבר כדי להציג בועה עם השם המלא כשנחתך */
+.sx-field .sx-ft-name { pointer-events: auto; }

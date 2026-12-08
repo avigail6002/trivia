@@ -1332,7 +1332,8 @@ function readChapters(body, current) {
   return JSON.stringify(titles);
 }
 
-function readItems(body) {
+// ownerId: רק שאלות מהמאגר של בעל המשחק (null = ללא בדיקה, למנהלת)
+function readItems(body, ownerId = null) {
   let raw = Array.isArray(body.items) ? body.items : null;
   if (!raw && Array.isArray(body.question_ids)) raw = body.question_ids.map((qid) => ({ question_id: qid }));
   if (!raw) return null;
@@ -1340,7 +1341,8 @@ function readItems(body) {
   const getQ = db.prepare('SELECT * FROM questions WHERE id = ?');
   return raw.map((r) => {
     const qid = Number(r && typeof r === 'object' ? r.question_id : r);
-    const question = toQuestion(getQ.get(qid));
+    const row = getQ.get(qid);
+    const question = ownerId != null && row && row.owner_id !== ownerId ? null : toQuestion(row);
     if (!question) throw new GameError(`השאלה ${qid} לא נמצאה במאגר`);
     if (seen.has(qid)) throw new GameError('אותה שאלה יכולה להופיע רק פעם אחת במשחק');
     seen.add(qid);
@@ -1372,19 +1374,20 @@ function newJoinCode() {
 }
 
 // יצירה (id=null) או עדכון של משחק
-function saveGame(id, body = {}) {
+// ownerId: בעל משחק חדש. checkOwner: לבדוק שהשאלות שייכות לבעל המשחק (לא למנהלת)
+function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   const name = String(body.name || '').trim();
   if (!name) throw new GameError('חסר שם למשחק');
   const current = id ? mustGame(id) : null;
   const settings = JSON.stringify(readSettings(body, current));
   const titles = readChapters(body, current);
-  const newItems = readItems(body);
+  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null);
 
   return tx(() => {
     let gid = id;
     if (!current) {
-      const r = db.prepare('INSERT INTO games (name, join_code, settings, chapter_titles) VALUES (?, ?, ?, ?)')
-        .run(name, newJoinCode(), settings, titles);
+      const r = db.prepare('INSERT INTO games (name, join_code, settings, chapter_titles, owner_id) VALUES (?, ?, ?, ?, ?)')
+        .run(name, newJoinCode(), settings, titles, ownerId ?? null);
       gid = Number(r.lastInsertRowid);
     } else {
       db.prepare('UPDATE games SET name = ?, settings = ?, chapter_titles = ? WHERE id = ?').run(name, settings, titles, gid);
@@ -1443,14 +1446,16 @@ function gameDetail(id) {
   };
 }
 
-function listGames() {
+// ownerId: רק המשחקים של החשבון (null = כולם)
+function listGames(ownerId = null) {
   return db.prepare(`
-    SELECT g.id, g.name, g.join_code, g.status, g.current_q_index, g.chapter_no, g.created_at,
+    SELECT g.id, g.name, g.join_code, g.status, g.current_q_index, g.chapter_no, g.created_at, g.owner_id,
+      g.max_players, g.plan,
       (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
         WHERE gq.game_id = g.id AND q.type = 'boom') AS boom_count,
       (SELECT COUNT(*) FROM game_players   WHERE game_id = g.id) AS player_count
-    FROM games g ORDER BY g.id DESC`).all();
+    FROM games g ${ownerId != null ? 'WHERE g.owner_id = ?' : ''} ORDER BY g.id DESC`).all(...(ownerId != null ? [ownerId] : []));
 }
 
 // ---------- שחקנים (נקרא מנקודת הקצה של ימות המשיח) ----------
@@ -1499,6 +1504,12 @@ function playerByPhone(phone, alt = []) {
 // חריג יחיד: בזמן שאלת בום (הגמר) – צופה, ומשחק מהפרק הבא.
 // מי שנכנס קודם כצופה (גרסה קודמת / בזמן בום) – הופך לפעיל בהתקשרות הבאה. מודח נשאר מודח.
 function joinGame(gameId, playerId) {
+  // מגבלת משתתפים (לפי החבילה): רק שחקן חדש נחסם – מי שכבר במשחק תמיד חוזר
+  const g0 = getGame(gameId);
+  if (g0 && g0.max_players != null && !getGamePlayer(gameId, playerId)) {
+    const { n } = db.prepare('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?').get(gameId);
+    if (n >= g0.max_players) return { joined: false, full: true };
+  }
   const r = db.prepare('INSERT OR IGNORE INTO game_players (game_id, player_id) VALUES (?, ?)').run(gameId, playerId);
   const g = getGame(gameId);
   const ch = g && g.status === 'live' ? currentChapter(g) : null;

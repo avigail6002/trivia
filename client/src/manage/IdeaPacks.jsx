@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { api } from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
+import Modal from '../components/Modal.jsx';
+import QuestionForm from '../components/QuestionForm.jsx';
+import { TypeBadge } from '../components/HeatChip.jsx';
+import { QTYPES, TYPE_ORDER } from '../admin/heat.js';
+
+const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
+
+// ניהול רשימות הרעיונות (מנהלת)
+export default function IdeaPacks() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [packs, setPacks] = useState([]);
+  const [editing, setEditing] = useState(null);
+
+  const reload = useCallback(() => api('/api/admin/ideas').then(setPacks).catch((e) => toast(e.message, 'error')), [toast]);
+  useEffect(() => { reload(); }, [reload]);
+
+  const toggleActive = async (p) => {
+    try {
+      await api(`/api/admin/ideas/${p.id}`, { method: 'PUT', body: { active: !p.active } });
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  const remove = async (p) => {
+    if (!(await confirm({ title: 'מחיקת רשימה', text: `למחוק את "${p.title}" ואת כל ${p.question_count || 0} השאלות שבה? שאלות שלקוחות כבר העתיקו נשארות אצלם.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    try {
+      await api(`/api/admin/ideas/${p.id}`, { method: 'DELETE' });
+      toast('הרשימה נמחקה');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>רשימות רעיונות</h1>
+          <p className="subtitle">רשימות שאלות מוכנות שהלקוחות יכולים להעתיק למאגר שלהם. רק רשימות פעילות מוצגות ללקוחות</p>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>+ רשימה חדשה</button>
+        </div>
+      </div>
+      <div className="card table-wrap">
+        <table className="table">
+          <thead><tr><th>מיון</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>סוגים</th><th>פעילה</th><th /></tr></thead>
+          <tbody>
+            {packs.map((p) => (
+              <tr key={p.id} className={p.active ? '' : 'row-muted'}>
+                <td className="num">{p.sort}</td>
+                <td>
+                  <Link className="q-text" to={`/admin/manage/ideas/${p.id}`}>{p.title}</Link>
+                  {p.description && <div className="sub-note">{p.description}</div>}
+                </td>
+                <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
+                <td>{p.question_count || 0}</td>
+                <td>{(p.types || []).map((t) => <TypeBadge key={t} type={t} short />)}</td>
+                <td>
+                  <label className="switch">
+                    <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} aria-label={`הרשימה ${p.title} פעילה`} />
+                    <span>{p.active ? 'פעילה' : 'מושבתת'}</span>
+                  </label>
+                </td>
+                <td className="row-actions">
+                  <Link className="btn btn-outline btn-sm" to={`/admin/manage/ideas/${p.id}`}>שאלות</Link>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>עריכה</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!packs.length && <div className="empty">עוד אין רשימות</div>}
+      </div>
+      <PackForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
+    </>
+  );
+}
+
+function PackForm({ item, onClose, onSaved }) {
+  const toast = useToast();
+  const [f, setF] = useState(EMPTY);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (item) { setF({ ...EMPTY, ...item }); setError(''); } }, [item]);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+
+  const submit = async () => {
+    const body = { title: f.title.trim(), description: (f.description || '').trim(), category: (f.category || '').trim(), active: Boolean(f.active), sort: Number(f.sort) || 0 };
+    setBusy(true);
+    try {
+      if (item.id) await api(`/api/admin/ideas/${item.id}`, { method: 'PUT', body });
+      else await api('/api/admin/ideas', { method: 'POST', body });
+      toast('נשמר');
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={Boolean(item)} title={item?.id ? 'עריכת רשימה' : 'רשימה חדשה'} onClose={onClose} onSubmit={submit}
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
+      </>}>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      <div className="field">
+        <label htmlFor="pk-title">כותרת</label>
+        <input type="text" id="pk-title" required maxLength={120} value={f.title} onChange={set('title')} />
+      </div>
+      <div className="field">
+        <label htmlFor="pk-desc">תיאור</label>
+        <textarea id="pk-desc" maxLength={1000} value={f.description || ''} onChange={set('description')} />
+      </div>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="pk-cat">קטגוריה</label>
+          <input type="text" id="pk-cat" maxLength={60} value={f.category || ''} onChange={set('category')} />
+        </div>
+        <div className="field">
+          <label htmlFor="pk-sort">סדר מיון</label>
+          <input type="number" id="pk-sort" value={f.sort} onChange={set('sort')} />
+        </div>
+      </div>
+      <label className="check-line">
+        <input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} />
+        <span>פעילה (מוצגת ללקוחות)</span>
+      </label>
+    </Modal>
+  );
+}
+
+export function IdeaPackDetail() {
+  const { id } = useParams();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [pack, setPack] = useState(null);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [categories, setCategories] = useState([]);
+
+  const reload = useCallback(() => api(`/api/admin/ideas/${id}`).then(setPack).catch((e) => setError(e.message)), [id]);
+  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { api('/api/questions/categories').then(setCategories).catch(() => {}); }, []);
+
+  const remove = async (q) => {
+    if (!(await confirm({ title: 'מחיקת שאלה', text: `למחוק מהרשימה את השאלה "${q.text}"?`, ok: 'מחיקה', tone: 'danger' }))) return;
+    try {
+      await api(`/api/admin/ideas/${id}/questions/${q.id}`, { method: 'DELETE' });
+      toast('השאלה נמחקה');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  if (error) return <div className="alert alert-error">{error}</div>;
+  if (!pack) return <p className="subtitle">טוען…</p>;
+  const cats = [...new Set([...categories, ...pack.questions.map((q) => q.category).filter(Boolean)])].sort();
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <Link to="/admin/manage/ideas" className="crumbs">רשימות רעיונות ‹</Link>
+          <h1>{pack.title}</h1>
+          <p className="subtitle">
+            {pack.questions.length} שאלות{pack.category ? ` · ${pack.category}` : ''} · {pack.active ? 'פעילה' : 'מושבתת – לא מוצגת ללקוחות'}
+          </p>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn btn-outline" onClick={() => setCopyOpen(true)}>העתקה מהמאגר שלי</button>
+          <button type="button" className="btn btn-primary" onClick={() => setEditing({ category: pack.category || '' })}>+ שאלה חדשה</button>
+        </div>
+      </div>
+      <div className="card table-wrap">
+        <table className="table">
+          <thead><tr><th>#</th><th>שאלה</th><th>סוג</th><th>קטגוריה</th><th /></tr></thead>
+          <tbody>
+            {pack.questions.map((q, i) => (
+              <tr key={q.id}>
+                <td className="num">{i + 1}</td>
+                <td className="q-text">{q.text}</td>
+                <td><TypeBadge type={q.type} /></td>
+                <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
+                <td className="row-actions">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(q)}>עריכה</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!pack.questions.length && <div className="empty">אין עדיין שאלות ברשימה</div>}
+      </div>
+
+      <QuestionForm
+        question={editing} categories={cats} endpoint={`/api/admin/ideas/${id}/questions`} allowDraft={false}
+        onClose={() => setEditing(null)}
+        onSaved={(isNew) => { setEditing(null); toast(isNew ? 'השאלה נוספה לרשימה' : 'השאלה עודכנה'); reload(); }}
+      />
+      <CopyFromBank open={copyOpen} packId={id} onClose={() => setCopyOpen(false)} onDone={() => { setCopyOpen(false); reload(); }} />
+    </>
+  );
+}
+
+function CopyFromBank({ open, packId, onClose, onDone }) {
+  const toast = useToast();
+  const [items, setItems] = useState(null);
+  const [q, setQ] = useState('');
+  const [type, setType] = useState('');
+  const [sel, setSel] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setSel(new Set());
+    setItems(null);
+    api('/api/questions').then((r) => setItems(r.items || [])).catch((e) => { toast(e.message, 'error'); setItems([]); });
+  }, [open, toast]);
+
+  const shown = useMemo(() => (items || []).filter((x) => (!type || x.type === type) && (!q.trim() || (x.text || '').includes(q.trim()))), [items, q, type]);
+  const toggle = (qid) => setSel((s) => {
+    const n = new Set(s);
+    if (n.has(qid)) n.delete(qid); else n.add(qid);
+    return n;
+  });
+
+  const submit = async () => {
+    if (!sel.size) return;
+    setBusy(true);
+    try {
+      const r = await api(`/api/admin/ideas/${packId}/questions`, { method: 'POST', body: { from_question_ids: [...sel] } });
+      toast(`נוספו ${r.added} שאלות לרשימה`);
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} title="העתקת שאלות מהמאגר שלי" onClose={onClose} onSubmit={submit} wide
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={!sel.size || busy}>העתקה לרשימה{sel.size ? ` (${sel.size})` : ''}</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
+      </>}>
+      <div className="toolbar compact">
+        <input type="search" placeholder="חיפוש בנוסח השאלה" aria-label="חיפוש שאלות" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="סוג שאלה">
+          <option value="">כל הסוגים</option>
+          {TYPE_ORDER.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
+        </select>
+      </div>
+      {!items ? <p className="subtitle">טוען…</p> : (
+        <ul className="pick-list">
+          {shown.map((x) => (
+            <li key={x.id}>
+              <label className="check-line">
+                <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
+                <span><TypeBadge type={x.type} short /> {x.text}</span>
+              </label>
+            </li>
+          ))}
+          {!shown.length && <li className="empty-li">אין שאלות מתאימות</li>}
+        </ul>
+      )}
+    </Modal>
+  );
+}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import { useFlipSync } from './flip.js';
 import { CountUp } from './hooks.js';
 import { confetti } from './confetti.js';
@@ -99,7 +100,7 @@ export function EveningBoard({ players, title = 'טבלת הערב', sub, highli
                 <div className={`sx-lb-in ${rank <= 3 ? `is-r${rank}` : ''} ${p.id === highlight ? 'is-hl' : ''}`}>
                   <span className="sx-lb-rank">{rank}</span>
                   <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
-                  <span className="sx-lb-name">{p.name}{p.id === highlight && <em className="sx-lb-tag">👑 ניצח/ה בפרק</em>}</span>
+                  <FitText className="sx-lb-name" min={0.55}>{p.name}{p.id === highlight && <em className="sx-lb-tag">👑 ניצח/ה בפרק</em>}</FitText>
                   <span className="sx-lb-wins">{wins > 0 ? (wins <= 4 ? '👑'.repeat(wins) : `👑 ×${wins}`) : <i>—</i>}</span>
                   <span className="sx-lb-score"><CountUp to={p.evening_score ?? 0} /></span>
                 </div>
@@ -184,7 +185,7 @@ export function Podium({ state }) {
             <div className="sx-pod-who">
               {place(p) === 1 && <div className="sx-pod-crown">👑</div>}
               <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
-              <div className="sx-pod-name">{p.name}</div>
+              <FitText as="div" className="sx-pod-name" min={0.5}>{p.name}</FitText>
               <div className="sx-pod-score">{fmt(p.evening_score)} נק׳{wins(p)}</div>
             </div>
             <div className="sx-pod-block"><span>{place(p)}</span></div>

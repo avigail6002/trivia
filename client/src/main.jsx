@@ -4,7 +4,10 @@ import { BrowserRouter } from 'react-router';
 import App from './App.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { ConfirmProvider } from './components/ConfirmDialog.jsx';
+import { installOverflowTip } from './components/overflowTip.js';
 import './styles/classic.css';
+
+installOverflowTip();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

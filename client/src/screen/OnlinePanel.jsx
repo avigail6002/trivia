@@ -1,4 +1,5 @@
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import { useNow } from './hooks.js';
 
 // טבלת השחקנים המחוברים עכשיו בטלפון (מסך ההקרנה, קיצור O). בלי מספרי טלפון – זה מוצג לכל הקהל
@@ -37,7 +38,7 @@ export default function OnlinePanel({ players, onClose }) {
                 <span className="sx-online-dot" aria-label={p.online ? 'מחובר' : 'לא מחובר'} />
                 <Avatar avatar={p.avatar || {}} name={p.name} size={40} />
                 <span className="sx-online-txt">
-                  <b className="sx-online-name">{p.name}</b>
+                  <FitText as="b" className="sx-online-name" min={0.6}>{p.name}</FitText>
                   <small>{p.online ? `מחובר · ${sinceText(p.online_since, now)}` : 'לא בשיחה'}</small>
                 </span>
                 <span className="sx-online-st">{st.icon} {st.label}</span>

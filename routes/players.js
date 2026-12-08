@@ -6,6 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
 const { avatarOf } = require('../services/players');
+const { isAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -50,7 +51,36 @@ function toPlayer(row) {
   };
 }
 
+// לקוח (לא מנהלת) רואה רק שחקנים שהשתתפו במשחקים שלו, והסיכומים – רק מהמשחקים שלו
+const OWNED_SQL = `
+  SELECT p.*,
+    (SELECT COUNT(*) FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.player_id = p.id AND g.owner_id = $owner) AS games_count,
+    COALESCE((SELECT SUM(a.points) FROM answers a JOIN games g ON g.id = a.game_id WHERE a.player_id = p.id AND g.owner_id = $owner), 0) AS total_points
+  FROM players p
+  WHERE EXISTS (SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.player_id = p.id AND g.owner_id = $owner)`;
+
 const getPlayer = (id) => toPlayer(db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id));
+const getOwnedPlayer = (id, owner) => toPlayer(db.prepare(`${OWNED_SQL} AND p.id = $id`).get({ owner, id }));
+const viewPlayer = (req, id) => (isAdmin(req) ? getPlayer(id) : getOwnedPlayer(id, req.account.id));
+
+// לקוח רשאי לשנות / למחוק שחקן רק אם השחקן השתתף במשחקים שלו (אחרת 404), ורק אם לא השתתף במשחקים של אחרים (409)
+function guardPlayer(req, res, id) {
+  if (isAdmin(req)) return true;
+  const owner = req.account.id;
+  const mine = db.prepare(`SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id
+    WHERE gp.player_id = ? AND g.owner_id = ? LIMIT 1`).get(id, owner);
+  if (!mine) { res.status(404).json({ error: 'השחקן לא נמצא' }); return false; }
+  const shared = db.prepare(`SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id
+    WHERE gp.player_id = ? AND (g.owner_id IS NULL OR g.owner_id <> ?) LIMIT 1`).get(id, owner);
+  if (shared) { res.status(409).json({ error: 'השחקן משתתף גם במשחקים של חשבונות אחרים ולכן אי אפשר לשנות אותו' }); return false; }
+  return true;
+}
+
+function adminOnly(req, res) {
+  if (isAdmin(req)) return true;
+  res.status(403).json({ error: 'אין הרשאה' });
+  return false;
+}
 
 function removeAvatarFile(file) {
   if (!file) return;
@@ -73,10 +103,13 @@ function readBody(body = {}) {
 }
 
 router.get('/', (req, res) => {
-  res.json(db.prepare(`${PLAYER_SQL} ORDER BY p.name`).all().map(toPlayer));
+  if (isAdmin(req)) return res.json(db.prepare(`${PLAYER_SQL} ORDER BY p.name`).all().map(toPlayer));
+  res.json(db.prepare(`${OWNED_SQL} ORDER BY p.name`).all({ owner: req.account.id }).map(toPlayer));
 });
 
+// רישום מראש של שחקן – למנהלת בלבד (שחקן הוא רשומה גלובלית לפי טלפון)
 router.post('/', (req, res) => {
+  if (!adminOnly(req, res)) return;
   const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
   if (error) return res.status(400).json({ error });
   if (db.prepare('SELECT 1 FROM players WHERE phone = ?').get(phone)) {
@@ -89,6 +122,7 @@ router.post('/', (req, res) => {
 
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
+  if (!guardPlayer(req, res, id)) return;
   const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
   if (error) return res.status(400).json({ error });
   if (db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
@@ -97,12 +131,13 @@ router.put('/:id', (req, res) => {
   const r = db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ? WHERE id = ?')
     .run(phone, name, avatar_text, avatar_color, id);
   if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
-  res.json(getPlayer(id));
+  res.json(viewPlayer(req, id));
 });
 
 // העלאת תמונת אייקון (שדה file)
 router.post('/:id/avatar', (req, res) => {
   const id = Number(req.params.id);
+  if (!guardPlayer(req, res, id)) return;
   upload.single('file')(req, res, (err) => {
     if (err) {
       if (req.file) removeAvatarFile(req.file.filename);
@@ -119,17 +154,18 @@ router.post('/:id/avatar', (req, res) => {
     }
     db.prepare('UPDATE players SET avatar_file = ? WHERE id = ?').run(req.file.filename, id);
     removeAvatarFile(old.avatar_file);
-    res.json(getPlayer(id));
+    res.json(viewPlayer(req, id));
   });
 });
 
 router.delete('/:id/avatar', (req, res) => {
   const id = Number(req.params.id);
+  if (!guardPlayer(req, res, id)) return;
   const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
   if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
   db.prepare('UPDATE players SET avatar_file = NULL WHERE id = ?').run(id);
   removeAvatarFile(old.avatar_file);
-  res.json(getPlayer(id));
+  res.json(viewPlayer(req, id));
 });
 
 // עדכון המסכים של משחקים פעילים אחרי שינוי מרוכז בשחקנים
@@ -140,6 +176,7 @@ function notifyLiveGames() {
 
 // איפוס האייקונים של כל השחקנים: תמונות, מילים וצבעים – כולם חוזרים לאייקון האוטומטי (לפי השם)
 router.post('/reset-icons', (req, res) => {
+  if (!adminOnly(req, res)) return;
   const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
   const r = db.prepare(`UPDATE players SET avatar_text = '', avatar_color = '', avatar_file = NULL`).run();
   for (const f of files) removeAvatarFile(f.avatar_file);
@@ -149,6 +186,7 @@ router.post('/reset-icons', (req, res) => {
 
 // מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש
 router.post('/delete-all', (req, res) => {
+  if (!adminOnly(req, res)) return;
   if (req.body?.confirm !== 'DELETE_ALL') return res.status(400).json({ error: 'חסר אישור למחיקה' });
   let deleted = 0;
   const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
@@ -172,6 +210,7 @@ router.post('/delete-all', (req, res) => {
 
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
+  if (!guardPlayer(req, res, id)) return;
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE player_id = ?').get(id);
   if (n) return res.status(409).json({ error: 'לשחקן יש תשובות במשחקים קודמים ולכן אי אפשר למחוק אותו' });
   const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);

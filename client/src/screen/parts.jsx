@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
 import { TIMED, bandOf, firstName } from './heat.js';
@@ -113,7 +114,7 @@ export function AvatarPicker({ players }) {
             <div key={ic.n} className={`sx-pick ${p ? 'is-taken' : ''}`} style={{ '--c': ic.c }}>
               <span className="sx-pick-n">{ic.n}</span>
               <span className="sx-pick-e">{ic.e}</span>
-              {p && <span className="sx-pick-who">{firstName(p.name)}</span>}
+              {p && <FitText className="sx-pick-who" min={0.6}>{firstName(p.name)}</FitText>}
             </div>
           );
         })}
@@ -146,7 +147,7 @@ export function Token({ p, size = 'md', flipKey, enter = 'fly', delay = 0, arc, 
           <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
           {children}
         </span>
-        {name && <span className="sx-tok-name">{firstName(p.name)}</span>}
+        {name && <FitText className="sx-tok-name" min={0.7}>{firstName(p.name)}</FitText>}
       </div>
     </div>
   );
@@ -267,7 +268,7 @@ export function TopBar({ state, left, serverNow, phase }) {
         </div>
         <div className="sx-chips">
           {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{TYPE_NAME[q.type] || 'שאלה'}</span>}
-          {q?.category && <span className="sx-chip">{q.category}</span>}
+          {q?.category && <FitText className="sx-chip" min={0.7}>{q.category}</FitText>}
         </div>
       </div>
       <div className="sx-top-c"><Funnel state={state} phase={phase} /></div>

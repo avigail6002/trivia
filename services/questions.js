@@ -214,11 +214,18 @@ const values = (q) => [q.text, q.type, JSON.stringify(q.options), q.category, q.
   q.answer_value, q.unit, q.scale || 'percent', q.tolerance, q.ask_option || 1, q.target, q.target_prime ? 1 : 0,
   mediaJson(q.media)];
 
-function insertQuestion(q) {
-  const r = db.prepare(`INSERT INTO questions (${COLUMNS.join(',')}) VALUES (${COLUMNS.map(() => '?').join(',')})`)
-    .run(...values(q));
+// ownerId: החשבון שהשאלה נכנסת למאגר שלו (NULL – משויך למנהלת בהפעלה הבאה של השרת)
+function insertQuestion(q, ownerId = null) {
+  const r = db.prepare(`INSERT INTO questions (${COLUMNS.join(',')}, owner_id) VALUES (${COLUMNS.map(() => '?').join(',')}, ?)`)
+    .run(...values(q), ownerId ?? null);
   return Number(r.lastInsertRowid);
 }
+
+// בעל השאלה (undefined = השאלה לא קיימת)
+const ownerOf = (id) => {
+  const r = db.prepare('SELECT owner_id FROM questions WHERE id = ?').get(id);
+  return r ? r.owner_id : undefined;
+};
 
 function updateQuestion(id, q) {
   return db.prepare(`UPDATE questions SET ${COLUMNS.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
@@ -227,5 +234,5 @@ function updateQuestion(id, q) {
 
 module.exports = {
   TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
-  toQuestion, getQuestion, validate, insertQuestion, updateQuestion,
+  toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values,
 };

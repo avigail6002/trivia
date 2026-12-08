@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "node server.js",
     "seed": "node seed.js",
-    "test": "node tests/e2e.js && node tests/yemot-stress.js && node tests/yemot-typing.js && node tests/elim-tie.js && node tests/new-features.js"
+    "test": "node tests/e2e.js && node tests/yemot-stress.js && node tests/yemot-typing.js && node tests/elim-tie.js && node tests/new-features.js && node tests/accounts.js"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,252 @@
+/* ============================================================
+   דף הנחיתה והמסמכים המשפטיים – קידומת ln-
+   צבעי המשחק (חם וקר), Heebo לכותרות, Assistant לגוף, RTL
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@700;900&family=Assistant:wght@400;600;700&display=swap');
+
+.ln-root {
+  --ln-navy: #1B2A41;
+  --ln-navy-2: #26395A;
+  --ln-deep: #0B1322;
+  --ln-gold: #B8955A;
+  --ln-gold-l: #D9C39A;
+  --ln-cream: #F7F3EA;
+  --ln-paper: #FFFDF8;
+  --ln-ink: #2B2B2B;
+  --ln-muted: #5E584D;
+  --ln-line: #E4DCCB;
+  --ln-boil: #FF5A0A;
+  --ln-hot: #FF8A1F;
+  --ln-warm: #F2C14E;
+  --ln-cold: #4FB3E8;
+  --ln-frozen: #2F6FD6;
+  --ln-head: 'Heebo', 'Assistant', 'Arial', sans-serif;
+  --ln-body: 'Assistant', 'Arial', sans-serif;
+  --ln-radius: 14px;
+  --ln-shadow: 0 2px 4px rgba(27, 42, 65, .06), 0 10px 28px rgba(27, 42, 65, .09);
+
+  direction: rtl;
+  min-height: 100vh;
+  font-family: var(--ln-body);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--ln-ink);
+  background: var(--ln-cream);
+}
+.ln-root *, .ln-root *::before, .ln-root *::after { box-sizing: border-box; }
+.ln-root h1, .ln-root h2, .ln-root h3 { font-family: var(--ln-head); margin: 0; line-height: 1.2; }
+.ln-root a { color: var(--ln-navy); }
+.ln-root :focus-visible {
+  outline: 3px solid var(--ln-hot);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+.ln-root main:focus { outline: none; }
+
+.ln-wrap { width: min(1120px, 100% - 2rem); margin-inline: auto; }
+.ln-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- דלג לתוכן ---------- */
+.ln-skip {
+  position: absolute; inset-inline-start: 1rem; top: -3rem; z-index: 100;
+  padding: .6rem 1rem; border-radius: 8px;
+  background: var(--ln-navy); color: #fff !important; font-weight: 700; text-decoration: none;
+  transition: top .15s;
+}
+.ln-skip:focus { top: 1rem; }
+
+/* ---------- כותרת עליונה ---------- */
+.ln-header {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(11, 19, 34, .92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.ln-header-in { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .5rem; flex-wrap: wrap; }
+.ln-brand { display: inline-flex; text-decoration: none; }
+.ln-nav { display: flex; align-items: center; gap: clamp(.6rem, 2vw, 1.5rem); flex-wrap: wrap; }
+.ln-root .ln-nav a { color: var(--ln-cream); text-decoration: none; font-weight: 600; }
+.ln-root .ln-nav a:hover { color: var(--ln-warm); }
+.ln-root .ln-nav a[aria-current='page'] { color: var(--ln-warm); text-decoration: underline; text-underline-offset: 6px; }
+.ln-root .ln-nav .ln-btn-primary { color: var(--ln-deep); }
+
+/* ---------- כפתורים ---------- */
+.ln-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  padding: .7rem 1.4rem; border-radius: 999px; border: 2px solid transparent;
+  font-family: var(--ln-head); font-weight: 700; font-size: 1.05rem; text-decoration: none;
+  cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s;
+}
+.ln-btn:hover { transform: translateY(-2px); }
+.ln-root .ln-btn-primary {
+  background: linear-gradient(135deg, var(--ln-warm), var(--ln-hot));
+  color: var(--ln-deep);
+  box-shadow: 0 6px 18px rgba(255, 138, 31, .35);
+}
+.ln-root .ln-btn-primary:hover { box-shadow: 0 8px 24px rgba(255, 138, 31, .5); }
+.ln-root .ln-btn-ghost { background: transparent; border-color: currentColor; color: var(--ln-navy); }
+.ln-btn-sm { padding: .4rem 1rem; font-size: .95rem; }
+.ln-btn-lg { padding: .9rem 1.8rem; font-size: 1.15rem; }
+
+/* ---------- Hero ---------- */
+.ln-hero {
+  position: relative; overflow: hidden; color: var(--ln-cream); text-align: center;
+  padding-block: clamp(3rem, 9vw, 6.5rem);
+  background:
+    radial-gradient(60% 55% at 80% 10%, rgba(255, 90, 10, .28), transparent 70%),
+    radial-gradient(55% 55% at 15% 95%, rgba(79, 179, 232, .25), transparent 70%),
+    radial-gradient(120% 90% at 50% 0%, #22365A 0%, #16233A 45%, var(--ln-deep) 100%);
+}
+.ln-hero-in { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.ln-hero-logo { animation: ln-glow 3.5s ease-in-out infinite; }
+.ln-hero-logo svg { max-width: 80vw; height: auto; }
+.ln-h1 {
+  font-weight: 900; font-size: clamp(2rem, 5.5vw, 3.6rem); letter-spacing: -.01em;
+  animation: ln-rise .7s ease-out both;
+}
+.ln-hero .ln-h1 {
+  background: linear-gradient(90deg, var(--ln-warm), #fff 45%, var(--ln-cold));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ln-hero-sub {
+  max-width: 44rem; margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.3rem); color: #E8E2D4;
+  animation: ln-rise .7s .1s ease-out both;
+}
+.ln-cta { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; animation: ln-rise .7s .2s ease-out both; }
+.ln-root .ln-hero .ln-btn-ghost { color: var(--ln-cream); }
+.ln-hero-login { margin: 0; color: #CFC8B8; }
+.ln-root .ln-hero-login a { color: var(--ln-warm); font-weight: 700; }
+
+/* ---------- אזורים ---------- */
+.ln-section { padding-block: clamp(2.5rem, 7vw, 5rem); }
+.ln-section-alt { background: var(--ln-paper); border-block: 1px solid var(--ln-line); }
+.ln-h2 {
+  font-weight: 900; font-size: clamp(1.6rem, 3.6vw, 2.4rem); color: var(--ln-navy);
+  text-align: center; margin-bottom: 1rem !important;
+}
+.ln-h2::after {
+  content: ''; display: block; width: 4rem; height: 4px; margin: .6rem auto 0; border-radius: 4px;
+  background: linear-gradient(90deg, var(--ln-cold), var(--ln-warm), var(--ln-boil));
+}
+.ln-lead { text-align: center; color: var(--ln-muted); font-size: 1.15rem; margin: 0 auto 2rem; max-width: 40rem; }
+.ln-small { text-align: center; color: var(--ln-muted); font-size: .9rem; margin-top: 1.5rem; }
+
+/* ---------- איך זה עובד ---------- */
+.ln-steps {
+  list-style: none; padding: 0; margin: 2rem 0 0;
+  display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.ln-step {
+  position: relative; background: var(--ln-paper); border: 1px solid var(--ln-line);
+  border-radius: var(--ln-radius); padding: 2.25rem 1.5rem 1.5rem; box-shadow: var(--ln-shadow); text-align: center;
+}
+.ln-step-n {
+  display: inline-grid; place-items: center; width: 3.2rem; height: 3.2rem; margin-bottom: .75rem;
+  border-radius: 50%; font-family: var(--ln-head); font-weight: 900; font-size: 1.5rem; color: #fff;
+  background: linear-gradient(135deg, var(--ln-hot), var(--ln-boil));
+  box-shadow: 0 0 0 6px rgba(255, 138, 31, .15);
+}
+.ln-step:nth-child(2) .ln-step-n { background: linear-gradient(135deg, var(--ln-warm), var(--ln-hot)); }
+.ln-step:nth-child(3) .ln-step-n { background: linear-gradient(135deg, var(--ln-cold), var(--ln-frozen)); box-shadow: 0 0 0 6px rgba(79, 179, 232, .18); }
+.ln-step h3, .ln-feature h3 { font-size: 1.3rem; color: var(--ln-navy); margin-bottom: .4rem; }
+.ln-step p, .ln-feature p { margin: 0; color: var(--ln-muted); }
+
+/* ---------- יתרונות ---------- */
+.ln-features {
+  list-style: none; padding: 0; margin: 2rem 0 0;
+  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.ln-feature {
+  padding: 1.4rem 1.5rem; border-radius: var(--ln-radius); background: var(--ln-cream);
+  border-inline-start: 5px solid var(--ln-hot);
+}
+.ln-feature:nth-child(even) { border-inline-start-color: var(--ln-cold); }
+
+/* ---------- מחירים ---------- */
+.ln-price-grid {
+  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch;
+}
+.ln-price-card {
+  display: flex; flex-direction: column; gap: .4rem; text-align: center;
+  padding: 1.75rem 1.5rem; border-radius: var(--ln-radius);
+  background: var(--ln-paper); border: 1px solid var(--ln-line); box-shadow: var(--ln-shadow);
+  transition: transform .2s, box-shadow .2s;
+}
+.ln-price-card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(27, 42, 65, .14); }
+.ln-price-card h3 { font-size: 1.35rem; color: var(--ln-navy); }
+.ln-price-card .ln-btn { margin-top: auto; }
+.ln-price-trial { border: 2px solid var(--ln-warm); background: linear-gradient(180deg, #FFF8E6, var(--ln-paper)); }
+.ln-price-kind { margin: 0; font-size: .85rem; font-weight: 700; color: var(--ln-gold); letter-spacing: .03em; }
+.ln-price { margin: .3rem 0; font-size: 1.2rem; color: var(--ln-navy); }
+.ln-price-num { font-family: var(--ln-head); font-weight: 900; font-size: 2.6rem; }
+.ln-price-per { font-size: 1rem; color: var(--ln-muted); }
+.ln-price-meta { margin: 0; font-weight: 700; }
+.ln-price-desc { margin: 0 0 .75rem; color: var(--ln-muted); }
+.ln-price-note { align-self: center; text-align: center; color: var(--ln-muted); }
+
+/* ---------- שאלות נפוצות ---------- */
+.ln-faq { max-width: 50rem; margin: 2rem auto 0; display: grid; gap: .75rem; }
+.ln-faq-item { background: var(--ln-cream); border: 1px solid var(--ln-line); border-radius: 10px; padding: 0 1.25rem; }
+.ln-faq-item summary {
+  cursor: pointer; padding: 1rem 0; font-weight: 700; font-size: 1.1rem; color: var(--ln-navy);
+  list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+}
+.ln-faq-item summary::-webkit-details-marker { display: none; }
+.ln-faq-item summary::after { content: '+'; font-size: 1.5rem; color: var(--ln-hot); transition: transform .2s; }
+.ln-faq-item[open] summary::after { transform: rotate(45deg); }
+.ln-faq-item p { margin: 0 0 1rem; color: var(--ln-muted); }
+
+/* ---------- סיום ---------- */
+.ln-final { text-align: center; }
+
+/* ---------- כותרת תחתונה ---------- */
+.ln-footer { background: var(--ln-deep); color: #CFC8B8; padding-block: 2rem; }
+.ln-footer-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.ln-footer-nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+.ln-root .ln-footer-nav a { color: var(--ln-cream); }
+.ln-root .ln-footer-nav a:hover { color: var(--ln-warm); }
+.ln-copy { margin: 0; font-size: .9rem; }
+
+/* ---------- מסמכים משפטיים ---------- */
+.ln-legal { max-width: 52rem; padding-block: 2.5rem 4rem; }
+.ln-draft {
+  margin: 0 0 1.5rem; padding: .8rem 1.2rem; border-radius: 10px; font-weight: 700; text-align: center;
+  background: #FFF1DE; color: #7A3A00; border: 2px dashed var(--ln-hot);
+}
+.ln-legal-title { color: var(--ln-navy); font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.ln-legal-updated { color: var(--ln-muted); margin: .3rem 0 1.5rem; }
+.ln-legal-intro { font-size: 1.1rem; }
+.ln-legal-sec { margin-top: 2rem; }
+.ln-legal-sec h2 { font-size: 1.35rem; color: var(--ln-navy); margin-bottom: .5rem; }
+.ln-legal-sec p { margin: 0 0 .6rem; }
+.ln-legal-sec ul { margin: 0; padding-inline-start: 1.4rem; }
+.ln-legal-sec li { margin-bottom: .35rem; }
+.ln-legal-back { margin-top: 3rem; font-weight: 700; }
+
+/* ---------- אנימציות ---------- */
+@keyframes ln-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ln-glow {
+  0%, 100% { filter: drop-shadow(0 0 12px rgba(255, 138, 31, .35)); }
+  50% { filter: drop-shadow(0 0 28px rgba(255, 90, 10, .55)); }
+}
+
+@media (max-width: 640px) {
+  .ln-header-in { justify-content: center; }
+  .ln-nav { justify-content: center; }
+  .ln-nav a[href^='#'] { display: none; }
+  .ln-footer-in { flex-direction: column; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ln-root *, .ln-root *::before, .ln-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ln-btn:hover, .ln-price-card:hover { transform: none; }
+}

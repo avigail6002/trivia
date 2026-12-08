@@ -402,7 +402,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .flow-dot.current { box-shadow: 0 0 0 2px var(--gold); }
 .flow-chapter {
   font-size: .72rem; font-weight: 700; color: var(--gold); padding: 0 6px; margin-inline-start: 6px;
-  border-inline-start: 2px solid var(--gold-soft); white-space: nowrap; max-width: 12em; overflow: hidden; text-overflow: ellipsis;
+  border-inline-start: 2px solid var(--gold-soft); white-space: nowrap; max-width: 20em; overflow: hidden; text-overflow: ellipsis;
 }
 .flow-strip .flow-chapter:first-child { margin-inline-start: 0; }
 .flow-strip.compact .flow-dot { width: 22px; height: 22px; border-radius: 5px; font-size: .7rem; }
@@ -734,7 +734,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
   background: var(--success); color: #fff; font-size: .62rem; display: grid; place-items: center; border: 2px solid var(--paper);
 }
 .hp-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.hp-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-name b { overflow-wrap: anywhere; }
 .hp-name small { display: flex; gap: 6px; font-size: .75rem; }
 .hp-score { font-family: var(--font-head); color: var(--navy); font-variant-numeric: tabular-nums; }
 
@@ -1190,3 +1190,126 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 .danger-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .settings-reset { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+
+/* ============================================================
+   חשבונות, רכישות ואזור הניהול (SaaS) – נוסף בשלב "חשבונות ולקוחות"
+   ============================================================ */
+input[type=email], input[type=tel], input[type=date], input[type=month] {
+  width: 100%; font: 1rem var(--font-body); color: var(--ink);
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
+  transition: border-color .15s, box-shadow .15s;
+}
+.toolbar input[type=month] { width: auto; }
+.nowrap { white-space: nowrap; }
+.cell-ltr { text-align: right; unicode-bidi: plaintext; }
+.muted { color: var(--muted); font-weight: 400; }
+
+/* תפריט עליון: יותר פריטים */
+.topbar-inner { gap: 20px; }
+.nav { flex-wrap: wrap; row-gap: 0; }
+.nav a { padding: 8px 11px; }
+.nav a.nav-manage { color: var(--gold-soft); }
+.topbar-user { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.topbar-name { color: var(--cream); opacity: .8; font-size: .9rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+/* דפי כניסה והרשמה */
+.auth-card .login-logo a { display: inline-block; }
+.auth-card input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+.auth-accept { align-items: flex-start; font-weight: 400; font-size: .9rem; margin: 0 0 14px; }
+.auth-accept input { margin-top: 3px; }
+.auth-foot { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; font-size: .92rem; color: var(--muted); }
+.auth-foot a { color: var(--navy); font-weight: 600; }
+.mock-pay .quote-box { text-align: right; }
+.mock-actions { justify-content: center; margin-top: 16px; }
+.mock-actions .btn { width: auto; }
+
+/* כרטיסי נתונים */
+.stat-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 14px 0; }
+.stat-grid .card + .card { margin-top: 0; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.stat small { color: var(--muted); font-weight: 600; }
+.stat b { font-family: var(--font-head); font-size: 1.35rem; color: var(--navy); }
+.stat-grid.big .stat b { font-size: 2rem; }
+.card-title { padding: 16px 20px 6px; }
+.card h2 + .stat-grid, .card h2 + .kv { margin-top: 12px; }
+
+/* חבילות לקנייה */
+.product-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: 14px; }
+.product-card {
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 18px;
+  border: 1px solid var(--gold-soft); border-radius: var(--radius); background: #fff;
+}
+.product-card h3 { font-family: var(--font-head); color: var(--navy); margin: 0; font-size: 1.2rem; }
+.product-price { font-family: var(--font-head); font-size: 1.8rem; font-weight: 900; color: var(--navy); }
+.product-card ul { margin: 0; padding-inline-start: 18px; color: var(--muted); font-size: .92rem; }
+.product-card .btn { margin-top: auto; align-self: stretch; justify-content: center; }
+.inline-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inline-row input, .inline-row select { flex: 1; min-width: 140px; width: auto; }
+.quote-box dl, dl.quote-box { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 10px 0; }
+.quote-box dt, dl.quote-box dt { color: var(--muted); }
+.quote-box dd, dl.quote-box dd { margin: 0; }
+.code-chip.small { font-size: .82rem; letter-spacing: 1px; padding: 0 6px; }
+.badge.purchase-paid, .badge.purchase-granted, .badge.acc-active { color: var(--success); border-color: #B9CFC0; background: #E7F0EA; }
+.badge.purchase-pending { color: #8A6A2E; border-color: var(--gold-soft); background: var(--gold-pale); }
+.badge.purchase-failed, .badge.purchase-refunded, .badge.acc-blocked { color: var(--burgundy); border-color: #DDB7BC; background: #F6E6E8; }
+.plan-badge { color: var(--navy); border-color: var(--gold-soft); }
+.owner-email { font-size: .85rem; color: var(--muted); }
+.owner-filter select { width: auto; min-width: 130px; }
+.need-purchase { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.need-purchase span { flex: 1; min-width: 200px; font-weight: 600; }
+
+/* רשימות רעיונות */
+.pack-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 18px; }
+.pack-cards .card + .card { margin-top: 0; }
+.pack-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.pack-card h2 { font-size: 1.25rem; }
+.pack-title { text-decoration: none; color: var(--navy); font-family: var(--font-head); font-weight: 700; padding: 0; text-align: right; }
+.pack-title:hover { text-decoration: underline; }
+.pack-card .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pack-card .btn { margin-top: auto; }
+.table tbody tr.row-selected { background: var(--gold-pale); }
+.table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--navy); }
+.btn-link.crumbs { text-decoration: none; padding: 0; }
+.pick-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.pick-list li { padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.pick-list li:last-child { border-bottom: none; }
+.pick-list .check-line { margin: 0; font-weight: 400; }
+.toolbar.compact { padding: 0; }
+
+/* אזור הניהול */
+.manage-nav {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: -12px 0 22px; padding: 6px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 99px; box-shadow: var(--shadow);
+}
+.manage-nav a { padding: 6px 14px; border-radius: 99px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: .92rem; }
+.manage-nav a:hover { color: var(--navy); background: var(--gold-pale); }
+.manage-nav a.active { background: var(--navy); color: var(--cream); }
+.th-sort { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.th-sort:hover { text-decoration: underline; }
+.row-muted td { opacity: .6; }
+.detail-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 18px; }
+.detail-grid .card + .card { margin-top: 0; }
+.detail-grid + .card, .detail-grid ~ .card { margin-top: 18px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 12px 0 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; }
+.grant-row { margin: 16px 0 0; }
+.copy-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.copy-row input { flex: 1; font-size: .85rem; }
+.switch { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; cursor: pointer; white-space: nowrap; }
+.switch input { width: 18px; height: 18px; accent-color: var(--success); }
+.trial-form { margin-bottom: 18px; }
+.trial-form input[type=number] { width: 90px; }
+.check-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 12px; }
+.check-group legend { font-weight: 600; color: var(--navy); font-size: .92rem; padding: 0 6px; }
+.check-group .check-line { margin-top: 6px; font-weight: 400; }
+.audit-details { font-size: .78rem; color: var(--muted); direction: ltr; unicode-bidi: plaintext; word-break: break-all; }
+
+/* ---------- בועה לטקסט שנחתך (overflowTip.js) ---------- */
+.overflow-tip {
+  position: fixed; z-index: 100000; max-width: min(36rem, 90vw); padding: 7px 12px; border-radius: 10px;
+  background: #14182B; color: #fff; font: 600 15px/1.4 system-ui, 'Segoe UI', Arial, sans-serif; direction: rtl; text-align: start;
+  white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.15);
+  pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s;
+}
+.overflow-tip.is-on { opacity: 1; transform: none; }

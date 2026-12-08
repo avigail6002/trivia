@@ -40,6 +40,7 @@ const SCHEMA = {
     target         INTEGER,                             -- בום: המספר הסודי (NULL = הגרלה בפתיחה)
     target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד
     media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
+    owner_id       INTEGER,                             -- החשבון שהשאלה שייכת למאגר שלו
     created_at    TEXT    DEFAULT (datetime('now','localtime'))
   )`,
   players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -62,6 +63,11 @@ const SCHEMA = {
     settings        TEXT NOT NULL DEFAULT '{}',         -- JSON {eliminated_mode, exact_bonus, boom_bonus, boom_guess_sec, finalists}
     chapter_titles  TEXT NOT NULL DEFAULT '{}',         -- JSON {"1": "כותרת"}
     chapter_no      INTEGER NOT NULL DEFAULT 0,         -- הפרק הנוכחי (0 = עוד לא נפתח פרק)
+    owner_id        INTEGER,                            -- החשבון שיצר את המשחק
+    screen_key      TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))),  -- מפתח למסך ההקרנה (?k=)
+    max_players     INTEGER,                            -- מגבלת משתתפים (NULL = ללא מגבלה)
+    plan            TEXT NOT NULL DEFAULT '',           -- '' | trial | event | subscription
+    purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
     created_at      TEXT DEFAULT (datetime('now','localtime'))
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -114,6 +120,135 @@ const SCHEMA = {
     ms          INTEGER NOT NULL DEFAULT 0,             -- זמן התגובה מפתיחת השלב
     created_at  TEXT DEFAULT (datetime('now','localtime')),
     UNIQUE (game_id, question_id, player_id, kind, seq)
+  )`,
+  // ---------- חשבונות, רכישות וניהול ----------
+  accounts: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    email       TEXT UNIQUE NOT NULL,                  -- באותיות קטנות
+    name        TEXT NOT NULL DEFAULT '',
+    phone       TEXT NOT NULL DEFAULT '',
+    pass_hash   TEXT NOT NULL DEFAULT '',              -- scrypt$salt$hash, או 'env' (סיסמת המנהלת מ-.env)
+    role        TEXT NOT NULL DEFAULT 'owner',         -- owner | admin
+    status      TEXT NOT NULL DEFAULT 'active',        -- active | blocked
+    created_at  TEXT DEFAULT (datetime('now','localtime')),
+    last_login  TEXT,
+    login_count INTEGER NOT NULL DEFAULT 0
+  )`,
+  password_resets: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT UNIQUE NOT NULL,                   -- SHA-256 של הקוד
+    account_id INTEGER NOT NULL,
+    expires    INTEGER NOT NULL,                       -- מילישניות
+    used_at    TEXT,
+    created_by INTEGER,                                -- NULL = הלקוח עצמו, אחרת מזהה המנהלת
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  sessions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    sid     TEXT PRIMARY KEY,
+    sess    TEXT NOT NULL,
+    expires INTEGER NOT NULL
+  )`,
+  audit_log: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id    INTEGER,
+    actor_email TEXT NOT NULL DEFAULT '',
+    action      TEXT NOT NULL,
+    target      TEXT NOT NULL DEFAULT '',
+    details     TEXT NOT NULL DEFAULT '{}',
+    at          TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  app_settings: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT ''
+  )`,
+  products: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind          TEXT NOT NULL DEFAULT 'event',       -- event | subscription
+    name          TEXT NOT NULL,
+    description   TEXT NOT NULL DEFAULT '',
+    max_players   INTEGER NOT NULL DEFAULT 30,
+    price_agorot  INTEGER NOT NULL DEFAULT 0,
+    valid_hours   INTEGER NOT NULL DEFAULT 48,         -- כרטיס אירוע: תוקף מרגע השימוש
+    period_days   INTEGER NOT NULL DEFAULT 30,         -- מנוי: אורך התקופה
+    active        INTEGER NOT NULL DEFAULT 1,
+    sort          INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  coupons: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    code         TEXT UNIQUE NOT NULL,                 -- באותיות גדולות
+    kind         TEXT NOT NULL DEFAULT 'percent',      -- percent | fixed | free
+    value        INTEGER NOT NULL DEFAULT 0,           -- percent: 1..100, fixed: אגורות
+    product_ids  TEXT NOT NULL DEFAULT '[]',           -- JSON, ריק = כל המוצרים
+    max_uses     INTEGER,                              -- NULL = ללא הגבלה
+    used_count   INTEGER NOT NULL DEFAULT 0,
+    per_account  INTEGER NOT NULL DEFAULT 1,           -- 0 = ללא הגבלה
+    valid_from   TEXT,
+    valid_until  TEXT,
+    active       INTEGER NOT NULL DEFAULT 1,
+    note         TEXT NOT NULL DEFAULT '',
+    created_at   TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  coupon_uses: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    coupon_id   INTEGER NOT NULL,
+    account_id  INTEGER NOT NULL,
+    purchase_id INTEGER,
+    at          TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  purchases: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id      INTEGER NOT NULL,
+    product_id      INTEGER,
+    kind            TEXT NOT NULL DEFAULT 'event',     -- העתק מהמוצר בזמן הרכישה
+    product_name    TEXT NOT NULL DEFAULT '',
+    max_players     INTEGER NOT NULL DEFAULT 0,
+    valid_hours     INTEGER NOT NULL DEFAULT 48,
+    period_days     INTEGER NOT NULL DEFAULT 30,
+    price_agorot    INTEGER NOT NULL DEFAULT 0,
+    discount_agorot INTEGER NOT NULL DEFAULT 0,
+    paid_agorot     INTEGER NOT NULL DEFAULT 0,
+    coupon_id       INTEGER,
+    coupon_code     TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL DEFAULT 'pending',   -- pending | paid | failed | refunded | granted
+    provider        TEXT NOT NULL DEFAULT '',
+    provider_ref    TEXT NOT NULL DEFAULT '',
+    game_id         INTEGER,                           -- כרטיס אירוע: המשחק שבו נוצל
+    valid_until     INTEGER,                           -- מילישניות
+    note            TEXT NOT NULL DEFAULT '',
+    granted_by      INTEGER,
+    created_at      TEXT DEFAULT (datetime('now','localtime')),
+    created_ms      INTEGER,
+    paid_at         TEXT
+  )`,
+  idea_packs: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category    TEXT NOT NULL DEFAULT '',
+    active      INTEGER NOT NULL DEFAULT 1,
+    sort        INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT DEFAULT (datetime('now','localtime'))
+  )`,
+  idea_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    pack_id        INTEGER NOT NULL REFERENCES idea_packs(id) ON DELETE CASCADE,
+    text           TEXT    NOT NULL,
+    type           TEXT    NOT NULL DEFAULT 'choice',
+    options        TEXT    NOT NULL DEFAULT '[]',
+    category       TEXT    DEFAULT '',
+    difficulty     INTEGER DEFAULT 2,
+    time_limit_sec INTEGER DEFAULT 15,
+    answer_value   REAL,
+    unit           TEXT    NOT NULL DEFAULT '',
+    scale          TEXT    NOT NULL DEFAULT 'percent',
+    tolerance      REAL,
+    ask_option     INTEGER NOT NULL DEFAULT 1,
+    target         INTEGER,
+    target_prime   INTEGER NOT NULL DEFAULT 0,
+    media          TEXT    NOT NULL DEFAULT '',
+    sort           INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT    DEFAULT (datetime('now','localtime'))
   )`,
 };
 const TABLES = Object.keys(SCHEMA);
@@ -240,5 +375,23 @@ function migrate() {
 migrate();
 // אינדקס לחישובי ניקוד לפי שחקן (סכום הנקודות של כל שחקן בערב, דף השחקנים) – ביצועים בלבד, לא משנה תוצאות
 db.exec('CREATE INDEX IF NOT EXISTS idx_answers_player_game ON answers (player_id, game_id)');
+db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
+  CREATE INDEX IF NOT EXISTS idx_questions_owner ON questions (owner_id);
+  CREATE INDEX IF NOT EXISTS idx_game_players_player ON game_players (player_id);
+  CREATE INDEX IF NOT EXISTS idx_purchases_account ON purchases (account_id);
+  CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires);
+  CREATE INDEX IF NOT EXISTS idx_idea_questions_pack ON idea_questions (pack_id);`);
+// משחקים ישנים בלי מפתח מסך
+db.exec(`UPDATE games SET screen_key = lower(hex(randomblob(12))) WHERE screen_key IS NULL OR screen_key = ''`);
+// ערכים התחלתיים: מוצרים (רק כשהטבלה ריקה) והגדרות
+if (!db.prepare('SELECT 1 FROM products LIMIT 1').get()) {
+  const ins = db.prepare(`INSERT INTO products (kind, name, max_players, price_agorot, valid_hours, period_days, sort)
+    VALUES (?, ?, ?, ?, 48, 30, ?)`);
+  ins.run('event', 'אירוע קטן', 30, 6900, 1);
+  ins.run('event', 'אירוע בינוני', 80, 11900, 2);
+  ins.run('event', 'אירוע גדול', 200, 18900, 3);
+  ins.run('subscription', 'מנוי חודשי', 200, 3900, 4);
+}
+db.prepare(`INSERT OR IGNORE INTO app_settings (key, value) VALUES ('trial_players', '5')`).run();
 
 module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR };

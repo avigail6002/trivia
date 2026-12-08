@@ -22,10 +22,13 @@ export function initialsOf(text = '') {
 }
 
 // גודל הגופן לפי אורך הטקסט, כדי שגם שם של 5–6 אותיות ייכנס בעיגול
-function fontFor(label, size) {
+// יחס גודל הגופן לקוטר העיגול לפי אורך הכיתוב – כדי שגם שם של 6 אותיות ייכנס במלואו
+function scaleFor(label) {
   const n = [...label].length;
-  const k = n <= 2 ? 0.38 : n === 3 ? 0.32 : n === 4 ? 0.26 : n === 5 ? 0.22 : 0.19;
-  return Math.max(9, size * k);
+  return n <= 2 ? 0.38 : n === 3 ? 0.35 : n === 4 ? 0.315 : n === 5 ? 0.285 : 0.255;
+}
+function fontFor(label, size) {
+  return Math.max(9, size * scaleFor(label));
 }
 
 export default function Avatar({ avatar = {}, name = '', size = 48, className = '', style, title }) {
@@ -49,7 +52,7 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
       className={`avatar ${className}`} title={title ?? name}
       style={{
         ...base, background: bg, color: '#fff', fontWeight: 700,
-        fontFamily: "'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1,
+        fontFamily: "'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
         whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
       }}
     >

@@ -7,7 +7,7 @@ import { primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { sound } from './sound.js';
 import OnlinePanel from './OnlinePanel.jsx';
 
-// שליטה במשחק ישירות ממסך ההקרנה – רק כשהמחשב מחובר כמנהל.
+// שליטה במשחק ישירות ממסך ההקרנה – רק כשהמחשב מחובר כמנהלת או כבעל המשחק.
 // פס כפתורים שקוף בתחתית (מתגלה בתנועת עכבר) + קיצורי מקלדת:
 // רווח/Enter/←/PageDown – הפעולה הבאה · →/PageUp – חזרה לשאלה הקודמת (כמו בלוח המנחה)
 // S – סגירה וחשיפה מיד · P – השהיה/המשך · M – תפריט (התחלה מחדש, סיום הערב, לוח המנחה)
@@ -15,8 +15,12 @@ import OnlinePanel from './OnlinePanel.jsx';
 export default function ScreenRemote({ id }) {
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
-    api('/api/me').then((r) => setAdmin(!!r.admin)).catch(() => {});
-  }, []);
+    // מנהלת, או בעל המשחק המחובר (הגישה למשחק נבדקת בשרת)
+    api('/api/me').then((r) => {
+      if (r.admin) setAdmin(true);
+      else if (r.account) api(`/api/games/${id}`).then(() => setAdmin(true)).catch(() => {});
+    }).catch(() => {});
+  }, [id]);
   return admin ? <Remote id={id} /> : null;
 }
 

@@ -18,20 +18,38 @@ if (process.execArgv.some((a) => a.startsWith('--watch'))) {
   console.warn('⚠ השרת רץ במצב פיתוח (node --watch): כל שמירת קובץ מאתחלת אותו. בערב משחק אמיתי הריצי npm start');
 }
 
+const PROD = process.env.NODE_ENV === 'production';
+// מאחורי פרוקסי (Railway וכד'): IP אמיתי להגבלת ניסיונות, ועוגייה מאובטחת
+if (PROD) app.set('trust proxy', 1);
+if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me')) {
+  console.warn('⚠ SESSION_SECRET לא הוגדר – חובה להגדיר מחרוזת אקראית בייצור');
+}
+
 app.use(express.json());
 // rawBody: נקודת הקצה של ימות מפענחת את הגוף בעצמה (בלי מגבלות המערך/המפתחות של qs)
 // parameterLimit: שיחה ארוכה מאוד שולחת הרבה ערכים – ברירת המחדל (1000) הייתה מחזירה שגיאה במקום תשובה לימות
 app.use(express.urlencoded({ extended: true, limit: '2mb', parameterLimit: 100000, verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
-app.use(session({
+const SqliteStore = require('./middleware/sessionStore');
+const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'change-me',
+  store: new SqliteStore(),
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', maxAge: 12 * 60 * 60 * 1000 },
-}));
+  cookie: { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 14 * 24 * 60 * 60 * 1000 },
+});
+app.use(sessionMiddleware);
+// אותו חיבור גם ב-socket.io (מסך הקרנה של בעל המשחק בלי מפתח)
+io.engine.use(sessionMiddleware);
 
-const { requireAdmin } = require('./middleware/auth');
+const { requireAccount, requireAdmin, sessionOwnsGame } = require('./middleware/auth');
+const accounts = require('./services/accounts');
 const game = require('./services/game');
+const purchases = require('./services/purchases');
+// חשבון המנהלת + שיוך נתונים קיימים (לפני שמתחילים לקבל בקשות)
+accounts.ensureAdmin();
 game.init(io);
+// רכישות שלא שולמו תוך שעתיים – נכשלות ומשחררות את הקופון
+setInterval(() => { try { purchases.expireStale(); } catch (err) { console.error('expireStale', err); } }, 10 * 60 * 1000).unref();
 
 // תמונות האייקונים של השחקנים – ציבוריות (מוצגות במסך ההקרנה)
 app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '7d', fallthrough: false }));
@@ -39,14 +57,30 @@ app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '7d', fallthrough: fals
 app.use('/media', express.static(MEDIA_DIR, { maxAge: '7d', fallthrough: false }));
 
 app.use('/api', require('./routes/auth'));
-app.use('/api/questions', requireAdmin, require('./routes/questions'));
-app.use('/api/players', requireAdmin, require('./routes/players'));
-app.use('/api/games', requireAdmin, require('./routes/games'));
+// מחירים לדף הנחיתה – ציבורי
+app.get('/api/public/products', (req, res) => {
+  res.json(require('./services/products').listActive().map(({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days }) =>
+    ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days })));
+});
+app.use('/api/questions', requireAccount, require('./routes/questions'));
+app.use('/api/players', requireAccount, require('./routes/players'));
+app.use('/api/games', requireAccount, require('./routes/games'));
+app.use('/api/billing', require('./routes/billing'));
+app.use('/api/ideas', requireAccount, require('./routes/ideas'));
+app.use('/api/admin', requireAccount, requireAdmin, require('./routes/admin'));
 
-// מסך ההקרנה: גלוי ללא סיסמה, בלי לחשוף את האחוזים עד החשיפה
+// מפתח המסך נכון? (השוואה בזמן קבוע)
+const keyOk = (g, k) => Boolean(g && k && g.screen_key) && accounts.safeEqual(String(k), g.screen_key);
+
+// מסך ההקרנה: עם המפתח (?k=) או לבעל המשחק / למנהלת המחוברים. בלי לחשוף את האחוזים עד החשיפה
 app.get('/api/screen/:id', (req, res) => {
   try {
-    res.json(game.snapshot(Number(req.params.id)));
+    const g = game.getGame(Number(req.params.id));
+    if (!g) return res.status(404).json({ error: 'המשחק לא נמצא' });
+    if (!keyOk(g, req.query.k) && !sessionOwnsGame(req.session, g)) {
+      return res.status(403).json({ error: 'חסר מפתח מסך. פתחו את הקישור למסך מלוח המנחה' });
+    }
+    res.json(game.snapshot(g.id));
   } catch (err) {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
   }
@@ -82,7 +116,15 @@ app.use((err, req, res, next) => {
 });
 
 io.on('connection', (socket) => {
-  socket.on('watch', (gameId) => socket.join('game:' + Number(gameId)));
+  // {id, k} – עם מפתח המסך; מספר בלבד – רק לבעל המשחק / למנהלת המחוברים
+  socket.on('watch', (arg) => {
+    try {
+      const obj = arg && typeof arg === 'object';
+      const g = game.getGame(Number(obj ? arg.id : arg));
+      if (!g) return;
+      if ((obj && keyOk(g, arg.k)) || sessionOwnsGame(socket.request.session, g)) socket.join('game:' + g.id);
+    } catch (err) { console.error('watch', err); }
+  });
 });
 
 server.listen(PORT, () => {
