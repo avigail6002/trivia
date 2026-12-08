@@ -209,7 +209,8 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
           {hitPhase >= 3 && winner && (
             <div className="sx-hit-name" style={{ left: `${(galW + W - PANEL_W * rem) / 2}px` }}>
               <b>{winner.name}</b>
-              <span>מנצח/ת בפרק · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}</span>
+              <span>{boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}</span>
+              {boom.final === false && state.stage === 'boom_end' && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
             </div>
           )}
         </div>

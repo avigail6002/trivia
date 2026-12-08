@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
+import GoogleButton, { GOOGLE_ERRORS } from '../components/GoogleButton.jsx';
 
 // דפי הכניסה: כניסה, הרשמה, שכחתי סיסמה ואיפוס סיסמה – באותה מסגרת עיצובית
 
@@ -24,9 +25,11 @@ export default function Login() {
   const { ready, account, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [params] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  // חזרה מ-Google עם שגיאה: /login?google=...
+  const [error, setError] = useState(() => (params.get('google') ? GOOGLE_ERRORS[params.get('google')] || GOOGLE_ERRORS.failed : ''));
   const [busy, setBusy] = useState(false);
 
   if (ready && account) return <Navigate to={location.state?.from || '/admin'} replace />;
@@ -55,6 +58,7 @@ export default function Login() {
       </>}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {/* <GoogleButton next={location.state?.from || '/admin'} /> */}
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="email">מייל</label>
@@ -100,6 +104,7 @@ export function Signup() {
   return (
     <AuthShell subtitle="הרשמה חינם – משחק ניסיון מוכן מיד" foot={<span>כבר רשומים? <Link to="/login">כניסה</Link></span>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {/* <GoogleButton signup /> */}
       <form onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="su-name">שם</label>

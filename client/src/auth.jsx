@@ -4,12 +4,18 @@ import { api, setUnauthorizedHandler } from './api.js';
 
 const AuthContext = createContext(null);
 
-// מצב הכניסה: account = null (לא מחובר) / אובייקט החשבון; ready = הבדיקה הראשונה הסתיימה
+// מצב הכניסה: account = null (לא מחובר) / אובייקט החשבון; ready = הבדיקה הראשונה הסתיימה.
+// canStart = false – אין זכאות להפעלת משחק (פס האזהרה ונעילת "פתיחת הלובי"). מתעדכן ב-refresh()
 export function AuthProvider({ children }) {
-  const [me, setMe] = useState({ ready: false, admin: false, account: null });
+  const [me, setMe] = useState({ ready: false, admin: false, account: null, canStart: true });
 
   const apply = useCallback((data) => {
-    setMe({ ready: true, admin: Boolean(data && data.admin), account: (data && data.account) || null });
+    setMe({
+      ready: true,
+      admin: Boolean(data && data.admin),
+      account: (data && data.account) || null,
+      canStart: data ? data.can_start !== false : true,
+    });
   }, []);
 
   const refresh = useCallback(async () => {
@@ -51,6 +57,7 @@ export function AuthProvider({ children }) {
     admin: me.admin,
     isAdmin: me.admin,
     loggedIn: Boolean(me.account),
+    canStart: me.canStart,
     login, signup, logout, refresh,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

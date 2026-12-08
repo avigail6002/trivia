@@ -1,15 +1,25 @@
 // אזור הניהול (מנהלת בלבד): לוח בקרה, לקוחות, מוצרים, הגדרות, קופונים, רשימות רעיונות, מכירות ויומן פעולות.
 // כל שינוי נרשם ב-audit_log
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
-const { db } = require('../db');
+const multer = require('multer');
+const { db, RECEIPT_DIR, BRAND_DIR } = require('../db');
+const { imageInfo } = require('../services/imageInfo');
+const authLog = require('../services/authLog');
 const accounts = require('../services/accounts');
 const audit = require('../services/audit');
 const mailer = require('../services/mailer');
+const mailTemplates = require('../services/mailTemplates');
 const products = require('../services/products');
 const coupons = require('../services/coupons');
 const purchases = require('../services/purchases');
 const settings = require('../services/settings');
 const ideas = require('../services/ideas');
+const tickets = require('../services/tickets');
+const landing = require('../services/landing');
+const legal = require('../services/legal');
 const Q = require('../services/questions');
 const game = require('../services/game');
 
@@ -41,12 +51,25 @@ router.get('/stats', handle(() => {
     purchases_month: one(`SELECT COUNT(*) AS n FROM purchases WHERE status IN ('paid','granted') AND substr(paid_at, 1, 7) = ?`, month).n,
     active_games: one(`SELECT COUNT(*) AS n FROM games WHERE status = 'live'`).n,
     games_total: one('SELECT COUNT(*) AS n FROM games').n,
+    tickets: tickets.counts(),
+    auth: authLog.summary(),
     month,
   };
 }));
 
+// ---------- יומן כניסות והרשמות ----------
+router.get('/auth-events', handle((req) => ({
+  ...authLog.list({
+    kind: String(req.query.kind || ''), ok: String(req.query.ok || ''), q: String(req.query.q || ''),
+    account: req.query.account || null, from: String(req.query.from || ''), to: String(req.query.to || ''),
+    limit: req.query.limit, offset: req.query.offset,
+  }),
+  summary: authLog.summary(),
+})));
+
 // ---------- לקוחות ----------
 const ACCOUNT_SQL = `SELECT a.id, a.email, a.name, a.phone, a.role, a.status, a.created_at, a.last_login, a.login_count,
+  a.signup_method, (a.google_sub IS NOT NULL) AS google, (a.pass_hash <> '') AS has_password,
   (SELECT COUNT(*) FROM games g WHERE g.owner_id = a.id) AS games_count,
   (SELECT COUNT(*) FROM purchases p WHERE p.account_id = a.id AND p.status IN ('paid','granted')) AS purchases_count,
   (SELECT COALESCE(SUM(p.paid_agorot), 0) FROM purchases p WHERE p.account_id = a.id AND p.status = 'paid') AS purchases_total_agorot
@@ -77,6 +100,10 @@ router.get('/accounts/:id', handle((req) => {
     games: game.listGames(account.id),
     purchases: purchases.forAccount(account.id),
     entitlement: purchases.entitlement(account.id),
+    auth_events: authLog.list({ account: account.id, limit: 15 }).items,
+    // איך שולם כל משחק (קופון / העברה / ניסיון...) – לטבלת המשחקים בכרטיס הלקוח
+    game_pay: Object.fromEntries(purchases.listGames({ account: account.id }).items.map((g) => [g.id, { pay: g.pay, purchase: g.purchase }])),
+    tickets: tickets.list({ account: account.id }).slice(0, 20),
   };
 }));
 
@@ -100,6 +127,46 @@ router.post('/accounts/:id/reset-link', handle(async (req) => {
   if (send) sent = (await mailer.sendReset(a, token)).ok;
   log(req, 'reset_link', `account:${a.id}`, { email: a.email, send, sent });
   return { url, sent };
+}));
+
+// עריכת פרטים: { name?, email?, phone? }. שינוי מייל – הלקוח מקבל הודעה (לכתובת החדשה ולישנה)
+router.put('/accounts/:id', handle(async (req) => {
+  const a = mustAccount(req.params.id);
+  const { fields, error } = accounts.validateProfile(req.body || {}, a);
+  if (error) throw bad(error);
+  accounts.updateProfile(a.id, fields);
+  const emailChanged = fields.email !== undefined && fields.email !== a.email;
+  let sent = null;
+  if (emailChanged) sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { email: { from: a.email, to: fields.email } })).ok;
+  log(req, 'account_update', `account:${a.id}`, { before: { name: a.name, email: a.email, phone: a.phone }, after: fields, sent });
+  return { ok: true, account: mustAccount(a.id), sent };
+}));
+
+// סיסמה חדשה שהמנהלת קובעת: { password, send } – send: הסיסמה נשלחת ללקוח במייל. כל החיבורים של הלקוח מתנתקים
+router.post('/accounts/:id/password', handle(async (req) => {
+  const a = mustAccount(req.params.id);
+  const password = String((req.body && req.body.password) || '');
+  const error = accounts.validatePassword(password);
+  if (error) throw bad(error);
+  accounts.setPassword(a.id, password);
+  accounts.dropSessions(a.id);
+  const send = Boolean(req.body && req.body.send);
+  const sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { password: send ? password : true })).ok;
+  log(req, 'account_password', `account:${a.id}`, { email: a.email, send, sent });
+  return { ok: true, sent };
+}));
+
+// מחיקת חשבון: { confirm: המייל של החשבון } – הגנה מלחיצה בטעות
+router.delete('/accounts/:id', handle((req) => {
+  const a = mustAccount(req.params.id);
+  if (a.role === 'admin') throw bad('אי אפשר למחוק חשבון מנהלת');
+  if (accounts.normEmail(req.body && req.body.confirm) !== a.email) throw bad('כדי למחוק, הקלידו את כתובת המייל של החשבון');
+  if (db.prepare(`SELECT 1 FROM games WHERE owner_id = ? AND status = 'live' LIMIT 1`).get(a.id)) {
+    throw bad('ללקוח יש משחק פעיל עכשיו. אפשר למחוק אחרי שהמשחק יסתיים');
+  }
+  const out = accounts.remove(a.id);
+  log(req, 'account_delete', `account:${a.id}`, { email: a.email, name: a.name, games: a.games_count, purchases: a.purchases_count });
+  return { ok: true, ...out };
 }));
 
 router.post('/accounts/:id/grant', handle((req) => {
@@ -150,9 +217,93 @@ router.put('/settings', handle((req) => {
     if (!Number.isInteger(n) || n < 0 || n > 1000) throw bad('מספר המשתתפים במשחק ניסיון חייב להיות בין 0 ל-1000');
     settings.set('trial_players', n);
   }
+  if (body.trial_enabled !== undefined) settings.set('trial_enabled', Boolean(body.trial_enabled));
   const after = settings.all();
   log(req, 'settings_update', 'settings', { before, after });
   return after;
+}));
+
+// ---------- דף הנחיתה ----------
+router.get('/landing', handle(() => ({ ...landing.get(), trial_players: settings.trialPlayers() })));
+
+router.put('/landing', handle((req) => {
+  const before = landing.get();
+  const after = landing.save(req.body || {});
+  log(req, 'landing_update', 'landing', { before, after });
+  return { ...after, trial_players: settings.trialPlayers() };
+}));
+
+// ---------- מסמכים משפטיים ----------
+router.get('/legal', handle(() => legal.get()));
+
+router.put('/legal', handle((req) => {
+  const before = legal.get();
+  const after = legal.save(req.body || {});
+  const changed = legal.DOCS.filter((id) => JSON.stringify(before.docs[id]) !== JSON.stringify(after.docs[id]));
+  log(req, 'legal_update', 'legal', { docs: changed, draft: after.draft, vars: after.vars });
+  return after;
+}));
+
+// ---------- מיילים ----------
+router.get('/mail', handle(() => mailer.status()));
+
+// הטקסטים של המיילים: התבניות (עם ברירות המחדל) והשינויים השמורים
+router.get('/mail/templates', handle(() => ({ templates: mailTemplates.list(), ...mailTemplates.get(), header: mailTemplates.header() })));
+
+// ראש המייל: { mode: text | image, size, bg }
+router.put('/mail/header', handle((req) => {
+  const b = req.body || {};
+  const { header } = mailTemplates.setHeader({ mode: b.mode, size: b.size, bg: b.bg });
+  log(req, 'mail_header_update', 'mail_templates', { mode: header.mode, size: header.size, bg: header.bg });
+  return header;
+}));
+
+// העלאת לוגו למיילים (multipart: logo) – PNG / JPEG / GIF עד 2MB (תוכנות דואר רבות לא מציגות SVG או WebP)
+const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } }).single('logo');
+router.post('/mail/logo', handle(async (req, res) => {
+  await new Promise((resolve, reject) => logoUpload(req, res, (err) => (err
+    ? reject(bad(err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 2MB)' : 'העלאת התמונה נכשלה')) : resolve())));
+  if (!req.file) throw bad('בחרו קובץ תמונה');
+  const info = imageInfo(req.file.buffer);
+  if (!info) throw bad('הקובץ צריך להיות תמונת PNG, JPG או GIF');
+  if (info.width < 20 || info.height < 20 || info.width > 4000 || info.height > 4000) throw bad('מידות התמונה אינן מתאימות ללוגו');
+  const name = 'mail-logo-' + crypto.createHash('sha256').update(req.file.buffer).digest('hex').slice(0, 20) + info.ext;
+  fs.writeFileSync(path.join(BRAND_DIR, name), req.file.buffer);
+  const { header, previous } = mailTemplates.setHeader({ file: name, width: info.width, height: info.height });
+  if (previous && /^mail-logo-[a-f0-9]+.(png|jpg|gif)$/.test(previous)) fs.rmSync(path.join(BRAND_DIR, previous), { force: true });
+  log(req, 'mail_logo_upload', 'mail_templates', { file: name, width: info.width, height: info.height });
+  return header;
+}));
+
+router.put('/mail/templates', handle((req) => {
+  const before = mailTemplates.get();
+  const after = mailTemplates.save(req.body || {});
+  log(req, 'mail_templates_update', 'mail_templates', { before, after });
+  return { templates: mailTemplates.list(), ...after };
+}));
+
+const mustTemplate = (id) => {
+  const t = String(id || 'test');
+  if (!mailTemplates.has(t)) throw bad('תבנית מייל לא מוכרת');
+  return t;
+};
+
+// תצוגה מקדימה עם פרטים לדוגמה: { template, text } – text = טיוטת הטקסטים מהטופס
+router.post('/mail/preview', handle((req) => {
+  const body = req.body || {};
+  const m = mailer.preview(mustTemplate(body.template), body.text ? { text: body.text } : null);
+  return { subject: m.subject, html: m.html, text: m.text };
+}));
+
+// מייל בדיקה לכתובת של המנהלת המחוברת: { template?, text? } – בלי תבנית: מייל הבדיקה הרגיל
+router.post('/mail/test', handle(async (req) => {
+  const body = req.body || {};
+  const template = mustTemplate(body.template);
+  const st = mailer.status();
+  if (!st.configured) throw bad('שליחת המיילים עוד לא הוגדרה: חסרים BREVO_API_KEY ו-MAIL_FROM_EMAIL בקובץ ההגדרות');
+  const r = await mailer.sendTest(req.account.email, template, body.text ? { text: body.text } : null);
+  if (!r.ok) throw httpError(502, 'Brevo דחתה את השליחה. בדקו את המפתח ושהשולח מאומת (פרטים ביומן השרת)');
+  return { ok: true, to: req.account.email };
 }));
 
 // ---------- קופונים ----------
@@ -251,6 +402,18 @@ router.post('/ideas/:id/questions', handle((req, res) => {
   return ideas.getIdea(id);
 }));
 
+// עדכון מרוכז של שאלות ברשימה: { ids, set } (כמו במאגר השאלות)
+router.post('/ideas/:id/questions/bulk', handle((req) => {
+  const pack = ideas.getPack(req.params.id);
+  if (!pack) throw nf('הרשימה לא נמצאה');
+  const out = Q.bulkUpdate(req.body && req.body.ids, req.body && req.body.set, {
+    load: (qid) => { const it = ideas.getIdea(qid); return it && it.pack_id === pack.id ? it : null; },
+    save: (qid, q) => ideas.updateIdea(qid, q),
+  });
+  log(req, 'idea_questions_bulk', `idea_pack:${pack.id}`, { count: out.changed, set: req.body && req.body.set });
+  return out;
+}));
+
 const mustIdea = (req) => {
   const it = ideas.getIdea(req.params.qid);
   if (!it || it.pack_id !== Number(req.params.id)) throw nf('השאלה לא נמצאה');
@@ -274,9 +437,132 @@ router.delete('/ideas/:id/questions/:qid', handle((req) => {
   return { ok: true };
 }));
 
+// ---------- פניות ----------
+const mustTicket = (id) => {
+  const t = tickets.get(id);
+  if (!t) throw nf('הפנייה לא נמצאה');
+  return t;
+};
+
+router.get('/tickets', handle((req) => ({
+  items: tickets.list({
+    q: req.query.q, status: req.query.status, topic: req.query.topic, waiting: req.query.waiting === '1',
+    account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort,
+  }),
+  counts: tickets.counts(),
+})));
+
+router.get('/tickets/:id', handle((req) => {
+  const t = mustTicket(req.params.id);
+  tickets.markRead(t.id, 'admin');
+  return { ticket: { ...t, admin_unread: false }, messages: tickets.messages(t.id) };
+}));
+
+// מענה: { body, close } – close חסר = true (המענה סוגר את הפנייה). המענה נשלח ללקוח במייל
+router.post('/tickets/:id/reply', handle(async (req) => {
+  const t = mustTicket(req.params.id);
+  const close = !(req.body && req.body.close === false);
+  const { ticket, messageId, body } = tickets.adminReply(t, req.account.id, req.body && req.body.body, { close });
+  const sent = ticket.email ? (await mailer.sendTicketReply(ticket, body)).ok : false;
+  if (sent) tickets.markEmailed(messageId);
+  log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent });
+  return { ticket, messages: tickets.messages(t.id), sent };
+}));
+
+router.post('/tickets/:id/status', handle((req) => {
+  const t = mustTicket(req.params.id);
+  const status = String(req.body && req.body.status);
+  const ticket = tickets.setStatus(t, status, req.account.id);
+  log(req, status === 'closed' ? 'ticket_close' : 'ticket_reopen', `ticket:${t.id}`, { email: t.email });
+  return { ticket, messages: tickets.messages(t.id) };
+}));
+
 // ---------- מכירות ויומן ----------
 router.get('/purchases', handle((req) => purchases.list({
-  status: req.query.status || '', month: req.query.month || '', account: req.query.account || null,
+  status: req.query.status || '', month: req.query.month || '', account: req.query.account || null, method: String(req.query.method || ''),
+})));
+
+// ---------- תשלומים ידניים ואסמכתאות ----------
+// אסמכתא: תמונה או PDF עד 8MB. נשמרת בשם אקראי ב-data/receipts ונגישה רק דרך אזור הניהול
+const RECEIPT_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'application/pdf': '.pdf' };
+const RECEIPT_MIME = Object.fromEntries(Object.entries(RECEIPT_TYPES).map(([m, e]) => [e, m]));
+const receiptUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, Boolean(RECEIPT_TYPES[file.mimetype])),
+}).single('receipt');
+
+// multer כ-promise (שגיאת גודל → 400)
+const parseReceipt = (req, res) => new Promise((resolve, reject) => {
+  receiptUpload(req, res, (err) => {
+    if (!err) return resolve();
+    reject(err.code === 'LIMIT_FILE_SIZE' ? bad('קובץ האסמכתא גדול מדי (עד 8MB)') : bad('העלאת האסמכתא נכשלה'));
+  });
+});
+
+// בדיקת תוכן הקובץ (לא רק הסוג שהדפדפן הצהיר)
+const MAGIC = { '.jpg': [0xff, 0xd8, 0xff], '.png': [0x89, 0x50, 0x4e, 0x47], '.gif': [0x47, 0x49, 0x46], '.pdf': [0x25, 0x50, 0x44, 0x46] };
+function saveReceipt(file) {
+  if (!file) return '';
+  const ext = RECEIPT_TYPES[file.mimetype];
+  const magic = MAGIC[ext];
+  const okWebp = ext === '.webp' && file.buffer.subarray(8, 12).toString('latin1') === 'WEBP';
+  if (!(magic ? magic.every((b, i) => file.buffer[i] === b) : okWebp)) throw bad('קובץ האסמכתא אינו תמונה או PDF תקינים');
+  const name = crypto.randomBytes(16).toString('hex') + ext;
+  fs.writeFileSync(path.join(RECEIPT_DIR, name), file.buffer);
+  return name;
+}
+
+// תשלום ידני (multipart): account_id, product_id, amount (₪), pay_method, ref, game_id?, note?, receipt (קובץ)
+router.post('/purchases/manual', handle(async (req, res) => {
+  await parseReceipt(req, res);
+  const { m, errors, needsProof } = purchases.validateManual(req.body || {});
+  if (!errors.length && needsProof && !m.ref && !req.file) errors.push('צרפו מספר אסמכתא או צילום של האישור');
+  if (errors.length) throw bad(errors.join(' · '));
+  const file = saveReceipt(req.file);
+  let p;
+  try {
+    p = purchases.recordManual(m, { adminId: req.account.id, receiptFile: file });
+  } catch (err) {
+    if (file) fs.rmSync(path.join(RECEIPT_DIR, file), { force: true });
+    throw err;
+  }
+  log(req, 'manual_payment', `account:${m.accountId}`, {
+    purchase_id: p.id, product: p.product_name, paid_agorot: p.paid_agorot, pay_method: m.payMethod, ref: m.ref, game_id: m.gameId, receipt: Boolean(file),
+  });
+  res.status(201);
+  return p;
+}));
+
+// קישור רכישה למשחק: { game_id }
+router.post('/purchases/:id/link-game', handle((req) => {
+  const p = purchases.linkGame(Number(req.params.id), Number(req.body && req.body.game_id));
+  log(req, 'purchase_link_game', `account:${p.account_id}`, { purchase_id: p.id, game_id: p.game_id });
+  return p;
+}));
+
+// צירוף / החלפת אסמכתא לרכישה קיימת (multipart: receipt)
+router.post('/purchases/:id/receipt', handle(async (req, res) => {
+  await parseReceipt(req, res);
+  if (!req.file) throw bad('בחרו קובץ תמונה או PDF');
+  const file = saveReceipt(req.file);
+  const { previous, purchase } = purchases.attachReceipt(Number(req.params.id), file);
+  if (previous) fs.rmSync(path.join(RECEIPT_DIR, previous), { force: true });
+  log(req, 'purchase_receipt', `account:${purchase.account_id}`, { purchase_id: purchase.id });
+  return purchase;
+}));
+
+// צפייה באסמכתא
+router.get('/purchases/:id/receipt', (req, res) => {
+  const file = purchases.receiptOf(Number(req.params.id));
+  if (!file || !/^[a-f0-9]{32}.(jpg|png|webp|gif|pdf)$/.test(file)) return res.status(404).json({ error: 'אין אסמכתא לרכישה הזו' });
+  res.set({ 'Content-Type': RECEIPT_MIME[path.extname(file)], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+  res.sendFile(path.join(RECEIPT_DIR, file), (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'הקובץ לא נמצא' }); });
+});
+
+// ---------- כל המשחקים ----------
+router.get('/games', handle((req) => purchases.listGames({
+  q: String(req.query.q || ''), status: String(req.query.status || ''), pay: String(req.query.pay || ''), month: String(req.query.month || ''),
 })));
 
 router.get('/audit', handle((req) => audit.list({ limit: req.query.limit, action: req.query.action || '', actor: req.query.actor || null })));

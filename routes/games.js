@@ -21,13 +21,24 @@ const handle = (fn) => (req, res) => {
 };
 
 const gameId = (req) => Number(req.params.id);
+// locked: הלובי נעול עד תשלום / קופון (purchases.gameLocked), ואז גם קוד ההצטרפות לא נחשף.
+// המנהלת יכולה לפתוח כל לובי – אצלה אף משחק אינו נעול
+const lockedFor = (req, g) => !isAdmin(req) && purchases.gameLocked(g);
 // פרטי החבילה ומפתח המסך – רק לבעל המשחק / למנהלת (לא במסך ההקרנה הציבורי)
-const ownerFields = (id) => {
+const ownerFields = (req, id) => {
   const g = game.getGame(id);
-  return g ? { screen_key: g.screen_key, max_players: g.max_players, plan: g.plan, owner_id: g.owner_id } : {};
+  return g ? { screen_key: g.screen_key, max_players: g.max_players, plan: g.plan, owner_id: g.owner_id, locked: lockedFor(req, g) } : {};
 };
-const hostSnapshot = (req) => ({ ...game.snapshot(gameId(req), { host: true }), ...ownerFields(gameId(req)) });
-const detail = (id) => ({ ...game.gameDetail(id), ...ownerFields(id) });
+const hostSnapshot = (req) => {
+  const extra = ownerFields(req, gameId(req));
+  const snap = game.snapshot(gameId(req), { host: true });
+  return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra };
+};
+const detail = (req, id) => {
+  const extra = ownerFields(req, id);
+  const d = { ...game.gameDetail(id), ...extra };
+  return extra.locked ? { ...d, join_code: null } : d;
+};
 
 // כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404)
 router.param('id', (req, res, next, id) => {
@@ -41,11 +52,12 @@ router.param('id', (req, res, next, id) => {
 
 // רשימת המשחקים של החשבון. מנהלת: ?owner=all (כולם) או ?owner=<מזהה חשבון>
 router.get('/', handle((req) => {
-  if (!isAdmin(req)) return game.listGames(req.account.id);
+  const withLock = (list) => list.map((g) => (lockedFor(req, g) ? { ...g, locked: true, join_code: null } : { ...g, locked: false }));
+  if (!isAdmin(req)) return withLock(game.listGames(req.account.id));
   const o = String(req.query.owner || '');
   const list = game.listGames(o === 'all' ? null : /^\d+$/.test(o) ? Number(o) : req.account.id);
   const emails = new Map(db.prepare('SELECT id, email FROM accounts').all().map((a) => [a.id, a.email]));
-  return list.map((g) => ({ ...g, owner_email: emails.get(g.owner_id) || '' }));
+  return withLock(list).map((g) => ({ ...g, owner_email: emails.get(g.owner_id) || '' }));
 }));
 
 // קבצי יומן ימות (לכל המשחקים): רשימה ומחיקת ימים ישנים – למנהלת בלבד
@@ -56,11 +68,11 @@ router.delete('/logs/files', requireAdmin, handle((req) => {
   return { removed: require('./yemot').deleteLogsBefore(before) };
 }));
 
-router.post('/', handle((req) => detail(game.saveGame(null, req.body || {}, { ownerId: req.account.id, checkOwner: !isAdmin(req) }))));
+router.post('/', handle((req) => detail(req, game.saveGame(null, req.body || {}, { ownerId: req.account.id, checkOwner: !isAdmin(req) }))));
 
-router.get('/:id', handle((req) => detail(gameId(req))));
+router.get('/:id', handle((req) => detail(req, gameId(req))));
 
-router.put('/:id', handle((req) => detail(game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
+router.put('/:id', handle((req) => detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
 
 router.delete('/:id', handle((req) => {
   const g = game.mustGame(gameId(req));

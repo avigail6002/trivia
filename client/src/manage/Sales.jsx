@@ -3,19 +3,27 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
-import { PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
+import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
+import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
 
-// מכירות: כל הרכישות, סינון לפי סטטוס וחודש, וסכומים
+const METHODS = ['card', 'coupon', 'manual', 'grant', 'free'];
+
+// מכירות: כל הרכישות, סינון לפי סטטוס, אמצעי תשלום וחודש, וסכומים. רישום תשלום ידני וקישור כרטיס למשחק
 export default function Sales() {
   const toast = useToast();
   const [status, setStatus] = useState('');
+  const [method, setMethod] = useState('');
   const [month, setMonth] = useState('');
   const [data, setData] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(null);
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick((t) => t + 1);
 
   useEffect(() => {
-    api('/api/admin/purchases?' + new URLSearchParams({ status, month }))
+    api('/api/admin/purchases?' + new URLSearchParams({ status, method, month }))
       .then(setData).catch((e) => toast(e.message, 'error'));
-  }, [status, month, toast]);
+  }, [status, method, month, tick, toast]);
 
   const t = data?.totals;
   return (
@@ -25,6 +33,9 @@ export default function Sales() {
           <h1>מכירות</h1>
           <p className="subtitle">כל הרכישות במערכת</p>
         </div>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>＋ רישום תשלום ידני</button>
+        </div>
       </div>
       <div className="card toolbar">
         <label className="field-inline">
@@ -32,6 +43,13 @@ export default function Sales() {
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="סינון לפי סטטוס">
             <option value="">הכול</option>
             {Object.entries(PURCHASE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </label>
+        <label className="field-inline">
+          <span>אמצעי תשלום</span>
+          <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="סינון לפי אמצעי תשלום">
+            <option value="">הכול</option>
+            {METHODS.map((k) => <option key={k} value={k}>{PAY_LABEL[k]}</option>)}
           </select>
         </label>
         <label className="field-inline">
@@ -49,8 +67,10 @@ export default function Sales() {
         </div>
       )}
       <div className="card table-wrap">
-        {data ? <PurchaseTable items={data.items} showAccount /> : <p className="subtitle">טוען…</p>}
+        {data ? <PurchaseTable items={data.items} showAccount onLinkGame={setLinking} /> : <p className="subtitle">טוען…</p>}
       </div>
+      <ManualPaymentDialog open={adding} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
+      <LinkGameDialog purchase={linking} onClose={() => setLinking(null)} onSaved={() => { setLinking(null); reload(); }} />
     </>
   );
 }
@@ -62,11 +82,29 @@ const ACTION_LABEL = {
   coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
   idea_pack_delete: 'מחיקת רשימת רעיונות', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
+  ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש',
+  account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
+  landing_update: 'עדכון דף הנחיתה', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
+  manual_payment: 'רישום תשלום ידני', purchase_link_game: 'קישור רכישה למשחק', purchase_receipt: 'צירוף אסמכתא',
+  mail_header_update: 'עדכון ראש המייל', mail_logo_upload: 'העלאת לוגו למיילים', idea_questions_bulk: 'עריכה מרוכזת ברשימה',
+};
+
+// יעד הפעולה → קישור לדף שלו (לקוח, פנייה, קופון, רשימת רעיונות, חבילה, משחק)
+const TARGET_LINKS = {
+  account: (id) => ['/admin/manage/customers/' + id, 'לקוח'],
+  ticket: (id) => ['/admin/manage/tickets/' + id, 'פנייה'],
+  coupon: (id) => ['/admin/manage/coupons?id=' + id, 'קופון'],
+  idea_pack: (id) => ['/admin/manage/ideas/' + id, 'רשימת רעיונות'],
+  product: () => ['/admin/manage/products', 'חבילה'],
+  purchase: () => ['/admin/manage/sales', 'רכישה'],
+  game: (id) => ['/admin/manage/games?q=' + id, 'משחק'],
 };
 
 function targetLink(target) {
-  const m = /^account:(\d+)$/.exec(target || '');
-  return m ? <Link to={`/admin/manage/customers/${m[1]}`}>{target}</Link> : target;
+  const m = /^([a-z_]+):(\d+)$/.exec(target || '');
+  if (!m || !TARGET_LINKS[m[1]]) return target || '—';
+  const [to, label] = TARGET_LINKS[m[1]](m[2]);
+  return <Link to={to}>{label} #{m[2]}</Link>;
 }
 
 // יומן פעולות
@@ -105,9 +143,9 @@ export function Audit() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="nowrap">{fmtDateTime(r.at)}</td>
-                  <td dir="ltr" className="cell-ltr">{r.actor_email || '—'}</td>
+                  <td dir="ltr" className="cell-ltr">{r.actor_id ? <Link to={`/admin/manage/customers/${r.actor_id}`}>{r.actor_email}</Link> : (r.actor_email || '—')}</td>
                   <td>{ACTION_LABEL[r.action] || r.action}</td>
-                  <td dir="ltr" className="cell-ltr">{targetLink(r.target)}</td>
+                  <td>{targetLink(r.target)}</td>
                   <td><code className="audit-details" title={summarize(r.details, Infinity)}>{summarize(r.details)}</code></td>
                 </tr>
               ))}

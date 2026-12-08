@@ -1222,3 +1222,31 @@ html.sx-html, html.sx-html body { background: #07080F; }
 
 /* שמות על המגרש: מאפשרים ריחוף עכבר כדי להציג בועה עם השם המלא כשנחתך */
 .sx-field .sx-ft-name { pointer-events: auto; }
+
+/* ---------- תוצאות הסקר (שלב poll_result): עמודות על כל המסך ---------- */
+.sx-pollres { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 7.2rem 5rem 3rem; gap: 2rem; }
+.sx-pollres-head { text-align: center; max-width: 70rem; animation: sx-card-in .5s both; }
+.sx-pollres-tag { display: inline-block; padding: .35rem 1.2rem; border-radius: 99px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); font-weight: 800; font-size: 1.3rem; color: var(--gold-l); margin-bottom: .8rem; }
+.sx-pollres-head h1 { margin: 0; font-family: var(--head); font-size: clamp(1.8rem, 3.2vw, 3rem); line-height: 1.2; color: #fff; text-wrap: balance; }
+.sx-prc-row { flex: 1; width: 100%; max-width: 86rem; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2.4rem; align-items: stretch; min-height: 0; }
+.sx-prc { display: grid; grid-template-rows: auto 1fr auto auto auto; justify-items: center; gap: .55rem; min-height: 0; animation: sx-card-in .5s both; animation-delay: calc(var(--i) * 120ms); }
+.sx-prc-pct { font-family: var(--head); font-size: clamp(2.4rem, 4.4vw, 4.2rem); line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+.sx-prc-well { position: relative; width: min(100%, 11rem); min-height: 6rem; border-radius: 1.2rem 1.2rem .5rem .5rem; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
+.sx-prc-bar { position: absolute; inset-inline: 0; bottom: 0; height: var(--h); border-radius: inherit;
+  background: linear-gradient(0deg, var(--gold), var(--gold-l)); transform-origin: bottom; animation: sx-prc-grow 1.4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(300ms + var(--i) * 160ms); }
+.sx-prc.is-ask .sx-prc-bar { background: linear-gradient(0deg, #E5331B, var(--hot) 45%, #FFE3A3); box-shadow: 0 0 2.4rem rgba(255,138,31,.75); }
+.sx-prc.is-ask .sx-prc-pct { color: #FFD27A; text-shadow: 0 0 1.6rem rgba(255,138,31,.7); }
+.sx-prc-n { width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.4rem; background: rgba(255,255,255,.14); color: #fff; }
+.sx-prc.is-ask .sx-prc-n { background: var(--hot); }
+.sx-prc-t { font-size: clamp(1.2rem, 1.8vw, 1.7rem); font-weight: 800; text-align: center; line-height: 1.25; color: #fff; max-width: 100%; overflow-wrap: anywhere; }
+.sx-prc-v { color: rgba(255,255,255,.7); font-size: 1.05rem; }
+.sx-pollres-call { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: .4rem 1.2rem; padding: 1rem 2.4rem; border-radius: 1.4rem;
+  background: rgba(255,138,31,.14); border: 1px solid rgba(255,170,80,.45); box-shadow: 0 0 3rem rgba(255,138,31,.25);
+  animation: sx-card-in .6s both; animation-delay: var(--d); }
+.sx-pollres-call span { font-size: 1.7rem; font-weight: 800; color: #fff; }
+.sx-pollres-call b { font-family: var(--head); font-size: 3.4rem; line-height: 1; color: #FFD27A; }
+.sx-pollres-call small { flex-basis: 100%; text-align: center; color: rgba(255,255,255,.75); font-size: 1.15rem; }
+@keyframes sx-prc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .sx-prc, .sx-prc-bar, .sx-pollres-call, .sx-pollres-head { animation: none !important; }
+}

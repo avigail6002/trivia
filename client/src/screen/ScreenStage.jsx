@@ -8,6 +8,7 @@ import { disposeConfetti } from './confetti.js';
 import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
+import { PollResultView } from './PollView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 
 const Q_STAGES = ['open', 'closed', 'est_open', 'est_closed', 'revealed'];
@@ -24,6 +25,7 @@ function sceneOf(state) {
   if ((stage === 'media' || stage === 'media_after') && q?.media) return 'media';
   if (stage === 'idle') return chapter.item_no == null || chapter.item_no <= 1 ? 'chapterIntro' : 'wait';
   if (stage === 'boom' || q?.type === 'boom') return q || state.boom ? 'boom' : 'wait';
+  if (stage === 'poll_result' && q) return 'pollResult';
   if (q && Q_STAGES.includes(stage)) return 'question';
   return 'wait';
 }
@@ -56,6 +58,12 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
   else if (showScene === 'question') view = <QuestionView {...props} />;
+  else if (showScene === 'pollResult') view = (
+    <>
+      <TopBar state={state} left={left} serverNow={serverNow} phase={5} />
+      <PollResultView key={state.question.id} q={state.question} poll={state.poll} />
+    </>
+  );
   else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
   // בחירת אייקונים: מוצגת בכל שלב (גם באמצע המשחק), חוץ משאלה פתוחה ומהבום – אז השחקנים עונים והטלפון לא שואל על אייקון
   const picker = !!state.avatarPick && showScene !== 'boom' && !(showScene === 'question' && TIMED.includes(stage));

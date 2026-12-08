@@ -3,6 +3,11 @@ import { useId } from 'react';
 // לוגו "7-בום": מימין 7 עגול וזורם – משיכת מכחול אחת עבה שמתחממת למעלה (להבות בסגנון המשחק)
 // ומתקררת למטה עד טיפת קרח; משמאל, צמוד, "בום" בגופן עגול ושמנמן עם הילה חמה.
 // SVG עצמאי. animated – להבות מרצדות, "בום" פועם וניצוצות מנצנצים (מכבד prefers-reduced-motion).
+//
+// ★ זה המקום היחיד שבו מוגדר הלוגו (Logo7Boom) והסמל הקטן (LogoIcon). כל האתר משתמש ברכיבים האלה,
+//   ו-npm run brand (רץ גם בכל npm run build) מייצר מהם את קבצי התמונה: אייקוני הלשונית (favicon), סמל האפליקציה
+//   ותמונת השיתוף – scripts/brand.mjs. אחרי שינוי כאן מריצים npm run build וזהו.
+//   (הלוגו שבראש המיילים נבחר בניהול – ניהול מערכת ← מיילים – בלי גרסה חדשה)
 
 const VB_X = 14, VB_Y = -8, VB_W = 280, VB_H = 158;
 
@@ -15,7 +20,7 @@ const FLAMES = [[214, 30, 20, 30, 0], [237, 27, 26, 44, -0.25], [261, 27, 21, 34
 const SPARKS = [[48, 22, 3.2, 0], [36, 100, 2.4, -0.6], [190, 4, 2.8, -1.1], [286, 8, 2.4, -0.3], [160, 130, 2.2, -0.9]];
 
 export default function Logo7Boom({ height = 64, animated = false, className = '', title = '7-בום' }) {
-  const uid = useId().replace(/:/g, '');
+  const uid = useId().replace(/[^w-]/g, '');   // מזהה בטוח גם בקובץ SVG עצמאי
   const g = (n) => `l7b${uid}${n}`;
   const url = (n) => `url(#${g(n)})`;
   return (
@@ -121,6 +126,36 @@ export default function Logo7Boom({ height = 64, animated = false, className = '
       {SPARKS.map(([x, y, r, d], i) => (
         <circle key={i} className="l7b-sp" cx={x} cy={y} r={r} fill={i % 2 ? '#B8F1FF' : '#FFE680'} style={{ animationDelay: `${d}s` }} />
       ))}
+    </svg>
+  );
+}
+
+// הסמל הקטן: ה-7 הבוער על רקע כהה (אייקון הלשונית בדפדפן, סמל האפליקציה בטלפון, תמונת השיתוף).
+// size – גודל בפיקסלים (ריבוע)
+export function LogoIcon({ size = 64, title = '7-בום' }) {
+  const uid = useId().replace(/[^w-]/g, '');
+  const g = (n) => `l7i${uid}${n}`;
+  const SEVEN = 'M14 20 C24 15 37 14 50 17 C40 28 32 39 29 50';
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={title}>
+      <defs>
+        <linearGradient id={g('s')} x1="0" y1="10" x2="0" y2="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFE680" />
+          <stop offset=".25" stopColor="#FF9A00" />
+          <stop offset=".45" stopColor="#FF5A0A" />
+          <stop offset=".62" stopColor="#FFC93C" />
+          <stop offset=".8" stopColor="#5CCBFF" />
+          <stop offset="1" stopColor="#1A6BFF" />
+        </linearGradient>
+        <linearGradient id={g('f')} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FF4A00" /><stop offset=".6" stopColor="#FFB800" /><stop offset="1" stopColor="#FFE680" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="#0B0D18" />
+      <path d="M27 15 C25 10 28 6 31 3 C31 8 36 9 36 14 C36 16 34 17 31.5 17 C29 17 27.5 16.5 27 15 Z" fill={`url(#${g('f')})`} />
+      <path d={SEVEN} fill="none" stroke="#1A0610" strokeWidth="13" strokeLinecap="round" />
+      <path d={SEVEN} fill="none" stroke={`url(#${g('s')})`} strokeWidth="8.5" strokeLinecap="round" />
+      <path d="M29 53 C25.5 57.5 25.5 61 29 62 C32.5 61 32.5 57.5 29 53 Z" fill="#B8F1FF" stroke="#1A0610" strokeWidth="1.5" />
     </svg>
   );
 }

@@ -1,43 +1,196 @@
-// שליחת מיילים: דרך Resend (RESEND_API_KEY + MAIL_FROM), ובלי מפתח – הדפסה ליומן השרת (פיתוח ובדיקות)
-const publicUrl = () => String(process.env.PUBLIC_URL || 'http://localhost:5173').replace(/\/+$/, '');
-const resetUrl = (token) => `${publicUrl()}/reset/${token}`;
+// שליחת מיילים מהמערכת דרך Brevo (API של מיילים טרנזקציוניים).
+//
+// הגדרות (.env):
+//   BREVO_API_KEY    – מפתח API מ-Brevo (SMTP & API → API Keys). בלעדיו המיילים רק מודפסים ליומן השרת (פיתוח ובדיקות)
+//   MAIL_FROM_EMAIL  – כתובת השולח. חייבת להיות שולח מאומת ב-Brevo (Senders, Domains)
+//   MAIL_FROM_NAME   – שם השולח (ברירת מחדל: 7-בום)
+//   MAIL_REPLY_TO    – (רשות) לאן יגיע "השב" של הנמען. ברירת מחדל: CONTACT_EMAIL
+//   CONTACT_EMAIL    – הכתובת שמקבלת את הפניות מהאתר (בלעדיה – הכתובת הראשונה ב-ADMIN_EMAIL)
+//   PUBLIC_URL       – כתובת האתר, לקישורים שבמיילים
+const templates = require('./mailTemplates');
 
-async function send({ to, subject, text, html, link = '' }) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const TIMEOUT_MS = 10000;
+
+const env = (k) => String(process.env[k] || '').trim();
+const publicUrl = () => (env('PUBLIC_URL') || 'http://localhost:5173').replace(/\/+$/, '');
+const resetUrl = (token) => `${publicUrl()}/reset/${token}`;
+const supportEmail = () => env('CONTACT_EMAIL') || env('ADMIN_EMAIL').split(/[,;\s]+/).find(Boolean) || '';
+
+// האם השליחה מוגדרת (לתצוגה באזור הניהול)
+const status = () => ({
+  provider: 'brevo',
+  configured: Boolean(env('BREVO_API_KEY') && env('MAIL_FROM_EMAIL')),
+  from: env('MAIL_FROM_EMAIL'),
+  support: supportEmail(),
+});
+
+// שליחה. מחזיר { ok } – כישלון לא זורק שגיאה (הפעולה עצמה כבר נשמרה, המייל הוא תוספת)
+async function send({ to, toName = '', subject, text, html, link = '' }) {
+  if (!to) return { ok: false };
+  const key = env('BREVO_API_KEY');
+  const from = env('MAIL_FROM_EMAIL');
+  if (!key || !from) {
     console.log(`[mail] to=${to} subject=${subject}${link ? ' link=' + link : ''}`);
     return { ok: true, logged: true };
   }
+  const replyTo = env('MAIL_REPLY_TO') || env('CONTACT_EMAIL');
   try {
-    const res = await fetch('https://api.resend.com/emails', {
+    const res = await fetch(BREVO_URL, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.MAIL_FROM || '7-בום <no-reply@example.com>', to: [to], subject, text, html }),
+      headers: { 'api-key': key, accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sender: { email: from, name: env('MAIL_FROM_NAME') || '7-בום' },
+        to: [toName ? { email: to, name: toName } : { email: to }],
+        ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {
-      console.error('שליחת מייל נכשלה', res.status, (await res.text()).slice(0, 300));
+      console.error('שליחת מייל נכשלה (Brevo)', res.status, (await res.text()).slice(0, 300));
       return { ok: false };
     }
     return { ok: true };
   } catch (err) {
-    console.error('שליחת מייל נכשלה', err.message);
+    console.error('שליחת מייל נכשלה (Brevo)', err.message);
     return { ok: false };
   }
 }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// ---------- תבנית אחידה לכל המיילים ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const withBreaks = (s) => esc(s).replace(/\n/g, '<br>');
+
+// ראש המייל לפי ההגדרה בניהול (ניהול מערכת ← מיילים): הטקסט "7-בום", או הלוגו שהועלה (data/brand, נגיש ב-/brand-assets).
+// h – הגדרה לתצוגה מקדימה (לפני שמירה); בלי – השמורה
+const logoUrl = (file) => `${publicUrl()}/brand-assets/${encodeURIComponent(file)}`;
+function header(h = templates.header()) {
+  const bg = templates.headerBg(h);
+  const open = `<div style="background:${bg};padding:16px 24px;border-bottom:4px solid #FF7A00">`;
+  if (h.mode === 'image' && h.file && h.width && h.height) {
+    const height = h.size;
+    const width = Math.round((h.width * height) / h.height);
+    return `${open}<img src="${esc(logoUrl(h.file))}" width="${width}" height="${height}" alt="7-בום" style="display:block;border:0;outline:none;height:${height}px;width:${width}px;max-width:100%"></div>`;
+  }
+  return `${open}<b style="color:${h.bg === 'light' ? '#1B2A41' : '#FFD23F'};font-size:22px">7-בום</b></div>`;
+}
+
+// { greeting, lines: [...], quote: טקסט חופשי (הודעה), button: { label, url }, footnote } → { text, html }
+function compose({ greeting = '', lines = [], quote = '', button = null, footnote = '', hdr = undefined }) {
+  const text = [
+    greeting, ...lines, quote && `\n${quote}\n`, button && `${button.label}: ${button.url}`, footnote && `\n${footnote}`,
+  ].filter(Boolean).join('\n');
+
+  const p = (s) => `<p style="margin:0 0 14px">${withBreaks(s)}</p>`;
+  const html = `<!DOCTYPE html><html lang="he" dir="rtl"><body style="margin:0;background:#F3F5FA;padding:24px 12px">
+<div dir="rtl" style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1E2233;text-align:right">
+  ${header(hdr)}
+  <div style="padding:24px">
+    ${greeting ? p(greeting) : ''}
+    ${lines.map(p).join('')}
+    ${quote ? `<div style="margin:0 0 16px;padding:12px 16px;border-right:4px solid #FF7A00;background:#F7F8FC;border-radius:8px">${withBreaks(quote)}</div>` : ''}
+    ${button ? `<p style="margin:20px 0"><a href="${esc(button.url)}" style="display:inline-block;background:#1B2A41;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">${esc(button.label)}</a></p>
+    <p style="margin:0 0 14px;font-size:13px;color:#5E6478">אם הכפתור לא עובד, העתיקו את הקישור: <span dir="ltr">${esc(button.url)}</span></p>` : ''}
+    ${footnote ? `<p style="margin:16px 0 0;font-size:13px;color:#5E6478">${withBreaks(footnote)}</p>` : ''}
+  </div>
+</div></body></html>`;
+  return { text, html };
+}
+
+// ---------- המיילים של המערכת ----------
+// הטקסטים נערכים מאזור הניהול (services/mailTemplates). לכל מייל: בנייה מהטקסטים והפרטים → { subject, ...compose }
+// v – הפרטים: לכל מייל השדות שלו (vars ב-shared/mail-templates.json), ועוד url (הקישור בכפתור) ו-quote (הודעה במסגרת)
+const BUILD = {
+  reset: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')],
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
+  ticket_reply: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')], quote: v.quote,
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
+  ticket_admin: (t, v) => ({
+    subject: t(v.is_new === false ? 'subject_more' : 'subject_new'), lines: [t(v.is_new === false ? 'body_more' : 'body_new')], quote: v.quote,
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
+  // נכללות רק השורות של מה שהשתנה: email – כתובת חדשה; password – מחרוזת (נשלחת) או true (רק הודעה שהוחלפה)
+  account_changed: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'),
+    lines: [
+      t('body'),
+      v.email ? t('email_line') : '',
+      typeof v.password === 'string' ? t('password_line') : v.password ? t('password_changed_line') : '',
+    ],
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
+  test: (t) => ({ subject: t('subject'), lines: [t('body')] }),
+};
+
+// בניית מייל (גם לתצוגה מקדימה באזור הניהול). overrides – טיוטת טקסטים שעוד לא נשמרה
+function build(id, vars = {}, overrides = null, hdr = undefined) {
+  const m = BUILD[id](templates.texts(id, vars, overrides), vars);
+  const lines = m.lines.filter(Boolean);
+  return { subject: m.subject, ...compose({ ...m, lines, hdr }) };
+}
+
+// תצוגה מקדימה עם פרטים לדוגמה
+function preview(id, overrides = null, hdr = undefined) {
+  const v = templates.sample(id);
+  const url = {
+    reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`,
+    ticket_admin: `${publicUrl()}/admin/manage/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
+  }[id];
+  return build(id, { ...v, url }, overrides, hdr);
+}
 
 function sendReset(account, token) {
-  const link = resetUrl(token);
-  const name = account.name || '';
+  const url = resetUrl(token);
+  return send({ to: account.email, toName: account.name, link: url, ...build('reset', { name: account.name, url }) });
+}
+
+// הודעה חדשה מהלקוח → לכתובת הפניות
+function sendTicketToAdmin(ticket, body, { isNew }) {
+  const to = supportEmail();
+  if (!to) return Promise.resolve({ ok: false });
+  const url = `${publicUrl()}/admin/manage/tickets/${ticket.id}`;
+  const who = ticket.account_name ? `${ticket.account_name} (${ticket.email})` : ticket.email;
   return send({
-    to: account.email,
-    subject: 'איפוס סיסמה – 7-בום',
-    link,
-    text: `שלום ${name},\nלאיפוס הסיסמה היכנסו לקישור (תקף לשעה אחת):\n${link}\n\nאם לא ביקשתם איפוס – אפשר להתעלם מההודעה.`,
-    html: `<div dir="rtl"><p>שלום ${esc(name)},</p><p>לאיפוס הסיסמה לחצו על הקישור (תקף לשעה אחת):</p>`
-      + `<p><a href="${esc(link)}">${esc(link)}</a></p><p>אם לא ביקשתם איפוס – אפשר להתעלם מההודעה.</p></div>`,
+    to, link: url,
+    ...build('ticket_admin', { who, id: ticket.id, subject: ticket.subject, topic: ticket.topic_label, quote: body, url, is_new: Boolean(isNew) }),
   });
 }
 
-module.exports = { send, sendReset, resetUrl, publicUrl };
+// מענה של המנהלת → ללקוח
+function sendTicketReply(ticket, body) {
+  const url = `${publicUrl()}/admin/contact/${ticket.id}`;
+  return send({
+    to: ticket.email, toName: ticket.account_name, link: url,
+    ...build('ticket_reply', { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
+  });
+}
+
+// המנהלת עדכנה את פרטי החשבון. changes: { email?: { from, to }, password?: סיסמה חדשה (נשלחת) או true (בלי לשלוח אותה) }
+// נשלח לכתובת הנוכחית; בשינוי מייל – גם לכתובת הקודמת (שהבעלים יידע)
+async function sendAccountChanged(account, changes) {
+  if (!changes.email && !changes.password) return { ok: true };
+  const mail = build('account_changed', {
+    name: account.name, email: changes.email ? changes.email.to : '', password: changes.password, url: `${publicUrl()}/login`,
+  });
+  const r = await send({ to: account.email, toName: account.name, ...mail });
+  if (changes.email && changes.email.from !== account.email) await send({ to: changes.email.from, toName: account.name, ...mail });
+  return r;
+}
+
+// מייל בדיקה מאזור הניהול. id – תבנית לדוגמה (עם פרטים לדוגמה ועם טיוטת הטקסטים), ברירת מחדל: מייל הבדיקה
+function sendTest(to, id = 'test', overrides = null) {
+  const mail = id === 'test' ? build('test', {}, overrides) : preview(id, overrides);
+  return send({ to, ...mail, subject: id === 'test' ? mail.subject : `[דוגמה] ${mail.subject}` });
+}
+
+module.exports = {
+  send, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
+  sendReset, sendTicketToAdmin, sendTicketReply, sendAccountChanged, sendTest,
+};

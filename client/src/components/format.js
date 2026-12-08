@@ -46,3 +46,44 @@ export function validityText(p) {
 
 // קישור למסך ההקרנה עם המפתח שלו – כך המסך נפתח גם במחשב שלא מחובר לחשבון
 export const screenUrl = (id, key) => `/screen/${id}${key ? `?k=${encodeURIComponent(key)}` : ''}`;
+
+// איך שולם משחק / רכישה (services/purchases: methodOf, listGames)
+export const PAY_LABEL = {
+  coupon: 'קופון', manual: 'תשלום ידני', card: 'סליקה', grant: 'מתן ידני (ללא תשלום)', free: 'חינם',
+  trial: 'ניסיון חינם', admin: 'משחק של המנהלת', none: 'טרם הופעל',
+};
+
+// אמצעי תשלום ידני
+export const PAY_METHOD = { transfer: 'העברה בנקאית', bit: 'ביט / פייבוקס', cash: 'מזומן', check: 'צ׳ק', other: 'אחר' };
+
+// איך הלקוח נרשם
+export const SIGNUP_METHOD = { password: 'מייל וסיסמה', google: 'Google' };
+
+// יומן הכניסות (services/authLog)
+export const AUTH_KIND = {
+  login: 'כניסה', google: 'כניסה עם Google', signup: 'הרשמה', logout: 'יציאה', forgot: 'שכחתי סיסמה', reset: 'בחירת סיסמה חדשה',
+};
+const AUTH_REASON = {
+  bad_password: 'סיסמה שגויה', no_account: 'אין חשבון עם המייל הזה', no_password: 'לחשבון אין סיסמה (נרשם עם Google)',
+  blocked: 'החשבון חסום', rate_limited: 'יותר מדי ניסיונות', exists: 'המייל כבר רשום', soon: 'האתר במצב "בקרוב"',
+  admin_password: 'סיסמת המנהלת', google_off: 'Google לא מוגדר', google_state: 'פג תוקף הבקשה (או ניסיון זיוף)',
+  google_denied: 'בוטל במסך של Google', google_token: 'Google לא אישרה את הכניסה', google_unverified: 'המייל ב-Google לא מאומת',
+  google_mismatch: 'המייל מקושר לחשבון Google אחר', admin_google: 'חשבון ניהול – כניסה בסיסמה בלבד',
+  new_account: 'חשבון חדש', linked: 'קושר לחשבון קיים', bad_token: 'קישור איפוס לא תקין / פג', invalid: 'פרטים לא תקינים',
+};
+export function authReason(r) {
+  if (!r) return '';
+  if (r.startsWith('invalid: ')) return `פרטים לא תקינים: ${r.slice(9)}`;
+  return AUTH_REASON[r] || r;
+}
+
+// דפדפן ומכשיר בקצרה מתוך user-agent
+export function deviceOf(ua = '') {
+  const s = String(ua);
+  if (!s) return '—';
+  const os = /iPhone|iPad/.test(s) ? 'iPhone / iPad' : /Android/.test(s) ? 'Android' : /Windows/.test(s) ? 'Windows'
+    : /Mac OS/.test(s) ? 'Mac' : /Linux/.test(s) ? 'Linux' : '';
+  const br = /Edg\//.test(s) ? 'Edge' : /SamsungBrowser/.test(s) ? 'Samsung' : /Chrome\//.test(s) ? 'Chrome'
+    : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : /node|curl|bot|spider/i.test(s) ? 'רובוט / סקריפט' : '';
+  return [br, os].filter(Boolean).join(' · ') || s.slice(0, 40);
+}

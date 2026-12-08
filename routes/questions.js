@@ -125,56 +125,17 @@ router.post('/', (req, res) => {
 });
 
 // עדכון מרוכז של כמה שאלות: {ids: [...], set: {time_limit_sec?, difficulty?, category?, media_sec?}}
-// רק השדות שנשלחו משתנים. זמן מענה לא חל על שאלות בום (אין להן זמן כולל); media_sec – רק לתמונות
+// רק השדות שנשלחו משתנים (services/questions.js – bulkUpdate). שאלה של חשבון אחר – מדלגים
 router.post('/bulk', (req, res) => {
-  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const set = req.body?.set || {};
-  if (!ids.length) return res.status(400).json({ error: 'לא נבחרו שאלות' });
-  const has = (k) => set[k] !== undefined && set[k] !== null && set[k] !== '';
-  const errors = [];
-  if (has('time_limit_sec')) {
-    const t = Number(set.time_limit_sec);
-    if (!Number.isInteger(t) || t < 5 || t > 120) errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
-  }
-  if (has('difficulty') && ![1, 2, 3].includes(Number(set.difficulty))) errors.push('רמת הקושי חייבת להיות 1, 2 או 3');
-  if (has('media_sec')) {
-    const m = Number(set.media_sec);
-    if (!Number.isInteger(m) || m < 0 || m > 120) errors.push('זמן הצגת התמונה חייב להיות בין 0 ל-120 שניות');
-  }
-  if (set.category !== undefined && set.category !== null && clean(set.category).length > 60) errors.push('שם הקטגוריה ארוך מדי');
-  const fields = ['time_limit_sec', 'difficulty', 'media_sec'].filter(has);
-  if (set.category !== undefined && set.category !== null) fields.push('category');
-  if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
-  if (!fields.length) return res.status(400).json({ error: 'לא נבחר מה לשנות' });
-
-  let changed = 0;
-  let skippedBoom = 0;
-  db.exec('BEGIN');
   try {
-    for (const id of ids) {
-      if (!canEdit(req, id)) continue;
-      const q = Q.getQuestion(id);
-      if (!q) continue;
-      const next = { ...q, media: q.media };
-      if (has('time_limit_sec')) {
-        if (q.type === 'boom') skippedBoom++;
-        else next.time_limit_sec = Number(set.time_limit_sec);
-      }
-      if (has('difficulty')) next.difficulty = Number(set.difficulty);
-      if (set.category !== undefined && set.category !== null) next.category = clean(set.category);
-      if (has('media_sec')) {
-        next.media = q.media.map((m) => (m.kind === 'image' ? { ...m, sec: Number(set.media_sec) } : m));
-      }
-      Q.updateQuestion(id, next);
-      changed++;
-    }
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    console.error(e);
-    return res.status(500).json({ error: 'שגיאה בעדכון השאלות. לא נשמר דבר.' });
+    res.json(Q.bulkUpdate(req.body?.ids, req.body?.set, {
+      load: (id) => (canEdit(req, id) ? Q.getQuestion(id) : null),
+      save: (id, q) => Q.updateQuestion(id, q),
+    }));
+  } catch (err) {
+    if (!err.status) console.error(err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בעדכון השאלות. לא נשמר דבר.' });
   }
-  res.json({ changed, skipped_boom: skippedBoom });
 });
 
 router.put('/:id', (req, res) => {

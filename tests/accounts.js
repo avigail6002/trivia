@@ -1,5 +1,5 @@
 // בדיקת חשבונות, הפרדה בין לקוחות, מסך הקרנה, זכאות ורכישות, קופונים, רשימות רעיונות ואזור הניהול.
-// מסד זמני ופורט 3992 – לא נוגע במסד האמיתי. מיילים לא נשלחים (בלי RESEND_API_KEY הקישור מודפס ליומן השרת)
+// מסד זמני ופורט 3992 – לא נוגע במסד האמיתי. מיילים לא נשלחים (בלי BREVO_API_KEY הקישור מודפס ליומן השרת)
 // הפעלה: node tests/accounts.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -14,7 +14,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-accounts-'));
 const ENV = {
   ...process.env, PORT: String(PORT), DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local',
   SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', YEMOT_QUIET: '1', PUBLIC_URL: 'http://app.test',
-  RESEND_API_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock',
+  BREVO_API_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -234,12 +234,12 @@ async function run() {
   sBare.close();
 
   // ---------- זכאות ומגבלת משתתפים ----------
-  r = await admin.put('/api/admin/settings', { trial_players: 0 });
-  check('admin sets trial_players=0', r.status === 200 && r.data.trial_players === 0, r);
+  r = await admin.put('/api/admin/settings', { trial_enabled: false });
+  check('admin turns the free trial off', r.status === 200 && r.data.trial_enabled === false, r);
   r = await A.post(`/api/games/${gA.id}/start`);
   check('start without entitlement → 402 need_purchase', r.status === 402 && r.data.need_purchase === true, r);
   check('game stays draft after 402', (await A.get(`/api/games/${gA.id}`)).data.status === 'draft');
-  await admin.put('/api/admin/settings', { trial_players: 5 });
+  await admin.put('/api/admin/settings', { trial_enabled: true, trial_players: 5 });
   r = await A.post(`/api/games/${gA.id}/start`);
   check('start as trial → cap 5', r.status === 200 && r.data.plan === 'trial' && r.data.max_players === 5, r.data && { plan: r.data.plan, max: r.data.max_players });
   const code = (await A.get(`/api/games/${gA.id}`)).data.join_code;

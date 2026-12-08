@@ -5,7 +5,7 @@ const http = require('node:http');
 const express = require('express');
 const session = require('express-session');
 const { Server } = require('socket.io');
-const { db, AVATAR_DIR, MEDIA_DIR } = require('./db');
+const { db, AVATAR_DIR, MEDIA_DIR, BRAND_DIR } = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
@@ -50,27 +50,42 @@ accounts.ensureAdmin();
 game.init(io);
 // רכישות שלא שולמו תוך שעתיים – נכשלות ומשחררות את הקופון
 setInterval(() => { try { purchases.expireStale(); } catch (err) { console.error('expireStale', err); } }, 10 * 60 * 1000).unref();
+// יומן הכניסות: מחיקת רשומות ישנות (בהפעלה ופעם ביום)
+const authLog = require('./services/authLog');
+authLog.prune();
+setInterval(() => { try { authLog.prune(); } catch (err) { console.error('authLog.prune', err); } }, 24 * 60 * 60 * 1000).unref();
 
 // תמונות האייקונים של השחקנים – ציבוריות (מוצגות במסך ההקרנה)
 app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '7d', fallthrough: false }));
 // קבצי מדיה של השאלות (תמונה / וידאו / אודיו) – מוצגים במסך ההקרנה
 app.use('/media', express.static(MEDIA_DIR, { maxAge: '7d', fallthrough: false }));
+// לוגו המיילים שהועלה בניהול (ציבורי – תוכנות הדואר טוענות אותו). שם הקובץ כולל את תוכנו, ולכן אפשר לשמור במטמון לתמיד
+app.use('/brand-assets', express.static(BRAND_DIR, { maxAge: '365d', immutable: true, fallthrough: false }));
 
 app.use('/api', require('./routes/auth'));
 // מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה (הכניסה, המשחק והטלפון עובדים כרגיל)
 app.get('/api/public/config', (req, res) => {
   res.json({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'live', contact: process.env.CONTACT_EMAIL || '' });
 });
+// תוכן דף הנחיתה (הטקסטים והאזורים שהמנהלת ערכה) והאם יש ניסיון חינם – ציבורי
+app.get('/api/public/landing', (req, res) => res.json(require('./services/landing').publicView()));
+// מסמכים משפטיים (תנאי שימוש / פרטיות / נגישות) – ציבורי
+app.get('/api/public/legal/:doc', (req, res) => {
+  const doc = require('./services/legal').publicDoc(req.params.doc);
+  if (!doc) return res.status(404).json({ error: 'not_found' });
+  res.json(doc);
+});
 // מחירים לדף הנחיתה – ציבורי
 app.get('/api/public/products', (req, res) => {
-  res.json(require('./services/products').listActive().map(({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days }) =>
-    ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days })));
+  const products = require('./services/products');
+  res.json(products.listActive().map(products.publicView));
 });
 app.use('/api/questions', requireAccount, require('./routes/questions'));
 app.use('/api/players', requireAccount, require('./routes/players'));
 app.use('/api/games', requireAccount, require('./routes/games'));
 app.use('/api/billing', require('./routes/billing'));
 app.use('/api/ideas', requireAccount, require('./routes/ideas'));
+app.use('/api/tickets', requireAccount, require('./routes/tickets'));
 app.use('/api/admin', requireAccount, requireAdmin, require('./routes/admin'));
 
 // מפתח המסך נכון? (השוואה בזמן קבוע)
@@ -84,7 +99,8 @@ app.get('/api/screen/:id', (req, res) => {
     if (!keyOk(g, req.query.k) && !sessionOwnsGame(req.session, g)) {
       return res.status(403).json({ error: 'חסר מפתח מסך. פתחו את הקישור למסך מלוח המנחה' });
     }
-    res.json(game.snapshot(g.id));
+    const snap = game.snapshot(g.id);
+    res.json(purchases.gameLocked(g) ? purchases.hideJoinCode(snap) : snap);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
   }

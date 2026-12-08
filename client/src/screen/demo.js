@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // /screen/demo50 – ערב קצר עם 50 שחקנים: אמריקאית, סקר, שאלת תמונה ובום של 8 שניות עם 5 שחקני גמר
 // ה-snapshots נבנים בדיוק בצורת SPEC-v3 §14.4,
 // כולל כללי ההסתרה של המסך (אחוזים/תשובה/דיוק/ניקוד – null עד החשיפה; המספר הסודי – עד סוף הבום).
-// פרמטרים בכתובת: ?step=N (קפיצה לשלב, 1-based), ?fill=1 (כל התגובות כבר הגיעו), ?gallery=1 (מצב יציע), ?play=1 (ריצה עצמית)
+// פרמטרים בכתובת: ?step=N (קפיצה לשלב, 1-based), ?fill=1 (כל התגובות כבר הגיעו), ?gallery=1 (מצב יציע), ?play=0 (בלי ריצה עצמית – היא פועלת כברירת מחדל)
 
 const T_LIMIT = 20; // שניות לשאלה
 const EXACT_BONUS = 200;
@@ -46,7 +46,7 @@ function defaultSteps(items, chapterNo, fin) {
     const name = it.media?.kind === 'image' ? 'תמונה' : TYPE_NAME[it.type];
     const last = qi === ne - 1 ? `${n} – חשיפה: נשארו ${fin}` : `${n} – חשיפה + הדחה`;
     if (it.type === 'poll') {
-      steps.push(Q(qi, 'open', `${n} סקר – הצבעה`), Q(qi, 'closed', `${n} – הצבעה נסגרה`), Q(qi, 'est_open', `${n} – הערכה`), Q(qi, 'est_closed', `${n} – הערכה נסגרה`), Q(qi, 'revealed', last));
+      steps.push(Q(qi, 'open', `${n} סקר – הצבעה`), Q(qi, 'closed', `${n} – הצבעה נסגרה`), Q(qi, 'est_open', `${n} – הערכה`), Q(qi, 'est_closed', `${n} – הערכה נסגרה`), Q(qi, 'poll_result', `${n} – תוצאות הסקר`), Q(qi, 'revealed', last));
     } else {
       steps.push(Q(qi, 'open', `${n} ${name} – פתוחה`), Q(qi, 'closed', `${n} – נסגרה`), Q(qi, 'revealed', last));
     }
@@ -241,7 +241,7 @@ function makeScenario(cfg) {
         const votes = [...R.voteResp].sort(byMs);
         const ests = [...R.resp].sort(byMs);
         const v = stage === 'open' ? votes.slice(0, k) : votes;
-        const e = stage === 'est_open' ? ests.slice(0, k) : ['est_closed', 'revealed'].includes(stage) ? ests : [];
+        const e = stage === 'est_open' ? ests.slice(0, k) : ['est_closed', 'poll_result', 'revealed'].includes(stage) ? ests : [];
         responses = [...v.map((r) => (revealed ? r : hide(r))), ...e.map((r) => (revealed ? r : hide(r)))];
         answered = ['open', 'closed'].includes(stage) ? v.length : e.length;
       } else {
@@ -269,7 +269,7 @@ function makeScenario(cfg) {
         players,
         responses,
         counts: { players: N, active: R.activeBefore.length, answered },
-        poll: it.type === 'poll' && revealed ? { votes: R.votes, percents: R.percents, ask_option: it.ask } : null,
+        poll: it.type === 'poll' && (revealed || stage === 'poll_result') ? { votes: R.votes, percents: R.percents, ask_option: it.ask, total: R.votes.reduce((a, b) => a + b, 0) } : null,
         elimination: revealed ? { quota: R.quota, eliminated: R.eliminated, ranking: R.ranking } : null,
       };
     }
@@ -371,6 +371,7 @@ const DEMO_10 = makeScenario({
     Q(2, 'closed', 'ש3 – הצבעה נסגרה'),
     Q(2, 'est_open', 'ש3 – הערכה'),
     Q(2, 'est_closed', 'ש3 – הערכה נסגרה'),
+    Q(2, 'poll_result', 'ש3 – תוצאות הסקר'),
     Q(2, 'revealed', 'ש3 – חשיפה + הדחה'),
     Q(3, 'open', 'ש4 אמריקאית – פתוחה'),
     Q(3, 'revealed', 'ש4 – חשיפה + הדחה'),
@@ -467,6 +468,7 @@ function holdFor(step) {
   if (step.scene === 'intro') return 4500;
   if (step.scene === 'lobby') return 2500;
   if (step.stage === 'revealed') return 8000;
+  if (step.stage === 'poll_result') return 6500;
   if (step.stage === 'open' || step.stage === 'est_open') return 1800;
   return 2600;
 }
@@ -489,7 +491,12 @@ export function useDemo(scenario = DEMO_10) {
   const [auto, setAuto] = useState(true);
   const [mode, setMode] = useState(() => (urlParam('gallery') ? 'gallery' : 'out'));
   const [lb, setLb] = useState(false);
-  const [play, setPlay] = useState(() => urlParam('play') != null); // ריצה עצמית בין השלבים
+  // ריצה עצמית בין השלבים: ברירת המחדל. ?play=0 – מעבר ידני; קפיצה לשלב / מסך מלא (?step, ?fill – צילומי מסך) – עומד, אלא אם ?play=1
+  const [play, setPlay] = useState(() => {
+    const p = urlParam('play');
+    if (p != null) return p !== '0';
+    return !urlParam('step') && !urlParam('fill');
+  });
   // הקפאה: השעון עוצר, התגובות והריצה העצמית ממתינים, ובהמשך כל הזמנים זזים קדימה במשך ההקפאה
   const [pausedAt, setPausedAt] = useState(null);
   const pausedRef = useRef(null);

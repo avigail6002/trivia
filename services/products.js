@@ -9,6 +9,10 @@ const toProduct = (r) => (r ? {
   active: Boolean(r.active), sort: r.sort, created_at: r.created_at,
 } : null);
 
+// השדות שמוצגים ללקוחות (דף הנחיתה, החשבון שלי, מימוש קופון)
+const publicView = ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days }) =>
+  ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days });
+
 const get = (id) => toProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(Number(id)));
 const list = () => db.prepare('SELECT * FROM products ORDER BY sort, id').all().map(toProduct);
 const listActive = () => db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY sort, id').all().map(toProduct);
@@ -60,4 +64,4 @@ function remove(id) {
   return { deleted: db.prepare('DELETE FROM products WHERE id = ?').run(Number(id)).changes > 0 };
 }
 
-module.exports = { KINDS, get, list, listActive, validate, create, update, remove, toProduct };
+module.exports = { KINDS, get, list, listActive, validate, create, update, remove, toProduct, publicView };

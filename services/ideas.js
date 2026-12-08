@@ -2,13 +2,22 @@
 const { db } = require('../db');
 const Q = require('./questions');
 
+// type_counts: {choice: 4, boom: 1}; types: הסוגים שיש ברשימה (לתגיות)
+function typeCounts(json) {
+  if (json == null) return {};
+  let counts = {};
+  try { counts = JSON.parse(json) || {}; } catch { /* ריק */ }
+  return { type_counts: counts, types: Object.keys(counts) };
+}
+
 const toPack = (r) => (r ? {
   id: r.id, title: r.title, description: r.description, category: r.category, active: Boolean(r.active), sort: r.sort,
-  created_at: r.created_at, question_count: r.question_count ?? undefined, types: r.types ? r.types.split(',') : undefined,
+  created_at: r.created_at, question_count: r.question_count ?? undefined, ...typeCounts(r.type_counts),
 } : null);
 
 const PACK_SQL = `SELECT p.*, (SELECT COUNT(*) FROM idea_questions q WHERE q.pack_id = p.id) AS question_count,
-  (SELECT GROUP_CONCAT(DISTINCT q.type) FROM idea_questions q WHERE q.pack_id = p.id) AS types FROM idea_packs p`;
+  (SELECT json_group_object(type, n) FROM (SELECT q.type, COUNT(*) AS n FROM idea_questions q WHERE q.pack_id = p.id GROUP BY q.type)) AS type_counts
+  FROM idea_packs p`;
 
 function listPacks({ activeOnly = true, category = '', type = '' } = {}) {
   const where = [];

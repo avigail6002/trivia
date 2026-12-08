@@ -7,6 +7,7 @@ import { STATUS } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import { useAuth } from '../auth.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
+import JoinCode from '../components/JoinCode.jsx';
 
 export { STATUS };
 
@@ -74,7 +75,7 @@ export default function Games() {
                   <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>
                   <div className="gc-meta">
                     <span className={`badge status-${g.status}`}>{STATUS[g.status]}</span>
-                    <span>קוד <span className="code-chip">{g.join_code}</span></span>
+                    <span>קוד <JoinCode code={g.join_code} /></span>
                     <span>{g.player_count} משתתפים</span>
                     {g.plan && <span className="badge plan-badge">{PLAN_LABEL[g.plan] || g.plan}{g.max_players ? ` · עד ${g.max_players}` : ''}</span>}
                     {owner === 'all' && g.owner_email && <span className="owner-email" dir="ltr" title="בעל המשחק">{g.owner_email}</span>}

@@ -56,6 +56,8 @@ export function normalizeSnapshot(s) {
       winner_id: s.boom.winner_id ?? null,
       target: s.boom.target ?? null,
       bonus: s.boom.bonus ?? game.settings.boom_bonus,
+      final: s.boom.final ?? true,          // false = דו־קרב בונוס באמצע פרק
+      drawn: Boolean(s.boom.drawn),
     };
   }
 
@@ -83,7 +85,7 @@ export function normalizeSnapshot(s) {
     players,
     responses,
     counts: { players: players.length, active, answered: 0, ...(s.counts || {}) },
-    poll: s.poll ? { votes: arr(s.poll.votes), percents: arr(s.poll.percents), ask_option: s.poll.ask_option ?? question?.ask_option ?? 1 } : null,
+    poll: s.poll ? { votes: arr(s.poll.votes), percents: arr(s.poll.percents), total: s.poll.total ?? null, ask_option: s.poll.ask_option ?? question?.ask_option ?? 1 } : null,
     elimination,
     boom,
     showLeaderboard: !!s.showLeaderboard,

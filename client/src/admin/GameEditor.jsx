@@ -5,28 +5,36 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, QTYPES, STATUS, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from './heat.js';
-import { FlowStrip, groupChapters, modeSummary } from './flow.jsx';
+import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import Avatar from '../components/Avatar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
+import JoinCode from '../components/JoinCode.jsx';
 
 let seq = 0;
 const newKey = () => `k${++seq}`;
+const newChapter = (patch = {}) => ({ key: `c${++seq}`, title: '', elim: true, ...patch });
 
 const qtype = (it) => typeOf(it.question?.type);
 
-function makeItem(q) {
-  return { key: newKey(), question_id: q.id, question: q, played: false };
+function makeItem(q, ch) {
+  return { key: newKey(), question_id: q.id, question: q, played: false, ch };
 }
 
-// איך נבחרים שחקני הגמר לבום של הפרק
+// איך נבחרים שחקני הבום (דו־קרב באמצע פרק עם הדחות, או כל בום בפרק בלי הדחות)
 const DRAW_OPTIONS = [
-  { k: 'elim', label: 'לפי ההדחות בשאלות הפרק (רגיל)' },
+  { k: 'elim', label: '🏅 המובילים בפרק (בלי הגרלה)', midOnly: true },
   { k: 'all', label: '🎲 הגרלה מכל השחקנים' },
   { k: 'top', label: '🎲 הגרלה מבין המובילים בטבלת הערב' },
   { k: 'chapter_top', label: '🎲 הגרלה מבין המובילים בפרק' },
   { k: 'list', label: '🎲 הגרלה מרשימת שמות' },
 ];
+
+// פריטים לפי סדר הפרקים (הסדר בתוך כל פרק נשמר)
+function byChapters(list, chapters) {
+  const pos = new Map(chapters.map((c, i) => [c.key, i]));
+  return list.map((it, i) => ({ it, i })).sort((a, b) => (pos.get(a.it.ch) ?? 0) - (pos.get(b.it.ch) ?? 0) || a.i - b.i).map((x) => x.it);
+}
 
 // ההגדרות המומלצות – לאיפוס אחרי ניסויים
 const RECOMMENDED_TIME = 15;   // זמן מענה מומלץ לכל שאלה (שניות)
@@ -60,8 +68,8 @@ export default function GameEditor() {
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [titles, setTitles] = useState({}); // מספר פרק → כותרת
-  const [items, setItems] = useState([]);
+  const [chapters, setChapters] = useState(() => [newChapter()]); // [{key, title, elim}] לפי הסדר
+  const [items, setItems] = useState([]);                            // כל פריט עם ch = מפתח הפרק שלו
   const [stops, setStops] = useState(() => new Set());
   const [boomFin, setBoomFin] = useState({});            // {question_id של בום: כמה שחקנים יגיעו אליו}
   const [boomDraw, setBoomDraw] = useState({});          // {question_id של בום: {from, top, ids}} – הגרלת שחקני הגמר
@@ -100,9 +108,12 @@ export default function GameEditor() {
       setStops(new Set((s.stops || []).map(Number)));
       setBoomFin(Object.fromEntries(Object.entries(s.boom_finalists || {}).map(([k, v]) => [Number(k), Number(v)])));
       setBoomDraw(Object.fromEntries(Object.entries(s.boom_draw || {}).map(([k, v]) => [Number(k), { ...v }])));
-      setTitles(Object.fromEntries((g.chapters || []).map((c) => [Number(c.number), c.title || ''])));
+      const chs = (g.chapters || []).map((c) => newChapter({ number: Number(c.number), title: c.title || '', elim: c.with_elim !== false }));
+      if (!chs.length) chs.push(newChapter({ number: 1 }));
+      const keyOf = (n) => (chs.find((c) => c.number === n) || chs[chs.length - 1]).key;
+      setChapters(chs.map(({ number, ...c }) => c));
       setItems((g.items || []).map((it) => ({
-        key: newKey(), question_id: it.question_id, question: it.question, played: Boolean(it.played),
+        key: newKey(), question_id: it.question_id, question: it.question, played: Boolean(it.played), ch: keyOf(Number(it.chapter)),
       })));
     }
     setBaseline(null);
@@ -114,7 +125,20 @@ export default function GameEditor() {
   }, [load]);
 
   // ---------- גוף השמירה ----------
-  const groups = useMemo(() => groupChapters(items), [items]);
+  // הפרקים עם הפריטים שלהם ומצבם. number – המספר שיישמר (פרקים ריקים באמצע לא נשמרים)
+  const groups = useMemo(() => {
+    let n = 0;
+    const firstEmptyTail = chapters.reduce((k, c, i) => (items.some((it) => it.ch === c.key) ? i + 1 : k), 0);
+    return chapters.map((c, i) => {
+      const its = items.filter((it) => it.ch === c.key);
+      const keep = its.length > 0 || i >= firstEmptyTail;
+      if (keep) n += 1;
+      return { ...c, index: i, number: keep ? n : null, items: its, ...chapterStatus(its, c.elim) };
+    });
+  }, [chapters, items]);
+  const lastBoomOf = (g) => (g.lastBoom >= 0 ? g.items[g.lastBoom] : null);
+  // הבום האחרון בפרק עם הדחות – אליו מגיעים לפי ההדחות (אין בו הגרלה)
+  const isDecider = (g, it) => g.elim && lastBoomOf(g)?.key === it.key;
   const body = useMemo(() => ({
     name: name.trim(),
     settings: {
@@ -127,17 +151,20 @@ export default function GameEditor() {
       stops: items.map((i) => i.question_id).filter((qid) => stops.has(qid)),
       boom_finalists: Object.fromEntries(items.filter((i) => qtype(i) === 'boom')
         .map((i) => [i.question_id, Math.min(10, Math.max(1, Math.round(Number(boomFin[i.question_id]) || 2)))])),
-      boom_draw: Object.fromEntries(items.filter((i) => qtype(i) === 'boom' && boomDraw[i.question_id]?.from && boomDraw[i.question_id].from !== 'elim')
+      no_elim: groups.filter((g) => g.number != null && !g.elim).map((g) => g.number),
+      boom_draw: Object.fromEntries(groups.flatMap((g) => g.items.filter((i) => qtype(i) === 'boom' && !isDecider(g, i)
+        && boomDraw[i.question_id]?.from && (boomDraw[i.question_id].from !== 'elim' || !g.elim)))
         .map((i) => {
           const d = boomDraw[i.question_id];
           return [i.question_id, d.from === 'list' ? { from: 'list', ids: d.ids || [] }
-            : d.from === 'all' ? { from: 'all' }
+            : d.from === 'all' || d.from === 'elim' ? { from: 'all' }
             : { from: d.from, top: Math.min(100, Math.max(1, Math.round(Number(d.top) || 5))) }];
         })),
     },
-    chapters: groups.map((g) => ({ number: g.number, title: (titles[g.number] || '').trim() })),
+    chapters: groups.filter((g) => g.number != null).map((g) => ({ number: g.number, title: (g.title || '').trim() })),
     items: groups.flatMap((g) => g.items.map((it) => ({ question_id: it.question_id, chapter: g.number }))),
-  }), [name, settings, titles, groups, items, stops, boomFin, boomDraw]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [name, settings, groups, items, stops, boomFin, boomDraw]);
 
   const bodyJson = JSON.stringify(body);
   useEffect(() => { if (loaded && baseline === null) setBaseline(bodyJson); }, [loaded, baseline, bodyJson]);
@@ -155,42 +182,95 @@ export default function GameEditor() {
 
   // ---------- שינוי סדר ----------
   // מקבל רשימה חדשה; מוודא שהפריטים ששוחקו נשארים ראשונים ובאותו סדר
-  const commit = (next) => {
-    const before = items.filter((i) => i.played).map((i) => i.key).join();
-    const after = next.slice(0, playedCount).map((i) => i.key).join();
-    if (before !== after || next.slice(0, playedCount).some((i) => !i.played)) return false;
-    setItems(next);
+  // השאלות ששוחקו נשארות ראשונות, באותו סדר ובאותו פרק
+  const commit = (next, chs = chapters) => {
+    const sorted = byChapters(next, chs);
+    const before = items.filter((i) => i.played).map((i) => `${i.key}:${i.ch}`).join();
+    const after = sorted.slice(0, playedCount).map((i) => `${i.key}:${i.ch}`).join();
+    if (before !== after || sorted.slice(0, playedCount).some((i) => !i.played)) return false;
+    setItems(sorted);
+    if (chs !== chapters) setChapters(chs);
     return true;
   };
 
-  // after = להכניס אחרי היעד (העכבר בחצי התחתון שלו) או לפניו
+  // after = להכניס אחרי היעד (העכבר בחצי התחתון שלו) או לפניו. הפריט עובר לפרק של היעד
   const moveTo = (key, targetKey, after = false) => {
     if (key === targetKey) return;
     const dragged = items.find((i) => i.key === key);
-    if (!dragged || dragged.played) return;
+    const target = items.find((i) => i.key === targetKey);
+    if (!dragged || dragged.played || !target) return;
     const list = items.filter((i) => i.key !== key);
     const idx = list.findIndex((i) => i.key === targetKey) + (after ? 1 : 0);
-    list.splice(idx, 0, dragged);
-    if (list.every((x, i) => x.key === items[i].key)) return;
+    list.splice(idx, 0, { ...dragged, ch: target.ch });
+    if (list.every((x, i) => x.key === items[i].key && x.ch === items[i].ch)) return;
     commit(list);
   };
+  // גרירה לפרק ריק (או לסוף פרק)
+  const moveToChapter = (key, chKey) => {
+    const dragged = items.find((i) => i.key === key);
+    if (!dragged || dragged.played || dragged.ch === chKey) return;
+    commit([...items.filter((i) => i.key !== key), { ...dragged, ch: chKey }]);
+  };
 
+  // חץ למעלה / למטה: בתוך הפרק – החלפה עם השכן; בקצה הפרק – מעבר לפרק הסמוך
   const moveBy = (key, d) => {
     const idx = items.findIndex((i) => i.key === key);
-    if (idx + d < 0 || idx + d >= items.length) return;
-    const next = [...items];
-    [next[idx], next[idx + d]] = [next[idx + d], next[idx]];
+    const it = items[idx];
+    const nb = items[idx + d];
+    let next;
+    if (nb && nb.ch === it.ch) {
+      next = [...items];
+      [next[idx], next[idx + d]] = [nb, it];
+    } else {
+      // בקצה הפרק: עוברים לפרק הסמוך. המיון לפי פרקים שם אותו בסוף הפרק הקודם / בתחילת הבא
+      const ci = chapters.findIndex((c) => c.key === it.ch) + d;
+      if (ci < 0 || ci >= chapters.length) return;
+      next = items.map((x) => (x.key === key ? { ...x, ch: chapters[ci].key } : x));
+    }
     if (!commit(next)) toast('אי אפשר להזיז לפני שאלה ששוחקה', 'error');
   };
 
   const removeItem = (key) => setItems((list) => list.filter((i) => i.key !== key));
 
-  const addQuestions = (qs) => {
+  // שאלות חדשות נכנסות לסוף הפרק האחרון
+  const addQuestions = (qs, chKey = chapters[chapters.length - 1].key, chs = chapters) => {
     if (!qs.length) return;
-    const added = qs.map((q) => makeItem(q));
-    commit([...items, ...added]);
+    const added = qs.map((q) => makeItem(q, chKey));
+    commit([...items, ...added], chs);
     setFlash(added[added.length - 1].key);
     setTimeout(() => setFlash(null), 900);
+  };
+
+  // ---------- פרקים ----------
+  const setChapter = (key, patch) => setChapters((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+  const addChapter = () => {
+    setChapters((cs) => [...cs, newChapter()]);
+    toast('נוסף פרק חדש בסוף – שאלות שמוסיפים מהמאגר נכנסות אליו');
+  };
+  // פיצול: מהשאלה הזו ועד סוף הפרק – פרק חדש מיד אחריו
+  const splitAt = (key) => {
+    const it = items.find((i) => i.key === key);
+    const ci = chapters.findIndex((c) => c.key === it.ch);
+    const its = items.filter((i) => i.ch === it.ch);
+    const from = its.findIndex((i) => i.key === key);
+    if (from <= 0) return;
+    const nc = newChapter({ elim: chapters[ci].elim });
+    const chs = [...chapters.slice(0, ci + 1), nc, ...chapters.slice(ci + 1)];
+    const moving = new Set(its.slice(from).map((i) => i.key));
+    if (!commit(items.map((i) => (moving.has(i.key) ? { ...i, ch: nc.key } : i)), chs)) toast('אי אפשר לפצל לפני שאלה ששוחקה', 'error');
+  };
+  // מחיקת פרק: השאלות שבו עוברות לפרק הקודם (או לבא אחריו, אם זה הראשון)
+  const removeChapter = async (key) => {
+    if (chapters.length < 2) return;
+    const ci = chapters.findIndex((c) => c.key === key);
+    const its = items.filter((i) => i.ch === key);
+    if (its.some((i) => i.played)) { toast('בפרק יש שאלות ששוחקו – אי אפשר למחוק אותו', 'error'); return; }
+    const into = chapters[ci > 0 ? ci - 1 : 1];
+    if (its.length && !(await confirm({
+      title: 'מחיקת הפרק', text: `${its.length} השאלות שבו יעברו ל${ci > 0 ? 'פרק הקודם' : 'פרק הבא'} (הן לא נמחקות).`, ok: 'מחיקת הפרק', tone: 'warn',
+    }))) return;
+    const chs = chapters.filter((c) => c.key !== key);
+    if (!commit(items.map((i) => (i.ch === key ? { ...i, ch: into.key } : i)), chs)) toast('אי אפשר להזיז לפני שאלה ששוחקה', 'error');
   };
 
   // ---------- בניית פרק אוטומטית ----------
@@ -202,12 +282,14 @@ export default function GameEditor() {
     const freeElim = shuffle(free.filter((q) => typeOf(q.type) !== 'boom'));
     if (!freeBooms.length) { toast('אין במאגר שאלת בום פנויה – הוסיפו שאלת בום למאגר', 'error'); return; }
     const last = groups[groups.length - 1];
-    const lastOpen = last.items.length > 0 && !last.endsWithBoom;
-    const have = lastOpen ? last.elim : 0;
+    // הפרק האחרון ריק, או בלי בום – משלימים אותו; אחרת פרק חדש
+    const fill = !last.items.length || !last.booms;
+    const have = fill ? last.questions : 0;
     const need = Math.max(0, ELIM_PER_CHAPTER - have);
     const picked = freeElim.slice(0, need);
-    addQuestions([...picked, freeBooms[0]]);
-    const where = lastOpen ? `פרק ${last.number} הושלם` : `נוסף פרק ${last.items.length ? last.number + 1 : last.number}`;
+    const chs = fill ? chapters : [...chapters, newChapter()];
+    addQuestions([...picked, freeBooms[0]], chs[chs.length - 1].key, chs);
+    const where = fill && last.items.length ? `פרק ${last.index + 1} הושלם` : `נוסף פרק ${fill ? last.index + 1 : chapters.length + 1}`;
     if (picked.length < need) toast(`${where}, אבל היו במאגר רק ${picked.length} שאלות הדחה פנויות`, 'error');
     else toast(`${where}: ${picked.length} שאלות הדחה + בום 💥`);
   };
@@ -215,7 +297,6 @@ export default function GameEditor() {
   // עריכת שאלה במקום – פותח את אותו טופס של מאגר השאלות
   const editQuestion = (q) => { if (q?.id) setFormQ(q); };
 
-  const renameChapter = (n, title) => setTitles((t) => ({ ...t, [n]: title }));
 
   // ---------- איפוס להגדרות מומלצות ----------
   const resetRecommended = async () => {
@@ -227,7 +308,8 @@ export default function GameEditor() {
     const same = (b) => (b ? <small className="sub-note"> · כבר כך ✓</small> : null);
     const lines = [
       [<>💥 <b>כל שאלות הבום – 2 שחקנים בבום</b></>, finChanged === 0, finChanged ? `${finChanged} בומים ישתנו` : ''],
-      [<>🎯 <b>שחקני הגמר נקבעים לפי הדחות</b> (בלי הגרלה)</>, drawChanged === 0, drawChanged ? `${drawChanged} בומים עם הגרלה יחזרו להדחות` : ''],
+      [<>🎯 <b>כל הפרקים עם הדחות</b>, ושחקני הבום – בלי הגרלה</>, drawChanged === 0 && chapters.every((c) => c.elim),
+        [drawChanged ? `${drawChanged} בומים עם הגרלה` : '', chapters.some((c) => !c.elim) ? `${chapters.filter((c) => !c.elim).length} פרקים בלי הדחות` : ''].filter(Boolean).join(' · ')],
       [<>🚪 <b>משחק בשיטת הדחות</b> – מי שהודח יוצא עד הפרק הבא. עושה אקשן וכיף</>, settings.eliminated_mode === 'out'],
       [<>🎯 <b>בונוס פגיעה מדויקת</b> – 200 נק׳</>, Number(settings.exact_bonus) === 200],
       [<>💥 <b>בונוס לזוכה בבום</b> – 500 נק׳</>, Number(settings.boom_bonus) === 500],
@@ -272,6 +354,7 @@ export default function GameEditor() {
     setSettings((st) => ({ ...st, ...RECOMMENDED }));
     setBoomFin(Object.fromEntries(booms.map((i) => [i.question_id, 2])));
     setBoomDraw({});
+    setChapters((cs) => cs.map((c) => ({ ...c, elim: true })));
     setStops(new Set());
     toast('ההגדרות המומלצות הוחלו – לא לשכוח "שמירה"');
   };
@@ -344,8 +427,8 @@ export default function GameEditor() {
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && typeOf(q.type) === 'boom').length;
 
-  const flowItems = groups.flatMap((g) => g.items.map((it) => ({ ...it, chapter: g.number })));
-  const flowChapters = groups.map((g) => ({ number: g.number, title: titles[g.number] || '' }));
+  const flowItems = groups.flatMap((g) => g.items.map((it) => ({ ...it, chapter: g.index + 1 })));
+  const flowChapters = groups.map((g) => ({ number: g.index + 1, title: g.title || '' }));
   const warnCount = groups.filter((g) => g.items.length && !g.ok).length;
 
   if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <p className="subtitle">טוען…</p>;
@@ -360,7 +443,7 @@ export default function GameEditor() {
           <p className="crumbs"><Link to="/admin/games" onClick={leave}>משחקים</Link> ‹</p>
           <h1>{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
           <p className="subtitle">
-            {!isNew && <>קוד <span className="code-chip">{meta.join_code}</span> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
+            {!isNew && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
             {modeSummary(items) || 'עוד אין שאלות'}
             {!isNew && <> · <Link className="link-quiet" to={`/admin/games/${id}/report`} onClick={leave} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
@@ -383,7 +466,7 @@ export default function GameEditor() {
         <div className="card flow-card">
           <div className="flow-card-head">
             <b>רצף הערב</b>
-            <span className="flow-legend">{TYPE_ORDER.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')} · כל בום סוגר פרק</span>
+            <span className="flow-legend">{TYPE_ORDER.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')} · כל פרק – עם הדחות או בלי</span>
           </div>
           <FlowStrip
             items={flowItems} chapters={flowChapters}
@@ -465,7 +548,7 @@ export default function GameEditor() {
               <div className="field">
                 <label>👥 שחקנים בבום</label>
                 <span className="fixed-val">2</span>
-                <p className="hint">ברירת המחדל: 2. אפשר לשנות לכל בום בנפרד בכותרת הפרק שלו.</p>
+                <p className="hint">ברירת המחדל: 2. אפשר לשנות לכל בום בנפרד, בשורה שלו ברשימת השאלות.</p>
               </div>
             </div>
           </section>
@@ -479,63 +562,68 @@ export default function GameEditor() {
               >🎲 בניית פרק אוטומטית</button>
             </div>
             <p className="hint">
-              כל פרק הוא משחק שלם: <b>6 שאלות הדחה ואחריהן שאלת בום 💥</b> שסוגרת את הפרק. השאלה שאחרי הבום פותחת פרק חדש.
-              גררו שאלות (או השתמשו בחיצים) כדי לשנות סדר.
+              לכל פרק בוחרים: <b>🎯 עם הדחות</b> – בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק (מומלץ: 6 שאלות ואז בום);
+              או <b>🎲 בלי הדחות</b> – כולם עונים על הכול, ולכל בום מוגרלים שחקנים. אפשר כמה בומים בפרק (בום באמצע הפרק הוא דו־קרב בונוס), ואפשר פרק בלי בום.
+              גררו שאלות (גם בין פרקים) או השתמשו בחיצים. ✂ ליד שאלה – פרק חדש מהשאלה הזו.
               {warnCount > 0 && <> · <span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></>}
             </p>
 
-            {groups.map((g0) => {
-              const chItems = g0.items;
-              let elimNo = 0;
-              // בפרק עם הגרלה אין הדחות – האזהרות על מספר שאלות ההדחה לא רלוונטיות
-              const bq = g0.endsWithBoom ? chItems.find((it) => qtype(it) === 'boom')?.question_id : null;
-              const drawOn = Boolean(bq && boomDraw[bq]?.from && boomDraw[bq].from !== 'elim');
-              const warnings = drawOn ? g0.warnings.filter((w) => !w.includes('שאלות הדחה')) : g0.warnings;
-              const g = { ...g0, warnings, ok: warnings.length === 0 };
+            {groups.map((g) => {
+              const chItems = g.items;
+              const last = lastBoomOf(g);
+              let qNo = 0;
               return (
-                <div key={g.number} className={`chapter ${chItems.length && !g.ok ? 'has-warn' : ''}`} onDrop={(e) => { e.preventDefault(); setDragKey(null); }}>
+                <div
+                  key={g.key} className={`chapter ${g.elim ? 'is-elim' : 'is-noelim'} ${chItems.length && !g.ok ? 'has-warn' : ''}`}
+                  onDragOver={(e) => { if (dragKey) e.preventDefault(); }}
+                  onDrop={(e) => { e.preventDefault(); if (dragKey && !chItems.some((i) => i.key === dragKey)) moveToChapter(dragKey, g.key); setDragKey(null); }}
+                >
                   <div className="chapter-head">
-                    <span className="chapter-num">פרק {g.number}</span>
+                    <span className="chapter-num">פרק {g.index + 1}</span>
                     <input
-                      type="text" className="chapter-title" value={titles[g.number] || ''} placeholder="כותרת הפרק (לא חובה)"
-                      onChange={(e) => renameChapter(g.number, e.target.value)}
+                      type="text" className="chapter-title" value={g.title} placeholder="כותרת הפרק (לא חובה)"
+                      onChange={(e) => setChapter(g.key, { title: e.target.value })}
                     />
-                    {g.endsWithBoom && (() => {
-                      return bq ? (
-                        <label className="chapter-fin" title="כמה שחקנים יגיעו לבום של הפרק. ההדחות בשאלות הפרק מחושבות לפי המספר הזה">
-                          💥 {drawOn ? 'מגרילים לבום' : 'לבום מגיעים'}
-                          <input
-                            type="number" min="1" max="10" value={boomFin[bq] ?? 2}
-                            onChange={(e) => setBoomFin((m) => ({ ...m, [bq]: e.target.value === '' ? '' : Number(e.target.value) }))}
-                          />
-                          שחקנים
-                        </label>
-                      ) : null;
-                    })()}
+                    <div className="seg small chapter-mode" role="radiogroup" aria-label={`הדחות בפרק ${g.index + 1}`}>
+                      <button type="button" role="radio" aria-checked={g.elim} className={g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: true })}
+                        title="בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק">🎯 עם הדחות</button>
+                      <button type="button" role="radio" aria-checked={!g.elim} className={!g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: false })}
+                        title="כולם עונים על כל השאלות; לכל בום מוגרלים שחקנים לפי ההגדרה שלו. המנצח בפרק – לפי הניקוד בפרק">🎲 בלי הדחות</button>
+                    </div>
                     {chItems.length > 0 && (
                       <span className={`chapter-status ${g.ok ? 'ok' : 'warn'}`}>
-                        {g.elim} {drawOn ? 'שאלות + בום בהגרלה 🎲' : `שאלות הדחה${g.endsWithBoom ? ' + בום' : ''}`} {g.ok ? '✓' : '⚠'}
+                        {g.elim
+                          ? <>{g.elim} שאלות הדחה{g.booms ? ` + ${g.booms === 1 ? 'בום' : `${g.booms} בומים`}` : ''}</>
+                          : <>{g.questions} שאלות{g.booms ? ` · ${g.booms === 1 ? 'בום' : `${g.booms} בומים`} בהגרלה 🎲` : ''}</>}
+                        {' '}{g.ok ? '✓' : '⚠'}
                       </span>
                     )}
+                    {chapters.length > 1 && (
+                      <button type="button" className="icon-btn danger" title="מחיקת הפרק (השאלות עוברות לפרק הסמוך)" onClick={() => removeChapter(g.key)}>✕</button>
+                    )}
                   </div>
-                  {bq && (
-                    <BoomPick
-                      d={boomDraw[bq]} n={Math.round(Number(boomFin[bq]) || 2)} players={allPlayers}
-                      onChange={(next) => setBoomDraw((m) => ({ ...m, [bq]: next }))}
-                    />
-                  )}
+                  <p className="hint chapter-explain">
+                    {g.elim
+                      ? (last ? <>ההדחות מצמצמות את השחקנים עד ש-<b>{Math.round(Number(boomFin[last.question_id]) || 2)}</b> מגיעים לבום האחרון, והוא מכריע את המנצח בפרק.</> : 'אין בפרק שאלת בום – לא יהיו הדחות, והמנצח בפרק לפי הניקוד.')
+                      : <>אין הדחות: כולם עונים על כל השאלות. בכל בום – דו־קרב בין שחקנים מוגרלים, והזוכה מקבל בונוס. <b>המנצח בפרק – לפי הניקוד בפרק</b> (כולל בונוסי הבום).</>}
+                  </p>
                   {g.warnings.length > 0 && (
                     <ul className="chapter-warn">{g.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
                   )}
                   <ol className="item-list">
-                    {chItems.map((it) => {
+                    {chItems.map((it, k) => {
                       counter += 1;
                       const isB = qtype(it) === 'boom';
-                      if (!isB) elimNo += 1;
+                      if (!isB) qNo += 1;
+                      const decider = isB && isDecider(g, it);
+                      const beforeLast = last && k < g.lastBoom;
+                      const role = isB
+                        ? (decider ? 'בום · מכריע את המנצח בפרק' : g.elim ? 'בום · דו־קרב בונוס (הפרק ממשיך)' : 'בום · דו־קרב בין מוגרלים')
+                        : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elim}` : `שאלה ${qNo}`;
+                      const fin = Math.round(Number(boomFin[it.question_id]) || 2);
                       return (
                         <ItemRow
-                          key={it.key} it={it} n={counter}
-                          role={isB ? 'בום · מכריע את המנצח בפרק' : `שאלת הדחה ${elimNo}${g.endsWithBoom ? ` מתוך ${g.elim}` : ''}`}
+                          key={it.key} it={it} n={counter} role={role}
                           dragging={dragKey === it.key} flash={flash === it.key}
                           onDragStart={() => setDragKey(it.key)}
                           onDragEnd={() => setDragKey(null)}
@@ -548,17 +636,38 @@ export default function GameEditor() {
                           }}
                           onUp={() => moveBy(it.key, -1)} onDown={() => moveBy(it.key, 1)}
                           onRemove={() => removeItem(it.key)}
+                          onSplit={k > 0 && !it.played ? () => splitAt(it.key) : null}
                           stop={stops.has(it.question_id)} auto={settings.autoplay}
                           onStop={() => toggleStop(it.question_id)}
                           onEdit={() => editQuestion(it.question)}
-                        />
+                        >
+                          {isB && (
+                            <div className="boom-settings">
+                              <label className="chapter-fin" title={decider ? 'כמה שחקנים יגיעו לבום. ההדחות בשאלות הפרק מחושבות לפי המספר הזה' : 'כמה שחקנים משתתפים בדו־קרב'}>
+                                💥 {decider ? 'לבום מגיעים' : 'בדו־קרב'}
+                                <input
+                                  type="number" min="1" max="10" value={boomFin[it.question_id] ?? 2}
+                                  onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
+                                />
+                                שחקנים
+                              </label>
+                              {!decider && (
+                                <BoomPick
+                                  d={boomDraw[it.question_id]} n={fin} players={allPlayers} mid={g.elim}
+                                  onChange={(next) => setBoomDraw((m) => ({ ...m, [it.question_id]: next }))}
+                                />
+                              )}
+                            </div>
+                          )}
+                        </ItemRow>
                       );
                     })}
-                    {!chItems.length && <li className="empty-li">עוד אין שאלות – הוסיפו מהמאגר או לחצו "בניית פרק אוטומטית"</li>}
+                    {!chItems.length && <li className="empty-li">עוד אין שאלות – הוסיפו מהמאגר (נכנסות לפרק האחרון), גררו לכאן שאלה, או לחצו "בניית פרק אוטומטית"</li>}
                   </ol>
                 </div>
               );
             })}
+            <button type="button" className="btn btn-outline btn-sm add-chapter" onClick={addChapter}>＋ פרק חדש</button>
           </section>
 
           <div className="editor-savebar">
@@ -572,7 +681,7 @@ export default function GameEditor() {
             <h2>מאגר השאלות</h2>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}>+ שאלה חדשה</button>
           </div>
-          <p className="hint">שאלות נוספות לסוף המשחק · שאלת בום סוגרת את הפרק</p>
+          <p className="hint">שאלות נוספות נכנסות לסוף הפרק האחרון</p>
           <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
           <div className="pool-filters">
             <div className="seg small">
@@ -639,8 +748,9 @@ export default function GameEditor() {
 }
 
 // בחירת אופן ההגעה לבום: הדחות (רגיל) או הגרלה – מכולם / מהמובילים / מרשימת שמות
-function BoomPick({ d, n, players, onChange }) {
-  const from = d?.from || 'elim';
+// mid=true: דו־קרב באמצע פרק עם הדחות – ברירת המחדל: המובילים בפרק. אחרת (פרק בלי הדחות) – תמיד הגרלה, ברירת המחדל: מכולם
+function BoomPick({ d, n, players, onChange, mid = false }) {
+  const from = d?.from && (mid || d.from !== 'elim') ? d.from : mid ? 'elim' : 'all';
   const top = d?.top ?? 5;
   const ids = new Set((d?.ids || []).map(Number));
   const [q, setQ] = useState('');
@@ -651,18 +761,20 @@ function BoomPick({ d, n, players, onChange }) {
     set({ ids: [...next] });
   };
   const shownPlayers = players.filter((p) => !q.trim() || (p.name || '').includes(q.trim()) || ids.has(p.id));
+  const among = mid ? ' (מבין מי שעדיין במשחק)' : '';
   const explain = from === 'elim'
-    ? `ההדחות בשאלות הפרק מצמצמות את השחקנים עד ש-${n} מגיעים לבום.`
-    : from === 'all' ? `אין הדחות בפרק: כולם עונים על כל השאלות, ובפתיחת הבום המערכת מגרילה ${n} מכל השחקנים.`
-    : from === 'top' ? `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${top} המובילים בטבלת הערב.`
-    : from === 'chapter_top' ? `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${top} שצברו הכי הרבה נקודות בפרק הזה.`
-    : `אין הדחות בפרק. בפתיחת הבום המערכת מגרילה ${n} מבין ${ids.size} השחקנים שסימנתם (מי שלא הצטרף למשחק – לא ייכלל).`;
+    ? `בפתיחת הבום משתתפים ${n} השחקנים שצברו הכי הרבה נקודות בפרק עד עכשיו.`
+    : from === 'all' ? `בפתיחת הבום המערכת מגרילה ${n} מכל השחקנים${among}.`
+    : from === 'top' ? `בפתיחת הבום המערכת מגרילה ${n} מבין ${top} המובילים בטבלת הערב${among}.`
+    : from === 'chapter_top' ? `בפתיחת הבום המערכת מגרילה ${n} מבין ${top} שצברו הכי הרבה נקודות בפרק הזה${among}.`
+    : `בפתיחת הבום המערכת מגרילה ${n} מבין ${ids.size} השחקנים שסימנתם${among} (מי שלא הצטרף למשחק – לא ייכלל).`;
+  const after = ' הזוכה מקבל את בונוס הבום, וכל השאר ממשיכים לשחק.';
   return (
     <div className="boom-pick">
       <label>
         <span>👥 איך נבחרים שחקני הבום? </span>
         <select value={from} onChange={(e) => set({ from: e.target.value })}>
-          {DRAW_OPTIONS.map((o) => <option key={o.k} value={o.k}>{o.label}</option>)}
+          {DRAW_OPTIONS.filter((o) => mid || !o.midOnly).map((o) => <option key={o.k} value={o.k}>{o.label}</option>)}
         </select>
       </label>
       {(from === 'top' || from === 'chapter_top') && (
@@ -675,7 +787,7 @@ function BoomPick({ d, n, players, onChange }) {
       {from === 'list' && (
         <input type="search" placeholder="חיפוש שם…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 160 }} />
       )}
-      <p className="hint">{explain}</p>
+      <p className="hint">{explain}{after}</p>
       {from === 'list' && (
         <div className="boom-pick-names">
           {shownPlayers.map((p) => (
@@ -692,7 +804,7 @@ function BoomPick({ d, n, players, onChange }) {
   );
 }
 
-function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, stop, auto, onStop, onEdit }) {
+function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
   const q = it.question || {};
   const t = typeOf(q.type);
   const locked = it.played;
@@ -729,12 +841,14 @@ function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragO
         <button type="button" className="icon-btn edit-btn" title="עריכת השאלה" onClick={onEdit}>✎</button>
         {!locked && (
           <span className="item-tools">
+            {onSplit && <button type="button" className="icon-btn" title="פרק חדש מהשאלה הזו (פיצול הפרק)" onClick={onSplit}>✂</button>}
             <button type="button" className="icon-btn" title="למעלה" onClick={onUp}>▲</button>
             <button type="button" className="icon-btn" title="למטה" onClick={onDown}>▼</button>
             <button type="button" className="icon-btn danger" title="הסרה מהמשחק" onClick={onRemove}>✕</button>
           </span>
         )}
       </div>
+      {children}
     </li>
   );
 }

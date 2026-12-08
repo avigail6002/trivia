@@ -365,6 +365,10 @@ async function run(seeded) {
   check('estimate accuracy vs actual vote % (linear 50)', s.stage === 'est_open' && resp(s, id.P1, 'estimate').accuracy === 1 && resp(s, id.P5, 'estimate').accuracy === 0 && s.counts.answered === 5, s.responses);
   await control(gid, 'reveal');
   sc = await screen(gid);
+  check('poll: results stage first (poll shown, no elimination yet, estimates hidden)', sc.stage === 'poll_result' && sc.poll && near(sc.poll.percents[0], 60)
+    && sc.elimination === null && sc.counts.active === 5 && sc.responses.filter((r) => r.kind === 'estimate').every((r) => r.value === null), [sc.stage, sc.elimination]);
+  await control(gid, 'reveal');
+  sc = await screen(gid);
   check('reveal poll: percents visible, P5 eliminated', sc.poll && near(sc.poll.percents[0], 60) && sameSet(sc.elimination.eliminated, [id.P5]) && sc.counts.active === 4, [sc.poll, sc.elimination]);
   await P[1].timeout();
   check('phone poll feedback', P[1].last.includes('60 אחוז בחרו בתשובה 1') && P[1].last.includes('שרדת'), P[1].last);

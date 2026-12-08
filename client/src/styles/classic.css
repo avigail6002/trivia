@@ -1255,8 +1255,51 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .plan-badge { color: var(--navy); border-color: var(--gold-soft); }
 .owner-email { font-size: .85rem; color: var(--muted); }
 .owner-filter select { width: auto; min-width: 130px; }
-.need-purchase { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.need-purchase span { flex: 1; min-width: 200px; font-weight: 600; }
+/* ---------- נעילת הפעלה: פס אזהרה וחלון "פתיחת הלובי" (Unlock.jsx) ---------- */
+.lock-banner { background: linear-gradient(90deg, #FFF6DD, #FFE9CC); border-bottom: 1px solid #FFC58F; color: #5A3300; }
+.lock-banner-inner { max-width: 1200px; margin: 0 auto; padding: 9px 24px; display: flex; align-items: center; gap: 10px; }
+.lock-banner p { margin: 0; font-weight: 600; }
+.lock-banner a, .lock-banner .link-btn { color: var(--navy); font-weight: 800; }
+.lock-banner-icon { font-size: 1.15rem; }
+.code-chip.is-locked { letter-spacing: 0; cursor: help; }
+.unlock-lead { margin: 0 0 14px; font-weight: 600; color: var(--navy); }
+.unlock-offer-name { margin: 8px 0 0; font-weight: 600; }
+.unlock-offers { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 12px; margin: 0 0 14px; }
+.unlock-offers legend { font-weight: 700; color: var(--success); padding: 0 6px; }
+.unlock-offer { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius); cursor: pointer; font-weight: 400; margin: 4px 0 0; }
+.unlock-offer.is-on { background: var(--gold-pale); }
+.unlock-offer input { width: 18px; height: 18px; accent-color: var(--navy); flex: none; }
+.unlock-offer span { flex: 1; }
+.unlock-alt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); color: var(--muted); }
+
+/* ---------- פניות (צור קשר) ---------- */
+.nav-count {
+  display: inline-block; min-width: 20px; padding: 0 6px; margin-inline-start: 6px; border-radius: 99px;
+  background: var(--burgundy); color: #fff; font-size: .75rem; line-height: 20px; text-align: center; vertical-align: 1px;
+}
+.badge.ticket-open { color: #8A4B00; border-color: #FFC58F; background: #FFF1DF; }
+.badge.ticket-closed { color: var(--success); border-color: #B9CFC0; background: #E7F0EA; }
+.badge.ticket-new { margin-inline-start: 8px; color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
+.ticket-table tr.is-link { cursor: pointer; }
+.ticket-table tr.is-unread td { font-weight: 700; }
+.ticket-preview { max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.ticket-waiting { color: var(--burgundy); font-weight: 600; }
+.ticket-filters input[type=date] { width: auto; }
+.ticket-customer { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 18px; }
+.ticket-new-form { max-width: 760px; }
+.ticket-thread { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ticket-msg { max-width: 82%; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); box-shadow: var(--shadow); }
+.ticket-msg.from-customer { align-self: flex-start; }
+.ticket-msg.from-admin { align-self: flex-end; background: #EEF5FD; border-color: #C9DDF2; }
+.ticket-msg-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; color: var(--navy); }
+.ticket-msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-event { align-self: center; font-size: .85rem; color: var(--muted); padding: 2px 12px; border-radius: 99px; background: #F1F3F8; }
+.ticket-event.ev-closed { background: #E7F0EA; color: var(--success); }
+.ticket-reply label[for] { font-weight: 700; color: var(--navy); display: block; margin-bottom: 6px; }
+.ticket-reply .hint { margin: 8px 0 0; }
+.ticket-reply-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.ticket-close-check { margin: 0; }
+@media (max-width: 700px) { .ticket-msg { max-width: 100%; } }
 
 /* רשימות רעיונות */
 .pack-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 18px; }
@@ -1313,3 +1356,130 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
   pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s;
 }
 .overflow-tip.is-on { opacity: 1; transform: none; }
+
+/* ---------- רשימות רעיונות: כמה שאלות מכל סוג ---------- */
+.type-count { font-weight: 800; }
+.type-counts { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------- קופונים ---------- */
+.code-copy { cursor: copy; border: 0; font: inherit; }
+
+/* ---------- מצב המיילים בלוח הבקרה ---------- */
+.mail-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mail-status span { flex: 1; min-width: 240px; }
+
+/* ---------- עריכת דף הנחיתה ---------- */
+.le-toc { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; margin-bottom: 18px; }
+.le-toc a { padding: 4px 12px; border-radius: 99px; text-decoration: none; font-weight: 600; font-size: .9rem; background: #F1F3F8; }
+.le-toc a.is-off { opacity: .5; text-decoration: line-through; }
+.le-section { scroll-margin-top: 16px; }
+.le-section.is-off .le-block { opacity: .5; }
+.le-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.le-block { border-top: 1px solid var(--line); padding: 14px 0 6px; }
+.le-block.is-off .le-fields { opacity: .45; }
+.le-block-head { margin-bottom: 8px; }
+.le-block-head .check-line { margin: 0; }
+.le-fields { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.le-field label { display: flex; align-items: baseline; gap: 10px; font-size: .88rem; color: var(--muted); margin-bottom: 4px; }
+.le-field textarea { min-height: 70px; }
+.le-reset { font-size: .82rem; }
+.le-savebar {
+  position: sticky; bottom: 12px; z-index: 30; display: flex; align-items: center; gap: 10px; margin-top: 18px;
+  padding: 10px 16px; border-radius: 14px; background: var(--navy); color: #fff; box-shadow: var(--shadow);
+}
+.le-savebar span { flex: 1; font-weight: 700; }
+.le-savebar .btn-ghost { color: #fff; }
+
+/* ---------- נוסח המיילים ---------- */
+.le-toc a.is-current { background: var(--navy); color: #fff; }
+.me-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.me-fields { display: grid; gap: 12px; }
+.me-vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .9rem; }
+.me-vars .chip { display: inline-flex; gap: 4px; align-items: center; padding: 2px 10px; border-radius: 99px; background: #F1F3F8; }
+.me-preview { position: sticky; top: 12px; }
+.me-subject { margin: 0 0 10px; font-weight: 700; }
+.me-subject span { color: var(--muted); font-weight: 400; }
+.me-frame { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 12px; background: #F3F5FA; }
+.field-error { display: block; margin-top: 4px; color: #B3261E; font-size: .85rem; }
+.le-field [aria-invalid="true"] { border-color: #B3261E; }
+@media (max-width: 900px) { .me-layout { grid-template-columns: 1fr; } .me-preview { position: static; } }
+
+/* ---------- כניסה עם Google ---------- */
+.google-auth { margin: 4px 0 8px; }
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  background: #fff; color: #1F1F1F; border: 1px solid #747775; border-radius: 10px; padding: 10px 16px;
+  font-weight: 600; text-decoration: none;
+}
+.btn-google:hover { background: #F8F9FA; }
+.btn-google:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
+.google-terms { margin: 8px 0 0; font-size: .82rem; text-align: center; }
+.or-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); font-size: .85rem; }
+.or-sep::before, .or-sep::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.badge.signup-google { background: #E8F0FE; color: #1A56C4; }
+.badge.signup-password { background: #F1F3F8; color: var(--muted); }
+
+/* ---------- יומן כניסות ---------- */
+.badge.auth-ok { background: #E6F4EA; color: #1E7B34; }
+.badge.auth-fail { background: #FDECEA; color: #B3261E; }
+.table tr.row-fail td { background: #FFFAF9; }
+.text-warn { color: #B3261E; }
+.stat-btn { text-align: inherit; font: inherit; color: inherit; cursor: pointer; border: 0; }
+.stat-btn:hover { box-shadow: var(--shadow); }
+.table-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- משחקים ותשלומים ---------- */
+.pay-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip-btn { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.chip-btn b { margin-inline-start: 4px; }
+.chip-btn.is-on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.pay-info { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.pay-info .sub-note { flex-basis: 100%; }
+.pay-label { font-weight: 700; }
+.pay-none .pay-label, .pay-admin .pay-label { font-weight: 400; color: var(--muted); }
+a.code-chip { text-decoration: none; }
+.pt-link { display: block; margin-top: 2px; font-size: .85rem; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
+.field-wide { grid-column: 1 / -1; }
+.form-grid select[size] { margin-top: 6px; width: 100%; }
+
+/* ---------- ראש המייל (נוסח המיילים) ---------- */
+.me-header { margin-bottom: 18px; }
+.me-header-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 12px; }
+.me-choice { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 10px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; min-width: 200px; }
+.me-choice.on { border-color: var(--navy); box-shadow: var(--shadow); }
+.me-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.me-choice:has(input:focus-visible) { outline: 3px solid var(--navy); outline-offset: 2px; }
+.me-sample { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 8px; border-bottom: 3px solid #FF7A00; }
+.me-sample img { max-height: 48px; max-width: 220px; display: block; }
+.me-bg-dark { background: #161B2E; color: #FFD23F; }
+.me-bg-light { background: #fff; color: #1B2A41; border: 1px solid var(--line); border-bottom: 3px solid #FF7A00; }
+.me-sample b { font-size: 1.3rem; }
+.me-sample small { color: #9AA3B8; }
+.me-upload { cursor: pointer; }
+.me-size input { width: 180px; }
+
+/* ---------- מסמכים משפטיים (ניהול) ---------- */
+.lg-tabs { margin: 4px 0 14px; }
+.lg-sections { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 14px; }
+.lg-section { border-top: 1px solid var(--line); padding-top: 12px; }
+.lg-section-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.lg-section-head input { flex: 1; font-weight: 700; }
+.lg-num { font-weight: 800; color: var(--muted); min-width: 1.6em; }
+.lg-section textarea { width: 100%; }
+/* כרטיס לקוח – אריחי תמונת מצב שמובילים לחלקי הדף */
+.cust-stats .stat { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.cust-stats .stat:hover { border-color: var(--gold-soft); box-shadow: 0 2px 10px rgba(22, 27, 46, .08); }
+.cust-stats .stat-small { font-size: 1.05rem; }
+.card-title, .card h2[id] { scroll-margin-top: 16px; }
+/* עורך המשחק: פרקים עם / בלי הדחות, הגדרות לכל בום */
+.chapter-mode { margin-inline-start: auto; }
+.chapter.is-noelim { border-inline-start: 4px solid #3EA6E0; }
+.chapter.is-elim { border-inline-start: 4px solid var(--gold); }
+.chapter-explain { margin: 4px 0 8px; }
+.boom-settings { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; padding: 8px 12px 10px; margin: 6px 0 0; border-top: 1px dashed var(--line); background: #FFF8EE; border-radius: 0 0 10px 10px; }
+.boom-settings .boom-pick { flex: 1; min-width: 260px; margin: 0; }
+.add-chapter { margin-top: 12px; }
+.badge-boom-final { background: #FFE3D6; border-color: #F5A27A; color: #8A2A08; margin-inline-start: 8px; }
+.badge-boom-duel { background: #E6F4FC; border-color: #9ED3F2; color: #0F4C75; margin-inline-start: 8px; }

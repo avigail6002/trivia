@@ -16,8 +16,12 @@ const DB_FILE = process.env.DB_FILE
 const DATA_DIR = path.dirname(DB_FILE);
 const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');   // תמונות / וידאו / אודיו שמוצגים עם השאלות
+const RECEIPT_DIR = path.join(DATA_DIR, 'receipts');   // אסמכתאות של תשלומים ידניים (נגישות רק למנהלת)
+const BRAND_DIR = path.join(DATA_DIR, 'brand');         // קבצים שהמנהלת מעלה לתצוגה ציבורית (לוגו המיילים)
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
+fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+fs.mkdirSync(BRAND_DIR, { recursive: true });
 
 const db = new DatabaseSync(DB_FILE);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
@@ -132,7 +136,9 @@ const SCHEMA = {
     status      TEXT NOT NULL DEFAULT 'active',        -- active | blocked
     created_at  TEXT DEFAULT (datetime('now','localtime')),
     last_login  TEXT,
-    login_count INTEGER NOT NULL DEFAULT 0
+    login_count INTEGER NOT NULL DEFAULT 0,
+    signup_method TEXT NOT NULL DEFAULT 'password',    -- איך נרשם: password | google
+    google_sub  TEXT                                   -- מזהה חשבון Google המקושר (NULL = לא מקושר)
   )`,
   password_resets: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -147,6 +153,18 @@ const SCHEMA = {
     sid     TEXT PRIMARY KEY,
     sess    TEXT NOT NULL,
     expires INTEGER NOT NULL
+  )`,
+  // כניסות, הרשמות וניסיונות שנכשלו (לא כולל סיסמאות). נמחקות אחרי 180 יום
+  auth_events: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind       TEXT NOT NULL,                          -- login | signup | google | logout | forgot | reset
+    ok         INTEGER NOT NULL DEFAULT 0,
+    reason     TEXT NOT NULL DEFAULT '',               -- קוד הסיבה (כישלון) או פרט (הצלחה)
+    email      TEXT NOT NULL DEFAULT '',               -- כפי שהוקלד (אחרי נרמול)
+    account_id INTEGER,
+    ip         TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    at         TEXT DEFAULT (datetime('now','localtime'))
   )`,
   audit_log: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -183,6 +201,7 @@ const SCHEMA = {
     max_uses     INTEGER,                              -- NULL = ללא הגבלה
     used_count   INTEGER NOT NULL DEFAULT 0,
     per_account  INTEGER NOT NULL DEFAULT 1,           -- 0 = ללא הגבלה
+    allowed_emails TEXT NOT NULL DEFAULT '[]',         -- JSON: מיילים / @דומיינים שרשאים להשתמש. ריק = כולם
     valid_from   TEXT,
     valid_until  TEXT,
     active       INTEGER NOT NULL DEFAULT 1,
@@ -217,6 +236,8 @@ const SCHEMA = {
     valid_until     INTEGER,                           -- מילישניות
     note            TEXT NOT NULL DEFAULT '',
     granted_by      INTEGER,
+    pay_method      TEXT NOT NULL DEFAULT '',          -- תשלום ידני (provider = manual): transfer | bit | cash | other, או צ׳ק (ראו PAY_METHODS)
+    receipt_file    TEXT NOT NULL DEFAULT '',          -- תשלום ידני: קובץ האסמכתא (data/receipts)
     created_at      TEXT DEFAULT (datetime('now','localtime')),
     created_ms      INTEGER,
     paid_at         TEXT
@@ -249,6 +270,30 @@ const SCHEMA = {
     media          TEXT    NOT NULL DEFAULT '',
     sort           INTEGER NOT NULL DEFAULT 0,
     created_at     TEXT    DEFAULT (datetime('now','localtime'))
+  )`,
+  // ---------- פניות (צור קשר) ----------
+  tickets: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id      INTEGER NOT NULL,
+    topic           TEXT NOT NULL DEFAULT 'general',   -- shared/ticket-topics.json
+    subject         TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'open',      -- open | closed
+    last_author     TEXT NOT NULL DEFAULT 'customer',  -- customer | admin – מי כתב אחרון
+    admin_unread    INTEGER NOT NULL DEFAULT 1,        -- יש הודעה מהלקוח שהמנהלת עוד לא פתחה
+    customer_unread INTEGER NOT NULL DEFAULT 0,        -- יש מענה שהלקוח עוד לא פתח
+    created_at      TEXT DEFAULT (datetime('now','localtime')),
+    updated_at      TEXT DEFAULT (datetime('now','localtime')),
+    closed_at       TEXT
+  )`,
+  ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id  INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL DEFAULT 'message',         -- message | closed | reopened (אירועי סטטוס בהיסטוריה)
+    author     TEXT NOT NULL DEFAULT 'customer',        -- customer | admin
+    author_id  INTEGER,
+    body       TEXT NOT NULL DEFAULT '',
+    emailed    INTEGER NOT NULL DEFAULT 0,              -- נשלח במייל לצד השני
+    created_at TEXT DEFAULT (datetime('now','localtime'))
   )`,
 };
 const TABLES = Object.keys(SCHEMA);
@@ -380,7 +425,13 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_game_players_player ON game_players (player_id);
   CREATE INDEX IF NOT EXISTS idx_purchases_account ON purchases (account_id);
   CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires);
-  CREATE INDEX IF NOT EXISTS idx_idea_questions_pack ON idea_questions (pack_id);`);
+  CREATE INDEX IF NOT EXISTS idx_idea_questions_pack ON idea_questions (pack_id);
+  CREATE INDEX IF NOT EXISTS idx_tickets_account ON tickets (account_id);
+  CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages (ticket_id);
+  CREATE INDEX IF NOT EXISTS idx_auth_events_at ON auth_events (at);
+  CREATE INDEX IF NOT EXISTS idx_auth_events_account ON auth_events (account_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_google ON accounts (google_sub) WHERE google_sub IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_games_purchase ON games (purchase_id);`);
 // משחקים ישנים בלי מפתח מסך
 db.exec(`UPDATE games SET screen_key = lower(hex(randomblob(12))) WHERE screen_key IS NULL OR screen_key = ''`);
 // ערכים התחלתיים: מוצרים (רק כשהטבלה ריקה) והגדרות
@@ -392,6 +443,14 @@ if (!db.prepare('SELECT 1 FROM products LIMIT 1').get()) {
   ins.run('event', 'אירוע גדול', 200, 18900, 3);
   ins.run('subscription', 'מנוי חודשי', 200, 3900, 4);
 }
-db.prepare(`INSERT OR IGNORE INTO app_settings (key, value) VALUES ('trial_players', '5')`).run();
+// משחק ניסיון: מתג (trial_enabled, כבוי כברירת מחדל) + מספר משתתפים (5).
+// מסד מלפני המתג: הניסיון נשאר מופעל אם המספר שנשמר היה גדול מ-0
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get()) {
+  const old = db.prepare(`SELECT value FROM app_settings WHERE key = 'trial_players'`).get();
+  const n = old ? Number(old.value) : 0;
+  const upsert = db.prepare(`INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
+  upsert.run('trial_enabled', n > 0 ? '1' : '0');
+  upsert.run('trial_players', String(n > 0 ? n : 5));
+}
 
-module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR };
+module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR };

@@ -211,8 +211,94 @@ async function run() {
   // הנבחר מנחש נכון → מנצח; מי שלא הוגרל לא נחשב בתוצאות הבום
   await ctl(gid, 'reveal');               // סגירת הבום והכרעה
   s = await host(gid);
-  check('draw list: boom closes with a drawn winner', s.stage === 'chapter_end' && s.boom.finalists.includes(s.chapter.winner_id), [s.stage, s.chapter, s.boom]);
+  // בפרק בלי הדחות הבום הוא דו־קרב בונוס: קודם boom_end עם מנצח מבין המוגרלים, ואז סוף הפרק לפי הניקוד בפרק
+  check('draw list: boom ends as a bonus duel with a drawn winner', s.stage === 'boom_end' && s.boom.winner_id != null
+    && s.boom.finalists.includes(s.boom.winner_id) && s.boom.final === false, [s.stage, s.chapter, s.boom]);
+  const duelWinner = s.boom.winner_id;
+  await ctl(gid, 'next');
+  s = await host(gid);
+  const top = [...s.players].sort((a, b) => b.chapter_score - a.chapter_score)[0];
+  check('draw list: chapter ends by chapter score (boom bonus counted)', s.stage === 'chapter_end'
+    && s.chapter.winner_id === top.id && s.players.find((p) => p.id === duelWinner).chapter_score >= 500, [s.stage, s.chapter.winner_id, s.players.map((p) => [p.id, p.chapter_score])]);
   await ctl(gid, 'end');
+
+  // ---------- 3ב2. פרקים מפורשים: כמה בומים בפרק, פרק בלי בום, פרק בלי הדחות ----------
+  const eq = [];
+  for (let i = 0; i < 4; i++) {
+    eq.push((await api('POST', '/api/questions', { text: `פרקים ${i}`, type: 'number', answer_value: 80, scale: 'linear', tolerance: 100, time_limit_sec: 60 })).data);
+  }
+  const bMid = (await api('POST', '/api/questions', { text: 'בום אמצע', type: 'boom', target: 4444 })).data;
+  const bEnd = (await api('POST', '/api/questions', { text: 'בום סוף', type: 'boom', target: 5555 })).data;
+  const bNo = (await api('POST', '/api/questions', { text: 'בום בלי הדחות', type: 'boom', target: 6666 })).data;
+  // פרק 1 (עם הדחות): ש0, ש1, בום אמצע, ש2, בום סוף · פרק 2 (בלי הדחות): בום, ש3 – בלי בום בסוף
+  const chItems = [
+    { question_id: eq[0].id, chapter: 1 }, { question_id: eq[1].id, chapter: 1 }, { question_id: bMid.id, chapter: 1 },
+    { question_id: eq[2].id, chapter: 1 }, { question_id: bEnd.id, chapter: 1 },
+    { question_id: bNo.id, chapter: 2 }, { question_id: eq[3].id, chapter: 2 },
+  ];
+  G = (await api('POST', '/api/games', { name: 'chapters', items: chItems, settings: { no_elim: [2] } })).data;
+  gid = G.id;
+  let d = (await api('GET', `/api/games/${gid}`)).data;
+  check('explicit chapters: 2 chapters, 2 booms in chapter 1, chapter 2 without eliminations', d.chapters.length === 2
+    && d.chapters[0].booms === 2 && d.chapters[0].with_elim === true && d.chapters[0].elim === 3
+    && d.chapters[1].with_elim === false && d.chapters[1].ends_with_boom === false
+    && d.items.map((i) => i.chapter).join() === '1,1,1,1,1,2,2', d.chapters);
+  await ctl(gid, 'start');
+  P = await joinPhones(G.join_code, 5);
+  await ctl(gid, 'chapter');
+  const answerAll = async (vals) => {
+    for (const ph of P) await ph.press('None');
+    for (let i = 0; i < P.length; i++) if (vals[i] != null) await P[i].press(vals[i]);
+  };
+  const activeN = (st) => st.players.filter((p) => p.status === 'active').length;
+  await ctl(gid, 'next'); await answerAll([80, 70, 60, 50, 0]); await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('chapter 1: eliminations aim at the last boom (3 questions left → 1 out)', s.elimination.quota === 1 && activeN(s) === 4
+    && s.chapter.elim === true && s.chapter.boom_nos.join() === '3,5', [s.elimination, s.chapter]);
+  await ctl(gid, 'next'); await answerAll([80, 70, 60, 50, null]); await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('chapter 1: second question → 3 left', activeN(s) === 3, s.players.map((p) => p.status));
+  await ctl(gid, 'next');   // בום באמצע הפרק: 2 המובילים בפרק מבין הפעילים
+  s = await host(gid);
+  const lead = [...s.players].filter((p) => p.status === 'active').map((p) => p.id);
+  check('mid boom: duel between the 2 leaders, not final', s.stage === 'boom' && s.boom.finalists.length === 2 && s.boom.final === false
+    && s.chapter.boom_pick === 'top', [s.boom, s.chapter]);
+  await ctl(gid, 'reveal');   // הכרעה ידנית
+  s = await host(gid);
+  const midWinner = s.boom.winner_id;
+  check('mid boom: ends with boom_end and a winner', s.stage === 'boom_end' && midWinner != null && s.chapter.status === 'live', [s.stage, s.boom]);
+  await ctl(gid, 'next');
+  s = await host(gid);
+  check('after mid boom: the 3 who were active play on', s.stage === 'open' && activeN(s) === 3 && lead.length === 2, s.players.map((p) => [p.id, p.status]));
+  await answerAll([80, 70, 60, 50, null]); await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('last question before the final boom → 2 left', activeN(s) === 2, s.players.map((p) => p.status));
+  await ctl(gid, 'next');
+  s = await host(gid);
+  check('final boom: the 2 survivors, decides the chapter', s.stage === 'boom' && s.boom.finalists.length === 2 && s.boom.final === true, s.boom);
+  await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('final boom → chapter end with winner', s.stage === 'chapter_end' && s.chapter.winner_id != null, [s.stage, s.chapter]);
+  await ctl(gid, 'chapter');   // פרק 2 – בלי הדחות, מתחיל בבום
+  await ctl(gid, 'next');
+  s = await host(gid);
+  check('chapter 2 (no eliminations): boom draws 2 of all 5', s.stage === 'boom' && s.boom.drawn && s.boom.finalists.length === 2
+    && s.chapter.elim === false && s.chapter.draw === 'all', [s.boom, s.chapter]);
+  await ctl(gid, 'reveal');
+  s = await host(gid);
+  const w2 = s.boom.winner_id;
+  check('chapter 2: boom is a bonus duel', s.stage === 'boom_end' && w2 != null, s.stage);
+  await ctl(gid, 'next');
+  s = await host(gid);
+  check('chapter 2: everyone back for the next question, no eliminations', s.stage === 'open' && activeN(s) === 5, s.players.map((p) => p.status));
+  await answerAll([0, 0, 0, 0, 0]); await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('chapter 2: nobody eliminated', s.elimination.quota === 0 && activeN(s) === 5, s.elimination);
+  await ctl(gid, 'next');   // אין עוד פריטים – הפרק מסתיים לפי הניקוד (בונוס הבום נספר)
+  s = await host(gid);
+  check('chapter 2 without a final boom: winner = top chapter score = boom duel winner', s.stage === 'chapter_end' && s.chapter.winner_id === w2, [s.chapter, w2]);
+  await ctl(gid, 'end');
+  void midWinner;
 
   // ---------- 3ג. הדחה: הודעה בטלפון (גם במצב שקט) לפי שיטת המשחק, והמתנה על ההדחה בריצה אוטומטית ----------
   for (const mode of ['out', 'gallery']) {

@@ -161,32 +161,42 @@ export function Logo({ small }) {
   );
 }
 
-// ---------- מידע על הפרק: כמה נשארו, כמה שאלות עד הבום ----------
+// ---------- מידע על הפרק: כמה נשארו, כמה שאלות עד הבום הבא ----------
+// boom_nos: מספרי הבומים בפרק (יכולים להיות כמה, או אף אחד). משחק ישן בלי boom_nos – בום בסוף הפרק
 export function chapterInfo(state, phase = 0) {
   const { chapter: ch, stage, players } = state;
   const revealed = stage === 'revealed';
   const itemNo = ch?.item_no ?? null;
-  const elimQs = ch?.items ? Math.max(0, ch.items - 1) : null;
+  const booms = new Set(ch?.boom_nos ?? (ch?.items ? [ch.items] : []));
+  const total = ch?.items ?? null;
+  // מספר השאלה מבין השאלות שאינן בום, ומספר השאלות בפרק
+  const qNo = itemNo != null ? Array.from({ length: itemNo }, (_, i) => i + 1).filter((n) => !booms.has(n)).length : null;
+  const elimQs = total != null ? total - booms.size : null;
+  const nextBoom = itemNo != null ? [...booms].sort((a, b) => a - b).find((n) => n >= itemNo) ?? null : null;
   let left = null;
-  if (elimQs != null && itemNo != null) left = Math.max(0, elimQs - itemNo + (revealed ? 0 : 1));
-  else if (ch?.elim_left != null) left = Math.max(0, ch.elim_left - (revealed ? 1 : 0));
+  if (itemNo != null && nextBoom != null) {
+    left = 0;
+    for (let n = itemNo; n < nextBoom; n++) if (!booms.has(n) && !(n === itemNo && revealed)) left++;
+  }
   const elimNow = new Set(state.elimination?.eliminated || []);
   const hideElim = revealed && phase < 4;
   const alive = players.filter((p) => p.status === 'active' || (hideElim && (elimNow.has(p.id) || (itemNo != null && p.eliminated_at === itemNo)))).length;
-  return { itemNo, elimQs, left, alive };
+  return { itemNo, qNo, elimQs, left, alive, booms, total, nextBoom };
 }
 
 function Funnel({ state, phase }) {
   const boom = state.question?.type === 'boom' || state.stage === 'boom';
-  const { itemNo, elimQs, left, alive } = chapterInfo(state, phase);
+  const { itemNo, left, alive, booms, total } = chapterInfo(state, phase);
+  const noElim = state.chapter?.elim === false;
   let msg;
-  if (boom) msg = 'שאלת הבום · הגמר';
-  else if (left == null) msg = null;
-  else if (left === 0) msg = 'הבא: שאלת הבום';
+  if (boom) msg = state.chapter?.boom_final === false ? 'שאלת בום · דו־קרב בונוס' : 'שאלת הבום · הגמר';
+  else if (left == null) msg = noElim ? 'פרק בלי הדחות' : null;
+  else if (left === 0) msg = 'הבא: שאלת בום';
   else if (left === 1) msg = 'עוד שאלה אחת עד הבום';
   else msg = `עוד ${left} שאלות עד הבום`;
-  const dots = elimQs != null && itemNo != null && !boom ? Array.from({ length: elimQs }, (_, i) => {
+  const dots = total != null && itemNo != null && !boom ? Array.from({ length: total }, (_, i) => {
     const n = i + 1;
+    if (booms.has(n)) return <em key={n}>💥</em>;
     const done = n < itemNo || (n === itemNo && state.stage === 'revealed');
     return <i key={n} className={done ? 'is-done' : n === itemNo ? 'is-cur' : ''} />;
   }) : null;
@@ -196,7 +206,7 @@ function Funnel({ state, phase }) {
         <span>נשארו</span><b key={alive} className="sx-bump">{alive}</b>
         {msg && <><span className="sx-funnel-sep">·</span><span>{msg}</span></>}
       </div>
-      {dots && <div className="sx-funnel-dots">{dots}<em>💥</em></div>}
+      {dots && <div className="sx-funnel-dots">{dots}</div>}
     </div>
   );
 }
@@ -257,14 +267,14 @@ const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: '�
 
 export function TopBar({ state, left, serverNow, phase }) {
   const { question: q, chapter } = state;
-  const { itemNo, elimQs } = chapterInfo(state, phase);
+  const { itemNo, qNo, elimQs } = chapterInfo(state, phase);
   const boom = q?.type === 'boom' || state.stage === 'boom';
   return (
     <header className={`sx-top ${boom ? 'is-boom' : ''}`}>
       <div className="sx-top-r">
         <div className="sx-qnum">
           {chapter && <small>פרק {chapter.number}</small>}
-          {boom ? <b className="sx-qnum-boom">💥</b> : <><b>{itemNo ?? q?.number ?? state.index + 1}</b><span>/ {elimQs ?? state.total}</span></>}
+          {boom ? <b className="sx-qnum-boom">💥</b> : <><b>{qNo ?? itemNo ?? q?.number ?? state.index + 1}</b><span>/ {elimQs ?? state.total}</span></>}
         </div>
         <div className="sx-chips">
           {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{TYPE_NAME[q.type] || 'שאלה'}</span>}
@@ -378,7 +388,9 @@ export function GalleryStrip({ n }) {
 export function IntroCard({ state, kind }) {
   const { chapter, players } = state;
   const active = players.filter((p) => p.status === 'active').length;
-  const elimQs = chapter?.items ? Math.max(0, chapter.items - 1) : 6;
+  const { elimQs, booms, total } = chapterInfo(state);
+  const noElim = chapter?.elim === false;
+  const finalBoom = chapter?.boom_final !== false;
   if (kind === 'boom') {
     return (
       <div className="sx-intro sx-intro-boom">
@@ -389,9 +401,11 @@ export function IntroCard({ state, kind }) {
         <div className="sx-boom-cracks" aria-hidden><i /><i /><i /><i /><i /><i /></div>
         <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
         <div className="sx-intro-in">
-          <div className="sx-intro-kicker">הגמר</div>
+          <div className="sx-intro-kicker">{finalBoom ? 'הגמר' : 'דו־קרב בונוס'}</div>
           <div className="sx-intro-mode sx-boomtxt">בום!</div>
-          <p className="sx-intro-sub">{active} שחקנים · מצאו את המספר הסודי · מי שפוגע ראשון – מנצח</p>
+          <p className="sx-intro-sub">
+            {active} שחקנים{chapter?.boom_pick === 'draw' ? ' (בהגרלה)' : chapter?.boom_pick === 'top' ? ' (המובילים בפרק)' : ''} · מצאו את המספר הסודי · מי שפוגע ראשון – {finalBoom ? 'מנצח' : 'מקבל בונוס'}
+          </p>
         </div>
       </div>
     );
@@ -410,10 +424,14 @@ export function IntroCard({ state, kind }) {
         <div className="sx-intro-num">{chapter?.number ?? 1}</div>
         {chapter?.title && <h1 className="sx-intro-title">{chapter.title}</h1>}
         <div className="sx-intro-orn">✦ ✦ ✦</div>
-        <p className="sx-intro-sub">{active} שחקנים · {elimQs} שאלות הדחה · ואז שאלת בום</p>
+        <p className="sx-intro-sub">
+          {active} שחקנים · {elimQs ?? 0} {noElim ? 'שאלות' : 'שאלות הדחה'}
+          {booms.size ? ` · ${booms.size === 1 ? 'שאלת בום' : `${booms.size} שאלות בום`}` : ''}
+          {noElim ? ' · בלי הדחות' : ''}
+        </p>
         <div className="sx-intro-path" aria-hidden>
-          {Array.from({ length: elimQs }, (_, i) => <i key={i} style={{ '--i': i }} />)}
-          <em style={{ '--i': elimQs }}>💥</em>
+          {Array.from({ length: total ?? 0 }, (_, i) => (booms.has(i + 1)
+            ? <em key={i} style={{ '--i': i }}>💥</em> : <i key={i} style={{ '--i': i }} />))}
         </div>
         <div className="sx-intro-av">
           {players.filter((p) => p.status === 'active').slice(0, 40).map((p, i) => (

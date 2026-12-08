@@ -51,6 +51,18 @@ router.post('/quote', (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
+// קוד קופון בלי חבילה (חלון "פתיחת הלובי"): החבילות שהקופון חל עליהן והמחיר של כל אחת
+router.post('/coupon', (req, res) => {
+  const code = String((req.body && req.body.coupon) || '').trim();
+  if (!code) return res.status(400).json({ error: 'נא להזין קוד קופון' });
+  if (couponBlocked(req)) return res.status(429).json({ error: TOO_MANY });
+  try {
+    const out = purchases.couponOffers(req.account.id, code);
+    if (!out.ok) couponFailed(req, code, null, out.message);
+    res.json(out);
+  } catch (err) { fail(res, err); }
+});
+
 router.post('/checkout', async (req, res) => {
   const { product_id: productId, coupon } = req.body || {};
   const code = String(coupon || '').trim();

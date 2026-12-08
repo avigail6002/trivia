@@ -232,7 +232,76 @@ function updateQuestion(id, q) {
     .run(...values(q), id).changes;
 }
 
+// ---------- עריכה מרוכזת (מאגר השאלות ורשימות הרעיונות) ----------
+// set: { time_limit_sec?, difficulty?, category?, media_sec? } – רק השדות שנשלחו משתנים (category: '' = הסרה)
+// מחזיר { set: השדות לשינוי, error }
+function parseBulk(input = {}) {
+  const has = (k) => input[k] !== undefined && input[k] !== null && input[k] !== '';
+  const set = {};
+  const errors = [];
+  if (has('time_limit_sec')) {
+    const t = Number(input.time_limit_sec);
+    if (!Number.isInteger(t) || t < 5 || t > 120) errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
+    else set.time_limit_sec = t;
+  }
+  if (has('difficulty')) {
+    const d = Number(input.difficulty);
+    if (![1, 2, 3].includes(d)) errors.push('רמת הקושי חייבת להיות 1, 2 או 3');
+    else set.difficulty = d;
+  }
+  if (has('media_sec')) {
+    const m = Number(input.media_sec);
+    if (!Number.isInteger(m) || m < 0 || m > 120) errors.push('זמן הצגת התמונה חייב להיות בין 0 ל-120 שניות');
+    else set.media_sec = m;
+  }
+  if (input.category !== undefined && input.category !== null) {
+    const c = clean(input.category);
+    if (c.length > 60) errors.push('שם הקטגוריה ארוך מדי');
+    else set.category = c;
+  }
+  if (!errors.length && !Object.keys(set).length) errors.push('לא נבחר מה לשנות');
+  return { set, error: errors.join(' · ') };
+}
+
+// השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל); media_sec – רק לתמונות
+function applyBulk(q, set) {
+  const next = { ...q };
+  const skippedBoom = set.time_limit_sec !== undefined && q.type === 'boom';
+  if (set.time_limit_sec !== undefined && !skippedBoom) next.time_limit_sec = set.time_limit_sec;
+  if (set.difficulty !== undefined) next.difficulty = set.difficulty;
+  if (set.category !== undefined) next.category = set.category;
+  if (set.media_sec !== undefined) next.media = (q.media || []).map((m) => (m.kind === 'image' ? { ...m, sec: set.media_sec } : m));
+  return { next, skippedBoom };
+}
+
+// עדכון מרוכז בטרנזקציה אחת (הכול או כלום).
+// load(id) – השאלה, או null אם אסור / לא קיימת (מדלגים); save(id, q) – שמירה. מחזיר { changed, skipped_boom }
+function bulkUpdate(ids, input, { load, save }) {
+  const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!list.length) throw Object.assign(new Error('לא נבחרו שאלות'), { status: 400 });
+  const { set, error } = parseBulk(input || {});
+  if (error) throw Object.assign(new Error(error), { status: 400 });
+  let changed = 0;
+  let skippedBoom = 0;
+  db.exec('BEGIN');
+  try {
+    for (const id of list) {
+      const q = load(id);
+      if (!q) continue;
+      const { next, skippedBoom: skipped } = applyBulk(q, set);
+      if (skipped) skippedBoom++;
+      save(id, next);
+      changed++;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return { changed, skipped_boom: skippedBoom };
+}
+
 module.exports = {
   TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
-  toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values,
+  toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, bulkUpdate,
 };

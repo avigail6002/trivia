@@ -12,6 +12,8 @@ import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { sinceText } from '../screen/OnlinePanel.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
+import { useUnlock } from '../components/Unlock.jsx';
+import JoinCode from '../components/JoinCode.jsx';
 
 const DRAW_LABEL = { all: 'מכל השחקנים', top: 'מהמובילים בערב', chapter_top: 'מהמובילים בפרק', list: 'מרשימת שמות' };
 const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם השאלה', after: 'אחרי השאלה' };
@@ -29,6 +31,8 @@ const STAGE_LABEL = {
   revealed: 'נחשפה · ההדחה בוצעה',
   boom: 'הבום רץ 💥',
   chapter_end: 'הפרק הסתיים',
+  poll_result: 'תוצאות הסקר על המסך',
+  boom_end: 'הבום הוכרע · הפרק ממשיך',
   media: 'מדיה לפני השאלה 🖼',
   media_after: 'מדיה אחרי השאלה 🖼',
 };
@@ -81,16 +85,16 @@ export default function Host() {
   const [busy, setBusy] = useState(false);
   const [board, setBoard] = useState(null); // null = אוטומטי, 'chapter' | 'evening'
   const [help, setHelp] = useState(false);
-  const [needPurchase, setNeedPurchase] = useState(''); // הודעת "אין זכאות להפעלה" (402)
+  const unlock = useUnlock();
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
   const ticking = Boolean(state && (TIMED.includes(state.stage) || state.stage === 'boom' || state.auto?.next_at));
   const liveNow = useNow(serverNow, ticking);
   const now = state?.paused ? state.paused.at : liveNow;   // מוקפא: כל השעונים עומדים
 
-  const act = async (action, body, confirmText) => {
-    if (!action || busyRef.current) return;
-    if (confirmText && !(await confirm({ title: 'לאשר את הפעולה?', text: confirmText, ok: 'כן, להמשיך', tone: /איפוס|יימחקו|לסיים/.test(confirmText) ? 'danger' : 'warn' }))) return;
+  // שליחת הפעולה לשרת. אין זכאות (402) – חלון הקופון / התשלום, ואחרי מימוש ההפעלה ממשיכה מעצמה
+  const run = async (action, body) => {
+    if (busyRef.current) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     busyRef.current = true;
     setBusy(true);
@@ -99,12 +103,20 @@ export default function Host() {
       if (res && res.game) setState(res);
       else reload();
     } catch (err) {
-      if (err.status === 402 || err.data?.need_purchase) setNeedPurchase(err.message);
+      if (err.status === 402 || err.data?.need_purchase) unlock({ onUnlocked: () => run('start') });
       else toast(err.message, 'error');
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const act = async (action, body, confirmText) => {
+    if (!action || busyRef.current) return;
+    // לובי נעול: לא פונים לשרת – ישר לחלון הקופון / התשלום
+    if (action === 'start' && state?.locked) { unlock({ onUnlocked: () => run('start') }); return; }
+    if (confirmText && !(await confirm({ title: 'לאשר את הפעולה?', text: confirmText, ok: 'כן, להמשיך', tone: /איפוס|יימחקו|לסיים/.test(confirmText) ? 'danger' : 'warn' }))) return;
+    await run(action, body);
   };
 
   const primary = state ? primaryFor(state) : null;
@@ -191,7 +203,7 @@ export default function Host() {
   const finalists = state.chapter ? state.chapter.finalists ?? null : game.settings?.finalists ?? 2;
   const boardMode = board || (['chapter_end', 'ended', 'lobby', 'draft'].includes(phase) ? 'evening' : 'chapter');
 
-  const respondKind = state.stage === 'est_open' || state.stage === 'est_closed' ? 'estimate' : qType === 'poll' ? 'vote' : null;
+  const respondKind = ['est_open', 'est_closed', 'poll_result'].includes(state.stage) ? 'estimate' : qType === 'poll' ? 'vote' : null;
   const responded = new Set(responses
     .filter((r) => (respondKind ? r.kind === respondKind : r.kind === 'answer' || r.kind === 'gallery'))
     .map((r) => r.player_id));
@@ -204,7 +216,7 @@ export default function Host() {
           <Link to="/admin/games" className="crumbs">משחקים ‹</Link>
           <h1>{game.name}</h1>
           <div className="host-meta">
-            <span>קוד <span className="code-chip">{game.join_code}</span></span>
+            <span>קוד <JoinCode code={game.join_code} /></span>
             {state.yemotPhone && <span dir="ltr">☎ {state.yemotPhone}</span>}
             <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>
             <span className="badge">{game.settings?.eliminated_mode === 'out' ? '🚪 מודחים יוצאים' : '🪑 מודחים ליציע'}</span>
@@ -217,20 +229,12 @@ export default function Host() {
         </div>
         <div className="actions">
           <a className="btn btn-gold btn-sm" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
-          <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>
+          {game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
           <Link className="btn btn-ghost btn-sm" to={`/admin/games/${id}/edit`}>עריכת המשחק</Link>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)}>⌨ מקלדת <kbd>H</kbd></button>
           <Link className="btn btn-ghost btn-sm" to="/admin/guide" target="_blank">מדריך ?</Link>
         </div>
       </div>
-
-      {needPurchase && (
-        <div className="alert alert-info need-purchase" role="alert">
-          <span>{needPurchase}</span>
-          <Link className="btn btn-primary btn-sm" to="/admin/account">לרכישת כרטיס או מנוי</Link>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNeedPurchase('')}>סגירה</button>
-        </div>
-      )}
 
       <div className="host-grid">
         <section className="host-main">
@@ -266,7 +270,9 @@ export default function Host() {
             {phase === 'draft' && (
               <div className="host-stage">
                 <p className="big-note">המשחק עוד לא התחיל</p>
-                <p className="hint">{state.total} שאלות מוכנות. לחצו "פתיחת הלובי" – והשחקנים יתקשרו ויקישו את הקוד <b>{game.join_code}</b>.</p>
+                <p className="hint">{state.total} שאלות מוכנות. לחצו "פתיחת הלובי" – {state.locked
+                    ? <>אחרי תשלום או הזנת קוד קופון ייחשף קוד ההצטרפות, והשחקנים יוכלו להתקשר.</>
+                    : <>והשחקנים יתקשרו ויקישו את הקוד <b>{game.join_code}</b>.</>}</p>
               </div>
             )}
 
@@ -412,16 +418,17 @@ export default function Host() {
 function Funnel({ chapter, counts, finalists, stage, qType }) {
   const active = counts.active ?? 0;
   const r = chapter.elim_left ?? 0;
-  const draw = chapter.draw;   // שחקני הגמר מוגרלים – אין הדחות בפרק
-  const quota = qType !== 'boom' && ['idle', 'open', 'closed', 'est_open', 'est_closed'].includes(stage) ? (finalists == null || draw ? 0 : elimQuota(active, r, finalists)) : null;
+  const draw = chapter.elim === false ? (chapter.draw || 'all') : null;   // פרק בלי הדחות – שחקני כל בום מוגרלים
+  const quota = qType !== 'boom' && ['idle', 'open', 'closed', 'est_open', 'est_closed', 'poll_result'].includes(stage) ? (finalists == null || draw || !r ? 0 : elimQuota(active, r, finalists)) : null;
+  const boomNos = new Set(chapter.boom_nos || []);
   const dots = Array.from({ length: chapter.items || 0 }, (_, i) => i + 1);
   return (
     <div className="funnel card">
       <div className="funnel-text">
         <span>נשארו <b>{active}</b></span>
         <span>·</span>
-        {finalists == null ? <span>פרק בלי בום – <b>אין הדחות</b></span>
-          : draw ? <span>🎲 <b>{finalists}</b> יוגרלו לבום {DRAW_LABEL[draw] || ''} – <b>בלי הדחות</b></span>
+        {draw ? <span>🎲 פרק <b>בלי הדחות</b>{boomNos.size ? <> – לכל בום מוגרלים שחקנים {DRAW_LABEL[draw] || ''}</> : ''}</span>
+          : finalists == null ? <span>פרק בלי בום – <b>אין הדחות</b></span>
           : <span>יעד <b>{finalists}</b> בבום</span>}
         {finalists != null && !draw && qType !== 'boom' && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
         {quota != null && !draw && <span className="funnel-quota">בשאלה הזו יודחו כ-<b>{quota}</b></span>}
@@ -431,8 +438,8 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
           {dots.map((n) => (
             <span
               key={n}
-              className={`cd ${n === dots.length ? 'boom' : ''} ${n < chapter.item_no ? 'done' : ''} ${n === chapter.item_no ? 'now' : ''}`}
-            >{n === dots.length ? '💥' : n}</span>
+              className={`cd ${boomNos.has(n) ? 'boom' : ''} ${n < chapter.item_no ? 'done' : ''} ${n === chapter.item_no ? 'now' : ''}`}
+            >{boomNos.has(n) ? '💥' : n}</span>
           ))}
         </div>
       )}
@@ -680,7 +687,7 @@ function PollPanel({ q, poll, responses, stage }) {
   const total = options.reduce((s, o, i) => s + countOf(o.n, i), 0);
   const max = Math.max(1, ...options.map((o, i) => countOf(o.n, i)));
   const askText = options.find((o) => o.n === ask)?.text || `תשובה ${ask}`;
-  const estStage = ['est_open', 'est_closed', 'revealed'].includes(stage);
+  const estStage = ['est_open', 'est_closed', 'poll_result', 'revealed'].includes(stage);
   return (
     <>
       <ol className="host-options">
@@ -728,7 +735,7 @@ function ResponsesTable({ state, byId }) {
   const { question: q, responses = [], stage, elimination } = state;
   const type = typeOf(q.type);
   const kinds = type === 'poll'
-    ? (['est_open', 'est_closed', 'revealed'].includes(stage) ? ['estimate', 'gallery'] : [])
+    ? (['est_open', 'est_closed', 'poll_result', 'revealed'].includes(stage) ? ['estimate', 'gallery'] : [])
     : ['answer', 'gallery'];
   if (!kinds.length) return null;
   const list = responses.filter((r) => kinds.includes(r.kind));
@@ -811,7 +818,8 @@ function BoomPanel({ state, byId, now }) {
   const outSet = new Set(b.out || []);
   const deadlines = b.deadlines || {};
   const ids = new Set([
-    ...players.filter((p) => p.status === 'active').map((p) => p.id),
+    ...(b.finalists || []),
+    ...(state.stage === 'boom' ? players.filter((p) => p.status === 'active').map((p) => p.id) : []),
     ...Object.keys(deadlines).map(Number),
     ...guesses.map((g) => g.player_id),
     ...outSet,
@@ -822,6 +830,9 @@ function BoomPanel({ state, byId, now }) {
     <div className="boom-panel">
       <div className="boom-top">
         <h2>💥 {q?.text || 'שאלת בום'}</h2>
+        <span className={`badge ${b.final ? 'badge-boom-final' : 'badge-boom-duel'}`}>
+          {b.final ? 'מכריע את המנצח בפרק' : `דו־קרב בונוס · ${b.drawn ? 'שחקנים מוגרלים' : 'המובילים בפרק'}`}
+        </span>
         <div className="boom-target">
           🎯 היעד: <b>{target != null ? target : 'יוגרל בפתיחה'}</b> <small>(רק אתם רואים)</small>
         </div>
@@ -868,6 +879,12 @@ function BoomPanel({ state, byId, now }) {
         })}
         {!finalists.length && <p className="hint">אין שחקני גמר.</p>}
       </div>
+      {state.stage === 'boom_end' && (
+        <div className="alert alert-ok" style={{ marginTop: 10 }}>
+          הבום הוכרע{b.winner_id && byId[b.winner_id] ? <> – <b>{byId[b.winner_id].name}</b> קיבל {b.bonus} נקודות בונוס (נספרות גם בניקוד הפרק)</> : ''}.
+          {' '}בלחיצה הבאה כל מי שלא השתתף בבום או יצא בו חוזר לשחק.
+        </div>
+      )}
       <p className="hint" style={{ marginTop: 10 }}>
         הבום רץ לבד: כל שחקן מקבל {state.game.settings?.boom_guess_sec ?? 10} שניות לכל ניחוש. הראשון שפוגע מנצח, ומי שלא מקיש בזמן נפסל.
         הזמן בכרטיס משוער (כולל זמן ההשמעה בטלפון).

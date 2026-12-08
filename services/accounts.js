@@ -37,7 +37,13 @@ const byEmail = (email) => db.prepare('SELECT * FROM accounts WHERE email = ?').
 // כניסה במייל: כל הכתובות ב-ADMIN_EMAIL מובילות לאותו חשבון מנהלת (אותם משחקים ושאלות)
 const byLoginEmail = (email) => (adminEmails().includes(normEmail(email)) ? adminAccount() || byEmail(email) : byEmail(email));
 
-const publicView = (a) => (a ? { id: a.id, name: a.name, email: a.email, role: a.role, phone: a.phone, status: a.status } : null);
+const byGoogleSub = (sub) => (sub ? db.prepare('SELECT * FROM accounts WHERE google_sub = ?').get(String(sub)) : null);
+
+// signup_method – איך נרשם (password / google); has_password – אפשר להיכנס גם במייל וסיסמה
+const publicView = (a) => (a ? {
+  id: a.id, name: a.name, email: a.email, role: a.role, phone: a.phone, status: a.status,
+  signup_method: a.signup_method || 'password', has_password: Boolean(a.pass_hash), google: Boolean(a.google_sub),
+} : null);
 
 function validateSignup(body = {}) {
   const email = normEmail(body.email);
@@ -54,10 +60,73 @@ function validateSignup(body = {}) {
   return { email, name, phone, password, error: errors.join(' · ') };
 }
 
-function create({ email, name, phone = '', password, role = 'owner' }) {
-  const r = db.prepare('INSERT INTO accounts (email, name, phone, pass_hash, role) VALUES (?, ?, ?, ?, ?)')
-    .run(normEmail(email), name, phone, password === 'env' ? 'env' : hashPassword(password), role);
+// עריכת פרטים על ידי המנהלת: { name?, email?, phone? }. מחזיר { fields, error } – רק השדות שנשלחו
+function validateProfile(body = {}, current) {
+  const fields = {};
+  const errors = [];
+  if (body.name !== undefined) {
+    fields.name = String(body.name ?? '').trim();
+    if (!fields.name) errors.push('חסר שם');
+    if (fields.name.length > 80) errors.push('השם ארוך מדי');
+  }
+  if (body.email !== undefined) {
+    fields.email = normEmail(body.email);
+    if (!EMAIL_RE.test(fields.email) || fields.email.length > 200) errors.push('כתובת המייל אינה תקינה');
+    else {
+      const other = byEmail(fields.email);
+      if (other && other.id !== current.id) errors.push('כתובת המייל כבר רשומה בחשבון אחר');
+    }
+  }
+  if (body.phone !== undefined) fields.phone = String(body.phone ?? '').replace(/[^\d+]/g, '').slice(0, 20);
+  return { fields, error: errors.join(' · ') };
+}
+
+function updateProfile(id, fields) {
+  const cols = Object.keys(fields).filter((k) => ['name', 'email', 'phone'].includes(k));
+  if (cols.length) db.prepare(`UPDATE accounts SET ${cols.map((c) => c + ' = ?').join(', ')} WHERE id = ?`).run(...cols.map((c) => fields[c]), Number(id));
+  return byId(id);
+}
+
+function validatePassword(password) {
+  const pw = String(password ?? '');
+  if (pw.length < 8) return 'הסיסמה חייבת להכיל לפחות 8 תווים';
+  if (pw.length > 200) return 'הסיסמה ארוכה מדי';
+  return '';
+}
+
+// מחיקת חשבון (טעות בהרשמה וכד'): המשחקים, השאלות, הפניות, קישורי האיפוס והחיבורים שלו נמחקים.
+// הרכישות ויומן הפעולות נשמרים (רישום כספי) – בלי קישור לחשבון. משחק פעיל – אי אפשר
+function remove(id) {
+  const acc = byId(id);
+  if (!acc) return { deleted: false };
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM games WHERE owner_id = ?').run(acc.id);   // התוכן, השחקנים והתשובות – ON DELETE CASCADE
+    db.prepare('DELETE FROM questions WHERE owner_id = ?').run(acc.id);
+    db.prepare('DELETE FROM tickets WHERE account_id = ?').run(acc.id);
+    db.prepare('DELETE FROM password_resets WHERE account_id = ?').run(acc.id);
+    db.prepare('DELETE FROM coupon_uses WHERE account_id = ? AND purchase_id IS NULL').run(acc.id);
+    dropSessions(acc.id);
+    db.prepare('DELETE FROM accounts WHERE id = ?').run(acc.id);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return { deleted: true };
+}
+
+// password: null – חשבון בלי סיסמה (נרשם עם Google; אפשר לקבוע סיסמה דרך "שכחתי סיסמה")
+function create({ email, name, phone = '', password, role = 'owner', method = 'password', googleSub = null }) {
+  const hash = password == null ? '' : password === 'env' ? 'env' : hashPassword(password);
+  const r = db.prepare('INSERT INTO accounts (email, name, phone, pass_hash, role, signup_method, google_sub) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(normEmail(email), name, phone, hash, role, method, googleSub);
   return byId(Number(r.lastInsertRowid));
+}
+
+// קישור חשבון Google לחשבון קיים (אותו מייל, מאומת ב-Google)
+function linkGoogle(id, sub) {
+  db.prepare('UPDATE accounts SET google_sub = ? WHERE id = ?').run(String(sub), Number(id));
 }
 
 function touchLogin(id) {
@@ -133,6 +202,7 @@ function consumeResetToken(token, password) {
 }
 
 module.exports = {
-  EMAIL_RE, normEmail, hashPassword, verifyPassword, safeEqual, byId, byEmail, byLoginEmail, publicView, validateSignup, create,
+  EMAIL_RE, normEmail, hashPassword, verifyPassword, safeEqual, byId, byEmail, byLoginEmail, byGoogleSub, linkGoogle, publicView, validateSignup, create,
+  validateProfile, updateProfile, validatePassword, remove,
   touchLogin, setPassword, dropSessions, adminAccount, ensureAdmin, createResetToken, consumeResetToken,
 };

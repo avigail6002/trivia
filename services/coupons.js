@@ -14,6 +14,23 @@ function randomCode(len = 8) {
   return s;
 }
 
+// רשימת המיילים המורשים: כתובות מלאות או דומיין שלם (@example.com). מקבל מערך או טקסט (שורות / פסיקים)
+const EMAIL_OR_DOMAIN = /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|@[^\s@]+\.[^\s@]+)$/;
+function parseEmails(v) {
+  let list = v;
+  if (typeof v === 'string') {
+    try { list = v.trim().startsWith('[') ? JSON.parse(v) : v.split(/[\s,;]+/); } catch { list = []; }
+  }
+  return [...new Set((Array.isArray(list) ? list : []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+}
+
+// האם המייל של החשבון מורשה לקופון
+function emailAllowed(c, email) {
+  if (!c.allowed_emails.length) return true;
+  const e = String(email || '').toLowerCase();
+  return c.allowed_emails.some((x) => (x.startsWith('@') ? e.endsWith(x) : e === x));
+}
+
 function parseIds(json) {
   try {
     const a = JSON.parse(json || '[]');
@@ -22,7 +39,8 @@ function parseIds(json) {
 }
 
 const toCoupon = (r) => (r ? {
-  id: r.id, code: r.code, kind: r.kind, value: r.value, product_ids: parseIds(r.product_ids), max_uses: r.max_uses,
+  id: r.id, code: r.code, kind: r.kind, value: r.value, product_ids: parseIds(r.product_ids), allowed_emails: parseEmails(r.allowed_emails),
+  max_uses: r.max_uses,
   used_count: r.used_count, per_account: r.per_account, valid_from: r.valid_from, valid_until: r.valid_until,
   active: Boolean(r.active), note: r.note, created_at: r.created_at,
 } : null);
@@ -50,6 +68,11 @@ function check(c, product, accountId, now = Date.now()) {
   const until = timeOf(c.valid_until, true);
   if (from != null && now < from) return { ok: false, message: 'הקופון עדיין אינו בתוקף' };
   if (until != null && now > until) return { ok: false, message: 'תוקף הקופון פג' };
+  if (c.allowed_emails.length) {
+    const acc = db.prepare('SELECT email FROM accounts WHERE id = ?').get(accountId);
+    // לא מגלים שהקוד קיים – אותה הודעה כמו קוד שגוי
+    if (!acc || !emailAllowed(c, acc.email)) return { ok: false, message: 'קוד הקופון אינו תקין' };
+  }
   if (c.product_ids.length && !c.product_ids.includes(product.id)) return { ok: false, message: 'הקופון אינו חל על החבילה הזו' };
   if (c.max_uses != null && c.used_count >= c.max_uses) return { ok: false, message: 'הקופון כבר נוצל עד הסוף' };
   if (c.per_account > 0) {
@@ -78,6 +101,7 @@ function validate(body = {}, current = null) {
     kind: String(pick('kind', 'percent')),
     value: Number(pick('value', 0)),
     product_ids: (Array.isArray(pick('product_ids', [])) ? pick('product_ids', []) : []).map(Number).filter((n) => Number.isInteger(n) && n > 0),
+    allowed_emails: parseEmails(pick('allowed_emails', [])),
     max_uses: blankToNull(pick('max_uses', null)),
     per_account: Number(pick('per_account', 1)),
     valid_from: blankToNull(pick('valid_from', null)),
@@ -93,24 +117,30 @@ function validate(body = {}, current = null) {
   if (c.kind === 'percent' && (!Number.isInteger(c.value) || c.value < 1 || c.value > 100)) errors.push('אחוז ההנחה חייב להיות בין 1 ל-100');
   if (c.kind === 'fixed' && (!Number.isInteger(c.value) || c.value < 1)) errors.push('סכום ההנחה (באגורות) חייב להיות חיובי');
   if (c.max_uses != null && (!Number.isInteger(c.max_uses) || c.max_uses < 1)) errors.push('מספר השימושים המרבי אינו תקין');
+  const badEmails = c.allowed_emails.filter((e) => !EMAIL_OR_DOMAIN.test(e));
+  if (badEmails.length) errors.push(`כתובות לא תקינות ברשימת המורשים: ${badEmails.slice(0, 3).join(', ')}`);
+  if (c.allowed_emails.length > 500) errors.push('רשימת המורשים ארוכה מדי (עד 500)');
   if (!Number.isInteger(c.per_account) || c.per_account < 0) errors.push('מספר השימושים לחשבון אינו תקין');
   if (c.valid_from && timeOf(c.valid_from) == null) errors.push('תאריך ההתחלה אינו תקין');
   if (c.valid_until && timeOf(c.valid_until, true) == null) errors.push('תאריך הסיום אינו תקין');
+  if (c.valid_from && c.valid_until && timeOf(c.valid_from, false) > timeOf(c.valid_until, true)) errors.push('תאריך הסיום לפני תאריך ההתחלה');
   const dup = db.prepare('SELECT id FROM coupons WHERE code = ?').get(c.code);
   if (dup && (!current || dup.id !== current.id)) errors.push('קוד הקופון כבר קיים');
   return { c, error: errors.join(' · ') };
 }
 
 function create(c) {
-  const r = db.prepare(`INSERT INTO coupons (code, kind, value, product_ids, max_uses, per_account, valid_from, valid_until, active, note)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids), c.max_uses,
+  const r = db.prepare(`INSERT INTO coupons (code, kind, value, product_ids, allowed_emails, max_uses, per_account, valid_from, valid_until,
+    active, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids),
+    JSON.stringify(c.allowed_emails), c.max_uses,
     c.per_account, c.valid_from, c.valid_until, c.active, c.note);
   return get(Number(r.lastInsertRowid));
 }
 
 function update(id, c) {
-  db.prepare(`UPDATE coupons SET code = ?, kind = ?, value = ?, product_ids = ?, max_uses = ?, per_account = ?, valid_from = ?,
-    valid_until = ?, active = ?, note = ? WHERE id = ?`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids), c.max_uses,
+  db.prepare(`UPDATE coupons SET code = ?, kind = ?, value = ?, product_ids = ?, allowed_emails = ?, max_uses = ?, per_account = ?,
+    valid_from = ?, valid_until = ?, active = ?, note = ? WHERE id = ?`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids),
+    JSON.stringify(c.allowed_emails), c.max_uses,
     c.per_account, c.valid_from, c.valid_until, c.active, c.note, Number(id));
   return get(id);
 }
@@ -126,9 +156,9 @@ function remove(id) {
 }
 
 function uses(id) {
-  return db.prepare(`SELECT u.id, u.at, u.account_id, u.purchase_id, a.email, a.name, p.status, p.paid_agorot, p.product_name
+  return db.prepare(`SELECT u.id, u.at, u.account_id, u.purchase_id, a.email, a.name, p.status, p.paid_agorot, p.product_name, p.game_id
     FROM coupon_uses u LEFT JOIN accounts a ON a.id = u.account_id LEFT JOIN purchases p ON p.id = u.purchase_id
     WHERE u.coupon_id = ? ORDER BY u.id DESC`).all(Number(id));
 }
 
-module.exports = { KINDS, normalizeCode, randomCode, get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon };
+module.exports = { KINDS, normalizeCode, parseEmails, randomCode, get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon };

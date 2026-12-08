@@ -1,18 +1,23 @@
-// הגדרות כלליות שנערכות מאזור הניהול (טבלת app_settings)
+// הגדרות כלליות שנערכות מאזור הניהול (טבלת app_settings, ערכים כטקסט)
 const { db } = require('../db');
 
-const DEFAULTS = { trial_players: 5 };
+// trial_enabled – האם יש משחק ניסיון חינם. trial_players – כמה משתתפים בו (כשהוא מופעל)
+const DEFAULTS = { trial_enabled: false, trial_players: 5 };
 const NUMERIC = new Set(['trial_players']);
+const BOOLEAN = new Set(['trial_enabled']);
 
 function get(key) {
   const r = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
-  const v = r ? r.value : DEFAULTS[key];
-  return NUMERIC.has(key) ? Number(v) : v;
+  if (!r) return DEFAULTS[key];
+  if (NUMERIC.has(key)) return Number(r.value);
+  if (BOOLEAN.has(key)) return r.value === '1' || r.value === 'true';
+  return r.value;
 }
 
 function set(key, value) {
+  const v = BOOLEAN.has(key) ? (value ? '1' : '0') : String(value);
   db.prepare(`INSERT INTO app_settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, String(value));
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, v);
 }
 
 function all() {
@@ -21,4 +26,19 @@ function all() {
   return out;
 }
 
-module.exports = { get, set, all, DEFAULTS };
+// מספר המשתתפים במשחק ניסיון, או 0 כשאין ניסיון
+function trialPlayers() {
+  const n = get('trial_players');
+  return get('trial_enabled') && Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+// ערך JSON (למשל תוכן דף הנחיתה). מחזיר fallback אם אין ערך או שהוא פגום
+function getJson(key, fallback) {
+  const r = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
+  if (!r) return fallback;
+  try { return JSON.parse(r.value); } catch { return fallback; }
+}
+
+const setJson = (key, value) => set(key, JSON.stringify(value));
+
+module.exports = { get, set, all, trialPlayers, getJson, setJson, DEFAULTS };

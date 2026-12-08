@@ -62,7 +62,7 @@ export default function Ideas() {
             <div className="gc-meta">
               {p.category && <span className="badge badge-cat">{p.category}</span>}
               <span>{p.question_count || 0} שאלות</span>
-              {(p.types || []).map((t) => <TypeBadge key={t} type={t} />)}
+              {Object.entries(p.type_counts || {}).map(([t, n]) => <TypeBadge key={t} type={t} count={n} />)}
             </div>
             {p.description && <p className="gc-summary">{p.description}</p>}
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpenId(p.id)}>לעיון ובחירת שאלות</button>

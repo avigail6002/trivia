@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -7,9 +7,30 @@ import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDate, fmtDateTime, shekel } from '../components/format.js';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
-const EMPTY = { code: '', kind: 'percent', value: '10', product_ids: [], max_uses: '', per_account: 1, valid_from: '', valid_until: '', active: true, note: '' };
+const EMPTY = {
+  code: '', kind: 'percent', value: '10', product_ids: [], allowed_emails: '', max_uses: '1', per_account: 1,
+  valid_from: '', valid_until: '', active: true, note: '',
+};
 
 const valueText = (c) => (c.kind === 'percent' ? `${c.value}%` : c.kind === 'fixed' ? shekel(c.value) : '100%');
+
+// מצב הקופון כרגע: מה יקרה אם מישהו יזין אותו עכשיו
+const STATE = {
+  active: { label: 'פעיל', cls: 'acc-active' },
+  disabled: { label: 'מושבת', cls: 'purchase-failed' },
+  expired: { label: 'פג תוקף', cls: 'purchase-failed' },
+  future: { label: 'עוד לא בתוקף', cls: 'purchase-pending' },
+  used_up: { label: 'נוצל עד הסוף', cls: 'purchase-failed' },
+};
+const today = () => new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD מקומי
+function couponState(c) {
+  if (!c.active) return 'disabled';
+  const d = today();
+  if (c.valid_until && c.valid_until.slice(0, 10) < d) return 'expired';
+  if (c.valid_from && c.valid_from.slice(0, 10) > d) return 'future';
+  if (c.max_uses != null && c.used_count >= c.max_uses) return 'used_up';
+  return 'active';
+}
 
 export default function Coupons() {
   const toast = useToast();
@@ -18,9 +39,18 @@ export default function Coupons() {
   const [products, setProducts] = useState([]);
   const [editing, setEditing] = useState(null);
   const [usesOf, setUsesOf] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') || '');   // ?q= – חיפוש מוכן מראש
+  const onlyId = Number(params.get('id')) || null;              // ?id= – קישור לקופון אחד (מהמשחקים, המכירות, כרטיס הלקוח, היומן)
+  const [stateFilter, setStateFilter] = useState('');
 
   const reload = useCallback(() => api('/api/admin/coupons').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
+  // קישור לקופון אחד – פותח מיד את רשימת השימושים שלו
+  useEffect(() => {
+    const c = onlyId && items.find((x) => x.id === onlyId);
+    if (c) setUsesOf(c);
+  }, [onlyId, items]);
   useEffect(() => { api('/api/admin/products').then(setProducts).catch(() => {}); }, []);
   const productName = (id) => products.find((p) => p.id === id)?.name || `#${id}`;
 
@@ -44,9 +74,21 @@ export default function Coupons() {
     }
   };
 
+  const shown = useMemo(() => {
+    const text = q.trim().toLowerCase();
+    if (onlyId) return items.filter((c) => c.id === onlyId);
+    return items.filter((c) => (!stateFilter || couponState(c) === stateFilter)
+      && (!text || [c.code, c.note, ...c.allowed_emails].some((s) => String(s || '').toLowerCase().includes(text))));
+  }, [items, q, stateFilter, onlyId]);
+
+  const copy = async (code) => {
+    try { await navigator.clipboard.writeText(code); toast(`הקוד ${code} הועתק`); } catch { toast('לא ניתן להעתיק אוטומטית', 'error'); }
+  };
+
   const edit = (c) => setEditing({
     ...c,
     value: c.kind === 'fixed' ? String(c.value / 100) : String(c.value),
+    allowed_emails: c.allowed_emails.join('\n'),
     max_uses: c.max_uses ?? '',
     valid_from: c.valid_from || '',
     valid_until: c.valid_until || '',
@@ -58,24 +100,41 @@ export default function Coupons() {
       <div className="page-head">
         <div>
           <h1>קופונים</h1>
-          <p className="subtitle">קודי הנחה לחבילות. הקוד אינו תלוי באותיות גדולות או קטנות</p>
+          <p className="subtitle">קודי הנחה לחבילות. הקוד אינו תלוי באותיות גדולות או קטנות. ניסיונות שגויים מוגבלים ל-10 בשעה ונרשמים ביומן הפעולות</p>
         </div>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>+ קופון חדש</button>
         </div>
       </div>
 
+      <div className="card toolbar">
+        <input type="search" placeholder="חיפוש לפי קוד, הערה או מייל מורשה" aria-label="חיפוש קופונים" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} aria-label="סינון לפי מצב">
+          <option value="">כל המצבים</option>
+          {Object.entries(STATE).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
+        </select>
+        <span className="sub-note">{shown.length} מתוך {items.length}</span>
+        {onlyId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({})}>הצגת כל הקופונים</button>}
+      </div>
+
       <div className="card table-wrap">
         <table className="table">
           <thead>
-            <tr><th>קוד</th><th>הנחה</th><th>חבילות</th><th>שימושים</th><th>לחשבון</th><th>תוקף</th><th>פעיל</th><th>הערה</th><th /></tr>
+            <tr><th>קוד</th><th>מצב</th><th>הנחה</th><th>חבילות</th><th>מורשים</th><th>שימושים</th><th>לחשבון</th><th>תוקף</th><th>פעיל</th><th>הערה</th><th /></tr>
           </thead>
           <tbody>
-            {items.map((c) => (
-              <tr key={c.id} className={c.active ? '' : 'row-muted'}>
-                <td><span className="code-chip small">{c.code}</span></td>
+            {shown.map((c) => (
+              <tr key={c.id} className={couponState(c) === 'active' ? '' : 'row-muted'}>
+                <td>
+                  <button type="button" className="code-chip small code-copy" onClick={() => copy(c.code)} title="העתקת הקוד">{c.code}</button>
+                </td>
+                <td><span className={`badge ${STATE[couponState(c)].cls}`}>{STATE[couponState(c)].label}</span></td>
                 <td>{KIND[c.kind]}{c.kind !== 'free' && ` · ${valueText(c)}`}</td>
                 <td>{c.product_ids.length ? c.product_ids.map(productName).join(', ') : 'כל החבילות'}</td>
+                <td title={c.allowed_emails.join('\n')}>
+                  {!c.allowed_emails.length ? 'כולם' : c.allowed_emails.length === 1
+                    ? <span dir="ltr">{c.allowed_emails[0]}</span> : `${c.allowed_emails.length} כתובות`}
+                </td>
                 <td>
                   <button type="button" className="btn-link" onClick={() => setUsesOf(c)} aria-label={`שימושים בקופון ${c.code}`}>
                     {c.used_count}{c.max_uses != null ? ` / ${c.max_uses}` : ''}
@@ -100,7 +159,7 @@ export default function Coupons() {
             ))}
           </tbody>
         </table>
-        {!items.length && <div className="empty">אין קופונים</div>}
+        {!shown.length && <div className="empty">{items.length ? 'אין קופונים שמתאימים לסינון' : 'אין קופונים'}</div>}
       </div>
 
       <CouponForm item={editing} products={products} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
@@ -134,7 +193,7 @@ function CouponForm({ item, products, onClose, onSaved }) {
     if (f.kind === 'percent') value = Number(f.value);
     if (f.kind === 'fixed') value = Math.round(Number(f.value) * 100);
     const body = {
-      code: f.code.trim(), kind: f.kind, value, product_ids: f.product_ids,
+      code: f.code.trim(), kind: f.kind, value, product_ids: f.product_ids, allowed_emails: f.allowed_emails,
       max_uses: f.max_uses === '' ? null : Number(f.max_uses), per_account: Number(f.per_account),
       valid_from: f.valid_from || null, valid_until: f.valid_until || null, active: Boolean(f.active), note: f.note.trim(),
     };
@@ -200,6 +259,12 @@ function CouponForm({ item, products, onClose, onSaved }) {
           <input type="date" id="cf-until" value={(f.valid_until || '').slice(0, 10)} onChange={set('valid_until')} />
         </div>
       </div>
+      <div className="field">
+        <label htmlFor="cf-emails">מורשים להשתמש <small className="muted">(ריק = כל לקוח)</small></label>
+        <textarea id="cf-emails" dir="ltr" rows={3} value={f.allowed_emails} onChange={set('allowed_emails')}
+          placeholder={'name@example.com\n@company.co.il'} />
+        <p className="hint">כתובת בכל שורה (או מופרדות בפסיק). <span dir="ltr">@company.co.il</span> = כל המיילים בדומיין. לקוח אחר שיזין את הקוד יקבל "קוד לא תקין".</p>
+      </div>
       <fieldset className="field check-group">
         <legend>חל על החבילות <small className="muted">(בלי סימון = כל החבילות)</small></legend>
         {products.map((p) => (
@@ -232,7 +297,7 @@ function UsesDialog({ coupon, onClose }) {
       footer={<button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>}>
       {!uses ? <p className="subtitle">טוען…</p> : !uses.length ? <div className="empty">עוד לא נעשה שימוש בקופון</div> : (
         <table className="table">
-          <thead><tr><th>מתי</th><th>לקוח</th><th>חבילה</th><th>שולם</th><th>סטטוס</th></tr></thead>
+          <thead><tr><th>מתי</th><th>לקוח</th><th>חבילה</th><th>שולם</th><th>סטטוס</th><th>משחק</th></tr></thead>
           <tbody>
             {uses.map((u) => (
               <tr key={u.id}>
@@ -244,6 +309,7 @@ function UsesDialog({ coupon, onClose }) {
                 <td>{u.product_name || '—'}</td>
                 <td>{u.paid_agorot != null ? shekel(u.paid_agorot) : '—'}</td>
                 <td>{PURCHASE_STATUS[u.status] || u.status || '—'}</td>
+                <td>{u.game_id ? <Link to={`/admin/manage/games?q=${u.game_id}`} onClick={onClose}>#{u.game_id}</Link> : '—'}</td>
               </tr>
             ))}
           </tbody>

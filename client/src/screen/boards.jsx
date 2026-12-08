@@ -65,7 +65,8 @@ export function Lobby({ state }) {
           <div>
             <small>הקישו את קוד המשחק</small>
             <div className="sx-code" dir="ltr">
-              {[...code].map((d, i) => <span key={i} style={{ '--i': i }}>{d}</span>)}
+              {/* משחק נעול (לפני תשלום / קופון) – השרת לא שולח את הקוד */}
+              {code ? [...code].map((d, i) => <span key={i} style={{ '--i': i }}>{d}</span>) : <span aria-label="הקוד ייחשף בפתיחת הלובי">🔒</span>}
             </div>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
 import Account, { MockPay } from './pages/Account.jsx';
 import Ideas from './pages/Ideas.jsx';
+import Contact, { ContactNew, ContactTicket } from './pages/Contact.jsx';
 import Questions from './pages/Questions.jsx';
 import Players from './pages/Players.jsx';
 import Games from './pages/Games.jsx';
@@ -22,6 +23,12 @@ import Products from './manage/Products.jsx';
 import Coupons from './manage/Coupons.jsx';
 import IdeaPacks, { IdeaPackDetail } from './manage/IdeaPacks.jsx';
 import Sales, { Audit } from './manage/Sales.jsx';
+import Tickets, { TicketDetail } from './manage/Tickets.jsx';
+import LandingEditor from './manage/LandingEditor.jsx';
+import LegalEditor from './manage/LegalEditor.jsx';
+import MailEditor from './manage/MailEditor.jsx';
+import AllGames from './manage/AllGames.jsx';
+import AuthLog from './manage/AuthLog.jsx';
 
 export default function App() {
   return (
@@ -49,14 +56,24 @@ export default function App() {
           <Route path="host/:id" element={<Host />} />
           <Route path="guide" element={<Guide />} />
           <Route path="account" element={<Account />} />
+          <Route path="contact" element={<Contact />} />
+          <Route path="contact/new" element={<ContactNew />} />
+          <Route path="contact/:id" element={<ContactTicket />} />
           <Route path="manage" element={<RequireAdmin><Manage /></RequireAdmin>}>
             <Route index element={<Dashboard />} />
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
+            <Route path="games" element={<AllGames />} />
+            <Route path="logins" element={<AuthLog />} />
             <Route path="products" element={<Products />} />
             <Route path="coupons" element={<Coupons />} />
             <Route path="ideas" element={<IdeaPacks />} />
             <Route path="ideas/:id" element={<IdeaPackDetail />} />
+            <Route path="tickets" element={<Tickets />} />
+            <Route path="tickets/:id" element={<TicketDetail />} />
+            <Route path="landing" element={<LandingEditor />} />
+            <Route path="mail" element={<MailEditor />} />
+            <Route path="legal" element={<LegalEditor />} />
             <Route path="sales" element={<Sales />} />
             <Route path="audit" element={<Audit />} />
           </Route>

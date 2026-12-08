@@ -6,7 +6,8 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
-import { QTYPES, TYPE_ORDER } from '../admin/heat.js';
+import BulkBar from '../components/BulkBar.jsx';
+import { DIFFICULTY, QTYPES, TYPE_ORDER, typeOf } from '../admin/heat.js';
 
 const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
 
@@ -53,7 +54,7 @@ export default function IdeaPacks() {
       </div>
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th>מיון</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>סוגים</th><th>פעילה</th><th /></tr></thead>
+          <thead><tr><th>מיון</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>לפי סוג</th><th>פעילה</th><th /></tr></thead>
           <tbody>
             {packs.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'row-muted'}>
@@ -64,7 +65,9 @@ export default function IdeaPacks() {
                 </td>
                 <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
                 <td>{p.question_count || 0}</td>
-                <td>{(p.types || []).map((t) => <TypeBadge key={t} type={t} short />)}</td>
+                <td className="type-counts">
+                  {TYPE_ORDER.filter((t) => p.type_counts?.[t]).map((t) => <TypeBadge key={t} type={t} count={p.type_counts[t]} />)}
+                </td>
                 <td>
                   <label className="switch">
                     <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} aria-label={`הרשימה ${p.title} פעילה`} />
@@ -152,6 +155,7 @@ export function IdeaPackDetail() {
   const [editing, setEditing] = useState(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [sel, setSel] = useState(() => new Set());   // שאלות מסומנות לעריכה מרוכזת
 
   const reload = useCallback(() => api(`/api/admin/ideas/${id}`).then(setPack).catch((e) => setError(e.message)), [id]);
   useEffect(() => { reload(); }, [reload]);
@@ -171,6 +175,10 @@ export function IdeaPackDetail() {
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!pack) return <p className="subtitle">טוען…</p>;
   const cats = [...new Set([...categories, ...pack.questions.map((q) => q.category).filter(Boolean)])].sort();
+  const toggleSel = (qid) => setSel((cur) => { const n = new Set(cur); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
+  const allSel = pack.questions.length > 0 && pack.questions.every((q) => sel.has(q.id));
+  const toggleAll = () => setSel(allSel ? new Set() : new Set(pack.questions.map((q) => q.id)));
+  const selected = pack.questions.filter((q) => sel.has(q.id));
 
   return (
     <>
@@ -187,16 +195,36 @@ export function IdeaPackDetail() {
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ category: pack.category || '' })}>+ שאלה חדשה</button>
         </div>
       </div>
+      {selected.length > 0 && (
+        <BulkBar
+          selected={selected} categories={cats} endpoint={`/api/admin/ideas/${id}/questions/bulk`}
+          onClear={() => setSel(new Set())}
+          onDone={() => { setSel(new Set()); reload(); }}
+        />
+      )}
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th>#</th><th>שאלה</th><th>סוג</th><th>קטגוריה</th><th /></tr></thead>
+          <thead>
+            <tr>
+              <th className="sel">
+                <input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="סימון כל השאלות"
+                  title={allSel ? 'ביטול הסימון' : 'סימון כל השאלות – לשינוי זמן מענה, קושי או קטגוריה לכולן יחד'} />
+              </th>
+              <th>#</th><th>שאלה</th><th>סוג</th><th>קטגוריה</th><th>קושי</th><th>זמן</th><th />
+            </tr>
+          </thead>
           <tbody>
             {pack.questions.map((q, i) => (
-              <tr key={q.id}>
+              <tr key={q.id} className={sel.has(q.id) ? 'is-selected' : ''}>
+                <td className="sel">
+                  <input type="checkbox" checked={sel.has(q.id)} onChange={() => toggleSel(q.id)} aria-label={`סימון שאלה ${i + 1}`} />
+                </td>
                 <td className="num">{i + 1}</td>
                 <td className="q-text">{q.text}</td>
                 <td><TypeBadge type={q.type} /></td>
                 <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
+                <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
+                <td className="num">{typeOf(q.type) === 'boom' ? '—' : `${q.time_limit_sec}״`}</td>
                 <td className="row-actions">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>

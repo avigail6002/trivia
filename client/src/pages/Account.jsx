@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
+import PaymentInfo from '../components/PaymentInfo.jsx';
 import { PRODUCT_KIND, PURCHASE_STATUS, fmtDate, fmtDateTime, shekel, validityText } from '../components/format.js';
 
 // "החשבון שלי": מצב הזכאות, היסטוריית רכישות וקנייה (עם קוד קופון)
@@ -47,13 +48,20 @@ export default function Account() {
               <small>כרטיסי אירוע שלא נוצלו</small>
               <b>{ent.event_passes}</b>
             </div>
-            <div className="stat">
-              <small>משחק ניסיון</small>
-              <b>חינם, עד {ent.trial_players} משתתפים</b>
-            </div>
+            {ent.trial_players > 0 && (
+              <div className="stat">
+                <small>משחק ניסיון</small>
+                <b>חינם, עד {ent.trial_players} משתתפים</b>
+              </div>
+            )}
           </div>
         )}
-        <p className="hint">כרטיס אירוע נצרך כשמתחילים משחק (פתיחת הלובי), ומאותו רגע המשחק פתוח למספר המשתתפים שבחבילה. בלי כרטיס או מנוי – המשחק נפתח כמשחק ניסיון.</p>
+        <p className="hint">
+          כרטיס אירוע נצרך כשמתחילים משחק (פתיחת הלובי), ומאותו רגע המשחק פתוח למספר המשתתפים שבחבילה.
+          {ent?.trial_players > 0
+            ? ' בלי כרטיס או מנוי – המשחק נפתח כמשחק ניסיון.'
+            : ' בלי כרטיס או מנוי אפשר לבנות משחקים ולהתרשם מהמערכת, אבל לא לפתוח לובי. יש לכם קוד קופון? הזינו אותו בקנייה, או בחלון שנפתח בלחיצה על "פתיחת הלובי".'}
+        </p>
       </section>
 
       <section className="card" aria-labelledby="buy-h">
@@ -86,8 +94,10 @@ export default function Account() {
   );
 }
 
-export function PurchaseTable({ items, showAccount = false }) {
+// טבלת רכישות – ללקוח (החשבון שלי) ולמנהלת (showAccount). onLinkGame – כפתור "קישור למשחק" לכרטיס שטרם נוצל (מנהלת)
+export function PurchaseTable({ items, showAccount = false, onLinkGame = null }) {
   if (!items.length) return <div className="empty">עוד אין רכישות</div>;
+  const paid = (p) => ['paid', 'granted'].includes(p.status);
   return (
     <table className="table">
       <thead>
@@ -98,7 +108,7 @@ export function PurchaseTable({ items, showAccount = false }) {
           <th>מחיר</th>
           <th>הנחה</th>
           <th>שולם</th>
-          <th>קופון</th>
+          <th>אמצעי תשלום</th>
           <th>סטטוס</th>
           <th>תאריך</th>
           <th>תוקף / שימוש</th>
@@ -118,12 +128,17 @@ export function PurchaseTable({ items, showAccount = false }) {
             <td>{shekel(p.price_agorot)}</td>
             <td>{p.discount_agorot ? shekel(p.discount_agorot) : '—'}</td>
             <td><b>{shekel(p.paid_agorot)}</b></td>
-            <td>{p.coupon_code ? <span className="code-chip small">{p.coupon_code}</span> : '—'}</td>
+            <td>{p.status === 'pending' || p.status === 'failed' ? (p.coupon_code ? <span className="code-chip small">{p.coupon_code}</span> : '—') : <PaymentInfo purchase={p} admin={showAccount} />}</td>
             <td><span className={`badge purchase-${p.status}`}>{PURCHASE_STATUS[p.status] || p.status}</span></td>
             <td className="nowrap">{fmtDateTime(p.paid_at || p.created_at)}</td>
             <td className="nowrap">
               {p.kind === 'subscription' && p.valid_until ? `עד ${fmtDate(p.valid_until)}` : null}
-              {p.kind === 'event' && (p.game_id ? `נוצל במשחק #${p.game_id}` : ['paid', 'granted'].includes(p.status) ? 'טרם נוצל' : '—')}
+              {p.kind === 'event' && (p.game_id
+                ? (showAccount ? <Link to={`/admin/manage/games?q=${p.game_id}`}>{p.valid_until ? 'נוצל' : 'שמור'} למשחק #{p.game_id}</Link> : `${p.valid_until ? 'נוצל' : 'שמור'} למשחק #${p.game_id}`)
+                : paid(p) ? 'טרם נוצל' : '—')}
+              {onLinkGame && p.kind === 'event' && !p.game_id && paid(p) && (
+                <button type="button" className="link-btn pt-link" onClick={() => onLinkGame(p)}>קישור למשחק</button>
+              )}
             </td>
           </tr>
         ))}

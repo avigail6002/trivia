@@ -23,6 +23,7 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const game = require('../services/game');
+const purchases = require('../services/purchases');
 const { bandOf } = require('../services/scoring');
 const { DATA_DIR } = require('../db');
 
@@ -403,6 +404,22 @@ function earlyPress(st, g, digits, out, fromIcon = false) {
 }
 
 // קליטת ההקשה האחרונה
+// סוף דו־קרב בונוס (הפרק ממשיך): מי ניצח, פעם אחת לכל בום
+function boomEndNews(st, g, ch, item, out) {
+  const key = `boomend:${ch.id}:${item.index}`;
+  if (st.told.has(key)) return;
+  st.told.add(key);
+  const s = game.settingsOf(g);
+  const w = game.boomWinner(g, item, ch, s);
+  if (w === st.playerId) {
+    if (!out.some((m) => m.includes('ניצחת בבום'))) out.push(t('ניצחת בבום!'), t(`קיבלת ${s.boom_bonus} נקודות`));
+  } else if (w) {
+    const p = game.playerRows(g).find((r) => r.id === w);
+    if (p) out.push(t(`המנצח בבום ${p.name}`));
+  }
+  out.push(t('הפרק ממשיך'));
+}
+
 function handleInput(st, g, expected, value, out) {
   if (!expected) return;
   const empty = value === undefined || value === null || value === '' || value === EMPTY;
@@ -432,7 +449,7 @@ function handleInput(st, g, expected, value, out) {
       else if (r.status === 'invalid') out.push(NACK);
       return;
     }
-    if (r.status === 'win') out.push(t('פגעת! ניצחת בפרק!'));
+    if (r.status === 'win') out.push(t(r.round ? 'פגעת! ניצחת בבום!' : 'פגעת! ניצחת בפרק!'));
     else if (r.status === 'ok') out.push(t([bandOf(r.heat).name, TREND_WORD[r.trend]].filter(Boolean).join(' ')));
     else if (r.status === 'out') out.push(t('הודחת'));
     else if (r.status === 'invalid') out.push(t('יש להקיש מספר'));
@@ -503,6 +520,11 @@ function step(st, value) {
         g = game.findLiveGameByPartialCode(value);
         if (g) st.note = `partial code "${value}" → game ${g.id}`;
       }
+      // משחק בטיוטה שבעליו עוד לא שילם / הזין קופון – כאילו הקוד שגוי
+      if (g && purchases.gameLocked(g)) {
+        st.note = `game ${g.id} locked (no entitlement)`;
+        g = null;
+      }
       if (g) {
         const player = game.playerByPhone(st.phone, [st.rawPhone]);
         const { joined, full } = game.joinGame(g.id, player.id);
@@ -521,6 +543,7 @@ function step(st, value) {
         const ch = game.currentChapter(g);
         if (ch && g.q_state === 'revealed') st.told.add(`rev:${ch.id}:${g.current_q_index}`);
         if (ch && g.q_state === 'chapter_end') st.told.add(`end:${ch.id}`);
+        if (ch && g.q_state === 'boom_end') st.told.add(`boomend:${ch.id}:${g.current_q_index}`);
       } else {
         st.attempts++;
         if (st.attempts >= MAX_CODE_ATTEMPTS) return say([t('לא התקבל קוד תקין. להתראות')]) + HANGUP;
@@ -566,6 +589,7 @@ function step(st, value) {
   if (!QUIET && item && ch && g.q_state === 'revealed') feedback(st, g, ch, list, item, out);
   if (QUIET && item && ch && g.q_state === 'revealed') quietElimNotice(st, g, ch, list, item, out);
   if (!QUIET && ch && g.q_state === 'chapter_end') chapterEndNews(st, g, ch, out);
+  if (!QUIET && ch && item && g.q_state === 'boom_end') boomEndNews(st, g, ch, item, out);
 
   // 4. סוף המשחק
   if (g.status === 'ended') {
@@ -601,8 +625,8 @@ function step(st, value) {
         const parts = [...out];
         if (QUIET) {
           if (!parts.length) parts.push(SILENCE);
-        } else if (!st.told.has(`boom:${ch.id}`)) {
-          st.told.add(`boom:${ch.id}`);
+        } else if (!st.told.has(`boom:${ch.id}:${item.index}`)) {
+          st.told.add(`boom:${ch.id}:${item.index}`);
           parts.push(t('שאלת בום!'));
           if (READ_QUESTION) parts.push(t(q.text));
           parts.push(t('הקישו מספר וסולמית'));
@@ -617,12 +641,12 @@ function step(st, value) {
         const max = Math.min(9, game.boomDigits(g.id));
         return read(msgs(...parts), name, { max, min: 1, sec, blockZero: false });
       }
-      if (!st.told.has(`boomwatch:${ch.id}`) && myCp && myCp.eliminated_reason === 'draw') {
-        st.told.add(`boomwatch:${ch.id}`);
+      if (!st.told.has(`boomwatch:${ch.id}:${item.index}`) && myCp && myCp.eliminated_reason === 'draw') {
+        st.told.add(`boomwatch:${ch.id}:${item.index}`);
         out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שאלת הבום מתחילה. צופים בגמר'));
       }
-      if (!QUIET && !st.told.has(`boomwatch:${ch.id}`) && status !== 'eliminated') {
-        st.told.add(`boomwatch:${ch.id}`);
+      if (!QUIET && !st.told.has(`boomwatch:${ch.id}:${item.index}`) && status !== 'eliminated') {
+        st.told.add(`boomwatch:${ch.id}:${item.index}`);
         out.push(t('שאלת הבום מתחילה. צופים בגמר'));
       }
     }

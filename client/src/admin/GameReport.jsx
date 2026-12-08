@@ -10,7 +10,7 @@ import { STATUS, bandOfAcc, fmt, fmtNum, pct, typeOf } from './heat.js';
 // יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
 
-const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום' };
+const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום', bonus: 'בונוס בום' };
 const REASON = { score: 'ניקוד מצטבר נמוך בפרק', timeout: 'לא הקיש ניחוש בזמן (בום)', boom: 'הפסיד בבום' };
 const STAGE_NAME = { active: 'במשחק', eliminated: 'הודח', gallery: 'ביציע', spectator: 'צופה (הצטרף באמצע)' };
 const sec = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)} שנ׳`;
@@ -29,6 +29,7 @@ function pressedText(a, q) {
 // הסבר החישוב של הנקודות – מפורק מתוך הערכים השמורים (דיוק, זמן, נקודות)
 function explain(a, q, settings, pollActual) {
   if (a.kind === 'vote') return 'הצבעה בלבד – בלי ניקוד (קובעת את האחוזים לשלב ההערכה)';
+  if (a.kind === 'bonus') return 'ניצחון בדו־קרב בום – בונוס הבום (נספר בניקוד הפרק ובטבלת הערב)';
   if (a.kind === 'guess') {
     const base = `חום ${pct(a.accuracy)}${a.correct ? ' · פגיעה בול! 🎯' : ''}`;
     return a.points ? `${base} · ${fmt(a.points)} נק׳ ערב (כל ניחוש של שחקן גמר שלא ניצח)` : base;
@@ -170,7 +171,7 @@ function PlayersTab({ players, chapters, items, answers, settings, standings, vi
           const st = standings.find((s) => s.chapter === n && s.player_id === curPid);
           const chItems = items.filter((i) => i.chapter === n);
           const chAns = mine.filter((a) => chItems.some((i) => i.question_id === a.question_id));
-          const chScore = sum(chAns.filter((a) => a.kind === 'answer' || a.kind === 'estimate'));
+          const chScore = sum(chAns.filter((a) => a.kind === 'answer' || a.kind === 'estimate' || a.kind === 'bonus'));
           const won = ch && ch.winner_id === curPid;
           return (
             <div key={n} className="card report-chapter">

@@ -17,8 +17,13 @@ export function HeatChip({ percent, showName = true, text, className = '', title
 }
 
 // תג סוג שאלה (אמריקאית / מספרית / סקר / בום)
-export function TypeBadge({ type, short = false }) {
+// count – מספר השאלות מהסוג (ברשימות רעיונות)
+export function TypeBadge({ type, short = false, count = null }) {
   const k = typeOf(type);
   const t = QTYPES[k] || QTYPES.choice;
-  return <span className={`type-badge type-${k}`} title={t.desc}>{t.icon}{short ? '' : ` ${t.label}`}</span>;
+  return (
+    <span className={`type-badge type-${k}`} title={count != null ? `${count} שאלות ${t.label}` : t.desc}>
+      {t.icon}{short ? '' : ` ${t.label}`}{count != null && <b className="type-count"> {count}</b>}
+    </span>
+  );
 }

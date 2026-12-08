@@ -7,27 +7,31 @@ import { PRODUCT_KIND, shekel } from '../components/format.js';
 
 const EMPTY = { kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0 };
 
-// מחירים וחבילות + מספר המשתתפים במשחק ניסיון
+// מחירים וחבילות + משחק ניסיון חינם (מתג ומספר משתתפים)
 export default function Products() {
   const toast = useToast();
   const confirm = useConfirm();
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null);
-  const [trial, setTrial] = useState('');
-  const [trialSaved, setTrialSaved] = useState('');
+  const [trial, setTrial] = useState(null);        // { trial_enabled, trial_players } כפי שבטופס
+  const [trialSaved, setTrialSaved] = useState(null);
 
   const reload = useCallback(() => api('/api/admin/products').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
-  useEffect(() => {
-    api('/api/admin/settings').then((s) => { setTrial(String(s.trial_players)); setTrialSaved(String(s.trial_players)); }).catch(() => {});
-  }, []);
+  const applyTrial = (s) => {
+    const v = { trial_enabled: Boolean(s.trial_enabled), trial_players: String(s.trial_players) };
+    setTrial(v);
+    setTrialSaved(v);
+  };
+  useEffect(() => { api('/api/admin/settings').then(applyTrial).catch(() => {}); }, []);
+  const trialDirty = trial && JSON.stringify(trial) !== JSON.stringify(trialSaved);
 
   const saveTrial = async (e) => {
     e.preventDefault();
     try {
-      const s = await api('/api/admin/settings', { method: 'PUT', body: { trial_players: Number(trial) } });
-      setTrial(String(s.trial_players));
-      setTrialSaved(String(s.trial_players));
+      applyTrial(await api('/api/admin/settings', {
+        method: 'PUT', body: { trial_enabled: trial.trial_enabled, trial_players: Number(trial.trial_players) },
+      }));
       toast('נשמר');
     } catch (err) {
       toast(err.message, 'error');
@@ -66,12 +70,23 @@ export default function Products() {
         </div>
       </div>
 
-      <form className="card field-inline trial-form" onSubmit={saveTrial}>
-        <label htmlFor="trial-n">מספר המשתתפים במשחק ניסיון (חינם)</label>
-        <input type="number" id="trial-n" min={0} max={1000} value={trial} onChange={(e) => setTrial(e.target.value)} />
-        <button type="submit" className="btn btn-outline btn-sm" disabled={trial === trialSaved || trial === ''}>שמירה</button>
-        <span className="hint">0 = אין משחק ניסיון (חובה לרכוש כדי להפעיל משחק)</span>
-      </form>
+      {trial && (
+        <form className="card field-inline trial-form" onSubmit={saveTrial}>
+          <label className="check-line">
+            <input type="checkbox" checked={trial.trial_enabled} onChange={(e) => setTrial((t) => ({ ...t, trial_enabled: e.target.checked }))} />
+            <span>לאפשר ניסיון חינם עד</span>
+          </label>
+          <input type="number" id="trial-n" min={1} max={1000} aria-label="מספר המשתתפים בניסיון" disabled={!trial.trial_enabled}
+            value={trial.trial_players} onChange={(e) => setTrial((t) => ({ ...t, trial_players: e.target.value }))} />
+          <span>משתתפים</span>
+          <button type="submit" className="btn btn-outline btn-sm" disabled={!trialDirty || trial.trial_players === ''}>שמירה</button>
+          <span className="hint">
+            {trial.trial_enabled
+              ? 'כל לקוח יכול להפעיל משחק קטן בחינם. בדף הנחיתה מוצג אזור המחירים עם כרטיס הניסיון.'
+              : 'כבוי: הפעלת משחק רק בתשלום או בקופון, ואזור המחירים (וגם הקישור אליו בתפריט) לא מוצג בדף הנחיתה.'}
+          </span>
+        </form>
+      )}
 
       <div className="card table-wrap">
         <table className="table">
