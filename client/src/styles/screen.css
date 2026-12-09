@@ -698,12 +698,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-qcard.has-media .sx-timed .sx-mtimer b { font-size: 3rem; }
 .sx-qcard.has-media .sx-timed .sx-mtimer-msg { font-size: 1.6rem; }
 
-/* מחווה למצטרף באמצע המשחק */
-.sx-joins { position: absolute; z-index: 60; bottom: 2rem; inset-inline-start: 2rem; display: flex; flex-direction: column; gap: .8rem; pointer-events: none; }
-.sx-join-toast { display: flex; align-items: center; gap: 1rem; padding: .6rem 1.8rem .6rem .8rem; border-radius: 3rem; background: linear-gradient(180deg, rgba(40,30,12,.95), rgba(12,10,6,.95)); border: .15rem solid var(--gold); box-shadow: 0 .8rem 2rem rgba(0,0,0,.5), 0 0 2rem rgba(184,149,90,.4); font-size: 2rem; font-weight: 700; color: var(--gold-p); animation: sx-join-in .6s cubic-bezier(.3,.7,.4,1.5) both, sx-join-out .5s 4s ease-in both; }
-.sx-join-toast .sx-av { width: 4.4rem; height: 4.4rem; }
-.sx-join-toast b { color: #fff; }
-@keyframes sx-join-in { from { opacity: 0; translate: 0 2rem; scale: .7; } }
+/* מחווה למצטרף באמצע המשחק – העיצוב עצמו בהמשך הקובץ ("מצטרף באמצע המשחק") */
 @keyframes sx-join-out { to { opacity: 0; translate: 0 -1rem; } }
 
 /* שאלה + מדיה ביחד */
@@ -1082,15 +1077,22 @@ html.sx-html, html.sx-html body { background: #07080F; }
 @keyframes sx-cap-in { from { opacity: 0; translate: 0 1rem; } to { opacity: 1; translate: 0 0; } }
 
 /* ---------- מצטרף באמצע המשחק: פס קטן ועדין בפינה, בלי להסיח את הדעת ---------- */
-.sx-joins { bottom: auto; top: 11rem; inset-inline-start: 1.2rem; gap: .5rem; }
-.sx-join-toast {
-  gap: .6rem; padding: .3rem 1.1rem .3rem .4rem; border-radius: 2rem;
-  background: rgba(8,10,20,.72); border: 1px solid rgba(255,255,255,.18); box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.35);
-  font-size: 1.4rem; font-weight: 600; color: rgba(245,247,255,.85);
-  animation: sx-join-in-soft .5s ease-out both, sx-join-out .5s 4s ease-in both;
+/* בועה קטנה בגודל של כפתור רגיל: אייקון + שם/מספר + "הצטרף/ה" */
+.sx-joins {
+  position: absolute; z-index: 60; top: 11rem; inset-inline-start: 1.2rem;
+  display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; pointer-events: none;
 }
-.sx-join-toast .sx-av { width: 2.8rem; height: 2.8rem; }
-.sx-join-toast b { color: #fff; font-weight: 800; }
+.sx-join-toast {
+  --av: 2.2rem; /* גודל האייקון (הכלל הכללי של ‎.sx-av‎ נשען על המשתנה הזה) */
+  display: inline-flex; align-items: center; gap: .55rem; max-width: 24rem;
+  height: 2.9rem; padding: 0 1rem 0 .35rem; border-radius: 1.45rem;
+  background: rgba(10,12,22,.88); border: 1px solid rgba(217,195,154,.55);
+  box-shadow: 0 .3rem 1rem rgba(0,0,0,.4);
+  font-size: 1.15rem; font-weight: 600; line-height: 1; white-space: nowrap; color: rgba(245,247,255,.8);
+  animation: sx-join-in-soft .45s ease-out both, sx-join-out .5s 4s ease-in both;
+}
+.sx-root .sx-join-toast .sx-av { box-shadow: 0 0 0 .12rem rgba(247,243,234,.9); }
+.sx-join-toast b { color: #fff; font-weight: 800; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 @keyframes sx-join-in-soft { from { opacity: 0; translate: 1.5rem 0; } }
 
 /* ---------- קרח בפינות: מעבר רך לרקע, בלי קצה חד ----------

@@ -140,8 +140,7 @@ function MediaView({ state, left, serverNow }) {
   );
 }
 
-// מחווה למי שמצטרף באמצע המשחק: כרטיס קטן "הצטרף/ה למשחק!" עם האייקון, למשך כמה שניות
-// הודעה קטנה כששחקן הצטרף באמצע המשחק, או חזר (התקשר שוב) אחרי ניתוק
+// בועה קטנה בצד (בגודל כפתור) כששחקן הצטרף באמצע המשחק, או חזר (התקשר שוב) אחרי ניתוק
 function JoinToasts({ players, lobby }) {
   const seen = useRef(null);
   const wasOnline = useRef(null);
@@ -157,7 +156,7 @@ function JoinToasts({ players, lobby }) {
       if (all.length) {
         sound.play('bubble');
         const at = Date.now();
-        setList((l) => [...l, ...all.map((x) => ({ ...x, at, key: `${x.p.id}:${at}` }))].slice(-4));
+        setList((l) => [...l, ...all.map((x) => ({ ...x, at, key: `${x.p.id}:${at}` }))].slice(-3));
       }
     }
     seen.current = ids;
@@ -173,8 +172,9 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
-          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={28} />
-          <span><b>{firstName(p.name)}</b> {back ? 'חזר/ה למשחק 📞' : 'הצטרף/ה'}</span>
+          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} />
+          <b>{firstName(p.name)}</b>
+          <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>
       ))}
     </div>
