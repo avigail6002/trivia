@@ -5,11 +5,14 @@ import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
 import ScreenRemote from '../screen/ScreenRemote.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
-import { SCENARIOS, useDemo } from '../screen/demo.js';
+import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
+import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
+
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS }; // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות)
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
@@ -50,5 +53,6 @@ function DemoScreen({ scenario }) {
   const demo = useDemo(scenario);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
   const left = useLeft(snap, demo.now);
-  return <ScreenStage state={snap} left={left} serverNow={demo.now} demoBar={<DemoBar demo={demo} />} />;
+  const Overlay = scenario.Overlay;   // שכבה של תרחיש (למשל סצנת ההגרלה ב-demo-draw)
+  return <ScreenStage state={snap} left={left} serverNow={demo.now} overlay={Overlay ? <Overlay demo={demo} /> : null} demoBar={<DemoBar demo={demo} />} />;
 }

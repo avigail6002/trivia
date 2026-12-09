@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
 import { useOnce, usePhase, useViewport } from './hooks.js';
 import { TIMED, isFire, firstName, unit01 } from './heat.js';
@@ -8,6 +8,7 @@ import { disposeConfetti } from './confetti.js';
 import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
+import DrawShow from './DrawShow.jsx';
 import { PollResultView } from './PollView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 
@@ -15,6 +16,7 @@ const Q_STAGES = ['open', 'closed', 'est_open', 'est_closed', 'revealed'];
 const NO_BOARD = ['open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
 const NONE = [];
 const FINALE_MS = 7000;
+const DRAW_FROM = { all: 'מכל השחקנים', top: 'מבין המובילים בערב', chapter_top: 'מבין המובילים בפרק', list: 'מרשימת שמות' };
 
 // איזו "סצנה" להציג לפי ה-snapshot
 function sceneOf(state) {
@@ -43,7 +45,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
   const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed' ? REVEAL_SCHEDULE : NONE);
   const finale = useFinale(state, scene);
-  const boomIntro = useBoomIntro(state, scene, serverNow);
+  const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef });
   const timeUp = useTimeUp(state, scene);
@@ -102,6 +104,13 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {timeUp && <TimeUpFx key={timeUp} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
         {scene === 'wait' && <IntroCard state={state} kind="wait" />}
+        {boomDraw && (
+          <DrawShow
+            key={boomDraw.key} drawn={boomDraw.drawn} onDone={endDraw}
+            players={boomDraw.pool.map((id) => state.players.find((p) => p.id === id)).filter(Boolean)}
+            from={DRAW_FROM[state.chapter?.draw] || ''}
+          />
+        )}
         {boomIntro && <IntroCard key={boomIntro} state={state} kind="boom" />}
         {showLB && <EveningBoard players={state.players} overlay sub={state.chapter ? `פרק ${state.chapter.number}` : null} />}
         {picker && <AvatarPicker players={state.players} />}
@@ -214,8 +223,10 @@ function useFinale(state, scene) {
 }
 
 // כרטיס "שאלת בום" לזמן קצר בכניסה לבום
+// פתיחת בום: אם השחקנים הוגרלו – קודם סצנת ההגרלה (DrawShow), ובסופה כרטיס הפתיחה של הבום
 function useBoomIntro(state, scene, serverNow) {
   const [intro, setIntro] = useState(null);
+  const [draw, setDraw] = useState(null);   // { key, pool, drawn }
   const prev = useRef(null);
   const key = `${state.chapter?.number}:${state.index}`;
   useEffect(() => {
@@ -223,7 +234,11 @@ function useBoomIntro(state, scene, serverNow) {
     prev.current = scene;
     if (scene !== 'boom' || state.boom?.winner_id != null) return;
     const fresh = (was && was !== 'boom') || (state.opened_at && serverNow() - state.opened_at < 4000);
-    if (fresh && !(state.boom?.guesses?.length)) setIntro(key);
+    if (!fresh || state.boom?.guesses?.length) return;
+    const b = state.boom;
+    const drawn = b?.drawn && b.pool?.length > 1 ? (b.finalists || []).filter((id) => b.pool.includes(id)) : [];
+    if (drawn.length && drawn.length < b.pool.length) setDraw({ key, pool: b.pool, drawn });
+    else setIntro(key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, key]);
   useEffect(() => {
@@ -231,7 +246,9 @@ function useBoomIntro(state, scene, serverNow) {
     const t = setTimeout(() => setIntro(null), 3300);
     return () => clearTimeout(t);
   }, [intro]);
-  return scene === 'boom' ? intro : null;
+  const endDraw = useCallback(() => { setDraw((d) => { if (d) setIntro(d.key); return null; }); }, []);
+  if (scene !== 'boom') return { intro: null, draw: null, endDraw };
+  return { intro, draw: draw && draw.key === key ? draw : null, endDraw };
 }
 
 // צלילים לפי מעברים בין snapshots

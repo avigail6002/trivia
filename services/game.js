@@ -544,6 +544,8 @@ function snapshot(id, { host = false } = {}) {
       bonus: s.boom_bonus,
       guess_sec: s.boom_guess_sec,
       drawn: pick.mode === 'draw',                      // שחקני הבום נבחרו בהגרלה
+      // המועמדים בהגרלה (לסצנת ההגרלה במסך) – רק בתחילת הבום, לפני הניחוש הראשון
+      pool: pick.mode === 'draw' && stage === 'boom' && !guesses.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
       final: isFinalBoom(list, item) && chapterElim(s, list, item.chapter),   // הבום מכריע את הפרק (אחרת – דו־קרב בונוס)
     };
   }
@@ -1175,6 +1177,19 @@ function drawPool(g, ch, list, d) {
     pool = rows.filter((r) => want.has(r.id));
   } else pool = rows;
   return (pool.length ? pool : rows).map((r) => r.id);
+}
+
+// מאגר ההגרלה כפי שהיה ברגע ההגרלה (למסך). activesOnly – מי שהיה פעיל לפני ההגרלה:
+// הפעילים עכשיו + מי ש"לא עלה בהגרלה" בפריט הזה
+function drawPoolSnapshot(g, ch, list, pick, rows, no) {
+  let pool = drawPool(g, ch, list, pick.d);
+  if (pick.activesOnly) {
+    const before = new Set(rows.filter((r) => r.status === 'active'
+      || (r.eliminated_at === no && r.eliminated_reason === 'draw')).map((r) => r.id));
+    const only = pool.filter((pid) => before.has(pid));
+    pool = only.length ? only : [...before];
+  }
+  return pool;
 }
 
 // הגרלת שחקני הבום: הנבחרים פעילים, כל השאר "לא עלו בהגרלה" (מודחים בפריט הבום, סיבה draw).

@@ -58,6 +58,7 @@ export function normalizeSnapshot(s) {
       bonus: s.boom.bonus ?? game.settings.boom_bonus,
       final: s.boom.final ?? true,          // false = דו־קרב בונוס באמצע פרק
       drawn: Boolean(s.boom.drawn),
+      pool: s.boom.pool ? arr(s.boom.pool) : null,     // המועמדים בהגרלה (רק בתחילת הבום)
     };
   }
 

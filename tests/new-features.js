@@ -182,6 +182,8 @@ async function run() {
   s = await host(gid);
   check('draw top 2: the two leaders are the finalists', s.stage === 'boom' && s.boom && s.boom.drawn === true
     && s.boom.finalists.slice().sort().join() === top2 && s.boom.out.length === 0, [s.stage, s.boom, top2]);
+  check('draw top 2: screen gets the pool (the 2 leaders) for the draw scene', Array.isArray(s.boom.pool)
+    && s.boom.pool.slice().sort().join() === top2, s.boom.pool);
   check('draw: the rest are out of the boom', s.players.filter((p) => p.status === 'active').length === 2
     && s.players.filter((p) => p.status === 'eliminated').length === 3, s.players.map((p) => p.status));
   // חזרה אחורה מהבום מחזירה את כולם
@@ -284,6 +286,8 @@ async function run() {
   s = await host(gid);
   check('chapter 2 (no eliminations): boom draws 2 of all 5', s.stage === 'boom' && s.boom.drawn && s.boom.finalists.length === 2
     && s.chapter.elim === false && s.chapter.draw === 'all', [s.boom, s.chapter]);
+  check('chapter 2: draw pool = all 5 players, finalists among them', s.boom.pool?.length === 5
+    && s.boom.finalists.every((id) => s.boom.pool.includes(id)), s.boom.pool);
   await ctl(gid, 'reveal');
   s = await host(gid);
   const w2 = s.boom.winner_id;

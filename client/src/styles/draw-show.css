@@ -1,0 +1,55 @@
+/* סצנת ההגרלה לפני הבום (DrawShow) – כרגע רק בהדמיה */
+.dr-root {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center;
+  padding: 4vh 4vw; gap: 3vh; overflow: hidden; direction: rtl;
+  background: radial-gradient(ellipse at 50% 35%, #2A3E63 0%, #121D33 55%, #070B15 100%);
+  color: var(--cream, #F7F3EA); font-family: var(--body, 'Assistant', sans-serif);
+  animation: dr-in .35s ease-out both;
+}
+@keyframes dr-in { from { opacity: 0; } }
+.dr-glow { position: absolute; inset: -20%; pointer-events: none; background: conic-gradient(from 0deg, transparent, rgba(255,210,63,.08), transparent 30%); animation: dr-spin 6s linear infinite; }
+@keyframes dr-spin { to { transform: rotate(360deg); } }
+
+.dr-head { position: relative; text-align: center; }
+.dr-kicker { font-family: var(--head, serif); font-weight: 900; font-size: 6rem; line-height: 1; color: #FFD23F; text-shadow: 0 0 2.4rem rgba(255,210,63,.45); animation: dr-pop .5s cubic-bezier(.3,.8,.35,1.5) both; }
+.dr-sub { margin-top: 1rem; font-size: 2rem; opacity: .85; }
+.dr-sub b { color: #FFE3A3; font-size: 1.15em; }
+
+/* רשת המועמדים */
+/* שורות מאוזנות: --cols עמודות בגודל --cw×--ch (מחושב ב-DrawShow לפי מספר השחקנים וגודל המסך); השורה האחרונה ממורכזת */
+.dr-grid {
+  position: relative; flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: var(--gap);
+  width: calc(var(--cols) * var(--cw) + (var(--cols) - 1) * var(--gap)); max-width: 100%;
+  transition: opacity .4s, filter .4s;
+}
+.dr-card {
+  box-sizing: border-box; width: var(--cw); height: var(--ch); min-width: 0;
+  display: flex; align-items: center; gap: calc(var(--ch) * .18); padding: 0 calc(var(--ch) * .3) 0 calc(var(--ch) * .12); border-radius: 99px;
+  font-size: max(11px, calc(var(--ch) * .34));
+  background: rgba(255,255,255,.06); border: max(1px, calc(var(--ch) * .03)) solid rgba(255,255,255,.12);
+  transition: transform .12s, background .12s, border-color .12s, box-shadow .12s, opacity .35s, filter .35s;
+}
+.dr-av { flex: none; width: calc(var(--ch) * .76); height: calc(var(--ch) * .76); border-radius: 50%; }
+.dr-name { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.dr-card.is-on { transform: scale(1.1); background: rgba(255,210,63,.22); border-color: #FFD23F; box-shadow: 0 0 2.2rem rgba(255,210,63,.55); }
+.dr-card.is-locked { transform: scale(1.12); background: linear-gradient(180deg, #FFE38A, #E0A82E); border-color: #FFF1C2; color: #1B2A41; box-shadow: 0 0 3rem rgba(255,210,63,.75); animation: dr-lock .45s cubic-bezier(.3,.8,.35,1.6) both; }
+.dr-card.is-dim { opacity: .3; filter: grayscale(.7); }
+@keyframes dr-lock { 0% { transform: scale(1.5); } 100% { transform: scale(1.12); } }
+
+/* החשיפה הגדולה */
+.dr-root.is-reveal .dr-grid { opacity: .12; filter: blur(3px); }
+.dr-reveal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; pointer-events: none; }
+.dr-reveal-k { font-family: var(--head, serif); font-weight: 900; font-size: 5rem; color: #fff; text-shadow: 0 0 2rem rgba(255,120,60,.7); animation: dr-pop .5s cubic-bezier(.3,.8,.35,1.5) both; }
+/* --wn = מספר המוגרלים: עם יותר מוגרלים – הכול קטן יותר כדי שייכנסו בשורה אחת */
+.dr-winners { display: flex; justify-content: center; gap: calc(16vw / var(--wn)); max-width: 96vw; }
+.dr-win { display: flex; flex-direction: column; align-items: center; gap: 1.6rem; min-width: 0; animation: dr-jump .7s cubic-bezier(.25,.9,.3,1.5) both; animation-delay: calc(.2s + var(--k) * .26s); }
+.dr-win-av { width: min(15rem, calc(62vw / var(--wn))); height: min(15rem, calc(62vw / var(--wn))); border-radius: 50%; border: .45rem solid #FFD23F; box-shadow: 0 0 4rem rgba(255,210,63,.7); }
+.dr-win-name { font-family: var(--head, serif); font-weight: 900; font-size: min(6rem, calc(22vw / var(--wn))); line-height: 1.05; color: #FFE3A3; text-shadow: 0 .3rem 1.6rem rgba(0,0,0,.6); text-align: center; max-width: calc(90vw / var(--wn)); }
+@keyframes dr-jump { 0% { opacity: 0; transform: translateY(40vh) scale(.3); } 70% { opacity: 1; transform: translateY(-3vh) scale(1.08); } 100% { transform: none; } }
+@keyframes dr-pop { from { opacity: 0; transform: scale(.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dr-glow { animation: none; }
+  .dr-win, .dr-kicker, .dr-reveal-k, .dr-card.is-locked { animation-duration: .01s; }
+}
