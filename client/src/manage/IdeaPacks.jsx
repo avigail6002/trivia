@@ -7,7 +7,9 @@ import Modal from '../components/Modal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
 import BulkBar from '../components/BulkBar.jsx';
+import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { DIFFICULTY, QTYPES, TYPE_ORDER, typeOf } from '../admin/heat.js';
+import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 
 const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
 
@@ -46,7 +48,10 @@ export default function IdeaPacks() {
       <div className="page-head">
         <div>
           <h1>רשימות רעיונות</h1>
-          <p className="subtitle">רשימות שאלות מוכנות שהלקוחות יכולים להעתיק למאגר שלהם. רק רשימות פעילות מוצגות ללקוחות</p>
+          <p className="subtitle">
+            רשימות שאלות שהלקוחות מעתיקים למאגר שלהם, ומשחקים מוכנים שהם מקבלים בלחיצה אחת. רק פריטים פעילים מוצגים ללקוחות.
+            משחק מוכן יוצרים מדף המשחקים – בכפתור "כמשחק מוכן" על משחק קיים
+          </p>
         </div>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>+ רשימה חדשה</button>
@@ -54,7 +59,7 @@ export default function IdeaPacks() {
       </div>
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th>מיון</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>לפי סוג</th><th>פעילה</th><th /></tr></thead>
+          <thead><tr><th>מיון</th><th>כותרת</th><th>סוג</th><th>קטגוריה</th><th>שאלות</th><th>לפי סוג</th><th>פעילה</th><th /></tr></thead>
           <tbody>
             {packs.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'row-muted'}>
@@ -63,6 +68,7 @@ export default function IdeaPacks() {
                   <Link className="q-text" to={`/admin/manage/ideas/${p.id}`}>{p.title}</Link>
                   {p.description && <div className="sub-note">{p.description}</div>}
                 </td>
+                <td>{p.kind === 'game' ? <span className="badge plan-badge">משחק מוכן</span> : 'רשימה'}</td>
                 <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
                 <td>{p.question_count || 0}</td>
                 <td className="type-counts">
@@ -114,7 +120,7 @@ function PackForm({ item, onClose, onSaved }) {
   };
 
   return (
-    <Modal open={Boolean(item)} title={item?.id ? 'עריכת רשימה' : 'רשימה חדשה'} onClose={onClose} onSubmit={submit}
+    <Modal open={Boolean(item)} title={item?.kind === 'game' ? 'עריכת משחק מוכן' : item?.id ? 'עריכת רשימה' : 'רשימה חדשה'} onClose={onClose} onSubmit={submit}
       footer={<>
         <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
@@ -187,6 +193,7 @@ export function IdeaPackDetail() {
           <Link to="/admin/manage/ideas" className="crumbs">רשימות רעיונות ‹</Link>
           <h1>{pack.title}</h1>
           <p className="subtitle">
+            {pack.kind === 'game' ? 'משחק מוכן · ' : ''}
             {pack.questions.length} שאלות{pack.category ? ` · ${pack.category}` : ''} · {pack.active ? 'פעילה' : 'מושבתת – לא מוצגת ללקוחות'}
           </p>
         </div>
@@ -195,6 +202,18 @@ export function IdeaPackDetail() {
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ category: pack.category || '' })}>+ שאלה חדשה</button>
         </div>
       </div>
+      {pack.kind === 'game' && pack.questions.length > 0 && (
+        <div className="card">
+          <p className="sub-note" style={{ marginTop: 0 }}>
+            {modeSummary(pack.questions.map((q) => ({ chapter: q.chapter, question: q })))}
+            {pack.source_game_id ? <> · נוצר מ<Link to={`/admin/games/${pack.source_game_id}/edit`}>משחק #{pack.source_game_id}</Link>. לשינוי הסדר או הפרקים – ערכי את המשחק ולחצי שוב "כמשחק מוכן" בדף המשחקים</> : ''}
+          </p>
+          <FlowStrip
+            items={pack.questions.map((q, i) => ({ position: i + 1, chapter: q.chapter, question: q }))}
+            chapters={Object.entries(pack.chapter_titles || {}).map(([number, title]) => ({ number: Number(number), title }))}
+          />
+        </div>
+      )}
       {selected.length > 0 && (
         <BulkBar
           selected={selected} categories={cats} endpoint={`/api/admin/ideas/${id}/questions/bulk`}
@@ -241,16 +260,19 @@ export function IdeaPackDetail() {
         onClose={() => setEditing(null)}
         onSaved={(isNew) => { setEditing(null); toast(isNew ? 'השאלה נוספה לרשימה' : 'השאלה עודכנה'); reload(); }}
       />
-      <CopyFromBank open={copyOpen} packId={id} onClose={() => setCopyOpen(false)} onDone={() => { setCopyOpen(false); reload(); }} />
+      <CopyFromBank open={copyOpen} packId={id} existing={pack.questions}onClose={() => setCopyOpen(false)} onDone={() => { setCopyOpen(false); reload(); }} />
     </>
   );
 }
 
-function CopyFromBank({ open, packId, onClose, onDone }) {
+const normText = (s) => (s || '').replace(/\s+/g, ' ').trim();
+
+function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
   const toast = useToast();
   const [items, setItems] = useState(null);
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
+  const [catSel, setCatSel] = useState([]);
   const [sel, setSel] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
 
@@ -261,7 +283,13 @@ function CopyFromBank({ open, packId, onClose, onDone }) {
     api('/api/questions').then((r) => setItems(r.items || [])).catch((e) => { toast(e.message, 'error'); setItems([]); });
   }, [open, toast]);
 
-  const shown = useMemo(() => (items || []).filter((x) => (!type || x.type === type) && (!q.trim() || (x.text || '').includes(q.trim()))), [items, q, type]);
+  // שאלות שכבר קיימות ברשימה (לפי נוסח) לא מוצגות לבחירה
+  const available = useMemo(() => {
+    const have = new Set(existing.map((x) => normText(x.text)));
+    return (items || []).filter((x) => !have.has(normText(x.text)));
+  }, [items, existing]);
+  const cats = useMemo(() => [...new Set(available.map((x) => x.category).filter(Boolean))].sort(), [available]);
+  const shown = useMemo(() => available.filter((x) => (!type || x.type === type) && catMatch(catSel, x) && (!q.trim() || (x.text || '').includes(q.trim()))), [available, q, type, catSel]);
   const toggle = (qid) => setSel((s) => {
     const n = new Set(s);
     if (n.has(qid)) n.delete(qid); else n.add(qid);
@@ -294,6 +322,7 @@ function CopyFromBank({ open, packId, onClose, onDone }) {
           <option value="">כל הסוגים</option>
           {TYPE_ORDER.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
         </select>
+        <CategoryMulti categories={cats} value={catSel} onChange={setCatSel} />
       </div>
       {!items ? <p className="subtitle">טוען…</p> : (
         <ul className="pick-list">
@@ -301,11 +330,11 @@ function CopyFromBank({ open, packId, onClose, onDone }) {
             <li key={x.id}>
               <label className="check-line">
                 <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
-                <span><TypeBadge type={x.type} short /> {x.text}</span>
+                <span><TypeBadge type={x.type} short /> {x.text}{x.category && <> <span className="badge badge-cat">{x.category}</span></>}</span>
               </label>
             </li>
           ))}
-          {!shown.length && <li className="empty-li">אין שאלות מתאימות</li>}
+          {!shown.length && <li className="empty-li">{items.length && !available.length ? 'כל השאלות מהמאגר כבר נמצאות ברשימה' : 'אין שאלות מתאימות'}</li>}
         </ul>
       )}
     </Modal>

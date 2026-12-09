@@ -310,13 +310,16 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
   }, [running, left, limit]);
   useEffect(() => () => sound.tension(null), []);
 
-  // מוזיקת רקע: מלאה בין השאלות, חלשה יותר כשהשעון רץ, שקטה בבום (שם יש דופק ומתח משלו)
-  // ובזמן וידאו/אודיו של שאלה (כדי לא להתנגש בקול שלהם)
+  // מוזיקת רקע: מלאה בין השאלות, חלשה יותר כשהשעון רץ. בבום – מנגינה קצבית ודרמטית משלה,
+  // שנעצרת ברגע ההכרעה (מקום לפיצוץ ולתרועה). שקטה בזמן וידאו/אודיו של שאלה (כדי לא להתנגש בקול שלהם)
   const mkind = state.question?.media?.kind;
   const mediaSound = (mkind === 'video' || mkind === 'audio')
     && (scene === 'media' || (scene === 'question' && state.question?.media?.mode === 'with' && stage !== 'revealed'));
-  const musicLevel = scene === 'boom' || mediaSound ? 0 : state.paused ? 0.3 : running ? 0.5 : 1;
-  useEffect(() => { sound.music(musicLevel); }, [musicLevel]);
+  const boomScene = scene === 'boom';
+  const boomDecided = boomScene && state.boom?.winner_id != null;
+  const musicStyle = boomScene ? 'boom' : 'calm';
+  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : boomScene ? 0.8 : running ? 0.5 : 1;
+  useEffect(() => { sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle]);
   useEffect(() => () => sound.music(0), []);
 
   // שלבי החשיפה

@@ -356,6 +356,15 @@ router.get('/coupons/:id/uses', handle((req) => {
 // ---------- רשימות רעיונות ----------
 router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false })));
 
+// משחק מוכן ממשחק קיים: { game_id }. אם כבר נוצר ממנו משחק מוכן – הוא מתעדכן
+router.post('/ideas/from-game', handle((req) => {
+  const gid = Number(req.body && req.body.game_id);
+  if (!Number.isInteger(gid) || gid < 1) throw bad('לא נבחר משחק');
+  const out = ideas.packFromGame(gid);
+  log(req, out.updated ? 'idea_game_update' : 'idea_game_create', `idea_pack:${out.pack.id}`, { game_id: gid, title: out.pack.title });
+  return out;
+}));
+
 router.get('/ideas/:id', handle((req) => {
   const pack = ideas.getPack(req.params.id);
   if (!pack) throw nf('הרשימה לא נמצאה');

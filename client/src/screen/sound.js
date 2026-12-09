@@ -289,8 +289,9 @@ function stopDrone() {
 // רה מז'ור, 80 BPM: Dmaj7 – Bm7 – Gmaj7 – A7. ארבעה חלקים מתחלפים כל 4 תיבות (≈12 שניות),
 // ומלודיה קצרה שנבחרת מחדש בכל תיבה – כך שהלולאה לא חוזרת על עצמה בדיוק ולא "חופרת"
 let musicOn = (() => { try { return localStorage.getItem('sx-music') !== '0'; } catch { return true; } })();
-let musicLevel = 0;            // 0..1 – נקבע לפי מה שקורה במסך (למשל חלש יותר בזמן שאלה, שקט בבום)
-let mus = null;                // { bus, timer, step, next }
+let musicLevel = 0;            // 0..1 – נקבע לפי מה שקורה במסך (למשל חלש יותר בזמן שאלה)
+let musicStyle = 'calm';       // calm – המנגינה הרגילה · boom – מנגינת הבום הקצבית
+let mus = null;                // { bus, timer, step, next, style, s16 }
 const BPM = 80;
 const S16 = 60 / BPM / 4;
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -390,28 +391,124 @@ function musicStep(n, at) {
     voice(at + swing, mtof(m) * 3, { gain: 0.002, attack: 0.005, dur: 0.35 });
   }
 }
+// ---- מוזיקת בום: קצבית ודרמטית ----
+// רה מינור, 128 BPM: Dm – B♭ – Gm – A (הדומיננטה המז'ורית מותחת לקראת תחילת הסבב הבא).
+// תוף בסיס בכל פעמה, בס "דוהר" בשמיניות, תקתוק שעון בשש-עשריות, סטאבים של כלי קשת,
+// ובתיבה האחרונה של כל משפט (4 תיבות) – תופים מתגלגלים שעולים לקראת ההתפוצצות של התיבה הבאה
+const BOOM_BPM = 128;
+const BOOM_PROG = [
+  { bass: 38, ch: [62, 65, 69] },   // Dm
+  { bass: 34, ch: [62, 65, 70] },   // B♭
+  { bass: 43, ch: [62, 67, 70] },   // Gm
+  { bass: 45, ch: [61, 64, 69] },   // A
+];
+function mnoise(at, { freq = 2000, q = 1, gain = 0.02, dur = 0.12, type = 'bandpass' }) {
+  const src = ctx.createBufferSource();
+  src.buffer = noise();
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f); f.connect(g); g.connect(mus.bus);
+  src.start(at, Math.random()); src.stop(at + dur + 0.02);
+}
+function mkick(at, gain = 0.16) {
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(130, at);
+  o.frequency.exponentialRampToValueAtTime(45, at + 0.14);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
+  o.connect(g); g.connect(mus.bus);
+  o.start(at); o.stop(at + 0.35);
+}
+// תוף טייקו עמוק – פתיחת כל משפט
+function mtaiko(at, gain = 0.2) {
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(90, at);
+  o.frequency.exponentialRampToValueAtTime(38, at + 0.5);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
+  o.connect(g); g.connect(mus.bus);
+  o.start(at); o.stop(at + 0.95);
+  mnoise(at, { freq: 300, q: 0.8, gain: gain * 0.25, dur: 0.25, type: 'lowpass' });
+}
+function boomStep(n, at, s16) {
+  const s = n % 16;
+  const bar = Math.floor(n / 16);
+  const phraseBar = bar % 4;
+  const part = Math.floor(bar / 8) % 2;            // 0 – מתח, 1 – מלא (עם סטאבים מסונכרנים)
+  const { bass, ch } = BOOM_PROG[bar % 4];
+  const fill = phraseBar === 3;                    // תיבה רביעית: גלגול תופים
+  // תופים
+  if (s % 4 === 0 && !(fill && s >= 12)) mkick(at, s === 0 ? 0.17 : 0.13);
+  if (phraseBar === 0 && s === 0) mtaiko(at);
+  if (s === 4 || s === 12) mnoise(at, { freq: 1800, q: 0.7, gain: 0.05, dur: 0.16 });            // סנר/קלאפ
+  if (s % 4 === 2) mnoise(at, { freq: 8000, q: 0.9, gain: 0.018, dur: 0.06, type: 'highpass' }); // היי-האט פתוח
+  mnoise(at, { freq: 6500, q: 3, gain: s % 4 === 0 ? 0.008 : 0.005, dur: 0.025 });                  // תקתוק השעון
+  if (fill && s >= 8) mnoise(at, { freq: 1500 + (s - 8) * 180, q: 0.8, gain: 0.02 + (s - 8) * 0.007, dur: 0.1 });
+  // בס דוהר בשמיניות (עם קפיצת אוקטבה), במשורית מסננת שנפתחת לאורך המשפט
+  if (s % 2 === 0) {
+    const m = bass + (s % 8 === 6 ? 12 : 0);
+    voice(at, mtof(m), { type: 'sawtooth', gain: 0.045, attack: 0.005, dur: s16 * 1.7, lp: 380 + phraseBar * 140, lpEnd: 160 });
+    voice(at, mtof(m - 12), { type: 'sine', gain: 0.05, attack: 0.005, dur: s16 * 1.8 });
+  }
+  // סטאבים של כלי קשת: בתחילת התיבה, ובחלק המלא גם מסונכרנים
+  const stabs = part === 1 ? [0, 3, 6, 10] : [0, 10];
+  if (stabs.includes(s)) {
+    ch.forEach((m) => {
+      voice(at, mtof(m), { type: 'sawtooth', gain: 0.012, attack: 0.01, dur: s === 0 ? 0.5 : 0.22, lp: 2200, lpEnd: 700 });
+      voice(at, mtof(m) * 1.005, { type: 'sawtooth', gain: 0.008, attack: 0.01, dur: s === 0 ? 0.45 : 0.2, lp: 1800 });
+    });
+  }
+  // פד נמוך ומאיים לאורך כל תיבה
+  if (s === 0) voice(at, mtof(ch[0] - 24), { type: 'sawtooth', gain: 0.01, attack: 0.4, dur: s16 * 16, lp: 420 });
+  // "פעמון אזעקה" – מוטיב חוזר בחלק המלא
+  if (part === 1 && (s === 0 || s === 8) && phraseBar !== 3) {
+    voice(at, mtof(ch[2] + 12), { type: 'triangle', gain: 0.014, attack: 0.003, dur: 0.35 });
+  }
+}
+
 function musicTick() {
   if (!mus) return;
   while (mus.next < ctx.currentTime + 0.3) {
-    musicStep(mus.step, mus.next);
-    mus.next += S16;
+    if (mus.style === 'boom') boomStep(mus.step, mus.next, mus.s16);
+    else musicStep(mus.step, mus.next);
+    mus.next += mus.s16;
     mus.step += 1;
   }
 }
 function applyMusic() {
   if (!ctx || ctx.state !== 'running') return;
   const want = musicOn && musicLevel > 0;   // המנגינה נשלטת בנפרד מהצלילים
+  // החלפת סגנון (רגילה ↔ בום): המנגינה הקודמת דועכת והחדשה מתחילה מההתחלה
+  if (mus && want && mus.style !== musicStyle) {
+    const old = mus;
+    mus = null;
+    const t0 = ctx.currentTime;
+    old.bus.gain.cancelScheduledValues(t0);
+    old.bus.gain.setTargetAtTime(0.0001, t0, 0.25);
+    setTimeout(() => { clearInterval(old.timer); old.bus.disconnect(); }, 2000);
+  }
   if (want && !mus) {
     const bus = ctx.createGain();
     bus.gain.value = 0.0001;
     bus.connect(master);
-    mus = { bus, step: 0, next: ctx.currentTime + 0.1, timer: setInterval(musicTick, 90) };
+    const s16 = 60 / (musicStyle === 'boom' ? BOOM_BPM : BPM) / 4;
+    mus = { bus, step: 0, next: ctx.currentTime + 0.1, timer: setInterval(musicTick, 90), style: musicStyle, s16 };
   }
   if (!mus) return;
   const t = ctx.currentTime;
   if (want) {
     mus.bus.gain.cancelScheduledValues(t);
-    mus.bus.gain.setTargetAtTime(0.6 * musicLevel, t, 0.6);
+    mus.bus.gain.setTargetAtTime(0.6 * musicLevel, t, mus.style === 'boom' ? 0.15 : 0.6);
   } else {
     const m = mus;
     mus = null;
@@ -444,10 +541,20 @@ export const sound = {
     applyMusic();
     emit();
   },
-  // עוצמת המוזיקה לפי מה שקורה במסך: 0 = שקט, 1 = מלא
-  music(level) {
+  // עוצמת המוזיקה לפי מה שקורה במסך: 0 = שקט, 1 = מלא. style: 'calm' (ברירת מחדל) | 'boom'
+  music(level, style = 'calm') {
     musicLevel = Math.max(0, Math.min(1, Number(level) || 0));
+    musicStyle = style === 'boom' ? 'boom' : 'calm';
     applyMusic();
+  },
+  // מצב הדגמה: צלילים ומנגינה פועלים כברירת מחדל, בלי לשנות את ההעדפה השמורה של מסך ההקרנה האמיתי
+  demo: false,                 // מצב הדגמה – רמז ההפעלה נשאר עד הלחיצה
+  demoDefaults() {
+    this.demo = true;
+    muted = false;
+    musicOn = true;
+    if (ctx) applyMusic();
+    emit();
   },
   subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
   play(name) {

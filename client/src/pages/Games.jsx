@@ -32,6 +32,35 @@ export default function Games() {
 
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
 
+  // משחקים מוכנים (שהמנהלת פרסמה): קבלת משחק שלם בלחיצה
+  const [ready, setReady] = useState([]);
+  const [taking, setTaking] = useState(0);
+  useEffect(() => { api('/api/ideas/games').then(setReady).catch(() => {}); }, []);
+  const take = async (p) => {
+    setTaking(p.id);
+    try {
+      await api(`/api/ideas/games/${p.id}/take`, { method: 'POST' });
+      toast(`המשחק "${p.title}" נוסף למשחקים שלך – אפשר להפעיל אותו או לערוך אותו`);
+      await reload();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setTaking(0);
+    }
+  };
+
+  // מנהלת: שמירת משחק כמשחק מוכן (או עדכון המשחק המוכן שכבר נוצר ממנו)
+  const publishReady = async (g) => {
+    try {
+      const r = await api('/api/admin/ideas/from-game', { method: 'POST', body: { game_id: g.id } });
+      toast(r.updated ? 'המשחק המוכן עודכן' : 'נוצר משחק מוכן (מושבת) – הוסיפי תיאור והפעילי אותו בניהול › רשימות רעיונות');
+      navigate(`/admin/manage/ideas/${r.pack.id}`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
   const handleDelete = async (g) => {
     if (!(await confirm({ title: 'מחיקת משחק', text: `למחוק את המשחק "${g.name}" ואת כל התוצאות שלו?`, ok: 'מחק', tone: 'danger' }))) return;
     try {
@@ -93,6 +122,11 @@ export default function Games() {
                 <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/edit`}>עריכה</Link>
                 <a className="btn btn-ghost btn-sm" href={screenUrl(g.id, d?.screen_key)} target="_blank" rel="noreferrer">מסך ↗</a>
                 <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g)}>מחיקה</button>
+                {isAdmin && owner === 'mine' && items.length > 0 && (
+                  <button className="btn btn-ghost btn-sm" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">
+                    כמשחק מוכן
+                  </button>
+                )}
                 <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
               </footer>
             </article>
@@ -105,7 +139,31 @@ export default function Games() {
           <div style={{ marginTop: 12 }}>
             <button className="btn btn-primary" onClick={() => navigate('/admin/games/new')}>יצירת המשחק הראשון</button>
           </div>
+          {ready.length > 0 && <div className="sub-note" style={{ marginTop: 10 }}>או קבלו משחק מוכן מהרשימה למטה – בלחיצה אחת</div>}
         </div>
+      )}
+
+      {ready.length > 0 && (
+        <section className="ready-games" aria-labelledby="ready-title">
+          <h2 id="ready-title">משחקים מוכנים</h2>
+          <p className="subtitle">ערב שלם – שאלות, פרקים ובומים – מוכן להפעלה. המשחק נוסף למשחקים שלכם, ואפשר לערוך בו הכול</p>
+          <div className="pack-cards">
+            {ready.map((p) => (
+              <article key={p.id} className="card pack-card">
+                <h3>{p.title}</h3>
+                <div className="gc-meta">
+                  {p.category && <span className="badge badge-cat">{p.category}</span>}
+                  <span>{modeSummary(p.flow)}</span>
+                </div>
+                {p.description && <p className="gc-summary">{p.description}</p>}
+                {p.flow.length > 0 && <FlowStrip items={p.flow} chapters={Object.entries(p.chapter_titles || {}).map(([number, title]) => ({ number: Number(number), title }))} compact />}
+                <button type="button" className="btn btn-primary btn-sm" disabled={taking === p.id} onClick={() => take(p)}>
+                  {taking === p.id ? 'מכין…' : 'קבלת המשחק'}
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
     </>
   );

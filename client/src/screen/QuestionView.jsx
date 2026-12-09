@@ -238,7 +238,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
               {elimList.length ? (
                 <>
                   <div className="sx-elim-h">{outMode ? '❄ הודחו' : '❄ עברו ליציע'}</div>
-                  <div className="sx-elim-names">{elimList.map((p) => <span key={p.id}>{p.name}</span>)}</div>
+                  <div className="sx-elim-names">{elimList.map((p, i) => <span key={p.id}>{p.name}{i < elimList.length - 1 ? ',' : ''}</span>)}</div>
                 </>
               ) : <div className="sx-elim-h is-safe">כולם ממשיכים!</div>}
             </div>

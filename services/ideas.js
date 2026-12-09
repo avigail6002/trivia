@@ -1,6 +1,13 @@
-// רשימות רעיונות לשאלות: המנהלת מכינה, הלקוחות מעתיקים למאגר שלהם (העתקה – לא שיתוף)
+// רשימות רעיונות לשאלות: המנהלת מכינה, הלקוחות מעתיקים למאגר שלהם (העתקה – לא שיתוף).
+// kind = 'game' – משחק מוכן: רצף שלם (פרקים, בומים, הגדרות). הלקוח מקבל בלחיצה אחת משחק חדש משלו
+// (השאלות מועתקות למאגר שלו), ואז יכול לערוך אותו כמו כל משחק
 const { db } = require('../db');
 const Q = require('./questions');
+
+const KINDS = ['list', 'game'];
+const parseObj = (text) => {
+  try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+};
 
 // type_counts: {choice: 4, boom: 1}; types: הסוגים שיש ברשימה (לתגיות)
 function typeCounts(json) {
@@ -12,6 +19,8 @@ function typeCounts(json) {
 
 const toPack = (r) => (r ? {
   id: r.id, title: r.title, description: r.description, category: r.category, active: Boolean(r.active), sort: r.sort,
+  kind: KINDS.includes(r.kind) ? r.kind : 'list', settings: parseObj(r.settings), chapter_titles: parseObj(r.chapter_titles),
+  source_game_id: r.source_game_id ?? null,
   created_at: r.created_at, question_count: r.question_count ?? undefined, ...typeCounts(r.type_counts),
 } : null);
 
@@ -19,10 +28,11 @@ const PACK_SQL = `SELECT p.*, (SELECT COUNT(*) FROM idea_questions q WHERE q.pac
   (SELECT json_group_object(type, n) FROM (SELECT q.type, COUNT(*) AS n FROM idea_questions q WHERE q.pack_id = p.id GROUP BY q.type)) AS type_counts
   FROM idea_packs p`;
 
-function listPacks({ activeOnly = true, category = '', type = '' } = {}) {
+function listPacks({ activeOnly = true, category = '', type = '', kind = '' } = {}) {
   const where = [];
   const params = [];
   if (activeOnly) where.push('p.active = 1');
+  if (kind) { where.push('p.kind = ?'); params.push(String(kind)); }
   if (category) { where.push('p.category = ?'); params.push(String(category)); }
   if (type) { where.push('EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND q.type = ?)'); params.push(String(type)); }
   return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.sort, p.id`).all(...params).map(toPack);
@@ -30,7 +40,7 @@ function listPacks({ activeOnly = true, category = '', type = '' } = {}) {
 
 const getPack = (id) => toPack(db.prepare(`${PACK_SQL} WHERE p.id = ?`).get(Number(id)));
 
-const toIdea = (r) => (r ? { ...Q.toQuestion(r), pack_id: r.pack_id, sort: r.sort } : null);
+const toIdea = (r) => (r ? { ...Q.toQuestion(r), pack_id: r.pack_id, sort: r.sort, chapter: r.chapter ?? null } : null);
 
 function packQuestions(packId, type = '') {
   const rows = type
@@ -49,19 +59,35 @@ function validatePack(body = {}, current = null) {
     category: String(pick('category', '') ?? '').trim().slice(0, 60),
     active: pick('active', true) ? 1 : 0,
     sort: Number(pick('sort', 0)) || 0,
+    kind: KINDS.includes(pick('kind', 'list')) ? pick('kind', 'list') : 'list',
+    chapter_titles: readTitles(pick('chapter_titles', {})),
   };
   return { p, error: !p.title || p.title.length > 120 ? 'חסרה כותרת לרשימה (עד 120 תווים)' : '' };
 }
 
-function createPack(p) {
-  const r = db.prepare('INSERT INTO idea_packs (title, description, category, active, sort) VALUES (?, ?, ?, ?, ?)')
-    .run(p.title, p.description, p.category, p.active, p.sort);
+// כותרות פרקים: {"1": "כותרת"} – רק מספרים חיוביים וכותרות לא ריקות (עד 80 תווים)
+function readTitles(v) {
+  const src = typeof v === 'string' ? parseObj(v) : v && typeof v === 'object' ? v : {};
+  const out = {};
+  for (const [k, t] of Object.entries(src)) {
+    const n = Number(k);
+    const title = String(t ?? '').trim().slice(0, 80);
+    if (Number.isInteger(n) && n >= 1 && n <= 999 && title) out[n] = title;
+  }
+  return out;
+}
+
+function createPack(p, { settings = {}, sourceGameId = null } = {}) {
+  const r = db.prepare('INSERT INTO idea_packs (title, description, category, active, sort, kind, chapter_titles, settings, source_game_id) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(p.title, p.description, p.category, p.active, p.sort, p.kind || 'list', JSON.stringify(p.chapter_titles || {}),
+      JSON.stringify(settings || {}), sourceGameId);
   return getPack(Number(r.lastInsertRowid));
 }
 
 function updatePack(id, p) {
-  db.prepare('UPDATE idea_packs SET title = ?, description = ?, category = ?, active = ?, sort = ? WHERE id = ?')
-    .run(p.title, p.description, p.category, p.active, p.sort, Number(id));
+  db.prepare('UPDATE idea_packs SET title = ?, description = ?, category = ?, active = ?, sort = ?, kind = ?, chapter_titles = ? WHERE id = ?')
+    .run(p.title, p.description, p.category, p.active, p.sort, p.kind || 'list', JSON.stringify(p.chapter_titles || {}), Number(id));
   return getPack(id);
 }
 
@@ -74,9 +100,9 @@ function nextSort(packId) {
   return (db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_questions WHERE pack_id = ?').get(Number(packId)).s || 0) + 1;
 }
 
-function insertIdea(packId, q, sort = null) {
-  const r = db.prepare(`INSERT INTO idea_questions (pack_id, ${Q.COLUMNS.join(',')}, sort)
-    VALUES (?, ${Q.COLUMNS.map(() => '?').join(',')}, ?)`).run(Number(packId), ...Q.values(q), sort ?? nextSort(packId));
+function insertIdea(packId, q, sort = null, chapter = null) {
+  const r = db.prepare(`INSERT INTO idea_questions (pack_id, ${Q.COLUMNS.join(',')}, sort, chapter)
+    VALUES (?, ${Q.COLUMNS.map(() => '?').join(',')}, ?, ?)`).run(Number(packId), ...Q.values(q), sort ?? nextSort(packId), chapter ?? null);
   return Number(r.lastInsertRowid);
 }
 
@@ -105,7 +131,7 @@ function copyFromBank(packId, questionIds) {
 function copyToBank(questionIds, ownerId) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const exists = db.prepare('SELECT 1 FROM questions WHERE owner_id = ? AND text = ?');
-  const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ? AND p.active = 1`);
+  const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ? AND p.active = 1 AND p.kind = 'list'`);
   const out = { copied: 0, skipped: 0, ids: [] };
   db.exec('BEGIN');
   try {
@@ -125,7 +151,76 @@ function copyToBank(questionIds, ownerId) {
   return out;
 }
 
+// טרנזקציה – זו של שירות המשחקים (saveGame נכנס אליה בלי לפתוח טרנזקציה מקוננת)
+const inTx = (fn) => require('./game').tx(fn);
+
+// ---------- משחקים מוכנים ----------
+// המנהלת: שמירת משחק קיים כמשחק מוכן. אם כבר נוצר ממנו משחק מוכן – הוא מתעדכן (השאלות, הפרקים וההגדרות),
+// והכותרת / התיאור / הקטגוריה / מצב הפעילות שלו נשמרים. משחק מוכן חדש נוצר מושבת, כדי שאפשר יהיה להשלים תיאור לפני הפרסום
+function packFromGame(gameId) {
+  const game = require('./game');
+  const g = game.mustGame(Number(gameId));
+  const detail = game.gameDetail(g.id);
+  if (!detail.items.length) {
+    const err = new Error('אין שאלות במשחק');
+    err.status = 400;
+    throw err;
+  }
+  const titles = Object.fromEntries(detail.chapters.filter((c) => c.title).map((c) => [c.number, c.title]));
+  return inTx(() => {
+    const cur = db.prepare(`SELECT id FROM idea_packs WHERE kind = 'game' AND source_game_id = ?`).get(g.id);
+    let id;
+    if (cur) {
+      id = cur.id;
+      db.prepare('UPDATE idea_packs SET settings = ?, chapter_titles = ? WHERE id = ?').run(JSON.stringify(detail.settings), JSON.stringify(titles), id);
+      db.prepare('DELETE FROM idea_questions WHERE pack_id = ?').run(id);
+    } else {
+      id = createPack({ title: g.name.slice(0, 120), description: '', category: '', active: 0, sort: 0, kind: 'game', chapter_titles: titles },
+        { settings: detail.settings, sourceGameId: g.id }).id;
+    }
+    detail.items.forEach((it, i) => {
+      const { q } = Q.validate(it.question);
+      insertIdea(id, q, i + 1, it.chapter);
+    });
+    return { pack: getPack(id), updated: Boolean(cur) };
+  });
+}
+
+// הלקוח: "קבלת המשחק" – משחק חדש בחשבון שלו, עם עותק של כל השאלות במאגר שלו (תמיד עותק חדש,
+// כדי שעריכה של המשחק לא תשנה שאלות שכבר יש לו). מחזיר את מזהה המשחק החדש
+function gameFromPack(packId, ownerId) {
+  const pack = getPack(packId);
+  if (!pack || !pack.active || pack.kind !== 'game') {
+    const err = new Error('המשחק המוכן לא נמצא');
+    err.status = 404;
+    throw err;
+  }
+  const list = packQuestions(pack.id);
+  if (!list.length) {
+    const err = new Error('אין שאלות במשחק המוכן');
+    err.status = 400;
+    throw err;
+  }
+  const game = require('./game');
+  return inTx(() => {
+    const items = list.map((it) => {
+      const { q, errors } = Q.validate(it);
+      if (errors.length) throw Object.assign(new Error(`שאלה לא תקינה במשחק המוכן: ${it.text}`), { status: 400 });
+      return { question_id: Q.insertQuestion(q, ownerId), chapter: it.chapter };
+    });
+    // מספרי הפרקים נשמרים רק אם לכל הפריטים יש פרק (אחרת – לפי הבומים)
+    const explicit = items.every((x) => Number.isInteger(x.chapter) && x.chapter >= 1);
+    return game.saveGame(null, {
+      name: pack.title,
+      settings: pack.settings,
+      chapters: Object.entries(pack.chapter_titles).map(([number, title]) => ({ number: Number(number), title })),
+      items: items.map((x) => ({ question_id: x.question_id, chapter: explicit ? x.chapter : null })),
+    }, { ownerId, checkOwner: true });
+  });
+}
+
 module.exports = {
+  packFromGame, gameFromPack,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };

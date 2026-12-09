@@ -5,12 +5,31 @@ const ideas = require('../services/ideas');
 const router = express.Router();
 
 router.get('/', (req, res) => {
-  res.json(ideas.listPacks({ activeOnly: true, category: req.query.category || '', type: req.query.type || '' }));
+  res.json(ideas.listPacks({ activeOnly: true, kind: 'list', category: req.query.category || '', type: req.query.type || '' }));
+});
+
+// משחקים מוכנים: הרשימה, עם רצף הפריטים (סוג ופרק בלבד – לתצוגת הרצף בכרטיס)
+router.get('/games', (req, res) => {
+  res.json(ideas.listPacks({ activeOnly: true, kind: 'game' }).map((p) => ({
+    ...p,
+    settings: undefined,
+    flow: ideas.packQuestions(p.id).map((q, i) => ({ position: i + 1, chapter: q.chapter, question: { type: q.type, text: q.text } })),
+  })));
+});
+
+// "קבלת המשחק": משחק חדש בחשבון, עם עותק של השאלות במאגר
+router.post('/games/:id/take', (req, res) => {
+  try {
+    res.status(201).json({ id: ideas.gameFromPack(req.params.id, req.account.id) });
+  } catch (err) {
+    if (!err.status) console.error(err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+  }
 });
 
 router.get('/:id', (req, res) => {
   const pack = ideas.getPack(req.params.id);
-  if (!pack || !pack.active) return res.status(404).json({ error: 'הרשימה לא נמצאה' });
+  if (!pack || !pack.active || pack.kind !== 'list') return res.status(404).json({ error: 'הרשימה לא נמצאה' });
   res.json({ ...pack, questions: ideas.packQuestions(pack.id, req.query.type || '') });
 });
 

@@ -274,6 +274,10 @@ const SCHEMA = {
     category    TEXT NOT NULL DEFAULT '',
     active      INTEGER NOT NULL DEFAULT 1,
     sort        INTEGER NOT NULL DEFAULT 0,
+    kind        TEXT NOT NULL DEFAULT 'list',          -- list (רשימת רעיונות) | game (משחק מוכן: הלקוח מקבל משחק שלם בלחיצה)
+    settings    TEXT NOT NULL DEFAULT '{}',            -- משחק מוכן: הגדרות המשחק (כמו games.settings)
+    chapter_titles TEXT NOT NULL DEFAULT '{}',         -- משחק מוכן: {"1": "כותרת"}
+    source_game_id INTEGER,                            -- משחק מוכן: המשחק של המנהלת שממנו נוצר (לעדכון חוזר)
     created_at  TEXT DEFAULT (il_now())
   )`,
   idea_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -294,6 +298,7 @@ const SCHEMA = {
     target_prime   INTEGER NOT NULL DEFAULT 0,
     media          TEXT    NOT NULL DEFAULT '',
     sort           INTEGER NOT NULL DEFAULT 0,
+    chapter        INTEGER,                             -- משחק מוכן: מספר הפרק של הפריט (NULL = לפי הבומים)
     created_at     TEXT    DEFAULT (il_now())
   )`,
   // ---------- פניות (צור קשר) ----------

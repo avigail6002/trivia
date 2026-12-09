@@ -1312,6 +1312,11 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .pack-title:hover { text-decoration: underline; }
 .pack-card .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pack-card .btn { margin-top: auto; }
+/* משחקים מוכנים (בדף המשחקים) */
+.ready-games { margin-top: 36px; }
+.ready-games > h2 { font-size: 1.4rem; margin-bottom: 4px; }
+.pack-card h3 { font-size: 1.2rem; font-family: var(--font-head); color: var(--navy); margin: 0; }
+.pack-card .flow-strip { max-width: 100%; }
 .table tbody tr.row-selected { background: var(--gold-pale); }
 .table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--navy); }
 .btn-link.crumbs { text-decoration: none; padding: 0; }

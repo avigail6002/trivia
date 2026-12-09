@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -396,10 +396,8 @@ export default function GameEditor() {
   };
 
   // יציאה עם שינויים שלא נשמרו: חלון בחירה – לצאת בלי לשמור / לשמור ולצאת / להישאר
-  const leave = async (e) => {
-    if (!dirty) return;
-    e.preventDefault();
-    const to = e.currentTarget.getAttribute('href');
+  // (מופעל מכל קישור פנימי בדף – גם הטאבים של התפריט הראשי – ראו ה-useEffect שאחריו)
+  const leave = async (to) => {
     const choice = await confirm({
       title: 'יש שינויים שלא נשמרו',
       text: 'לצאת בלי לשמור? השינויים יאבדו.',
@@ -413,6 +411,28 @@ export default function GameEditor() {
     setBaseline(bodyJson);
     navigate(to);
   };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+
+  // כשיש שינויים שלא נשמרו: לחיצה על כל קישור פנימי (תפריט, לוגו, קישורים בעורך) עוצרת ופותחת את חלון השמירה.
+  // האזנה בשלב ה-capture על document – לפני ש-Link / NavLink של react-router מנווטים
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      const to = url.pathname + url.search + url.hash;
+      if (to === window.location.pathname + window.location.search + window.location.hash) return;
+      e.preventDefault();
+      e.stopPropagation();
+      leaveRef.current(to);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [dirty]);
 
   // ---------- מאגר ----------
   const [poolSearch, setPoolSearch] = useState('');
@@ -440,16 +460,16 @@ export default function GameEditor() {
     <div className="editor">
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/admin/games" onClick={leave}>משחקים</Link> ‹</p>
+          <p className="crumbs"><Link to="/admin/games">משחקים</Link> ‹</p>
           <h1>{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
           <p className="subtitle">
             {!isNew && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
             {modeSummary(items) || 'עוד אין שאלות'}
-            {!isNew && <> · <Link className="link-quiet" to={`/admin/games/${id}/report`} onClick={leave} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
+            {!isNew && <> · <Link className="link-quiet" to={`/admin/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
         </div>
         <div className="actions">
-          {!isNew && <Link className="btn btn-gold" to={`/admin/host/${id}`} onClick={leave}>▶ לוח המנחה</Link>}
+          {!isNew && <Link className="btn btn-gold" to={`/admin/host/${id}`}>▶ לוח המנחה</Link>}
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>
       </div>

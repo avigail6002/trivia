@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { REVEAL_SCHEDULE } from './QuestionView.jsx';
 
 // ===== מצב הדגמה =====
-// /screen/demo   – פרק v3 שלם עם 10 שחקנים מדומים (6 שאלות הדחה + בום)
+// /screen/demo   – פרק קצר עם 10 שחקנים מדומים: שאלה אחת מכל סוג (אמריקאית, מספרית, סקר, תמונה) + בום
 // /screen/demo50 – ערב קצר עם 50 שחקנים: אמריקאית, סקר, שאלת תמונה ובום של 8 שניות עם 5 שחקני גמר
 // ה-snapshots נבנים בדיוק בצורת SPEC-v3 §14.4,
 // כולל כללי ההסתרה של המסך (אחוזים/תשובה/דיוק/ניקוד – null עד החשיפה; המספר הסודי – עד סוף הבום).
 // פרמטרים בכתובת: ?step=N (קפיצה לשלב, 1-based), ?fill=1 (כל התגובות כבר הגיעו), ?gallery=1 (מצב יציע), ?play=0 (בלי ריצה עצמית – היא פועלת כברירת מחדל)
 
 const T_LIMIT = 20; // שניות לשאלה
+// בהדגמה השאלה "נכנסת" כשנשארו רק LAST_SEC שניות בשעון: רואים את השעון רץ עד האפס, בלי לחכות שאלה שלמה.
+// מי שענה לפני כן כבר נמצא במגש, והשאר מגיעים בזמן האמיתי שלהם (ms) עד שהזמן נגמר
+const LAST_SEC = 6;
 const EXACT_BONUS = 200;
 const BOOM_BONUS = 500;
 const PLAYBACK_MS = 1200; // הערכת זמן השמעת המשוב בטלפון
@@ -316,7 +320,15 @@ function makeScenario(cfg) {
     };
   }
 
-  return { players: PLAYERS, STEPS, maxFor, buildSnapshot, finalists: FIN };
+  // שלב מתוזמן (שאלה פתוחה / הערכה בסקר): זמני ההגעה של התגובות לפי הסדר (ms מפתיחת השלב). אחרת – null
+  function arrivals(step) {
+    if (step.qi == null || !['open', 'est_open'].includes(step.stage)) return null;
+    const R = SIM.rounds[step.qi];
+    const list = step.stage === 'open' && R.it.type === 'poll' ? R.voteResp : R.resp;
+    return list.map((r) => r.ms).sort((a, b) => a - b);
+  }
+
+  return { players: PLAYERS, STEPS, maxFor, arrivals, buildSnapshot, finalists: FIN };
 }
 
 // ===== תרחיש 1: /screen/demo – 10 שחקנים, פרק מלא =====
@@ -326,7 +338,7 @@ const Q = (qi, stage, label) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage }
 const DEMO_10 = makeScenario({
   seed: 20261206,
   gameName: 'ערב 7-בום – הדגמה', joinCode: '4827',
-  chapterNo: 2, chapterTitle: 'ידע כללי', chapterCount: 3, gameFirst: 7, gameTotal: 21, guessSec: 10,
+  chapterNo: 2, chapterTitle: 'ידע כללי', chapterCount: 3, gameFirst: 5, gameTotal: 15, guessSec: 10,
   players: [
     { id: 1, name: 'משה כהן', avatar: { url: svgAvatar('🦁', '#F6B042', '#C0392B'), text: null, color: null } },
     { id: 2, name: 'יעקב לוי', avatar: NO_AV },
@@ -350,35 +362,30 @@ const DEMO_10 = makeScenario({
     { id: 203, type: 'poll', category: 'סקר', text: 'מה אתם הכי אוהבים לשתות בבוקר?', options: [['קפה'], ['תה'], ['מיץ'], ['מים']], ask: 1 },
     { id: 204, type: 'choice', category: 'טבע', text: 'כמה רגליים יש לעכביש?', options: [['8', 100], ['6', 60], ['10', 40], ['4', 10]],
       media: { kind: 'image', mode: 'with', sec: 0, caption: 'רמז: עכביש הוא בכלל לא חרק!', url: SPIDER_IMG } },
-    { id: 205, type: 'number', category: 'חשבון', text: 'כמה שניות יש ביממה?', unit: 'שניות', answer: 86400 },
-    { id: 206, type: 'choice', category: 'גאוגרפיה', text: 'איזו מדינה היא הגדולה בעולם בשטחה?', options: [['רוסיה', 100], ['קנדה', 75], ['סין', 50], ['ברזיל', 20]] },
     { id: 207, type: 'boom', category: 'בום', text: 'המערכת בחרה מספר סודי בן ארבע ספרות – מצאו אותו!', target: 4271 },
   ],
   boomSeqs: [
-    [5000, 3000, 4500, 4200, 4300, 4255, 4276, 4271],
-    [2000, 6000, 4000, 4400, 4120, 4320, 4262],
+    [5000, 4500, 4200, 4300, 4271],
+    [2000, 4000, 4400, 4250],
   ],
   steps: [
     { id: 'lobby', label: 'לובי – מצטרפים', scene: 'lobby' },
     { id: 'intro', label: 'פרק 2 – כרטיס פתיחה', scene: 'intro' },
     Q(0, 'open', 'ש1 אמריקאית – פתוחה'),
-    Q(0, 'closed', 'ש1 – נסגרה'),
+    Q(0, 'closed', 'ש1 – הזמן נגמר'),
     Q(0, 'revealed', 'ש1 – חשיפה + הדחה'),
     Q(1, 'open', 'ש2 מספרית – פתוחה'),
-    Q(1, 'closed', 'ש2 – נסגרה'),
+    Q(1, 'closed', 'ש2 – הזמן נגמר'),
     Q(1, 'revealed', 'ש2 – חשיפה + הדחה'),
     Q(2, 'open', 'ש3 סקר – הצבעה'),
-    Q(2, 'closed', 'ש3 – הצבעה נסגרה'),
+    Q(2, 'closed', 'ש3 – ההצבעה נסגרה'),
     Q(2, 'est_open', 'ש3 – הערכה'),
-    Q(2, 'est_closed', 'ש3 – הערכה נסגרה'),
+    Q(2, 'est_closed', 'ש3 – ההערכות נסגרו'),
     Q(2, 'poll_result', 'ש3 – תוצאות הסקר'),
     Q(2, 'revealed', 'ש3 – חשיפה + הדחה'),
-    Q(3, 'open', 'ש4 אמריקאית – פתוחה'),
-    Q(3, 'revealed', 'ש4 – חשיפה + הדחה'),
-    Q(4, 'open', 'ש5 מספרית – פתוחה'),
-    Q(4, 'revealed', 'ש5 – חשיפה + הדחה'),
-    Q(5, 'open', 'ש6 אמריקאית – פתוחה'),
-    Q(5, 'revealed', 'ש6 – חשיפה: נשארו 2'),
+    Q(3, 'open', 'ש4 תמונה – פתוחה'),
+    Q(3, 'closed', 'ש4 – הזמן נגמר'),
+    Q(3, 'revealed', 'ש4 – חשיפה: נשארו 2'),
     { id: 'boom', label: 'בום 💥 – ניחושים חיים', scene: 'boom' },
     { id: 'boom-hit', label: 'בום – פגיעה!', scene: 'boom', hit: true },
     { id: 'chapter-end', label: 'סוף פרק – המנצח', scene: 'chapter_end' },
@@ -461,16 +468,17 @@ export const SCENARIOS = { demo: DEMO_10, demo50: DEMO_50 };
 
 // ריצה עצמית: כמה זמן להשאיר כל שלב על המסך (אחרי שכל התגובות הגיעו) לפני המעבר לבא
 function holdFor(step) {
-  if (step.id === 'end') return 10000;
-  if (step.id === 'evening') return 6500;
-  if (step.scene === 'chapter_end') return 7500;
-  if (step.scene === 'boom') return step.hit ? 8500 : 2500;
-  if (step.scene === 'intro') return 4500;
-  if (step.scene === 'lobby') return 2500;
-  if (step.stage === 'revealed') return 8000;
-  if (step.stage === 'poll_result') return 6500;
-  if (step.stage === 'open' || step.stage === 'est_open') return 1800;
-  return 2600;
+  if (step.id === 'end') return 7000;
+  if (step.id === 'evening') return 4000;
+  if (step.scene === 'chapter_end') return 5000;
+  if (step.scene === 'boom') return step.hit ? 5500 : 1500;
+  if (step.scene === 'intro') return 2800;
+  if (step.scene === 'lobby') return 1500;
+  // חשיפה: מחכים שכל האנימציה תסתיים – כולל הקפאת המודחים ונפילתם (ראו REVEAL_SCHEDULE) – ועוד רגע לקרוא את השמות
+  if (step.stage === 'revealed') return REVEAL_SCHEDULE[REVEAL_SCHEDULE.length - 1] + 1800;
+  if (step.stage === 'poll_result') return 4000;
+  if (step.stage === 'closed' || step.stage === 'est_closed') return 2200; // אפקט "הזמן נגמר"
+  return 1500;
 }
 
 // בקר ההדגמה
@@ -479,7 +487,7 @@ const urlParam = (name) => {
 };
 
 export function useDemo(scenario = DEMO_10) {
-  const { STEPS, maxFor, buildSnapshot, players: PLAYERS, finalists } = scenario;
+  const { STEPS, maxFor, arrivals, buildSnapshot, players: PLAYERS, finalists } = scenario;
   const [stepIdx, setStepIdx] = useState(() => {
     const s = Number(urlParam('step'));
     return s >= 1 && s <= STEPS.length ? s - 1 : 0;
@@ -517,12 +525,15 @@ export function useDemo(scenario = DEMO_10) {
 
   const go = useCallback((i) => {
     const n = Math.max(0, Math.min(STEPS.length - 1, i));
+    const arr = arrivals(STEPS[n]);
+    // שלב מתוזמן: נכנסים כשנשארו LAST_SEC שניות; מי שכבר ענה עד אז – כבר במגש
+    const elapsed = arr ? (T_LIMIT - LAST_SEC) * 1000 : 0;
     setStepIdx(n);
-    setK(0);
+    setK(arr ? arr.filter((ms) => ms <= elapsed).length : 0);
     setTimes([]);
     setLb(false);
-    setOpenedAt(Date.now());
-  }, [STEPS]);
+    setOpenedAt(Date.now() - elapsed);
+  }, [STEPS, arrivals]);
   const add = useCallback(() => {
     const s = STEPS[stepIdx];
     if (s.scene === 'lobby') { setLobbyCount((c) => Math.min(PLAYERS.length, c + 1)); return; }
@@ -545,25 +556,34 @@ export function useDemo(scenario = DEMO_10) {
   }, [stepIdx, STEPS, maxFor, PLAYERS]);
 
   // הגעה אוטומטית של תגובות / ניחושים (בקהל גדול – מהר יותר, כדי שהשלב לא יימשך דקה)
+  const arr = useMemo(() => arrivals(step), [arrivals, step]);
   useEffect(() => {
     if (paused || !(auto || play) || !max || count >= max) return undefined;
+    // שלב מתוזמן: כל תגובה מגיעה בזמן שלה (ms מפתיחת השלב)
+    if (arr) {
+      const t = setTimeout(add, Math.max(0, openedAt + arr[count] - Date.now()));
+      return () => clearTimeout(t);
+    }
     const boom = step.scene === 'boom';
     const sc = Math.min(1, 12 / max);
     const delay = boom
-      ? (count === 0 ? 4200 : (1300 + Math.random() * 1000) * Math.min(1, 2.5 / finalists))
-      : (count === 0 ? 1400 : (450 + Math.random() * 1200) * sc);
+      ? (count === 0 ? 2500 : (700 + Math.random() * 600) * Math.min(1, 2.5 / finalists))
+      : (count === 0 ? 800 : (200 + Math.random() * 500) * sc);
     const t = setTimeout(add, delay);
     return () => clearTimeout(t);
-  }, [paused, auto, play, max, count, add, step.scene, finalists]);
+  }, [paused, auto, play, max, count, add, step.scene, finalists, arr, openedAt]);
 
   // ריצה עצמית: מחכים שכל התגובות יגיעו, משאירים את השלב רגע על המסך ועוברים לבא (בסוף – מתחילים מחדש)
+  // בשלב מתוזמן – עד שהשעון מגיע לאפס (ואז "הזמן נגמר" בשלב הבא)
   useEffect(() => {
-    if (paused || !play || (max && count < max)) return undefined;
+    if (paused || !play) return undefined;
+    if (!arr && max && count < max) return undefined;
+    const wait = arr ? Math.max(0, openedAt + T_LIMIT * 1000 - Date.now() + 300) : holdFor(step);
     const t = setTimeout(() => {
       if (stepIdx >= STEPS.length - 1) { setLobbyCount(3); go(0); } else go(stepIdx + 1);
-    }, holdFor(step));
+    }, wait);
     return () => clearTimeout(t);
-  }, [paused, play, max, count, stepIdx, step, go, STEPS]);
+  }, [paused, play, max, count, stepIdx, step, go, STEPS, arr, openedAt]);
 
   const state = useMemo(
     () => buildSnapshot({ stepIdx, k: count, lobbyCount, openedAt, mode, times, lb, pausedAt }),

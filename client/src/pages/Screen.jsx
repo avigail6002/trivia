@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
@@ -8,6 +8,7 @@ import Logo7Boom from '../components/Logo7Boom.jsx';
 import { SCENARIOS, useDemo } from '../screen/demo.js';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
+import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
@@ -42,6 +43,10 @@ function LiveScreen({ id }) {
 }
 
 function DemoScreen({ scenario }) {
+  // בהדגמה: צלילים ומנגינה פועלים כברירת מחדל (הדפדפן מפעיל אותם בלחיצה / הקשה הראשונה)
+  // (נקבע כבר בציור הראשון – לפני שהרכיבים הפנימיים, כמו כפתורי הצליל, מתחילים לפעול)
+  useState(() => sound.demoDefaults());
+  useEffect(() => { sound.unlock(); }, []);
   const demo = useDemo(scenario);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
   const left = useLeft(snap, demo.now);

@@ -497,7 +497,7 @@ export function SoundControls() {
     const unlock = () => sound.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
-    const t = setTimeout(() => setHintGone(true), 25000);
+    const t = sound.demo ? null : setTimeout(() => setHintGone(true), 25000);
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
