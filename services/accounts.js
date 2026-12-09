@@ -4,10 +4,32 @@ const { db } = require('../db');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESET_MS = 60 * 60 * 1000;   // קישור איפוס תקף לשעה
-// אורך סיסמה: לפחות 4 תווים מכל סוג (אותיות, ספרות, כל תו), עד 200
-const PASSWORD_MIN = 4;
+// אורך סיסמה: לפחות 8 תווים מכל סוג (אותיות, ספרות, כל תו), עד 200, ולא סיסמה נפוצה.
+// חל על סיסמאות חדשות בלבד (הרשמה, איפוס, קביעה בניהול) – סיסמאות קיימות ממשיכות לעבוד.
+// PASSWORD_POLICY=test (בבדיקות האוטומטיות בלבד) – הכלל הישן (4 תווים, בלי רשימת הנפוצות)
+const TEST_POLICY = process.env.PASSWORD_POLICY === 'test';
+const PASSWORD_MIN = TEST_POLICY ? 4 : 8;
 const PASSWORD_MAX = 200;
 const PASSWORD_SHORT_MSG = `הסיסמה חייבת להכיל לפחות ${PASSWORD_MIN} תווים`;
+const PASSWORD_COMMON_MSG = 'הסיסמה נפוצה מדי וקלה לניחוש. בחרו סיסמה אחרת';
+// סיסמאות נפוצות (באורך 8 ומעלה). נבדקות גם בלי רישיות
+const COMMON_PASSWORDS = new Set([
+  // 8–9 תווים
+  '12345678', '123456789', '87654321', '987654321', '11111111', '111111111', '00000000', '000000000', '12341234',
+  '11223344', '12121212', '88888888', '99999999', '123123123', '1234abcd', 'abcd1234', 'abcdefgh', 'a1234567',
+  '1q2w3e4r', '1qaz2wsx', 'qwertyui', 'qwerty12', 'qwerty123', 'asdfghjk', 'asdf1234', 'zxcvbnm1', 'zaq12wsx',
+  'password', 'password1', 'password!', 'passw0rd', 'p@ssw0rd', 'iloveyou', 'iloveyou1', 'sunshine', 'princess',
+  'football', 'baseball', 'superman', 'welcome1', 'letmein1', 'trustno1', 'whatever', 'computer', 'internet',
+  'admin123', 'shalom12', 'shalom123', 'israel12', 'israel123', 'trivia123', '7boom123', '7boom7boom7',
+  // 10 תווים ומעלה
+  '1234567890', '0123456789', '0987654321', '9876543210', '1111111111', '0000000000', '1212121212', '1122334455',
+  '123456789a', 'a123456789', '1234567890a', '12345678910', '123123123123', '1234512345', '0102030405',
+  'qwertyuiop', 'qwertyuiop1', 'qwerty1234', 'qwerty12345', '1q2w3e4r5t', '1qaz2wsx3edc', 'asdfghjkl1', 'zxcvbnm123',
+  'password12', 'password123', 'password1234', 'passw0rd123', 'password!1', 'iloveyou12', 'iloveyou123',
+  'abcdefghij', 'abcd123456', 'abc1234567', 'aaaaaaaaaa', 'welcome123', 'admin12345', 'administrator', 'letmein123',
+  'trustno1234', 'football123', 'baseball123', 'sunshine123', 'princess123', 'monkey12345', 'dragon12345',
+  'shalom1234', 'shalom12345', 'israel1234', 'israel12345', 'play7boom', 'play7boom1', '7boom12345', '7boom7boom',
+]);
 
 const normEmail = (v) => String(v ?? '').trim().toLowerCase();
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -95,6 +117,11 @@ function validatePassword(password) {
   const pw = String(password ?? '');
   if (pw.length < PASSWORD_MIN) return PASSWORD_SHORT_MSG;
   if (pw.length > PASSWORD_MAX) return 'הסיסמה ארוכה מדי';
+  if (!TEST_POLICY) {
+    const low = pw.toLowerCase();
+    // סיסמה נפוצה, או תו אחד שחוזר על עצמו (aaaaaaaaaa)
+    if (COMMON_PASSWORDS.has(low) || /^(.)\1+$/.test(pw)) return PASSWORD_COMMON_MSG;
+  }
   return '';
 }
 

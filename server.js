@@ -26,6 +26,18 @@ if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'chan
   console.warn('⚠ SESSION_SECRET לא הוגדר – חובה להגדיר מחרוזת אקראית בייצור');
 }
 
+if (PROD && String(process.env.ADMIN_PASSWORD || '').length < 20) {
+  console.warn('⚠ ADMIN_PASSWORD קצרה מ-20 תווים – מומלץ סיסמה אקראית ארוכה (ממנהל סיסמאות)');
+}
+if (PROD && process.env.PASSWORD_POLICY === 'test') {
+  console.warn('⚠ PASSWORD_POLICY=test מוגדר בייצור – כלל הסיסמאות החלש של הבדיקות פעיל! יש להסיר את המשתנה');
+}
+
+// ---------- כותרות אבטחה (במקום helmet) ----------
+app.disable('x-powered-by');
+const securityHeaders = require('./middleware/securityHeaders');
+app.use(securityHeaders.site({ hsts: PROD }));
+
 app.use(express.json());
 // rawBody: נקודת הקצה של ימות מפענחת את הגוף בעצמה (בלי מגבלות המערך/המפתחות של qs)
 // parameterLimit: שיחה ארוכה מאוד שולחת הרבה ערכים – ברירת המחדל (1000) הייתה מחזירה שגיאה במקום תשובה לימות
@@ -60,12 +72,22 @@ const authLog = require('./services/authLog');
 authLog.prune();
 setInterval(() => { try { authLog.prune(); } catch (err) { console.error('authLog.prune', err); } }, 24 * 60 * 60 * 1000).unref();
 
+// קבצים שמשתמשים העלו: לעולם לא רצים כדף באתר – nosniff + CSP sandbox, ורק סיומות מדיה מוכרות מוגשות
+// (שכבת הגנה שנייה – ההעלאה עצמה כבר מקבלת רק מדיה אמיתית, ראו services/mediaType)
+const { SAFE_EXT } = require('./services/mediaType');
+const uploadsOnly = (req, res, next) => {
+  if (!SAFE_EXT.has(path.extname(req.path).toLowerCase())) return res.status(404).json({ error: 'הקובץ לא נמצא' });
+  next();
+};
+const uploadStatic = (dir, opts) => express.static(dir, { ...opts, fallthrough: false, setHeaders: securityHeaders.upload });
 // תמונות האייקונים של השחקנים – ציבוריות (מוצגות במסך ההקרנה)
-app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '7d', fallthrough: false }));
+app.use('/avatars', uploadsOnly, uploadStatic(AVATAR_DIR, { maxAge: '7d' }));
 // קבצי מדיה של השאלות (תמונה / וידאו / אודיו) – מוצגים במסך ההקרנה
-app.use('/media', express.static(MEDIA_DIR, { maxAge: '7d', fallthrough: false }));
+app.use('/media', uploadsOnly, uploadStatic(MEDIA_DIR, { maxAge: '7d' }));
 // לוגו המיילים שהועלה בניהול (ציבורי – תוכנות הדואר טוענות אותו). שם הקובץ כולל את תוכנו, ולכן אפשר לשמור במטמון לתמיד
-app.use('/brand-assets', express.static(BRAND_DIR, { maxAge: '365d', immutable: true, fallthrough: false }));
+app.use('/brand-assets', uploadsOnly, uploadStatic(BRAND_DIR, { maxAge: '365d', immutable: true }));
+// בהפעלה: קבצים בתיקיות ההעלאה שאינם מדיה אמיתית (HTML, SVG, סקריפטים, קבצים מוסווים) מועברים להסגר (לא נמחקים, לא מוגשים)
+require('./services/mediaQuarantine').sweep([MEDIA_DIR, AVATAR_DIR]);
 
 app.use('/api', require('./routes/auth'));
 // מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה (הכניסה, המשחק והטלפון עובדים כרגיל)
@@ -100,9 +122,9 @@ const keyOk = (g, k) => Boolean(g && k && g.screen_key) && accounts.safeEqual(St
 app.get('/api/screen/:id', (req, res) => {
   try {
     const g = game.getGame(Number(req.params.id));
-    if (!g) return res.status(404).json({ error: 'המשחק לא נמצא' });
-    if (!keyOk(g, req.query.k) && !sessionOwnsGame(req.session, g)) {
-      return res.status(403).json({ error: 'חסר מפתח מסך. פתחו את הקישור למסך מלוח המנחה' });
+    // משחק שלא קיים ומפתח שגוי / חסר – אותה תשובה בדיוק, כדי שאי אפשר יהיה לספור משחקים לפי המספרים
+    if (!g || (!keyOk(g, req.query.k) && !sessionOwnsGame(req.session, g))) {
+      return res.status(404).json({ error: 'המשחק לא נמצא או שהקישור למסך אינו תקין. פתחו את הקישור למסך מלוח המנחה' });
     }
     game.wakeDraft(g.id); // מסך ההקרנה של טיוטה פתוח = פעילות
     const snap = game.snapshot(g.id);
@@ -115,10 +137,14 @@ app.get('/api/screen/:id', (req, res) => {
 // ימות המשיח
 app.use('/yemot', require('./routes/yemot'));
 
-// בדיקת תקינות: מאשר שהשרת ומסד הנתונים עובדים
+// בדיקת תקינות: מאשר שהשרת ומסד הנתונים עובדים (בלי לחשוף נתונים)
 app.get('/api/health', (req, res) => {
-  const { n } = db.prepare('SELECT COUNT(*) AS n FROM questions').get();
-  res.json({ ok: true, questions: n });
+  try {
+    db.prepare('SELECT 1').get();
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
 });
 
 // כתובת API שלא קיימת מחזירה שגיאה ברורה ולא את דף האתר
@@ -136,9 +162,11 @@ app.get('/{*splat}', (req, res) => {
 // קובץ אייקון שלא נמצא וכד' – תשובה קצרה במקום דף שגיאה
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  const status = err.status || err.statusCode || 500;
+  // כתובת עם קידוד שבור (למשל ‎/%E0%A4%A) – 400 ברור במקום קריסה
+  const status = err instanceof URIError ? 400 : err.status || err.statusCode || 500;
   if (status >= 500) console.error(err);
-  res.status(status).json({ error: status === 404 ? 'הקובץ לא נמצא' : 'שגיאה בשרת' });
+  const error = status === 404 ? 'הקובץ לא נמצא' : status === 400 ? 'בקשה לא תקינה' : status === 413 ? 'הבקשה גדולה מדי' : 'שגיאה בשרת';
+  res.status(status).json({ error });
 });
 
 io.on('connection', (socket) => {

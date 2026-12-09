@@ -12,7 +12,7 @@ const PORT = 3992;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-accounts-'));
 const ENV = {
-  ...process.env, PORT: String(PORT), DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local',
+  ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local',
   SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', YEMOT_QUIET: '1', PUBLIC_URL: 'http://app.test',
   BREVO_API_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock',
 };
@@ -212,12 +212,12 @@ async function run() {
     && (await admin.get('/api/games?owner=all')).data.some((g) => g.id === gA.id && g.owner_email === 'a@test.local'));
 
   // ---------- מסך ההקרנה ----------
-  check('screen without key → 403', (await anon.get(`/api/screen/${gA.id}`)).status === 403);
-  check('screen wrong key → 403', (await anon.get(`/api/screen/${gA.id}?k=${'0'.repeat(24)}`)).status === 403);
+  check('screen without key → 404 (same as missing game)', (await anon.get(`/api/screen/${gA.id}`)).status === 404);
+  check('screen wrong key → 404 (same as missing game)', (await anon.get(`/api/screen/${gA.id}?k=${'0'.repeat(24)}`)).status === 404);
   r = await anon.get(`/api/screen/${gA.id}?k=${gA.screen_key}`);
   check('screen with key → 200, key not exposed', r.status === 200 && !JSON.stringify(r.data).includes(gA.screen_key), r.status);
   check('screen as owner session → 200', (await A.get(`/api/screen/${gA.id}`)).status === 200);
-  check('screen as other owner → 403', (await B.get(`/api/screen/${gA.id}`)).status === 403);
+  check('screen as other owner → 404 (same as missing game)', (await B.get(`/api/screen/${gA.id}`)).status === 404);
   check('host snapshot has screen_key', (await A.get(`/api/games/${gA.id}/host`)).data.screen_key === gA.screen_key);
 
   // socket: {id,k} מקבל עדכונים, מספר בלבד בלי חיבור – לא

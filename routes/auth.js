@@ -15,12 +15,14 @@ const router = express.Router();
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const LIMITS = {
-  loginEmail: [5, 15 * MIN],    // ניסיונות כושלים למייל
-  loginIp: [30, 15 * MIN],      // ניסיונות כושלים ל-IP
-  forgotEmail: [5, HOUR],
-  forgotIp: [20, HOUR],
+  loginEmailIp: [5, 15 * MIN],  // ניסיונות כושלים למייל מאותו IP
+  loginEmail: [30, HOUR],       // ניסיונות כושלים למייל מכל ה-IP יחד (זר מ-IP אחד לא יכול לנעול לקוחה אמיתית)
+  loginIp: [20, 15 * MIN],      // ניסיונות כושלים ל-IP (נגד ניסיון סיסמה נפוצה על הרבה מיילים)
+  adminIp: [5, 15 * MIN],       // סיסמת המנהלת בלבד: 5 כשלונות ל-IP – ואז נעילה ל-15 דקות
+  forgotEmail: [3, HOUR],       // 3 מיילי שחזור לשעה לכתובת
+  forgotIp: [10, HOUR],
   signupIp: [20, HOUR],
-  resetIp: [30, HOUR],
+  resetIp: [10, HOUR],
   googleIp: [30, 15 * MIN],
 };
 const TOO_MANY = 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות';
@@ -92,27 +94,38 @@ router.post('/login', (req, res) => {
 
   // הצורה הישנה: סיסמת המנהלת בלבד (מ-.env)
   if (!email) {
+    // הגבלה נפרדת ומחמירה לסיסמת המנהלת (אין שם משתמש – כל ניחוש מכוון ישר לחשבון הניהול)
+    if (rl.blocked('admin-login-ip', ip, ...LIMITS.adminIp)) {
+      return fail(429, 'admin_rate_limited', TOO_MANY);
+    }
     const expected = process.env.ADMIN_PASSWORD;
     if (!expected) return res.status(500).json({ error: 'לא הוגדרה סיסמת מנהל בקובץ ‎.env' });
     if (!password || !accounts.safeEqual(password, expected)) {
       rl.hit('login-ip', ip, ...LIMITS.loginIp);
+      rl.hit('admin-login-ip', ip, ...LIMITS.adminIp);
+      console.warn(`⚠ ניסיון כניסה כושל עם סיסמת המנהלת מ-${ip}`);
       return fail(401, 'admin_password', 'הסיסמה שגויה');
     }
+    rl.reset('admin-login-ip', ip);
     const admin = accounts.adminAccount() || accounts.ensureAdmin();
     authLog.record(req, { kind: 'login', ok: true, reason: 'admin_password', email: admin.email, account: admin });
     return startSession(req, res, admin);
   }
 
-  if (rl.blocked('login-email', email, ...LIMITS.loginEmail)) return fail(429, 'rate_limited', TOO_MANY);
+  const emailIp = `${email}|${ip}`;
+  if (rl.blocked('login-email-ip', emailIp, ...LIMITS.loginEmailIp) || rl.blocked('login-email', email, ...LIMITS.loginEmail)) {
+    return fail(429, 'rate_limited', TOO_MANY);
+  }
   const acc = accounts.byLoginEmail(email);
   if (!acc || !accounts.verifyPassword(password, acc.pass_hash)) {
+    rl.hit('login-email-ip', emailIp, ...LIMITS.loginEmailIp);
     rl.hit('login-email', email, ...LIMITS.loginEmail);
     rl.hit('login-ip', ip, ...LIMITS.loginIp);
     const reason = !acc ? 'no_account' : acc.pass_hash ? 'bad_password' : 'no_password';
     return fail(401, reason, 'המייל או הסיסמה שגויים', acc);
   }
   if (acc.status === 'blocked') return fail(403, 'blocked', 'החשבון חסום. פנו אלינו לבירור', acc);
-  rl.reset('login-email', email);
+  rl.reset('login-email-ip', emailIp);
   authLog.record(req, { kind: 'login', ok: true, email, account: acc });
   startSession(req, res, acc);
 });

@@ -1,7 +1,9 @@
 // ניהול מאגר השאלות: רשימה, הוספה, עריכה, מחיקה וייבוא מ-CSV
 // סוגים (SPEC-v3 סעיף 14.1): choice (אמריקאית מדורגת), number (מספרית), poll (סקר + הערכה), boom (בום)
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
+const { sniffMedia, readHead } = require('../services/mediaType');
 const express = require('express');
 const multer = require('multer');
 const { parse } = require('csv-parse/sync');
@@ -25,40 +27,45 @@ const canEdit = (req, id) => {
 };
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
-// קובץ מדיה לשאלה (תמונה / וידאו / אודיו) – נשמר ב-data/media בשם אקראי
-const MEDIA_EXT = {
-  image: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.avif'],
-  video: ['.mp4', '.webm', '.mov', '.m4v', '.ogv'],
-  audio: ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.oga', '.flac'],
-};
-const kindOfFile = (name, mime = '') => {
-  const ext = path.extname(name || '').toLowerCase();
-  for (const [kind, list] of Object.entries(MEDIA_EXT)) if (list.includes(ext)) return { kind, ext };
-  const major = String(mime).split('/')[0];
-  if (MEDIA_EXT[major]) return { kind: major, ext: ext || '.' + String(mime).split('/')[1] };
-  return null;
-};
+// קובץ מדיה לשאלה (תמונה / וידאו / אודיו) – נשמר ב-data/media בשם אקראי.
+// אבטחה: הסוג והסיומת נקבעים לפי תוכן הקובץ בלבד (services/mediaType), לא לפי השם או הסוג שהדפדפן הצהיר.
+// HTML / SVG / כל קובץ שאינו מדיה אמיתית – נדחה. הקובץ נכתב קודם לתיקייה זמנית שאינה מוגשת לציבור,
+// ועובר לתיקיית המדיה רק אחרי הבדיקה
+const MEDIA_TMP = path.join(MEDIA_DIR, '..', 'media-tmp');
+fs.mkdirSync(MEDIA_TMP, { recursive: true });
 const mediaUpload = multer({
   storage: multer.diskStorage({
-    destination: MEDIA_DIR,
-    filename: (req, file, cb) => {
-      const k = kindOfFile(file.originalname, file.mimetype);
-      cb(null, crypto.randomBytes(12).toString('hex') + (k ? k.ext.replace(/[^.a-z0-9]/g, '') : '.bin'));
-    },
+    destination: MEDIA_TMP,
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex') + '.part'),
   }),
-  limits: { fileSize: 500 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => cb(null, Boolean(kindOfFile(file.originalname, file.mimetype))),
+  limits: { fileSize: 500 * 1024 * 1024, files: 1 },
 });
+const removeQuiet = (file) => { try { fs.rmSync(file, { force: true }); } catch { /* כבר נמחק */ } };
 
 router.post('/media', (req, res) => {
   mediaUpload.single('file')(req, res, (err) => {
     if (err) {
+      if (req.file) removeQuiet(req.file.path);
       const big = err.code === 'LIMIT_FILE_SIZE';
       return res.status(400).json({ error: big ? 'הקובץ גדול מדי (עד 500MB)' : 'העלאת הקובץ נכשלה' });
     }
     if (!req.file) return res.status(400).json({ error: 'יש לבחור קובץ תמונה, וידאו או אודיו' });
-    const k = kindOfFile(req.file.originalname, req.file.mimetype);
-    res.json({ file: req.file.filename, kind: k.kind, url: '/media/' + req.file.filename, name: req.file.originalname });
+    const tmp = req.file.path;
+    let k = null;
+    try { k = sniffMedia(readHead(tmp), String(req.file.mimetype).split('/')[0]); } catch { k = null; }
+    if (!k) {
+      removeQuiet(tmp);
+      return res.status(400).json({ error: 'הקובץ אינו תמונה, וידאו או אודיו בפורמט נתמך (JPG, PNG, GIF, WEBP, MP4, WEBM, MOV, MP3, WAV, OGG, M4A)' });
+    }
+    const name = crypto.randomBytes(12).toString('hex') + k.ext;
+    try {
+      fs.renameSync(tmp, path.join(MEDIA_DIR, name));
+    } catch (e) {
+      removeQuiet(tmp);
+      console.error('media move', e);
+      return res.status(500).json({ error: 'שמירת הקובץ נכשלה' });
+    }
+    res.json({ file: name, kind: k.kind, url: '/media/' + name, name: req.file.originalname });
   });
 });
 const { clean } = Q;

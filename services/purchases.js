@@ -444,6 +444,6 @@ function list({ status = '', month = '', account = null, method = '' } = {}) {
 
 module.exports = {
   BillingError, get, toPurchase, forAccount, quote, create, markPaid, markFailed, grant, expireStale, entitlement,
-  prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
+  NEED_PURCHASE, prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
   PAY_METHODS, methodOf, linkGame, validateManual, recordManual, receiptOf, attachReceipt, listGames,
 };

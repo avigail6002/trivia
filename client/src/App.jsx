@@ -16,7 +16,10 @@ import GameReport from './admin/GameReport.jsx';
 import Guide from './admin/Guide.jsx';
 import Host from './pages/Host.jsx';
 import Screen from './pages/Screen.jsx';
-import Phone from './pages/Phone.jsx';
+import { lazy, Suspense } from 'react';
+// סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד, ובקובץ נפרד (לא בחבילה הראשית)
+const Phone = lazy(() => import('./pages/Phone.jsx'));
+const PhoneGuard = import.meta.env.DEV ? RequireAuth : RequireAdmin;
 import Manage, { Dashboard } from './manage/Manage.jsx';
 import Customers, { CustomerDetail } from './manage/Customers.jsx';
 import Products from './manage/Products.jsx';
@@ -80,7 +83,7 @@ export default function App() {
         </Route>
         {/* מסך ההקרנה: עם מפתח המסך (?k=) או לבעל המשחק המחובר */}
         <Route path="/screen/:id" element={<Screen />} />
-        <Route path="/dev/phone" element={<RequireAuth><Phone /></RequireAuth>} />
+        <Route path="/dev/phone" element={<PhoneGuard><Suspense fallback={null}><Phone /></Suspense></PhoneGuard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthProvider>

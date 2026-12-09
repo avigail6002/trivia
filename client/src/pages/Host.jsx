@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -81,6 +82,8 @@ export default function Host() {
   const { id } = useParams();
   const toast = useToast();
   const confirm = useConfirm();
+  const { isAdmin } = useAuth();
+  const showPhoneSim = import.meta.env.DEV || isAdmin; // הסימולטור בייצור – למנהלת בלבד
   const { state, setState, error, reload, serverNow } = useGameState(`/api/games/${id}/host`, id);
   const [busy, setBusy] = useState(false);
   const [board, setBoard] = useState(null); // null = אוטומטי, 'chapter' | 'evening'
@@ -229,7 +232,7 @@ export default function Host() {
         </div>
         <div className="actions">
           <a className="btn btn-gold btn-sm" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
-          {game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
+          {showPhoneSim && game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
           <Link className="btn btn-ghost btn-sm" to={`/admin/games/${id}/edit`}>עריכת המשחק</Link>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)}>⌨ מקלדת <kbd>H</kbd></button>
           <Link className="btn btn-ghost btn-sm" to="/admin/guide" target="_blank">מדריך ?</Link>

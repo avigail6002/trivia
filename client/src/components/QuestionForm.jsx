@@ -637,29 +637,88 @@ function MediaFields({ form, setForm, isBoom }) {
 }
 
 const MEDIA_ORDER = { before: 0, with: 1, after: 2 };
+const MEDIA_MAX_BYTES = 500 * 1024 * 1024; // כמו בשרת (routes/questions.js)
+const STALL_MS = 45 * 1000;                // בלי שום התקדמות זמן כזה – ההעלאה נחשבת תקועה
+
+// העלאת קובץ מדיה עם דיווח התקדמות (fetch לא מדווח על התקדמות העלאה).
+// onProgress(0–100). נכשל אם אין התקדמות STALL_MS, כדי שהכפתור לא יישאר על "מעלה…" בלי סוף.
+// מחזיר { promise, abort }
+function uploadMedia(file, onProgress) {
+  const xhr = new XMLHttpRequest();
+  let stall = null;
+  let aborted = false;
+  const promise = new Promise((resolve, reject) => {
+    const fail = (msg) => { clearTimeout(stall); reject(new Error(msg)); };
+    const arm = () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => { xhr.abort(); fail('ההעלאה נתקעה – אין חיבור יציב לשרת. נסי שוב, או מרשת אחרת'); }, STALL_MS);
+    };
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); arm(); };
+    xhr.upload.onload = () => { onProgress(100); arm(); }; // הקובץ נשלח – מחכים לתשובת השרת
+    xhr.onload = () => {
+      clearTimeout(stall);
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* תשובה שאינה JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else if (xhr.status === 401) reject(new Error('פג תוקף הכניסה. יש להתחבר מחדש'));
+      else if (xhr.status === 413) reject(new Error('הקובץ גדול מדי'));
+      else reject(new Error(data.error || 'העלאת הקובץ נכשלה'));
+    };
+    xhr.onerror = () => fail('ההעלאה נכשלה – בעיית חיבור לשרת. נסי שוב, או מרשת אחרת');
+    xhr.onabort = () => { if (aborted) fail('ההעלאה בוטלה'); };
+    xhr.open('POST', '/api/questions/media');
+    const fd = new FormData();
+    fd.append('file', file);
+    xhr.send(fd);
+    arm();
+  });
+  return { promise, abort: () => { aborted = true; xhr.abort(); } };
+}
 
 function MediaSlot({ slot, m, onChange }) {
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [err, setErr] = useState('');
   const fileRef = useRef(null);
+  const job = useRef(null);
   const capId = `media_caption_${slot.k}`;
+
+  // יציאה מהטופס באמצע העלאה – מבטלים אותה
+  useEffect(() => () => job.current?.abort(), []);
 
   const upload = async (file) => {
     if (!file) return;
     setErr('');
+    if (file.size > MEDIA_MAX_BYTES) {
+      setErr('הקובץ גדול מדי (עד 500MB). כדאי לכווץ או לקצר את הסרטון');
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
     setBusy(true);
+    setProgress(0);
+    const j = uploadMedia(file, setProgress);
+    job.current = j;
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const r = await api('/api/questions/media', { method: 'POST', body: fd });
+      const r = await j.promise;
       onChange({ file: r.file, kind: r.kind, url: r.url, name: r.name, sec: r.kind === 'image' ? m?.sec || 0 : 0 });
     } catch (e) {
-      setErr(e.message);
+      if (job.current === j) setErr(e.message);
     } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
+      if (job.current === j) {
+        job.current = null;
+        setBusy(false);
+        if (fileRef.current) fileRef.current.value = '';
+      }
     }
   };
+
+  const progressBar = busy && (
+    <div className="media-progress" role="status">
+      <progress max="100" value={progress} aria-label="התקדמות ההעלאה" style={{ flex: 1 }} />
+      <small>{progress < 100 ? `${progress}%` : 'שומר…'}</small>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => job.current?.abort()}>ביטול</button>
+    </div>
+  );
 
   return (
     <div className={`media-slot ${m ? 'has-file' : ''}`}>
@@ -668,10 +727,11 @@ function MediaSlot({ slot, m, onChange }) {
         <small>{slot.desc}</small>
         {!m && (
           <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-            {busy ? 'מעלה…' : '📎 בחירת קובץ'}
+            {busy ? `מעלה… ${progress}%` : '📎 בחירת קובץ'}
           </button>
         )}
       </div>
+      {progressBar}
       {err && <div className="alert alert-error">{err}</div>}
       <input
         ref={fileRef} type="file" hidden accept="image/*,video/*,audio/*"
@@ -689,7 +749,7 @@ function MediaSlot({ slot, m, onChange }) {
               <b>{MEDIA_KIND_NAME[m.kind] || 'קובץ'}</b>{m.name ? <small> · {m.name}</small> : null}
               <div className="media-actions">
                 <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-                  {busy ? 'מעלה…' : 'החלפה'}
+                  {busy ? `מעלה… ${progress}%` : 'החלפה'}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>הסרה</button>
               </div>

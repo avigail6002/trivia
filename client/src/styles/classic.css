@@ -1175,6 +1175,8 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 .media-slot-head b { font-size: 15.5px; }
 .media-slot-head small { color: #6E675B; }
 .media-slot-head .btn { margin-inline-start: auto; }
+.media-progress { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.media-progress small { color: #6E675B; min-width: 3.5em; }
 
 /* ===== עורך המשחק: אופן בחירת שחקני הגמר לבום ===== */
 .boom-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: rgba(232, 18, 27, .05); font-size: 14px; }

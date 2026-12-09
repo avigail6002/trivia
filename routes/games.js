@@ -3,6 +3,7 @@ const express = require('express');
 const { db } = require('../db');
 const game = require('../services/game');
 const purchases = require('../services/purchases');
+const accounts = require('../services/accounts');
 const { isAdmin, mustOwnGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -89,17 +90,40 @@ const ACTIONS = {
   start: 'start', chapter: 'openChapter', next: 'next', close: 'close', open_estimate: 'openEstimate',
   reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume',
 };
+// אבטחה: בדיקת זכאות אחת לכל פעולה שמשנה את מצב המשחק (לא רק ב-start).
+// משחק נעול (טיוטה שבעליו בלי מנוי / כרטיס / קופון / ניסיון) – כל פעולה כזו מחזירה 402 והמשחק נשאר טיוטה נעולה.
+// reset בטוח (מחזיר לטיוטה) ולכן מותר. start מטפל בזכאות בעצמו (צורך את הכרטיס בתוך הטרנזקציה)
+const ENTITLEMENT_FREE = new Set(['reset']);
+function requireEntitlement(req, route) {
+  if (isAdmin(req) || ENTITLEMENT_FREE.has(route)) return;
+  const g = game.mustGame(gameId(req));
+  // restart מחזיר משחק שהסתיים לפעילות – רק כשעדיין יש זכאות (כרטיס בתוקף / מנוי / ניסיון)
+  const ownerCantRun = route === 'restart' && !purchases.canStart(accounts.byId(g.owner_id), g);
+  if (purchases.gameLocked(g) || ownerCantRun) {
+    throw new purchases.BillingError(purchases.NEED_PURCHASE, 402, { need_purchase: true });
+  }
+}
+
+// הפעלה של טיוטה (לא מנהלת): זכאות נקבעת יחד עם ההפעלה – אם ההפעלה נכשלת הכרטיס לא נצרך
+function startWithEntitlement(req) {
+  game.tx(() => {
+    const g = game.mustGame(gameId(req));
+    if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
+    if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
+    purchases.prepareStart(g, req.account);
+    game.start(g.id);
+  });
+}
+
 for (const [route, fn] of Object.entries(ACTIONS)) {
   router.post(`/:id/${route}`, handle((req) => {
-    if (route === 'start' && !isAdmin(req)) {
+    if (route !== 'start') requireEntitlement(req, route);
+    // restart של טיוטה = הפעלה: חייב לעבור באותה בדיקת זכאות כמו start (אחרת עוקף את התשלום)
+    if (route === 'restart' && !isAdmin(req) && game.mustGame(gameId(req)).status === 'draft') {
+      startWithEntitlement(req);
+    } else if (route === 'start' && !isAdmin(req)) {
       // זכאות (מנוי / כרטיס אירוע / ניסיון) נקבעת יחד עם ההפעלה: אם ההפעלה נכשלת – הכרטיס לא נצרך
-      game.tx(() => {
-        const g = game.mustGame(gameId(req));
-        if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
-        if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
-        purchases.prepareStart(g, req.account);
-        game.start(g.id);
-      });
+      startWithEntitlement(req);
     } else {
       game[fn](gameId(req));
     }
@@ -108,18 +132,21 @@ for (const [route, fn] of Object.entries(ACTIONS)) {
 }
 
 router.post('/:id/leaderboard', handle((req) => {
+  requireEntitlement(req, 'leaderboard');
   game.toggleLeaderboard(gameId(req), req.body && req.body.show);
   return hostSnapshot(req);
 }));
 
 // מסך בחירת האייקונים: { show: true/false }
 router.post('/:id/avatars', handle((req) => {
+  requireEntitlement(req, 'avatars');
   game.toggleAvatarPick(gameId(req), req.body && req.body.show);
   return hostSnapshot(req);
 }));
 
 // ריצה אוטומטית: { on: true/false } – עצירה / המשך מלוח המנחה
 router.post('/:id/auto', handle((req) => {
+  requireEntitlement(req, 'auto');
   game.setAutoRun(gameId(req), req.body && req.body.on);
   return hostSnapshot(req);
 }));

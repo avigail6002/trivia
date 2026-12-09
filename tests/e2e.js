@@ -23,7 +23,7 @@ const DB_FILE = path.join(TMP, 'trivia.db');
 
 const ENV = {
   ...process.env,
-  PORT: String(PORT), DB_FILE, ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: 'e2e-secret',
+  PORT: String(PORT), DB_FILE, PASSWORD_POLICY: 'test', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: 'e2e-secret',
   YEMOT_TOKEN: TOKEN, YEMOT_WAIT_SEC: '4', YEMOT_READ_QUESTION: '1', YEMOT_PHONE: '035550000',
   YEMOT_TTS_MS_PER_CHAR: '10', BOOM_FIRST_LEAD_MS: '2000',
   YEMOT_QUIET: '0', // הבדיקות בודקות את נוסח ההקראות המלא

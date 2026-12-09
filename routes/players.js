@@ -6,6 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
 const { avatarOf } = require('../services/players');
+const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -147,6 +148,24 @@ router.post('/:id/avatar', (req, res) => {
       return res.status(400).json({ error: message });
     }
     if (!req.file) return res.status(400).json({ error: 'לא נבחרה תמונה' });
+    // אבטחה: התוכן חייב להיות תמונה אמיתית מהסוג שהוצהר (לא רק הסוג שהדפדפן שלח)
+    let sniffed = null;
+    try { sniffed = sniffMedia(readHead(req.file.path)); } catch { sniffed = null; }
+    if (!sniffed || !MIME_EXT[sniffed.mime]) {
+      removeAvatarFile(req.file.filename);
+      return res.status(400).json({ error: 'אפשר להעלות רק תמונה מסוג png, jpg, webp או gif' });
+    }
+    // הסיומת לפי התוכן (למשל JPG שהדפדפן סימן כ-PNG)
+    if (path.extname(req.file.filename) !== MIME_EXT[sniffed.mime]) {
+      const fixed = path.basename(req.file.filename, path.extname(req.file.filename)) + MIME_EXT[sniffed.mime];
+      try {
+        fs.renameSync(path.join(AVATAR_DIR, req.file.filename), path.join(AVATAR_DIR, fixed));
+        req.file.filename = fixed;
+      } catch {
+        removeAvatarFile(req.file.filename);
+        return res.status(500).json({ error: 'שגיאה בהעלאת התמונה' });
+      }
+    }
     const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
     if (!old) {
       removeAvatarFile(req.file.filename);
