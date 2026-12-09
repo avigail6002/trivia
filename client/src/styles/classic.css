@@ -1600,3 +1600,18 @@ dialog:not(.confirm-dialog)[open] > form { max-height: calc(100vh - 26px); max-h
 dialog.confirm-dialog[open] { margin: max(60px, 22vh) auto auto; }
 dialog.confirm-dialog[open]:has(.confirm-body) { margin-top: max(30px, 8vh); }
 @media (max-height: 700px) { dialog.confirm-dialog[open], dialog.confirm-dialog[open]:has(.confirm-body) { margin-top: max(44px, 8vh); } }
+
+/* ===== פתיחה וסגירה עדינות של חלונות קופצים ===== */
+@keyframes dlg-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes dlg-out { to { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes dlg-bg-in { from { opacity: 0; } }
+@keyframes dlg-bg-out { to { opacity: 0; } }
+dialog:not(.confirm-dialog)[open] { animation: dlg-in .32s cubic-bezier(.22, .9, .32, 1) both; }
+dialog[open]::backdrop { animation: dlg-bg-in .32s ease-out both; }
+dialog.confirm-dialog[open] { animation: dlg-in .34s cubic-bezier(.22, .9, .32, 1) both; }
+dialog.confirm-dialog .confirm-ic { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, .8, .4, 1.15); }
+dialog.is-closing[open], dialog.confirm-dialog.is-closing[open] { animation: dlg-out .2s cubic-bezier(.4, 0, .7, .4) both; pointer-events: none; }
+dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog[open]::backdrop, dialog.confirm-dialog .confirm-ic { animation-duration: 1ms !important; }
+}

@@ -37,8 +37,15 @@ export function ConfirmProvider({ children }) {
 
 export const useConfirm = () => useContext(ConfirmContext);
 
-function ConfirmBox({ req, onDone }) {
+function ConfirmBox({ req, onDone: finish }) {
   const ref = useRef(null);
+  const [closing, setClosing] = useState(false);
+  // סגירה בדעיכה: התשובה נמסרת אחרי שהאנימציה הסתיימה
+  const onDone = (value) => {
+    if (closing) return;
+    setClosing(true);
+    setTimeout(() => finish(value), 180);
+  };
   const cancelRef = useRef(null);
   const tone = req.tone || 'warn';
 
@@ -51,7 +58,7 @@ function ConfirmBox({ req, onDone }) {
   return (
     <dialog
       ref={ref}
-      className={`confirm-dialog is-${tone}`}
+      className={`confirm-dialog is-${tone}${closing ? ' is-closing' : ''}`}
       onCancel={(e) => { e.preventDefault(); onDone(false); }}
       onClick={(e) => { if (e.target === ref.current) onDone(false); }}
     >
