@@ -622,6 +622,16 @@ function step(st, value) {
     const q = item.question;
     // 5. בום: שחקן גמר מנחש שוב ושוב
     if (g.q_state === 'boom') {
+      // המסך עדיין מציג את סצנת ההגרלה: המוגרלים ממתינים (בלי שעון ניחוש), כדי שכולם יראו את ההגרלה עד הסוף
+      const hold = status === 'active' ? game.boomHoldMs(g.id) : 0;
+      if (hold > 0) {
+        if (!QUIET && !st.told.has(`boomdrawn:${ch.id}:${item.index}`)) {
+          st.told.add(`boomdrawn:${ch.id}:${item.index}`);
+          out.push(t('עלית בהגרלה לשאלת הבום! התכוננו'));
+        }
+        st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
+        return say(out) + read(SILENCE, st.expect.name, { sec: Math.max(1, Math.min(WAIT_SEC, Math.ceil(hold / 1000))) });
+      }
       if (status === 'active') {
         const parts = [...out];
         if (QUIET) {

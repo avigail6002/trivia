@@ -19,6 +19,9 @@ const ICONS = require('../shared/icons.json');
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
 const BOOM_GRACE_MS = 3000;       // גיבוי בשרת: עוד 3 שניות חסד אחרי שעון הניחוש (סעיף 14.5)
 const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // עד שהטלפון יקבל את הוראת הבום הראשונה
+// בום עם הגרלה: המסך מציג את סצנת ההגרלה (~7 שניות) ואחריה את כרטיס הבום (~3.3 שניות).
+// עד שהן נגמרות הטלפונים ממתינים – הבום לא מתחיל לפני שכולם ראו את ההגרלה
+const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
 const TIMED = ['open', 'est_open'];
@@ -1241,8 +1244,9 @@ function openBoom(g, ch, item, s) {
     if (pick.mode === 'draw') drawFinalists(g, ch, list, item, s, pick.d, pick.activesOnly);
     else if (pick.mode === 'top') topFinalists(g, ch, list, item, s);
     db.prepare('UPDATE chapters SET boom_target = ? WHERE id = ?').run(target, ch.id);
+    const show = pick.mode === 'draw' ? BOOM_DRAW_SHOW_MS : 0;   // זמן סצנת ההגרלה במסך
     db.prepare(`UPDATE chapter_players SET boom_deadline = ? WHERE chapter_id = ? AND status = 'active'`)
-      .run(now + BOOM_FIRST_LEAD_MS + s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ch.id);
+      .run(now + show + BOOM_FIRST_LEAD_MS + s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ch.id);
     update(g.id, { current_q_index: item.index, q_state: 'boom', q_opened_at: now });
   });
   // הבום נפתח תמיד – גם בלי שחקנים או עם שחקן אחד (לבדיקה / משחק לבד). סגירה ידנית: "סגירת הבום והכרעה"
@@ -1364,6 +1368,18 @@ function boomGuess(gameId, playerId, value) {
     result.round = g.q_state === 'boom_end';   // דו־קרב בונוס (הפרק ממשיך) – "ניצחת בבום" ולא "ניצחת בפרק"
     return result;
   });
+}
+
+// כמה זמן עוד הטלפונים ממתינים לפני הוראת הבום: בזמן סצנת ההגרלה במסך (רק אם באמת היה ממי להגריל –
+// מישהו "לא עלה בהגרלה"; אחרת המסך לא מציג הגרלה). 0 = אפשר להתחיל
+function boomHoldMs(gameId) {
+  const ctx = boomContext(gameId);
+  if (!ctx || boomPickOf(ctx.s, ctx.list, ctx.item).mode !== 'draw') return 0;
+  const left = (ctx.g.q_opened_at || 0) + BOOM_DRAW_SHOW_MS - Date.now();
+  if (left <= 0) return 0;
+  const someoneOut = db.prepare(`SELECT 1 FROM chapter_players WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason = 'draw' LIMIT 1`)
+    .get(ctx.ch.id, ctx.no);
+  return someoneOut ? left : 0;
 }
 
 // כמה ספרות יש למספר הסודי בבום הנוכחי (לטלפון: ההקשה נשלחת אוטומטית באורך הזה)
@@ -1859,7 +1875,7 @@ module.exports = {
   start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
-  boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits,
+  boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs,
   saveGame, gameDetail, listGames,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
   findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
