@@ -1590,3 +1590,13 @@ dialog.confirm-dialog { max-height: calc(100dvh - 24px); }
   .seg { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .seg button { flex: none; white-space: nowrap; }
 }
+
+/* מיקום מפורש לכל חלון קופץ, בלי להסתמך על ברירת המחדל של הדפדפן (שונה בין דפדפנים וגרסאות) */
+dialog[open] {
+  position: fixed; inset: 0; margin: auto; height: fit-content; height: -moz-fit-content;
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+}
+dialog:not(.confirm-dialog)[open] > form { max-height: calc(100vh - 26px); max-height: calc(100dvh - 26px); }
+dialog.confirm-dialog[open] { margin: max(60px, 22vh) auto auto; }
+dialog.confirm-dialog[open]:has(.confirm-body) { margin-top: max(30px, 8vh); }
+@media (max-height: 700px) { dialog.confirm-dialog[open], dialog.confirm-dialog[open]:has(.confirm-body) { margin-top: max(44px, 8vh); } }
