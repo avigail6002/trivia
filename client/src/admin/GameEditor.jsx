@@ -613,7 +613,7 @@ export default function GameEditor() {
                     {chItems.length > 0 && (
                       <span className={`chapter-status ${g.ok ? 'ok' : 'warn'}`}>
                         {g.elim
-                          ? <>{g.elim} שאלות הדחה{g.booms ? ` + ${g.booms === 1 ? 'בום' : `${g.booms} בומים`}` : ''}</>
+                          ? <>{g.elimQs} שאלות הדחה{g.booms ? ` + ${g.booms === 1 ? 'בום' : `${g.booms} בומים`}` : ''}</>
                           : <>{g.questions} שאלות{g.booms ? ` · ${g.booms === 1 ? 'בום' : `${g.booms} בומים`} בהגרלה 🎲` : ''}</>}
                         {' '}{g.ok ? '✓' : '⚠'}
                       </span>
@@ -639,7 +639,7 @@ export default function GameEditor() {
                       const beforeLast = last && k < g.lastBoom;
                       const role = isB
                         ? (decider ? 'בום · מכריע את המנצח בפרק' : g.elim ? 'בום · דו־קרב בונוס (הפרק ממשיך)' : 'בום · דו־קרב בין מוגרלים')
-                        : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elim}` : `שאלה ${qNo}`;
+                        : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elimQs}` : `שאלה ${qNo}`;
                       const fin = Math.round(Number(boomFin[it.question_id]) || 2);
                       return (
                         <ItemRow

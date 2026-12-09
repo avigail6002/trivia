@@ -33,7 +33,7 @@ export function chapterStatus(items = [], elim = true) {
   const questions = items.filter((it) => qtype(it) !== 'boom').length;
   const endsWithBoom = items.length > 0 && qtype(items[items.length - 1]) === 'boom';
   const warnings = [];
-  const out = { elim: elimQs, questions, booms, lastBoom, endsWithBoom };
+  const out = { elimQs, questions, booms, lastBoom, endsWithBoom };
   if (!items.length || !elim) return { ...out, ok: items.length > 0, warnings };
   if (!booms) {
     warnings.push('בפרק עם הדחות צריך שאלת בום 💥 – אליה מכוונות ההדחות. בלעדיה לא יהיו הדחות, והמנצח בפרק ייקבע לפי הניקוד (או סמנו "בלי הדחות").');
