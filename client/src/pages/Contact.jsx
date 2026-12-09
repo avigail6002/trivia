@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { fmtDateTime, shekel } from '../components/format.js';
-import { FilePicker, ReplyBox, TOPICS, TicketStatus, TicketThread, messagePayload } from '../components/TicketThread.jsx';
+import { FilePicker, ReplyBox, TOPICS, TicketStatus, TicketThread, fileDropHandlers, messagePayload } from '../components/TicketThread.jsx';
 import { TransferSteps } from '../components/TransferRequest.jsx';
 
 // צור קשר (לקוח): הפניות שלי, פנייה חדשה וההתכתבות בכל פנייה. כל הודעה נשלחת לצוות במייל ונשמרת כאן
@@ -93,7 +93,7 @@ export function ContactNew() {
           <p className="subtitle">נחזור אליך במייל, וכל ההתכתבות תישמר כאן</p>
         </div>
       </div>
-      <form className="card ticket-new-form" onSubmit={submit}>
+      <form className="card ticket-new-form" onSubmit={submit} {...fileDropHandlers(files, setFiles, setError)}>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         <div className="field">
           <label htmlFor="t-topic">תחום</label>

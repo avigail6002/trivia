@@ -77,6 +77,36 @@ export function TicketThread({ messages, viewer, customerName = '', fileBase = '
   );
 }
 
+// הוספת קבצים (שנבחרו, הודבקו או נגררו) לרשימה: רק תמונות / PDF עד 8MB, עד MAX_FILES.
+// onChange לפני onError: מי שמנקה את השגיאה ב-onChange (ReplyBox) לא ימחק את השגיאה החדשה
+function addFiles(value, list, onChange, onError) {
+  const picked = [...list];
+  const ok = picked.filter((f) => ACCEPT.split(',').includes(f.type) && f.size <= MAX_SIZE);
+  onChange([...value, ...ok].slice(0, MAX_FILES));
+  if (ok.length < picked.length) onError?.('אפשר לצרף רק תמונות או PDF, עד 8MB לקובץ');
+  else if (value.length + ok.length > MAX_FILES) onError?.(`אפשר לצרף עד ${MAX_FILES} קבצים בהודעה`);
+}
+
+// הדבקת צילום מסך (Ctrl+V) וגרירת קבצים אל הטופס. מחזיר מאזינים ל-<form>
+export function fileDropHandlers(value, onChange, onError) {
+  return {
+    onPaste: (e) => {
+      const cd = e.clipboardData;
+      // טקסט שהועתק (גם כשמגיעה איתו תמונה, למשל מאקסל או מוורד) – מודבק כרגיל
+      if (!cd?.files?.length || cd.types.includes('text/plain')) return;
+      e.preventDefault();
+      addFiles(value, cd.files, onChange, onError);
+    },
+    // בלי זה הדפדפן פותח את הקובץ שנגרר במקום הדף (והטקסט שנכתב הולך לאיבוד)
+    onDragOver: (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); },
+    onDrop: (e) => {
+      if (!e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      addFiles(value, e.dataTransfer.files, onChange, onError);
+    },
+  };
+}
+
 // בחירת קבצים לצירוף (תמונות / PDF). value – מערך File, onChange(מערך חדש), onError(הודעה)
 export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ' }) {
   const inputRef = useRef(null);
@@ -84,11 +114,7 @@ export function FilePicker({ value, onChange, onError, label = '📎 צירוף 
   const add = (e) => {
     const picked = [...e.target.files];
     e.target.value = '';
-    const ok = picked.filter((f) => ACCEPT.split(',').includes(f.type) && f.size <= MAX_SIZE);
-    if (ok.length < picked.length) onError?.('אפשר לצרף רק תמונות או PDF, עד 8MB לקובץ');
-    const next = [...value, ...ok].slice(0, MAX_FILES);
-    if (value.length + ok.length > MAX_FILES) onError?.(`אפשר לצרף עד ${MAX_FILES} קבצים בהודעה`);
-    onChange(next);
+    addFiles(value, picked, onChange, onError);
   };
   return (
     <div className="file-picker">
@@ -96,6 +122,7 @@ export function FilePicker({ value, onChange, onError, label = '📎 צירוף 
       <button type="button" className="btn btn-outline btn-sm" onClick={() => inputRef.current.click()} disabled={value.length >= MAX_FILES}>
         {label}
       </button>
+      {value.length === 0 && <span className="sub-note">אפשר גם להדביק צילום מסך (Ctrl+V) או לגרור קובץ לכאן</span>}
       {value.length > 0 && (
         <ul className="file-picker-list">
           {value.map((f, i) => (
@@ -143,11 +170,12 @@ export function ReplyBox({ label, placeholder, submitLabel, note, onSend, childr
       setBusy(false);
     }
   };
+  const changeFiles = (v) => { setFiles(v); setFileError(''); };
   return (
-    <form className="card ticket-reply" onSubmit={submit}>
+    <form className="card ticket-reply" onSubmit={submit} {...fileDropHandlers(files, changeFiles, setFileError)}>
       <label htmlFor="ticket-body">{label}</label>
       <textarea ref={areaRef} id="ticket-body" rows={5} maxLength={5000} value={body} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} />
-      <FilePicker value={files} onChange={(v) => { setFiles(v); setFileError(''); }} onError={setFileError} />
+      <FilePicker value={files} onChange={changeFiles} onError={setFileError} />
       {fileError && <p className="hint hint-error">{fileError}</p>}
       {fileHint && <p className="hint">{fileHint}</p>}
       {note && <p className="hint">{note}</p>}
