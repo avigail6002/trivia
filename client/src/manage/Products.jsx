@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api.js';
+import { defaultSectionShown } from '../pages/landingContent.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -9,7 +11,8 @@ const EMPTY = {
   kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0, coupon_only: true,
 };
 
-// מחירים וחבילות + משחק ניסיון חינם (מתג ומספר משתתפים)
+// מחירים וחבילות + משחק ניסיון חינם (מתג ומספר משתתפים) + האם להציג את החבילות בדף הנחיתה
+// (המתג האחרון הוא אותה הגדרה כמו "להציג את החבילות בדף הנחיתה" בעורך דף הנחיתה – sections.pricing בתוכן הדף)
 export default function Products() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -17,6 +20,20 @@ export default function Products() {
   const [editing, setEditing] = useState(null);
   const [trial, setTrial] = useState(null);        // { trial_enabled, trial_players } כפי שבטופס
   const [trialSaved, setTrialSaved] = useState(null);
+  const [onLanding, setOnLanding] = useState(null);   // האם החבילות מוצגות בדף הנחיתה
+  const landingShown = (l) => l.sections?.pricing ?? defaultSectionShown('pricing');
+  useEffect(() => { api('/api/admin/landing').then((l) => setOnLanding(landingShown(l))).catch(() => {}); }, []);
+  // שומרים את תוכן דף הנחיתה העדכני עם השינוי במתג בלבד
+  const toggleLanding = async (show) => {
+    try {
+      const l = await api('/api/admin/landing');
+      const saved = await api('/api/admin/landing', { method: 'PUT', body: { ...l, sections: { ...l.sections, pricing: show } } });
+      setOnLanding(landingShown(saved));
+      toast(show ? 'החבילות יוצגו בדף הנחיתה' : 'החבילות הוסתרו מדף הנחיתה');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
 
   const reload = useCallback(() => api('/api/admin/products').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
@@ -104,10 +121,25 @@ export default function Products() {
           <button type="submit" className="btn btn-outline btn-sm" disabled={!trialDirty || trial.trial_players === ''}>שמירה</button>
           <span className="hint">
             {trial.trial_enabled
-              ? 'כל לקוח יכול להפעיל משחק קטן בחינם. בדף הנחיתה מוצג אזור המחירים עם כרטיס הניסיון.'
-              : 'כבוי: הפעלת משחק רק בתשלום או בקופון, ואזור המחירים (וגם הקישור אליו בתפריט) לא מוצג בדף הנחיתה.'}
+              ? 'כל לקוח יכול להפעיל משחק קטן בחינם. כשהחבילות מוצגות בדף הנחיתה – מופיע בהן גם כרטיס הניסיון.'
+              : 'כבוי: הפעלת משחק רק בתשלום או בקופון, ובדף הנחיתה אין כרטיס ניסיון חינם.'}
           </span>
         </form>
+      )}
+
+      {onLanding !== null && (
+        <div className="card field-inline">
+          <label className="check-line">
+            <input type="checkbox" checked={onLanding} onChange={(e) => toggleLanding(e.target.checked)} />
+            <span>להציג את החבילות בדף הנחיתה</span>
+          </label>
+          <span className="hint">
+            {onLanding
+              ? 'אזור המחירים והקישור אליו בתפריט מוצגים. לחיצה על חבילה מובילה לכניסה ומשם ישר לרכישה שלה.'
+              : 'מוסתר: דף הנחיתה בלי אזור המחירים.'}
+            {' '}<Link to="/admin/manage/landing#le-pricing">עריכת הטקסטים</Link>
+          </span>
+        </div>
       )}
 
       {transfer !== null && (

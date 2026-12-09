@@ -4,6 +4,10 @@ const { db } = require('../db');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESET_MS = 60 * 60 * 1000;   // קישור איפוס תקף לשעה
+// אורך סיסמה: לפחות 4 תווים מכל סוג (אותיות, ספרות, כל תו), עד 200
+const PASSWORD_MIN = 4;
+const PASSWORD_MAX = 200;
+const PASSWORD_SHORT_MSG = `הסיסמה חייבת להכיל לפחות ${PASSWORD_MIN} תווים`;
 
 const normEmail = (v) => String(v ?? '').trim().toLowerCase();
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -54,8 +58,8 @@ function validateSignup(body = {}) {
   if (!name) errors.push('חסר שם');
   if (name.length > 80) errors.push('השם ארוך מדי');
   if (!EMAIL_RE.test(email) || email.length > 200) errors.push('כתובת המייל אינה תקינה');
-  if (password.length < 8) errors.push('הסיסמה חייבת להכיל לפחות 8 תווים');
-  if (password.length > 200) errors.push('הסיסמה ארוכה מדי');
+  const pwError = validatePassword(password);
+  if (pwError) errors.push(pwError);
   if (body.accept !== true) errors.push('יש לאשר את תנאי השימוש');
   return { email, name, phone, password, error: errors.join(' · ') };
 }
@@ -89,8 +93,8 @@ function updateProfile(id, fields) {
 
 function validatePassword(password) {
   const pw = String(password ?? '');
-  if (pw.length < 8) return 'הסיסמה חייבת להכיל לפחות 8 תווים';
-  if (pw.length > 200) return 'הסיסמה ארוכה מדי';
+  if (pw.length < PASSWORD_MIN) return PASSWORD_SHORT_MSG;
+  if (pw.length > PASSWORD_MAX) return 'הסיסמה ארוכה מדי';
   return '';
 }
 
@@ -203,6 +207,6 @@ function consumeResetToken(token, password) {
 
 module.exports = {
   EMAIL_RE, normEmail, hashPassword, verifyPassword, safeEqual, byId, byEmail, byLoginEmail, byGoogleSub, linkGoogle, publicView, validateSignup, create,
-  validateProfile, updateProfile, validatePassword, remove,
+  validateProfile, updateProfile, validatePassword, PASSWORD_MIN, PASSWORD_MAX, remove,
   touchLogin, setPassword, dropSessions, adminAccount, ensureAdmin, createResetToken, consumeResetToken,
 };

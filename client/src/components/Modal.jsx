@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 // חלון קופץ מעוצב. open שולט אם הוא מוצג, onClose נקרא בסגירה (גם במקש Esc)
-export default function Modal({ open, title, onClose, onSubmit, footer, children, wide = false }) {
+export default function Modal({ open, title, onClose, onSubmit, footer, children, wide = false, className = '' }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -16,7 +16,7 @@ export default function Modal({ open, title, onClose, onSubmit, footer, children
   };
 
   return (
-    <dialog ref={ref} className={wide ? 'wide' : ''} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className={[wide && 'wide', className].filter(Boolean).join(' ')} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       {open && (
         <form onSubmit={handleSubmit}>
           <div className="dialog-head">

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
-import { PURCHASE_STATUS, fmtDate, fmtDateTime, shekel } from '../components/format.js';
+import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
@@ -22,12 +22,14 @@ const STATE = {
   future: { label: 'עוד לא בתוקף', cls: 'purchase-pending' },
   used_up: { label: 'נוצל עד הסוף', cls: 'purchase-failed' },
 };
-const today = () => new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD מקומי
+// תוקף: תאריך בלבד (יום שלם) או תאריך ושעה – משווים זמנים, כמו בשרת
 function couponState(c) {
   if (!c.active) return 'disabled';
-  const d = today();
-  if (c.valid_until && c.valid_until.slice(0, 10) < d) return 'expired';
-  if (c.valid_from && c.valid_from.slice(0, 10) > d) return 'future';
+  const now = Date.now();
+  const until = validTime(c.valid_until, true);
+  const from = validTime(c.valid_from, false);
+  if (until != null && now > until) return 'expired';
+  if (from != null && now < from) return 'future';
   if (c.max_uses != null && c.used_count >= c.max_uses) return 'used_up';
   return 'active';
 }
@@ -146,7 +148,7 @@ export default function Coupons() {
                 </td>
                 <td>{c.per_account || 'ללא הגבלה'}</td>
                 <td className="nowrap">
-                  {c.valid_from || c.valid_until ? `${c.valid_from ? fmtDate(c.valid_from) : '…'} – ${c.valid_until ? fmtDate(c.valid_until) : '…'}` : 'ללא הגבלה'}
+                  {c.valid_from || c.valid_until ? `${c.valid_from ? fmtValid(c.valid_from) : '…'} – ${c.valid_until ? fmtValid(c.valid_until) : '…'}` : 'ללא הגבלה'}
                 </td>
                 <td>
                   <label className="switch">
@@ -170,6 +172,16 @@ export default function Coupons() {
       <UsesDialog coupon={usesOf} onClose={() => setUsesOf(null)} />
     </>
   );
+}
+
+// ערך לשדה datetime-local: תאריך ישן בלבד מוצג כתחילת היום (מ-) / סוף היום (עד), ונשמר כמו שהוא כל עוד לא שינו אותו
+function dtInput(v, endOfDay) {
+  const s = String(v || '').trim().replace(' ', 'T');
+  if (!s) return '';
+  if (/^d{4}-d{2}-d{2}$/.test(s)) return `${s}T${endOfDay ? '23:59' : '00:00'}`;
+  if (/^d{4}-d{2}-d{2}Td{2}:d{2}/.test(s)) return s.slice(0, 16);
+  const t = validTime(s, endOfDay);
+  return t == null ? '' : localInput(t);
 }
 
 // טופס קופון – גם מדף הפנייה (בקשת רכישה בהעברה), עם פרטים מוכנים מראש. onSaved(הקופון שנשמר)
@@ -263,12 +275,12 @@ export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
       </div>
       <div className="row">
         <div className="field">
-          <label htmlFor="cf-from">בתוקף מתאריך</label>
-          <input type="date" id="cf-from" value={(f.valid_from || '').slice(0, 10)} onChange={set('valid_from')} />
+          <label htmlFor="cf-from">בתוקף מ-</label>
+          <input type="datetime-local" id="cf-from" value={dtInput(f.valid_from, false)} onChange={set('valid_from')} />
         </div>
         <div className="field">
-          <label htmlFor="cf-until">בתוקף עד תאריך</label>
-          <input type="date" id="cf-until" value={(f.valid_until || '').slice(0, 10)} onChange={set('valid_until')} />
+          <label htmlFor="cf-until">בתוקף עד</label>
+          <input type="datetime-local" id="cf-until" value={dtInput(f.valid_until, true)} onChange={set('valid_until')} />
         </div>
       </div>
       <div className="field">

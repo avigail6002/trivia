@@ -16,9 +16,10 @@ export const TRANSFER_STEPS = [
 ];
 
 // ההסבר בארבעה שלבים. current – השלב שהלקוח נמצא בו (1–4), להדגשה
-export function TransferSteps({ current = 0, compact = false }) {
+// grid – כרטיסים קטנים 2×2 (בחלון הבחירה, כדי שהחלון כולו ייכנס במסך בלי גלילה)
+export function TransferSteps({ current = 0, compact = false, grid = false }) {
   return (
-    <ol className={`transfer-steps ${compact ? 'is-compact' : ''}`}>
+    <ol className={`transfer-steps ${compact ? 'is-compact' : ''} ${grid ? 'is-grid' : ''}`}>
       {TRANSFER_STEPS.map((s, i) => (
         <li key={s.title} className={current === i + 1 ? 'is-current' : current > i + 1 ? 'is-done' : ''}>
           <span className="transfer-step-num" aria-hidden="true">{current > i + 1 ? '✓' : i + 1}</span>
@@ -70,7 +71,7 @@ export function TransferRequestDialog({ product, onClose, onHaveCode }) {
 
   return (
     <Modal
-      open={Boolean(product)} wide title={product ? `בחירה בחבילה: ${product.name}` : ''} onClose={onClose} onSubmit={submit}
+      open={Boolean(product)} wide className="transfer-dialog" title={product ? `בחירה בחבילה: ${product.name}` : ''} onClose={onClose} onSubmit={submit}
       footer={<>
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'שולח…' : 'שליחת הבקשה'}</button>
         {onHaveCode && <button type="button" className="btn btn-outline" onClick={onHaveCode}>כבר יש לי קוד קופון</button>}
@@ -91,17 +92,17 @@ export function TransferRequestDialog({ product, onClose, onHaveCode }) {
           <p className="transfer-lead">
             <b>התשלום על החבילה הזו בהעברה בנקאית</b>, ולא בכרטיס אשראי באתר. ככה זה עובד:
           </p>
-          <TransferSteps current={1} />
+          <TransferSteps current={1} grid />
           {error && <div className="alert alert-error" role="alert">{error}</div>}
-          <div className="row">
+          <div className="transfer-fields">
             <div className="field">
               <label htmlFor="tr-players">לכמה משתתפים?</label>
               <input type="number" id="tr-players" min={1} max={100000} required value={players} onChange={(e) => setPlayers(e.target.value)} />
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="tr-note">משהו נוסף? <small className="muted">(לא חובה: תאריך האירוע, שם על החשבונית…)</small></label>
-            <textarea id="tr-note" rows={3} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <div className="field">
+              <label htmlFor="tr-note">משהו נוסף? <small className="muted">(לא חובה)</small></label>
+              <textarea id="tr-note" rows={2} maxLength={3000} value={note} placeholder="תאריך האירוע, שם על החשבונית…" onChange={(e) => setNote(e.target.value)} />
+            </div>
           </div>
         </>
       )}

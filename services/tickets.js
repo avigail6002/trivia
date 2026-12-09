@@ -54,7 +54,8 @@ function validateNew(input = {}, fileCount = 0) {
 
 const TICKET_SQL = `SELECT t.*, a.email, a.name AS account_name, a.phone AS account_phone,
     p.name AS req_product_name, p.kind AS req_product_kind, p.price_agorot AS req_product_price, p.max_players AS req_product_players,
-    c.code AS req_coupon_code, c.used_count AS req_coupon_used,
+    p.valid_hours AS req_product_valid_hours, p.period_days AS req_product_period_days,
+    c.code AS req_coupon_code, c.used_count AS req_coupon_used, c.valid_until AS req_coupon_valid_until,
     (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message') AS message_count,
     (SELECT COUNT(*) FROM ticket_files f WHERE f.ticket_id = t.id) AS file_count,
     (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message' ORDER BY m.id DESC LIMIT 1) AS last_body
@@ -69,7 +70,9 @@ const toTicket = (r) => (r ? {
   request: r.req_product_id ? {
     product_id: r.req_product_id, product_name: r.req_product_name || `חבילה #${r.req_product_id}`, product_kind: r.req_product_kind,
     price_agorot: r.req_product_price, product_players: r.req_product_players, players: r.req_players,
+    valid_hours: r.req_product_valid_hours ?? null, period_days: r.req_product_period_days ?? null,   // לתוקף הקופון שנוצר לבקשה
     coupon_id: r.req_coupon_id, coupon_code: r.req_coupon_code || '', coupon_used: Boolean(r.req_coupon_used),
+    coupon_valid_until: r.req_coupon_valid_until || null,
   } : null,
 } : null);
 

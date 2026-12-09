@@ -96,7 +96,7 @@ async function run() {
   check('landing editing is admin-only', (await A.api('PUT', '/api/admin/landing', { text: { [heroKey]: 'x' } })).status === 403);
   await admin.api('PUT', '/api/admin/landing', {});
   check('landing reset → empty overrides', JSON.stringify((await anon.get('/api/public/landing')).data.content)
-    === '{"sections":{},"blocks":{},"text":{}}');
+    === '{"sections":{},"blocks":{},"text":{},"tones":{}}');
 
   // ---------- רשימות רעיונות: ספירה לפי סוג ועדכון מרוכז ----------
   const pack = (await admin.post('/api/admin/ideas', { title: 'רשימת בדיקה' })).data;
@@ -145,15 +145,15 @@ async function run() {
   check('edit account: mail to the new and the old address', mailsTo('a2@test.local').length === 1 && mailsTo('a@test.local').length === 1,
     child.log.split('\n').filter((l) => l.includes('[mail]')));
 
-  r = await admin.post(`/api/admin/accounts/${accA.id}/password`, { password: '12', send: true });
-  check('set password: too short → 400', r.status === 400, r);
-  r = await admin.post(`/api/admin/accounts/${accA.id}/password`, { password: 'newpass123', send: true });
+  r = await admin.post(`/api/admin/accounts/${accA.id}/password`, { password: '123', send: true });
+  check('set password: 3 chars → 400', r.status === 400 && /לפחות 4 תווים/.test(r.data.error), r);
+  r = await admin.post(`/api/admin/accounts/${accA.id}/password`, { password: 'np4x', send: true });
   check('set password: ok', r.status === 200 && r.data.ok, r.data);
   await sleep(200);
   check('set password: customer gets a mail', mailsTo('a2@test.local').length === 2);
   check('set password: old sessions dropped', (await A.get('/api/me')).data.account === null);
   const A2 = new Client();
-  r = await A2.post('/api/login', { email: 'a2@test.local', password: 'newpass123' });
+  r = await A2.post('/api/login', { email: 'a2@test.local', password: 'np4x' });
   check('set password: login with the new password', r.status === 200 && r.data.account && r.data.account.id === accA.id, r.data);
 
   r = await admin.api('DELETE', `/api/admin/accounts/${accB.id}`, {});

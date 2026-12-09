@@ -49,13 +49,21 @@ const get = (id) => toCoupon(db.prepare('SELECT * FROM coupons WHERE id = ?').ge
 const byCode = (code) => toCoupon(db.prepare('SELECT * FROM coupons WHERE code = ?').get(normalizeCode(code)));
 const list = () => db.prepare('SELECT * FROM coupons ORDER BY id DESC').all().map(toCoupon);
 
-// תאריך בלבד (YYYY-MM-DD): from = תחילת היום, until = סוף היום
+// תאריך בלבד (YYYY-MM-DD): from = תחילת היום, until = סוף היום.
+// תאריך ושעה בלי אזור זמן (YYYY-MM-DDTHH:MM[:SS], גם עם רווח במקום T – מ-datetime-local בטופס) = שעון ישראל
+// (התהליך רץ ב-Asia/Jerusalem, ראו tz.js). ערך עם אזור זמן מפורש (ISO עם Z/+02:00) נקרא כמו שהוא
 function timeOf(v, endOfDay) {
   if (!v) return null;
-  const s = String(v);
+  const s = String(v).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     const [y, m, d] = s.split('-').map(Number);
     return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime() : new Date(y, m - 1, d).getTime();
+  }
+  const local = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (local) {
+    const [y, mo, d, h, mi, sec] = local.slice(1).map((x) => Number(x || 0));
+    const t = new Date(y, mo - 1, d, h, mi, sec).getTime();
+    return Number.isFinite(t) ? t : null;
   }
   const t = Date.parse(s);
   return Number.isFinite(t) ? t : null;
@@ -164,4 +172,4 @@ function uses(id) {
     WHERE u.coupon_id = ? ORDER BY u.id DESC`).all(Number(id));
 }
 
-module.exports = { KINDS, normalizeCode, parseEmails, randomCode, get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon };
+module.exports = { KINDS, normalizeCode, parseEmails, randomCode, get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon, timeOf };

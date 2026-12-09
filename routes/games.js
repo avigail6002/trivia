@@ -30,6 +30,7 @@ const ownerFields = (req, id) => {
   return g ? { screen_key: g.screen_key, max_players: g.max_players, plan: g.plan, owner_id: g.owner_id, locked: lockedFor(req, g) } : {};
 };
 const hostSnapshot = (req) => {
+  game.wakeDraft(gameId(req)); // פתיחת הלובי של טיוטה = פעילות (ראו game.isDormant)
   const extra = ownerFields(req, gameId(req));
   const snap = game.snapshot(gameId(req), { host: true });
   return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra };

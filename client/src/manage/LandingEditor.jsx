@@ -2,12 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { SECTIONS, defaultShown, defaultText } from '../pages/landingContent.js';
+import { SECTIONS, TONES, defaultSectionShown, defaultShown, defaultText, defaultTone, toneInfo } from '../pages/landingContent.js';
 
 // עריכת דף הנחיתה (מנהלת): לכל אזור ולכל משפט / שאלה / כותרת – האם להציג, ואת הטקסט עצמו.
-// נשמרים רק השינויים מברירת המחדל, כך ששדה שלא נגעו בו מתעדכן אוטומטית כשברירת המחדל משתנה בגרסה חדשה
+// נשמרים רק השינויים מברירת המחדל, כך ששדה שלא נגעו בו מתעדכן אוטומטית כשברירת המחדל משתנה בגרסה חדשה.
+// כרטיסים עם צבע (למשל "למה 7-בום") – הצבע מוצג ליד הכרטיס ואפשר להחליף אותו מתוך הפלטה (חם → קר)
 
-const EMPTY = { sections: {}, blocks: {}, text: {} };
+const EMPTY = { sections: {}, blocks: {}, text: {}, tones: {} };
+
+// דוגמית צבע קטנה + שם הצבע
+function ToneSwatch({ tone }) {
+  const info = toneInfo(tone);
+  if (!info) return null;
+  return (
+    <span className="le-tone">
+      <span className="le-tone-dot" style={{ background: info.color }} aria-hidden="true" />
+      {info.label}
+    </span>
+  );
+}
 
 export default function LandingEditor() {
   const toast = useToast();
@@ -17,7 +30,7 @@ export default function LandingEditor() {
   const [busy, setBusy] = useState(false);
 
   const apply = (r) => {
-    const v = { sections: r.sections || {}, blocks: r.blocks || {}, text: r.text || {} };
+    const v = { sections: r.sections || {}, blocks: r.blocks || {}, text: r.text || {}, tones: r.tones || {} };
     setSaved(v);
     setDraft(v);
     setTrial(r.trial_players || 0);
@@ -33,7 +46,8 @@ export default function LandingEditor() {
     if (value === def) delete next[key]; else next[key] = value;
     return { ...d, [map]: next };
   });
-  const sectionShown = (id) => draft.sections[id] !== false;
+  const sectionShown = (id) => draft.sections[id] ?? defaultSectionShown(id);
+  const toneOf = (key) => draft.tones[key] ?? defaultTone(key);
   const blockShown = (key) => draft.blocks[key] ?? defaultShown(key);
   const textOf = (key, field) => draft.text[`${key}.${field}`] ?? defaultText(key, field);
 
@@ -50,7 +64,8 @@ export default function LandingEditor() {
     }
   };
 
-  const changedCount = Object.keys(draft.text).length + Object.keys(draft.blocks).length + Object.keys(draft.sections).length;
+  const changedCount = Object.keys(draft.text).length + Object.keys(draft.blocks).length + Object.keys(draft.sections).length
+    + Object.keys(draft.tones).length;
 
   return (
     <form onSubmit={save} className="landing-editor">
@@ -86,13 +101,31 @@ export default function LandingEditor() {
               <h2>{s.title}</h2>
               {s.hideable !== false && (
                 <label className="switch">
-                  <input type="checkbox" checked={on} onChange={(e) => setIn('sections', s.id, e.target.checked ? undefined : false, undefined)} />
-                  <span>{on ? 'מוצג' : 'מוסתר'}</span>
+                  <input type="checkbox" checked={on} onChange={(e) => setIn('sections', s.id, e.target.checked, defaultSectionShown(s.id))} />
+                  <span>{s.toggleLabel ? <><b>{s.toggleLabel}</b> ({on ? 'מוצג' : 'מוסתר'})</> : (on ? 'מוצג' : 'מוסתר')}</span>
                 </label>
               )}
             </header>
             {s.note && <p className="hint">{s.note}</p>}
-            {s.id === 'pricing' && !trial && <div className="alert alert-info">ניסיון החינם כבוי, ולכן אזור המחירים לא מוצג כרגע בכל מקרה.</div>}
+            {s.id === 'pricing' && on && !trial && <div className="alert alert-info">ניסיון החינם כבוי – החבילות יוצגו, אבל בלי כרטיס הניסיון החינמי.</div>}
+            {s.blocks.some((b) => b.tone) && (() => {
+              const toned = s.blocks.filter((b) => b.tone);
+              const n = toned.filter((b) => blockShown(b.key)).length;
+              return (
+                <div className="le-tones">
+                  <p className="hint">הכרטיסים לפי הצבע שלהם – סמנו אילו להציג ({n} מוצגים). הפריסה מתאזנת לבד: 6 → 3+3, 4 → ארבעה בשורה, 3 → שורה אחת.</p>
+                  <div className="le-tones-row">
+                    {toned.map((b) => (
+                      <label key={b.key} className={`le-tone-chip ${blockShown(b.key) ? '' : 'is-off'}`} style={{ '--tone': toneInfo(toneOf(b.key))?.color }}>
+                        <input type="checkbox" checked={blockShown(b.key)} onChange={(e) => setIn('blocks', b.key, e.target.checked, defaultShown(b.key))} />
+                        <ToneSwatch tone={toneOf(b.key)} />
+                        <span className="le-tone-title">{textOf(b.key, 'title')}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {s.blocks.map((b) => {
               const shown = blockShown(b.key);
@@ -105,6 +138,14 @@ export default function LandingEditor() {
                         <span>{b.label}</span>
                       </label>
                     ) : <b>{b.label}</b>}
+                    {b.tone && (
+                      <span className="le-tone-pick">
+                        <ToneSwatch tone={toneOf(b.key)} />
+                        <select aria-label={`הצבע של ${b.label}`} value={toneOf(b.key)} onChange={(e) => setIn('tones', b.key, e.target.value, b.tone)}>
+                          {TONES.map((t) => <option key={t.id} value={t.id}>{t.label}{t.id === b.tone ? ' (ברירת מחדל)' : ''}</option>)}
+                        </select>
+                      </span>
+                    )}
                   </div>
                   <div className="le-fields">
                     {Object.entries(b.fields).map(([f, def]) => {
@@ -142,7 +183,7 @@ export default function LandingEditor() {
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>שמירה</button>
         </div>
       )}
-      <p className="hint">ההגדרה אם יש ניסיון חינם (ובעקבותיה אזור המחירים) – ב<Link to="/admin/manage/products">מחירים וחבילות</Link>.</p>
+      <p className="hint">החבילות עצמן וההגדרה אם יש ניסיון חינם (ובעקבותיה כרטיס הניסיון באזור המחירים) – ב<Link to="/admin/manage/products">מחירים וחבילות</Link>.</p>
     </form>
   );
 }

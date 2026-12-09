@@ -10,6 +10,7 @@
 // לכל פרק: עם הדחות (לקראת הבום האחרון בפרק) או בלי הדחות (שחקני כל בום מוגרלים). ראו docs/SPEC-v3.md סעיפים 5–7, 14
 const crypto = require('node:crypto');
 const { db } = require('../db');
+const tz = require('../tz');
 const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX } = require('./questions');
 const { avatarOf } = require('./players');
@@ -589,7 +590,7 @@ function snapshot(id, { host = false } = {}) {
 // ---------- עזרים לשינוי מצב ----------
 function update(id, fields) {
   const keys = Object.keys(fields);
-  db.prepare(`UPDATE games SET ${keys.map((k) => k + ' = ?').join(', ')} WHERE id = ?`)
+  db.prepare(`UPDATE games SET ${keys.map((k) => k + ' = ?').join(', ')}, touched_at = il_now() WHERE id = ?`)
     .run(...keys.map((k) => fields[k]), id);
   notify(id);
   queuePlan(id);
@@ -808,6 +809,7 @@ function start(id) {
   const g = mustGame(id);
   if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
   if (!items(id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
+  claimCode(g); // טיוטה רדומה: ייתכן שהקוד שלה ניתן בינתיים למשחק אחר
   update(id, { status: 'live', current_q_index: -1, q_state: 'idle', q_opened_at: null, chapter_no: 0 });
 }
 
@@ -1050,6 +1052,7 @@ function reset(id) {
         AND id IN (SELECT player_id FROM game_players WHERE game_id = ?)`).run(...emojis, id);
     db.prepare('DELETE FROM game_players WHERE game_id = ?').run(id);
     update(id, { status: 'draft', current_q_index: -1, q_state: 'idle', q_opened_at: null, chapter_no: 0 });
+    claimCode(getGame(id)); // משחק שהסתיים: הקוד שלו אולי כבר ניתן למשחק אחר
   });
 }
 
@@ -1066,6 +1069,7 @@ function restart(id) {
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
+    claimCode(getGame(id)); // משחק שהסתיים וחוזר לפעול: הקוד שלו אולי כבר ניתן למשחק אחר
     update(id, { status: 'live', current_q_index: -1, q_state: 'idle', q_opened_at: null, chapter_no: 0 });
   });
 }
@@ -1508,11 +1512,73 @@ function writeItems(id, list) {
   list.forEach((it, i) => insert.run(id, it.question_id, i + 1, chapters[i]));
 }
 
+// ---------- משחקים נטושים ----------
+// משחק "נטוש": אף טלפון לא מחובר אליו, והפעילות האחרונה שלו ישנה מ-IDLE_MS. פעילות = הזמן המאוחר מבין:
+// יצירה, פעולת מנחה (touched_at: עריכה / שינוי מצב / פתיחת לובי של טיוטה), תשובה, הצטרפות שחקן,
+// פתיחת / סגירת פרק ופתיחת שלב מתוזמן (שתי האחרונות במילישניות)
+const IDLE_MS = 24 * 60 * 60 * 1000;
+function lastActivity(id) {
+  return db.prepare(`SELECT
+    MAX(COALESCE(g.touched_at, ''), COALESCE(g.created_at, ''),
+      COALESCE((SELECT MAX(created_at) FROM answers WHERE game_id = g.id), ''),
+      COALESCE((SELECT MAX(joined_at) FROM game_players WHERE game_id = g.id), '')) AS text,
+    MAX(COALESCE(g.q_opened_at, 0),
+      COALESCE((SELECT MAX(MAX(COALESCE(started_at, 0), COALESCE(ended_at, 0))) FROM chapters WHERE game_id = g.id), 0)) AS ms
+    FROM games g WHERE g.id = ?`).get(id);
+}
+function isIdle(g, now = Date.now()) {
+  if (onlineOf(g.id).size) return false;
+  const a = lastActivity(g.id);
+  if (!a) return false;
+  return String(a.text) < tz.stamp(new Date(now - IDLE_MS)) && Number(a.ms) < now - IDLE_MS;
+}
+// טיוטה רדומה: נשארת טיוטה (בעליה יכולים לערוך ולהפעיל אותה), אבל הקוד שלה לא שמור לה ואי אפשר להצטרף אליה בטלפון.
+// כשבעליה חוזרים אליה (עריכה / פתיחת הלובי / הפעלה) – היא מתעוררת, ואם הקוד נתפס בינתיים – מקבלת קוד חדש
+const isDormant = (g, now = Date.now()) => g.status === 'draft' && isIdle(g, now);
+
+// מסיים (לא מוחק!) משחקים פעילים נטושים. תשובות, שחקנים, פרקים ורכישות נשארים כמו שהם. מחזיר את המזהים שהסתיימו
+function sweepIdle(now = Date.now()) {
+  const ended = [];
+  for (const g of db.prepare(`SELECT * FROM games WHERE status = 'live'`).all()) {
+    if (!isIdle(g, now)) continue;
+    try {
+      end(g.id);
+      ended.push(g.id);
+    } catch (err) {
+      console.error('sweepIdle', g.id, err);
+    }
+  }
+  if (ended.length) console.log(`הסתיימו אוטומטית (24 שעות בלי פעילות): ${ended.map((id) => '#' + id).join(', ')}`);
+  return ended;
+}
+
+// הקוד תפוס ע"י משחק אחר: פעיל, או טיוטה שאינה רדומה
+function codeTaken(code, exceptId = 0) {
+  return db.prepare(`SELECT * FROM games WHERE join_code = ? AND status IN ('live','draft') AND id <> ?`)
+    .all(String(code), exceptId).some((g) => g.status === 'live' || !isDormant(g));
+}
+
+// המשחק g חוזר לפעילות: אם הקוד שלו תפוס ע"י משחק אחר – קוד חדש. מחזיר את הקוד
+function claimCode(g) {
+  if (!g || !codeTaken(g.join_code, g.id)) return g && g.join_code;
+  const code = newJoinCode();
+  db.prepare('UPDATE games SET join_code = ? WHERE id = ?').run(code, g.id);
+  notify(g.id);
+  return code;
+}
+
+// בעלי המשחק פתחו את הלובי / מסך ההקרנה של טיוטה – זו פעילות: הטיוטה מתעוררת (וקוד חדש אם הקוד נתפס)
+function wakeDraft(id) {
+  const g = getGame(id);
+  if (!g || g.status !== 'draft') return;
+  db.prepare('UPDATE games SET touched_at = il_now() WHERE id = ?').run(id);
+  claimCode(g);
+}
+
 function newJoinCode() {
-  const taken = db.prepare(`SELECT 1 FROM games WHERE join_code = ? AND status <> 'ended'`);
   for (let i = 0; i < 500; i++) {
     const code = String(1000 + Math.floor(Math.random() * 9000));
-    if (!taken.get(code)) return code;
+    if (!codeTaken(code)) return code;
   }
   throw new GameError('לא נמצא קוד פנוי');
 }
@@ -1534,7 +1600,8 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
         .run(name, newJoinCode(), settings, titles, ownerId ?? null);
       gid = Number(r.lastInsertRowid);
     } else {
-      db.prepare('UPDATE games SET name = ?, settings = ?, chapter_titles = ? WHERE id = ?').run(name, settings, titles, gid);
+      db.prepare('UPDATE games SET name = ?, settings = ?, chapter_titles = ?, touched_at = il_now() WHERE id = ?').run(name, settings, titles, gid);
+      if (current.status === 'draft') claimCode(current); // טיוטה רדומה שמתעוררת: קוד חדש אם הקוד שלה נתפס
     }
     if (newItems) {
       if (current && current.status !== 'draft' && current.current_q_index >= 0) {
@@ -1612,9 +1679,11 @@ function listGames(ownerId = null) {
 
 // ---------- שחקנים (נקרא מנקודת הקצה של ימות המשיח) ----------
 // משחק פעיל, או משחק בטיוטה (שעוד לא התחיל) – המתקשר מצטרף ומחכה עד שהמנחה תתחיל
+// (טיוטה רדומה – לא: הקוד שלה כבר לא שמור לה, ומי שטעה בספרה לא ייפול לטיוטה ישנה של מישהו אחר)
 const findLiveGameByCode = (code) => db.prepare(`SELECT * FROM games
   WHERE join_code = ? AND status IN ('live','draft')
-  ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, id DESC LIMIT 1`).get(String(code).replace(/\D/g, ''));
+  ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, id DESC`).all(String(code).replace(/\D/g, ''))
+  .find((g) => !isDormant(g));
 
 // קוד שנקלט חלקית (ספרות ראשונות "נבלעו" בזמן ההודעה): לפחות 2 ספרות שמופיעות ברצף בקוד של משחק פעיל
 // אחד בלבד. כשיש כמה משחקים מתאימים – לא מנחשים
@@ -1622,7 +1691,7 @@ function findLiveGameByPartialCode(code) {
   const part = String(code ?? '').replace(/\D/g, '');
   if (part.length < 2) return null;
   const rows = db.prepare(`SELECT * FROM games WHERE status IN ('live','draft')`).all()
-    .filter((g) => String(g.join_code).includes(part));
+    .filter((g) => String(g.join_code).includes(part) && !isDormant(g));
   return rows.length === 1 ? rows[0] : null;
 }
 
@@ -1632,9 +1701,9 @@ function resumeForPhone(phone, alt = []) {
   let p = find.get(phone);
   for (const a of alt) if (!p && a && a !== phone) p = find.get(a);
   if (!p) return null;
-  const g = db.prepare(`SELECT g.id FROM games g JOIN game_players gp ON gp.game_id = g.id
+  const g = db.prepare(`SELECT g.* FROM games g JOIN game_players gp ON gp.game_id = g.id
     WHERE gp.player_id = ? AND g.status IN ('live','draft')
-    ORDER BY CASE g.status WHEN 'live' THEN 0 ELSE 1 END, g.id DESC LIMIT 1`).get(p.id);
+    ORDER BY CASE g.status WHEN 'live' THEN 0 ELSE 1 END, g.id DESC`).all(p.id).find((x) => !isDormant(x));
   return g ? { gameId: g.id, playerId: p.id } : null;
 }
 
@@ -1777,5 +1846,6 @@ module.exports = {
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits,
   saveGame, gameDetail, listGames,
+  IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
   findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
 };

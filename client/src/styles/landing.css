@@ -20,6 +20,7 @@
   --ln-warm: #F2C14E;
   --ln-cold: #4FB3E8;
   --ln-frozen: #2F6FD6;
+  --ln-night: #26395A;
   --ln-head: 'Heebo', 'Assistant', 'Arial', sans-serif;
   --ln-body: 'Assistant', 'Arial', sans-serif;
   --ln-radius: 14px;
@@ -155,15 +156,51 @@
 .ln-step p, .ln-feature p { margin: 0; color: var(--ln-muted); }
 
 /* ---------- יתרונות ---------- */
+/* מספר העמודות לפי מספר הכרטיסים (data-cols מ-Landing.jsx), ולא auto-fit – כך אין שורה "שבורה".
+   כל כרטיס תופס 2 תת-עמודות, וכך אפשר למרכז את השורה האחרונה (5 → 3+2 ממורכז) */
 .ln-features {
   list-style: none; padding: 0; margin: 2rem 0 0;
-  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: grid; gap: 1.25rem; grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+.ln-features > .ln-feature { grid-column: span 2; }
+.ln-features[data-cols='1'] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 36rem; margin-inline: auto; }
+.ln-features[data-cols='2'] { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 52rem; margin-inline: auto; }
+.ln-features[data-cols='4'] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+@media (min-width: 961px) {
+  .ln-features[data-cols='3'][data-rem='1'] > .ln-feature:last-child { grid-column: 3 / span 2; }
+  .ln-features[data-cols='3'][data-rem='2'] > .ln-feature:nth-last-child(2) { grid-column: 2 / span 2; }
+}
+/* מסך בינוני: שתיים בשורה (6 → 2+2+2, 4 → 2×2), ומספר אי-זוגי – האחרון ממורכז */
+@media (max-width: 960px) {
+  .ln-features[data-cols='3'], .ln-features[data-cols='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 52rem; margin-inline: auto; }
+  .ln-features[data-odd] > .ln-feature:last-child { grid-column: 2 / span 2; }
+}
+@media (max-width: 600px) {
+  .ln-features[data-cols] { grid-template-columns: minmax(0, 1fr); }
+  .ln-features[data-cols] > .ln-feature, .ln-features[data-odd] > .ln-feature:last-child { grid-column: auto; }
+}
+
+/* צבע קבוע לכל כרטיס (data-tone, נבחר בעורך) – לא לפי המיקום, כך שהסתרת כרטיס לא משנה את צבעי האחרים */
 .ln-feature {
-  padding: 1.4rem 1.5rem; border-radius: var(--ln-radius); background: var(--ln-cream);
-  border-inline-start: 5px solid var(--ln-hot);
+  --tone: var(--ln-hot);
+  position: relative; overflow: hidden;
+  padding: 1.4rem 1.5rem; border-radius: var(--ln-radius);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 9%, var(--ln-cream)), var(--ln-cream) 65%);
+  border: 1px solid color-mix(in srgb, var(--tone) 18%, var(--ln-line));
+  border-inline-start: 5px solid var(--tone);
+  transition: transform .2s, box-shadow .2s;
 }
-.ln-feature:nth-child(even) { border-inline-start-color: var(--ln-cold); }
+.ln-feature:hover { transform: translateY(-3px); box-shadow: 0 10px 26px color-mix(in srgb, var(--tone) 16%, transparent); }
+.ln-feature h3::before {
+  content: ''; display: inline-block; width: .6rem; height: .6rem; margin-inline-end: .5rem; vertical-align: .15em;
+  border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.ln-feature[data-tone='boil'] { --tone: var(--ln-boil); }
+.ln-feature[data-tone='hot'] { --tone: var(--ln-hot); }
+.ln-feature[data-tone='warm'] { --tone: var(--ln-warm); }
+.ln-feature[data-tone='cold'] { --tone: var(--ln-cold); }
+.ln-feature[data-tone='frozen'] { --tone: var(--ln-frozen); }
+.ln-feature[data-tone='night'] { --tone: var(--ln-night); }
 
 /* ---------- מחירים ---------- */
 .ln-price-grid {
@@ -369,7 +406,7 @@
     animation: none !important;
     transition: none !important;
   }
-  .ln-btn:hover, .ln-price-card:hover { transform: none; }
+  .ln-btn:hover, .ln-price-card:hover, .ln-feature:hover { transform: none; }
 }
 
 /* ===== מצב "בקרוב" ===== */

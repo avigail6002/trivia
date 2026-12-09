@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { PRODUCT_KIND, fmtDateTime, shekel } from '../components/format.js';
+import { PRODUCT_KIND, fmtDateTime, fmtValid, localInput, shekel } from '../components/format.js';
 import { ReplyBox, TICKET_STATUS, TOPICS, TicketStatus, TicketThread, messagePayload } from '../components/TicketThread.jsx';
 import { CouponForm } from './Coupons.jsx';
 
@@ -160,12 +160,15 @@ export function TicketDetail() {
     }
   };
 
-  // יצירת קופון לבקשה: חינם, לחבילה המבוקשת, רק למייל של הלקוח, שימוש אחד, במספר המשתתפים שביקש
+  // יצירת קופון לבקשה: חינם, לחבילה המבוקשת, רק למייל של הלקוח, שימוש אחד, במספר המשתתפים שביקש,
+  // ובתוקף לפי החבילה (מעכשיו: שעות התוקף של כרטיס לאירוע / אורך המנוי)
   const openCoupon = () => {
     const r = data.ticket.request;
+    const hours = couponHours(r);
     setCouponDraft({
       code: '', kind: 'free', value: '0', product_ids: [r.product_id], allowed_emails: data.ticket.email || '',
-      max_uses: '1', per_account: 1, max_players: String(r.players || ''), valid_from: '', valid_until: '', active: true,
+      max_uses: '1', per_account: 1, max_players: String(r.players || ''), valid_from: '',
+      valid_until: hours ? localInput(Date.now() + hours * 3600 * 1000) : '', active: true,
       note: `העברה בנקאית – פנייה #${data.ticket.id}`,
     });
   };
@@ -228,7 +231,7 @@ export function TicketDetail() {
           ticket={t} messages={data.messages} transferDetails={transferDetails}
           onDetails={() => setDraft({ text: transferMessage(t, transferDetails), append: true })}
           onCoupon={openCoupon}
-          onResend={() => setDraft({ text: couponMessage(t, { code: t.request.coupon_code }) })}
+          onResend={() => setDraft({ text: couponMessage(t, { code: t.request.coupon_code, valid_until: t.request.coupon_valid_until }) })}
         />
       )}
 
@@ -242,10 +245,20 @@ export function TicketDetail() {
 
       <CouponForm
         item={couponDraft} products={products} onClose={() => setCouponDraft(null)} onSaved={couponSaved}
-        intro={<div className="alert alert-ok">הפרטים מולאו לפי הבקשה: חינם, לחבילה שביקשו, רק למייל של הלקוח, שימוש אחד ומספר המשתתפים שביקשו. אפשר לשנות לפני השמירה.</div>}
+        intro={<div className="alert alert-ok">הפרטים מולאו לפי הבקשה: חינם, לחבילה שביקשו, רק למייל של הלקוח, שימוש אחד ומספר המשתתפים שביקשו{t.request && couponHours(t.request) ? `, ובתוקף ${validityLabel(t.request)} מעכשיו` : ''}. אפשר לשנות לפני השמירה.</div>}
       />
     </>
   );
+}
+
+// כמה זמן הקופון של בקשה בתוקף: כרטיס לאירוע – שעות התוקף של החבילה; מנוי – אורך המנוי (מימוש מאוחר יותר ממילא היה "מבזבז" מנוי)
+function couponHours(r) {
+  if (r.product_kind === 'subscription') return r.period_days > 0 ? r.period_days * 24 : 0;
+  return r.valid_hours > 0 ? r.valid_hours : 0;
+}
+function validityLabel(r) {
+  if (r.product_kind === 'subscription') return r.period_days === 1 ? 'יום אחד' : `${r.period_days} ימים`;
+  return r.valid_hours % 24 === 0 && r.valid_hours >= 72 ? `${r.valid_hours / 24} ימים` : `${r.valid_hours} שעות`;
 }
 
 const hello = (t) => `שלום${t.account_name ? ` ${t.account_name}` : ''},`;
@@ -270,7 +283,8 @@ function couponMessage(t, c) {
 
 קוד הקופון האישי שלך: ${c.code}
 הקוד מפעיל את החבילה "${r.product_name}" עד ${r.players} משתתפים.
-
+${c.valid_until ? `הקוד בתוקף עד ${fmtValid(c.valid_until)} – יש לממש אותו עד אז.
+` : ''}
 איך מממשים: נכנסים ל"החשבון שלי", ובחבילה לוחצים "כבר קיבלתי קוד קופון" ומזינים את הקוד (אפשר גם ישר מהכפתור "למימוש הקוד" בראש הפנייה הזו, או בחלון "פתיחת הלובי" כשמתחילים משחק).
 
 בהצלחה באירוע!`;

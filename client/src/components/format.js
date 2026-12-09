@@ -25,6 +25,32 @@ export function fmtDate(v) {
   return d ? d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 }
 
+// תוקף (למשל של קופון): "YYYY-MM-DD" = יום שלם (עד = סוף היום), או תאריך ושעה מקומיים "YYYY-MM-DDTHH:MM". כמו timeOf בשרת
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+export function validTime(v, endOfDay) {
+  if (!v) return null;
+  const s = String(v).trim();
+  if (DATE_ONLY.test(s)) {
+    const [y, m, d] = s.split('-').map(Number);
+    return endOfDay ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime() : new Date(y, m - 1, d).getTime();
+  }
+  const d = toDate(s);
+  return d ? d.getTime() : null;
+}
+
+// תצוגת תוקף: תאריך בלבד – בלי שעה; תאריך ושעה – עם השעה
+export function fmtValid(v) {
+  if (!v) return '—';
+  return DATE_ONLY.test(String(v).trim()) ? fmtDate(`${String(v).trim()}T00:00`) : fmtDateTime(v);
+}
+
+// ערך לשדה datetime-local ("YYYY-MM-DDTHH:MM", שעון מקומי) מזמן במילישניות
+export function localInput(ms) {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 export const PURCHASE_STATUS = {
   pending: 'ממתינה לתשלום',
   paid: 'שולמה',

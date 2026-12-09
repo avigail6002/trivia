@@ -313,7 +313,37 @@ function entitlement(accountId) {
     event_passes: n,
     trial_players: settings.trialPlayers(),
     can_start: planFor(null, accountId) != null,
+    active_coupon: activeCoupon(accountId),
   };
+}
+
+// זכאות בתוקף שהתקבלה בקוד קופון (לפס החיובי באזור האישי), או null. אם יש כמה – הכי הרבה משתתפים, ואז התוקף המאוחר.
+// until_kind: datetime – until הוא רגע סיום (מנוי / כרטיס שכבר הופעל); date – סוף היום של תוקף הקופון (until = התאריך כפי שנשמר בקופון);
+// hours – כרטיס שלא הופעל ולקופון אין תאריך סיום: בתוקף valid_hours שעות מתחילת המשחק
+function activeCoupon(accountId, now = Date.now()) {
+  const rows = db.prepare(`SELECT * FROM purchases WHERE account_id = ? AND coupon_code <> '' AND status IN ${PAID}
+    AND ((kind = 'subscription' AND valid_until > ?) OR (kind = 'event' AND (valid_until IS NULL OR valid_until > ?)))`)
+    .all(accountId, now, now);
+  let best = null;
+  for (const p of rows) {
+    let v;
+    if (p.valid_until != null) {
+      v = { until: new Date(p.valid_until).toISOString(), until_kind: 'datetime', sortKey: p.valid_until };
+    } else {
+      if (p.game_id != null) continue;   // כרטיס שהמנהלת קישרה למשחק ועוד לא הופעל – שייך לאותו משחק בלבד
+      const c = p.coupon_id ? coupons.get(p.coupon_id) : coupons.byCode(p.coupon_code);
+      const cu = c ? coupons.timeOf(c.valid_until, true) : null;
+      v = cu != null && cu > now
+        ? { until: c.valid_until, until_kind: /^\d{4}-\d{2}-\d{2}$/.test(String(c.valid_until)) ? 'date' : 'datetime', sortKey: cu }
+        : { until: null, until_kind: 'hours', sortKey: now + p.valid_hours * HOUR };
+    }
+    const cand = { code: p.coupon_code, kind: p.kind, max_players: p.max_players, valid_hours: p.valid_hours,
+      started: p.kind === 'event' && p.valid_until != null, ...v };
+    if (!best || cand.max_players > best.max_players || (cand.max_players === best.max_players && cand.sortKey > best.sortKey)) best = cand;
+  }
+  if (!best) return null;
+  const { sortKey, ...out } = best;
+  return out;
 }
 
 // איך ייפתח המשחק g (null = משחק חדש) של החשבון, או null אם אין זכאות. לא משנה דבר במסד.
@@ -414,6 +444,6 @@ function list({ status = '', month = '', account = null, method = '' } = {}) {
 
 module.exports = {
   BillingError, get, toPurchase, forAccount, quote, create, markPaid, markFailed, grant, expireStale, entitlement,
-  prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, list,
+  prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
   PAY_METHODS, methodOf, linkGame, validateManual, recordManual, receiptOf, attachReceipt, listGames,
 };

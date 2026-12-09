@@ -6,8 +6,9 @@ const AuthContext = createContext(null);
 
 // מצב הכניסה: account = null (לא מחובר) / אובייקט החשבון; ready = הבדיקה הראשונה הסתיימה.
 // canStart = false – אין זכאות להפעלת משחק (פס האזהרה ונעילת "פתיחת הלובי"). מתעדכן ב-refresh()
+// activeCoupon – זכאות בתוקף מקוד קופון (פס חיובי במקום האזהרה), או null
 export function AuthProvider({ children }) {
-  const [me, setMe] = useState({ ready: false, admin: false, account: null, canStart: true });
+  const [me, setMe] = useState({ ready: false, admin: false, account: null, canStart: true, activeCoupon: null });
 
   const apply = useCallback((data) => {
     setMe({
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
       admin: Boolean(data && data.admin),
       account: (data && data.account) || null,
       canStart: data ? data.can_start !== false : true,
+      activeCoupon: (data && data.active_coupon) || null,
     });
   }, []);
 
@@ -58,6 +60,7 @@ export function AuthProvider({ children }) {
     isAdmin: me.admin,
     loggedIn: Boolean(me.account),
     canStart: me.canStart,
+    activeCoupon: me.activeCoupon,
     login, signup, logout, refresh,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

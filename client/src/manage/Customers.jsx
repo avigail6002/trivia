@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
+import { PASSWORD_MIN, PASSWORD_MAX, PASSWORD_HINT } from '../password.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -421,14 +422,14 @@ function PasswordDialog({ open, account, onClose }) {
   return (
     <Modal open={open} title={`סיסמה חדשה ל-${account.email}`} onClose={onClose} onSubmit={submit}
       footer={<>
-        <button type="submit" className="btn btn-primary" disabled={busy || password.length < 8}>קביעת הסיסמה</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || password.length < PASSWORD_MIN}>קביעת הסיסמה</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="field">
-        <label htmlFor="pw-new">סיסמה חדשה <small className="muted">(לפחות 8 תווים)</small></label>
+        <label htmlFor="pw-new">סיסמה חדשה <small className="muted">{PASSWORD_HINT}</small></label>
         <div className="inline-row">
-          <input type="text" id="pw-new" dir="ltr" autoComplete="off" minLength={8} maxLength={200} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input type="text" id="pw-new" dir="ltr" autoComplete="off" minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX} value={password} onChange={(e) => setPassword(e.target.value)} />
           <button type="button" className="btn btn-outline" onClick={() => setPassword(randomPassword())}>🎲 אקראית</button>
         </div>
       </div>

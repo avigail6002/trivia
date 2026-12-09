@@ -1261,6 +1261,8 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .lock-banner p { margin: 0; font-weight: 600; }
 .lock-banner a, .lock-banner .link-btn { color: var(--navy); font-weight: 800; }
 .lock-banner-icon { font-size: 1.15rem; }
+/* זכאות בתוקף מקופון – גרסה חיובית של הפס */
+.lock-banner.is-ok { background: linear-gradient(90deg, #EEF6F0, #E7F0EA); border-bottom-color: #B9CFC0; color: var(--success); }
 .code-chip.is-locked { letter-spacing: 0; cursor: help; }
 .unlock-lead { margin: 0 0 14px; font-weight: 600; color: var(--navy); }
 .unlock-offer-name { margin: 8px 0 0; font-weight: 600; }
@@ -1383,6 +1385,22 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .le-field label { display: flex; align-items: baseline; gap: 10px; font-size: .88rem; color: var(--muted); margin-bottom: 4px; }
 .le-field textarea { min-height: 70px; }
 .le-reset { font-size: .82rem; }
+/* צבעי הכרטיסים בעורך דף הנחיתה (פלטת חם → קר) */
+.le-block-head:has(.le-tone-pick) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.le-tone { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.le-tone-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, .12); }
+.le-tone-pick { display: inline-flex; align-items: center; gap: 8px; }
+.le-tone-pick select { width: auto; padding: 4px 8px; font-size: .88rem; }
+.le-tones { margin-bottom: 8px; }
+.le-tones-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.le-tone-chip {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--line); border-inline-start: 5px solid var(--tone, var(--line)); background: #fff; font-weight: 400;
+}
+.le-tone-chip input { width: 16px; height: 16px; accent-color: var(--navy); }
+.le-tone-chip.is-off { opacity: .5; }
+.le-tone-chip.is-off .le-tone-title { text-decoration: line-through; }
+.le-tone-title { font-size: .88rem; color: var(--muted); }
 .le-savebar {
   position: sticky; bottom: 12px; z-index: 30; display: flex; align-items: center; gap: 10px; margin-top: 18px;
   padding: 10px 16px; border-radius: 14px; background: var(--navy); color: #fff; box-shadow: var(--shadow);
@@ -1534,3 +1552,41 @@ a.code-chip { text-decoration: none; }
 .ticket-file-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ticket-file-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: .9rem; }
 .ticket-file-actions { display: flex; gap: 12px; font-size: .88rem; }
+
+/* חלון "בחירה בחבילה": קומפקטי, נכנס כולו במסך בלי גלילה ובמרכז */
+dialog.transfer-dialog { width: min(720px, 94vw); margin: auto; }
+dialog.transfer-dialog .dialog-body { max-height: calc(100dvh - 190px); padding: 18px 24px; }
+dialog.transfer-dialog .transfer-lead { margin: 10px 0 10px; font-size: .95rem; }
+.transfer-steps.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.transfer-steps.is-grid li {
+  gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--cream);
+}
+.transfer-steps.is-grid li.is-current { border-color: var(--gold); background: var(--gold-pale); }
+.transfer-steps.is-grid .transfer-step-num { width: 26px; height: 26px; font-size: .85rem; }
+.transfer-steps.is-grid li b { font-size: .95rem; }
+.transfer-steps.is-grid li p { font-size: .82rem; line-height: 1.35; margin-top: 2px; }
+.transfer-fields { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: start; }
+.transfer-fields .field { margin: 0; }
+.transfer-fields textarea { resize: vertical; min-height: 44px; }
+@media (max-width: 560px) {
+  .transfer-steps.is-grid { grid-template-columns: minmax(0, 1fr); }
+  .transfer-steps.is-grid li p { display: none; }
+  .transfer-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ===== כל החלונות הקופצים: ממורכזים ותמיד בתוך המסך (הגוף נגלל, הכותרת והכפתורים נשארים גלויים) ===== */
+dialog:not(.confirm-dialog) { margin: auto; max-height: calc(100dvh - 24px); overflow: hidden; }
+dialog:not(.confirm-dialog)[open] > form { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+dialog:not(.confirm-dialog) > form > .dialog-head,
+dialog:not(.confirm-dialog) > form > .dialog-foot { flex: none; }
+dialog:not(.confirm-dialog) > form > .dialog-body { flex: 1 1 auto; min-height: 0; max-height: none; }
+dialog.confirm-dialog { max-height: calc(100dvh - 24px); }
+@media (max-height: 700px) {
+  dialog.confirm-dialog, dialog.confirm-dialog:has(.confirm-body) { margin-top: max(44px, 8vh); }
+  .confirm-body { max-height: calc(100dvh - 300px); }
+}
+/* בטלפון: בורר מקטעים רחב נגלל בתוכו במקום להרחיב את כל העמוד */
+@media (max-width: 600px) {
+  .seg { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .seg button { flex: none; white-space: nowrap; }
+}

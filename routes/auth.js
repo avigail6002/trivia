@@ -33,6 +33,8 @@ const meView = (acc) => ({
   admin: acc.role === 'admin',
   account: accounts.publicView(acc),
   can_start: purchases.canStart(acc),
+  // זכאות בתוקף מקוד קופון – פס חיובי במקום פס האזהרה (purchases.activeCoupon)
+  active_coupon: acc.role === 'admin' ? null : purchases.activeCoupon(acc.id),
 });
 
 // חיבור חדש (מונע קיבוע session) עם החשבון. done(err) – אחרי השמירה
@@ -237,8 +239,8 @@ router.post('/reset', (req, res) => {
   if (!rl.hit('reset-ip', ip, ...LIMITS.resetIp)) return fail(429, 'rate_limited', TOO_MANY);
   const token = String((req.body && req.body.token) || '');
   const password = String((req.body && req.body.password) || '');
-  if (password.length < 8) return res.status(400).json({ error: 'הסיסמה חייבת להכיל לפחות 8 תווים' });
-  if (password.length > 200) return res.status(400).json({ error: 'הסיסמה ארוכה מדי' });
+  const pwError = accounts.validatePassword(password);
+  if (pwError) return res.status(400).json({ error: pwError });
   const done = accounts.consumeResetToken(token, password);
   if (!done) return fail(400, 'bad_token', 'הקישור אינו תקין, פג תוקפו או שכבר נעשה בו שימוש');
   authLog.record(req, { kind: 'reset', ok: true, email: done.account.email, account: done.account });

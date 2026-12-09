@@ -94,7 +94,8 @@ const SCHEMA = {
     max_players     INTEGER,                            -- מגבלת משתתפים (NULL = ללא מגבלה)
     plan            TEXT NOT NULL DEFAULT '',           -- '' | trial | event | subscription
     purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
-    created_at      TEXT DEFAULT (il_now())
+    created_at      TEXT DEFAULT (il_now()),
+    touched_at      TEXT DEFAULT (il_now())             -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id      INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
@@ -396,6 +397,8 @@ function rebuild(table) {
     db.exec(`UPDATE ${tmp} SET current_q_index = -1, q_state = 'idle', q_opened_at = NULL, chapter_no = 0
       WHERE status = 'live'`);
   }
+  // touched_at חדש: משחקים קיימים – לפי זמן היצירה (ולא "עכשיו"), כדי שמשחקים נטושים ישנים יזוהו מיד
+  if (table === 'games' && !oldCols.includes('touched_at')) db.exec(`UPDATE ${tmp} SET touched_at = created_at`);
   if (table === 'answers') {
     if (oldCols.includes('percent')) {
       db.exec(`UPDATE ${tmp} SET accuracy = (SELECT o.percent / 100.0 FROM ${table} o WHERE o.id = ${tmp}.id)`);

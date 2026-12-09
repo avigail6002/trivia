@@ -1,5 +1,6 @@
 // תוכן דף הנחיתה: ברירות המחדל ב-shared/landing-content.json, והשינויים של המנהלת במסד (app_settings.landing).
-// נשמרים רק ההבדלים מברירת המחדל: { sections: {id: true/false}, blocks: {key: true/false}, text: {"key.field": "..."} }
+// נשמרים רק ההבדלים מברירת המחדל: { sections: {id: true/false}, blocks: {key: true/false}, text: {"key.field": "..."}, tones: {key: "cold"} }
+// אזור עם "hidden": true (למשל המחירים) מוסתר כברירת מחדל ונשמר true כשהמנהלת מציגה אותו. tones – צבע הכרטיס מתוך DEF.tones
 // כך שינוי טקסט בקוד (ברירת מחדל חדשה) מגיע לאתר, אלא אם המנהלת כבר שינתה את אותו טקסט
 const DEF = require('../shared/landing-content.json');
 const settings = require('./settings');
@@ -9,9 +10,10 @@ const MAX_TEXT = 3000;
 
 const SECTIONS = new Map(DEF.sections.map((s) => [s.id, s]));
 const BLOCKS = new Map(DEF.sections.flatMap((s) => s.blocks.map((b) => [b.key, b])));
+const TONES = new Set((DEF.tones || []).map((t) => t.id));
 const FIELDS = new Map([...BLOCKS.values()].flatMap((b) => Object.entries(b.fields).map(([f, def]) => [`${b.key}.${f}`, def])));
 
-const EMPTY = () => ({ sections: {}, blocks: {}, text: {} });
+const EMPTY = () => ({ sections: {}, blocks: {}, text: {}, tones: {} });
 
 // השינויים השמורים, אחרי ניקוי מפתחות שכבר לא קיימים
 function get() {
@@ -24,7 +26,7 @@ function normalize(input = {}) {
   const out = EMPTY();
   for (const [id, show] of Object.entries(input.sections || {})) {
     const s = SECTIONS.get(id);
-    if (s && s.hideable !== false && !show) out.sections[id] = false;
+    if (s && s.hideable !== false && Boolean(show) !== !s.hidden) out.sections[id] = Boolean(show);
   }
   for (const [key, show] of Object.entries(input.blocks || {})) {
     const b = BLOCKS.get(key);
@@ -38,6 +40,10 @@ function normalize(input = {}) {
     const text = value.replace(/\r\n/g, '\n').trim().slice(0, MAX_TEXT);
     if (text !== f.text) out.text[key] = text;
   }
+  for (const [key, tone] of Object.entries(input.tones || {})) {
+    const b = BLOCKS.get(key);
+    if (b?.tone && TONES.has(tone) && tone !== b.tone) out.tones[key] = tone;
+  }
   return out;
 }
 
@@ -47,7 +53,15 @@ function save(input) {
   return clean;
 }
 
-// למבקרים בדף הנחיתה: השינויים + האם יש ניסיון חינם (בלעדיו אזור המחירים לא מוצג)
-const publicView = () => ({ content: get(), trial_players: settings.trialPlayers() });
+// האם להציג את החבילות (אזור המחירים) בדף הנחיתה – לפי ההגדרה של המנהלת בלבד, בלי קשר לניסיון החינמי
+function showPricing(content = get()) {
+  return content.sections.pricing ?? !SECTIONS.get('pricing')?.hidden;
+}
 
-module.exports = { get, save, normalize, publicView };
+// למבקרים בדף הנחיתה: השינויים, האם להציג את החבילות, ומספר המשתתפים בניסיון (0 = בלי כרטיס הניסיון)
+function publicView() {
+  const content = get();
+  return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers() };
+}
+
+module.exports = { get, save, normalize, publicView, showPricing };

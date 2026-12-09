@@ -49,6 +49,10 @@ const purchases = require('./services/purchases');
 // חשבון המנהלת + שיוך נתונים קיימים (לפני שמתחילים לקבל בקשות)
 accounts.ensureAdmin();
 game.init(io);
+// משחקים פעילים נטושים (24 שעות בלי פעילות ובלי טלפון מחובר) – מסתיימים (לא נמחקים). בהפעלה וכל 30 דקות
+const sweepIdle = () => { try { game.sweepIdle(); } catch (err) { console.error('sweepIdle', err); } };
+sweepIdle();
+setInterval(sweepIdle, 30 * 60 * 1000).unref();
 // רכישות שלא שולמו תוך שעתיים – נכשלות ומשחררות את הקופון
 setInterval(() => { try { purchases.expireStale(); } catch (err) { console.error('expireStale', err); } }, 10 * 60 * 1000).unref();
 // יומן הכניסות: מחיקת רשומות ישנות (בהפעלה ופעם ביום)
@@ -100,6 +104,7 @@ app.get('/api/screen/:id', (req, res) => {
     if (!keyOk(g, req.query.k) && !sessionOwnsGame(req.session, g)) {
       return res.status(403).json({ error: 'חסר מפתח מסך. פתחו את הקישור למסך מלוח המנחה' });
     }
+    game.wakeDraft(g.id); // מסך ההקרנה של טיוטה פתוח = פעילות
     const snap = game.snapshot(g.id);
     res.json(purchases.gameLocked(g) ? purchases.hideJoinCode(snap) : snap);
   } catch (err) {

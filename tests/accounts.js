@@ -96,8 +96,8 @@ async function run() {
   // ---------- הרשמה וכניסה ----------
   let r = await anon.post('/api/signup', { name: 'א', email: 'a@test.local', password: 'password1' });
   check('signup requires accepting terms', r.status === 400, r);
-  r = await anon.post('/api/signup', { name: 'א', email: 'a@test.local', password: 'short', accept: true });
-  check('signup rejects short password', r.status === 400, r);
+  r = await anon.post('/api/signup', { name: 'א', email: 'a@test.local', password: 'ab1', accept: true });
+  check('signup rejects 3-char password', r.status === 400 && /לפחות 4 תווים/.test(r.data.error), r);
   r = await anon.post('/api/signup', { name: 'א', email: 'bad', password: 'password1', accept: true });
   check('signup rejects bad email', r.status === 400, r);
   r = await A.post('/api/signup', { name: 'משפחת א', email: 'A@Test.local', password: 'password1', phone: '0501111111', accept: true });
@@ -108,7 +108,8 @@ async function run() {
   check('signup duplicate email → 409', r.status === 409, r);
   r = await B.post('/api/signup', { name: 'משפחת ב', email: 'b@test.local', password: 'password2', accept: true });
   check('signup B', r.status === 200, r);
-  await C.post('/api/signup', { name: 'משפחת ג', email: 'c@test.local', password: 'password3', accept: true });
+  r = await C.post('/api/signup', { name: 'משפחת ג', email: 'c@test.local', password: 'p3!x', accept: true });
+  check('signup accepts 4-char password', r.status === 200, r);
   r = await anon.get('/api/me');
   check('me anonymous', r.data.admin === false && r.data.account === null, r.data);
 
@@ -122,7 +123,7 @@ async function run() {
   // הגבלת ניסיונות לפי מייל
   const rl = new Client();
   for (let i = 0; i < 5; i++) await rl.post('/api/login', { email: 'c@test.local', password: 'nope-' + i });
-  r = await rl.post('/api/login', { email: 'c@test.local', password: 'password3' });
+  r = await rl.post('/api/login', { email: 'c@test.local', password: 'p3!x' });
   check('login rate limit per email → 429 even with right password', r.status === 429, r);
 
   // ---------- מנהלת ----------
@@ -151,14 +152,16 @@ async function run() {
   check('reset link logged with PUBLIC_URL', Boolean(tokenA) && child.log.includes(`http://app.test/reset/${tokenA}`), child.log.slice(-500));
   r = await anon.post('/api/reset', { token: 'f'.repeat(64), password: 'newpassword1' });
   check('reset with bad token → 400', r.status === 400, r);
-  r = await anon.post('/api/reset', { token: tokenA, password: 'newpassword1' });
-  check('reset with token', r.status === 200, r);
+  r = await anon.post('/api/reset', { token: tokenA, password: 'abc' });
+  check('reset rejects 3-char password', r.status === 400 && /לפחות 4 תווים/.test(r.data.error), r);
+  r = await anon.post('/api/reset', { token: tokenA, password: 'np1a' });
+  check('reset with token (4-char password)', r.status === 200, r);
   r = await anon.post('/api/reset', { token: tokenA, password: 'another-pass' });
   check('reset token single use', r.status === 400, r);
   check('reset logged out old sessions', (await A.get('/api/games')).status === 401);
   r = await A.post('/api/login', { email: 'a@test.local', password: 'password1' });
   check('old password no longer works', r.status === 401, r);
-  r = await A.post('/api/login', { email: 'a@test.local', password: 'newpassword1' });
+  r = await A.post('/api/login', { email: 'a@test.local', password: 'np1a' });
   check('new password works', r.status === 200, r);
 
   const accs = (await admin.get('/api/admin/accounts?q=test.local')).data;

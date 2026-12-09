@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useToast } from './Toast.jsx';
 import Modal from './Modal.jsx';
-import { PRODUCT_KIND, shekel } from './format.js';
+import { PRODUCT_KIND, shekel, toDate } from './format.js';
 
 // הפעלת משחקים בלי זכאות: פס אזהרה קבוע וחלון "פתיחת הלובי" (קוד קופון / רכישה / פנייה לניהול).
 // השרת הוא שאוכף את הנעילה – כאן רק ההסבר והדרך לפתוח אותה
@@ -28,11 +28,48 @@ export function UnlockProvider({ children }) {
   );
 }
 
-// פס האזהרה בראש האזור האישי – כל עוד אין זכאות להפעלה
+// תאריך / תאריך ושעה בשעון ישראל
+const IL_TZ = 'Asia/Jerusalem';
+function ilDate(v, withTime) {
+  const d = toDate(v);
+  if (!d) return '';
+  const opts = { timeZone: IL_TZ, day: '2-digit', month: '2-digit', year: 'numeric' };
+  return withTime ? d.toLocaleString('he-IL', { ...opts, hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('he-IL', opts);
+}
+
+// עד מתי הקופון בתוקף (השרת קובע את סוג התוקף – services/purchases.activeCoupon)
+function couponUntilText(c) {
+  if (c.until_kind === 'hours') {
+    const h = Number(c.valid_hours) || 0;
+    return h % 24 === 0 ? `בתוקף ל־${h / 24} ימים מתחילת המשחק` : `בתוקף ל־${h} שעות מתחילת המשחק`;
+  }
+  return `עד ${ilDate(c.until, c.until_kind !== 'date')}`;
+}
+
+// פס חיובי: זכאות בתוקף מקוד קופון – במקום פס האזהרה
+function CouponBanner({ coupon }) {
+  const until = couponUntilText(coupon);
+  return (
+    <div className="lock-banner is-ok" role="status">
+      <div className="lock-banner-inner">
+        <span className="lock-banner-icon" aria-hidden="true">🎟️</span>
+        <p>
+          {coupon.until_kind === 'hours'
+            ? `יש לך קופון עבור ${coupon.max_players} משתתפים, ${until}`
+            : `יש לך קופון ${until} עבור ${coupon.max_players} משתתפים`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// פס האזהרה בראש האזור האישי – כל עוד אין זכאות להפעלה (ואם הזכאות מקופון – פס חיובי במקומו)
 export function LockBanner() {
-  const { account, isAdmin, canStart } = useAuth();
+  const { account, isAdmin, canStart, activeCoupon } = useAuth();
   const unlock = useUnlock();
-  if (!account || isAdmin || canStart) return null;
+  if (!account || isAdmin) return null;
+  if (activeCoupon) return <CouponBanner coupon={activeCoupon} />;
+  if (canStart) return null;
   return (
     <div className="lock-banner" role="status">
       <div className="lock-banner-inner">

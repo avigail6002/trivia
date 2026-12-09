@@ -9,7 +9,9 @@ import '../styles/landing.css';
 
 // דף הנחיתה הציבורי של 7-בום: הסבר קצר, הדגמה, מחירים, שאלות נפוצות והרשמה.
 // כל הטקסטים וההצגה של כל אזור נערכים מאזור הניהול (ניהול מערכת ← דף הנחיתה) – GET /api/public/landing.
-// אזור המחירים (וגם הקישור אליו) מוצג רק כשיש ניסיון חינם. המחירים עצמם – GET /api/public/products
+// אזור החבילות (וגם הקישור אליו) מוצג לפי ההגדרה "להציג את החבילות בדף הנחיתה" בעורך – בלי קשר לניסיון החינמי;
+// רק כרטיס הניסיון שבתוכו תלוי בניסיון. המחירים עצמם – GET /api/public/products.
+// לחיצה על חבילה מובילה ל"החשבון שלי" עם ?buy= / ?request= – מי שלא מחובר עובר קודם לכניסה (RequireAuth) וחוזר ישר לרכישה
 
 function formatPrice(agorot) {
   const shekels = (Number(agorot) || 0) / 100;
@@ -34,7 +36,7 @@ function validityText(p) {
 
 const KIND_ORDER = { event: 0, subscription: 1 };
 
-// התוכן מהשרת. עד שהוא מגיע – ברירות המחדל (בלי אזור המחירים, שתלוי בהגדרת הניסיון)
+// התוכן מהשרת. עד שהוא מגיע – ברירות המחדל (בלי אזור החבילות, שתלוי בהגדרה מהשרת)
 function useLanding() {
   const [data, setData] = useState(null);
   useEffect(() => {
@@ -46,12 +48,19 @@ function useLanding() {
     return () => { alive = false; };
   }, []);
   const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
-  return { c, ready: Boolean(data), trial: data?.trial_players || 0 };
+  const pricing = Boolean(data) && (data.show_pricing ?? c.section('pricing'));
+  return { c, ready: Boolean(data), trial: data?.trial_players || 0, pricing };
 }
 
-// חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך ההרשמה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
-function TransferCta({ product }) {
-  const { account } = useAuth() || {};
+// פריסת כרטיסי "למה 7-בום": מספר העמודות לפי מספר הכרטיסים, כך שאין שורה "שבורה"
+// (6 → 3+3, 4 → 4 בשורה, 5 → 3+2 ממורכז). rem – כמה כרטיסים בשורה האחרונה (ממורכזים ב-CSS)
+function featureGrid(n) {
+  const cols = n <= 2 ? n : n % 4 === 0 && n % 3 !== 0 ? 4 : 3;
+  return { cols, rem: n % cols, odd: n % 2 === 1 && n > 1 };
+}
+
+// חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך הכניסה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
+function TransferCta({ product, label }) {
   const to = `/admin/account?request=${product.id}`;
   return (
     <>
@@ -62,12 +71,12 @@ function TransferCta({ product }) {
           {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
         </ol>
       </details>
-      <Link to={account ? to : '/signup'} state={account ? undefined : { from: to }} className="ln-btn ln-btn-primary">בחירה בחבילה</Link>
+      <Link to={to} className="ln-btn ln-btn-primary">{label}</Link>
     </>
   );
 }
 
-function Pricing({ c }) {
+function Pricing({ c, trial }) {
   const [state, setState] = useState({ status: 'loading', products: [] });
 
   useEffect(() => {
@@ -90,7 +99,7 @@ function Pricing({ c }) {
       {c.show('pricing.lead') && <p className="ln-lead">{c.t('pricing.lead')}</p>}
 
       <div className="ln-price-grid" aria-live="polite" aria-busy={state.status === 'loading'}>
-        {c.show('pricing.trial') && (
+        {trial > 0 && c.show('pricing.trial') && (
           <article className="ln-price-card ln-price-trial">
             <h3>{c.t('pricing.trial', 'title')}</h3>
             <p className="ln-price"><span className="ln-price-num">0</span> ₪</p>
@@ -112,8 +121,8 @@ function Pricing({ c }) {
             </p>
             {p.max_players ? <p className="ln-price-meta">עד {p.max_players} משתתפים</p> : null}
             {p.coupon_only
-              ? <TransferCta product={p} />
-              : <Link to="/signup" className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
+              ? <TransferCta product={p} label={c.t('pricing.cta')} />
+              : <Link to={`/admin/account?buy=${p.id}`} className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
           </article>
         ))}
       </div>
@@ -143,8 +152,7 @@ function FaqItem({ q, a }) {
 
 export default function Landing() {
   const { account } = useAuth() || {};
-  const { c, ready, trial } = useLanding();
-  const showPricing = ready && trial > 0 && c.section('pricing');
+  const { c, trial, pricing: showPricing } = useLanding();
 
   useEffect(() => {
     const prev = document.title;
@@ -155,6 +163,7 @@ export default function Landing() {
   const steps = c.items('how');
   const boomPoints = c.items('boom');
   const features = c.items('features');
+  const grid = featureGrid(features.length);
   const faq = c.items('faq', 'q');
 
   return (
@@ -246,9 +255,9 @@ export default function Landing() {
           <section className="ln-section ln-section-alt" id="features" aria-labelledby="features-title">
             <div className="ln-wrap">
               <h2 id="features-title" className="ln-h2">{c.t('features.title')}</h2>
-              <ul className="ln-features">
+              <ul className="ln-features" data-cols={grid.cols} data-rem={grid.rem} data-odd={grid.odd || undefined}>
                 {features.map((key) => (
-                  <li key={key} className="ln-feature">
+                  <li key={key} className="ln-feature" data-tone={c.tone(key) || undefined}>
                     <h3>{c.t(key, 'title')}</h3>
                     <p>{c.t(key, 'text')}</p>
                   </li>
@@ -260,7 +269,7 @@ export default function Landing() {
 
         {showPricing && (
           <div className="ln-wrap">
-            <Pricing c={c} />
+            <Pricing c={c} trial={trial} />
           </div>
         )}
 

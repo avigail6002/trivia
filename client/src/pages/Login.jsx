@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
+import { PASSWORD_MIN, PASSWORD_MAX, PASSWORD_SHORT_MSG, PASSWORD_HINT } from '../password.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import GoogleButton, { GOOGLE_ERRORS } from '../components/GoogleButton.jsx';
 
@@ -54,7 +55,7 @@ export default function Login() {
       subtitle="כניסה לחשבון"
       foot={<>
         <Link to="/forgot">שכחתי סיסמה</Link>
-        <span>עדיין אין לכם חשבון? <Link to="/signup">להרשמה</Link></span>
+        <span>עדיין אין לכם חשבון? <Link to="/signup" state={location.state}>להרשמה</Link></span>
       </>}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
@@ -91,7 +92,7 @@ export function Signup() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (f.password.length < 8) { setError('הסיסמה חייבת להכיל לפחות 8 תווים'); return; }
+    if (f.password.length < PASSWORD_MIN) { setError(PASSWORD_SHORT_MSG); return; }
     if (!f.accept) { setError('יש לאשר את תנאי השימוש ומדיניות הפרטיות'); return; }
     setBusy(true);
     try {
@@ -121,8 +122,8 @@ export function Signup() {
           <input type="tel" id="su-phone" dir="ltr" autoComplete="tel" value={f.phone} onChange={set('phone')} />
         </div>
         <div className="field">
-          <label htmlFor="su-pass">סיסמה <small className="muted">(לפחות 8 תווים)</small></label>
-          <input type="password" id="su-pass" autoComplete="new-password" required minLength={8} value={f.password} onChange={set('password')} />
+          <label htmlFor="su-pass">סיסמה <small className="muted">{PASSWORD_HINT}</small></label>
+          <input type="password" id="su-pass" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX} value={f.password} onChange={set('password')} />
         </div>
         <label className="check-line auth-accept">
           <input type="checkbox" checked={f.accept} onChange={set('accept')} required />
@@ -186,7 +187,7 @@ export function Reset() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    if (password.length < 8) { setError('הסיסמה חייבת להכיל לפחות 8 תווים'); return; }
+    if (password.length < PASSWORD_MIN) { setError(PASSWORD_SHORT_MSG); return; }
     if (password !== again) { setError('שתי הסיסמאות אינן זהות'); return; }
     setBusy(true);
     try {
@@ -209,8 +210,8 @@ export function Reset() {
       ) : (
         <form onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="rs-pass">סיסמה חדשה <small className="muted">(לפחות 8 תווים)</small></label>
-            <input type="password" id="rs-pass" autoComplete="new-password" required minLength={8} autoFocus
+            <label htmlFor="rs-pass">סיסמה חדשה <small className="muted">{PASSWORD_HINT}</small></label>
+            <input type="password" id="rs-pass" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX} autoFocus
               value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <div className="field">
