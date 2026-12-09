@@ -6,6 +6,9 @@
 //
 // v3 (docs/SPEC-v3.md סעיף 12): סוגי שאלות choice|number|poll|boom, הגדרות משחק ב-JSON, פרקים
 // (chapters) ומצב שחקן בפרק (chapter_players). מנגנון ההקפאה והשאלה המפילה של v2 הוסרו.
+//
+// זמנים: שעון ישראל, דרך הפונקציה il_now() שנרשמת בכל חיבור (tz.js) – לא לפי השעון של השרת
+const tz = require('./tz');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
@@ -22,9 +25,28 @@ fs.mkdirSync(AVATAR_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 fs.mkdirSync(RECEIPT_DIR, { recursive: true });
 fs.mkdirSync(BRAND_DIR, { recursive: true });
+const TICKET_DIR = path.join(DATA_DIR, 'ticket-files');  // קבצים שצורפו לפניות (נגישים רק לבעל הפנייה ולמנהלת)
+fs.mkdirSync(TICKET_DIR, { recursive: true });
 
 const db = new DatabaseSync(DB_FILE);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+tz.registerSql(db);
+// synchronous=NORMAL: ההמלצה של SQLite למצב WAL. בלי סנכרון לדיסק בכל שינוי (בדיסק רשת כמו ב-Railway זה יקר),
+// בלי סיכון להשחתה, וקריסה של השרת לא מאבדת כלום – רק נפילת חשמל של המכונה עצמה עלולה לאבד את השבריר האחרון
+db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+
+// מטמון של שאילתות מוכנות: הקוד קורא ל-db.prepare(...) בכל בקשה, וההכנה עצמה היא כ-7% מזמן המעבד בעומס.
+// אותו טקסט SQL → אותה שאילתה מוכנה (בטוח: בלי iterate ובלי הגדרות לשאילתה). מוגבל בגודל, בגלל שאילתות שנבנות דינמית
+const rawPrepare = db.prepare.bind(db);
+const prepared = new Map();
+db.prepare = (sql) => {
+  let st = prepared.get(sql);
+  if (!st) {
+    if (prepared.size >= 1000) prepared.clear();
+    st = rawPrepare(sql);
+    prepared.set(sql, st);
+  }
+  return st;
+};
 
 // מבנה הטבלאות. name = שם הטבלה שנוצרת (בבנייה מחדש – שם זמני)
 const SCHEMA = {
@@ -45,7 +67,7 @@ const SCHEMA = {
     target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד
     media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
     owner_id       INTEGER,                             -- החשבון שהשאלה שייכת למאגר שלו
-    created_at    TEXT    DEFAULT (datetime('now','localtime'))
+    created_at    TEXT    DEFAULT (il_now())
   )`,
   players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,7 +76,7 @@ const SCHEMA = {
     avatar_text  TEXT DEFAULT '',
     avatar_color TEXT DEFAULT '',
     avatar_file  TEXT,
-    created_at   TEXT DEFAULT (datetime('now','localtime'))
+    created_at   TEXT DEFAULT (il_now())
   )`,
   games: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,7 +94,7 @@ const SCHEMA = {
     max_players     INTEGER,                            -- מגבלת משתתפים (NULL = ללא מגבלה)
     plan            TEXT NOT NULL DEFAULT '',           -- '' | trial | event | subscription
     purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
-    created_at      TEXT DEFAULT (datetime('now','localtime'))
+    created_at      TEXT DEFAULT (il_now())
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id      INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
@@ -84,7 +106,7 @@ const SCHEMA = {
   game_players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
     player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    joined_at  TEXT DEFAULT (datetime('now','localtime')),
+    joined_at  TEXT DEFAULT (il_now()),
     PRIMARY KEY (game_id, player_id)
   )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -122,7 +144,7 @@ const SCHEMA = {
     points      REAL    NOT NULL DEFAULT 0,             -- ללא עיגול
     correct     INTEGER NOT NULL DEFAULT 0,             -- דיוק ≥ 0.9 (בבום: פגיעה מדויקת)
     ms          INTEGER NOT NULL DEFAULT 0,             -- זמן התגובה מפתיחת השלב
-    created_at  TEXT DEFAULT (datetime('now','localtime')),
+    created_at  TEXT DEFAULT (il_now()),
     UNIQUE (game_id, question_id, player_id, kind, seq)
   )`,
   // ---------- חשבונות, רכישות וניהול ----------
@@ -134,7 +156,7 @@ const SCHEMA = {
     pass_hash   TEXT NOT NULL DEFAULT '',              -- scrypt$salt$hash, או 'env' (סיסמת המנהלת מ-.env)
     role        TEXT NOT NULL DEFAULT 'owner',         -- owner | admin
     status      TEXT NOT NULL DEFAULT 'active',        -- active | blocked
-    created_at  TEXT DEFAULT (datetime('now','localtime')),
+    created_at  TEXT DEFAULT (il_now()),
     last_login  TEXT,
     login_count INTEGER NOT NULL DEFAULT 0,
     signup_method TEXT NOT NULL DEFAULT 'password',    -- איך נרשם: password | google
@@ -147,7 +169,7 @@ const SCHEMA = {
     expires    INTEGER NOT NULL,                       -- מילישניות
     used_at    TEXT,
     created_by INTEGER,                                -- NULL = הלקוח עצמו, אחרת מזהה המנהלת
-    created_at TEXT DEFAULT (datetime('now','localtime'))
+    created_at TEXT DEFAULT (il_now())
   )`,
   sessions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     sid     TEXT PRIMARY KEY,
@@ -164,7 +186,7 @@ const SCHEMA = {
     account_id INTEGER,
     ip         TEXT NOT NULL DEFAULT '',
     user_agent TEXT NOT NULL DEFAULT '',
-    at         TEXT DEFAULT (datetime('now','localtime'))
+    at         TEXT DEFAULT (il_now())
   )`,
   audit_log: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -173,7 +195,7 @@ const SCHEMA = {
     action      TEXT NOT NULL,
     target      TEXT NOT NULL DEFAULT '',
     details     TEXT NOT NULL DEFAULT '{}',
-    at          TEXT DEFAULT (datetime('now','localtime'))
+    at          TEXT DEFAULT (il_now())
   )`,
   app_settings: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     key   TEXT PRIMARY KEY,
@@ -190,7 +212,8 @@ const SCHEMA = {
     period_days   INTEGER NOT NULL DEFAULT 30,         -- מנוי: אורך התקופה
     active        INTEGER NOT NULL DEFAULT 1,
     sort          INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT DEFAULT (datetime('now','localtime'))
+    coupon_only   INTEGER NOT NULL DEFAULT 0,          -- תשלום בהעברה: בקשה בפנייה, ואחרי אישור התשלום – קופון אישי
+    created_at    TEXT DEFAULT (il_now())
   )`,
   coupons: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -202,18 +225,19 @@ const SCHEMA = {
     used_count   INTEGER NOT NULL DEFAULT 0,
     per_account  INTEGER NOT NULL DEFAULT 1,           -- 0 = ללא הגבלה
     allowed_emails TEXT NOT NULL DEFAULT '[]',         -- JSON: מיילים / @דומיינים שרשאים להשתמש. ריק = כולם
+    max_players  INTEGER,                              -- מספר המשתתפים ברכישה במקום זה של החבילה (NULL = כמו בחבילה)
     valid_from   TEXT,
     valid_until  TEXT,
     active       INTEGER NOT NULL DEFAULT 1,
     note         TEXT NOT NULL DEFAULT '',
-    created_at   TEXT DEFAULT (datetime('now','localtime'))
+    created_at   TEXT DEFAULT (il_now())
   )`,
   coupon_uses: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     coupon_id   INTEGER NOT NULL,
     account_id  INTEGER NOT NULL,
     purchase_id INTEGER,
-    at          TEXT DEFAULT (datetime('now','localtime'))
+    at          TEXT DEFAULT (il_now())
   )`,
   purchases: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -238,7 +262,7 @@ const SCHEMA = {
     granted_by      INTEGER,
     pay_method      TEXT NOT NULL DEFAULT '',          -- תשלום ידני (provider = manual): transfer | bit | cash | other, או צ׳ק (ראו PAY_METHODS)
     receipt_file    TEXT NOT NULL DEFAULT '',          -- תשלום ידני: קובץ האסמכתא (data/receipts)
-    created_at      TEXT DEFAULT (datetime('now','localtime')),
+    created_at      TEXT DEFAULT (il_now()),
     created_ms      INTEGER,
     paid_at         TEXT
   )`,
@@ -249,7 +273,7 @@ const SCHEMA = {
     category    TEXT NOT NULL DEFAULT '',
     active      INTEGER NOT NULL DEFAULT 1,
     sort        INTEGER NOT NULL DEFAULT 0,
-    created_at  TEXT DEFAULT (datetime('now','localtime'))
+    created_at  TEXT DEFAULT (il_now())
   )`,
   idea_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -269,7 +293,7 @@ const SCHEMA = {
     target_prime   INTEGER NOT NULL DEFAULT 0,
     media          TEXT    NOT NULL DEFAULT '',
     sort           INTEGER NOT NULL DEFAULT 0,
-    created_at     TEXT    DEFAULT (datetime('now','localtime'))
+    created_at     TEXT    DEFAULT (il_now())
   )`,
   // ---------- פניות (צור קשר) ----------
   tickets: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -281,9 +305,12 @@ const SCHEMA = {
     last_author     TEXT NOT NULL DEFAULT 'customer',  -- customer | admin – מי כתב אחרון
     admin_unread    INTEGER NOT NULL DEFAULT 1,        -- יש הודעה מהלקוח שהמנהלת עוד לא פתחה
     customer_unread INTEGER NOT NULL DEFAULT 0,        -- יש מענה שהלקוח עוד לא פתח
-    created_at      TEXT DEFAULT (datetime('now','localtime')),
-    updated_at      TEXT DEFAULT (datetime('now','localtime')),
-    closed_at       TEXT
+    created_at      TEXT DEFAULT (il_now()),
+    updated_at      TEXT DEFAULT (il_now()),
+    closed_at       TEXT,
+    req_product_id  INTEGER,                           -- בקשת רכישה בהעברה: החבילה המבוקשת
+    req_players     INTEGER,                           -- בקשת רכישה: מספר המשתתפים המבוקש
+    req_coupon_id   INTEGER                            -- הקופון שנוצר לבקשה
   )`,
   ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -293,7 +320,18 @@ const SCHEMA = {
     author_id  INTEGER,
     body       TEXT NOT NULL DEFAULT '',
     emailed    INTEGER NOT NULL DEFAULT 0,              -- נשלח במייל לצד השני
-    created_at TEXT DEFAULT (datetime('now','localtime'))
+    created_at TEXT DEFAULT (il_now())
+  )`,
+  ticket_files: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id  INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    message_id INTEGER,
+    author     TEXT NOT NULL DEFAULT 'customer',        -- customer | admin
+    name       TEXT NOT NULL DEFAULT '',                -- שם הקובץ המקורי
+    mime       TEXT NOT NULL DEFAULT '',
+    size       INTEGER NOT NULL DEFAULT 0,
+    file       TEXT NOT NULL,                           -- שם אקראי ב-data/ticket-files
+    created_at TEXT DEFAULT (il_now())
   )`,
 };
 const TABLES = Object.keys(SCHEMA);
@@ -379,6 +417,7 @@ function rebuild(table) {
 function migrate() {
   // המבנה הצפוי, לפי יצירה במסד זמני בזיכרון
   const mem = new DatabaseSync(':memory:');
+  tz.registerSql(mem);
   for (const t of TABLES) mem.exec(SCHEMA[t](t));
 
   const master = new Map(db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`).all()
@@ -387,7 +426,8 @@ function migrate() {
     if (!master.has(t)) return false;
     const have = columnsOf(db, t);
     const want = columnsOf(mem, t);
-    return /\bCHECK\b/i.test(master.get(t))
+    // ברירת מחדל ישנה של זמן (datetime('now','localtime') – לפי שעון השרת) → בנייה מחדש עם il_now()
+    return /\bCHECK\b/i.test(master.get(t)) || /'localtime'/i.test(master.get(t))
       || want.some((c) => !have.includes(c))
       || have.some((c) => !want.includes(c));
   });
@@ -398,6 +438,7 @@ function migrate() {
 
   if (plan.length || legacyTypes) {
     backup();
+    backedUp = true;
     db.exec('PRAGMA foreign_keys = OFF');
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -417,7 +458,41 @@ function migrate() {
   db.exec('PRAGMA foreign_keys = ON');
 }
 
+let backedUp = false;
 migrate();
+fixStoredTimes();
+
+// המרה חד-פעמית של זמנים שכבר נשמרו: עד המעבר ל-il_now() הזמנים נשמרו לפי שעון השרת.
+// שרת בשעון UTC (Railway) – כל הזמנים שנשמרו מוזזים לשעון ישראל (לפי שעון החורף/הקיץ של כל תאריך).
+// שרת שכבר רץ בשעון ישראל – אין מה להמיר. בשני המקרים מסומן tz_israel, כדי שזה לא יקרה שוב
+function fixStoredTimes() {
+  const done = db.prepare(`SELECT 1 FROM app_settings WHERE key = 'tz_israel'`).get();
+  if (done) return;
+  const hasData = db.prepare('SELECT 1 FROM accounts LIMIT 1').get() || db.prepare('SELECT 1 FROM games LIMIT 1').get();
+  const shift = tz.systemWasUtc && hasData;
+  // כל עמודות הזמן: ברירת מחדל il_now(), ועוד עמודות שמתעדכנות בקוד
+  const EXTRA = { accounts: ['last_login'], password_resets: ['used_at'], purchases: ['paid_at'], tickets: ['closed_at'] };
+  const cols = TABLES.flatMap((t) => {
+    const timeCols = db.prepare(`PRAGMA table_info(${t})`).all().filter((c) => c.dflt_value === 'il_now()').map((c) => c.name);
+    return [...new Set([...timeCols, ...(EXTRA[t] || [])])].map((c) => [t, c]);
+  });
+  if (shift && !backedUp) backup();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    let n = 0;
+    if (shift) {
+      for (const [t, c] of cols) {
+        n += db.prepare(`UPDATE ${t} SET ${c} = il_from_utc(${c}) WHERE ${c} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]'`).run().changes;
+      }
+    }
+    db.prepare(`INSERT INTO app_settings (key, value) VALUES ('tz_israel', ?)`).run(shift ? 'shifted' : 'none');
+    db.exec('COMMIT');
+    if (shift) console.log(`הזמנים במסד הנתונים הומרו משעון UTC לשעון ישראל (${n} ערכים)`);
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
 // אינדקס לחישובי ניקוד לפי שחקן (סכום הנקודות של כל שחקן בערב, דף השחקנים) – ביצועים בלבד, לא משנה תוצאות
 db.exec('CREATE INDEX IF NOT EXISTS idx_answers_player_game ON answers (player_id, game_id)');
 db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
@@ -428,6 +503,7 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_idea_questions_pack ON idea_questions (pack_id);
   CREATE INDEX IF NOT EXISTS idx_tickets_account ON tickets (account_id);
   CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages (ticket_id);
+  CREATE INDEX IF NOT EXISTS idx_ticket_files_ticket ON ticket_files (ticket_id);
   CREATE INDEX IF NOT EXISTS idx_auth_events_at ON auth_events (at);
   CREATE INDEX IF NOT EXISTS idx_auth_events_account ON auth_events (account_id);
   CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_google ON accounts (google_sub) WHERE google_sub IS NOT NULL;
@@ -453,4 +529,4 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get())
   upsert.run('trial_players', String(n > 0 ? n : 5));
 }
 
-module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR };
+module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR };

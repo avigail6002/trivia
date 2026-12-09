@@ -40,7 +40,7 @@ function parseIds(json) {
 
 const toCoupon = (r) => (r ? {
   id: r.id, code: r.code, kind: r.kind, value: r.value, product_ids: parseIds(r.product_ids), allowed_emails: parseEmails(r.allowed_emails),
-  max_uses: r.max_uses,
+  max_uses: r.max_uses, max_players: r.max_players ?? null,
   used_count: r.used_count, per_account: r.per_account, valid_from: r.valid_from, valid_until: r.valid_until,
   active: Boolean(r.active), note: r.note, created_at: r.created_at,
 } : null);
@@ -103,6 +103,7 @@ function validate(body = {}, current = null) {
     product_ids: (Array.isArray(pick('product_ids', [])) ? pick('product_ids', []) : []).map(Number).filter((n) => Number.isInteger(n) && n > 0),
     allowed_emails: parseEmails(pick('allowed_emails', [])),
     max_uses: blankToNull(pick('max_uses', null)),
+    max_players: blankToNull(pick('max_players', null)),
     per_account: Number(pick('per_account', 1)),
     valid_from: blankToNull(pick('valid_from', null)),
     valid_until: blankToNull(pick('valid_until', null)),
@@ -110,6 +111,7 @@ function validate(body = {}, current = null) {
     note: String(pick('note', '') ?? '').trim().slice(0, 300),
   };
   if (c.max_uses != null) c.max_uses = Number(c.max_uses);
+  if (c.max_players != null) c.max_players = Number(c.max_players);
   if (c.kind === 'free') c.value = 0;
   const errors = [];
   if (!/^[A-Z0-9_-]{3,40}$/.test(c.code)) errors.push('קוד הקופון: 3–40 אותיות לועזיות / ספרות');
@@ -117,6 +119,7 @@ function validate(body = {}, current = null) {
   if (c.kind === 'percent' && (!Number.isInteger(c.value) || c.value < 1 || c.value > 100)) errors.push('אחוז ההנחה חייב להיות בין 1 ל-100');
   if (c.kind === 'fixed' && (!Number.isInteger(c.value) || c.value < 1)) errors.push('סכום ההנחה (באגורות) חייב להיות חיובי');
   if (c.max_uses != null && (!Number.isInteger(c.max_uses) || c.max_uses < 1)) errors.push('מספר השימושים המרבי אינו תקין');
+  if (c.max_players != null && (!Number.isInteger(c.max_players) || c.max_players < 1 || c.max_players > 100000)) errors.push('מספר המשתתפים אינו תקין');
   const badEmails = c.allowed_emails.filter((e) => !EMAIL_OR_DOMAIN.test(e));
   if (badEmails.length) errors.push(`כתובות לא תקינות ברשימת המורשים: ${badEmails.slice(0, 3).join(', ')}`);
   if (c.allowed_emails.length > 500) errors.push('רשימת המורשים ארוכה מדי (עד 500)');
@@ -130,17 +133,17 @@ function validate(body = {}, current = null) {
 }
 
 function create(c) {
-  const r = db.prepare(`INSERT INTO coupons (code, kind, value, product_ids, allowed_emails, max_uses, per_account, valid_from, valid_until,
-    active, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids),
-    JSON.stringify(c.allowed_emails), c.max_uses,
+  const r = db.prepare(`INSERT INTO coupons (code, kind, value, product_ids, allowed_emails, max_uses, max_players, per_account, valid_from,
+    valid_until, active, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids),
+    JSON.stringify(c.allowed_emails), c.max_uses, c.max_players ?? null,
     c.per_account, c.valid_from, c.valid_until, c.active, c.note);
   return get(Number(r.lastInsertRowid));
 }
 
 function update(id, c) {
-  db.prepare(`UPDATE coupons SET code = ?, kind = ?, value = ?, product_ids = ?, allowed_emails = ?, max_uses = ?, per_account = ?,
-    valid_from = ?, valid_until = ?, active = ?, note = ? WHERE id = ?`).run(c.code, c.kind, c.value, JSON.stringify(c.product_ids),
-    JSON.stringify(c.allowed_emails), c.max_uses,
+  db.prepare(`UPDATE coupons SET code = ?, kind = ?, value = ?, product_ids = ?, allowed_emails = ?, max_uses = ?, max_players = ?,
+    per_account = ?, valid_from = ?, valid_until = ?, active = ?, note = ? WHERE id = ?`).run(c.code, c.kind, c.value,
+    JSON.stringify(c.product_ids), JSON.stringify(c.allowed_emails), c.max_uses, c.max_players ?? null,
     c.per_account, c.valid_from, c.valid_until, c.active, c.note, Number(id));
   return get(id);
 }

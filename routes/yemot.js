@@ -19,6 +19,7 @@
 // את שני הקבצים יש להעלות לשלוחה – ראו התיקייה yemot-sounds.
 //
 // לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, vote_<id>, est_<id>, boom_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
+const { localDate } = require('../tz');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -126,7 +127,7 @@ const LOG_DIR = path.join(DATA_DIR, 'yemot-log');
 fs.mkdirSync(LOG_DIR, { recursive: true });
 const recent = new Map();   // gameId → [אירועים]
 function logEvent(ev) {
-  const day = new Date().toISOString().slice(0, 10);
+  const day = localDate();
   fs.appendFile(path.join(LOG_DIR, `${day}.jsonl`), JSON.stringify(ev) + '\n', () => {});
   const key = ev.game ?? 0;
   if (!recent.has(key)) recent.set(key, []);
@@ -137,7 +138,7 @@ function logEvent(ev) {
 const logFor = (gameId) => recent.get(Number(gameId)) || [];
 // אחרי אתחול השרת: היומן בזיכרון נטען מהקובץ של היום, כדי שהמנחה תראה גם מה שקרה לפני האתחול
 try {
-  const file = path.join(LOG_DIR, `${new Date().toISOString().slice(0, 10)}.jsonl`);
+  const file = path.join(LOG_DIR, `${localDate()}.jsonl`);
   if (fs.existsSync(file)) {
     for (const line of fs.readFileSync(file, 'utf8').split('\n').slice(-5000)) {
       if (!line) continue;
@@ -746,7 +747,7 @@ function clearFor(gameId) {
 const logFileInfo = () => logFiles().map((f) => ({ day: f.slice(0, 10), size: fs.statSync(path.join(LOG_DIR, f)).size }));
 // מחיקת קבצי יומן של ימים לפני תאריך (YYYY-MM-DD). היום עצמו לא נמחק
 function deleteLogsBefore(day) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   let n = 0;
   for (const f of logFiles()) {
     const d = f.slice(0, 10);

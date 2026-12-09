@@ -383,3 +383,10 @@
 .ln-soon-text a { color: #7FD8FF; }
 .ln-soon-login { margin-top: 1.5rem; color: #8A93A8; font-size: .95rem; text-decoration: underline; }
 .ln-soon-login:hover, .ln-soon-login:focus-visible { color: #fff; }
+
+/* חבילה בתשלום בהעברה בנקאית */
+.ln-transfer-note { margin: .2rem 0 0; font-weight: 700; color: #0F4C81; font-size: .95rem; }
+.ln-transfer { text-align: start; margin: .2rem 0 .6rem; font-size: .92rem; color: var(--ln-muted); }
+.ln-transfer summary { cursor: pointer; text-align: center; color: var(--ln-navy); font-weight: 700; text-decoration: underline; }
+.ln-transfer ol { margin: .6rem 0 0; padding-inline-start: 1.2rem; display: grid; gap: .35rem; }
+.ln-transfer b { color: var(--ln-navy); }

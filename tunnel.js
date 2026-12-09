@@ -25,14 +25,33 @@ child.stdout.on('data', (buf) => {
       shown = true;
       console.log(`\n✅ המנהרה פעילה: ${url[1]}\n   כתובת ה-API לימות: ${url[1]}/yemot\n`);
     }
+    if (blocked) continue;
+    if (/x509|certificate signed by unknown authority|session closed/.test(line)) { networkBlocked(); continue; }
     if (/lvl=(eror|crit)/.test(line)) console.error('❌ ngrok:', line.replace(/.*msg=/, ''));
   }
 });
 child.stderr.on('data', (buf) => process.stderr.write(buf));
 child.on('exit', (code) => {
+  if (blocked) return;
   console.error(`ngrok נסגר (קוד ${code}).`);
   process.exit(code ?? 1);
 });
+
+// רשת שחוסמת את ngrok (למשל רשת ארגונית עם פרוקסי אבטחה שבודק את התעבורה המוצפנת):
+// מסבירים פעם אחת ועוצרים רק את המנהרה – השרת והאתר ממשיכים לרוץ (concurrently -k היה סוגר הכול אם התהליך הזה ייצא)
+let blocked = false;
+function networkBlocked() {
+  blocked = true;
+  console.error(`
+❌ הרשת הזו חוסמת את ngrok (פרוקסי אבטחה שמחליף את תעודת האבטחה של החיבור – נפוץ ברשתות של מקומות עבודה).
+   השרת והאתר ממשיכים לעבוד כרגיל במחשב הזה, רק בלי מנהרה – כלומר ימות המשיח לא יגיעו לשרת המקומי.
+   • לעבודה על האתר בלי מנהרה: npm run dev:local
+   • לבדיקה עם טלפון (ימות): להתחבר לרשת אחרת (בית / נקודה חמה מהטלפון) ולהריץ שוב npm run dev
+   • לאירוע אמיתי: השרת ב-Railway, שם אין צורך ב-ngrok
+`);
+  try { child.kill(); } catch { /* כבר נסגר */ }
+  setInterval(() => {}, 1 << 30);   // נשארים בחיים כדי ש-concurrently לא יסגור את השרת
+}
 const stop = () => {
   try { execSync('taskkill /IM ngrok.exe /F', { stdio: 'ignore' }); } catch { /* כבר נסגר */ }
   process.exit(0);

@@ -79,12 +79,14 @@ export default function Login() {
 export function Signup() {
   const { ready, account, signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const next = location.state?.from || '/admin';   // למשל מדף הנחיתה: בקשה לחבילה בהעברה
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', accept: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
-  if (ready && account) return <Navigate to="/admin" replace />;
+  if (ready && account) return <Navigate to={next} replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -94,7 +96,7 @@ export function Signup() {
     setBusy(true);
     try {
       await signup({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() || undefined, password: f.password, accept: true });
-      navigate('/admin', { replace: true });
+      navigate(next, { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -102,7 +104,7 @@ export function Signup() {
   };
 
   return (
-    <AuthShell subtitle="הרשמה חינם – משחק ניסיון מוכן מיד" foot={<span>כבר רשומים? <Link to="/login">כניסה</Link></span>}>
+    <AuthShell subtitle="הרשמה חינם – משחק ניסיון מוכן מיד" foot={<span>כבר רשומים? <Link to="/login" state={location.state}>כניסה</Link></span>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {/* <GoogleButton signup /> */}
       <form onSubmit={handleSubmit}>

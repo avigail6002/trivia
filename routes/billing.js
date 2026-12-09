@@ -47,7 +47,10 @@ router.post('/quote', (req, res) => {
     if (code && couponBlocked(req)) return res.status(429).json({ error: TOO_MANY });
     const q = purchases.quote(req.account.id, Number(productId), code);
     if (code && !q.coupon_ok) couponFailed(req, code, productId, q.message);
-    res.json({ price: q.price, discount: q.discount, total: q.total, coupon_ok: q.coupon_ok, message: q.message });
+    res.json({
+      price: q.price, discount: q.discount, total: q.total, coupon_ok: q.coupon_ok, message: q.message,
+      max_players: q.max_players, transfer_only: q.transfer_only,
+    });
   } catch (err) { fail(res, err); }
 });
 

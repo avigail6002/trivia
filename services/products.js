@@ -1,4 +1,6 @@
 // מוצרים: כרטיסי אירוע ומנויים. המחירים באגורות
+// coupon_only – תשלום בהעברה: הלקוח שולח בקשה (פנייה), מעביר את הכסף ומצרף אסמכתא,
+// ואחרי אישור התשלום המנהלת יוצרת לו קופון אישי שמממש את החבילה. בלי קופון כזה אי אפשר לרכוש אותה
 const { db } = require('../db');
 
 const KINDS = ['event', 'subscription'];
@@ -6,12 +8,12 @@ const KINDS = ['event', 'subscription'];
 const toProduct = (r) => (r ? {
   id: r.id, kind: r.kind, name: r.name, description: r.description, max_players: r.max_players,
   price_agorot: r.price_agorot, valid_hours: r.valid_hours, period_days: r.period_days,
-  active: Boolean(r.active), sort: r.sort, created_at: r.created_at,
+  active: Boolean(r.active), sort: r.sort, coupon_only: Boolean(r.coupon_only), created_at: r.created_at,
 } : null);
 
 // השדות שמוצגים ללקוחות (דף הנחיתה, החשבון שלי, מימוש קופון)
-const publicView = ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days }) =>
-  ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days });
+const publicView = ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days, coupon_only }) =>
+  ({ id, kind, name, description, max_players, price_agorot, valid_hours, period_days, coupon_only: Boolean(coupon_only) });
 
 const get = (id) => toProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(Number(id)));
 const list = () => db.prepare('SELECT * FROM products ORDER BY sort, id').all().map(toProduct);
@@ -29,6 +31,7 @@ function validate(body = {}, current = null) {
     period_days: Number(pick('period_days', 30)),
     active: pick('active', true) ? 1 : 0,
     sort: Number(pick('sort', 0)) || 0,
+    coupon_only: pick('coupon_only', false) ? 1 : 0,
   };
   const errors = [];
   if (!KINDS.includes(p.kind)) errors.push('סוג המוצר חייב להיות event או subscription');
@@ -41,16 +44,16 @@ function validate(body = {}, current = null) {
 }
 
 function create(p) {
-  const r = db.prepare(`INSERT INTO products (kind, name, description, max_players, price_agorot, valid_hours, period_days, active, sort)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(p.kind, p.name, p.description, p.max_players, p.price_agorot, p.valid_hours,
-    p.period_days, p.active, p.sort);
+  const r = db.prepare(`INSERT INTO products (kind, name, description, max_players, price_agorot, valid_hours, period_days, active, sort,
+    coupon_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(p.kind, p.name, p.description, p.max_players, p.price_agorot, p.valid_hours,
+    p.period_days, p.active, p.sort, p.coupon_only);
   return get(Number(r.lastInsertRowid));
 }
 
 function update(id, p) {
   db.prepare(`UPDATE products SET kind = ?, name = ?, description = ?, max_players = ?, price_agorot = ?, valid_hours = ?,
-    period_days = ?, active = ?, sort = ? WHERE id = ?`).run(p.kind, p.name, p.description, p.max_players, p.price_agorot,
-    p.valid_hours, p.period_days, p.active, p.sort, Number(id));
+    period_days = ?, active = ?, sort = ?, coupon_only = ? WHERE id = ?`).run(p.kind, p.name, p.description, p.max_players, p.price_agorot,
+    p.valid_hours, p.period_days, p.active, p.sort, p.coupon_only, Number(id));
   return get(id);
 }
 

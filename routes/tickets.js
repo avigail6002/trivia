@@ -2,6 +2,7 @@
 // כל הודעה נשלחת במייל למנהלת. פנייה של חשבון אחר – 404
 const express = require('express');
 const tickets = require('../services/tickets');
+const files = require('../services/ticketFiles');
 const mailer = require('../services/mailer');
 const rl = require('../services/rateLimit');
 const { isAdmin } = require('../middleware/auth');
@@ -40,9 +41,11 @@ router.get('/badge', handle((req) => (isAdmin(req)
   ? { unread: 0, waiting: tickets.counts().waiting }
   : { unread: tickets.unreadFor(req.account.id), waiting: 0 })));
 
+// פנייה חדשה: JSON, או multipart עם קבצים (files). בקשת רכישה בהעברה: product_id + players
 router.post('/', handle(async (req, res) => {
   if (!rl.hit('ticket-create', req.account.id, ...LIMITS.create)) throw new tickets.TicketError(TOO_MANY, 429);
-  const { ticket, messageId, body } = tickets.create(req.account.id, req.body || {});
+  const upload = await files.parse(req, res);
+  const { ticket, messageId, body } = tickets.create(req.account.id, req.body || {}, upload);
   await notifyAdmin(ticket, messageId, body, true);
   res.status(201);
   return { ticket };
@@ -54,10 +57,21 @@ router.get('/:id', handle((req) => {
   return { ticket: { ...t, customer_unread: false }, messages: tickets.messages(t.id) };
 }));
 
-router.post('/:id/messages', handle(async (req) => {
+// קובץ מצורף: צפייה, או הורדה עם ?download=1
+router.get('/:id/files/:fileId', (req, res) => {
+  try {
+    const t = own(req);
+    files.send(res, t.id, req.params.fileId, req.query.download === '1');
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+  }
+});
+
+router.post('/:id/messages', handle(async (req, res) => {
   const t = own(req);
   if (!rl.hit('ticket-message', req.account.id, ...LIMITS.message)) throw new tickets.TicketError(TOO_MANY, 429);
-  const { ticket, messageId, body } = tickets.customerMessage(t, req.account.id, req.body && req.body.body);
+  const upload = await files.parse(req, res);
+  const { ticket, messageId, body } = tickets.customerMessage(t, req.account.id, req.body && req.body.body, upload);
   await notifyAdmin(ticket, messageId, body, false);
   return { ticket, messages: tickets.messages(t.id) };
 }));

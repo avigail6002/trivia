@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { fmtDateTime } from '../components/format.js';
-import { ReplyBox, TOPICS, TicketStatus, TicketThread } from '../components/TicketThread.jsx';
+import { fmtDateTime, shekel } from '../components/format.js';
+import { FilePicker, ReplyBox, TOPICS, TicketStatus, TicketThread, messagePayload } from '../components/TicketThread.jsx';
+import { TransferSteps } from '../components/TransferRequest.jsx';
 
 // צור קשר (לקוח): הפניות שלי, פנייה חדשה וההתכתבות בכל פנייה. כל הודעה נשלחת לצוות במייל ונשמרת כאן
 
@@ -64,6 +65,7 @@ export function ContactNew() {
   const [params] = useSearchParams();
   const initialTopic = Object.hasOwn(TOPICS, params.get('topic') || '') ? params.get('topic') : 'general';
   const [form, setForm] = useState({ topic: initialTopic, subject: SUGGESTED_SUBJECT[initialTopic] || '', body: '' });
+  const [files, setFiles] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -73,7 +75,7 @@ export function ContactNew() {
     setError('');
     setBusy(true);
     try {
-      const { ticket } = await api('/api/tickets', { method: 'POST', body: form });
+      const { ticket } = await api('/api/tickets', { method: 'POST', body: messagePayload(form, files) });
       toast('הפנייה נשלחה. נחזור אליך בהקדם');
       navigate(`/admin/contact/${ticket.id}`, { replace: true });
     } catch (err) {
@@ -108,6 +110,10 @@ export function ContactNew() {
           <textarea id="t-body" rows={7} maxLength={5000} required value={form.body} onChange={set('body')}
             placeholder={form.topic === 'activate' ? 'ספרו לנו על האירוע: מתי, כמה משתתפים בערך…' : ''} />
         </div>
+        <div className="field">
+          <FilePicker value={files} onChange={setFiles} onError={setError} />
+          <p className="hint">אפשר לצרף תמונות או קובצי PDF (למשל צילום של אישור העברה), עד 5 קבצים של עד 8MB.</p>
+        </div>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy || !form.subject.trim() || !form.body.trim()}>{busy ? 'שולח…' : 'שליחת הפנייה'}</button>
           <Link className="btn btn-ghost" to="/admin/contact">ביטול</Link>
@@ -126,10 +132,10 @@ export function ContactTicket() {
   const load = useCallback(() => api(`/api/tickets/${id}`).then(setData).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
 
-  const send = async (body) => {
+  const send = async (body, files) => {
     try {
-      setData(await api(`/api/tickets/${id}/messages`, { method: 'POST', body: { body } }));
-      toast('ההודעה נשלחה');
+      setData(await api(`/api/tickets/${id}/messages`, { method: 'POST', body: messagePayload({ body }, files) }));
+      toast(files.length ? 'ההודעה והקבצים נשלחו' : 'ההודעה נשלחה');
       return true;
     } catch (err) {
       toast(err.message, 'error');
@@ -150,13 +156,53 @@ export function ContactTicket() {
         </div>
         <TicketStatus status={t.status} />
       </div>
-      <TicketThread messages={data.messages} viewer="customer" />
+      {t.request && <RequestProgress ticket={t} messages={data.messages} />}
+      <TicketThread messages={data.messages} viewer="customer" fileBase={`/api/tickets/${t.id}/files`} />
       <ReplyBox
         label="הודעה נוספת"
         submitLabel="שליחה"
         note={t.status === 'closed' ? 'הפנייה סגורה. שליחת הודעה תפתח אותה מחדש.' : ''}
+        fileHint={t.request && !t.request.coupon_id ? 'העברתם את התשלום? צרפו כאן צילום מסך או PDF של אישור ההעברה.' : ''}
         onSend={send}
       />
     </>
+  );
+}
+
+// בקשת רכישה בהעברה: באיזה שלב הבקשה ומה עושים עכשיו
+function RequestProgress({ ticket, messages }) {
+  const r = ticket.request;
+  const answered = messages.some((m) => m.kind === 'message' && m.author === 'admin');
+  const proof = messages.some((m) => m.author === 'customer' && m.files?.length);
+  const step = r.coupon_id ? (r.coupon_used ? 5 : 4) : proof ? 4 : answered ? 3 : 2;
+  const NOW = {
+    2: 'קיבלנו את הבקשה. נחזור אליך בקרוב עם פרטי החשבון להעברה.',
+    3: 'אחרי שתעבירו את התשלום, צרפו כאן למטה צילום של אישור ההעברה.',
+    4: 'קיבלנו את האסמכתא. כשנאשר שהתשלום התקבל, יישלח אליך קוד קופון אישי.',
+  };
+  return (
+    <section className="card transfer-status" aria-label="מצב הבקשה">
+      <div className="transfer-product">
+        <div>
+          <b>בקשת רכישה: {r.product_name}</b>
+          <span className="sub-note">עד {r.players} משתתפים</span>
+        </div>
+        {r.price_agorot != null && <span className="transfer-price">{shekel(r.price_agorot)}</span>}
+      </div>
+      <TransferSteps current={step} compact />
+      {r.coupon_code ? (
+        <div className="transfer-coupon">
+          <span>{r.coupon_used ? 'הקופון מומש והחבילה פעילה 🎉' : 'התשלום אושר! קוד הקופון שלך:'}</span>
+          <span className="code-chip">{r.coupon_code}</span>
+          {!r.coupon_used && (
+            <Link className="btn btn-primary btn-sm" to={`/admin/account?buy=${r.product_id}&code=${encodeURIComponent(r.coupon_code)}`}>
+              למימוש הקוד
+            </Link>
+          )}
+        </div>
+      ) : (
+        <p className="transfer-now">{NOW[step]}</p>
+      )}
+    </section>
   );
 }

@@ -56,12 +56,12 @@ function summary() {
       COALESCE(SUM((kind = 'signup' OR (kind = 'google' AND reason = 'new_account')) AND ok = 1), 0) AS signups,
       COALESCE(SUM(kind = 'signup' AND ok = 0), 0) AS failed_signups,
       COUNT(DISTINCT CASE WHEN ok = 0 THEN ip END) AS failed_ips
-    FROM auth_events WHERE at >= datetime('now','localtime','-1 day')`).get();
+    FROM auth_events WHERE at >= datetime(il_now(),'-1 day')`).get();
   return { ...r };
 }
 
 function prune() {
-  return db.prepare(`DELETE FROM auth_events WHERE at < datetime('now','localtime','-${KEEP_DAYS} days')`).run().changes;
+  return db.prepare(`DELETE FROM auth_events WHERE at < datetime(il_now(),'-${KEEP_DAYS} days')`).run().changes;
 }
 
 module.exports = { record, list, summary, prune, KINDS, REASONS };

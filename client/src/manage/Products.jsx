@@ -5,7 +5,9 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PRODUCT_KIND, shekel } from '../components/format.js';
 
-const EMPTY = { kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0 };
+const EMPTY = {
+  kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0, coupon_only: true,
+};
 
 // מחירים וחבילות + משחק ניסיון חינם (מתג ומספר משתתפים)
 export default function Products() {
@@ -23,7 +25,27 @@ export default function Products() {
     setTrial(v);
     setTrialSaved(v);
   };
-  useEffect(() => { api('/api/admin/settings').then(applyTrial).catch(() => {}); }, []);
+  const [transfer, setTransfer] = useState(null);   // פרטי החשבון להעברה, כפי שבטופס
+  const [transferSaved, setTransferSaved] = useState(null);
+  useEffect(() => {
+    api('/api/admin/settings').then((s) => {
+      applyTrial(s);
+      setTransfer(s.transfer_details || '');
+      setTransferSaved(s.transfer_details || '');
+    }).catch(() => {});
+  }, []);
+
+  const saveTransfer = async (e) => {
+    e.preventDefault();
+    try {
+      const s = await api('/api/admin/settings', { method: 'PUT', body: { transfer_details: transfer } });
+      setTransfer(s.transfer_details || '');
+      setTransferSaved(s.transfer_details || '');
+      toast('פרטי ההעברה נשמרו');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
   const trialDirty = trial && JSON.stringify(trial) !== JSON.stringify(trialSaved);
 
   const saveTrial = async (e) => {
@@ -88,6 +110,20 @@ export default function Products() {
         </form>
       )}
 
+      {transfer !== null && (
+        <form className="card transfer-settings" onSubmit={saveTransfer}>
+          <label htmlFor="transfer-details"><b>🏦 פרטי החשבון להעברה בנקאית</b></label>
+          <p className="hint">
+            לחבילות שמסומנות "תשלום בהעברה". בפנייה של בקשת רכישה, הכפתור "הוספת פרטי ההעברה למענה" מכניס את הטקסט הזה לתשובה ללקוח.
+          </p>
+          <textarea id="transfer-details" rows={4} maxLength={2000} value={transfer} onChange={(e) => setTransfer(e.target.value)}
+            placeholder={'בנק: …  סניף: …\nמספר חשבון: …\nעל שם: …'} />
+          <div className="actions">
+            <button type="submit" className="btn btn-outline btn-sm" disabled={transfer === transferSaved}>שמירה</button>
+          </div>
+        </form>
+      )}
+
       <div className="card table-wrap">
         <table className="table">
           <thead>
@@ -97,7 +133,11 @@ export default function Products() {
             {items.map((p) => (
               <tr key={p.id} className={p.active ? '' : 'row-muted'}>
                 <td className="num">{p.sort}</td>
-                <td><div className="q-text">{p.name}</div>{p.description && <div className="sub-note">{p.description}</div>}</td>
+                <td>
+                  <div className="q-text">{p.name}</div>
+                  {p.description && <div className="sub-note">{p.description}</div>}
+                  {p.coupon_only && <span className="badge transfer-badge">🏦 תשלום בהעברה</span>}
+                </td>
                 <td>{PRODUCT_KIND[p.kind] || p.kind}</td>
                 <td>{shekel(p.price_agorot)}</td>
                 <td>עד {p.max_players}</td>
@@ -138,6 +178,7 @@ function ProductForm({ item, onClose, onSaved }) {
     const body = {
       kind: f.kind, name: f.name.trim(), description: (f.description || '').trim(), max_players: Number(f.max_players),
       price_agorot: price, valid_hours: Number(f.valid_hours), period_days: Number(f.period_days), active: Boolean(f.active), sort: Number(f.sort) || 0,
+      coupon_only: Boolean(f.coupon_only),
     };
     setBusy(true);
     try {
@@ -203,6 +244,14 @@ function ProductForm({ item, onClose, onSaved }) {
           <input type="number" id="pf-sort" value={f.sort} onChange={set('sort')} />
         </div>
       </div>
+      <label className="check-line">
+        <input type="checkbox" checked={Boolean(f.coupon_only)} onChange={set('coupon_only')} />
+        <span>🏦 תשלום בהעברה בנקאית (בלי סליקה)</span>
+      </label>
+      <p className="hint">
+        הלקוח רואה "בחירה בחבילה" במקום "קנייה", עם הסבר איך זה עובד, ושולח בקשה (פנייה) עם מספר המשתתפים. אחרי שאת מאשרת שהכסף התקבל,
+        יוצרים מתוך הפנייה קופון אישי שמפעיל את החבילה. בלי קופון כזה אי אפשר לרכוש אותה.
+      </p>
       <label className="check-line">
         <input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} />
         <span>פעיל (מוצג ללקוחות)</span>

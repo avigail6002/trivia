@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
+const { localDate } = require('../tz');
 const multer = require('multer');
 const { db, RECEIPT_DIR, BRAND_DIR } = require('../db');
 const { imageInfo } = require('../services/imageInfo');
@@ -18,6 +19,7 @@ const purchases = require('../services/purchases');
 const settings = require('../services/settings');
 const ideas = require('../services/ideas');
 const tickets = require('../services/tickets');
+const ticketFiles = require('../services/ticketFiles');
 const landing = require('../services/landing');
 const legal = require('../services/legal');
 const Q = require('../services/questions');
@@ -42,11 +44,11 @@ const log = (req, action, target, details) => audit.log(req.account, action, tar
 // ---------- לוח בקרה ----------
 router.get('/stats', handle(() => {
   const one = (sql, ...p) => db.prepare(sql).get(...p);
-  const month = new Date().toISOString().slice(0, 7);
+  const month = localDate().slice(0, 7);
   return {
     customers: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner'`).n,
     blocked: one(`SELECT COUNT(*) AS n FROM accounts WHERE status = 'blocked'`).n,
-    signups_week: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner' AND created_at >= datetime('now','localtime','-7 days')`).n,
+    signups_week: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner' AND created_at >= datetime(il_now(),'-7 days')`).n,
     revenue_month_agorot: one(`SELECT COALESCE(SUM(paid_agorot), 0) AS n FROM purchases WHERE status = 'paid' AND substr(paid_at, 1, 7) = ?`, month).n,
     purchases_month: one(`SELECT COUNT(*) AS n FROM purchases WHERE status IN ('paid','granted') AND substr(paid_at, 1, 7) = ?`, month).n,
     active_games: one(`SELECT COUNT(*) AS n FROM games WHERE status = 'live'`).n,
@@ -218,6 +220,11 @@ router.put('/settings', handle((req) => {
     settings.set('trial_players', n);
   }
   if (body.trial_enabled !== undefined) settings.set('trial_enabled', Boolean(body.trial_enabled));
+  if (body.transfer_details !== undefined) {
+    const text = String(body.transfer_details ?? '').replace(/\r\n/g, '\n').trim();
+    if (text.length > 2000) throw bad('פרטי ההעברה ארוכים מדי (עד 2000 תווים)');
+    settings.set('transfer_details', text);
+  }
   const after = settings.all();
   log(req, 'settings_update', 'settings', { before, after });
   return after;
@@ -458,15 +465,30 @@ router.get('/tickets/:id', handle((req) => {
   return { ticket: { ...t, admin_unread: false }, messages: tickets.messages(t.id) };
 }));
 
-// מענה: { body, close } – close חסר = true (המענה סוגר את הפנייה). המענה נשלח ללקוח במייל
-router.post('/tickets/:id/reply', handle(async (req) => {
+// מענה: { body, close } – close חסר = true (המענה סוגר את הפנייה). המענה נשלח ללקוח במייל.
+// JSON, או multipart עם קבצים (files) – אז close מגיע כטקסט ('false' = להשאיר פתוחה)
+router.post('/tickets/:id/reply', handle(async (req, res) => {
   const t = mustTicket(req.params.id);
-  const close = !(req.body && req.body.close === false);
-  const { ticket, messageId, body } = tickets.adminReply(t, req.account.id, req.body && req.body.body, { close });
+  const upload = await ticketFiles.parse(req, res);
+  const close = !(req.body && (req.body.close === false || req.body.close === 'false'));
+  const { ticket, messageId, body } = tickets.adminReply(t, req.account.id, req.body && req.body.body, { close }, upload);
   const sent = ticket.email ? (await mailer.sendTicketReply(ticket, body)).ok : false;
   if (sent) tickets.markEmailed(messageId);
-  log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent });
+  log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent, files: upload.length });
   return { ticket, messages: tickets.messages(t.id), sent };
+}));
+
+// קובץ מצורף: צפייה, או הורדה עם ?download=1
+router.get('/tickets/:id/files/:fileId', (req, res) => {
+  ticketFiles.send(res, Number(req.params.id), req.params.fileId, req.query.download === '1');
+});
+
+// קישור הקופון שנוצר לבקשת רכישה: { coupon_id }
+router.post('/tickets/:id/coupon', handle((req) => {
+  const t = mustTicket(req.params.id);
+  const ticket = tickets.linkCoupon(t, Number(req.body && req.body.coupon_id));
+  log(req, 'ticket_coupon', `ticket:${t.id}`, { email: t.email, coupon_id: ticket.request && ticket.request.coupon_id });
+  return { ticket, messages: tickets.messages(t.id) };
 }));
 
 router.post('/tickets/:id/status', handle((req) => {

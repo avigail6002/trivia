@@ -1,8 +1,13 @@
 // פניות (צור קשר): הלקוח פותח פנייה ומוסיף הודעות, המנהלת עונה. כל הודעה נשלחת במייל לצד השני ונשמרת כאן.
 // סטטוס: מענה של המנהלת סוגר את הפנייה (ברירת מחדל, אפשר לבחור להשאיר פתוחה); הודעה חדשה של הלקוח פותחת אותה שוב.
-// שינויי סטטוס נשמרים כאירועים (kind = closed | reopened) כדי שכל מהלך הפנייה יופיע בהיסטוריה
+// שינויי סטטוס נשמרים כאירועים (kind = closed | reopened) כדי שכל מהלך הפנייה יופיע בהיסטוריה.
+// לכל הודעה אפשר לצרף קבצים (ticketFiles). בקשת רכישה בהעברה (req_product_id, req_players) היא פנייה בתחום billing;
+// אחרי אישור התשלום המנהלת יוצרת קופון אישי ומקשרת אותו לפנייה (req_coupon_id)
 const { db } = require('../db');
 const { tx } = require('./game');
+const files = require('./ticketFiles');
+const products = require('./products');
+const coupons = require('./coupons');
 const TOPICS = require('../shared/ticket-topics.json');
 
 const MAX_SUBJECT = 150;
@@ -17,37 +22,89 @@ class TicketError extends Error {
 
 const clean = (v) => String(v ?? '').replace(/\r\n/g, '\n').trim();
 
-function validateBody(v) {
+// הודעה: טקסט, או קבצים מצורפים בלי טקסט
+function validateBody(v, fileCount = 0) {
   const body = clean(v);
-  if (!body) throw new TicketError('נא לכתוב הודעה');
+  if (!body && !fileCount) throw new TicketError('נא לכתוב הודעה');
   if (body.length > MAX_BODY) throw new TicketError(`ההודעה ארוכה מדי (עד ${MAX_BODY} תווים)`);
   return body;
 }
 
-function validateNew(input = {}) {
-  const topic = Object.hasOwn(TOPICS, input.topic) ? input.topic : 'general';
-  const subject = clean(input.subject).replace(/\s+/g, ' ');
+// בקשת רכישה: { product_id, players }. החבילה חייבת להיות פעילה
+function validateRequest(input) {
+  if (input.product_id === undefined || input.product_id === '' || input.product_id === null) return null;
+  const product = products.get(input.product_id);
+  if (!product || !product.active) throw new TicketError('החבילה לא נמצאה');
+  const players = input.players === undefined || input.players === '' ? product.max_players : Number(input.players);
+  if (!Number.isInteger(players) || players < 1 || players > 100000) throw new TicketError('נא לכתוב מספר משתתפים תקין');
+  return { product, players };
+}
+
+function validateNew(input = {}, fileCount = 0) {
+  const request = validateRequest(input);
+  const topic = request ? 'billing' : Object.hasOwn(TOPICS, input.topic) ? input.topic : 'general';
+  let subject = clean(input.subject).replace(/\s+/g, ' ');
+  if (!subject && request) subject = `בקשה לרכישת ${request.product.name} – עד ${request.players} משתתפים`;
   if (!subject) throw new TicketError('נא לכתוב נושא לפנייה');
   if (subject.length > MAX_SUBJECT) throw new TicketError(`הנושא ארוך מדי (עד ${MAX_SUBJECT} תווים)`);
-  return { topic, subject, body: validateBody(input.body) };
+  let body = clean(input.body);
+  if (request && !body) body = `אני רוצה לרכוש את החבילה "${request.product.name}" עד ${request.players} משתתפים.`;
+  return { topic, subject, body: validateBody(body, fileCount), request };
 }
 
 const TICKET_SQL = `SELECT t.*, a.email, a.name AS account_name, a.phone AS account_phone,
+    p.name AS req_product_name, p.kind AS req_product_kind, p.price_agorot AS req_product_price, p.max_players AS req_product_players,
+    c.code AS req_coupon_code, c.used_count AS req_coupon_used,
     (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message') AS message_count,
+    (SELECT COUNT(*) FROM ticket_files f WHERE f.ticket_id = t.id) AS file_count,
     (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message' ORDER BY m.id DESC LIMIT 1) AS last_body
-  FROM tickets t LEFT JOIN accounts a ON a.id = t.account_id`;
+  FROM tickets t LEFT JOIN accounts a ON a.id = t.account_id
+  LEFT JOIN products p ON p.id = t.req_product_id LEFT JOIN coupons c ON c.id = t.req_coupon_id`;
 
 const toTicket = (r) => (r ? {
   id: r.id, account_id: r.account_id, topic: r.topic, topic_label: TOPICS[r.topic] || r.topic, subject: r.subject,
   status: r.status, last_author: r.last_author, admin_unread: Boolean(r.admin_unread), customer_unread: Boolean(r.customer_unread),
-  created_at: r.created_at, updated_at: r.updated_at, closed_at: r.closed_at, message_count: r.message_count,
+  created_at: r.created_at, updated_at: r.updated_at, closed_at: r.closed_at, message_count: r.message_count, file_count: r.file_count,
   preview: String(r.last_body || '').slice(0, 140), email: r.email, account_name: r.account_name, account_phone: r.account_phone,
+  request: r.req_product_id ? {
+    product_id: r.req_product_id, product_name: r.req_product_name || `חבילה #${r.req_product_id}`, product_kind: r.req_product_kind,
+    price_agorot: r.req_product_price, product_players: r.req_product_players, players: r.req_players,
+    coupon_id: r.req_coupon_id, coupon_code: r.req_coupon_code || '', coupon_used: Boolean(r.req_coupon_used),
+  } : null,
 } : null);
 
 const get = (id) => toTicket(db.prepare(`${TICKET_SQL} WHERE t.id = ?`).get(Number(id)));
 
-const messages = (ticketId) => db.prepare(`SELECT id, kind, author, body, emailed, created_at FROM ticket_messages
-  WHERE ticket_id = ? ORDER BY id`).all(Number(ticketId)).map((m) => ({ ...m, emailed: Boolean(m.emailed) }));
+// ההודעות וקבצי כל הודעה
+function messages(ticketId) {
+  const byMessage = new Map();
+  for (const f of files.forTicket(ticketId)) {
+    if (!byMessage.has(f.message_id)) byMessage.set(f.message_id, []);
+    byMessage.get(f.message_id).push(f);
+  }
+  return db.prepare(`SELECT id, kind, author, body, emailed, created_at FROM ticket_messages
+    WHERE ticket_id = ? ORDER BY id`).all(Number(ticketId))
+    .map((m) => ({ ...m, emailed: Boolean(m.emailed), files: byMessage.get(m.id) || [] }));
+}
+
+// הטקסט שנשלח במייל: ההודעה ורשימת הקבצים שצורפו
+function mailText(body, list = []) {
+  if (!list.length) return body;
+  const names = list.map((f) => `📎 ${files.displayName(f)}`).join('\n');
+  return body ? `${body}\n\n${names}` : names;
+}
+
+// כתיבת הודעה + קבצים בטרנזקציה. קבצים שנכתבו לדיסק נמחקים אם הטרנזקציה נכשלה
+function withFiles(list, fn) {
+  files.validate(list);
+  let written = [];
+  try {
+    return tx(() => fn((ticketId, messageId, author) => { written = written.concat(files.save(ticketId, messageId, author, list)); }));
+  } catch (err) {
+    files.discard(written);
+    throw err;
+  }
+}
 
 const forAccount = (accountId) =>
   db.prepare(`${TICKET_SQL} WHERE t.account_id = ? ORDER BY t.updated_at DESC, t.id DESC`).all(Number(accountId)).map(toTicket);
@@ -59,49 +116,61 @@ function insertMessage(ticketId, kind, author, authorId, body = '') {
 }
 
 function setStatusRow(ticketId, status) {
-  db.prepare(`UPDATE tickets SET status = ?, closed_at = CASE WHEN ? = 'closed' THEN datetime('now','localtime') ELSE NULL END,
-    updated_at = datetime('now','localtime') WHERE id = ?`).run(status, status, ticketId);
+  db.prepare(`UPDATE tickets SET status = ?, closed_at = CASE WHEN ? = 'closed' THEN il_now() ELSE NULL END,
+    updated_at = il_now() WHERE id = ?`).run(status, status, ticketId);
 }
 
-// פנייה חדשה של לקוח. מחזיר { ticket, messageId, body } (body – ההודעה כפי שנשמרה)
-function create(accountId, input) {
-  const { topic, subject, body } = validateNew(input);
-  return tx(() => {
-    const r = db.prepare('INSERT INTO tickets (account_id, topic, subject) VALUES (?, ?, ?)').run(accountId, topic, subject);
+// פנייה חדשה של לקוח. upload – קבצים מצורפים (multer).
+// מחזיר { ticket, messageId, body } (body – הטקסט למייל: ההודעה ושמות הקבצים)
+function create(accountId, input, upload = []) {
+  const { topic, subject, body, request } = validateNew(input, upload.length);
+  return withFiles(upload, (attach) => {
+    const r = db.prepare('INSERT INTO tickets (account_id, topic, subject, req_product_id, req_players) VALUES (?, ?, ?, ?, ?)')
+      .run(accountId, topic, subject, request ? request.product.id : null, request ? request.players : null);
     const id = Number(r.lastInsertRowid);
     const messageId = insertMessage(id, 'message', 'customer', accountId, body);
-    return { ticket: get(id), messageId, body };
+    attach(id, messageId, 'customer');
+    return { ticket: get(id), messageId, body: mailText(body, upload) };
   });
 }
 
 // הודעה של הלקוח בפנייה קיימת – פנייה סגורה נפתחת מחדש
-function customerMessage(ticket, accountId, text) {
-  const body = validateBody(text);
-  return tx(() => {
+function customerMessage(ticket, accountId, text, upload = []) {
+  const body = validateBody(text, upload.length);
+  return withFiles(upload, (attach) => {
     if (ticket.status === 'closed') {
       insertMessage(ticket.id, 'reopened', 'customer', accountId);
       setStatusRow(ticket.id, 'open');
     }
     const messageId = insertMessage(ticket.id, 'message', 'customer', accountId, body);
-    db.prepare(`UPDATE tickets SET last_author = 'customer', admin_unread = 1, updated_at = datetime('now','localtime')
+    attach(ticket.id, messageId, 'customer');
+    db.prepare(`UPDATE tickets SET last_author = 'customer', admin_unread = 1, updated_at = il_now()
       WHERE id = ?`).run(ticket.id);
-    return { ticket: get(ticket.id), messageId, body };
+    return { ticket: get(ticket.id), messageId, body: mailText(body, upload) };
   });
 }
 
 // מענה של המנהלת. close (ברירת מחדל true) – הפנייה נסגרת עם המענה
-function adminReply(ticket, adminId, text, { close = true } = {}) {
-  const body = validateBody(text);
-  return tx(() => {
+function adminReply(ticket, adminId, text, { close = true } = {}, upload = []) {
+  const body = validateBody(text, upload.length);
+  return withFiles(upload, (attach) => {
     const messageId = insertMessage(ticket.id, 'message', 'admin', adminId, body);
+    attach(ticket.id, messageId, 'admin');
     db.prepare(`UPDATE tickets SET last_author = 'admin', customer_unread = 1, admin_unread = 0,
-      updated_at = datetime('now','localtime') WHERE id = ?`).run(ticket.id);
+      updated_at = il_now() WHERE id = ?`).run(ticket.id);
     if (close && ticket.status !== 'closed') {
       insertMessage(ticket.id, 'closed', 'admin', adminId);
       setStatusRow(ticket.id, 'closed');
     }
-    return { ticket: get(ticket.id), messageId, body };
+    return { ticket: get(ticket.id), messageId, body: mailText(body, upload) };
   });
+}
+
+// קישור הקופון שנוצר לבקשת הרכישה
+function linkCoupon(ticket, couponId) {
+  if (!coupons.get(couponId)) throw new TicketError('הקופון לא נמצא', 404);
+  db.prepare('UPDATE tickets SET req_coupon_id = ? WHERE id = ?').run(Number(couponId), ticket.id);
+  return get(ticket.id);
 }
 
 // שינוי סטטוס ידני (המנהלת)
@@ -169,6 +238,6 @@ const unreadFor = (accountId) =>
   db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE account_id = ? AND customer_unread = 1').get(Number(accountId)).n;
 
 module.exports = {
-  TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus,
+  TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, linkCoupon,
   markEmailed, markRead, list, counts, unreadFor,
 };

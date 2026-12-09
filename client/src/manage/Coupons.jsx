@@ -8,7 +8,7 @@ import { PURCHASE_STATUS, fmtDate, fmtDateTime, shekel } from '../components/for
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
-  code: '', kind: 'percent', value: '10', product_ids: [], allowed_emails: '', max_uses: '1', per_account: 1,
+  code: '', kind: 'percent', value: '10', product_ids: [], allowed_emails: '', max_uses: '1', per_account: 1, max_players: '',
   valid_from: '', valid_until: '', active: true, note: '',
 };
 
@@ -90,6 +90,7 @@ export default function Coupons() {
     value: c.kind === 'fixed' ? String(c.value / 100) : String(c.value),
     allowed_emails: c.allowed_emails.join('\n'),
     max_uses: c.max_uses ?? '',
+    max_players: c.max_players ?? '',
     valid_from: c.valid_from || '',
     valid_until: c.valid_until || '',
     note: c.note || '',
@@ -130,7 +131,10 @@ export default function Coupons() {
                 </td>
                 <td><span className={`badge ${STATE[couponState(c)].cls}`}>{STATE[couponState(c)].label}</span></td>
                 <td>{KIND[c.kind]}{c.kind !== 'free' && ` · ${valueText(c)}`}</td>
-                <td>{c.product_ids.length ? c.product_ids.map(productName).join(', ') : 'כל החבילות'}</td>
+                <td>
+                  {c.product_ids.length ? c.product_ids.map(productName).join(', ') : 'כל החבילות'}
+                  {c.max_players && <div className="sub-note">עד {c.max_players} משתתפים</div>}
+                </td>
                 <td title={c.allowed_emails.join('\n')}>
                   {!c.allowed_emails.length ? 'כולם' : c.allowed_emails.length === 1
                     ? <span dir="ltr">{c.allowed_emails[0]}</span> : `${c.allowed_emails.length} כתובות`}
@@ -168,7 +172,8 @@ export default function Coupons() {
   );
 }
 
-function CouponForm({ item, products, onClose, onSaved }) {
+// טופס קופון – גם מדף הפנייה (בקשת רכישה בהעברה), עם פרטים מוכנים מראש. onSaved(הקופון שנשמר)
+export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -195,14 +200,16 @@ function CouponForm({ item, products, onClose, onSaved }) {
     const body = {
       code: f.code.trim(), kind: f.kind, value, product_ids: f.product_ids, allowed_emails: f.allowed_emails,
       max_uses: f.max_uses === '' ? null : Number(f.max_uses), per_account: Number(f.per_account),
+      max_players: f.max_players === '' || f.max_players == null ? null : Number(f.max_players),
       valid_from: f.valid_from || null, valid_until: f.valid_until || null, active: Boolean(f.active), note: f.note.trim(),
     };
     setBusy(true);
     try {
-      if (item.id) await api(`/api/admin/coupons/${item.id}`, { method: 'PUT', body });
-      else await api('/api/admin/coupons', { method: 'POST', body });
+      const saved = item.id
+        ? await api(`/api/admin/coupons/${item.id}`, { method: 'PUT', body })
+        : await api('/api/admin/coupons', { method: 'POST', body });
       toast('הקופון נשמר');
-      onSaved();
+      onSaved(saved);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -218,6 +225,7 @@ function CouponForm({ item, products, onClose, onSaved }) {
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}
     >
+      {intro}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="field">
         <label htmlFor="cf-code">קוד <small className="muted">(ריק = קוד אקראי)</small></label>
@@ -247,6 +255,10 @@ function CouponForm({ item, products, onClose, onSaved }) {
         <div className="field">
           <label htmlFor="cf-per">שימושים לכל חשבון <small className="muted">(0 = ללא הגבלה)</small></label>
           <input type="number" id="cf-per" min={0} value={f.per_account} onChange={set('per_account')} />
+        </div>
+        <div className="field">
+          <label htmlFor="cf-players">מספר משתתפים <small className="muted">(ריק = כמו בחבילה)</small></label>
+          <input type="number" id="cf-players" min={1} value={f.max_players ?? ''} onChange={set('max_players')} />
         </div>
       </div>
       <div className="row">

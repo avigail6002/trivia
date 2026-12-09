@@ -130,7 +130,7 @@ function linkGoogle(id, sub) {
 }
 
 function touchLogin(id) {
-  db.prepare(`UPDATE accounts SET last_login = datetime('now','localtime'), login_count = login_count + 1 WHERE id = ?`).run(id);
+  db.prepare(`UPDATE accounts SET last_login = il_now(), login_count = login_count + 1 WHERE id = ?`).run(id);
 }
 
 function setPassword(id, password) {
@@ -189,7 +189,7 @@ function consumeResetToken(token, password) {
   if (!acc) return null;
   db.exec('BEGIN');
   try {
-    const r = db.prepare(`UPDATE password_resets SET used_at = datetime('now','localtime') WHERE id = ? AND used_at IS NULL`).run(row.id);
+    const r = db.prepare(`UPDATE password_resets SET used_at = il_now() WHERE id = ? AND used_at IS NULL`).run(row.id);
     if (!r.changes) { db.exec('ROLLBACK'); return null; }
     setPassword(acc.id, password);
     dropSessions(acc.id);

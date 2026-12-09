@@ -4,6 +4,7 @@ import Logo7Boom from '../components/Logo7Boom.jsx';
 import { useAuth } from '../auth.jsx';
 import { makeContent } from './landingContent.js';
 import BoomShowcase from './BoomShowcase.jsx';
+import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
 
 // דף הנחיתה הציבורי של 7-בום: הסבר קצר, הדגמה, מחירים, שאלות נפוצות והרשמה.
@@ -46,6 +47,24 @@ function useLanding() {
   }, []);
   const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
   return { c, ready: Boolean(data), trial: data?.trial_players || 0 };
+}
+
+// חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך ההרשמה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
+function TransferCta({ product }) {
+  const { account } = useAuth() || {};
+  const to = `/admin/account?request=${product.id}`;
+  return (
+    <>
+      <p className="ln-transfer-note">🏦 תשלום בהעברה בנקאית</p>
+      <details className="ln-transfer">
+        <summary>איך זה עובד?</summary>
+        <ol>
+          {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
+        </ol>
+      </details>
+      <Link to={account ? to : '/signup'} state={account ? undefined : { from: to }} className="ln-btn ln-btn-primary">בחירה בחבילה</Link>
+    </>
+  );
 }
 
 function Pricing({ c }) {
@@ -92,7 +111,9 @@ function Pricing({ c }) {
               {validityText(p) && <span className="ln-price-per"> {validityText(p)}</span>}
             </p>
             {p.max_players ? <p className="ln-price-meta">עד {p.max_players} משתתפים</p> : null}
-            <Link to="/signup" className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>
+            {p.coupon_only
+              ? <TransferCta product={p} />
+              : <Link to="/signup" className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
           </article>
         ))}
       </div>

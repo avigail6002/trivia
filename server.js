@@ -1,5 +1,6 @@
 // שרת המשחק: מערכת ניהול, מסך הקרנה ונקודת קצה לימות המשיח
 require('dotenv').config();
+require('./tz');   // שעון ישראל לכל התהליך – לפני כל השאר
 const path = require('node:path');
 const http = require('node:http');
 const express = require('express');

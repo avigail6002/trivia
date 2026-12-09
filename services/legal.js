@@ -4,12 +4,13 @@
 // מסמך שלא נערך נשאר ברירת המחדל (ומתעדכן עם הקוד). תאריך העדכון נקבע אוטומטית כשמסמך משתנה
 const DEF = require('../shared/legal-content.json');
 const settings = require('./settings');
+const { localDate } = require('../tz');
 
 const KEY = 'legal';
 const DOCS = DEF.order;
 const MAX = { title: 120, intro: 3000, heading: 200, para: 3000, sections: 60, paras: 40, vars: 300 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDate();
 const clean = (v, max) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max) : '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

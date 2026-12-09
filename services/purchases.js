@@ -56,14 +56,25 @@ function mustProduct(productId, { activeOnly = true } = {}) {
   return p;
 }
 
+// חבילה בתשלום בהעברה נרכשת רק עם קופון שמכסה את כל המחיר (הקופון האישי שהמנהלת יוצרת אחרי אישור ההעברה)
+const TRANSFER_ONLY = 'החבילה הזו נרכשת בהעברה בנקאית: שלחו בקשה, ואחרי שנאשר את התשלום תקבלו קוד קופון אישי לרכישה';
+const transferBlocked = (product, c, total) => product.coupon_only && (!c || total > 0);
+
+// החבילה כפי שתירכש עם הקופון: קופון עם מספר משתתפים משלו גובר על מספר המשתתפים שבחבילה
+const withCoupon = (product, c) => (c && c.max_players ? { ...product, max_players: c.max_players } : product);
+
 // הצעת מחיר. coupon_ok: null = לא נשלח קוד
 function quote(accountId, productId, code) {
   const product = mustProduct(productId);
   const c = code ? coupons.byCode(code) : null;
   const verdict = code ? coupons.check(c, product, accountId) : null;
-  const pr = coupons.price(product, verdict && verdict.ok ? c : null);
+  const ok = verdict && verdict.ok;
+  const pr = coupons.price(product, ok ? c : null);
+  const blocked = transferBlocked(product, ok ? c : null, pr.total);
   return {
-    product, ...pr, coupon_ok: verdict ? verdict.ok : null, message: verdict ? verdict.message : '',
+    product, ...pr, coupon_ok: verdict ? verdict.ok : null,
+    message: verdict && !(ok && blocked) ? verdict.message : blocked && code ? 'הקופון אינו מכסה את החבילה הזו' : '',
+    max_players: withCoupon(product, ok ? c : null).max_players, transfer_only: blocked,
   };
 }
 
@@ -92,7 +103,7 @@ function markPaid(id, provider = '', ref = '', status = 'paid') {
       validUntil = base + p.period_days * DAY;
     }
     db.prepare(`UPDATE purchases SET status = ?, provider = CASE WHEN ? <> '' THEN ? ELSE provider END,
-      provider_ref = ?, paid_at = datetime('now','localtime'), valid_until = ? WHERE id = ?`)
+      provider_ref = ?, paid_at = il_now(), valid_until = ? WHERE id = ?`)
       .run(status, provider, provider, String(ref || ''), validUntil, p.id);
     return toPurchase(get(p.id));
   });
@@ -123,10 +134,11 @@ function create(accountId, productId, code) {
       if (!verdict.ok) throw new BillingError(verdict.message, 400, { coupon_failed: true });
     }
     const pr = coupons.price(product, c);
+    if (transferBlocked(product, c, pr.total)) throw new BillingError(TRANSFER_ONLY, 400, { transfer_only: true });
     const r = db.prepare(`INSERT INTO purchases (account_id, product_id, kind, product_name, max_players, valid_hours, period_days,
       price_agorot, discount_agorot, paid_agorot, coupon_id, coupon_code, status, created_ms)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).run(accountId, product.id, product.kind, product.name,
-      product.max_players, product.valid_hours, product.period_days, pr.price, pr.discount, pr.total,
+      withCoupon(product, c).max_players, product.valid_hours, product.period_days, pr.price, pr.discount, pr.total,
       c ? c.id : null, c ? c.code : '', Date.now());
     const id = Number(r.lastInsertRowid);
     if (c) {
@@ -365,8 +377,9 @@ function couponOffers(accountId, code) {
   let message = '';
   for (const product of products.listActive()) {
     const verdict = coupons.check(c, product, accountId);
-    if (verdict.ok) offers.push({ product: products.publicView(product), ...coupons.price(product, c) });
-    else if (!message) message = verdict.message;
+    const pr = verdict.ok ? coupons.price(product, c) : null;
+    if (pr && !transferBlocked(product, c, pr.total)) offers.push({ product: products.publicView(withCoupon(product, c)), ...pr });
+    else if (!message) message = verdict.ok ? 'הקופון אינו חל על אף חבילה זמינה' : verdict.message;
   }
   if (!offers.length) return { ok: false, message: c && c.product_ids.length ? 'הקופון אינו חל על אף חבילה זמינה' : message || 'קוד הקופון אינו תקין', offers };
   offers.sort((a, b) => a.total - b.total);

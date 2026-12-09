@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
+import { TransferRequestDialog } from '../components/TransferRequest.jsx';
 import { PRODUCT_KIND, PURCHASE_STATUS, fmtDate, fmtDateTime, shekel, validityText } from '../components/format.js';
 
-// "החשבון שלי": מצב הזכאות, היסטוריית רכישות וקנייה (עם קוד קופון)
+// "החשבון שלי": מצב הזכאות, היסטוריית רכישות וקנייה (עם קוד קופון).
+// חבילה בתשלום בהעברה (coupon_only): "בחירה בחבילה" פותח הסבר ובקשה (פנייה); הקוד שמתקבל אחרי האישור ממומש כאן.
+// קישורים: ?request=<חבילה> – פותח את הבקשה, ?buy=<חבילה>&code=<קוד> – פותח את הקנייה עם הקוד (מהפנייה)
 export default function Account() {
   const { account } = useAuth();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
   const [billing, setBilling] = useState(null);
   const [products, setProducts] = useState([]);
-  const [buying, setBuying] = useState(null);   // המוצר שנבחר לקנייה
+  const [buying, setBuying] = useState(null);   // { product, code } – הקנייה שנפתחה
+  const [requesting, setRequesting] = useState(null);   // חבילת העברה שנבחרה
 
   const reload = useCallback(async () => {
     const [b, p] = await Promise.all([api('/api/billing'), api('/api/public/products')]);
@@ -23,6 +28,16 @@ export default function Account() {
   }, []);
 
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
+
+  // פתיחה מקישור (דף הנחיתה / הפנייה)
+  useEffect(() => {
+    if (!products.length) return;
+    const req = products.find((p) => p.id === Number(params.get('request')));
+    const buy = products.find((p) => p.id === Number(params.get('buy')));
+    if (req) setRequesting(req);
+    if (buy) setBuying({ product: buy, code: params.get('code') || '' });
+    if (params.has('request') || params.has('buy')) setParams({}, { replace: true });
+  }, [products, params, setParams]);
 
   const ent = billing?.entitlement;
   const subActive = ent?.subscription_until && new Date(ent.subscription_until).getTime() > Date.now();
@@ -66,9 +81,15 @@ export default function Account() {
 
       <section className="card" aria-labelledby="buy-h">
         <h2 id="buy-h">חבילות</h2>
+        {products.some((p) => p.coupon_only) && (
+          <p className="hint transfer-hint">
+            🏦 חבילות שמסומנות "תשלום בהעברה" נרכשות בהעברה בנקאית: לוחצים "בחירה בחבילה", שולחים בקשה,
+            ואחרי שנאשר את התשלום מקבלים קוד קופון אישי שמפעיל את החבילה.
+          </p>
+        )}
         <div className="product-cards">
           {products.map((p) => (
-            <article key={p.id} className="product-card">
+            <article key={p.id} className={`product-card ${p.coupon_only ? 'is-transfer' : ''}`}>
               <span className="badge badge-cat">{PRODUCT_KIND[p.kind] || p.kind}</span>
               <h3>{p.name}</h3>
               <div className="product-price">{shekel(p.price_agorot)}</div>
@@ -77,7 +98,15 @@ export default function Account() {
                 {validityText(p) && <li>{validityText(p)}</li>}
               </ul>
               {p.description && <p className="sub-note">{p.description}</p>}
-              <button type="button" className="btn btn-primary" onClick={() => setBuying(p)}>קנייה</button>
+              {p.coupon_only ? (
+                <>
+                  <span className="badge transfer-badge">🏦 תשלום בהעברה בנקאית</span>
+                  <button type="button" className="btn btn-primary" onClick={() => setRequesting(p)}>בחירה בחבילה</button>
+                  <button type="button" className="link-btn" onClick={() => setBuying({ product: p, code: '' })}>כבר קיבלתי קוד קופון</button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={() => setBuying({ product: p, code: '' })}>קנייה</button>
+              )}
             </article>
           ))}
           {!products.length && <p className="subtitle">אין כרגע חבילות זמינות.</p>}
@@ -89,7 +118,14 @@ export default function Account() {
         <PurchaseTable items={billing?.purchases || []} />
       </section>
 
-      <BuyDialog product={buying} onClose={() => setBuying(null)} onDone={() => { setBuying(null); reload(); }} />
+      <BuyDialog
+        product={buying?.product || null} initialCode={buying?.code || ''}
+        onClose={() => setBuying(null)} onDone={() => { setBuying(null); reload(); }}
+      />
+      <TransferRequestDialog
+        product={requesting} onClose={() => setRequesting(null)}
+        onHaveCode={() => { setBuying({ product: requesting, code: '' }); setRequesting(null); }}
+      />
     </>
   );
 }
@@ -147,7 +183,7 @@ export function PurchaseTable({ items, showAccount = false, onLinkGame = null })
   );
 }
 
-function BuyDialog({ product, onClose, onDone }) {
+function BuyDialog({ product, initialCode = '', onClose, onDone }) {
   const toast = useToast();
   const { refresh } = useAuth();
   const [coupon, setCoupon] = useState('');
@@ -155,12 +191,18 @@ function BuyDialog({ product, onClose, onDone }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const transfer = Boolean(product?.coupon_only);
+
+  // קוד מהקישור שבפנייה – נבדק מיד
   useEffect(() => {
-    setCoupon('');
+    setCoupon(initialCode);
     setError('');
     setQuote(null);
-    if (product) api('/api/billing/quote', { method: 'POST', body: { product_id: product.id } }).then(setQuote).catch(() => {});
-  }, [product]);
+    if (product) {
+      api('/api/billing/quote', { method: 'POST', body: { product_id: product.id, coupon: initialCode || undefined } })
+        .then(setQuote).catch((e) => setError(e.message));
+    }
+  }, [product, initialCode]);
 
   const check = async () => {
     setError('');
@@ -201,8 +243,8 @@ function BuyDialog({ product, onClose, onDone }) {
       onClose={onClose}
       onSubmit={checkout}
       footer={<>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {quote && quote.total === 0 ? 'אישור' : 'למעבר לתשלום'}
+        <button type="submit" className="btn btn-primary" disabled={busy || (transfer && (!quote || quote.transfer_only))}>
+          {transfer ? 'מימוש הקופון' : quote && quote.total === 0 ? 'אישור' : 'למעבר לתשלום'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}
@@ -210,9 +252,17 @@ function BuyDialog({ product, onClose, onDone }) {
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {product && (
         <>
-          <p>{PRODUCT_KIND[product.kind]} · עד {product.max_players} משתתפים{validityText(product) ? ` · ${validityText(product)}` : ''}</p>
+          <p>
+            {PRODUCT_KIND[product.kind]} · עד {quote?.max_players || product.max_players} משתתפים
+            {validityText(product) ? ` · ${validityText(product)}` : ''}
+          </p>
+          {transfer && (
+            <p className="hint transfer-hint">
+              🏦 החבילה הזו נרכשת בהעברה בנקאית. הזינו כאן את קוד הקופון האישי שקיבלתם אחרי אישור התשלום.
+            </p>
+          )}
           <div className="field">
-            <label htmlFor="coupon">קוד קופון <small className="muted">(לא חובה)</small></label>
+            <label htmlFor="coupon">קוד קופון {!transfer && <small className="muted">(לא חובה)</small>}</label>
             <div className="inline-row">
               <input type="text" id="coupon" dir="ltr" value={coupon} autoComplete="off"
                 onChange={(e) => setCoupon(e.target.value.toUpperCase())} />
@@ -222,7 +272,7 @@ function BuyDialog({ product, onClose, onDone }) {
           {quote && (
             <div className="quote-box">
               {quote.message && (
-                <div className={`alert ${quote.coupon_ok === false ? 'alert-error' : 'alert-ok'}`} role="status">{quote.message}</div>
+                <div className={`alert ${quote.coupon_ok === false || quote.transfer_only ? 'alert-error' : 'alert-ok'}`} role="status">{quote.message}</div>
               )}
               <dl>
                 <dt>מחיר</dt><dd>{shekel(quote.price)}</dd>
@@ -231,7 +281,7 @@ function BuyDialog({ product, onClose, onDone }) {
               </dl>
             </div>
           )}
-          <p className="hint">התשלום מתבצע בדף מאובטח של חברת הסליקה. פרטי האשראי אינם נשמרים אצלנו.</p>
+          {!transfer && <p className="hint">התשלום מתבצע בדף מאובטח של חברת הסליקה. פרטי האשראי אינם נשמרים אצלנו.</p>}
         </>
       )}
     </Modal>

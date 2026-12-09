@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import TOPICS from '../../../shared/ticket-topics.json';
 import { fmtDateTime } from './format.js';
 
@@ -13,8 +13,46 @@ export const TicketStatus = ({ status }) => (
 
 const EVENT_TEXT = { closed: 'הפנייה נסגרה', reopened: 'הפנייה נפתחה מחדש' };
 
-// כל מהלך הפנייה: הודעות ואירועי סטטוס. viewer: 'customer' | 'admin' – קובע איך נקרא כל צד
-export function TicketThread({ messages, viewer, customerName = '' }) {
+export const MAX_FILES = 5;
+const MAX_SIZE = 8 * 1024 * 1024;
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,application/pdf';
+
+export function fileSize(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// קבצים מצורפים להודעה: תמונה ממוזערת / סמל PDF, צפייה (בלשונית חדשה) והורדה. base – כתובת הקבצים של הפנייה
+export function FileList({ files, base }) {
+  if (!files?.length) return null;
+  return (
+    <ul className="ticket-files">
+      {files.map((f) => {
+        const url = `${base}/${f.id}`;
+        const image = f.mime.startsWith('image/');
+        return (
+          <li key={f.id} className="ticket-file">
+            <a href={url} target="_blank" rel="noopener" className="ticket-file-thumb" title="צפייה">
+              {image ? <img src={url} alt="" loading="lazy" /> : <span aria-hidden="true">PDF</span>}
+            </a>
+            <div className="ticket-file-info">
+              <span className="ticket-file-name" dir="auto" title={f.name}>{f.name}</span>
+              <span className="sub-note">{fileSize(f.size)}</span>
+              <span className="ticket-file-actions">
+                <a href={url} target="_blank" rel="noopener">צפייה</a>
+                <a href={`${url}?download=1`} download={f.name}>הורדה</a>
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// כל מהלך הפנייה: הודעות ואירועי סטטוס. viewer: 'customer' | 'admin' – קובע איך נקרא כל צד. fileBase – כתובת הקבצים
+export function TicketThread({ messages, viewer, customerName = '', fileBase = '' }) {
   const who = (author) => (author === 'admin'
     ? (viewer === 'admin' ? 'מענה 7-בום' : 'צוות 7-בום')
     : (viewer === 'customer' ? 'אני' : customerName || 'הלקוח'));
@@ -27,7 +65,8 @@ export function TicketThread({ messages, viewer, customerName = '' }) {
             <span className="sub-note">{fmtDateTime(m.created_at)}</span>
             {viewer === 'admin' && m.emailed && <span className="sub-note" title="נשלח גם במייל">✉ נשלח במייל</span>}
           </div>
-          <div className="ticket-msg-body">{m.body}</div>
+          {m.body && <div className="ticket-msg-body">{m.body}</div>}
+          <FileList files={m.files} base={fileBase} />
         </li>
       ) : (
         <li key={m.id} className={`ticket-event ev-${m.kind}`}>
@@ -38,16 +77,68 @@ export function TicketThread({ messages, viewer, customerName = '' }) {
   );
 }
 
-// תיבת כתיבה. children – תוספות מעל הכפתור (למשל "לסגור עם המענה"). onSend(body) מחזיר Promise
-export function ReplyBox({ label, placeholder, submitLabel, note, onSend, children }) {
+// בחירת קבצים לצירוף (תמונות / PDF). value – מערך File, onChange(מערך חדש), onError(הודעה)
+export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ' }) {
+  const inputRef = useRef(null);
+  const id = useId();
+  const add = (e) => {
+    const picked = [...e.target.files];
+    e.target.value = '';
+    const ok = picked.filter((f) => ACCEPT.split(',').includes(f.type) && f.size <= MAX_SIZE);
+    if (ok.length < picked.length) onError?.('אפשר לצרף רק תמונות או PDF, עד 8MB לקובץ');
+    const next = [...value, ...ok].slice(0, MAX_FILES);
+    if (value.length + ok.length > MAX_FILES) onError?.(`אפשר לצרף עד ${MAX_FILES} קבצים בהודעה`);
+    onChange(next);
+  };
+  return (
+    <div className="file-picker">
+      <input ref={inputRef} type="file" id={id} multiple accept={ACCEPT} onChange={add} hidden />
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => inputRef.current.click()} disabled={value.length >= MAX_FILES}>
+        {label}
+      </button>
+      {value.length > 0 && (
+        <ul className="file-picker-list">
+          {value.map((f, i) => (
+            <li key={`${f.name}-${i}`}>
+              <span dir="auto">{f.name}</span> <span className="sub-note">{fileSize(f.size)}</span>
+              <button type="button" className="link-btn" aria-label={`הסרת ${f.name}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// גוף הבקשה: JSON רגיל, או FormData כשיש קבצים
+export function messagePayload(fields, files = []) {
+  if (!files.length) return fields;
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== null) fd.append(k, String(v));
+  for (const f of files) fd.append('files', f);
+  return fd;
+}
+
+// תיבת כתיבה. children – תוספות מעל הכפתור (למשל "לסגור עם המענה").
+// onSend(body, files) מחזיר Promise<boolean>. draft – טקסט שממלאים מבחוץ (למשל הודעה מוכנה עם קוד הקופון)
+export function ReplyBox({ label, placeholder, submitLabel, note, onSend, children, draft = null, fileHint = '' }) {
   const [body, setBody] = useState('');
+  const [files, setFiles] = useState([]);
+  const [fileError, setFileError] = useState('');
   const [busy, setBusy] = useState(false);
+  const areaRef = useRef(null);
+  useEffect(() => {
+    if (draft == null) return;
+    setBody((b) => (draft.append && b.trim() ? `${b.trimEnd()}\n\n${draft.text}` : draft.text));
+    areaRef.current?.focus();
+    areaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [draft]);
   const submit = async (e) => {
     e.preventDefault();
-    if (!body.trim() || busy) return;
+    if ((!body.trim() && !files.length) || busy) return;
     setBusy(true);
     try {
-      if (await onSend(body.trim())) setBody('');
+      if (await onSend(body.trim(), files)) { setBody(''); setFiles([]); setFileError(''); }
     } finally {
       setBusy(false);
     }
@@ -55,11 +146,14 @@ export function ReplyBox({ label, placeholder, submitLabel, note, onSend, childr
   return (
     <form className="card ticket-reply" onSubmit={submit}>
       <label htmlFor="ticket-body">{label}</label>
-      <textarea id="ticket-body" rows={5} maxLength={5000} value={body} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} />
+      <textarea ref={areaRef} id="ticket-body" rows={5} maxLength={5000} value={body} placeholder={placeholder} onChange={(e) => setBody(e.target.value)} />
+      <FilePicker value={files} onChange={(v) => { setFiles(v); setFileError(''); }} onError={setFileError} />
+      {fileError && <p className="hint hint-error">{fileError}</p>}
+      {fileHint && <p className="hint">{fileHint}</p>}
       {note && <p className="hint">{note}</p>}
       <div className="ticket-reply-foot">
         {children}
-        <button type="submit" className="btn btn-primary" disabled={busy || !body.trim()}>{busy ? 'שולח…' : submitLabel}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || (!body.trim() && !files.length)}>{busy ? 'שולח…' : submitLabel}</button>
       </div>
     </form>
   );

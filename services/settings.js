@@ -2,7 +2,8 @@
 const { db } = require('../db');
 
 // trial_enabled – האם יש משחק ניסיון חינם. trial_players – כמה משתתפים בו (כשהוא מופעל)
-const DEFAULTS = { trial_enabled: false, trial_players: 5 };
+// transfer_details – פרטי החשבון להעברה בנקאית (נכנסים למענה בבקשת רכישה בלחיצה)
+const DEFAULTS = { trial_enabled: false, trial_players: 5, transfer_details: '' };
 const NUMERIC = new Set(['trial_players']);
 const BOOLEAN = new Set(['trial_enabled']);
 
