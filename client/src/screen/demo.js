@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REVEAL_SCHEDULE } from './QuestionView.jsx';
+import { boomHeat, pointsFor, speedOf } from '../admin/heat.js';
 
 // ===== מצב הדגמה =====
 // /screen/demo   – פרק קצר עם 10 שחקנים מדומים: שאלה אחת מכל סוג (אמריקאית, מספרית, סקר, תמונה) + בום
@@ -30,14 +31,47 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const speedMult = (ms) => (ms <= 2000 ? 1.5 : 1 + (0.3 * Math.max(0, T_LIMIT * 1000 - ms)) / (T_LIMIT * 1000 - 2000));
-const pointsOf = (acc, ms) => 1000 * acc * acc * speedMult(ms) + (acc === 1 ? EXACT_BONUS : 0);
-const heatOf = (g, t) => Math.max(0, 1 - Math.log(1 + Math.abs(g - t)) / Math.log(9000));
+const pointsOf = (acc, ms) => pointsFor(acc, speedOf(ms, T_LIMIT), EXACT_BONUS);
 const hide = (r) => ({ player_id: r.player_id, kind: r.kind, digit: null, value: null, accuracy: null, points: null, correct: null, ms: r.ms });
 const byMs = (a, b) => a.ms - b.ms;
 
 // ---- שלבי ברירת מחדל לפי סוג השאלה ----
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'בום' };
+
+// ---- שלבי ההכנה שלפני המענה (SPEC: intro → show → options → open). זמנים קצרים להדגמה ----
+const PRE_WARNING = 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!';
+const INTRO_TEXT = {
+  choice: { title: 'שאלה אמריקאית', text: 'השאלה הבאה תביא 4 אפשרויות.\nכשייגמר הטיימר – הקישו את התשובה בספרה אחת.\nשימו לב: ייתכן שיש יותר מתשובה אחת!' },
+  number: { title: 'שאלה מספרית', text: 'בשאלה הבאה התשובה היא מספר.\nכשייגמר הטיימר – הקישו את המספר ואחריו סולמית (#).\nמי שקרוב יותר למספר – מקבל יותר נקודות!' },
+  poll: { title: 'שאלת סקר', text: 'קודם מצביעים בספרה אחת – אין תשובה נכונה.\nאחר כך מנחשים: כמה אחוזים בחרו באחת התשובות?\nהקישו מספר ואחריו סולמית (#).' },
+  boom: { title: 'שאלת בום', text: 'מצאו את המספר הסודי\nאחרי כל ניחוש תקבלו רמז: חם או קר\nהראשון שפוגע – מנצח!' },
+};
+const introOf = (type) => ({ type, ...INTRO_TEXT[type] });
+const preOf = (step, openedAt) => ({
+  sec: step.pre.sec, ends_at: openedAt + step.pre.sec * 1000, next: step.pre.next, answers_at: null, warning: PRE_WARNING,
+});
+const preStep = (qi, stage, label, sec, next) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage, pre: { sec, next } });
+// intro (רק בפעם הראשונה של כל סוג) → show → options (בבחירה/סקר; במספרית – ישר ל-open)
+function preSteps(qi, type, seen, n) {
+  const out = [];
+  if (!seen.has(type)) {
+    seen.add(type);
+    out.push(preStep(qi, 'intro', `${n} – הסבר: שאלה ${TYPE_NAME[type]}`, 5, 'show'));
+  }
+  const opts = type === 'choice' || type === 'poll';
+  out.push(preStep(qi, 'show', `${n} – הצגת השאלה`, 4, opts ? 'options' : 'open'));
+  if (opts) out.push(preStep(qi, 'options', `${n} – האפשרויות`, 3, 'open'));
+  return out;
+}
+function boomPre(seen) {
+  const out = [];
+  if (!seen.has('boom')) {
+    seen.add('boom');
+    out.push({ id: 'boom-intro', label: 'בום – הסבר', scene: 'boom_pre', stage: 'intro', pre: { sec: 5, next: 'show' } });
+  }
+  out.push({ id: 'boom-show', label: 'בום – הצגת השאלה', scene: 'boom_pre', stage: 'show', pre: { sec: 4, next: 'boom' } });
+  return out;
+}
 function defaultSteps(items, chapterNo, fin) {
   const ne = items.length - 1;
   const Q = (qi, stage, label) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage });
@@ -45,17 +79,20 @@ function defaultSteps(items, chapterNo, fin) {
     { id: 'lobby', label: 'לובי – מצטרפים', scene: 'lobby' },
     { id: 'intro', label: `פרק ${chapterNo} – כרטיס פתיחה`, scene: 'intro' },
   ];
+  const seen = new Set();
   items.slice(0, ne).forEach((it, qi) => {
     const n = `ש${qi + 1}`;
+    steps.push(...preSteps(qi, it.type, seen, n));
     const name = it.media?.kind === 'image' ? 'תמונה' : TYPE_NAME[it.type];
     const last = qi === ne - 1 ? `${n} – חשיפה: נשארו ${fin}` : `${n} – חשיפה + הדחה`;
     if (it.type === 'poll') {
-      steps.push(Q(qi, 'open', `${n} סקר – הצבעה`), Q(qi, 'closed', `${n} – הצבעה נסגרה`), Q(qi, 'est_open', `${n} – הערכה`), Q(qi, 'est_closed', `${n} – הערכה נסגרה`), Q(qi, 'poll_result', `${n} – תוצאות הסקר`), Q(qi, 'revealed', last));
+      steps.push(Q(qi, 'open', `${n} סקר – הצבעה`), Q(qi, 'closed', `${n} – הצבעה נסגרה`), preStep(qi, 'est_show', `${n} – הצגת שאלת ההערכה`, 4, 'est_open'), Q(qi, 'est_open', `${n} – הערכה`), Q(qi, 'est_closed', `${n} – הערכה נסגרה`), Q(qi, 'poll_result', `${n} – תוצאות הסקר`), Q(qi, 'revealed', last));
     } else {
       steps.push(Q(qi, 'open', `${n} ${name} – פתוחה`), Q(qi, 'closed', `${n} – נסגרה`), Q(qi, 'revealed', last));
     }
   });
   steps.push(
+    ...boomPre(seen),
     { id: 'boom', label: 'בום 💥 – ניחושים חיים', scene: 'boom' },
     { id: 'boom-hit', label: 'בום – פגיעה!', scene: 'boom', hit: true },
     { id: 'chapter-end', label: 'סוף פרק – המנצח', scene: 'chapter_end' },
@@ -156,7 +193,7 @@ function makeScenario(cfg) {
       const prev = last[pid];
       const trend = prev == null ? null : d < prev ? 'warmer' : d > prev ? 'colder' : 'same';
       last[pid] = d;
-      return { player_id: pid, seq: seqs[pid], value: v, heat: heatOf(v, target), trend };
+      return { player_id: pid, seq: seqs[pid], value: v, heat: boomHeat(v, target), trend };
     });
     // שאר שחקני הגמר: 20 נקודות על כל ניחוש ששרדו
     const survival = Object.fromEntries(finalists.filter((id) => id !== A).map((id) => [id, 20 * guesses.filter((g) => g.player_id === id).length]));
@@ -238,6 +275,9 @@ function makeScenario(cfg) {
       const R = SIM.rounds[step.qi];
       const { it } = R;
       const { stage } = step;
+      const pre = !!step.pre; // שלב הכנה: בלי תגובות, ו-opened_at=null (כמו בשרת)
+      const hideText = pre && stage === 'intro';
+      const hideOpts = pre && (stage === 'intro' || (stage === 'show' && (it.type === 'choice' || it.type === 'poll')));
       const revealed = stage === 'revealed';
       const statuses = statusMap(revealed ? step.qi + 1 : step.qi, mode);
       const players = buildPlayers({ scores: revealed ? R.after : R.before, statuses });
@@ -257,27 +297,49 @@ function makeScenario(cfg) {
         responses = shown.map((r) => (revealed ? r : hide(r)));
         answered = shown.length;
       }
+      if (pre) { responses = []; answered = 0; }
       const itemNo = step.qi + 1;
       return {
         ...base,
         game: GAME('live', mode),
         stage,
         index: gameFirst + step.qi,
-        opened_at: openedAt,
+        opened_at: pre ? null : openedAt,
         chapter: chapter(itemNo),
         question: {
-          id: it.id, number: step.qi + 1, type: it.type, scale: it.type === 'number' ? 'percent' : null, text: it.text, category: it.category, unit: it.unit ?? null,
-          options: (it.options || []).map(([text, pct], i) => ({ n: i + 1, text, percent: revealed && it.type === 'choice' ? pct : null })),
+          id: it.id, number: step.qi + 1, type: it.type, scale: it.type === 'number' ? 'percent' : null, text: hideText ? '' : it.text, category: it.category, unit: it.unit ?? null,
+          options: (hideOpts ? [] : it.options || []).map(([text, pct], i) => ({ n: i + 1, text, percent: revealed && it.type === 'choice' ? pct : null })),
           answer_value: revealed && it.type === 'number' ? it.answer : null,
           ask_option: it.ask ?? null,
           target: null,
-          media: it.media || null,
+          media: stage === 'intro' ? null : it.media || null,
         },
         players,
         responses,
         counts: { players: N, active: R.activeBefore.length, answered },
         poll: it.type === 'poll' && (revealed || stage === 'poll_result') ? { votes: R.votes, percents: R.percents, ask_option: it.ask, total: R.votes.reduce((a, b) => a + b, 0) } : null,
         elimination: revealed ? { quota: R.quota, eliminated: R.eliminated, ranking: R.ranking } : null,
+        pre: pre ? preOf(step, openedAt) : null,
+        intro: stage === 'intro' ? introOf(it.type) : null,
+      };
+    }
+
+    // ---- שאלת הבום לפני הבום עצמו: הסבר / הצגת השאלה עם טיימר ----
+    if (step.scene === 'boom_pre') {
+      const players = buildPlayers({ scores: SIM.chapterScore, statuses: statusMap(NE, mode) });
+      return {
+        ...base,
+        game: GAME('live', mode),
+        stage: step.stage,
+        index: gameFirst + NE,
+        opened_at: null,
+        chapter: chapter(NE + 1, { elim_left: 0 }),
+        time_limit_sec: null,
+        question: { id: BOOM.id, number: NE + 1, type: 'boom', text: step.stage === 'intro' ? '' : BOOM.text, category: BOOM.category, unit: null, options: [], answer_value: null, ask_option: null, target: null },
+        players,
+        counts: { players: N, active: 2, answered: 0 },
+        pre: preOf(step, openedAt),
+        intro: step.stage === 'intro' ? introOf('boom') : null,
       };
     }
 
@@ -338,6 +400,7 @@ function makeScenario(cfg) {
 const SPIDER_IMG = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%231b2a1f%22%2F%3E%3Cg%20stroke%3D%22%232b2b2b%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M180%20140%20Q120%2090%2070%20110%20M180%20150%20Q110%20130%2060%20160%20M185%20160%20Q120%20180%2070%20220%20M190%20170%20Q150%20220%20110%20260%20M220%20140%20Q280%2090%20330%20110%20M220%20150%20Q290%20130%20340%20160%20M215%20160%20Q280%20180%20330%20220%20M210%20170%20Q250%20220%20290%20260%22%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%22200%22%20cy%3D%22185%22%20rx%3D%2242%22%20ry%3D%2250%22%20fill%3D%22%233a3a3a%22%2F%3E%3Ccircle%20cx%3D%22200%22%20cy%3D%22130%22%20r%3D%2230%22%20fill%3D%22%234a4a4a%22%2F%3E%3Ccircle%20cx%3D%22190%22%20cy%3D%22124%22%20r%3D%226%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%22124%22%20r%3D%226%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22191%22%20cy%3D%22125%22%20r%3D%223%22%20fill%3D%22%23111%22%2F%3E%3Ccircle%20cx%3D%22211%22%20cy%3D%22125%22%20r%3D%223%22%20fill%3D%22%23111%22%2F%3E%3C%2Fsvg%3E';
 
 const Q = (qi, stage, label) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage });
+const SEEN10 = new Set(); // סוגי השאלות שכבר הוצג להם מסך הסבר
 const DEMO_10 = makeScenario({
   seed: 20261206,
   gameName: 'ערב 7-בום – הדגמה', joinCode: '4827',
@@ -374,21 +437,27 @@ const DEMO_10 = makeScenario({
   steps: [
     { id: 'lobby', label: 'לובי – מצטרפים', scene: 'lobby' },
     { id: 'intro', label: 'פרק 2 – כרטיס פתיחה', scene: 'intro' },
+    ...preSteps(0, 'choice', SEEN10, 'ש1'),
     Q(0, 'open', 'ש1 אמריקאית – פתוחה'),
     Q(0, 'closed', 'ש1 – הזמן נגמר'),
     Q(0, 'revealed', 'ש1 – חשיפה + הדחה'),
+    ...preSteps(1, 'number', SEEN10, 'ש2'),
     Q(1, 'open', 'ש2 מספרית – פתוחה'),
     Q(1, 'closed', 'ש2 – הזמן נגמר'),
     Q(1, 'revealed', 'ש2 – חשיפה + הדחה'),
+    ...preSteps(2, 'poll', SEEN10, 'ש3'),
     Q(2, 'open', 'ש3 סקר – הצבעה'),
     Q(2, 'closed', 'ש3 – ההצבעה נסגרה'),
+    preStep(2, 'est_show', 'ש3 – הצגת שאלת ההערכה', 4, 'est_open'),
     Q(2, 'est_open', 'ש3 – הערכה'),
     Q(2, 'est_closed', 'ש3 – ההערכות נסגרו'),
     Q(2, 'poll_result', 'ש3 – תוצאות הסקר'),
     Q(2, 'revealed', 'ש3 – חשיפה + הדחה'),
+    ...preSteps(3, 'choice', SEEN10, 'ש4'),
     Q(3, 'open', 'ש4 תמונה – פתוחה'),
     Q(3, 'closed', 'ש4 – הזמן נגמר'),
     Q(3, 'revealed', 'ש4 – חשיפה: נשארו 2'),
+    ...boomPre(SEEN10),
     { id: 'boom', label: 'בום 💥 – ניחושים חיים', scene: 'boom' },
     { id: 'boom-hit', label: 'בום – פגיעה!', scene: 'boom', hit: true },
     { id: 'chapter-end', label: 'סוף פרק – המנצח', scene: 'chapter_end' },
@@ -471,6 +540,7 @@ export const SCENARIOS = { demo: DEMO_10, demo50: DEMO_50 };
 
 // ריצה עצמית: כמה זמן להשאיר כל שלב על המסך (אחרי שכל התגובות הגיעו) לפני המעבר לבא
 function holdFor(step) {
+  if (step.pre) return step.pre.sec * 1000 + 300; // שלבי ההכנה: עד שהטיימר נגמר
   if (step.id === 'end') return 7000;
   if (step.id === 'evening') return 4000;
   if (step.scene === 'chapter_end') return 5000;

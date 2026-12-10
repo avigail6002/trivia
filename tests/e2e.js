@@ -23,7 +23,7 @@ const DB_FILE = path.join(TMP, 'trivia.db');
 
 const ENV = {
   ...process.env,
-  PORT: String(PORT), DB_FILE, PASSWORD_POLICY: 'test', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: 'e2e-secret',
+  PORT: String(PORT), DB_FILE, PASSWORD_POLICY: 'test', QUESTION_FLOW: 'off', ADMIN_PASSWORD: PASSWORD, SESSION_SECRET: 'e2e-secret',
   YEMOT_TOKEN: TOKEN, YEMOT_WAIT_SEC: '4', YEMOT_READ_QUESTION: '1', YEMOT_PHONE: '035550000',
   YEMOT_TTS_MS_PER_CHAR: '10', BOOM_FIRST_LEAD_MS: '2000',
   YEMOT_QUIET: '0', // הבדיקות בודקות את נוסח ההקראות המלא
@@ -56,13 +56,15 @@ function unitScoring() {
   const ch = { type: 'choice', options: [{ percent: 100 }, { percent: 70 }, { percent: 0 }] };
   check('unit: choice percent/100', S.accuracy(ch, 1) === 1 && near(S.accuracy(ch, 2), 0.7) && S.accuracy(ch, 3) === 0 && S.accuracy(ch, 9) === 0);
   check('unit: poll estimate linear range 50', near(S.accuracy({ type: 'poll' }, 60, 60), 1) && near(S.accuracy({ type: 'poll' }, 35, 60), 0.5) && S.accuracy({ type: 'poll' }, 0, 60) === 0);
-  check('unit: speedMult ≤2000ms = 1.5', S.speedMult(0, 20) === 1.5 && S.speedMult(1000, 20) === 1.5 && S.speedMult(2000, 20) === 1.5);
-  check('unit: speedMult jump after 2000ms', near(S.speedMult(2001, 20), 1 + 0.3 * 17999 / 18000) && S.speedMult(2001, 20) < 1.31);
-  check('unit: speedMult examples 5s/11s/20s', near(S.speedMult(5000, 20), 1.25) && near(S.speedMult(11000, 20), 1.15) && near(S.speedMult(20000, 20), 1) && S.speedMult(25000, 20) === 1);
-  check('unit: points unrounded REAL', near(S.points(0.75, 5000, 20, 200), 1000 * 0.5625 * 1.25) && !Number.isInteger(S.points(0.7, 3333, 20, 200)));
-  check('unit: points exact bonus only at acc 1', S.points(1, 1000, 20, 200) === 1700 && near(S.points(0.999, 1000, 20, 200), 1000 * 0.999 * 0.999 * 1.5) && S.points(1, 1000, 20, 50) === 1550);
+  check('unit: speed ≤2000ms = 1', S.speed(0, 20) === 1 && S.speed(1000, 20) === 1 && S.speed(2000, 20) === 1);
+  check('unit: speed falls evenly to 0 at the limit', near(S.speed(5000, 20), 15 / 18) && near(S.speed(11000, 20), 0.5) && S.speed(20000, 20) === 0 && S.speed(25000, 20) === 0);
+  check('unit: points = 85% accuracy + 15% speed, up to 1000', near(S.points(1, 0, 20, 0), 1000) && near(S.points(1, 20000, 20, 0), 850) && near(S.points(0.5, 11000, 20, 0), 425 + 75));
+  check('unit: points unrounded REAL', near(S.points(0.75, 5000, 20, 200), 850 * 0.75 + 150 * 15 / 18) && !Number.isInteger(S.points(0.7, 3333, 20, 200)));
+  check('unit: no points (not even for speed) at acc 0', S.points(0, 0, 20, 200) === 0);
+  check('unit: points exact bonus only at acc 1', near(S.points(1, 1000, 20, 200), 1200) && near(S.points(0.999, 1000, 20, 200), 999.15) && near(S.points(1, 1000, 20, 50), 1050));
   check('unit: correct = acc ≥ 0.9', S.isCorrect(0.9) && !S.isCorrect(0.8999));
-  check('unit: boomHeat', S.boomHeat(4321, 4321) === 1 && near(S.boomHeat(1000, 4321), 1 - Math.log(1 + 3321) / Math.log(9000)) && S.boomHeat(9999, 1000) < 0.01 + 1e-9 && S.boomHeat(4320, 4321) > S.boomHeat(4300, 4321));
+  check('unit: boomHeat', S.boomHeat(4321, 4321) === 1 && near(S.boomHeat(1000, 4321), 1 - 3321 / 5678) && S.boomHeat(9999, 1000) === 0 && S.boomHeat(0, 9000) === 0 && S.boomHeat(4320, 4321) > S.boomHeat(4300, 4321));
+  check('unit: boomHeat one off is boiling but not a hit', [1000, 4321, 9999, 10341].every((t) => { const h = S.boomHeat(t - 1, t); return h > 0.999 && h < 1; }));
   check('unit: heat bands', S.bandOf(0.95).name === 'רותח' && S.bandOf(0.9).name === 'רותח' && S.bandOf(0.75).name === 'חם' && S.bandOf(0.5).name === 'פושר' && S.bandOf(0.2).name === 'קר' && S.bandOf(0.1).name === 'קפוא');
   check('unit: trend', S.trend(null, 0.5) === null && S.trend(0.4, 0.5) === 'warmer' && S.trend(0.6, 0.5) === 'colder' && S.trend(0.5, 0.5) === 'same');
   // הדגמת הספק: 10 שחקנים → 1,1,2,1,2,1
@@ -320,7 +322,7 @@ async function run(seeded) {
     && playerOf(sc, id.P7).status === 'eliminated' && playerOf(sc, id.P7).eliminated_at === 1 && sc.counts.active === 6, sc.elimination);
   check('screen after reveal: answers + percents visible', sc.question.options[0].percent === 100 && resp(sc, id.P1).digit === 1 && resp(sc, id.P1).accuracy === 1, sc.responses);
   await P[0].timeout();
-  check('phone feedback: band, accuracy, points, survived', P[0].last.includes('אש') && P[0].last.includes('דיוק 100 אחוז') && /קיבלת 1[67]\d\d נקודות/.test(P[0].last) && P[0].last.includes('שרדת'), P[0].last);
+  check('phone feedback: band, accuracy, points, survived', P[0].last.includes('אש') && P[0].last.includes('דיוק 100 אחוז') && /קיבלת 1[12]\d\d נקודות/.test(P[0].last) && P[0].last.includes('שרדת'), P[0].last);
   await P[6].timeout();
   check('phone: eliminated (out) → "הודחת. נתראה בפרק הבא"', P[6].last.includes('הודחת נתראה בפרק הבא') || P[6].last.includes('הודחת. נתראה בפרק הבא'), P[6].last);
 
@@ -533,7 +535,7 @@ async function run(seeded) {
   await control(g2.id, 'reveal');
   s = await host(g2.id);
   const after4 = playerOf(s, gid4);
-  check('gallery points only in evening score', near(after4.chapter_score, before4.chapter_score) && after4.evening_score > before4.evening_score + 1500
+  check('gallery points only in evening score', near(after4.chapter_score, before4.chapter_score) && after4.evening_score > before4.evening_score + 1000
     && sameSet(s.elimination.eliminated, [gid3, gid5]) && s.elimination.ranking.every((r) => r.player_id !== gid4), [before4, after4, s.elimination]);
   // בום: G2 מנחש, G1 לא מקיש (None) → מודח → G2 מנצח מיד
   await control(g2.id, 'next');

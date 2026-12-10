@@ -29,6 +29,7 @@ const MEDIA_MODES = ['before', 'with', 'after'];
 const MEDIA_CAPTION_MAX = 140;
 const MEDIA_FILE_RE = /^[a-f0-9]{16,40}\.[a-z0-9]{2,5}$/;
 const DEFAULT_TIME = 15;        // זמן המענה כברירת מחדל (שניות)
+const PRE_MAX = 120;            // זמן מרבי להצגת השאלה / האפשרויות לפני המענה (שניות)
 const BOOM_MAX = 999999999;   // בום: עד 9 ספרות (מגבלת ההקשה בטלפון)
 
 // מדיה של שאלה: עד קובץ אחד לכל מועד – לפני השאלה, יחד איתה ואחריה (אפשר גם את שלושתם).
@@ -80,6 +81,8 @@ function toQuestion(row) {
     category: row.category || '',
     difficulty: row.difficulty ?? 2,
     time_limit_sec: row.time_limit_sec ?? DEFAULT_TIME,
+    show_sec: row.show_sec ?? null,         // זמן הצגת השאלה / האפשרויות לפני המענה (null = לפי המשחק)
+    options_sec: hasOptions ? row.options_sec ?? null : null,
     options: hasOptions ? parseOptions(row.options).map((o) => ({
       text: String(o.text ?? ''),
       percent: type === 'poll' || o.percent == null ? null : Number(o.percent),
@@ -130,6 +133,8 @@ function validate(input = {}) {
     category: clean(input.category),
     difficulty: blank(input.difficulty) ? 2 : Number(input.difficulty),
     time_limit_sec: blank(input.time_limit_sec) ? DEFAULT_TIME : Number(input.time_limit_sec),
+    show_sec: blank(input.show_sec) ? null : Number(input.show_sec),
+    options_sec: blank(input.options_sec) || !hasOptions ? null : Number(input.options_sec),
     options: hasOptions ? rawOptions
       .map((o) => (o && typeof o === 'object' ? o : { text: o }))
       .filter((o) => clean(o.text) !== '')
@@ -205,14 +210,18 @@ function validate(input = {}) {
   if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < 5 || q.time_limit_sec > 120) {
     errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
   }
+  const preOk = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= PRE_MAX);
+  if (!preOk(q.show_sec)) errors.push(`זמן הצגת השאלה חייב להיות בין 0 ל-${PRE_MAX} שניות`);
+  if (!preOk(q.options_sec)) errors.push(`זמן הצגת האפשרויות חייב להיות בין 0 ל-${PRE_MAX} שניות`);
   return { q, errors };
 }
 
 const COLUMNS = ['text', 'type', 'options', 'category', 'difficulty', 'time_limit_sec',
-  'answer_value', 'unit', 'scale', 'tolerance', 'ask_option', 'target', 'target_prime', 'media'];
+  'answer_value', 'unit', 'scale', 'tolerance', 'ask_option', 'target', 'target_prime', 'media',
+  'show_sec', 'options_sec'];
 const values = (q) => [q.text, q.type, JSON.stringify(q.options), q.category, q.difficulty, q.time_limit_sec,
   q.answer_value, q.unit, q.scale || 'percent', q.tolerance, q.ask_option || 1, q.target, q.target_prime ? 1 : 0,
-  mediaJson(q.media)];
+  mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null];
 
 // ownerId: החשבון שהשאלה נכנסת למאגר שלו (NULL – משויך למנהלת בהפעלה הבאה של השרת)
 function insertQuestion(q, ownerId = null) {

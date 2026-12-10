@@ -18,6 +18,7 @@ const products = require('../services/products');
 const coupons = require('../services/coupons');
 const purchases = require('../services/purchases');
 const settings = require('../services/settings');
+const questionFlow = require('../services/questionFlow');
 const ideas = require('../services/ideas');
 const tickets = require('../services/tickets');
 const ticketFiles = require('../services/ticketFiles');
@@ -238,6 +239,16 @@ router.put('/settings', handle((req) => {
   const after = settings.all();
   log(req, 'settings_update', 'settings', { before, after });
   return after;
+}));
+
+// ---------- מהלך הצגת השאלות: זמני ברירת מחדל ומסכי ההסבר לכל סוג ----------
+router.get('/question-flow', handle(() => ({ ...questionFlow.get(), defaults: questionFlow.DEFAULTS })));
+
+router.put('/question-flow', handle((req) => {
+  const before = questionFlow.get();
+  const after = questionFlow.save(req.body || {});
+  log(req, 'question_flow_update', 'question_flow', { before, after });
+  return { ...after, defaults: questionFlow.DEFAULTS };
 }));
 
 // ---------- דף הנחיתה ----------

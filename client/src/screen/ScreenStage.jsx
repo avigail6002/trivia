@@ -9,11 +9,12 @@ import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, Questio
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import DrawShow from './DrawShow.jsx';
+import { GoFlash, IntroScene, PRE_STAGES, PreTicker, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 
-const Q_STAGES = ['open', 'closed', 'est_open', 'est_closed', 'revealed'];
-const NO_BOARD = ['open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
+const Q_STAGES = ['show', 'options', 'est_show', 'open', 'closed', 'est_open', 'est_closed', 'revealed'];
+const NO_BOARD = ['intro', 'show', 'options', 'est_show', 'open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
 const NONE = [];
 const FINALE_MS = 7000;
 const DRAW_FROM = { all: 'מכל השחקנים', top: 'מבין המובילים בערב', chapter_top: 'מבין המובילים בפרק', list: 'מרשימת שמות' };
@@ -26,7 +27,9 @@ function sceneOf(state) {
   if (game.status === 'draft' || !chapter) return 'lobby';
   if ((stage === 'media' || stage === 'media_after') && q?.media) return 'media';
   if (stage === 'idle') return chapter.item_no == null || chapter.item_no <= 1 ? 'chapterIntro' : 'wait';
-  if (stage === 'boom' || q?.type === 'boom') return q || state.boom ? 'boom' : 'wait';
+  if (stage === 'intro') return q ? 'intro' : 'wait'; // מסך הסבר (בלי נוסח השאלה)
+  // בבום: ב-show מוצגת שאלת הבום (עם טיימר); סצנת הבום עצמה – רק מ-stage 'boom'
+  if (stage === 'boom' || (q?.type === 'boom' && !PRE_STAGES.includes(stage))) return q || state.boom ? 'boom' : 'wait';
   if (stage === 'poll_result' && q) return 'pollResult';
   if (q && Q_STAGES.includes(stage)) return 'question';
   return 'wait';
@@ -49,6 +52,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
 
   useCues(state, { scene, phase, phaseKey, left, rootRef });
   const timeUp = useTimeUp(state, scene);
+  const goFx = useGoFlash(state);
+  const preOn = PRE_STAGES.includes(stage) && (scene === 'intro' || scene === 'question');
 
   const showScene = finale ? 'boom' : scene;
   const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);
@@ -59,6 +64,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
+  else if (showScene === 'intro') view = <IntroScene state={state} serverNow={serverNow} />;
   else if (showScene === 'question') view = <QuestionView {...props} />;
   else if (showScene === 'pollResult') view = (
     <>
@@ -68,7 +74,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   );
   else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
   // בחירת אייקונים: מוצגת בכל שלב (גם באמצע המשחק), חוץ משאלה פתוחה ומהבום – אז השחקנים עונים והטלפון לא שואל על אייקון
-  const picker = !!state.avatarPick && showScene !== 'boom' && !(showScene === 'question' && TIMED.includes(stage));
+  const picker = !!state.avatarPick && showScene !== 'boom' && showScene !== 'intro' && !(showScene === 'question' && (TIMED.includes(stage) || PRE_STAGES.includes(stage)));
 
   const timed = scene === 'question' && TIMED.includes(stage) && !state.paused;
   const urgent = timed && left > 0 && left <= 5;
@@ -76,11 +82,16 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const frac = timed && limit ? Math.max(0, Math.min(1, left / limit)) : 1;
   const tLevel = !timed ? '' : left <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
   const temp = roomTemp(state, scene, phase);
-  const heatBg = showScene === 'question' || showScene === 'chapterIntro' || showScene === 'wait';
+  // גוון הבום: שאלת הבום בשלב ההצגה, והסבר על בום
+  const boomTint = (showScene === 'question' && state.question?.type === 'boom') || (showScene === 'intro' && (state.intro?.type || state.question?.type) === 'boom');
+  const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
     showScene === 'boom' ? 'sx-boom' : '',
+    boomTint ? 'sx-boomtint' : '',
+    showScene === 'intro' ? 'sx-is-intro' : '',
+    preOn && showScene === 'question' ? 'sx-pre-stage' : '',
     urgent ? 'sx-urgent' : '',
     tLevel,
     showScene === 'question' && stage !== 'revealed' ? 'sx-q-pre' : '',
@@ -102,6 +113,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
         {timeUp && <TimeUpFx key={timeUp} />}
+        {goFx && <GoFlash key={goFx} />}
+        {preOn && !state.paused && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
         {scene === 'wait' && <IntroCard state={state} kind="wait" />}
         {boomDraw && (
@@ -291,7 +304,9 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
     const before = p.stageKey;
     p.stageKey = `${index}:${stage}`;
     if (!before || before === p.stageKey || lobby) return;
-    if (stage === 'open' || stage === 'est_open') sound.play('open');
+    const wasPre = PRE_STAGES.includes(String(before).split(':')[1]);
+    if (stage === 'open' || stage === 'est_open') sound.play(wasPre ? 'go' : 'open');
+    if (stage === 'intro') sound.play('chime');
     if (stage === 'boom') { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); }
     if (stage === 'closed' || stage === 'est_closed') { shake('sx-shake-lg'); sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');

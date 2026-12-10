@@ -15,7 +15,7 @@ const ADMIN_PW = 'admin-pass-for-tests-only-123';
 const ENV = {
   ...process.env, PORT: String(PORT), DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: ADMIN_PW, ADMIN_EMAIL: 'boss@test.local',
   SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: '1', PUBLIC_URL: 'http://app.test', BREVO_API_KEY: '',
-  NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock', PASSWORD_POLICY: '',
+  NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock', PASSWORD_POLICY: '', QUESTION_FLOW: 'off',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];

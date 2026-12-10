@@ -18,7 +18,7 @@ const PORT = 3995;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-resil-'));
 const ENV = {
-  ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', SESSION_SECRET: 's',
+  ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', QUESTION_FLOW: 'off', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', SESSION_SECRET: 's',
   YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', BOOM_FIRST_LEAD_MS: '2000',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

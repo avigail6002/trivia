@@ -81,7 +81,7 @@ const ACTION_LABEL = {
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
   ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש',
   account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
-  landing_update: 'עדכון דף הנחיתה', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
+  landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
   manual_payment: 'רישום תשלום ידני', purchase_link_game: 'קישור רכישה למשחק', purchase_receipt: 'צירוף אסמכתא',
   mail_header_update: 'עדכון ראש המייל', mail_logo_upload: 'העלאת לוגו למיילים', idea_questions_bulk: 'עריכה מרוכזת ברשימה',
 };

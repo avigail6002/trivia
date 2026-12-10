@@ -69,7 +69,8 @@ export default function GameEditor() {
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, show_sec: '', options_sec: '' });
+  const [timing, setTiming] = useState(null); // ברירות המחדל של המערכת לזמני ההצגה
   const [chapters, setChapters] = useState(() => [newChapter()]); // [{key, title, elim}] לפי הסדר
   const [items, setItems] = useState([]);                            // כל פריט עם ch = מפתח הפרק שלו
   const [stops, setStops] = useState(() => new Set());
@@ -89,10 +90,12 @@ export default function GameEditor() {
   // ---------- טעינה ----------
   const load = useCallback(async () => {
     const players = (q) => api(`/api/players${q}`).catch(() => []);
-    const [qs, g] = await Promise.all([
+    const [qs, g, tm] = await Promise.all([
       api('/api/questions'),
       isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
+      api('/api/questions/timing').catch(() => null),
     ]);
+    setTiming(tm);
     // שמות להגרלה: השחקנים של בעל המשחק, ולמנהלת גם מי שנרשם מראש ועוד לא באף משחק
     const ps = (await Promise.all([
       players(isAdmin && g?.owner_id ? `?owner=${g.owner_id}` : ''),
@@ -111,6 +114,8 @@ export default function GameEditor() {
         boom_guess_sec: s.boom_guess_sec ?? DEFAULT_SETTINGS.boom_guess_sec,
         finalists: 2,
         autoplay: Boolean(s.autoplay),
+        show_sec: s.show_sec ?? '',
+        options_sec: s.options_sec ?? '',
       });
       setStops(new Set((s.stops || []).map(Number)));
       setBoomFin(Object.fromEntries(Object.entries(s.boom_finalists || {}).map(([k, v]) => [Number(k), Number(v)])));
@@ -155,6 +160,8 @@ export default function GameEditor() {
       boom_guess_sec: Number(settings.boom_guess_sec) || DEFAULT_SETTINGS.boom_guess_sec,
       finalists: 2,
       autoplay: Boolean(settings.autoplay),
+      show_sec: settings.show_sec === '' || settings.show_sec == null ? null : Number(settings.show_sec),
+      options_sec: settings.options_sec === '' || settings.options_sec == null ? null : Number(settings.options_sec),
       stops: items.map((i) => i.question_id).filter((qid) => stops.has(qid)),
       boom_finalists: Object.fromEntries(items.filter((i) => qtype(i) === 'boom')
         .map((i) => [i.question_id, Math.min(10, Math.max(1, Math.round(Number(boomFin[i.question_id]) || 2)))])),
@@ -372,6 +379,9 @@ export default function GameEditor() {
     const s = body.settings;
     if (s.exact_bonus < 0 || s.boom_bonus < 0) return 'בונוס לא יכול להיות שלילי';
     if (!(s.boom_guess_sec >= 3 && s.boom_guess_sec <= 60)) return 'שעון הניחוש בבום צריך להיות בין 3 ל-60 שניות';
+    for (const [k, l] of [['show_sec', 'זמן הצגת השאלה'], ['options_sec', 'זמן הצגת האפשרויות']]) {
+      if (s[k] !== null && s[k] !== undefined && !(s[k] >= 0 && s[k] <= 120)) return `${l} צריך להיות בין 0 ל-120 שניות (או ריק)`;
+    }
     if (Object.values(s.boom_draw).some((d) => d.from === 'list' && !d.ids.length)) return 'בהגרלה מרשימת שמות צריך לסמן לפחות שחקן אחד';
     return '';
   };
@@ -571,6 +581,16 @@ export default function GameEditor() {
                 <label htmlFor="g_guess">⏱ שעון ניחוש בבום</label>
                 <span className="input-suffix"><input type="number" id="g_guess" min="3" max="60" value={settings.boom_guess_sec} onChange={setNum('boom_guess_sec')} /> שניות</span>
                 <p className="hint">מי שלא מקיש ניחוש בזמן הזה – מודח מהבום.</p>
+              </div>
+              <div className="field">
+                <label htmlFor="g_show">🕑 זמן הצגת השאלה</label>
+                <span className="input-suffix"><input type="number" id="g_show" min="0" max="120" placeholder={timing?.show_sec != null ? String(timing.show_sec) : 'ברירת מחדל'} value={settings.show_sec ?? ''} onChange={setNum('show_sec')} /> שניות</span>
+                <p className="hint">כמה זמן השאלה על המסך לפני שאפשר להקיש. ריק = ברירת המחדל של המערכת, 0 = בלי המתנה.</p>
+              </div>
+              <div className="field">
+                <label htmlFor="g_opts">🔤 זמן הצגת האפשרויות</label>
+                <span className="input-suffix"><input type="number" id="g_opts" min="0" max="120" placeholder={timing?.options_sec != null ? String(timing.options_sec) : 'ברירת מחדל'} value={settings.options_sec ?? ''} onChange={setNum('options_sec')} /> שניות</span>
+                <p className="hint">באמריקאית ובסקר: כמה זמן האפשרויות על המסך לפני שאפשר להקיש. אפשר לשנות גם בשאלה עצמה.</p>
               </div>
               <div className="field">
                 <label>👥 שחקנים בבום</label>

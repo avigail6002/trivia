@@ -67,6 +67,24 @@ export function useLeft(state, serverNow) {
   return left;
 }
 
+// שעון השלבים המקדימים (intro / show / options / est_show): לפי pre.ends_at (שעון שרת).
+// ends_at יכול להתקצר באמצע השלב (המנחה דילגה) – לכן החישוב בכל פעימה מהערך העדכני.
+// בהקפאה serverNow קבוע, ולכן הטיימר עומד. ends_at=null – ידני (עד לחיצת המנחה).
+export function usePreClock(pre, serverNow) {
+  const [, setTick] = useState(0);
+  const endsAt = pre?.ends_at ?? null;
+  useEffect(() => {
+    if (endsAt == null) return undefined;
+    const t = setInterval(() => setTick((n) => n + 1), 150);
+    return () => clearInterval(t);
+  }, [endsAt, serverNow]);
+  if (!pre) return null;
+  const totalMs = Math.max(0, (Number(pre.sec) || 0) * 1000);
+  if (endsAt == null) return { manual: true, ms: null, sec: null, frac: 1, totalMs };
+  const ms = Math.max(0, endsAt - serverNow());
+  return { manual: false, ms, sec: Math.ceil(ms / 1000), frac: totalMs ? Math.min(1, ms / totalMs) : (ms > 0 ? 1 : 0), totalMs };
+}
+
 // שעון מקומי שמתעדכן כל ms (לטבעות הזמן בבום)
 export function useNow(ms, on = true) {
   const [now, setNow] = useState(() => Date.now());

@@ -24,6 +24,7 @@ const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם ה�
 // לוח המנחה – v3 (docs/SPEC-v3.md §14.2, §14.4)
 
 const TIMED = ['open', 'est_open'];
+const PRE = ['intro', 'show', 'options', 'est_show'];   // שלבי הכנה לפני המענה (טיימר לפי state.pre)
 
 const STAGE_LABEL = {
   idle: 'מוכנה לפתיחה',
@@ -36,6 +37,10 @@ const STAGE_LABEL = {
   chapter_end: 'הפרק הסתיים',
   poll_result: 'תוצאות הסקר על המסך',
   boom_end: 'הבום הוכרע · הפרק ממשיך',
+  intro: 'מסך הסבר',
+  show: 'השאלה מוצגת',
+  options: 'האפשרויות מוצגות',
+  est_show: 'שאלת ההערכה מוצגת',
   media: 'מדיה לפני השאלה 🖼',
   media_after: 'מדיה אחרי השאלה 🖼',
 };
@@ -95,7 +100,7 @@ export default function Host() {
   const unlock = useUnlock();
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
-  const ticking = Boolean(state && (TIMED.includes(state.stage) || state.stage === 'boom' || state.auto?.next_at));
+  const ticking = Boolean(state && (TIMED.includes(state.stage) || PRE.includes(state.stage) || state.stage === 'boom' || state.auto?.next_at));
   const liveNow = useNow(serverNow, ticking);
   const now = state?.paused ? state.paused.at : liveNow;   // מוקפא: כל השעונים עומדים
 
@@ -126,9 +131,9 @@ export default function Host() {
     await run(action, body);
   };
 
-  const primary = state ? primaryFor(state) : null;
+  const primary = state ? primaryFor(state, now) : null;
   const toggleBoard = () => act('leaderboard', { show: !state.showLeaderboard });
-  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && state.stage !== 'boom';
+  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !PRE.includes(state.stage) && state.stage !== 'boom';
   const togglePick = () => act('avatars', { show: !state.avatarPick });
   const togglePause = () => act(state.paused ? 'resume' : 'pause');
   const toggleAuto = () => act('auto', { on: !state.auto?.on });
@@ -204,7 +209,12 @@ export default function Host() {
   const qType = typeOf(q?.type);
   const stageText = (qType === 'poll' && POLL_STAGE_LABEL[state.stage]) || STAGE_LABEL[state.stage] || '';
   const timed = TIMED.includes(state.stage) && state.opened_at && state.time_limit_sec;
-  const left = timed ? Math.max(0, Math.ceil((state.opened_at + state.time_limit_sec * 1000 - now) / 1000)) : 0;
+  const inPre = PRE.includes(state.stage) && state.pre;
+  const preTimed = Boolean(inPre && state.pre.ends_at && state.pre.sec);
+  const left = timed
+    ? Math.max(0, Math.ceil((state.opened_at + state.time_limit_sec * 1000 - now) / 1000))
+    : preTimed ? Math.max(0, Math.ceil((state.pre.ends_at - now) / 1000)) : 0;
+  const ringTotal = timed ? state.time_limit_sec : preTimed ? state.pre.sec : 0;
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   // יעד הפרק: לפי שאלת הבום שסוגרת אותו (null – פרק בלי בום, אין הדחות)
   const finalists = state.chapter ? state.chapter.finalists ?? null : game.settings?.finalists ?? 2;
@@ -254,14 +264,14 @@ export default function Host() {
               </span>
               {q && <TypeBadge type={q.type} />}
               {stageText && <span className={`badge stage-badge stage-${state.stage}`}>{stageText}</span>}
-              {['question', 'ready'].includes(phase) && (
+              {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && (
                 <span className="hs-count">
                   <b>{counts.answered ?? responded.size}</b>/{counts.active ?? 0}
                   <small>{respondedLabel}</small>
                 </span>
               )}
-              {timed && (
-                <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': left / state.time_limit_sec }}>
+              {(timed || preTimed) && (
+                <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': left / ringTotal }}>
                   <b>{left}</b>
                 </span>
               )}

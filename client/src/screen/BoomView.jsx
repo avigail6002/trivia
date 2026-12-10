@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import Field from './Field.jsx';
-import { bandOf, firstName, fmt, heatColor, unit01 } from './heat.js';
+import { FIRE_LABEL_W, FIRE_Y, bandOf, firstName, fmt, heatColor, unit01 } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
-import { GalleryStrip, QuestionText, TopBar } from './parts.jsx';
+import { FireLine, GalleryStrip, QuestionText, TopBar } from './parts.jsx';
 import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 
 const GRACE = 3000; // השרת מוסיף 3 שניות חסד לדדליין (SPEC §14.5) – הטבעת מציגה את 10 השניות של הטלפון
 const TREND = { warmer: { t: 'התחמם', a: '▲', c: 'is-warm' }, colder: { t: 'התקרר', a: '▼', c: 'is-cold' }, same: { t: 'אותו דבר', a: '●', c: 'is-same' } };
+
+// קו האש = פגיעה בול, ורק היא עליו. כל ניחוש אחר – בגובה יחסי לקרבה שלו, עד ממש מתחת לקו
+const NEAR_TOP = 0.95;
 
 // שאלת הבום: כל שחקן גמר מרחף בגובה החום של הניחוש האחרון שלו, עם שעון אישי של 10 שניות
 export default function BoomView({ state, left, serverNow, vp, finale }) {
@@ -53,10 +56,10 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
   const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : 6.4;
   const avPx = av * rem;
   const box = {
-    x0: galW + 3 * rem + avPx / 2, x1: W - PANEL_W * rem - 3 * rem - avPx / 2,
-    y0: top + avPx / 2 + 2.6 * rem, y1: H - avPx * 0.65 - 10.4 * rem,
+    x0: galW + (3 + FIRE_LABEL_W) * rem + avPx / 2, x1: W - PANEL_W * rem - 3 * rem - avPx / 2,
+    y0: FIRE_Y * rem, y1: H - avPx * 0.65 - 10.4 * rem,
   };
-  const yOf = (v) => box.y0 + (1 - v) * (box.y1 - box.y0);
+  const yOf = (v) => box.y0 + (1 - (v >= 1 ? 1 : v * NEAR_TOP)) * (box.y1 - box.y0);
   const xOf = (i) => box.x0 + ((i + 0.5) / Math.max(1, n)) * (box.x1 - box.x0);
 
   useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H);
@@ -183,6 +186,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
       </aside>
 
       <Field items={items}>
+        {!(hit && hitPhase >= 3) && <FireLine left={galW} />}
         {hit && hitPhase >= 3 && <div className="sx-hit-dim" />}
         {trails}
         {ghosts}
@@ -229,8 +233,8 @@ function useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H) {
       const last = fresh[fresh.length - 1];
       if (last && winnerId == null) {
         sound.play(last.trend === 'warmer' ? 'warmer' : last.trend === 'colder' ? 'colder' : 'blip');
-        // ניחוש רותח – הלב מתחיל לדפוק
-        if (Number(last.heat) >= 0.9) setTimeout(() => sound.play('heartbeatHard'), 250);
+        // ממש ליד המספר – הלב מתחיל לדפוק
+        if (Number(last.heat) >= 0.98) setTimeout(() => sound.play('heartbeatHard'), 250);
       }
     }
     seen.current = keys;

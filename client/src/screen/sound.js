@@ -120,6 +120,13 @@ const A4 = 440, D5 = 587.33, F5 = 698.46;
 const SOUNDS = {
   tick: () => tone({ type: 'square', f: 1000, dur: 0.05, gain: 0.08 }),
   tickHi: () => { tone({ type: 'square', f: 1500, dur: 0.06, gain: 0.11 }); tone({ type: 'sine', f: 750, dur: 0.12, gain: 0.08 }); },
+  // תקתוק עדין בשניות האחרונות של הטיימר המקדים, ו"צאו לדרך" במעבר לקבלת התשובות
+  softTick: () => tone({ type: 'sine', f: 880, dur: 0.07, gain: 0.06 }),
+  go: () => {
+    thump(0, 140, 0.35);
+    [G5, C6, E6].forEach((f, i) => tone({ type: 'triangle', f, t: i * 0.07, dur: 0.35, gain: 0.12 }));
+    hiss({ type: 'highpass', f: 6500, t: 0.18, dur: 0.4, gain: 0.05, attack: 0.01 });
+  },
   whoosh: () => hiss({ type: 'bandpass', f: 350, f2: 3200, dur: 0.45, gain: 0.22, q: 1.4, attack: 0.18 }),
   land: () => tone({ f: 520, f2: 900, dur: 0.1, gain: 0.1 }),
   bubble: () => { tone({ f: 320, f2: 980, dur: 0.13, gain: 0.14 }); tone({ f: 900, f2: 1300, t: 0.05, dur: 0.08, gain: 0.05 }); },

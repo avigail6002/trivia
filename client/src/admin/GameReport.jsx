@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
-import { STATUS, bandOfAcc, fmt, fmtNum, pct, typeOf } from './heat.js';
+import { STATUS, bandOfAcc, fmt, fmtNum, pct, pointsFor, speedOf, typeOf } from './heat.js';
 
 // יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
@@ -43,12 +43,25 @@ function explain(a, q, settings, pollActual) {
   const pre = a.kind === 'gallery' ? 'מהיציע – נקודות ערב בלבד, לא נספר בפרק. ' : '';
   if (acc <= 0) return `${pre}דיוק 0% (${why}) → 0 נקודות`;
   const bonus = acc === 1 ? Number(settings?.exact_bonus) || 0 : 0;
-  const core = 1000 * acc * acc;
-  const mult = (Number(a.points) - bonus) / core;
+  const bonusText = bonus ? ` · בונוס פגיעה מדויקת ${fmt(bonus)}` : '';
+  const bonusCalc = bonus ? ` + ${fmt(bonus)}` : '';
+  const points = Number(a.points) || 0;
+  // משחקים מלפני שינוי הניקוד נשמרו לפי הנוסחה הישנה: 1000 × דיוק² × מכפיל מהירות (1 עד 1.5)
+  const mult = (points - bonus) / (1000 * acc * acc);
+  const matchesNew = Math.abs(pointsFor(acc, speedOf(a.ms, q?.time_limit_sec), bonus) - points) < 1;
+  if (!matchesNew && mult >= 0.999 && mult <= 1.501) {
+    return (
+      <>
+        {pre}דיוק {pct(acc)} ({why}) · מהירות ×{mult.toFixed(2)} (ענה אחרי {sec(a.ms)}){bonusText}
+        <span className="rt-calc" dir="ltr">1000 × {acc.toFixed(2)}² × {mult.toFixed(2)}{bonusCalc} = {fmt(points)}</span>
+      </>
+    );
+  }
+  const speedPts = points - bonus - 850 * acc;
   return (
     <>
-      {pre}דיוק {pct(acc)} ({why}) · מהירות ×{mult.toFixed(2)} (ענה אחרי {sec(a.ms)}){bonus ? ` · בונוס פגיעה מדויקת ${fmt(bonus)}` : ''}
-      <span className="rt-calc" dir="ltr">1000 × {acc.toFixed(2)}² × {mult.toFixed(2)}{bonus ? ` + ${fmt(bonus)}` : ''} = {fmt(a.points)}</span>
+      {pre}דיוק {pct(acc)} ({why}) – {fmt(850 * acc)} מתוך 850 · מהירות – {fmt(speedPts)} מתוך 150 (ענה אחרי {sec(a.ms)}){bonusText}
+      <span className="rt-calc" dir="ltr">850 × {acc.toFixed(2)} + {fmt(speedPts)}{bonusCalc} = {fmt(points)}</span>
     </>
   );
 }

@@ -6,16 +6,16 @@
 //   number log       max(0, 1 − |ln(g / t)| / ln(K))          K ברירת מחדל 10. g≤0 או t≤0 → 0 (אלא אם g=t)
 //   number linear    max(0, 1 − |g − t| / range)
 //   poll (הערכה)     ליניארי, טווח 50, מול אחוז המצביעים בפועל ל-ask_option
-// ניקוד: 1000 × דיוק² × מכפיל_מהירות + (דיוק = 1 ? בונוס_פגיעה : 0) – נשמר ללא עיגול
-// מהירות: עד 2000ms → ×1.5, אחר כך 1 + 0.3 × max(0, limit − ms) / (limit − 2000)
+// ניקוד: 1000 × (85% × דיוק + 15% × מהירות) + (דיוק = 1 ? בונוס_פגיעה : 0) – נשמר ללא עיגול. דיוק 0 → 0 נקודות
+// מהירות (0..1): עד 2000ms → 1, אחר כך max(0, limit − ms) / (limit − 2000)
 
 const FAST_MS = 2000;
-const FAST_MULT = 1.5;
-const SPEED_RANGE = 0.3;
+const MAX_POINTS = 1000;
+const ACC_SHARE = 0.85;
+const SPEED_SHARE = 0.15;
 const CORRECT_FROM = 0.9;
 const POLL_RANGE = 50;
 const DEFAULT_EXACT_BONUS = 200;
-const BOOM_SPAN = Math.log(9000);
 const DEFAULT_TOLERANCE = { percent: 100, log: 10 };
 
 // מדרגות הטמפרטורה – משותף לשרת, למסך ולטלפון (min באחוזים)
@@ -93,30 +93,32 @@ function accuracy(q, value, pollPercent) {
   }
 }
 
-// מכפיל מהירות. ms = זמן התגובה, limitSec = מגבלת הזמן בשניות
-function speedMult(ms, limitSec) {
+// מהירות (0..1). ms = זמן התגובה, limitSec = מגבלת הזמן בשניות
+function speed(ms, limitSec) {
   const t = Math.max(0, Number(ms) || 0);
-  if (t <= FAST_MS) return FAST_MULT;
+  if (t <= FAST_MS) return 1;
   const limit = Math.max(0, Number(limitSec) || 0) * 1000;
-  if (limit <= FAST_MS) return 1;
-  return 1 + SPEED_RANGE * Math.max(0, limit - t) / (limit - FAST_MS);
+  if (limit <= FAST_MS) return 0;
+  return clamp01((limit - t) / (limit - FAST_MS));
 }
 
-// נקודות לשאלה (REAL, ללא עיגול)
+// נקודות לשאלה (REAL, ללא עיגול). תשובה שגויה לגמרי לא מזכה בנקודות מהירות
 function points(acc, ms, limitSec, exactBonus = DEFAULT_EXACT_BONUS) {
   const a = clamp01(Number(acc) || 0);
-  return 1000 * a * a * speedMult(ms, limitSec) + (a === 1 ? Number(exactBonus) || 0 : 0);
+  if (a === 0) return 0;
+  return MAX_POINTS * (ACC_SHARE * a + SPEED_SHARE * speed(ms, limitSec)) + (a === 1 ? Number(exactBonus) || 0 : 0);
 }
 
 const isCorrect = (acc) => Number(acc) >= CORRECT_FROM;
 
-// חום בבום: 1 − ln(1 + |g − t|) / ln(max(9000, t)) – ליעד גדול מ-9999 הסולם מתרחב בהתאם
+// חום בבום: יחסי (ליניארי) למרחק מהתשובה. 1 = פגיעה, 0 = המספר הכי רחוק שאפשר להקיש באותו מספר ספרות.
+// כך טעות של 1 ממש צמודה ל-100%, וכל ניחוש קרוב יותר תמיד חם יותר
 function boomHeat(guess, target) {
   const g = Number(guess);
-  const t = Number(target);
+  const t = Math.abs(Number(target));
   if (!Number.isFinite(g) || !Number.isFinite(t)) return 0;
-  const span = Math.abs(t) > 9000 ? Math.log(Math.abs(t)) : BOOM_SPAN;
-  return clamp01(1 - Math.log(1 + Math.abs(g - t)) / span);
+  const top = 10 ** String(Math.trunc(t)).length - 1;   // יעד בן 4 ספרות → 9999
+  return clamp01(1 - Math.abs(g - t) / Math.max(t, top - t));
 }
 
 // השוואה לניחוש הקודם
@@ -151,7 +153,7 @@ function drawTarget(prime = false, rnd = Math.random) {
 }
 
 module.exports = {
-  BANDS, band, bandOf, accuracy, speedMult, points, isCorrect, boomHeat, trend, elimQuota,
+  BANDS, band, bandOf, accuracy, speed, points, isCorrect, boomHeat, trend, elimQuota,
   isPrime, drawTarget, toleranceOf,
-  FAST_MS, FAST_MULT, CORRECT_FROM, POLL_RANGE, DEFAULT_EXACT_BONUS,
+  FAST_MS, MAX_POINTS, ACC_SHARE, SPEED_SHARE, CORRECT_FROM, POLL_RANGE, DEFAULT_EXACT_BONUS,
 };

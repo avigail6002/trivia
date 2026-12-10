@@ -29,7 +29,7 @@ const TIMED = ['open', 'est_open'];
 function Remote({ id }) {
   const confirm = useConfirm();
   const toast = useToast();
-  const { state, setState, reload } = useGameState(`/api/games/${id}/host`, id);
+  const { state, setState, reload, serverNow } = useGameState(`/api/games/${id}/host`, id);
   const [busy, setBusy] = useState(false);
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
@@ -66,9 +66,9 @@ function Remote({ id }) {
 
   const live = state?.game?.status === 'live';
   const paused = !!state?.paused;
-  const primary = state ? primaryFor(state) : null;
+  const primary = state ? primaryFor(state, serverNow()) : null;
   const secondary = state ? secondaryFor(state) : null;
-  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && state.stage !== 'boom';
+  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !['intro', 'show', 'options', 'est_show'].includes(state.stage) && state.stage !== 'boom';
 
   const doPrimary = () => {
     if (paused) return act('resume');

@@ -23,7 +23,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-load-'));
 const DB_FILE = path.join(TMP, 't.db');
 const ENV = {
-  ...process.env, PORT: String(PORT), DB_FILE, PASSWORD_POLICY: 'test', ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's',
+  ...process.env, PORT: String(PORT), DB_FILE, PASSWORD_POLICY: 'test', QUESTION_FLOW: 'off', ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's',
   YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: String(WAIT_SEC), YEMOT_QUIET: '1', BREVO_API_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

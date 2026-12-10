@@ -69,15 +69,21 @@ export function numberAccuracy({ answer_value, scale = 'percent', tolerance }, g
   return clamp01(1 - Math.abs(g - t) / (Math.abs(t) * (T / 100)));
 }
 
-// מכפיל מהירות (§4)
-export function speedMult(ms, limitSec = 20) {
-  if (ms <= 2000) return 1.5;
+// ניקוד (§4): 1000 נקודות – 85% דיוק ו-15% מהירות
+export const MAX_POINTS = 1000;
+const ACC_SHARE = 0.85;
+const SPEED_SHARE = 0.15;
+
+// מהירות (0–1): עד 2 שניות – מלאה, ויורדת עד 0 בסוף הזמן
+export function speedOf(ms, limitSec = 20) {
+  if (ms <= 2000) return 1;
   const limit = limitSec * 1000;
-  return 1 + 0.3 * Math.max(0, limit - ms) / Math.max(1, limit - 2000);
+  return limit <= 2000 ? 0 : clamp01((limit - ms) / (limit - 2000));
 }
 
-export function pointsFor(acc, mult = 1, exactBonus = 200) {
-  return 1000 * acc * acc * mult + (acc === 1 ? exactBonus : 0);
+export function pointsFor(acc, speed = 0, exactBonus = 200) {
+  if (!(acc > 0)) return 0;
+  return MAX_POINTS * (ACC_SHARE * acc + SPEED_SHARE * speed) + (acc === 1 ? exactBonus : 0);
 }
 
 // כמה מודחים בשאלה (§5)
@@ -86,10 +92,11 @@ export function elimQuota(n, r, finalists = 2) {
   return Math.max(0, Math.min(n - finalists, Math.round((n - finalists) / r)));
 }
 
-// חום בבום (§6)
+// חום בבום (§6): יחסי למרחק מהתשובה. 0 = המספר הכי רחוק שאפשר להקיש באותו מספר ספרות
 export function boomHeat(guess, target) {
-  const span = Math.abs(target) > 9000 ? Math.log(Math.abs(target)) : Math.log(9000);
-  return clamp01(1 - Math.log(1 + Math.abs(guess - target)) / span);
+  const t = Math.abs(target);
+  const top = 10 ** String(Math.trunc(t)).length - 1;
+  return clamp01(1 - Math.abs(guess - t) / Math.max(t, top - t));
 }
 
 export const DEFAULT_SETTINGS = { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: 2 };

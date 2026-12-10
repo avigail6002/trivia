@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { bandOfAcc } from '../admin/heat.js';
+import { bandOfAcc, boomHeat } from '../admin/heat.js';
 
 // הדגמה מונפשת של שאלת בום בדף הנחיתה: שני שחקני גמר מחפשים מספר סודי בן 4 ספרות.
 // אחרי כל ניחוש – מדחום (באותה נוסחה ובאותם צבעים של המשחק) ו"התחממת / התקררת"; מי שפוגע ראשון – בום עדין.
@@ -11,8 +11,8 @@ const SCRIPT = [[0, 2500], [1, 8100], [0, 7000], [1, 6200], [0, 6450], [1, 6420]
 const STEP_MS = 1700;
 const HOLD_MS = 4200;      // כמה זמן נשאר הבום על המסך לפני שמתחילים מחדש
 
-// חום לפי מרחק לוגריתמי (docs/SPEC-v3.md סעיף 6)
-const heatOf = (g) => 1 - Math.log(1 + Math.abs(g - TARGET)) / Math.log(9000);
+// חום יחסי למרחק מהתשובה (docs/SPEC-v3.md סעיף 6)
+const heatOf = (g) => boomHeat(g, TARGET);
 
 // מצב השחקנים אחרי n ניחושים
 function stateAt(n) {
@@ -62,7 +62,7 @@ export default function BoomShowcase({ names = ['משה', 'נועה'], caption =
         <div className="ln-boom-lanes">
           {players.map((p, i) => {
             const band = p.guess == null ? null : bandOfAcc(p.guess === TARGET ? 1 : Math.min(p.heat, 0.99));
-            const trend = p.prev == null || p.guess === TARGET ? '' : p.heat > p.prev + 0.005 ? 'התחממת' : p.heat < p.prev - 0.005 ? 'התקררת' : 'אותו דבר';
+            const trend = p.prev == null || p.guess === TARGET ? '' : p.heat > p.prev ? 'התחממת' : p.heat < p.prev ? 'התקררת' : 'אותו דבר';
             const cls = [
               'ln-boom-lane',
               active === i && !boom ? 'is-active' : '',

@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+
+// עריכת "מהלך הצגת השאלות": זמני ברירת מחדל, נוסח האזהרה ומסכי ההסבר לכל סוג שאלה
+
+const TYPES = [
+  { id: 'choice', label: 'שאלה אמריקאית' },
+  { id: 'number', label: 'שאלה מספרית' },
+  { id: 'poll', label: 'סקר' },
+  { id: 'boom', label: 'בום' },
+];
+
+const toForm = (r) => ({
+  show_sec: String(r.show_sec ?? ''),
+  options_sec: String(r.options_sec ?? ''),
+  warning: r.warning ?? '',
+  intro: Object.fromEntries(TYPES.map(({ id }) => {
+    const i = r.intro?.[id] || {};
+    return [id, { on: !!i.on, sec: String(i.sec ?? 0), title: i.title ?? '', text: i.text ?? '' }];
+  })),
+});
+
+const num = (v) => (v === '' ? NaN : Number(v));
+const okSec = (v) => Number.isFinite(num(v)) && num(v) >= 0 && num(v) <= 120;
+
+export default function QuestionFlow() {
+  const toast = useToast();
+  const [meta, setMeta] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const apply = (r) => { setMeta(r); const f = toForm(r); setSaved(f); setForm(f); };
+  useEffect(() => { api('/api/admin/question-flow').then(apply).catch((e) => toast(e.message, 'error')); }, [toast]);
+
+  if (!form) return <p className="subtitle">טוען…</p>;
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  const setIntro = (id, patch) => setForm((f) => ({ ...f, intro: { ...f.intro, [id]: { ...f.intro[id], ...patch } } }));
+  const defaultsForm = toForm(meta.defaults || {});
+
+  const save = async (e) => {
+    e?.preventDefault();
+    if (!okSec(form.show_sec) || !okSec(form.options_sec)) { toast('זמני ברירת המחדל חייבים להיות מספר בין 0 ל-120', 'error'); return; }
+    for (const t of TYPES) {
+      if (!okSec(form.intro[t.id].sec)) { toast(`שניות לא תקינות ב"${t.label}" (0–120)`, 'error'); return; }
+    }
+    setBusy(true);
+    try {
+      const body = {
+        show_sec: num(form.show_sec),
+        options_sec: num(form.options_sec),
+        warning: form.warning,
+        intro: Object.fromEntries(TYPES.map(({ id }) => {
+          const i = form.intro[id];
+          return [id, { on: i.on, sec: num(i.sec), title: i.title, text: i.text }];
+        })),
+      };
+      apply(await api('/api/admin/question-flow', { method: 'PUT', body }));
+      toast('מהלך הצגת השאלות עודכן');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="landing-editor legal-editor">
+      <div className="page-head">
+        <div>
+          <h1>מהלך הצגת השאלות</h1>
+          <p className="subtitle">כך מוצגת כל שאלה: מסך הסבר (בפעם הראשונה של כל סוג בכל משחק), השאלה, האפשרויות, ואז המענה.</p>
+        </div>
+        <div className="actions">
+          {dirty && <button type="button" className="btn btn-ghost" onClick={() => setForm(saved)}>ביטול השינויים</button>}
+          <button type="submit" className="btn btn-primary" disabled={!dirty || busy}>{busy ? 'שומר…' : 'שמירה'}</button>
+        </div>
+      </div>
+
+      <section className="card le-section">
+        <header className="le-section-head"><h2>הרצף</h2></header>
+        <p dir="rtl" style={{ fontWeight: 600 }}>הסבר ← השאלה ← האפשרויות ← מענה</p>
+        <p className="hint">שלב ההסבר מופיע רק בפעם הראשונה של כל סוג שאלה במשחק. בשאלה מספרית ובבום אין שלב אפשרויות. הטלפונים (ימות המשיח) נפתחים לקבלת תשובות 2 שניות לפני שהמסך מציג "הקישו".</p>
+      </section>
+
+      <section className="card le-section">
+        <header className="le-section-head"><h2>זמני ברירת מחדל לכל המערכת</h2></header>
+        <p className="hint">ניתן לדרוס לכל משחק ולכל שאלה בנפרד.</p>
+        <div className="le-fields">
+          <div className="le-field">
+            <label htmlFor="qf-show">כמה שניות מוצגת השאלה</label>
+            <input id="qf-show" type="number" min={0} max={120} value={form.show_sec} onChange={(e) => setForm((f) => ({ ...f, show_sec: e.target.value }))} />
+          </div>
+          <div className="le-field">
+            <label htmlFor="qf-opt">כמה שניות מוצגות האפשרויות לפני המענה</label>
+            <input id="qf-opt" type="number" min={0} max={120} value={form.options_sec} onChange={(e) => setForm((f) => ({ ...f, options_sec: e.target.value }))} />
+          </div>
+        </div>
+        <div className="le-field">
+          <label htmlFor="qf-warn">נוסח האזהרה</label>
+          <input id="qf-warn" type="text" maxLength={160} value={form.warning} onChange={(e) => setForm((f) => ({ ...f, warning: e.target.value }))} />
+          <p className="hint">מוצגת לשחקנים בזמן ההכנה, לפני פתיחת המענה.</p>
+        </div>
+      </section>
+
+      {TYPES.map(({ id, label }) => {
+        const i = form.intro[id];
+        const isDefault = JSON.stringify(i) === JSON.stringify(defaultsForm.intro[id]);
+        return (
+          <section key={id} className="card le-section">
+            <header className="le-section-head">
+              <h2>{label}</h2>
+              <label className="switch">
+                <input type="checkbox" checked={i.on} onChange={(e) => setIntro(id, { on: e.target.checked })} />
+                <span>{i.on ? 'מסך הסבר מוצג' : 'מסך הסבר כבוי'}</span>
+              </label>
+              {!isDefault && (
+                <button type="button" className="link-btn" onClick={() => setIntro(id, defaultsForm.intro[id])}>↺ חזרה לנוסח המקורי</button>
+              )}
+            </header>
+            <div className="le-fields">
+              <div className="le-field">
+                <label htmlFor={`qf-t-${id}`}>כותרת</label>
+                <input id={`qf-t-${id}`} type="text" maxLength={80} value={i.title} onChange={(e) => setIntro(id, { title: e.target.value })} />
+              </div>
+              <div className="le-field">
+                <label htmlFor={`qf-s-${id}`}>שניות (0 = עד הלחיצה של המנחה)</label>
+                <input id={`qf-s-${id}`} type="number" min={0} max={120} value={i.sec} onChange={(e) => setIntro(id, { sec: e.target.value })} />
+              </div>
+            </div>
+            <div className="le-field">
+              <label htmlFor={`qf-x-${id}`}>טקסט</label>
+              <textarea id={`qf-x-${id}`} rows={4} maxLength={600} value={i.text} onChange={(e) => setIntro(id, { text: e.target.value })} />
+              <p className="hint">כל שורה מוצגת בנפרד. <code>{'{n}'}</code> = מספר האפשרויות, <code>{'{sec}'}</code> = שניות לניחוש בבום.</p>
+            </div>
+          </section>
+        );
+      })}
+
+      {dirty && (
+        <div className="le-savebar">
+          <span>יש שינויים שלא נשמרו</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(saved)}>ביטול</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>שמירה</button>
+        </div>
+      )}
+    </form>
+  );
+}

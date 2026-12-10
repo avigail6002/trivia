@@ -98,6 +98,12 @@ router.get('/', (req, res) => {
   res.json({ total, items: db.prepare(sql).all(...params).map(Q.toQuestion) });
 });
 
+// זמני ברירת המחדל של הצגת השאלה והאפשרויות (לטופס השאלה ולעורך המשחק)
+router.get('/timing', (req, res) => {
+  const { show_sec, options_sec } = require('../services/questionFlow').get();
+  res.json({ show_sec, options_sec });
+});
+
 router.get('/categories', (req, res) => {
   const owner = scopeOwner(req);
   const rows = owner != null

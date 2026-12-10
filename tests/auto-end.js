@@ -9,6 +9,7 @@ const { DatabaseSync } = require('node:sqlite');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-autoend-'));
 process.env.DB_FILE = path.join(TMP, 't.db');
 process.env.PASSWORD_POLICY = 'test';
+process.env.QUESTION_FLOW = 'off';
 
 // מסד "ישן" בלי touched_at: המיגרציה צריכה למלא אותו מזמן היצירה (ולא "עכשיו")
 {

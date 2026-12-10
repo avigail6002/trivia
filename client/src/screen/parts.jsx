@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
-import { TIMED, bandOf, firstName } from './heat.js';
+import { FIRE_Y, TIMED, bandOf, firstName } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
@@ -250,6 +250,7 @@ function TimerRing({ state, left, serverNow }) {
   const elapsed = useOnce(`${state.opened_at}:${stage}:${total}`, () => Math.max(0, Math.min(total, serverNow() - (state.opened_at || 0))));
   if (!TIMED.includes(stage)) {
     if (stage === 'idle' || stage === 'boom' || stage === 'media' || stage === 'media_after') return null;
+    if (stage === 'intro' || stage === 'show' || stage === 'options' || stage === 'est_show') return null; // שלבי הכנה: הטיימר שלהם בתחתית המסך
     const done = stage === 'revealed';
     const label = done ? 'חשיפה' : stage === 'est_closed' ? 'ההערכות נסגרו' : state.question?.type === 'poll' && stage === 'closed' ? 'ההצבעה נסגרה' : 'הזמן נגמר';
     return (
@@ -318,13 +319,13 @@ export function QuestionText({ q, small, text: override }) {
 }
 
 // ---------- כרטיס תשובה ----------
-export function OptionCard({ o, revealed, i = 0 }) {
+export function OptionCard({ o, revealed, i = 0, inert = false }) {
   const b = revealed ? bandOf(o.percent) : null;
   // תשובה ארוכה: יורדת שורה ומוקטנת – אף פעם לא נחתכת
   const len = String(o.text || '').length;
   const long = len > 70 ? 'is-xlong' : len > 34 ? 'is-long' : len > 16 ? 'is-mid' : '';
   return (
-    <div className={`sx-opt ${b ? 'is-hot' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
+    <div className={`sx-opt ${b ? 'is-hot' : ''} ${inert ? 'is-inert' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
       <span className="sx-opt-n">{o.n}</span>
       <span className="sx-opt-t">{o.text}</span>
       {b && <span className="sx-opt-p"><b>{o.percent}%</b><small>{b.name}</small></span>}
@@ -383,6 +384,21 @@ export function ThermalEdges() {
       ))}
       <div className="sx-frost is-l"><span>❄</span><span>❅</span><span>❆</span></div>
       <div className="sx-frost is-r"><span>❄</span><span>❆</span><span>❅</span></div>
+    </div>
+  );
+}
+
+// ---------- קו האש: הגובה של 100% (הניקוד המלא בשאלה / פגיעה בבום) ----------
+const LINE_FLAMES = Array.from({ length: 17 }, (_, i) => ({
+  x: 2 + i * 6, w: 5 + ((i * 53) % 4), h: 55 + ((i * 71) % 45), d: 0.9 + ((i * 29) % 7) / 10, delay: -((i * 13) % 10) / 10,
+}));
+// left – הקצה השמאלי של השדה בפיקסלים (אחרי היציע)
+export function FireLine({ left = 0 }) {
+  return (
+    <div className="sx-fireline" style={{ left, top: `${FIRE_Y}rem` }}>
+      <div className="sx-fireline-flames">{LINE_FLAMES.map((f, i) => <Flame key={i} f={f} />)}</div>
+      <i className="sx-fireline-bar" />
+      <b className="sx-fireline-tag" dir="ltr">100%</b>
     </div>
   );
 }

@@ -42,40 +42,49 @@ export function hash01(key) {
   return ((h >>> 0) % 100000) / 100000;
 }
 
-// פיזור דו-ממדי ללא חפיפות: כל פריט רוצה גובה (wy) ו"בית" אופקי (wx).
-// השמה חמדנית: קודם שומרים על הגובה ומחפשים מקום פנוי לרוחב; רק אם השורה מלאה – זזים מעט בגובה.
+// גובה קו האש (rem מראש המסך) – קבוע בכל השאלות ובבום: מרכז האייקון עליו = 100%
+export const FIRE_Y = 19.6;
+export const FIRE_LABEL_W = 5.4; // מקום לשלט "100%" בקצה השמאלי של הקו (rem)
+
+// הצבה לפי גובה קבוע, בלי חפיפות: כל פריט רוצה גובה (wy) ו"בית" אופקי (wx), והשדה מחולק לעמודות ברוחב sep.w.
+// מהגבוה לנמוך: כל פריט מקבל את העמודה הפנויה הקרובה לבית שלו, בדיוק בגובה שלו. רק אם כל העמודות תפוסות
+// הוא יורד מתחת לפריט שמעליו (בעמודה שבה הוא זז הכי מעט) – כך מי שגבוה יותר לעולם לא יוצג נמוך יותר.
 // items: [{ key, wx, wy }] ; box: { x0, x1, y0, y1 } ; sep: { w, h } (מרחק מינימלי בין מרכזים)
-export function spread(items, box, sep) {
-  const placed = [];
-  const clampX = (x) => Math.max(box.x0, Math.min(box.x1, x));
+// above – פריטים שכבר הוצבו מעל (Map כמו זה שחוזר מכאן, באותן עמודות): לא עולים עליהם
+// מחזיר Map של key → { x, y }, ועליו shift: כמה הפריטים זזו מהגובה שלהם (px): הכי הרבה, ובממוצע
+export function placeByHeight(items, box, sep, above = new Map()) {
+  const width = Math.max(0, box.x1 - box.x0);
+  const cols = Math.max(1, Math.floor(width / sep.w) + 1);
+  const colX = (c) => (cols === 1 ? (box.x0 + box.x1) / 2 : box.x0 + (c / (cols - 1)) * width);
+  const columns = Array.from({ length: cols }, () => []);
+  const floor = columns.map((_, c) => [...above.values()].reduce((m, p) => (Math.abs(p.x - colX(c)) < 1 ? Math.max(m, p.y + sep.h) : m), box.y0));
   const clampY = (y) => Math.max(box.y0, Math.min(box.y1, y));
-  const free = (x, y) => placed.every((q) => Math.abs(q.x - x) >= sep.w || Math.abs(q.y - y) >= sep.h);
-  const width = Math.max(1, box.x1 - box.x0);
-  const stepX = Math.max(8, sep.w / 2);
-  const nx = Math.ceil(width / stepX) + 1;
-  const stepY = Math.max(6, sep.h / 2);
-  let overlap = false;
-  const order = [...items].sort((a, b) => a.wy - b.wy || String(a.key).localeCompare(String(b.key)));
+  const order = [...items].sort((a, b) => a.wy - b.wy); // באותו גובה – לפי הסדר שבו התקבלו
   for (const it of order) {
-    const hx = clampX(it.wx);
-    const hy = clampY(it.wy);
-    let spot = null;
-    for (let dy = 0; dy < 40 && !spot; dy++) {
-      const offY = dy === 0 ? 0 : (dy % 2 ? -1 : 1) * Math.ceil(dy / 2) * stepY;
-      const y = hy + offY;
-      if (y < box.y0 - 0.5 || y > box.y1 + 0.5) continue;
-      for (let k = 0; k < nx * 2 + 1; k++) {
-        const offX = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * stepX;
-        const x = hx + offX;
-        if (x < box.x0 - 0.5 || x > box.x1 + 0.5) continue;
-        if (free(x, y)) { spot = { x, y }; break; }
-      }
-    }
-    if (!spot) { spot = { x: hx, y: hy }; overlap = true; } // אין מקום כלל – עדיף חפיפה מאשר להיעלם
-    placed.push({ ...it, ...spot });
+    const wy = clampY(it.wy);
+    let best = null;
+    columns.forEach((col, c) => {
+      const y = Math.max(wy, col.length ? col[col.length - 1].y + sep.h : floor[c]);
+      const dx = Math.abs(colX(c) - it.wx);
+      if (!best || y < best.y - 0.5 || (y < best.y + 0.5 && dx < best.dx)) best = { c, y, dx };
+    });
+    columns[best.c].push({ key: it.key, wy, y: best.y });
   }
-  const out = new Map(placed.map((p) => [p.key, p]));
-  out.overlap = overlap; // הקוראת יכולה לעבור לפריסה צפופה יותר
+  const out = new Map();
+  let max = 0, sum = 0;
+  columns.forEach((col, c) => {
+    // עמודה שגולשת מתחתית השדה: דוחפים אותה למעלה; ואם אין בה מקום לכולם – מצופפים
+    const h = col.length > 1 ? Math.min(sep.h, Math.max(0, box.y1 - floor[c]) / (col.length - 1)) : sep.h;
+    for (let i = col.length - 1, y = box.y1; i >= 0; i--, y -= h) col[i].y = Math.min(col[i].y, y);
+    for (let i = 0, y = Math.min(box.y1, floor[c]); i < col.length; i++, y += h) col[i].y = Math.max(col[i].y, y);
+    col.forEach((p) => {
+      const d = Math.abs(p.y - p.wy);
+      max = Math.max(max, d);
+      sum += d;
+      out.set(p.key, { x: colX(c), y: p.y });
+    });
+  });
+  out.shift = { max, avg: items.length ? sum / items.length : 0 };
   return out;
 }
 

@@ -28,6 +28,7 @@ const EMPTY = {
   text: '', type: 'choice', category: '', difficulty: 2, time_limit_sec: 15, options: [],
   answer_value: '', unit: '', scale: 'percent', tolerance: '', ask_option: 1,
   target: '', target_random: true, target_prime: false, media: [],
+  show_sec: '', options_sec: '',
 };
 
 const PLACEHOLDER = {
@@ -57,6 +58,10 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   const focusKey = useRef(null);
   const draftId = useRef(null);      // הטיוטה שממנה נפתח הטופס (אם נפתח מטיוטה)
   const [openSeq, setOpenSeq] = useState(0);
+  const [timing, setTiming] = useState(null); // ברירות המחדל של המערכת (ל-placeholder)
+  useEffect(() => {
+    if (question) api('/api/questions/timing').then(setTiming).catch(() => {});
+  }, [question]);
   const toast = useToast();
   const isEdit = Boolean(question?.id);
 
@@ -90,6 +95,8 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       target: question.target ?? '',
       target_random: question.id ? question.target == null : true,
       target_prime: Boolean(question.target_prime),
+      show_sec: question.show_sec ?? '',
+      options_sec: question.options_sec ?? '',
       media: toMediaList(question.media),
     });
     setError('');
@@ -170,6 +177,12 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       const t = Number(form.time_limit_sec);
       if (!t || t < 5 || t > 120) return 'זמן המענה חייב להיות בין 5 ל-120 שניות';
     }
+    for (const [k, l] of [['show_sec', 'זמן הצגת השאלה'], ['options_sec', 'זמן הצגת האפשרויות']]) {
+      if (k === 'options_sec' && !(isChoice || isPoll)) continue;
+      if (form[k] === '' || form[k] == null) continue;
+      const n = Number(form[k]);
+      if (!Number.isFinite(n) || n < 0 || n > 120) return `${l} חייב להיות בין 0 ל-120 שניות (או ריק)`;
+    }
     return '';
   };
 
@@ -180,6 +193,8 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       category: (form.category || '').trim(),
       difficulty: Number(form.difficulty),
       time_limit_sec: type === 'boom' ? Number(form.time_limit_sec) || 20 : Number(form.time_limit_sec),
+      show_sec: form.show_sec === '' || form.show_sec == null ? null : Number(form.show_sec),
+      options_sec: (isChoice || isPoll) && form.options_sec !== '' && form.options_sec != null ? Number(form.options_sec) : null,
       options: [],
       answer_value: null, unit: null, scale: null, tolerance: null, ask_option: null,
       target: null, target_prime: 0,
@@ -404,6 +419,26 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
             />
           </div>
         )}
+        <div className="field">
+          <label htmlFor="f_show">זמן הצגת השאלה (שניות, רשות)</label>
+          <input
+            type="number" id="f_show" min="0" max="120"
+            placeholder={timing?.show_sec != null ? String(timing.show_sec) : 'ברירת מחדל'}
+            value={form.show_sec} onChange={set('show_sec')}
+          />
+          <p className="hint">ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.</p>
+        </div>
+        {(isChoice || isPoll) && (
+          <div className="field">
+            <label htmlFor="f_opts">זמן הצגת האפשרויות (שניות, רשות)</label>
+            <input
+              type="number" id="f_opts" min="0" max="120"
+              placeholder={timing?.options_sec != null ? String(timing.options_sec) : 'ברירת מחדל'}
+              value={form.options_sec} onChange={set('options_sec')}
+            />
+            <p className="hint">ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.</p>
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -520,7 +555,7 @@ function NumberFields({ form, setForm }) {
                   <tr key={g} className={g === truth ? 'exact' : ''}>
                     <td>{fmtNum(g)}{unit ? ` ${unit}` : ''}</td>
                     <td>{acc == null ? '—' : <AccChip acc={acc} />}</td>
-                    <td>{acc == null ? '—' : `${fmt(pointsFor(acc, 1))} – ${fmt(pointsFor(acc, 1.5))}`}</td>
+                    <td>{acc == null ? '—' : `${fmt(pointsFor(acc, 0))} – ${fmt(pointsFor(acc, 1))}`}</td>
                   </tr>
                 );
               })}
@@ -528,7 +563,7 @@ function NumberFields({ form, setForm }) {
           </table>
         )}
         <p className="hint" style={{ margin: '6px 0 0' }}>
-          נקודות = 1000 × דיוק² × מכפיל מהירות (×1.0 עד ×1.5) · פגיעה מדויקת +200. חישוב משוער לתצוגה בלבד.
+          עד 1,000 נקודות: 85% לפי הדיוק ו-15% לפי המהירות · פגיעה מדויקת +200. חישוב משוער לתצוגה בלבד.
         </p>
       </div>
     </fieldset>
@@ -546,8 +581,8 @@ function PreviewLine({ form, guess, unit }) {
   if (acc == null) return <span className="hint">השלימו את התשובה הנכונה ואת גבול הטעות</span>;
   return (
     <span className="preview-line">
-      ניחוש <b>{fmtNum(guess)}{unit ? ` ${unit}` : ''}</b> → דיוק <AccChip acc={acc} /> → כ-<b>{fmt(pointsFor(acc, 1.15))}</b> נקודות
-      <small> (בין {fmt(pointsFor(acc, 1))} ל-{fmt(pointsFor(acc, 1.5))} לפי המהירות)</small>
+      ניחוש <b>{fmtNum(guess)}{unit ? ` ${unit}` : ''}</b> → דיוק <AccChip acc={acc} /> → כ-<b>{fmt(pointsFor(acc, 0.5))}</b> נקודות
+      <small> (בין {fmt(pointsFor(acc, 0))} ל-{fmt(pointsFor(acc, 1))} לפי המהירות)</small>
     </span>
   );
 }

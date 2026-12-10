@@ -14,6 +14,7 @@ const SUB = [
   { to: '/admin/manage/coupons', label: 'קופונים' },
   { to: '/admin/manage/ideas', label: 'רשימות רעיונות' },
   { to: '/admin/manage/landing', label: 'דף הנחיתה' },
+  { to: '/admin/manage/flow', label: 'מהלך הצגת השאלות' },
   { to: '/admin/manage/mail', label: 'מיילים' },
   { to: '/admin/manage/legal', label: 'מסמכים משפטיים' },
   { to: '/admin/manage/sales', label: 'מכירות' },

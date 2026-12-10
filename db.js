@@ -65,6 +65,8 @@ const SCHEMA = {
     ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו"
     target         INTEGER,                             -- בום: המספר הסודי (NULL = הגרלה בפתיחה)
     target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד
+    show_sec       INTEGER,                             -- כמה שניות השאלה מוצגת לפני האפשרויות / המענה (NULL = לפי המשחק / ברירת המחדל)
+    options_sec    INTEGER,                             -- כמה שניות האפשרויות מוצגות לפני המענה (NULL = כנ"ל)
     media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
     owner_id       INTEGER,                             -- החשבון שהשאלה שייכת למאגר שלו
     created_at    TEXT    DEFAULT (il_now())
@@ -303,6 +305,8 @@ const SCHEMA = {
     ask_option     INTEGER NOT NULL DEFAULT 1,
     target         INTEGER,
     target_prime   INTEGER NOT NULL DEFAULT 0,
+    show_sec       INTEGER,
+    options_sec    INTEGER,
     media          TEXT    NOT NULL DEFAULT '',
     sort           INTEGER NOT NULL DEFAULT 0,
     chapter        INTEGER,                             -- משחק מוכן: מספר הפרק של הפריט (NULL = לפי הבומים)

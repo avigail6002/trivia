@@ -3,8 +3,10 @@
 // מצב המשחק:  draft (טיוטה) → live (פעיל) → ended (הסתיים)
 // שלב (stage, נשמר ב-q_state):
 //   idle (לובי / תחילת פרק, לפני פתיחת הפריט)
+//   לפני המענה (כל הסוגים):  intro (מסך הסבר, בפעם הראשונה של כל סוג) → media → show (השאלה) → options (האפשרויות) → open / boom
+//     ההקשות נקלטות רק ב-open, ו-LEAD_MS לפניו (שהטלפונים יהיו מוכנים לפני שהמסך מציג "הקישו") – ראו phoneView
 //   שאלה (choice / number):  open → closed → revealed
-//   סקר (poll):               open → closed → est_open → est_closed → poll_result (תוצאות הסקר) → revealed (הדחה)
+//   סקר (poll):               open → closed → est_show → est_open → est_closed → poll_result (תוצאות הסקר) → revealed (הדחה)
 //   בום:                      boom → chapter_end (בום שמכריע פרק עם הדחות) | boom_end (דו־קרב בונוס, הפרק ממשיך)
 // הפרקים נקבעים בעורך (game_questions.chapter). אפשר כמה בומים בפרק, ופרק בלי בום.
 // לכל פרק: עם הדחות (לקראת הבום האחרון בפרק) או בלי הדחות (שחקני כל בום מוגרלים). ראו docs/SPEC-v3.md סעיפים 5–7, 14
@@ -14,6 +16,7 @@ const tz = require('../tz');
 const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX } = require('./questions');
 const { avatarOf } = require('./players');
+const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
@@ -25,10 +28,14 @@ const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
 const TIMED = ['open', 'est_open'];
+const PRE_STAGES = ['intro', 'show', 'options', 'est_show'];   // שלבי ההצגה שלפני המענה
+const { LEAD_MS } = questionFlow;
 const DEFAULT_SETTINGS = Object.freeze({
   eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: 2,
   autoplay: false,   // ריצה אוטומטית של השאלות
   stops: [],         // question_id של שאלות שלפניהן הריצה האוטומטית עוצרת ומחכה למנחה
+  show_sec: null,    // זמן הצגת השאלה לפני האפשרויות / המענה (null = ברירת המחדל מאזור הניהול)
+  options_sec: null, // זמן הצגת האפשרויות לפני המענה (כנ"ל)
 });
 const RESPONSE_KINDS = ['answer', 'vote', 'estimate', 'gallery'];
 
@@ -47,6 +54,7 @@ const autoInfo = new Map();      // gameId → { at, label } או { hold } – �
 const AUTO_SCALE = Number(process.env.AUTO_SCALE) || 1;
 const AUTO_MS = {
   chapterIntro: 7000, wait: 3500, closed: 4000, media: 10000, chapterEnd: 15000, boomEnd: 9000, pollResult: 8000,
+  intro: 12000,   // מסך הסבר שהוגדר "עד הלחיצה"
 };
 // אחרי החשיפה: אנימציית החשיפה על המסך עד שהמודחים נופלים (REVEAL_SCHEDULE במסך, שלב 4),
 // ואז המתנה על ההדחה – חצי שנייה לכל מודח, לפחות 5 שניות ולכל היותר 10
@@ -204,6 +212,78 @@ const mediaSec = (item, slot) => {
   return m && m.kind === 'image' ? Number(m.sec) || 0 : 0;
 };
 const mediaOut = (m, mode) => (m ? { url: m.url, kind: m.kind, mode, sec: m.sec || 0, caption: m.caption || '' } : null);
+
+// ---------- מהלך הצגת שאלה (לפני המענה) ----------
+const STEP_RANK = { idle: 0, intro: 1, media: 2, show: 3, options: 4, open: 5, boom: 5 };
+
+// מסך ההסבר של הפריט – רק אם זו הפעם הראשונה במשחק של סוג השאלה הזה, והמנהלת לא כיבתה אותו. אחרת null
+function introOf(list, item) {
+  if (!item) return null;
+  const { type } = item.question;
+  if (list.some((i) => i.index < item.index && i.question.type === type)) return null;
+  const x = questionFlow.get().intro[type];
+  return x && x.on && (x.title || x.text) ? x : null;
+}
+
+// כמה שניות נמשך כל שלב לפני המענה (0 = אין שלב כזה; ב-intro / media – עד הלחיצה של המנחה)
+function stageSec(stage, s, list, item) {
+  const q = item.question;
+  const flow = questionFlow.get();
+  switch (stage) {
+    case 'intro': return introOf(list, item)?.sec || 0;
+    case 'media': return mediaSec(item, 'before');
+    case 'show': case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
+    case 'options': return q.options.length ? q.options_sec ?? s.options_sec ?? flow.options_sec : 0;
+    default: return 0;
+  }
+}
+
+// השלבים של פריט לפי הסדר, עד פתיחת המענה
+function stepsOf(s, list, item) {
+  return [
+    introOf(list, item) && 'intro',
+    mediaFor(item, 'before') && 'media',
+    stageSec('show', s, list, item) > 0 && 'show',
+    stageSec('options', s, list, item) > 0 && 'options',
+    isBoom(item) ? 'boom' : 'open',
+  ].filter(Boolean);
+}
+const stepAfter = (stage, s, list, item) => stepsOf(s, list, item).find((x) => STEP_RANK[x] > (STEP_RANK[stage] ?? 0));
+
+// מתי (במילישניות) ייפתח המענה לפי השלב הנוכחי, או null אם זה תלוי בלחיצה של המנחה / כבר פתוח
+function answersAt(g, s, list, item) {
+  if (!item || g.q_opened_at == null) return null;
+  let stage = g.q_state;
+  if (stage !== 'media' && !PRE_STAGES.includes(stage)) return null;
+  let at = g.q_opened_at;
+  while (stage !== 'open' && stage !== 'boom') {
+    const sec = stageSec(stage, s, list, item);
+    if (!(sec > 0)) return null;
+    at += sec * 1000;
+    if (stage === 'est_show') break;
+    stage = stepAfter(stage, s, list, item);
+  }
+  return at;
+}
+
+// המשחק כפי שהטלפונים רואים אותו: LEAD_MS לפני שהמסך מציג "הקישו עכשיו" – המענה כבר פתוח בשרת ובימות,
+// כך שמי שמקיש ברגע שהמסך מתחלף נקלט מיד. q_opened_at = הרגע שבו המסך יציג את המענה
+function phoneView(g) {
+  if (!LEAD_MS || !g || g.status !== 'live' || !(g.q_state === 'media' || PRE_STAGES.includes(g.q_state))) return g;
+  const list = items(g.id);
+  const item = currentItem(g, list);
+  if (!item || isBoom(item)) return g;
+  const at = answersAt(g, settingsOf(g), list, item);
+  if (at == null || Date.now() < at - LEAD_MS) return g;
+  return { ...g, q_state: g.q_state === 'est_show' ? 'est_open' : 'open', q_opened_at: at };
+}
+
+// בעוד כמה מילישניות הטלפונים צריכים להיות מוכנים להקשה (null = לא ידוע / לא בשלב הצגה)
+function answersDueMs(g, list, item) {
+  if (!g || g.status !== 'live') return null;
+  const at = answersAt(g, settingsOf(g), list, item);
+  return at == null ? null : Math.max(0, at - (isBoom(item) ? 0 : LEAD_MS) - Date.now());
+}
 
 // מספר הפריט בפרק (1..)
 function itemNo(list, item) {
@@ -457,16 +537,37 @@ function snapshot(id, { host = false } = {}) {
     };
   }
 
+  // שלבי ההצגה לפני המענה: כמה זמן, מתי נגמר ומה בא אחריו. במסך – בלי מה שעוד לא הגיע זמנו להיחשף
+  let pre = null;
+  let intro = null;
+  if (item && PRE_STAGES.includes(stage)) {
+    const sec = stageSec(stage, s, list, item);
+    pre = {
+      sec,
+      ends_at: sec > 0 && g.q_opened_at != null ? g.q_opened_at + sec * 1000 : null,   // null = עד הלחיצה של המנחה
+      next: stage === 'est_show' ? 'est_open' : stepAfter(stage, s, list, item),
+      answers_at: answersAt(g, s, list, item),
+      warning: questionFlow.get().warning,
+    };
+    const x = stage === 'intro' ? introOf(list, item) : null;
+    if (x) {
+      const fill = (text) => text.replaceAll('{n}', String(q.options.length)).replaceAll('{sec}', String(s.boom_guess_sec));
+      intro = { type: q.type, title: fill(x.title), text: fill(x.text) };
+    }
+  }
+  const hideText = !host && stage === 'intro';
+  const hideOptions = hideText || (!host && stage === 'show' && stepAfter(stage, s, list, item) === 'options');
+
   const showQuestion = q && (host || stage !== 'idle');
   const question = showQuestion ? {
     id: q.id,
     number: no,
     type: q.type,
-    text: q.text,
-    category: q.category,
+    text: hideText ? '' : q.text,
+    category: hideText ? '' : q.category,
     unit: q.unit || '',
     scale: q.scale,
-    options: q.options.map((o, i) => ({
+    options: (hideOptions ? [] : q.options).map((o, i) => ({
       n: i + 1,
       text: o.text,
       percent: q.type === 'choice' && (host || revealed) ? o.percent : null,
@@ -475,7 +576,7 @@ function snapshot(id, { host = false } = {}) {
     ask_option: q.type === 'poll' ? q.ask_option : null,
     target: q.type === 'boom' && (host || boomDone) ? (ch && ch.boom_target != null ? ch.boom_target : q.target) : null,
     // המדיה של השלב הנוכחי: בשלב media – של "לפני", ב-media_after – של "אחרי", אחרת – זו שמוצגת עם השאלה
-    media: mediaOut(mediaFor(item, slotOfStage(stage)), slotOfStage(stage)),
+    media: stage === 'intro' ? null : mediaOut(mediaFor(item, slotOfStage(stage)), slotOfStage(stage)),
     media_before: Boolean(mediaFor(item, 'before')),
     // כל המדיה של השאלה (ללוח המנחה)
     media_list: host ? ['before', 'with', 'after'].map((k) => mediaOut(mediaFor(item, k), k)).filter(Boolean) : undefined,
@@ -498,7 +599,7 @@ function snapshot(id, { host = false } = {}) {
 
   const relevantKind = !q || isBoom(item) ? null
     : q.type !== 'poll' ? 'answer'
-    : ['open', 'closed', 'idle'].includes(stage) ? 'vote' : 'estimate';
+    : ['open', 'closed', 'idle', 'intro', 'show', 'options'].includes(stage) ? 'vote' : 'estimate';
   const activeIds = new Set(rows.filter((r) => r.status === 'active').map((r) => r.id));
   const counts = {
     players: rows.length,
@@ -563,6 +664,8 @@ function snapshot(id, { host = false } = {}) {
     total: list.length,
     opened_at: item ? g.q_opened_at : null,
     time_limit_sec: q && !isBoom(item) ? q.time_limit_sec : null,
+    pre,
+    intro,
     chapter,
     question,
     players,
@@ -635,6 +738,10 @@ function resume(id) {
     update(id, { q_opened_at: openedAt });
     const sec = mediaSec(item, slotOfStage(stage));
     if (sec > 0) scheduleMedia(id, sec, openedAt);
+  } else if (PRE_STAGES.includes(stage)) {
+    update(id, { q_opened_at: openedAt });
+    const sec = stageSec(stage, settingsOf(g), items(id), item);
+    if (sec > 0) scheduleMedia(id, sec, openedAt);
   } else if (stage === 'boom') {
     const ch = currentChapter(g);
     if (ch) {
@@ -698,6 +805,9 @@ function planAuto(id) {
     if (mediaFor(item, slot)?.kind !== 'image') return hold('וידאו / אודיו – לחצו כשהוא נגמר');
     if (stage === 'media_after' && stopAt(list[item.index + 1])) return hold('השאלה הבאה מסומנת לעצירה');
     ms = AUTO_MS.media; label = stage === 'media' ? 'פתיחת השאלה' : 'השאלה הבאה'; run = () => next(id);
+  } else if (stage === 'intro') {
+    if (stageSec('intro', s, list, item) > 0) return;     // הסבר עם זמן מוגדר – עובר לבד (וכך גם שאר שלבי ההצגה)
+    ms = AUTO_MS.intro; label = 'הצגת השאלה'; run = () => next(id);
   } else if (stage === 'closed') {
     ms = AUTO_MS.closed;
     if (item.question.type === 'poll') { label = 'פתיחת שלב ההערכה'; run = () => openEstimate(id); }
@@ -745,10 +855,6 @@ function clearTimer(id) {
   timers.delete(id);
 }
 
-function schedule(id, sec) {
-  scheduleAt(id, Date.now() + sec * 1000 + GRACE_MS);
-}
-
 // סגירה אוטומטית של השלב המתוזמן בזמן מסוים (גם אחרי הקפאה)
 function scheduleAt(id, at) {
   clearTimer(id);
@@ -758,15 +864,15 @@ function scheduleAt(id, at) {
   }, Math.max(0, at - Date.now())));
 }
 
-// מדיה עם זמן מוגבל עוברת אוטומטית לשלב הבא כשהטיימר של השרת מגיע לסוף.
-// לשלב before זה פותח את השאלה; ל-media_after זה עובר לפריט הבא.
+// מדיה עם זמן מוגבל, ושלבי ההצגה שלפני המענה, עוברים אוטומטית לשלב הבא כשהטיימר של השרת מגיע לסוף.
+// לפני השאלה – מתקדם עד פתיחת המענה; ל-media_after – עובר לפריט הבא.
 function scheduleMedia(id, sec, openedAt) {
   clearTimer(id);
   const ms = Math.max(0, (openedAt + sec * 1000) - Date.now());
   timers.set(id, setTimeout(() => {
     timers.delete(id);
-    try { next(id); } catch (err) {
-      if (!(err instanceof GameError)) console.error('media advance', err);
+    try { next(id, { auto: true }); } catch (err) {
+      if (!(err instanceof GameError)) console.error('stage advance', err);
     }
   }, ms));
 }
@@ -792,6 +898,13 @@ function init(ioServer) {
   for (const g of db.prepare(`SELECT * FROM games WHERE status = 'live' AND q_state IN ('media', 'media_after')`).all()) {
     const list = items(g.id);
     const sec = mediaSec(list[g.current_q_index], slotOfStage(g.q_state));
+    if (sec > 0) scheduleMedia(g.id, sec, g.q_opened_at || Date.now());
+  }
+  // שלב הצגה שנקטע באמצע – ממשיך לפי הזמן המקורי
+  for (const g of db.prepare(`SELECT * FROM games WHERE status = 'live' AND q_state IN (${PRE_STAGES.map((x) => `'${x}'`).join(',')})`).all()) {
+    const list = items(g.id);
+    const item = currentItem(g, list);
+    const sec = item ? stageSec(g.q_state, settingsOf(g), list, item) : 0;
     if (sec > 0) scheduleMedia(g.id, sec, g.q_opened_at || Date.now());
   }
   // בום שנקטע: כל שחקני הגמר מקבלים דדליין חדש
@@ -856,8 +969,42 @@ function activeCount(chapterId) {
     .get(chapterId).n;
 }
 
-// פתיחת הפריט הבא בפרק
-function next(id) {
+// נכנס לשלב שלפני המענה (הסבר / מדיה / השאלה / האפשרויות) ומתזמן את המעבר לשלב הבא
+function enterStage(id, stage, s, list, item) {
+  const openedAt = Date.now();
+  update(id, { current_q_index: item.index, q_state: stage, q_opened_at: openedAt });
+  const sec = stageSec(stage, s, list, item);
+  if (sec > 0) scheduleMedia(id, sec, openedAt);
+}
+
+// לחיצה ידנית של המנחה בשלב האחרון לפני המענה: מקצרים ל-LEAD_MS ולא פותחים מיד, כדי שהטלפונים יספיקו להתכונן.
+// false = אין מה לקצר (פותחים עכשיו)
+function hurry(g, s, list, item) {
+  if (!LEAD_MS || g.q_opened_at == null) return false;
+  const ms = stageSec(g.q_state, s, list, item) * 1000;
+  const left = g.q_opened_at + ms - Date.now();
+  if (left < -500) return false;                    // הטיימר כבר היה אמור לפעול – לא נתקעים
+  if (left > LEAD_MS) {
+    const openedAt = Date.now() + LEAD_MS - ms;
+    update(g.id, { q_opened_at: openedAt });
+    scheduleMedia(g.id, ms / 1000, openedAt);
+  }
+  return true;
+}
+
+// פתיחת המענה (open / est_open). אחרי שלב הצגה – לפי הרגע שהוצג בטיימר, גם אם השרת התעכב קצת
+function openAnswers(g, stage, s, list, item) {
+  const now = Date.now();
+  const due = answersAt(g, s, list, item);
+  const openedAt = due != null && Math.abs(now - due) < 1000 ? due : now;
+  clearTimer(g.id);
+  update(g.id, { current_q_index: item.index, q_state: stage, q_opened_at: openedAt });
+  scheduleAt(g.id, openedAt + item.question.time_limit_sec * 1000 + GRACE_MS);
+}
+
+// הצעד הבא בפרק: מתקדם בשלבי הצגת השאלה עד פתיחת המענה, ואחרי החשיפה – לפריט הבא.
+// auto: נקרא מהטיימר של השרת (ולא בלחיצה של המנחה)
+function next(id, { auto = false } = {}) {
   const g = mustGame(id);
   mustLive(g);
   notPaused(id);
@@ -866,10 +1013,16 @@ function next(id) {
   if (g.q_state === 'chapter_end' || ch.status !== 'live') throw new GameError('הפרק הסתיים. פתחי פרק חדש');
   if (TIMED.includes(g.q_state)) throw new GameError('יש לסגור את השאלה הפתוחה קודם');
   if (g.q_state === 'boom') throw new GameError('הבום עדיין רץ');
-  if (!['idle', 'revealed', 'boom_end', ...MEDIA_STAGES].includes(g.q_state)) throw new GameError('יש לחשוף את התשובה קודם');
+  if (!['idle', 'revealed', 'boom_end', ...MEDIA_STAGES, ...PRE_STAGES].includes(g.q_state)) throw new GameError('יש לחשוף את התשובה קודם');
   const list = items(id);
   const s = settingsOf(g);
   avatarPick.delete(id);
+  // סקר: אחרי הצגת שאלת ההערכה – פתיחת המענה עליה
+  if (g.q_state === 'est_show') {
+    const cur = list[g.current_q_index];
+    if (!auto && hurry(g, s, list, cur)) return;
+    return openAnswers(g, 'est_open', s, list, cur);
+  }
   // אחרי דו־קרב בונוס: כל מי שלא עלה לבום או יצא בו – חוזר לשחק (מי שהודח בשאלות הפרק נשאר בחוץ)
   if (g.q_state === 'boom_end') {
     const no = itemNo(list, list[g.current_q_index]);
@@ -885,7 +1038,7 @@ function next(id) {
     if (sec > 0) scheduleMedia(id, sec, openedAt);
     return;
   }
-  const sameItem = g.q_state === 'idle' || g.q_state === 'media';
+  const sameItem = g.q_state === 'media' || g.q_state === 'idle' || PRE_STAGES.includes(g.q_state);
   let index = sameItem ? g.current_q_index : g.current_q_index + 1;
   let item = list[index];
   if (!item || item.chapter !== ch.number) {
@@ -893,28 +1046,25 @@ function next(id) {
     return finishChapterByScore(g, ch, list);
   }
   // גם עם מעט שחקנים (למשל 2) עוברים שאלה-שאלה; ההדחה פשוט לא מורידה אף אחד מתחת למספר שחקני הגמר
+  // מסך הסבר → מדיה "לפני השאלה" → השאלה → האפשרויות → המענה (כל שלב – רק אם הוא קיים בפריט)
+  const step = stepAfter(sameItem ? g.q_state : 'idle', s, list, item);
+  if (step === 'open' && !auto && ['show', 'options'].includes(g.q_state) && hurry(g, s, list, item)) return;
   clearTimer(id);
   boardShown.delete(id);
-  // מדיה "לפני השאלה": שלב בפני עצמו, בלי שעון. הלחיצה הבאה פותחת את השאלה
-  if (g.q_state !== 'media' && mediaFor(item, 'before')) {
-    const openedAt = Date.now();
-    const sec = mediaSec(item, 'before');
-    update(id, { current_q_index: index, q_state: 'media', q_opened_at: openedAt });
-    if (sec > 0) scheduleMedia(id, sec, openedAt);
-    return;
-  }
-  if (isBoom(item)) return openBoom(g, ch, item, s);
-  update(id, { current_q_index: index, q_state: 'open', q_opened_at: Date.now() });
-  schedule(id, item.question.time_limit_sec);
+  if (step === 'boom') return openBoom(g, ch, item, s);
+  if (step === 'open') return openAnswers(sameItem ? g : { ...g, q_state: 'idle' }, 'open', s, list, item);
+  enterStage(id, step, s, list, item);
 }
 
 function close(id, { silent = false } = {}) {
   notPaused(id);
-  clearTimer(id);
   const g = mustGame(id);
-  if (g.q_state === 'open') update(id, { q_state: 'closed' });
-  else if (g.q_state === 'est_open') update(id, { q_state: 'est_closed' });
-  else if (!silent) throw new GameError('אין שאלה פתוחה');
+  if (!TIMED.includes(g.q_state)) {
+    if (!silent) throw new GameError('אין שאלה פתוחה');
+    return;
+  }
+  clearTimer(id);
+  update(id, { q_state: g.q_state === 'open' ? 'closed' : 'est_closed' });
 }
 
 function openEstimate(id) {
@@ -925,8 +1075,11 @@ function openEstimate(id) {
   if (!item || item.question.type !== 'poll') throw new GameError('שלב ההערכה קיים רק בשאלת סקר');
   if (g.q_state === 'open') throw new GameError('יש לסגור קודם את ההצבעה');
   if (g.q_state !== 'closed') throw new GameError('שלב ההערכה כבר נפתח');
-  update(id, { q_state: 'est_open', q_opened_at: Date.now() });
-  schedule(id, item.question.time_limit_sec);
+  const list = items(id);
+  const s = settingsOf(g);
+  // קודם מוצגת שאלת ההערכה עם טיימר, ורק אחר כך מקישים (כמו בכל שאלה)
+  if (stageSec('est_show', s, list, item) > 0) enterStage(id, 'est_show', s, list, item);
+  else openAnswers(g, 'est_open', s, list, item);
 }
 
 // הדחה לפי הניקוד בשאלה הנוכחית בלבד (סעיף 5) – הצלחה בשאלות קודמות לא מגינה על מי שנכשל עכשיו
@@ -985,7 +1138,7 @@ function toggleLeaderboard(id, show) {
 // ---------- מסך בחירת אייקונים (שחקנים מקישים מספר 1–100) ----------
 function toggleAvatarPick(id, show) {
   const g = mustGame(id);
-  if (show && (TIMED.includes(g.q_state) || g.q_state === 'boom')) {
+  if (show && (TIMED.includes(g.q_state) || PRE_STAGES.includes(g.q_state) || g.q_state === 'boom')) {
     throw new GameError('אי אפשר לפתוח את בחירת האייקונים בזמן שאלה פתוחה');
   }
   if (show) avatarPick.set(id, true);
@@ -1357,7 +1510,9 @@ function boomGuess(gameId, playerId, value) {
 
 // כמה זמן עוד הטלפונים ממתינים לפני הוראת הבום: בזמן סצנת ההגרלה במסך (רק אם באמת היה ממי להגריל –
 // מישהו "לא עלה בהגרלה"; אחרת המסך לא מציג הגרלה). 0 = אפשר להתחיל
-function boomHoldMs(gameId) {
+const boomHoldMs = (gameId) => Math.max(0, boomShowLeft(gameId) - LEAD_MS);
+// כמה זמן עוד נמשכת סצנת ההגרלה במסך (הטלפונים מוכנים LEAD_MS לפני סופה)
+function boomShowLeft(gameId) {
   const ctx = boomContext(gameId);
   if (!ctx || boomPickOf(ctx.s, ctx.list, ctx.item).mode !== 'draw') return 0;
   const left = (ctx.g.q_opened_at || 0) + BOOM_DRAW_SHOW_MS - Date.now();
@@ -1459,6 +1614,14 @@ function readSettings(body, current) {
   const base = current ? settingsOf(current) : { ...DEFAULT_SETTINGS };
   const s = (body && body.settings) || {};
   const pick = (k) => (s[k] == null || s[k] === '' ? base[k] : s[k]);
+  // זמני הצגה: ריק / null = לפי ברירת המחדל של המערכת. שדה שלא נשלח – נשאר כמו שהיה
+  const preSec = (k, label) => {
+    const v = s[k] === undefined ? base[k] : s[k];
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > questionFlow.MAX_SEC) throw new GameError(`${label} חייב להיות בין 0 ל-${questionFlow.MAX_SEC} שניות`);
+    return n;
+  };
   const out = {
     eliminated_mode: String(pick('eliminated_mode')),
     exact_bonus: Number(pick('exact_bonus')),
@@ -1472,6 +1635,8 @@ function readSettings(body, current) {
     no_elim: Array.isArray(pick('no_elim'))
       ? [...new Set(pick('no_elim').map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b)
       : undefined,
+    show_sec: preSec('show_sec', 'זמן הצגת השאלה'),
+    options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
   };
   if (!['out', 'gallery'].includes(out.eliminated_mode)) throw new GameError('מצב המודחים חייב להיות out או gallery');
@@ -1757,7 +1922,7 @@ function joinGame(gameId, playerId) {
     // אפשר להיכנס כפעיל רק אם נשארה לפחות שאלת הדחה אחת שעוד אפשר לענות עליה (אחרת – נכנסים ישר לגמר בלי להתמודד)
     const list = items(gameId);
     const cur = currentItem(g, list);
-    const answerable = ['idle', 'media', 'open', 'est_open'].includes(g.q_state);
+    const answerable = ['idle', 'media', 'open', 'est_open', ...PRE_STAGES].includes(g.q_state);
     const elimAhead = list.filter((i) => i.chapter === ch.number && !isBoom(i) && cur
       && (i.index > cur.index || (i.index === cur.index && answerable))).length;
     const boomOn = elimAhead === 0;
@@ -1794,7 +1959,7 @@ function playerStatus(g, playerId) {
 // שחקן ביציע: התשובה נשמרת כ-gallery (הצבעה בסקר נשארת vote).
 // מחזיר status: ok | duplicate | closed | eliminated | spectator | invalid
 function submit(gameId, playerId, questionId, kind, value) {
-  const g = getGame(gameId);
+  const g = phoneView(getGame(gameId));
   if (!g || g.status !== 'live' || paused.has(gameId)) return { status: 'closed' };
   const item = currentItem(g);
   if (!item || item.question_id !== questionId) return { status: 'closed' };
@@ -1862,7 +2027,8 @@ module.exports = {
   start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
-  boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs,
+  boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,
+  phoneView, answersDueMs, PRE_STAGES,
   saveGame, gameDetail, listGames,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
   findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,

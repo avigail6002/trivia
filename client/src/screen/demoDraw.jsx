@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import DrawShow from './DrawShow.jsx';
+import { boomHeat } from '../admin/heat.js';
 
 // ===== הדמיה: פרק בלי הדחות – שחקני הבום נבחרים בהגרלה =====
 // /screen/demo-draw – נפרד מ-demo.js (לא משנה אותו). משתמש באותו בקר הדגמה (useDemo) ובאותם רכיבי מסך,
@@ -44,7 +45,6 @@ const TARGET = 3618;
 const SEQS = { 9: [5000, 3000, 3700, 3600, 3618], 4: [1500, 4200, 3500, 3650] };
 const WINNER = 9;
 
-const heatOf = (g, t) => Math.max(0, 1 - Math.log(1 + Math.abs(g - t)) / Math.log(9000));
 const GUESSES = (() => {
   const out = [];
   const last = {};
@@ -55,7 +55,7 @@ const GUESSES = (() => {
       const d = Math.abs(v - TARGET);
       const prev = last[pid];
       last[pid] = d;
-      out.push({ player_id: pid, seq: i + 1, value: v, heat: heatOf(v, TARGET), trend: prev == null ? null : d < prev ? 'warmer' : d > prev ? 'colder' : 'same' });
+      out.push({ player_id: pid, seq: i + 1, value: v, heat: boomHeat(v, TARGET), trend: prev == null ? null : d < prev ? 'warmer' : d > prev ? 'colder' : 'same' });
     });
   }
   return out;

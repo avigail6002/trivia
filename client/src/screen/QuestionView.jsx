@@ -1,15 +1,17 @@
 import { useMemo, useRef } from 'react';
 import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
-import { firstName, fmt, hash01, heatColor, isFire, spread, unit01 } from './heat.js';
-import { GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
+import { FIRE_LABEL_W, FIRE_Y, TIMED, firstName, fmt, hash01, heatColor, isFire, placeByHeight, unit01 } from './heat.js';
+import { FireLine, GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
+import { PRE_STAGES, PreDock } from './PreView.jsx';
 
 // מידות בעיצוב (rem) – תואמות לבלוק "קריאות במקרן" ב-screen.css
 export const TOP = 11.6; // גובה הרצועה העליונה + שוליים (‎--top‎)
 export const PANEL_W = 38; // לוח התשובה בחשיפה (בצד ימין)
 export const GAL_W = 12; // רצועת היציע (בצד שמאל)
 const TRAY_H = 14.6; // מגש העונים בתחתית
+const MAX_SCORE = 1000; // הניקוד המרבי לשאלה (85% דיוק + 15% מהירות) – הגובה של קו האש
 const CROWD = 12; // מעל מספר שחקנים זה – תצוגה צפופה: כיתוב קצר (בלי זמן תגובה לכל שחקן), כדי שהשם והניקוד יישארו גדולים
 
 // גובה הכיתוב מתחת לאייקון (rem): שם בלבד / שם + תגית. תואם ל-‎.sx-ft-name‎ ו-‎.sx-ft-tag‎
@@ -23,8 +25,8 @@ const trayW = (av, crowd) => Math.max(av + (crowd ? 0.4 : 2.4), 6);
 // שלבי החשיפה (מספר ה-phase):
 // 0 – התשובה נחשפת בלוח; האייקונים עדיין במגש
 // 1 – במגש: מי שקלע 100% ("אש") מקבל V וחגיגה; לשאר – רק אחוז הדיוק, בלי V
-// 2 – אחרי 2 שניות: כולם צפים לפי הניקוד בשאלה הנוכחית
-// 3 – קו הקרח עולה ומקפיא את המודחים (גם ההדחה – לפי הניקוד בשאלה)
+// 2 – אחרי 2 שניות: כולם צפים לגובה הקבוע של הניקוד שלהם בשאלה (מתוך 1000), ולמעלה מופיע קו האש = 100%
+// 3 – קו הקרח עולה מלמטה עד שהוא תופס את המודחים (רק אם יש הדחה)
 // 4 – המודחים נסדקים ונופלים (או עוברים ליציע)
 // 5 – סיכום
 export const REVEAL_SCHEDULE = [1100, 3100, 5900, 8100, 9700];
@@ -69,16 +71,53 @@ export function avFor(n, w, h) {
   return Math.round(av * 10) / 10;
 }
 
-// כשאין מקום לפיזור חופשי לפי הניקוד: שורות לפי הדירוג – המוביל למעלה, בלי חפיפות.
-// ids – מהניקוד הגבוה לנמוך; y0 – מרכז האייקונים בשורה הראשונה
-function rankRows(ids, { x0, x1, y0 }, cols, stepW, stepH) {
-  const pos = new Map();
-  ids.forEach((id, i) => {
-    const row = Math.floor(i / cols);
-    const inRow = Math.min(cols, ids.length - row * cols);
-    pos.set(id, { x: (x0 + x1) / 2 + ((inRow - 1) / 2 - (i % cols)) * stepW, y: y0 + row * stepH });
-  });
-  return pos;
+// שדה הניקוד: כל שחקן בגובה קבוע לפי הניקוד שלו מתוך 1000 (0 למטה, 1000 על קו האש), בלי קשר לשאר השחקנים.
+// players: [{ id, score, out }]. גודל האייקון נבחר כך שכולם יישארו כמה שיותר קרוב לגובה שלהם:
+// כשהרבה שחקנים באותו גובה (למשל כולם צדקו) – אייקונים קטנים יותר, כדי שייכנסו זה לצד זה ולא ייערמו
+function scoreField(players, { rem, W, H, galW, avMax }) {
+  const build = (av) => {
+    const crowd = players.length > CROWD || av < 6.4;
+    const avPx = av * rem;
+    const label = labelH(av, crowd) * rem;
+    const box = {
+      x0: galW + (3.4 + FIRE_LABEL_W) * rem + avPx / 2,
+      x1: W - PANEL_W * rem - 3.4 * rem - avPx / 2,
+      y0: FIRE_Y * rem,
+      y1: H - avPx / 2 - label - rem,
+    };
+    const sep = { w: cellW(av, crowd) * rem, h: avPx + label + 0.5 * rem };
+    const yOf = (score) => box.y0 + (1 - Math.max(0, Math.min(1, score / MAX_SCORE))) * (box.y1 - box.y0);
+    const want = (p) => ({ key: p.id, wx: box.x0 + hash01(`x${p.id}`) * (box.x1 - box.x0), wy: yOf(p.score) });
+    return { av, crowd, avPx, label, box, sep, want, pos: placeByHeight(players.map(want), box, sep) };
+  };
+  // מהניקוד הגבוה לנמוך, ובשוויון – המודחים אחרונים: כך מיקום השורדים לא תלוי במודחים, והם לא זזים כשהקרח עולה
+  players = [...players].sort((a, b) => b.score - a.score || a.out - b.out || a.id - b.id);
+  let best = null;
+  for (let av = avMax; av >= 3.4; av -= 0.4) {
+    const f = build(Math.round(av * 10) / 10);
+    const span = f.box.y1 - f.box.y0;
+    const cost = (f.pos.shift.avg + 0.4 * f.pos.shift.max) / span + 0.3 * (1 - av / avMax);
+    if (!best || cost < best.cost - 1e-6) best = { ...f, cost };
+  }
+  const { box, sep, avPx, label, want } = best;
+
+  // קו הקרח: השורדים נשארים בגובה שלהם, והקו עולה עד מתחת לשורד הנמוך ביותר ותופס את כל המודחים
+  const stay = players.filter((p) => !p.out);
+  const out = players.filter((p) => p.out);
+  if (!stay.length || !out.length) return { ...best, iced: best.pos, iceY: null };
+  const teeth = 1.4 * rem; // שיני הקרח בולטות 1.1rem מעל הקו
+  const under = avPx / 2 + 0.5 * rem; // מהקו למרכז האייקון של מודח שצמוד אליו
+  // מקום לכל שורות המודחים מתחת לקו: הקרח דוחף מעט למעלה רק שורדים נמוכים שאין מתחתיהם מספיק מקום
+  const rows = Math.ceil(out.length / (Math.floor((box.x1 - box.x0) / sep.w) + 1));
+  const room = Math.min(teeth + under + avPx / 2 + (rows - 1) * sep.h, 0.8 * (box.y1 - box.y0));
+  const posS = placeByHeight(stay.map(want), { ...box, y1: box.y1 - room }, sep);
+  const low = Math.max(...[...posS.values()].map((p) => p.y)) + avPx / 2;
+  const high = Math.min(...out.map((p) => best.pos.get(p.id).y)) - avPx / 2;
+  const iceY = high - low >= label + 2.6 * rem
+    ? Math.max((low + label + high) / 2, low + label + 1.6 * rem) // יש רווח – הקו באמצע, מתחת לשם ולניקוד של השורד
+    : Math.max(low + teeth, high - 0.5 * rem); // צפוף – צמוד מתחת לאייקון של השורד (השם והניקוד שלו מעל הקרח)
+  const posE = placeByHeight(out.map(want), { ...box, y0: Math.min(box.y1, iceY + under) }, sep, posS);
+  return { ...best, iced: new Map([...posS, ...posE]), iceY };
 }
 
 export function useGallery(state, exclude) {
@@ -111,7 +150,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const type = q.type;
   const poll = type === 'poll';
   const revealed = stage === 'revealed';
-  const estStage = stage === 'est_open' || stage === 'est_closed';
+  const pre = PRE_STAGES.includes(stage); // show / options / est_show: השאלה מוצגת, אבל עוד לא מקישים
+  const estStage = stage === 'est_open' || stage === 'est_closed' || stage === 'est_show';
   const kind = poll ? (estStage || revealed ? 'estimate' : 'vote') : 'answer';
   const outMode = state.game.settings?.eliminated_mode !== 'gallery';
   const ph = revealed ? phase : -1;
@@ -152,9 +192,15 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   // הניקוד בשאלה הנוכחית (מי שלא ענה – 0)
   const scoreOf = (id) => respMap.get(id)?.points ?? 0;
 
+  const field = useMemo(() => {
+    if (!revealed || !inQ.length) return null;
+    return scoreField(inQ.map((p) => ({ id: p.id, score: scoreOf(p.id), out: elimIds.has(p.id) })), { rem, W, H, galW, avMax: av });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed, W, H, rem, galW, av, state.players, state.responses, state.elimination, kind]);
+  const inField = ph >= 2 && field;
+
   const layout = useMemo(() => {
     const items = new Map();
-    let iceY = null;
     // מגש (לפני החשיפה, ובשני שלביה הראשונים – כולל סימון ה-V)
     if (ph < 2) {
       // בזמן המענה – במגש שבתחתית; בתחילת החשיפה – על כל השטח הפנוי שליד לוח התשובה (בגדול, עם אחוז הדיוק)
@@ -170,108 +216,52 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
           { w: (crowd ? cellW(av, true) : Math.max(av + 3, 12.5)) * rem, h: (av + labelH(av, crowd) + 0.6) * rem }, avPx, Math.min(1.5, 10 / av), true,
         );
       trayOrder.forEach((id, i) => { const pt = pos.get(id); if (pt) items.set(id, { ...pt, k, delay: 0, i }); });
-      return { items, iceY };
+      return items;
     }
-    // שדה הגבהים
-    const label = labelH(av, crowd) * rem;
-    const box = {
-      x0: galW + 2.4 * rem + avPx / 2 + rem,
-      x1: W - PANEL_W * rem - 2.4 * rem - avPx / 2 - rem,
-      y0: top + avPx / 2 + 5 * rem, // מקום לכיתוב בראש השדה ולסימון ה-✓ שמעל האייקון
-      y1: H - avPx / 2 - label - rem,
-    };
-    const yOf = (v) => box.y0 + (1 - v) * (box.y1 - box.y0);
-    const homeX = (id) => box.x0 + hash01(`x${id}`) * (box.x1 - box.x0);
-    const sep = { w: cellW(av, crowd) * rem, h: avPx + label + 0.5 * rem };
-    // לפי הניקוד בשאלה (מינימום למטה, מקסימום למעלה)
-    const scores = inQ.map((p) => scoreOf(p.id));
-    const mn = Math.min(...scores), mx = Math.max(...scores);
-    const norm = (s) => (mx > mn ? (s - mn) / (mx - mn) : 0.5);
-    const surv = inQ.filter((p) => !elimIds.has(p.id));
-    const elim = inQ.filter((p) => elimIds.has(p.id));
-    const byScore = [...inQ].sort((a, b) => scoreOf(b.id) - scoreOf(a.id));
+    // שדה הניקוד
+    if (!field) return items;
     // מהמוביל ומטה, בזה אחר זה. עם הרבה שחקנים – מהר יותר, כדי שכולם יגיעו למקומם לפני קו הקרח
+    const byScore = [...inQ].sort((x, y) => scoreOf(y.id) - scoreOf(x.id));
     const stagger = Math.min(55, 1400 / byScore.length);
-    const delayOf = (id) => Math.round(byScore.findIndex((p) => p.id === id) * stagger);
-    const put = (pos) => pos.forEach((pt, id) => items.set(id, { x: pt.x, y: pt.y, k: 1, delay: delayOf(id) }));
-    // קו הקרח: בין תחתית הכיתוב של השורד הנמוך לראש המודח הגבוה. שיני הקרח בולטות 1.1rem מעל הקו – לא לעלות על הניקוד
-    const iceBetween = (posS, posE) => {
-      const low = Math.max(...[...posS.values()].map((p) => p.y)) + avPx / 2 + label;
-      const high = Math.min(...[...posE.values()].map((p) => p.y)) - avPx / 2;
-      return Math.max((low + high) / 2, low + 1.6 * rem);
-    };
-    // פריסה צפופה: שורות לפי הדירוג, והמודחים בשורות נפרדות למטה
-    const inRows = () => {
-      const cols = Math.max(1, Math.floor(fieldW / sep.w));
-      const ids = (list) => byScore.filter((p) => list.includes(p)).map((p) => p.id);
-      const rowsS = Math.ceil(surv.length / cols), rowsE = Math.ceil(elim.length / cols);
-      // חלוקה שווה בין השורות (4+4 ולא 7+1)
-      const perS = Math.ceil(surv.length / Math.max(1, rowsS)), perE = Math.ceil(elim.length / Math.max(1, rowsE));
-      const stepW = Math.min(sep.w * 1.35, (box.x1 - box.x0) / Math.max(1, Math.max(perS, perE) - 1));
-      const gap = rowsS && rowsE ? 2.4 * rem : 0;
-      const stepH = Math.min(sep.h * 1.25, (box.y1 - box.y0 - gap) / Math.max(1, rowsS + rowsE - 1));
-      const y0 = box.y0 + Math.max(0, (box.y1 - box.y0 - gap - stepH * (rowsS + rowsE - 1)) / 2);
-      const posS = rankRows(ids(surv), { ...box, y0 }, perS, stepW, stepH);
-      const posE = rankRows(ids(elim), { ...box, y0: y0 + rowsS * stepH + gap }, perE, stepW, stepH);
-      put(posS);
-      put(posE);
-      return posS.size && posE.size ? iceBetween(posS, posE) : null;
-    };
-    if (!elim.length || !surv.length) {
-      const pos = spread(inQ.map((p) => ({ key: p.id, wx: homeX(p.id), wy: yOf(norm(scoreOf(p.id))) })), box, sep);
-      if (pos.overlap) inRows();
-      else put(pos);
-      return { items, iceY };
-    }
-    // רווח מובטח בין השורדים למודחים, כדי שקו הקרח יעבור ביניהם
-    const span = box.y1 - box.y0;
-    const gapN = Math.min(0.75, (avPx + label + 2.4 * rem) / span);
-    const survMin = Math.min(...surv.map((p) => norm(scoreOf(p.id))));
-    const lo = Math.min(0.92, Math.max(survMin, gapN + 0.06));
-    const vS = (s) => { const v = norm(s); return survMin >= 1 ? 1 : lo + ((1 - lo) * (v - survMin)) / (1 - survMin); };
-    const elimMax = Math.max(...elim.map((p) => norm(scoreOf(p.id))));
-    const hiE = Math.max(0, lo - gapN);
-    const vE = (s) => { const v = norm(s); return elimMax > hiE && elimMax > 0 ? (v * hiE) / elimMax : v; };
-    const posS = spread(surv.map((p) => ({ key: p.id, wx: homeX(p.id), wy: yOf(vS(scoreOf(p.id))) })), { ...box, y1: yOf(lo) }, sep);
-    const posE = spread(elim.map((p) => ({ key: p.id, wx: homeX(p.id), wy: yOf(vE(scoreOf(p.id))) })), { ...box, y0: yOf(hiE) }, sep);
-    if (posS.overlap || posE.overlap) return { items, iceY: inRows() };
-    put(posS);
-    put(posE);
-    return { items, iceY: iceBetween(posS, posE) };
+    byScore.forEach((p, i) => {
+      const pt = (ph >= 3 ? field.iced : field.pos).get(p.id);
+      const delay = Math.round(i * stagger);
+      items.set(p.id, { ...pt, k: 1, delay: ph >= 3 ? 0 : delay, tagDelay: delay + 500 });
+    });
+    return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ph >= 2 ? 2 : ph, W, H, rem, galW, avPx, state.players, state.responses, state.elimination, kind]);
+  }, [Math.min(ph, 3), field, W, H, rem, galW, avPx, state.players, state.responses, kind]);
 
   // בניית האייקונים
   const items = [];
   inQ.forEach((p) => {
-    const pt = layout.items.get(p.id);
+    const pt = layout.get(p.id);
     if (!pt) return;
     const r = respMap.get(p.id);
     const acc = unit01(r?.accuracy);
     const isElim = elimIds.has(p.id);
     const fire = !!r && isFire(acc);
     let cls = ph < 2 ? 'is-tray' : '';
-    let badge = null, tag = null, x = pt.x, y = pt.y, k = pt.k, delay = pt.delay, z = isElim ? 2 : 3;
+    let badge = null, tag = null, x = pt.x, y = pt.y, k = pt.k, delay = pt.delay, z = isElim ? 2 : 7; // השורדים מעל שכבת הקרח (z 6), המודחים מתחתיה
     if (ph >= 1) {
       // V רק למי שקלע 100% ("אש"). כל השאר – גם רותח – בלי V
       if (fire) badge = <Mark ok delay={ph === 1 ? 150 : 0} />;
       if (ph === 1) {
-        if (fire) { cls += ' is-fire'; z = 4; }
+        if (fire) { cls += ' is-fire'; z = 8; }
         tag = !r ? null
           : fire
             ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>
             : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
       } else {
-        tag = <span key="cs" className={`sx-ft-tag is-score ${fire ? 'is-fire-score' : ''}`} style={{ '--d': `${delay + 500}ms` }}>{fire && <i className="sx-ft-fire" aria-label="אש">🔥</i>}<b>{fmt(scoreOf(p.id))}</b>{r && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
+        tag = <span key="cs" className={`sx-ft-tag is-score ${fire ? 'is-fire-score' : ''}`} style={{ '--d': `${pt.tagDelay}ms` }}>{fire && <i className="sx-ft-fire" aria-label="אש">🔥</i>}<b>{fmt(scoreOf(p.id))}</b>{r && !(inField && field.crowd) && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
       }
     }
     if (isElim && ph >= 3) cls += ' is-iced';
-    if (isElim && ph >= 3) delay = 0;
     if (isElim && ph >= 4) {
       if (outMode) cls += ' is-fall';
       else return; // עובר ליציע – מוצג ברשימת היציע
     }
-    items.push({ p, x, y, av, k, cls, delay, z, badge, tag, name: true });
+    items.push({ p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true });
   });
 
   // יציע
@@ -283,7 +273,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
     });
   }
 
-  const showIce = ph >= 3 && layout.iceY != null;
+  const iceY = field?.iceY ?? null;
+  const showIce = ph >= 3 && iceY != null;
   const elimList = inQ.filter((p) => elimIds.has(p.id));
   const caption = ph >= 2 ? 'הניקוד בשאלה' : null;
   const withMedia = q.media && q.media.mode === 'with' && !revealed ? q.media : null;
@@ -294,15 +285,18 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       {gal.show && <GalleryStrip n={galList.length} />}
 
       {!revealed && (
-        <section ref={cardRef} className={`sx-qcard ${withMedia ? 'has-media' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
-          {withMedia && <TimedMedia key={`${q.id}:${state.opened_at}`} media={withMedia} openedAt={state.opened_at} serverNow={serverNow} className="sx-qmedia" />}
+        <section ref={cardRef} className={`sx-qcard ${withMedia ? 'has-media' : ''} ${pre ? 'is-pre' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
+          {/* מפתח קבוע לשאלה (לא לפי שלב / opened_at): הווידאו/אודיו לא מתחיל מחדש במעבר show→options→open */}
+          {withMedia && <TimedMedia key={q.id} media={withMedia} openedAt={pre ? null : state.opened_at} serverNow={serverNow} className="sx-qmedia" />}
           <div className="sx-qcard-body" ref={bodyRef}>
             {poll && estStage ? pollPrompt(q) : <QuestionText q={q} />}
             <OpenBody q={q} stage={stage} />
           </div>
         </section>
       )}
-      {!revealed && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
+      {!revealed && pre && <PreDock key={stage} state={state} serverNow={serverNow} />}
+
+      {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
       {revealed && (
         <aside className="sx-panel" ref={panelRef}>
@@ -322,10 +316,11 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
         </aside>
       )}
 
-      <Field items={items} className={crowd ? 'is-crowd' : ''}>
+      <Field items={items} className={`${(inField ? field.crowd : crowd) ? 'is-crowd' : ''} ${revealed ? 'is-sized' : ''}`}>
+        {ph >= 2 && <FireLine left={galW} />}
         {caption && <div key={caption} className="sx-caption" style={{ left: `${(galW + (W - PANEL_W * rem)) / 2}px` }}>{caption}</div>}
-        {layout.iceY != null && (
-          <div className={`sx-ice ${showIce ? 'is-up' : ''}`} style={{ top: `${layout.iceY}px` }}>
+        {iceY != null && (
+          <div className={`sx-ice ${showIce ? 'is-up' : ''}`} style={{ left: galW, top: `${iceY}px` }}>
             <i className="sx-ice-edge" />
           </div>
         )}
@@ -340,23 +335,41 @@ function trayLabel(type, stage) {
   return '📞 ענו';
 }
 
+// הנחיית ההקשה: בשלבי ההכנה – "עוד רגע" (מעומעם), בזמן המענה – "מקישים עכשיו" (ירוק ובולט).
+// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר
+function KeyHint({ stage, what }) {
+  const pre = PRE_STAGES.includes(stage);
+  const live = TIMED.includes(stage);
+  return (
+    <span className={`sx-keyhint ${pre ? 'is-wait' : live ? 'is-live' : 'is-done'}`}>
+      <i aria-hidden />{pre ? 'עוד רגע מקישים' : 'מקישים עכשיו'}: {what}
+    </span>
+  );
+}
+
+// גוף כרטיס השאלה לפי השלב
 function OpenBody({ q, stage }) {
+  const pre = PRE_STAGES.includes(stage);
   if (q.type === 'number') {
     return (
       <div className="sx-numhint">
         {q.unit && <span className="sx-unit">{q.unit}</span>}
-        <span className="sx-keyhint">הקישו מספר וסיימו בסולמית <b>#</b></span>
+        <KeyHint stage={stage} what={<>מספר ואחריו סולמית <b>#</b></>} />
       </div>
     );
   }
-  if (q.type === 'poll' && (stage === 'est_open' || stage === 'est_closed')) {
-    return <div className="sx-numhint"><span className="sx-keyhint">הקישו אחוז (0–100) וסיימו בסולמית <b>#</b></span></div>;
+  if (q.type === 'poll' && (stage === 'est_open' || stage === 'est_closed' || stage === 'est_show')) {
+    return <div className="sx-numhint"><KeyHint stage={stage} what={<>אחוז (0–100) ואחריו סולמית <b>#</b></>} /></div>;
   }
   const opts = q.options || [];
+  if (!opts.length) return null; // show (לפני האפשרויות) / בום
   return (
-    <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''}`}>
-      {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} />)}
-    </div>
+    <>
+      <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''} ${pre ? 'is-inert' : ''}`}>
+        {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} inert={pre} />)}
+      </div>
+      <div className="sx-numhint sx-numhint-one"><KeyHint stage={stage} what="ספרה אחת" /></div>
+    </>
   );
 }
 

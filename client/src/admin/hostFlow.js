@@ -13,8 +13,28 @@ export function phaseOf(state) {
   return 'question';
 }
 
+// שלבי ההכנה לפני המענה: הסבר, השאלה, האפשרויות, שאלת ההערכה בסקר
+export const PRE_STAGES = ['intro', 'show', 'options', 'est_show'];
+export const isPreStage = (stage) => PRE_STAGES.includes(stage);
+
+// הפעולה בשלבי ההכנה: next תמיד; בשלב האחרון לפני המענה – "פתיחת המענה", ובסופו (≤2 שניות) מושבתת
+function preAction(state, now) {
+  const { stage, pre } = state;
+  const isBoomQ = typeOf(state.question?.type) === 'boom';
+  if (stage === 'intro') return { action: 'next', label: 'דילוג על ההסבר', icon: '⏭', hint: 'מסך ההסבר מוצג לשחקנים' };
+  const nxt = pre?.next;
+  if (nxt === 'options') return { action: 'next', label: 'הצגת האפשרויות עכשיו', icon: '▶' };
+  // השלב האחרון לפני המענה
+  if (nxt !== 'boom' && pre?.ends_at && pre.ends_at - now <= 2000) {
+    return { action: 'next', label: 'המענה נפתח...', icon: '⏳', disabled: true };
+  }
+  if (nxt === 'boom' || (isBoomQ && stage === 'show')) return { action: 'next', label: 'פתיחת הבום', icon: '💥', cls: 'boom', hint: 'השחקנים יוכלו להתחיל לנחש' };
+  return { action: 'next', label: 'פתיחת המענה (2 שניות)', icon: '▶', hint: 'המענה ייפתח בעוד 2 שניות' };
+}
+
 // הפעולה הראשית המומלצת לפי השלב
-export function primaryFor(state) {
+// now – השעה לפי שעון השרת (ברירת מחדל: שעון המחשב)
+export function primaryFor(state, now = Date.now()) {
   const { game, stage, chapter, question: q, counts = {} } = state;
   const phase = phaseOf(state);
   const isPoll = typeOf(q?.type) === 'poll';
@@ -29,11 +49,12 @@ export function primaryFor(state) {
     case 'lobby':
       return { action: 'chapter', label: 'פתיחת פרק 1', icon: '▶', disabled: !state.total, hint: `${counts.players ?? 0} שחקנים בפנים` };
     case 'ready':
-      if (q?.media_before) return { action: 'next', label: 'הצגת המדיה (לפני השאלה)', icon: '🖼', hint: 'הלחיצה הבאה תפתח את השאלה' };
+      if (q?.media_before) return { action: 'next', label: 'הצגת המדיה (לפני השאלה)', icon: '🖼', hint: 'ייתכן שיופיע קודם מסך הסבר; הלחיצה הבאה תציג את השאלה' };
       return isBoomQ
         ? { action: 'next', label: 'פתיחת שאלת הבום', icon: '💥', cls: 'boom' }
         : { action: 'next', label: chapter?.item_no > 1 ? 'פתיחת השאלה הבאה' : 'פתיחת השאלה הראשונה', icon: '▶' };
     case 'question':
+      if (isPreStage(stage)) return preAction(state, now);
       switch (stage) {
         case 'open': return { action: 'close', label: isPoll ? 'סגירת ההצבעה' : 'סגירת השאלה', icon: '■' };
         case 'closed': return isPoll

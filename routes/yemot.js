@@ -405,8 +405,8 @@ function holdNumber(st, g, q, kind, digits) {
 // נקרא רק כשהטלפון עובר להמתנה – כלומר בשאלה הפתוחה (אם יש) השחקן כבר ענה, או שאינו יכול לענות
 function nextIsNumber(g, list, item) {
   if (g.status !== 'live') return false;
-  if (item && item.question.type === 'poll' && ['open', 'closed'].includes(g.q_state)) return true;   // אחרי ההצבעה – ההערכה
-  const next = item && ['idle', 'media'].includes(g.q_state) ? item : list[g.current_q_index + 1];
+  if (item && item.question.type === 'poll' && ['open', 'closed', 'est_show'].includes(g.q_state)) return true;   // אחרי ההצבעה – ההערכה
+  const next = item && ['idle', 'media', 'intro', 'show', 'options'].includes(g.q_state) ? item : list[g.current_q_index + 1];
   return Boolean(next && next.question.type === 'number');
 }
 
@@ -650,7 +650,7 @@ function step(st, value) {
     }
   }
 
-  let g = game.getGame(st.gameId);
+  let g = game.phoneView(game.getGame(st.gameId));   // המענה נפתח לטלפונים רגע לפני שהמסך מציג "הקישו"
   if (!g) return say([t('המשחק אינו קיים יותר')]) + HANGUP;
   game.joinGame(g.id, st.playerId); // גם אחרי איפוס משחק השחקן נשאר רשום
 
@@ -673,7 +673,7 @@ function step(st, value) {
   // 2. קליטת תשובה / הצבעה / הערכה / ניחוש
   handleInput(st, g, expected, value, out);
 
-  g = game.getGame(st.gameId);
+  g = game.phoneView(game.getGame(st.gameId));
   const list = game.items(g.id);
   const item = game.currentItem(g, list);
   const ch = game.currentChapter(g);
@@ -745,7 +745,11 @@ function step(st, value) {
         st.expect = { kind: 'guess', name, qid: q.id };
         let sec = s.boom_guess_sec;
         if (st.boomKeep != null) { sec = Math.max(2, Math.ceil(st.boomKeep / 1000)); st.boomKeep = null; }
-        else game.boomPrompted(g.id, st.playerId, playback([...early, ...parts]));
+        else {
+          const lead = game.boomShowLeft(g.id);   // הטלפון מוכן רגע לפני שסצנת ההגרלה נגמרת – הזמן הזה לא על חשבון השחקן
+          sec += Math.ceil(lead / 1000);
+          game.boomPrompted(g.id, st.playerId, lead + playback([...early, ...parts]));
+        }
         const max = Math.min(9, game.boomDigits(g.id));
         return say(early) + read(msgs(...parts), name, { max, min: 1, sec, blockZero: false });
       }
@@ -805,7 +809,13 @@ function step(st, value) {
   // 8. המתנה: ימות תפנה שוב לשרת בעוד כמה שניות. לפני שאלה מספרית – ההמתנה אוספת מספר שלם (עד סולמית);
   // לפני שאלת בחירה – ספרה אחת, שנשלחת מיד
   const num = nextIsNumber(g, list, item);
-  st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num, sec: NUM_SEC, at: Date.now() };
+  // השאלה כבר מוצגת על המסך ועומדת להיפתח: ההמתנה נגמרת בדיוק כשהמענה נפתח לטלפונים (כ-2 שניות לפני המסך),
+  // וכך כולם כבר בשלב ההקשה כשהמסך מציג "הקישו"
+  const win = num ? NUM_SEC : WAIT_SEC;
+  const due = status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
+  const align = due != null && due <= win * 3000;
+  const waitSec = align ? Math.max(1, Math.ceil(due / 1000)) : win;
+  st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num, sec: waitSec, at: Date.now() };
   const firstWait = st.waits++ === 0 || out.length > 0;
   let waitText;
   if (QUIET) {
@@ -817,7 +827,7 @@ function step(st, value) {
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
   st.expect.spoken = out.length > 0 || !QUIET;
-  return say(out) + read(waitText, st.expect.name, num ? { max: 9, min: 1, sec: NUM_SEC } : { sec: WAIT_SEC });
+  return say(out) + read(waitText, st.expect.name, { ...(num ? { max: 9, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
 }
 
 // הקוד נבדק בשרת (מינימום ספרה אחת): קוד קצר או # לא מפעילים את מנגנון השגיאה של ימות
