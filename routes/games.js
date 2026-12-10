@@ -4,6 +4,7 @@ const { db } = require('../db');
 const game = require('../services/game');
 const purchases = require('../services/purchases');
 const accounts = require('../services/accounts');
+const roster = require('../services/roster');
 const { isAdmin, mustOwnGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -34,7 +35,7 @@ const hostSnapshot = (req) => {
   game.wakeDraft(gameId(req)); // פתיחת הלובי של טיוטה = פעילות (ראו game.isDormant)
   const extra = ownerFields(req, gameId(req));
   const snap = game.snapshot(gameId(req), { host: true });
-  return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra };
+  return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra, waiting: roster.waiting(gameId(req)) };
 };
 const detail = (req, id) => {
   const extra = ownerFields(req, id);
@@ -150,6 +151,12 @@ router.post('/:id/auto', handle((req) => {
   game.setAutoRun(gameId(req), req.body && req.body.on);
   return hostSnapshot(req);
 }));
+
+// ---------- רישום שחקנים מראש ----------
+// הוספה: { players: [{name, phone}], player_ids: [] } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
+router.post('/:id/players', handle((req) => roster.addToGame(game.mustGame(gameId(req)),
+  { rows: req.body?.players, ids: req.body?.player_ids }, isAdmin(req) ? null : req.account.id)));
+router.post('/:id/players/remove', handle((req) => roster.removeFromGame(game.mustGame(gameId(req)), req.body?.player_ids)));
 
 // ---------- יומן ותוצאות: כל ההקשות והניקוד של המשחק (קריאה בלבד) ----------
 const yemotLog = () => require('./yemot');

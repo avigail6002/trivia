@@ -8,6 +8,7 @@ const { tx } = require('./game');
 const files = require('./ticketFiles');
 const products = require('./products');
 const coupons = require('./coupons');
+const paging = require('./paging');
 const TOPICS = require('../shared/ticket-topics.json');
 
 const MAX_SUBJECT = 150;
@@ -203,8 +204,9 @@ const SORTS = {
 
 // רשימה לאזור הניהול.
 // q: חיפוש בנושא, בתוכן ההודעות, במייל / בשם / בטלפון של הלקוח, או מספר פנייה (#12)
-// status: open | closed. waiting: רק פניות שהלקוח כתב בהן אחרון (ממתינות למענה). topic, account, from/to (YYYY-MM-DD)
-function list({ q = '', status = '', topic = '', waiting = false, account = null, from = '', to = '', sort = 'updated' } = {}) {
+// status: open | closed. waiting: רק פניות שהלקוח כתב בהן אחרון (ממתינות למענה). topic, account, from/to (YYYY-MM-DD).
+// page (paging.page) – עמוד אחד: מחזיר שורה אחת יותר מהעמוד (paging.result מפריד אותה). בלי page – עד 500
+function list({ q = '', status = '', topic = '', waiting = false, account = null, from = '', to = '', sort = 'updated', page = null } = {}) {
   const where = [];
   const params = [];
   const text = String(q || '').trim();
@@ -223,7 +225,7 @@ function list({ q = '', status = '', topic = '', waiting = false, account = null
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(from || ''))) { where.push('substr(t.created_at, 1, 10) >= ?'); params.push(from); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(to || ''))) { where.push('substr(t.created_at, 1, 10) <= ?'); params.push(to); }
   const order = SORTS[sort] || SORTS.updated;
-  return db.prepare(`${TICKET_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT 500`)
+  return db.prepare(`${TICKET_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}${paging.sql(page, 500)}`)
     .all(...params).map(toTicket);
 }
 

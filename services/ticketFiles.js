@@ -1,4 +1,4 @@
-// קבצים מצורפים לפניות (למשל צילום אסמכתא של העברה): תמונה או PDF, עד 5 קבצים של עד 8MB בהודעה.
+// קבצים מצורפים לפניות (למשל צילום אסמכתא של העברה): תמונה או PDF, עד 5 קבצים של עד 8MB בהודעה, ועד 50MB ללקוח ב-24 שעות.
 // נשמרים בשם אקראי ב-data/ticket-files ונגישים רק לבעל הפנייה ולמנהלת (צפייה בדפדפן או הורדה)
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -53,6 +53,19 @@ function displayName(file) {
 // בדיקה לפני שמירה – כדי שקובץ פגום לא ישאיר הודעה בלי הקבצים שלה
 const validate = (files) => files.forEach(checkContent);
 
+// מכסה ללקוח: עד DAILY_QUOTA של קבצים ב-24 השעות האחרונות (בכל הפניות שלו יחד), כדי שחשבון אחד לא ימלא את הדיסק.
+// המענים של המנהלת לא נספרים
+const DAILY_QUOTA = 50 * 1024 * 1024;
+function checkQuota(accountId, files) {
+  if (!files.length) return;
+  const incoming = files.reduce((sum, f) => sum + f.size, 0);
+  const { used } = db.prepare(`SELECT COALESCE(SUM(f.size), 0) AS used FROM ticket_files f JOIN tickets t ON t.id = f.ticket_id
+    WHERE t.account_id = ? AND f.author = 'customer' AND f.created_at >= datetime(il_now(), '-1 day')`).get(Number(accountId));
+  if (used + incoming > DAILY_QUOTA) {
+    throw httpError(429, 'הגעת למכסת הקבצים היומית (50MB ב-24 שעות). אפשר לשלוח את ההודעה בלי הקבצים ולצרף אותם מאוחר יותר');
+  }
+}
+
 // שמירת הקבצים והרשומות (בתוך הטרנזקציה של ההודעה). מחזיר את שמות הקבצים שנכתבו – למחיקה אם הטרנזקציה נכשלה
 function save(ticketId, messageId, author, files) {
   const written = [];
@@ -86,4 +99,4 @@ function send(res, ticketId, fileId, download) {
   res.sendFile(path.join(TICKET_DIR, r.file), (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'הקובץ לא נמצא' }); });
 }
 
-module.exports = { MAX_FILES, MAX_SIZE, parse, validate, save, discard, forTicket, send, displayName };
+module.exports = { MAX_FILES, MAX_SIZE, DAILY_QUOTA, parse, validate, checkQuota, save, discard, forTicket, send, displayName };

@@ -294,20 +294,17 @@ function chapterScores(gameId, list, number) {
   return map;
 }
 
-// שובר שוויון בהדחה: סך הדיוק בפרק (גבוה טוב), כמה תשובות נתן (יותר טוב), סך זמני התגובה (נמוך טוב)
-function chapterTieStats(gameId, list, number) {
-  const ids = chapterItems(list, number).map((i) => i.question_id);
-  const map = new Map();
-  if (!ids.length) return map;
-  const rows = db.prepare(`SELECT player_id, SUM(COALESCE(accuracy, 0)) AS acc, COUNT(*) AS cnt, SUM(COALESCE(ms, 0)) AS ms
-    FROM answers WHERE game_id = ? AND kind IN ('answer','estimate') AND question_id IN (${ids.map(() => '?').join(',')})
-    GROUP BY player_id`).all(gameId, ...ids);
-  for (const r of rows) map.set(r.player_id, { acc: r.acc || 0, cnt: r.cnt || 0, ms: r.ms || 0 });
-  return map;
+// התוצאה של כל שחקן בשאלה אחת – לפיה נקבעת ההדחה: נקודות, ולשובר שוויון – דיוק, האם ענה, וזמן התגובה
+const NO_ANSWER = { score: 0, acc: 0, cnt: 0, ms: 0 };
+function questionResults(gameId, questionId) {
+  const rows = db.prepare(`SELECT player_id, points, accuracy, ms FROM answers
+    WHERE game_id = ? AND question_id = ? AND kind IN ('answer','estimate')`).all(gameId, questionId);
+  return new Map(rows.map((r) => [r.player_id, { score: r.points || 0, acc: r.accuracy || 0, cnt: 1, ms: r.ms || 0 }]));
 }
 const EPS = 1e-9;
-// <0: a טוב יותר מ-b · 0: שוויון מלא
-function tieCompare(a, b) {
+// <0: a טוב יותר מ-b · 0: שוויון מלא (למשל שניהם לא ענו)
+function compareResults(a, b) {
+  if (a.score !== b.score) return b.score - a.score;
   if (Math.abs(a.acc - b.acc) > EPS) return b.acc - a.acc;
   if (a.cnt !== b.cnt) return b.cnt - a.cnt;
   if (a.cnt && a.ms !== b.ms) return a.ms - b.ms;
@@ -383,8 +380,10 @@ function eliminationInfo(g, list, item, ch, rows, s) {
     && (r.status === 'active' || (r.eliminated_at != null && r.eliminated_at >= no)));
   const eliminated = pool.filter((r) => r.eliminated_at === no && r.eliminated_reason === 'score').map((r) => r.id);
   const outNow = (r) => (r.eliminated_at === no && r.eliminated_reason === 'score' ? 1 : 0);
-  const ranking = pool.slice().sort((a, b) => b.chapter_score - a.chapter_score || outNow(a) - outNow(b) || a.id - b.id)
-    .map((r) => ({ player_id: r.id, chapter_score: r.chapter_score }));
+  const results = questionResults(g.id, item.question_id);
+  const res = (r) => results.get(r.id) || NO_ANSWER;
+  const ranking = pool.slice().sort((a, b) => compareResults(res(a), res(b)) || outNow(a) - outNow(b) || a.id - b.id)
+    .map((r) => ({ player_id: r.id, score: res(r).score, chapter_score: r.chapter_score }));
   const fin = elimTarget(s, list, item.chapter);
   return {
     quota: fin == null ? 0 : scoring.elimQuota(pool.length, elimLeft(list, item), fin),
@@ -426,7 +425,7 @@ function snapshot(id, { host = false } = {}) {
       online: online.has(r.id),                 // מחובר כרגע בטלפון
       online_since: online.get(r.id) ?? null,
     };
-    if (host) p.phone = r.phone;
+    if (host) Object.assign(p, { phone: r.phone, avatar_text: r.avatar_text || '', avatar_color: r.avatar_color || '' });   // לעריכה מלוח המנחה
     return p;
   });
 
@@ -930,7 +929,7 @@ function openEstimate(id) {
   schedule(id, item.question.time_limit_sec);
 }
 
-// הדחה לפי הניקוד המצטבר בפרק (סעיף 5)
+// הדחה לפי הניקוד בשאלה הנוכחית בלבד (סעיף 5) – הצלחה בשאלות קודמות לא מגינה על מי שנכשל עכשיו
 function eliminate(g, ch, list, item, s) {
   const active = cpRows(ch.id).filter((r) => r.status === 'active');
   const n = active.length;
@@ -938,27 +937,13 @@ function eliminate(g, ch, list, item, s) {
   if (fin == null) return [];                              // פרק בלי בום בסופו, או פרק עם הגרלה – אין הדחות
   const quota = scoring.elimQuota(n, elimLeft(list, item), fin);
   if (!quota) return [];
-  const scores = chapterScores(g.id, list, ch.number);
-  const ranking = active.map((r) => ({ id: r.player_id, score: scores.get(r.player_id) || 0 }))
-    .sort((a, b) => b.score - a.score || a.id - b.id);
-  const cut = ranking[n - quota].score;
-  let out = ranking.filter((r) => r.score <= cut);        // שוויון על קו החיתוך – כולם מודחים יחד
-  if (out.length > quota) {
-    // יותר מהמכסה בגלל שוויון בנקודות: מכריעים לפי דיוק, כמות תשובות ומהירות בפרק.
-    // רק מי שבשוויון מלא גם בזה עם האחרון שנכנס למכסה – יוצא יחד איתו (למשל כולם לא ענו)
-    const below = out.filter((r) => r.score < cut);
-    const atCut = out.filter((r) => r.score === cut);
-    const stats = chapterTieStats(g.id, list, ch.number);
-    const st = (r) => stats.get(r.id) || { acc: 0, cnt: 0, ms: 0 };
-    atCut.sort((a, b) => tieCompare(st(a), st(b)) || a.id - b.id);   // הטובים קודם
-    const need = Math.max(0, quota - below.length);
-    if (need < atCut.length) {
-      const pivot = atCut[atCut.length - need];
-      const gone = need ? atCut.filter((r) => tieCompare(st(r), st(pivot)) >= 0) : [];
-      out = below.concat(gone);
-    }
-  }
-  if (n - out.length < fin) out = ranking.filter((r) => r.score < cut); // הגנה: לא פחות משחקני הגמר
+  const results = questionResults(g.id, item.question_id);
+  const ranking = active.map((r) => ({ id: r.player_id, ...(results.get(r.player_id) || NO_ANSWER) }))
+    .sort((a, b) => compareResults(a, b) || a.id - b.id);   // הטובים קודם
+  const cut = ranking[n - quota];                           // האחרון שנכנס למכסה
+  // מי שבשוויון מלא איתו (למשל כולם לא ענו) – יוצא יחד איתו
+  let out = ranking.filter((r) => compareResults(r, cut) >= 0);
+  if (n - out.length < fin) out = ranking.filter((r) => compareResults(r, cut) > 0); // הגנה: לא פחות משחקני הגמר
   const status = s.eliminated_mode === 'gallery' ? 'gallery' : 'eliminated';
   const no = itemNo(list, item);
   const set = db.prepare(`UPDATE chapter_players SET status = ?, eliminated_at = ?, eliminated_reason = 'score'
@@ -1704,7 +1689,9 @@ function listGames(ownerId = null) {
       (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
         WHERE gq.game_id = g.id AND q.type = 'boom') AS boom_count,
-      (SELECT COUNT(*) FROM game_players   WHERE game_id = g.id) AS player_count
+      (SELECT COUNT(*) FROM game_players   WHERE game_id = g.id) AS player_count,
+      (SELECT COUNT(*) FROM game_invites i WHERE i.game_id = g.id
+        AND NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = g.id AND player_id = i.player_id)) AS waiting_count
     FROM games g ${ownerId != null ? 'WHERE g.owner_id = ?' : ''} ORDER BY g.id DESC`).all(...(ownerId != null ? [ownerId] : []));
 }
 
@@ -1878,5 +1865,5 @@ module.exports = {
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs,
   saveGame, gameDetail, listGames,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
-  findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
+  findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
 };

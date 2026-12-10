@@ -54,6 +54,7 @@ export function spread(items, box, sep) {
   const stepX = Math.max(8, sep.w / 2);
   const nx = Math.ceil(width / stepX) + 1;
   const stepY = Math.max(6, sep.h / 2);
+  let overlap = false;
   const order = [...items].sort((a, b) => a.wy - b.wy || String(a.key).localeCompare(String(b.key)));
   for (const it of order) {
     const hx = clampX(it.wx);
@@ -70,23 +71,11 @@ export function spread(items, box, sep) {
         if (free(x, y)) { spot = { x, y }; break; }
       }
     }
-    if (!spot) spot = { x: hx, y: hy }; // אין מקום כלל – עדיף חפיפה מאשר להיעלם
+    if (!spot) { spot = { x: hx, y: hy }; overlap = true; } // אין מקום כלל – עדיף חפיפה מאשר להיעלם
     placed.push({ ...it, ...spot });
   }
-  return new Map(placed.map((p) => [p.key, p]));
-}
-
-// סידור במגש: שורות ממורכזות, מלמטה למעלה
-export function trayLayout(keys, box, step) {
-  const perRow = Math.max(1, Math.floor((box.x1 - box.x0) / step.w) + 1);
-  const out = new Map();
-  keys.forEach((k, i) => {
-    const row = Math.floor(i / perRow);
-    const inRow = Math.min(perRow, keys.length - row * perRow);
-    const col = i % perRow;
-    const cx = (box.x0 + box.x1) / 2;
-    out.set(k, { x: cx + (col - (inRow - 1) / 2) * step.w, y: box.y1 - row * step.h });
-  });
+  const out = new Map(placed.map((p) => [p.key, p]));
+  out.overlap = overlap; // הקוראת יכולה לעבור לפריסה צפופה יותר
   return out;
 }
 

@@ -3,7 +3,7 @@
 //   - בדיקות יחידה ל-services/scoring.js
 //   - מאגר שאלות: ולידציה לכל הסוגים, CSV
 //   - משחק 1 (מצב out): פרק מלא עם 8 טלפונים, 6 שאלות הדחה (אמריקאית/מספרית/סקר+הערכה), שוויון על קו החיתוך,
-//     מי שלא ענה שורד לפי הניקוד המצטבר, מצטרף באמצע פרק = צופה, בום עם התחממת/התקררת ופגיעה מדויקת.
+//     מוביל שנכשל בשאלה מודח (ההדחה לפי הניקוד בשאלה), מצטרף באמצע פרק = צופה, בום עם התחממת/התקררת ופגיעה מדויקת.
 //     פרק 2: הכול מתאפס, הגנה מפני פחות מ-2, בום שבו שחקן נפסל על זמן (טיימר בשרת) והאחרון שניחש מנצח
 //   - משחק 2 (מצב gallery): מודח ממשיך לענות מהיציע, ערך ריק (None) בבום = הדחה
 // הפעלה: node tests/e2e.js     (בסוף מריץ גם את tests/migration.js)
@@ -303,7 +303,7 @@ async function run(seeded) {
   check('choice prompt', P[0].lastVar.startsWith(`ans_${qYears.id}_`) && P[0].last.includes('שאלה 1') && P[0].last.includes('הקישו 1 עד 4') && P[0].digitsAllowed === '', P[0].last);
   sc = await screen(gid);
   check('screen: question shown, percents hidden while open', sc.stage === 'open' && sc.question.type === 'choice' && sc.question.options.every((o) => o.percent === null) && sc.time_limit_sec === 15, sc.question);
-  const picks1 = [1, 1, 1, 2, 2, 3];
+  const picks1 = [1, 1, 1, 2, 2, 1];
   for (let i = 0; i < 6; i++) await P[i].press(picks1[i]);
   check('answer receipt', P[0].last.includes('קלטנו את תשובה 1'), P[0].last);
   sc = await screen(gid);
@@ -316,7 +316,7 @@ async function run(seeded) {
   await control(gid, 'reveal');
   sc = await screen(gid);
   check('reveal Q1: tie at cut → both eliminated', sc.stage === 'revealed' && sc.elimination.quota === 1 && sameSet(sc.elimination.eliminated, [id.P7, id.P8])
-    && sc.elimination.ranking.length === 8 && sc.elimination.ranking[0].chapter_score >= sc.elimination.ranking[7].chapter_score
+    && sc.elimination.ranking.length === 8 && sc.elimination.ranking[0].score >= sc.elimination.ranking[7].score
     && playerOf(sc, id.P7).status === 'eliminated' && playerOf(sc, id.P7).eliminated_at === 1 && sc.counts.active === 6, sc.elimination);
   check('screen after reveal: answers + percents visible', sc.question.options[0].percent === 100 && resp(sc, id.P1).digit === 1 && resp(sc, id.P1).accuracy === 1, sc.responses);
   await P[0].timeout();
@@ -324,13 +324,13 @@ async function run(seeded) {
   await P[6].timeout();
   check('phone: eliminated (out) → "הודחת. נתראה בפרק הבא"', P[6].last.includes('הודחת נתראה בפרק הבא') || P[6].last.includes('הודחת. נתראה בפרק הבא'), P[6].last);
 
-  // ---- שאלה 2 (מספרית): P1 לא עונה ושורד בזכות הניקוד המצטבר; P6 מודח; P9 מצטרף באמצע פרק ----
+  // ---- שאלה 2 (מספרית): P6, שהיה בין המובילים, נכשל ומודח – הניקוד מהשאלה הקודמת לא מגן עליו ----
   await control(gid, 'next');
   await pollAll(P);
   check('number prompt: max 9, min 1, unit, # instruction', P[1].lastVar.startsWith(`num_${qVerses.id}_`) && P[1].readOps[2] === '9' && P[1].readOps[3] === '1' && P[1].readOps[7] === 'no'
     && P[1].last.includes('סולמית') && P[1].last.includes('פסוקים'), P[1].last);
   check('eliminated (out) gets no prompt', P[6].lastVar.startsWith('wait_') && P[7].lastVar.startsWith('wait_'));
-  const nums2 = { 1: '5845', 2: '5845', 3: '5845', 4: '5000', 5: '1000' };
+  const nums2 = { 0: '5845', 1: '5845', 2: '5845', 3: '5845', 4: '5000', 5: '1000' };
   for (const [i, v] of Object.entries(nums2)) await P[i].press(v);
   check('number receipt', P[1].last.includes('קלטנו את המספר 5845'), P[1].last);
   sc = await screen(gid);
@@ -339,10 +339,8 @@ async function run(seeded) {
   check('number accuracy (percent scale)', resp(s, id.P2).accuracy === 1 && near(resp(s, id.P5).accuracy, 1 - 845 / 5845) && near(resp(s, id.P6).accuracy, 1 - 4845 / 5845) && resp(s, id.P5).value === 5000, [resp(s, id.P5)]);
   await control(gid, 'reveal');
   sc = await screen(gid);
-  check('reveal Q2: lowest cumulative eliminated (P6); P1 without answer survives', sc.elimination.quota === 1 && sameSet(sc.elimination.eliminated, [id.P6])
-    && playerOf(sc, id.P1).status === 'active' && !resp(sc, id.P1) && sc.question.answer_value === 5845 && sc.counts.active === 5, sc.elimination);
-  await P[0].timeout();
-  check('phone: no answer but survived', P[0].last.includes('לא נקלטה תשובה') && P[0].last.includes('שרדת'), P[0].last);
+  check('reveal Q2: lowest score in this question is eliminated (P6), despite a higher chapter score before it', sc.elimination.quota === 1 && sameSet(sc.elimination.eliminated, [id.P6])
+    && resp(sc, id.P6).points < resp(sc, id.P5).points && playerOf(sc, id.P1).status === 'active' && sc.question.answer_value === 5845 && sc.counts.active === 5, sc.elimination);
 
   // ---- שאלה 3 (סקר + הערכה): 60% בחרו בתשובה 1; P5 מעריך 0 ומודח ----
   await control(gid, 'next');
@@ -390,15 +388,16 @@ async function run(seeded) {
   sc = await screen(gid);
   check('reveal Q5: P1 eliminated, 2 left', sameSet(sc.elimination.eliminated, [id.P1]) && sc.counts.active === 2 && sc.chapter.elim_left === 2, [sc.elimination, sc.chapter]);
 
-  // ---- שאלה 6: 2 נשארו → אף אחד לא מודח ----
+  // ---- שאלה 6: 2 נשארו → אף אחד לא מודח (גם מי שלא ענה) ----
   await control(gid, 'next');
   await pollAll(P.slice(1, 3));
   await P[1].press(1);
-  await P[2].press(2);
   await control(gid, 'reveal');
   sc = await screen(gid);
   check('reveal Q6: quota 0, exactly 2 reach the boom', sc.elimination.quota === 0 && sc.elimination.eliminated.length === 0 && sc.counts.active === 2
     && sc.players.filter((p) => p.status === 'active').map((p) => p.id).sort().join() === [id.P2, id.P3].sort().join(), sc.elimination);
+  await P[2].timeout();
+  check('phone: no answer but survived', P[2].last.includes('לא נקלטה תשובה') && P[2].last.includes('שרדת'), P[2].last);
   // מצטרף כשלא נשארו שאלות הדחה בפרק (לפני הבום) – צופה, ומשחק מהפרק הבא
   const P9 = new Phone('P9', '0500000009', 'call-9');
   await P9.start();
@@ -522,7 +521,7 @@ async function run(seeded) {
   const j5 = await G5.press(g2.join_code);
   check('mid-chapter joiner: active at once, hears "נקלטתם", prompted for the open question',
     j5.includes('נקלטתם') && G5.lastVar.startsWith(`num_${qMitzvot.id}_`), j5);
-  await G5.press('613');
+  await G5.press('300');
   await Gp[0].press('613');
   await Gp[1].press('613');
   await Gp[2].press('100');
@@ -530,7 +529,7 @@ async function run(seeded) {
   s = await host(g2.id);
   const gid5 = s.players.find((p) => p.name === 'שחקן 0005').id;
   check('gallery answer stored as kind gallery; late joiner active and answer counted', resp(s, gid4, 'gallery') && resp(s, gid4, 'gallery').accuracy === 1 && !resp(s, gid4, 'answer')
-    && playerOf(s, gid5).status === 'active' && resp(s, gid5, 'answer') && resp(s, gid5, 'answer').accuracy === 1 && s.counts.answered === 4 && s.counts.gallery === 1, s.responses);
+    && playerOf(s, gid5).status === 'active' && resp(s, gid5, 'answer') && resp(s, gid5, 'answer').value === 300 && s.counts.answered === 4 && s.counts.gallery === 1, s.responses);
   await control(g2.id, 'reveal');
   s = await host(g2.id);
   const after4 = playerOf(s, gid4);

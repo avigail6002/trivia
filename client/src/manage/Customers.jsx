@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { PASSWORD_MIN, PASSWORD_MAX, PASSWORD_HINT } from '../password.js';
 import { useToast } from '../components/Toast.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
@@ -30,29 +31,13 @@ export const ACCOUNT_STATUS = { active: 'פעיל', blocked: 'חסום' };
 
 export default function Customers() {
   const toast = useToast();
-  const [rows, setRows] = useState([]);
-  const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState({ k: 'created_at', dir: -1 });
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      api('/api/admin/accounts?' + new URLSearchParams({ q: q.trim() }))
-        .then((r) => { setRows(r); setLoaded(true); })
-        .catch((e) => toast(e.message, 'error'));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, toast]);
-
-  const sorted = useMemo(() => {
-    const col = COLS.find((c) => c.k === sort.k);
-    return [...rows].sort((a, b) => {
-      const x = a[sort.k] ?? '';
-      const y = b[sort.k] ?? '';
-      const cmp = col?.num ? (Number(x) || 0) - (Number(y) || 0) : String(x).localeCompare(String(y), 'he');
-      return cmp * sort.dir;
-    });
-  }, [rows, sort]);
+  // טעינה בעמודים (עוד לקוחות בגלילה לסוף הטבלה). המיון בשרת – על כל הלקוחות, לא רק על מה שכבר נטען
+  const paged = usePaged('/api/admin/accounts?' + new URLSearchParams({ q: q.trim(), sort: sort.k, dir: sort.dir > 0 ? 'asc' : 'desc' }),
+    { delay: 250, onError: (m) => toast(m, 'error') });
+  const rows = paged.items || [];
 
   const sortBy = (k) => setSort((s) => (s.k === k ? { k, dir: -s.dir } : { k, dir: 1 }));
   const ariaSort = (k) => (sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none');
@@ -62,7 +47,7 @@ export default function Customers() {
       <div className="page-head">
         <div>
           <h1>לקוחות</h1>
-          <p className="subtitle">{rows.length} חשבונות</p>
+          <p className="subtitle">{paged.data ? `${paged.data.total} חשבונות` : 'טוען…'}</p>
         </div>
       </div>
       <div className="card toolbar">
@@ -82,7 +67,7 @@ export default function Customers() {
             </tr>
           </thead>
           <tbody>
-            {sorted.map((a) => (
+            {rows.map((a) => (
               <tr key={a.id}>
                 <td>
                   <Link to={`/admin/manage/customers/${a.id}`} className="q-text">{a.name || '(ללא שם)'}</Link>
@@ -101,7 +86,8 @@ export default function Customers() {
             ))}
           </tbody>
         </table>
-        {loaded && !rows.length && <div className="empty">לא נמצאו לקוחות</div>}
+        {paged.data && !rows.length && <div className="empty">לא נמצאו לקוחות</div>}
+        {paged.data && <LoadMore {...paged} count={rows.length} total={paged.data.total} />}
       </div>
     </>
   );

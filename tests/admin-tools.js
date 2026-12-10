@@ -252,7 +252,7 @@ async function run() {
   check('customer detail: game_pay map and tickets', r.status === 200 && typeof r.data.game_pay === 'object'
     && Array.isArray(r.data.tickets) && r.data.tickets.some((x) => x.subject === 'בדיקת נוסח'), Object.keys(r.data));
   r = await admin.get('/api/admin/audit?limit=50');
-  check('audit: legal update logged', r.data.some((x) => x.action === 'legal_update'));
+  check('audit: legal update logged', r.data.items.some((x) => x.action === 'legal_update'));
 
   // ---------- מיילים ----------
   r = await admin.get('/api/admin/mail');

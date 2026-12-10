@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
@@ -64,6 +65,7 @@ export default function GameEditor() {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
+  const { isAdmin } = useAuth();
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
@@ -86,13 +88,18 @@ export default function GameEditor() {
 
   // ---------- טעינה ----------
   const load = useCallback(async () => {
-    const [qs, g, ps] = await Promise.all([
+    const players = (q) => api(`/api/players${q}`).catch(() => []);
+    const [qs, g] = await Promise.all([
       api('/api/questions'),
       isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
-      api('/api/players').catch(() => []),
     ]);
+    // שמות להגרלה: השחקנים של בעל המשחק, ולמנהלת גם מי שנרשם מראש ועוד לא באף משחק
+    const ps = (await Promise.all([
+      players(isAdmin && g?.owner_id ? `?owner=${g.owner_id}` : ''),
+      isAdmin ? players('?owner=none') : [],
+    ])).flat();
     setPool(qs.items || []);
-    setAllPlayers(Array.isArray(ps) ? ps : []);
+    setAllPlayers(ps);
     if (g) {
       setMeta({ status: g.status, join_code: g.join_code, id: g.id });
       setName(g.name || '');
@@ -118,7 +125,7 @@ export default function GameEditor() {
     }
     setBaseline(null);
     setLoaded(true);
-  }, [id, isNew]);
+  }, [id, isNew, isAdmin]);
 
   useEffect(() => {
     load().catch((e) => setError(e.message));

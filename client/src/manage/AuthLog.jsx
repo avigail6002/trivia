@@ -1,38 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { AUTH_KIND, authReason, deviceOf, fmtDateTime } from '../components/format.js';
 
 // יומן כניסות והרשמות: כל כניסה, הרשמה, כניסה עם Google, יציאה ושחזור סיסמה – כולל ניסיונות שנכשלו ולמה.
-// הרשומות נשמרות 180 יום
-const PAGE = 100;
-
+// הרשומות נשמרות 180 יום. טעינה בעמודים: עוד רשומות בגלילה לסוף הטבלה
 export default function AuthLog() {
   const toast = useToast();
   const [params] = useSearchParams();
   const [f, setF] = useState(() => ({ kind: '', ok: '', q: params.get('q') || '', from: '', to: '' }));
-  const [rows, setRows] = useState(null);
-  const [total, setTotal] = useState(0);
-  const [summary, setSummary] = useState(null);
-  const [more, setMore] = useState(0);   // כמה עמודים נוספים נטענו
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      api('/api/admin/auth-events?' + new URLSearchParams({ ...f, q: f.q.trim(), limit: PAGE }))
-        .then((r) => { setRows(r.items); setTotal(r.total); setSummary(r.summary); setMore(0); })
-        .catch((e) => toast(e.message, 'error'));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [f, toast]);
-
-  const loadMore = async () => {
-    try {
-      const r = await api('/api/admin/auth-events?' + new URLSearchParams({ ...f, q: f.q.trim(), limit: PAGE, offset: (more + 1) * PAGE }));
-      setRows((x) => [...x, ...r.items]);
-      setMore((m) => m + 1);
-    } catch (e) { toast(e.message, 'error'); }
-  };
+  const paged = usePaged('/api/admin/auth-events?' + new URLSearchParams({ ...f, q: f.q.trim() }),
+    { delay: 250, onError: (m) => toast(m, 'error') });
+  const rows = paged.items;
+  const total = paged.data?.total ?? 0;
+  const summary = paged.data?.summary;
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const quick = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -87,10 +69,7 @@ export default function AuthLog() {
         {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (
           <>
             <AuthTable rows={rows} />
-            <div className="table-foot">
-              <span className="hint">{rows.length} מתוך {total}</span>
-              {rows.length < total && <button type="button" className="btn btn-ghost btn-sm" onClick={loadMore}>עוד</button>}
-            </div>
+            <LoadMore {...paged} count={rows.length} total={total} />
           </>
         )}
       </div>

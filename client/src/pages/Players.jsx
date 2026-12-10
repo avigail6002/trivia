@@ -2,36 +2,100 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
-import Modal from '../components/Modal.jsx';
 import Avatar from '../components/Avatar.jsx';
+import PlayerForm from '../components/PlayerForm.jsx';
+import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { useAuth } from '../auth.jsx';
 
-const SWATCHES = [
-  '#C0392B', '#7A1F2B', '#D35400', '#E67E22', '#B8955A', '#8A6A2E',
-  '#27AE60', '#3D6B4F', '#16A085', '#2980B9', '#1B2A41', '#8E44AD', '#2C3E50', '#6E675B',
-];
-const MAX_BYTES = 3 * 1024 * 1024;
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-
 const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.avatar_color };
+
+// אילו שחקנים מוצגים: 'mine' = כל המשחקים שלי, 'none' / 'all' = למנהלת בלבד, אחרת – מזהה משחק
+const VIEW_URL = { mine: '/api/players', none: '/api/players?owner=none', all: '/api/players?owner=all' };
 
 export default function Players() {
   const toast = useToast();
   const confirm = useConfirm();
   const { isAdmin } = useAuth();   // פעולות גורפות ורישום ידני – למנהלת בלבד
-  const [players, setPlayers] = useState([]);
+  const [games, setGames] = useState([]);       // המשחקים שלי
+  const [view, setView] = useState(null);       // null – עד שנקבעה ברירת המחדל
+  const [list, setList] = useState(null);       // null – בטעינה
+  const players = list || [];
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
+  const [sel, setSel] = useState(() => new Set());   // השחקנים המסומנים
+  const [status, setStatus] = useState('');          // סינון: '' = הכול, 'new' = עוד לא שיחקו / התקשרו, 'old' = כן
+  const [adding, setAdding] = useState(null);        // חלון הוספה למשחק: {} = שחקנים חדשים, { assign } = שיוך המסומנים
+  const [notice, setNotice] = useState(null);        // מי שלא נמחק ולמה
 
-  const reload = useCallback(async () => setPlayers(await api('/api/players')), []);
-  useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
+  const countOf = (g) => g.player_count + g.waiting_count;   // הצטרפו + נרשמו מראש
+  const played = games.filter((g) => countOf(g) > 0);
+  const openGames = games.filter((g) => g.status !== 'ended');
+  const loadGames = useCallback(() => api('/api/games').then((all) => { setGames(all); return all; }), []);
 
-  const handleDelete = async (p) => {
-    if (!(await confirm({ title: 'מחיקת שחקן', text: `למחוק את ${p.name}?`, ok: 'מחק', tone: 'danger' }))) return;
+  // ברירת המחדל: המנהלת – המשחק הפעיל שלה, ואם אין – האחרון ששיחקו בו. לקוח – כל המשחקים שלו
+  useEffect(() => {
+    loadGames().then((all) => {
+      const withPlayers = all.filter((g) => countOf(g) > 0);
+      const first = withPlayers.find((g) => g.status === 'live') || withPlayers[0];
+      setView(isAdmin && first ? String(first.id) : 'mine');
+    }).catch((e) => { toast(e.message, 'error'); setView('mine'); });
+  }, [isAdmin, toast, loadGames]);
+
+  const run = useRef(0);   // תשובה של תצוגה קודמת נזרקת
+  const reload = useCallback(async () => {
+    if (!view) return;
+    const n = ++run.current;
     try {
-      await api(`/api/players/${p.id}`, { method: 'DELETE' });
-      toast('השחקן נמחק');
-      reload();
+      const r = await api(VIEW_URL[view] || `/api/players?game=${view}`);
+      if (n === run.current) setList(r);
+    } catch (e) {
+      if (n === run.current) toast(e.message, 'error');
+    }
+  }, [view, toast]);
+  useEffect(() => { reload(); }, [reload]);
+  const show = (v) => { if (v !== view) { setList(null); setSel(new Set()); setStatus(''); setNotice(null); setView(v); } };
+  const oneGame = Boolean(view) && !VIEW_URL[view];
+
+  // אחרי שינוי: הרשימה, ומספרי השחקנים בבחירת המשחק
+  const refresh = () => { setSel(new Set()); reload(); loadGames().catch(() => {}); };
+
+  // מחיקה של שחקן אחד או של כל המסומנים. אם חלקם כבר שיחקו – אפשר למחוק רק את האחרים
+  const removePlayers = async (chosen) => {
+    const n = chosen.length;
+    const withResults = chosen.filter((p) => p.has_results);
+    const rest = chosen.filter((p) => !p.has_results);
+    const ok = await confirm({
+      title: n === 1 ? `למחוק את ${chosen[0].name}?` : `למחוק ${n} שחקנים?`,
+      text: n === 1 ? 'השחקן יימחק מכל המשחקים שלו. אי אפשר לבטל.' : 'השחקנים יימחקו מכל המשחקים שלהם. אי אפשר לבטל.',
+      body: (withResults.length > 0 || view === 'all') && (
+        <ul>
+          {withResults.length > 0 && <li>{n === 1 ? 'השחקן כבר שיחק' : <><b>{withResults.length}</b> מהם כבר שיחקו</>} – גם <b>התשובות והניקוד יימחקו</b> מתוצאות המשחקים</li>}
+          {view === 'all' && <li>ברשימה הזו יש גם שחקנים <b>של לקוחות</b></li>}
+        </ul>
+      ),
+      ok: 'מחיקה', tone: 'danger',
+      extra: withResults.length > 0 && rest.length > 0 ? { label: `רק מי שלא שיחק (${rest.length})`, value: 'rest' } : null,
+    });
+    if (!ok) return;
+    try {
+      const r = await api('/api/players/bulk-delete', {
+        method: 'POST',
+        body: { ids: (ok === 'rest' ? rest : chosen).map((p) => p.id), with_results: ok === true && withResults.length > 0 },
+      });
+      toast(r.deleted === 1 ? 'השחקן נמחק' : `נמחקו ${r.deleted} שחקנים`, r.deleted ? 'ok' : 'error');
+      setNotice(r.skipped.length ? r.skipped : null);
+      refresh();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  // הסרה מהמשחק המוצג: רק מי שנרשם מראש ועוד לא התקשר. השחקן עצמו נשאר רשום
+  const removeFromGame = async (chosen) => {
+    try {
+      const r = await api(`/api/games/${view}/players/remove`, { method: 'POST', body: { player_ids: chosen.map((p) => p.id) } });
+      toast(`הוסרו מהמשחק: ${r.removed}`);
+      refresh();
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -40,7 +104,7 @@ export default function Players() {
   const resetIcons = async () => {
     const ok = await confirm({
       title: 'איפוס האייקונים של כל השחקנים',
-      text: `האייקונים של כל ${players.length} השחקנים יחזרו להיות השם שלהם על רקע צבעוני.`,
+      text: `האייקונים של כל ${players.length} השחקנים במערכת, כולל אלה של הלקוחות, יחזרו להיות השם שלהם על רקע צבעוני.`,
       body: (
         <ul>
           <li>תמונות שהועלו – יימחקו</li>
@@ -63,7 +127,7 @@ export default function Players() {
   // מחיקה מלאה: שני שלבי אישור, השני דורש להקליד "מחיקה"
   const deleteAll = async () => {
     const ok = await confirm({
-      title: `למחוק את כל ${players.length} השחקנים?`,
+      title: `למחוק את כל ${players.length} השחקנים במערכת, כולל אלה של הלקוחות?`,
       text: 'מתחילים מאפס – כמו מערכת חדשה. אי אפשר לבטל את זה.',
       body: (
         <ul>
@@ -98,8 +162,15 @@ export default function Players() {
   const winsOf = (p) => p.chapter_wins ?? p.wins;
   const hasWins = players.some((p) => winsOf(p) != null);
   const s = search.trim();
-  const shown = players.filter((p) => !s || (p.name || '').includes(s) || (p.phone || '').includes(s)
-    || (p.avatar_text || '').includes(s));
+  const isNew = (p) => (oneGame ? p.waiting : !p.has_results);   // במשחק אחד: עוד לא התקשר. אחרת: עוד לא שיחק
+  const shown = players.filter((p) => (!s || (p.name || '').includes(s) || (p.phone || '').includes(s)
+    || (p.avatar_text || '').includes(s)) && (!status || isNew(p) === (status === 'new')));
+  // פעולות מרוכזות חלות רק על מסומנים שמוצגים כרגע – לא על מי שהסינון הסתיר
+  const selected = shown.filter((p) => sel.has(p.id));
+  const selWaiting = oneGame ? selected.filter((p) => p.waiting) : [];
+  const allSel = shown.length > 0 && selected.length === shown.length;
+  const toggleSel = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = () => setSel(allSel ? new Set() : new Set(shown.map((p) => p.id)));
 
   return (
     <>
@@ -107,30 +178,76 @@ export default function Players() {
         <div>
           <h1>שחקנים</h1>
           <p className="subtitle">
-            {players.length} שחקנים · מי שמתקשר בפעם הראשונה נרשם אוטומטית לפי מספר הטלפון, ואפשר לשנות כאן את שמו והאייקון שלו
+            {list ? `${players.length} שחקנים · ` : ''}מי שמתקשר בפעם הראשונה נרשם אוטומטית לפי מספר הטלפון, ואפשר לשנות כאן את שמו והאייקון שלו
           </p>
         </div>
         <div className="actions danger-zone">
-          {isAdmin && players.length > 0 && (
+          {/* פועלים על כל המערכת – לכן רק כשכל השחקנים מוצגים, ולא מתוך רשימה מסוננת */}
+          {isAdmin && view === 'all' && players.length > 0 && (
             <>
               <button className="btn btn-outline" onClick={resetIcons} title="כל האייקונים חוזרים לשם השחקן על רקע צבעוני">↺ איפוס אייקונים</button>
               <button className="btn btn-danger" onClick={deleteAll} title="מחיקת כל השחקנים והתוצאות שלהם">🗑 מחיקת כל השחקנים</button>
             </>
           )}
-          {isAdmin && <button className="btn btn-primary" onClick={() => setEditing({})}>+ רישום שחקן</button>}
+          {isAdmin && <button className="btn btn-outline" onClick={() => setEditing({})} title="רישום שחקן בלי לשייך אותו למשחק">+ רישום שחקן</button>}
+          <button className="btn btn-primary" onClick={() => setAdding({})}>+ הוספת שחקנים למשחק</button>
         </div>
       </div>
 
       <div className="card toolbar">
+        {view && (isAdmin || played.length > 0) && (
+          <select aria-label="אילו שחקנים להציג" value={view} onChange={(e) => show(e.target.value)}>
+            <option value="mine">כל המשחקים שלי</option>
+            {(played.length > 0 || oneGame) && (
+              <optgroup label="לפי משחק">
+                {games.filter((g) => countOf(g) > 0 || String(g.id) === view).map((g) => <option key={g.id} value={g.id}>{g.name} · {g.created_at?.slice(0, 10)} ({countOf(g)})</option>)}
+              </optgroup>
+            )}
+            {isAdmin && (
+              <optgroup label="ניהול">
+                <option value="none">רשומים שאינם באף משחק</option>
+                <option value="all">כל השחקנים במערכת (גם של הלקוחות)</option>
+              </optgroup>
+            )}
+          </select>
+        )}
+        <select aria-label="סינון לפי מצב" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">כולם</option>
+          <option value="new">{oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו'}</option>
+          <option value="old">{oneGame ? 'התקשרו' : 'שיחקו'}</option>
+        </select>
         <input type="search" placeholder="חיפוש לפי שם, כינוי או טלפון…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
+      {notice && (
+        <div className="alert alert-error">
+          <b>{notice.length === 1 ? 'שחקן אחד לא נמחק:' : `${notice.length} שחקנים לא נמחקו:`}</b>
+          <ul className="import-errors">{notice.map((x) => <li key={x.id}>{x.name ? `${x.name}: ` : ''}{x.reason}</li>)}</ul>
+          <button type="button" className="link-btn" onClick={() => setNotice(null)}>סגירה</button>
+        </div>
+      )}
+
+      {selected.length > 0 && (
+        <div className="bulk-bar" role="region" aria-label="פעולות על השחקנים המסומנים">
+          <b>✓ {selected.length === 1 ? 'שחקן אחד מסומן' : `${selected.length} שחקנים מסומנים`}</b>
+          <button type="button" className="btn btn-gold btn-sm" onClick={() => setAdding({ assign: selected })}>שיוך למשחק</button>
+          {selWaiting.length > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeFromGame(selWaiting)} title="רק מי שעוד לא התקשר. השחקן נשאר רשום במערכת">
+              הסרה מהמשחק ({selWaiting.length})
+            </button>
+          )}
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => removePlayers(selected)}>מחיקה</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>ביטול הסימון</button>
+        </div>
+      )}
+
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th /><th>שם</th><th>טלפון</th><th>משחקים</th>{hasWins && <th>ניצחונות בפרקים</th>}<th>סך נקודות</th><th>נרשם</th><th /></tr></thead>
+          <thead><tr><th className="sel"><input type="checkbox" checked={allSel} onChange={toggleAll} title={allSel ? 'ביטול הסימון' : 'סימון כל המוצגים'} aria-label="סימון כל המוצגים" /></th><th /><th>שם</th><th>טלפון</th>{!oneGame && <th>משחקים</th>}{hasWins && <th>ניצחונות בפרקים</th>}<th>סך נקודות</th><th>נרשם</th><th /></tr></thead>
           <tbody>
             {shown.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} className={sel.has(p.id) ? 'is-selected' : ''}>
+                <td className="sel"><input type="checkbox" checked={sel.has(p.id)} onChange={() => toggleSel(p.id)} aria-label={`סימון ${p.name}`} /></td>
                 <td className="avatar-cell">
                   <button type="button" className="avatar-btn" onClick={() => setEditing(p)} title="עריכת האייקון">
                     <Avatar avatar={avatarOf(p)} name={p.name} size={40} />
@@ -139,21 +256,22 @@ export default function Players() {
                 <td>
                   <div className="q-text">{p.name}</div>
                   {p.avatar_text && <div className="sub-note">כינוי: {p.avatar_text}</div>}
+                  {p.waiting && <div className="sub-note">⏳ נרשם מראש, עוד לא התקשר</div>}
                 </td>
                 <td className="num" dir="ltr" style={{ textAlign: 'right' }}>{p.phone}</td>
-                <td className="num">{p.games_count}</td>
+                {!oneGame && <td className="num">{p.games_count}</td>}
                 {hasWins && <td className="num">{winsOf(p) ? `🏆 ${winsOf(p)}` : '—'}</td>}
                 <td className="num">{p.total_points == null ? '—' : Math.round(p.total_points).toLocaleString('he-IL')}</td>
                 <td className="num">{p.created_at?.slice(0, 10)}</td>
                 <td className="row-actions">
                   <button className="btn btn-outline btn-sm" onClick={() => setEditing(p)}>עריכה</button>
-                  <button className="btn btn-danger btn-sm" onClick={() => handleDelete(p)}>מחיקה</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => removePlayers([p])}>מחיקה</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {shown.length === 0 && <div className="empty">אין שחקנים להצגה.</div>}
+        {!list ? <div className="empty">טוען…</div> : shown.length === 0 && <div className="empty">אין שחקנים להצגה.</div>}
       </div>
 
       <PlayerForm
@@ -161,179 +279,23 @@ export default function Players() {
         onChanged={reload}
         onSaved={(isNew, saved) => {
           toast(isNew ? 'השחקן נרשם · עכשיו אפשר להעלות תמונה' : 'הפרטים עודכנו');
+          // שחקן חדש עוד לא באף משחק – עוברים לתצוגה שרואים אותו בה
+          if (isNew && view !== 'all') show('none');
           reload();
           // אחרי רישום חדש משאירים את החלון פתוח כדי לאפשר העלאת תמונה
           if (isNew && saved?.id) setEditing(saved);
           else setEditing(null);
         }}
       />
+
+      <GamePlayersDialog
+        open={Boolean(adding)} assign={adding?.assign || null} onClose={() => setAdding(null)}
+        games={adding?.assign ? openGames.filter((g) => String(g.id) !== view) : openGames} gameId={!adding?.assign && openGames.some((g) => String(g.id) === view) ? view : null}
+        onDone={(gid) => {
+          if (!adding?.assign) show(String(gid));   // שחקנים חדשים – רואים אותם מיד במשחק שנוספו אליו
+          refresh();
+        }}
+      />
     </>
-  );
-}
-
-function PlayerForm({ player, onClose, onSaved, onChanged }) {
-  const toast = useToast();
-  const [form, setForm] = useState({ name: '', phone: '', avatar_text: '', avatar_color: '' });
-  const [imageUrl, setImageUrl] = useState(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef(null);
-  const isEdit = Boolean(player?.id);
-
-  useEffect(() => {
-    if (player) {
-      setForm({
-        name: player.name || '', phone: player.phone || '',
-        avatar_text: player.avatar_text || '', avatar_color: player.avatar_color || '',
-      });
-      setImageUrl(player.avatar?.url || null);
-      setError('');
-    }
-  }, [player]);
-
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
-  const handleSubmit = async () => {
-    if (!form.name.trim()) { setError('יש להזין שם'); return; }
-    if (!form.phone.trim()) { setError('יש להזין מספר טלפון'); return; }
-    setBusy(true);
-    try {
-      const body = { ...form, name: form.name.trim(), phone: form.phone.trim(), avatar_text: form.avatar_text.trim() };
-      const saved = isEdit
-        ? await api(`/api/players/${player.id}`, { method: 'PUT', body })
-        : await api('/api/players', { method: 'POST', body });
-      onSaved(!isEdit, saved);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const upload = async (file) => {
-    if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) { setError('אפשר להעלות רק תמונה מסוג PNG, JPG, WEBP או GIF'); return; }
-    if (file.size > MAX_BYTES) { setError('התמונה גדולה מדי (עד 3MB)'); return; }
-    const fd = new FormData();
-    fd.append('file', file);
-    setBusy(true);
-    setError('');
-    try {
-      const updated = await api(`/api/players/${player.id}/avatar`, { method: 'POST', body: fd });
-      // מוסיפים חותמת זמן כדי לעקוף מטמון אם שם הקובץ לא השתנה
-      const url = updated?.avatar?.url;
-      setImageUrl(url ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : null);
-      toast('התמונה עודכנה');
-      onChanged();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
-  const removeImage = async () => {
-    setBusy(true);
-    try {
-      await api(`/api/players/${player.id}/avatar`, { method: 'DELETE' });
-      setImageUrl(null);
-      toast('התמונה הוסרה');
-      onChanged();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const preview = { url: imageUrl, text: form.avatar_text.trim() || null, color: form.avatar_color || null };
-  const textPreview = { url: null, text: preview.text, color: preview.color };
-
-  return (
-    <Modal
-      open={Boolean(player)} title={isEdit ? `עריכת שחקן · ${player.name || ''}` : 'רישום שחקן'} onClose={onClose} onSubmit={handleSubmit}
-      footer={<>
-        <button type="submit" className="btn btn-primary" disabled={busy}>{isEdit ? 'שמירה' : 'רישום'}</button>
-        <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
-      </>}
-    >
-      {error && <div className="alert alert-error">{error}</div>}
-
-      <div className="player-editor">
-        <div className="avatar-preview">
-          <Avatar avatar={preview} name={form.name || '?'} size={112} className="avatar-big" />
-          <span className="hint">כך יופיע על המסך</span>
-          {imageUrl && (
-            <span className="avatar-alt">
-              <Avatar avatar={textPreview} name={form.name || '?'} size={36} />
-              <small>בלי תמונה</small>
-            </span>
-          )}
-        </div>
-
-        <div className="player-fields">
-          <div className="field">
-            <label htmlFor="p_name">שם</label>
-            <input type="text" id="p_name" autoFocus value={form.name} onChange={set('name')} />
-          </div>
-          <div className="field">
-            <label htmlFor="p_phone">טלפון</label>
-            <input type="text" id="p_phone" dir="ltr" inputMode="tel" value={form.phone} onChange={set('phone')} />
-          </div>
-          <div className="field">
-            <label htmlFor="p_avatar_text">מילה לאייקון (לא חובה)</label>
-            <input
-              type="text" id="p_avatar_text" maxLength={20} value={form.avatar_text} onChange={set('avatar_text')}
-              placeholder="ריק = השם הפרטי יופיע באייקון"
-            />
-            <p className="hint">מה שכתוב כאן מופיע באייקון במקום השם (עד 6 תווים מוצגים במלואם). אפשר גם אימוג׳י.</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="field">
-        <label>צבע רקע</label>
-        <div className="swatches">
-          <button
-            type="button" className={`swatch auto ${!form.avatar_color ? 'on' : ''}`}
-            onClick={() => setForm((f) => ({ ...f, avatar_color: '' }))} title="צבע אוטומטי"
-          >אוטו׳</button>
-          {SWATCHES.map((c) => (
-            <button
-              type="button" key={c} className={`swatch ${form.avatar_color === c ? 'on' : ''}`}
-              style={{ background: c }} title={c} aria-label={`צבע ${c}`}
-              onClick={() => setForm((f) => ({ ...f, avatar_color: c }))}
-            />
-          ))}
-          <label className="swatch custom" title="צבע אחר">
-            <input
-              type="color" value={form.avatar_color || '#B8955A'}
-              onChange={(e) => setForm((f) => ({ ...f, avatar_color: e.target.value }))}
-            />
-            <span>+</span>
-          </label>
-        </div>
-      </div>
-
-      <div className="field">
-        <label>תמונה</label>
-        {isEdit ? (
-          <div className="upload-row">
-            <input
-              ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
-              onChange={(e) => upload(e.target.files[0])}
-            />
-            <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
-              {imageUrl ? 'החלפת תמונה' : 'העלאת תמונה'}
-            </button>
-            {imageUrl && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={removeImage}>הסרת התמונה</button>}
-            <span className="hint">PNG / JPG / WEBP / GIF עד 3MB · התמונה נשמרת מיד</span>
-          </div>
-        ) : (
-          <p className="hint">אפשר להעלות תמונה אחרי שהשחקן נרשם.</p>
-        )}
-      </div>
-    </Modal>
   );
 }

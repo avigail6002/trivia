@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { LoadMore, useReveal } from '../components/Paged.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
@@ -82,6 +83,8 @@ export default function Coupons() {
     return items.filter((c) => (!stateFilter || couponState(c) === stateFilter)
       && (!text || [c.code, c.note, ...c.allowed_emails].some((s) => String(s || '').toLowerCase().includes(text))));
   }, [items, q, stateFilter, onlyId]);
+  // הרשימה כולה כבר כאן (החיפוש והסינון בדפדפן) – מציגים חלק, ועוד חלק בגלילה לסוף הטבלה
+  const reveal = useReveal(shown, `${q}|${stateFilter}|${onlyId}`);
 
   const copy = async (code) => {
     try { await navigator.clipboard.writeText(code); toast(`הקוד ${code} הועתק`); } catch { toast('לא ניתן להעתיק אוטומטית', 'error'); }
@@ -126,7 +129,7 @@ export default function Coupons() {
             <tr><th>קוד</th><th>מצב</th><th>הנחה</th><th>חבילות</th><th>מורשים</th><th>שימושים</th><th>לחשבון</th><th>תוקף</th><th>פעיל</th><th>הערה</th><th /></tr>
           </thead>
           <tbody>
-            {shown.map((c) => (
+            {reveal.items.map((c) => (
               <tr key={c.id} className={couponState(c) === 'active' ? '' : 'row-muted'}>
                 <td>
                   <button type="button" className="code-chip small code-copy" onClick={() => copy(c.code)} title="העתקת הקוד">{c.code}</button>
@@ -166,6 +169,7 @@ export default function Coupons() {
           </tbody>
         </table>
         {!shown.length && <div className="empty">{items.length ? 'אין קופונים שמתאימים לסינון' : 'אין קופונים'}</div>}
+        <LoadMore {...reveal} count={reveal.items.length} />
       </div>
 
       <CouponForm item={editing} products={products} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />

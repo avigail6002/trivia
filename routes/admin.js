@@ -11,6 +11,7 @@ const { imageInfo } = require('../services/imageInfo');
 const authLog = require('../services/authLog');
 const accounts = require('../services/accounts');
 const audit = require('../services/audit');
+const paging = require('../services/paging');
 const mailer = require('../services/mailer');
 const mailTemplates = require('../services/mailTemplates');
 const products = require('../services/products');
@@ -76,17 +77,26 @@ const ACCOUNT_SQL = `SELECT a.id, a.email, a.name, a.phone, a.role, a.status, a.
   (SELECT COUNT(*) FROM purchases p WHERE p.account_id = a.id AND p.status IN ('paid','granted')) AS purchases_count,
   (SELECT COALESCE(SUM(p.paid_agorot), 0) FROM purchases p WHERE p.account_id = a.id AND p.status = 'paid') AS purchases_total_agorot
   FROM accounts a`;
+// מיון רשימת הלקוחות: sort – עמודה (כמו בטבלה בדף הלקוחות), dir – asc / desc. a.id בסוף – סדר קבוע בין עמודים
 const SORTS = {
-  created: 'a.created_at DESC, a.id DESC', name: 'a.name COLLATE NOCASE, a.id', email: 'a.email, a.id',
-  last_login: 'a.last_login DESC', logins: 'a.login_count DESC', games: 'games_count DESC', purchases: 'purchases_total_agorot DESC',
+  created_at: 'a.created_at', name: 'a.name COLLATE NOCASE', email: 'a.email COLLATE NOCASE', phone: 'a.phone',
+  signup_method: 'a.signup_method', last_login: 'a.last_login', login_count: 'a.login_count', games_count: 'games_count',
+  purchases_count: 'purchases_count', status: 'a.status',
 };
 
+// בלי limit – כל החשבונות (מערך, לבחירת לקוח בטפסים). עם limit – עמוד אחד: { items, more, total }
 router.get('/accounts', handle((req) => {
   const q = String(req.query.q || '').trim();
-  const order = SORTS[String(req.query.sort || 'created')] || SORTS.created;
-  if (!q) return db.prepare(`${ACCOUNT_SQL} ORDER BY ${order}`).all();
-  const like = `%${q}%`;
-  return db.prepare(`${ACCOUNT_SQL} WHERE a.email LIKE ? OR a.name LIKE ? OR a.phone LIKE ? ORDER BY ${order}`).all(like, like, like);
+  const col = SORTS[String(req.query.sort || 'created_at')] || SORTS.created_at;
+  const dir = req.query.dir === 'asc' ? 'ASC' : 'DESC';
+  const order = `${col} ${dir}, a.id ${dir}`;
+  const where = q ? 'WHERE a.email LIKE ? OR a.name LIKE ? OR a.phone LIKE ?' : '';
+  const params = q ? [`%${q}%`, `%${q}%`, `%${q}%`] : [];
+  const page = paging.page(req.query.limit, req.query.offset);
+  const rows = db.prepare(`${ACCOUNT_SQL} ${where} ORDER BY ${order}${paging.sql(page)}`).all(...params);
+  if (!page) return rows;
+  const { n } = db.prepare(`SELECT COUNT(*) AS n FROM accounts a ${where}`).get(...params);
+  return { ...paging.result(rows, page), total: n };
 }));
 
 const mustAccount = (id) => {
@@ -460,13 +470,14 @@ const mustTicket = (id) => {
   return t;
 };
 
-router.get('/tickets', handle((req) => ({
-  items: tickets.list({
+router.get('/tickets', handle((req) => {
+  const page = paging.page(req.query.limit, req.query.offset);
+  const rows = tickets.list({
     q: req.query.q, status: req.query.status, topic: req.query.topic, waiting: req.query.waiting === '1',
-    account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort,
-  }),
-  counts: tickets.counts(),
-})));
+    account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort, page,
+  });
+  return { ...paging.result(rows, page), counts: tickets.counts() };
+}));
 
 router.get('/tickets/:id', handle((req) => {
   const t = mustTicket(req.params.id);
@@ -511,6 +522,7 @@ router.post('/tickets/:id/status', handle((req) => {
 // ---------- מכירות ויומן ----------
 router.get('/purchases', handle((req) => purchases.list({
   status: req.query.status || '', month: req.query.month || '', account: req.query.account || null, method: String(req.query.method || ''),
+  page: paging.page(req.query.limit, req.query.offset),
 })));
 
 // ---------- תשלומים ידניים ואסמכתאות ----------
@@ -594,8 +606,11 @@ router.get('/purchases/:id/receipt', (req, res) => {
 // ---------- כל המשחקים ----------
 router.get('/games', handle((req) => purchases.listGames({
   q: String(req.query.q || ''), status: String(req.query.status || ''), pay: String(req.query.pay || ''), month: String(req.query.month || ''),
+  page: paging.page(req.query.limit, req.query.offset),
 })));
 
-router.get('/audit', handle((req) => audit.list({ limit: req.query.limit, action: req.query.action || '', actor: req.query.actor || null })));
+router.get('/audit', handle((req) => audit.list({
+  limit: req.query.limit, offset: req.query.offset, action: req.query.action || '', actor: req.query.actor || null,
+})));
 
 module.exports = router;

@@ -155,7 +155,7 @@ textarea { resize: vertical; min-height: 70px; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 20px; }
 .toolbar input[type=search] { flex: 1; min-width: 220px; }
-.toolbar select { width: auto; min-width: 150px; }
+.toolbar select { width: auto; min-width: 150px; max-width: 100%; }
 
 /* ---------- טבלה ---------- */
 .table-wrap { padding: 0; overflow-x: auto; }
@@ -737,6 +737,15 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .hp-name b { overflow-wrap: anywhere; }
 .hp-name small { display: flex; gap: 6px; font-size: .75rem; }
 .hp-score { font-family: var(--font-head); color: var(--navy); font-variant-numeric: tabular-nums; }
+.hp-edit { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1rem; line-height: 1; cursor: pointer; }
+.hp-edit:hover { background: var(--gold-pale); color: var(--navy); }
+.hp-waiting { flex: none; max-height: 45%; overflow-y: auto; margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.hp-waiting summary { cursor: pointer; font-weight: 700; font-size: .88rem; color: var(--muted); }
+.hp-waiting small { justify-content: flex-end; color: var(--muted); }
+.hp-add { flex: none; margin-top: 10px; align-self: flex-start; }
+.boom-pick.gp-pick { display: block; background: none; padding: 0; border: 0; }
+.gp-known { max-height: 190px; overflow-y: auto; margin-top: 8px; }
+.gp-names { font-weight: 600; max-height: 160px; overflow-y: auto; }
 
 /* ---------- סימולטור הטלפון ---------- */
 .phone-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--cream); }
@@ -1165,6 +1174,8 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 .bulk-bar input[type="number"] { width: 72px; }
 .bulk-bar input[list] { width: 140px; }
 .bulk-bar .btn-ghost { color: #fff; }
+.bulk-bar .btn-danger { background: var(--burgundy); color: #fff; }
+.bulk-bar .btn-ghost:hover:not(:disabled) { color: var(--navy); }
 .bulk-bar .bulk-note { flex-basis: 100%; font-size: 13px; opacity: .8; }
 
 /* ===== טופס שאלה: עד שלושה קובצי מדיה (לפני / עם השאלה / אחרי) ===== */

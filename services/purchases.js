@@ -6,6 +6,7 @@ const products = require('./products');
 const coupons = require('./coupons');
 const settings = require('./settings');
 const accounts = require('./accounts');
+const paging = require('./paging');
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -246,15 +247,28 @@ function attachReceipt(id, file) {
 
 // ---------- כל המשחקים (אזור הניהול): איך כל משחק "שולם" ----------
 // pay: admin (משחק של המנהלת) | none (טרם הופעל, בלי תשלום) | trial | subscription / event לפי אמצעי התשלום של הרכישה
+const GAME_FROM = `FROM games g
+  LEFT JOIN accounts a ON a.id = g.owner_id
+  LEFT JOIN purchases p ON p.id = COALESCE(g.purchase_id, (SELECT x.id FROM purchases x WHERE x.game_id = g.id ORDER BY x.id DESC LIMIT 1))`;
+// אופן התשלום של משחק – כמו methodOf ו-gameRow, ב-SQL (כדי לסנן ולספור לפיו במסד, ולטעון בעמודים)
+const PAY_SQL = `CASE
+    WHEN a.role = 'admin' THEN 'admin'
+    WHEN p.id IS NOT NULL THEN CASE
+      WHEN p.provider = 'manual' THEN 'manual'
+      WHEN p.provider = 'grant' THEN 'grant'
+      WHEN p.coupon_code <> '' AND COALESCE(p.paid_agorot, 0) = 0 THEN 'coupon'
+      WHEN p.provider = 'free' THEN 'free'
+      ELSE 'card' END
+    WHEN g.plan = 'trial' THEN 'trial'
+    ELSE 'none' END`;
 const GAME_SQL = `SELECT g.id, g.name, g.status, g.plan, g.max_players, g.created_at, g.owner_id,
     a.name AS owner_name, a.email AS owner_email, a.role AS owner_role,
     (SELECT COUNT(*) FROM game_players gp WHERE gp.game_id = g.id) AS players,
     p.id AS p_id, p.kind AS p_kind, p.product_name AS p_product, p.status AS p_status, p.provider AS p_provider,
     p.provider_ref AS p_ref, p.coupon_id AS p_coupon_id, p.coupon_code AS p_coupon, p.paid_agorot AS p_paid,
-    p.price_agorot AS p_price, p.pay_method AS p_pay_method, p.receipt_file AS p_receipt, p.paid_at AS p_paid_at
-  FROM games g
-  LEFT JOIN accounts a ON a.id = g.owner_id
-  LEFT JOIN purchases p ON p.id = COALESCE(g.purchase_id, (SELECT x.id FROM purchases x WHERE x.game_id = g.id ORDER BY x.id DESC LIMIT 1))`;
+    p.price_agorot AS p_price, p.pay_method AS p_pay_method, p.receipt_file AS p_receipt, p.paid_at AS p_paid_at,
+    ${PAY_SQL} AS pay_sql
+  ${GAME_FROM}`;
 
 function gameRow(r) {
   const purchase = r.p_id ? {
@@ -263,22 +277,20 @@ function gameRow(r) {
     pay_method: r.p_pay_method || '', has_receipt: Boolean(r.p_receipt), paid_at: r.p_paid_at,
     method: methodOf({ provider: r.p_provider, coupon_code: r.p_coupon, paid_agorot: r.p_paid }),
   } : null;
-  let pay;
-  if (r.owner_role === 'admin') pay = 'admin';
-  else if (purchase) pay = purchase.method;
-  else if (r.plan === 'trial') pay = 'trial';
-  else pay = 'none';
   return {
     id: r.id, name: r.name, status: r.status, plan: r.plan, max_players: r.max_players, created_at: r.created_at, players: r.players,
     owner: r.owner_id ? { id: r.owner_id, name: r.owner_name, email: r.owner_email } : null,
-    pay, purchase,
+    pay: r.pay_sql,   // PAY_SQL – אותו חישוב שלפיו מסננים וסופרים
+    purchase,
   };
 }
 
 const PAY_FILTERS = ['admin', 'none', 'trial', 'coupon', 'manual', 'grant', 'free', 'card'];
 
-// q: שם / מספר משחק, לקוח, קוד קופון או אסמכתא; status; pay; month (YYYY-MM); account – רק המשחקים של לקוח אחד
-function listGames({ q = '', status = '', pay = '', month = '', account = null } = {}) {
+// q: שם / מספר משחק, לקוח, קוד קופון או אסמכתא; status; pay; month (YYYY-MM); account – רק המשחקים של לקוח אחד.
+// page (paging.page) – עמוד אחד מהרשימה; בלי page – עד 1000 המשחקים האחרונים.
+// counts / total – לכל המשחקים שמתאימים לסינון (בלי סינון pay), לא רק לעמוד
+function listGames({ q = '', status = '', pay = '', month = '', account = null, page = null } = {}) {
   const where = [];
   const params = [];
   if (account) { where.push('g.owner_id = ?'); params.push(Number(account)); }
@@ -290,11 +302,17 @@ function listGames({ q = '', status = '', pay = '', month = '', account = null }
     where.push('(g.name LIKE ? OR a.email LIKE ? OR a.name LIKE ? OR p.coupon_code LIKE ? OR p.provider_ref LIKE ? OR CAST(g.id AS TEXT) = ?)');
     params.push(like, like, like, like, like, text.replace(/^#/, ''));
   }
-  const rows = db.prepare(`${GAME_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY g.id DESC LIMIT 1000`)
-    .all(...params).map(gameRow);
+  const sqlWhere = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const counts = {};
-  for (const r of rows) counts[r.pay] = (counts[r.pay] || 0) + 1;
-  return { items: PAY_FILTERS.includes(pay) ? rows.filter((r) => r.pay === pay) : rows, counts, total: rows.length };
+  let total = 0;
+  for (const r of db.prepare(`SELECT ${PAY_SQL} AS pay, COUNT(*) AS n ${GAME_FROM} ${sqlWhere} GROUP BY 1`).all(...params)) {
+    counts[r.pay] = r.n;
+    total += r.n;
+  }
+  const byPay = PAY_FILTERS.includes(pay);
+  const rows = db.prepare(`${GAME_SQL} ${byPay ? `${sqlWhere ? sqlWhere + ' AND' : 'WHERE'} ${PAY_SQL} = ?` : sqlWhere}
+    ORDER BY g.id DESC${paging.sql(page, 1000)}`).all(...params, ...(byPay ? [pay] : [])).map(gameRow);
+  return { ...paging.result(rows, page), counts, total };
 }
 
 function expireStale() {
@@ -416,8 +434,8 @@ function couponOffers(accountId, code) {
   return { ok: true, message: 'הקופון תקין', offers };
 }
 
-// רשימה לאזור הניהול: status, month (YYYY-MM), account
-function list({ status = '', month = '', account = null, method = '' } = {}) {
+// רשימה לאזור הניהול: status, month (YYYY-MM), account. page – עמוד אחד (totals תמיד לכל הרשימה)
+function list({ status = '', month = '', account = null, method = '', page = null } = {}) {
   const where = [];
   const params = [];
   if (status) { where.push('p.status = ?'); params.push(String(status)); }
@@ -432,14 +450,14 @@ function list({ status = '', month = '', account = null, method = '' } = {}) {
   if (/^\d{4}-\d{2}$/.test(String(month || ''))) { where.push(`substr(COALESCE(p.paid_at, p.created_at), 1, 7) = ?`); params.push(month); }
   if (account) { where.push('p.account_id = ?'); params.push(Number(account)); }
   const sqlWhere = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const items = db.prepare(`SELECT p.*, a.email, a.name AS account_name FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
-    ${sqlWhere} ORDER BY p.id DESC`).all(...params).map((r) => ({ ...toPurchase(r), email: r.email, account_name: r.account_name }));
+  const rows = db.prepare(`SELECT p.*, a.email, a.name AS account_name FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
+    ${sqlWhere} ORDER BY p.id DESC${paging.sql(page)}`).all(...params).map((r) => ({ ...toPurchase(r), email: r.email, account_name: r.account_name }));
   const t = db.prepare(`SELECT COUNT(*) AS count,
       COALESCE(SUM(CASE WHEN p.status = 'paid' THEN p.paid_agorot ELSE 0 END), 0) AS paid_agorot,
       COALESCE(SUM(CASE WHEN p.status IN ${PAID} THEN p.discount_agorot ELSE 0 END), 0) AS discount_agorot,
       COALESCE(SUM(CASE WHEN p.status IN ${PAID} THEN 1 ELSE 0 END), 0) AS paid_count
     FROM purchases p ${sqlWhere}`).get(...params);
-  return { items, totals: t };
+  return { ...paging.result(rows, page), totals: t };
 }
 
 module.exports = {

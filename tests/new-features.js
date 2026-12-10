@@ -348,7 +348,7 @@ async function run() {
   r = await api('POST', '/api/players/delete-all', {});
   check('delete all: refused without explicit confirm', r.status === 400, r);
   r = await api('POST', '/api/players/delete-all', { confirm: 'DELETE_ALL' });
-  const left = (await api('GET', '/api/players')).data;
+  const left = (await api('GET', '/api/players?owner=all')).data;
   check('delete all: no players left', r.status === 200 && r.data.deleted === pl.length && left.length === 0, [r, left.length]);
   const qsLeft = (await api('GET', '/api/questions')).data.total;
   check('delete all: questions untouched', qsLeft > 0, qsLeft);

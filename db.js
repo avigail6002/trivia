@@ -110,6 +110,13 @@ const SCHEMA = {
     joined_at  TEXT DEFAULT (il_now()),
     PRIMARY KEY (game_id, player_id)
   )`,
+  // שחקנים שנרשמו למשחק מראש (services/roster.js). מי שהתקשר והצטרף נמצא ב-game_players
+  game_invites: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
+    player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT (il_now()),
+    PRIMARY KEY (game_id, player_id)
+  )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id      INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -506,6 +513,7 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_answers_player_game ON answers (player_i
 db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_questions_owner ON questions (owner_id);
   CREATE INDEX IF NOT EXISTS idx_game_players_player ON game_players (player_id);
+  CREATE INDEX IF NOT EXISTS idx_game_invites_player ON game_invites (player_id);
   CREATE INDEX IF NOT EXISTS idx_purchases_account ON purchases (account_id);
   CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires);
   CREATE INDEX IF NOT EXISTS idx_idea_questions_pack ON idea_questions (pack_id);

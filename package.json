@@ -11,7 +11,7 @@
     "brand": "node scripts/brand.mjs",
     "start": "node server.js",
     "seed": "node seed.js",
-    "test": "node tests/e2e.js && node tests/yemot-stress.js && node tests/yemot-typing.js && node tests/elim-tie.js && node tests/new-features.js && node tests/accounts.js && node tests/lock-tickets.js && node tests/admin-tools.js && node tests/auth-payments.js && node tests/transfer-request.js && node tests/auto-end.js && node tests/coupon-banner.js && node tests/coupon-validity.js && node tests/landing-pricing.js && node tests/ready-games.js && node tests/security.js"
+    "test": "node tests/e2e.js && node tests/yemot-stress.js && node tests/yemot-typing.js && node tests/elim-tie.js && node tests/new-features.js && node tests/accounts.js && node tests/lock-tickets.js && node tests/admin-tools.js && node tests/auth-payments.js && node tests/transfer-request.js && node tests/auto-end.js && node tests/coupon-banner.js && node tests/coupon-validity.js && node tests/landing-pricing.js && node tests/ready-games.js && node tests/security.js && node tests/roster.js"
   },
   "keywords": [],
   "author": "",

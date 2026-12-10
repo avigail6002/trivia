@@ -175,6 +175,28 @@ async function run() {
   r = await admin.get('/api/admin/tickets');
   const row = r.data.items.find((x) => x.id === t.id);
   check('admin list shows request + file count', row && row.request && row.file_count === 3, row);
+
+  // מכסת קבצים יומית ללקוח (50MB ב-24 שעות): 5 קבצים של כמעט 8MB עוברים, עוד 2 כאלה כבר חורגים
+  const big = (i) => [Buffer.concat([PNG, Buffer.alloc(8 * 1024 * 1024 - PNG.length - 16, i)]), `big${i}.png`, 'image/png'];
+  r = await B.post('/api/tickets', form({ topic: 'general', subject: 'מכסה', body: 'קבצים גדולים' }, [0, 1, 2, 3, 4].map(big)));
+  check('quota: 40MB in one message accepted', r.status === 201, r.status);
+  const quotaTicket = r.data.ticket;
+  r = await B.post(`/api/tickets/${quotaTicket.id}/messages`, form({ body: 'עוד' }, [5, 6].map(big)));
+  check('quota: over 50MB a day rejected', r.status === 429 && /מכסת/.test(r.data.error), r);
+  r = await B.post(`/api/tickets/${quotaTicket.id}/messages`, form({ body: 'בלי קבצים' }));
+  check('quota: message without files still allowed', r.status === 200, r.status);
+  r = await B.post(`/api/tickets/${quotaTicket.id}/messages`, form({ body: 'קובץ קטן' }, [[PNG, 'small.png', 'image/png']]));
+  check('quota: small file still fits', r.status === 200, r.status);
+  r = await A.post(`/api/tickets/${t.id}/messages`, form({ body: 'לקוח אחר' }, [[PNG, 'other.png', 'image/png']]));
+  check('quota: per account (other customer unaffected)', r.status === 200, r.status);
+  r = await admin.post(`/api/admin/tickets/${quotaTicket.id}/reply`, form({ body: 'מענה', close: 'false' }, [5, 6].map(big)));
+  check('quota: admin replies not limited', r.status === 200, r.status);
+
+  // רשימת הפניות בניהול בעמודים (טעינה בגלילה)
+  r = await admin.get('/api/admin/tickets?limit=1');
+  check('tickets paged: one row + more', r.data.items.length === 1 && r.data.more === true, r.data);
+  const second = (await admin.get('/api/admin/tickets?limit=1&offset=1')).data;
+  check('tickets paged: next page is another ticket', second.items.length === 1 && second.items[0].id !== r.data.items[0].id, second);
 }
 
 (async () => {

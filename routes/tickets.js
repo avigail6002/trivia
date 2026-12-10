@@ -45,6 +45,7 @@ router.get('/badge', handle((req) => (isAdmin(req)
 router.post('/', handle(async (req, res) => {
   if (!rl.hit('ticket-create', req.account.id, ...LIMITS.create)) throw new tickets.TicketError(TOO_MANY, 429);
   const upload = await files.parse(req, res);
+  files.checkQuota(req.account.id, upload);
   const { ticket, messageId, body } = tickets.create(req.account.id, req.body || {}, upload);
   await notifyAdmin(ticket, messageId, body, true);
   res.status(201);
@@ -71,6 +72,7 @@ router.post('/:id/messages', handle(async (req, res) => {
   const t = own(req);
   if (!rl.hit('ticket-message', req.account.id, ...LIMITS.message)) throw new tickets.TicketError(TOO_MANY, 429);
   const upload = await files.parse(req, res);
+  files.checkQuota(req.account.id, upload);
   const { ticket, messageId, body } = tickets.customerMessage(t, req.account.id, req.body && req.body.body, upload);
   await notifyAdmin(ticket, messageId, body, false);
   return { ticket, messages: tickets.messages(t.id) };

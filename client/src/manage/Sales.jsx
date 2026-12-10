@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
@@ -14,16 +14,12 @@ export default function Sales() {
   const [status, setStatus] = useState('');
   const [method, setMethod] = useState('');
   const [month, setMonth] = useState('');
-  const [data, setData] = useState(null);
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(null);
-  const [tick, setTick] = useState(0);
-  const reload = () => setTick((t) => t + 1);
 
-  useEffect(() => {
-    api('/api/admin/purchases?' + new URLSearchParams({ status, method, month }))
-      .then(setData).catch((e) => toast(e.message, 'error'));
-  }, [status, method, month, tick, toast]);
+  // טעינה בעמודים (עוד רכישות בגלילה לסוף הטבלה). הסכומים – לכל הרכישות שמתאימות לסינון
+  const paged = usePaged('/api/admin/purchases?' + new URLSearchParams({ status, method, month }), { onError: (m) => toast(m, 'error') });
+  const { data, reload } = paged;
 
   const t = data?.totals;
   return (
@@ -68,6 +64,7 @@ export default function Sales() {
       )}
       <div className="card table-wrap">
         {data ? <PurchaseTable items={data.items} showAccount onLinkGame={setLinking} /> : <p className="subtitle">טוען…</p>}
+        {data && <LoadMore {...paged} count={data.items.length} total={data.totals.count} />}
       </div>
       <ManualPaymentDialog open={adding} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
       <LinkGameDialog purchase={linking} onClose={() => setLinking(null)} onSaved={() => { setLinking(null); reload(); }} />
@@ -111,19 +108,16 @@ function targetLink(target) {
 export function Audit() {
   const toast = useToast();
   const [action, setAction] = useState('');
-  const [rows, setRows] = useState(null);
-
-  useEffect(() => {
-    api('/api/admin/audit?' + new URLSearchParams({ action, limit: 500 }))
-      .then(setRows).catch((e) => toast(e.message, 'error'));
-  }, [action, toast]);
+  // טעינה בעמודים: עוד רשומות בגלילה לסוף הטבלה
+  const paged = usePaged('/api/admin/audit?' + new URLSearchParams({ action }), { onError: (m) => toast(m, 'error') });
+  const rows = paged.items;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>יומן פעולות</h1>
-          <p className="subtitle">פעולות באזור הניהול, שימוש בקישורי איפוס וניסיונות קופון כושלים (500 האחרונים)</p>
+          <p className="subtitle">פעולות באזור הניהול, שימוש בקישורי איפוס וניסיונות קופון כושלים</p>
         </div>
       </div>
       <div className="card toolbar">
@@ -152,6 +146,7 @@ export function Audit() {
             </tbody>
           </table>
         )}
+        {rows && <LoadMore {...paged} count={rows.length} />}
       </div>
     </>
   );

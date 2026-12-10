@@ -23,7 +23,9 @@ export function initialsOf(text = '') {
 
 // גודל הגופן לפי אורך הטקסט, כדי שגם שם של 5–6 אותיות ייכנס בעיגול
 // יחס גודל הגופן לקוטר העיגול לפי אורך הכיתוב – כדי שגם שם של 6 אותיות ייכנס במלואו
+// (אימוג'י – גדול יותר, ממלא את העיגול)
 function scaleFor(label) {
+  if (/^\p{Extended_Pictographic}/u.test(label) && [...label].length <= 3) return 0.58;
   const n = [...label].length;
   return n <= 2 ? 0.38 : n === 3 ? 0.35 : n === 4 ? 0.315 : n === 5 ? 0.285 : 0.255;
 }

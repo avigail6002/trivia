@@ -5,7 +5,7 @@ import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
 import { TIMED, bandOf, firstName } from './heat.js';
 import { sound } from './sound.js';
-import { useOnce } from './hooks.js';
+import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 
 // ---------- מדיה של שאלה: תמונה / וידאו / אודיו ----------
@@ -100,14 +100,26 @@ export function AvatarPicker({ players }) {
   }, [players]);
   const without = players.filter((p) => p.avatar?.url || !ICONS.some((i) => i.e === p.avatar?.text));
   const visibleIcons = useMemo(() => visibleIconsFor(players), [players]);
-  const columns = visibleIcons.length <= 25 ? 5 : visibleIcons.length <= 40 ? 8 : visibleIcons.length <= 60 ? 10 : 12;
+  // האריח הכי גדול שנכנס במסך (ביחס 3:2 – המספר ליד האייקון). הגופנים נגזרים מגודל האריח (screen.css)
+  const vp = useViewport();
+  const { columns, size } = useMemo(() => {
+    const n = Math.max(1, visibleIcons.length);
+    const w = vp.w / vp.rem - 6, h = vp.h / vp.rem - (without.length ? 22 : 16), gap = 0.8;
+    let best = { columns: 1, size: 0 };
+    for (let c = 1; c <= n; c++) {
+      const rows = Math.ceil(n / c);
+      const s = Math.min((w - gap * (c - 1)) / c / 1.5, (h - gap * (rows - 1)) / rows, 15);
+      if (s > best.size + 0.01) best = { columns: c, size: s };
+    }
+    return best;
+  }, [visibleIcons.length, without.length > 0, vp]);
   return (
     <div className="sx-picker">
       <div className="sx-picker-head">
         <h1>בחרו אייקון</h1>
         <p>הקישו בטלפון את <b>מספר האייקון</b> וסולמית <b>#</b> · אייקון שנבחר – תפוס</p>
       </div>
-      <div className="sx-picker-grid" style={{ '--pick-columns': columns }}>
+      <div className="sx-picker-grid" style={{ '--pick-columns': columns, '--pick': `${size.toFixed(2)}rem` }}>
         {visibleIcons.map((ic) => {
           const p = owner.get(ic.e);
           return (
@@ -310,7 +322,7 @@ export function OptionCard({ o, revealed, i = 0 }) {
   const b = revealed ? bandOf(o.percent) : null;
   // תשובה ארוכה: יורדת שורה ומוקטנת – אף פעם לא נחתכת
   const len = String(o.text || '').length;
-  const long = len > 70 ? 'is-xlong' : len > 34 ? 'is-long' : '';
+  const long = len > 70 ? 'is-xlong' : len > 34 ? 'is-long' : len > 16 ? 'is-mid' : '';
   return (
     <div className={`sx-opt ${b ? 'is-hot' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
       <span className="sx-opt-n">{o.n}</span>
@@ -433,7 +445,7 @@ export function IntroCard({ state, kind }) {
           {Array.from({ length: total ?? 0 }, (_, i) => (booms.has(i + 1)
             ? <em key={i} style={{ '--i': i }}>💥</em> : <i key={i} style={{ '--i': i }} />))}
         </div>
-        <div className="sx-intro-av">
+        <div className={`sx-intro-av ${active > 28 ? 'is-many' : active > 14 ? 'is-some' : ''}`}>
           {players.filter((p) => p.status === 'active').slice(0, 40).map((p, i) => (
             <span key={p.id} style={{ '--i': i }}><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
           ))}

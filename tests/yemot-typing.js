@@ -5,6 +5,10 @@
 //   - שאלה מספרית: ספרה ראשונה "נתפסה" בהמתנה והמשך המספר הגיע מיד → המספר המלא נקלט (12 ולא 2)
 //   - ספרה בהמתנה ואחרי הפסקה הקלדה מחדש של כל המספר → המספר שהוקלד מחדש (12 ולא 112)
 //   - ספרה בהמתנה ואז רק סולמית → הספרה עצמה נקלטת
+//   - לפני שאלה מספרית ההמתנה אוספת מספר שלם → המספר נקלט בהקשה אחת; לפני שאלת בחירה – ספרה אחת שנשלחת מיד
+//   - מספר בלי סולמית → נשלח אחרי חלון הקשה קצר (ולא בסוף השאלה), מחכים רגע לספרות נוספות, ונקלט
+//   - מי שלא ענה ונשאר בשאלה הקודמת כשהבאה נפתחה → ההקשה נקלטת לשאלה שעל המסך
+//   - הקשה מוקדמת מדי (לפני שהשאלה נפתחה) → "לא נקלט נסה שוב", פעם אחת; מי שהודח → "הודחת"; הזמן נגמר → צפצוף כפול
 // הפעלה: node tests/yemot-typing.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -17,7 +21,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-typing-'));
 const ENV = {
   ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', SESSION_SECRET: 's',
-  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', YEMOT_QUIET: '1',
+  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '2', YEMOT_NUM_SEC: '2', YEMOT_QUIET: '1',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -50,6 +54,9 @@ class Phone {
     this.last = await res.text();
     const m = this.last.match(/read=[^=]*=([^,]+),/);
     this.lastVar = m ? m[1] : null;
+    const o = this.last.match(/read=[^=]*=(.*)$/);
+    const ops = o ? o[1].split(',') : [];
+    this.wait = { max: ops[2], sec: ops[4], tries: ops[10] };   // כמה ספרות ימות תאסוף, כמה זמן וכמה פעמים
     return this.last;
   }
   press(v) { if (this.lastVar) this.pairs.push([this.lastVar, String(v)]); return this.send(); }
@@ -97,13 +104,17 @@ async function run() {
   let s = await host(gid);
   check('number question is open', s.stage === 'open', s.stage);
 
+  // המתנה קצרה (ספרה אחת) בזמן ששאלה מספרית פתוחה: קורה כשהטלפון עבר להמתנה בזמן הקפאה
+  await ctl(gid, 'pause');
+  for (const ph of [A, B, C]) await ph.press('None');
+  await ctl(gid, 'resume');
   // A: "1" נתפס בהמתנה, ו-"2#" מגיע מיד → 12
   await A.press('1');
   const aAsked = A.lastVar && A.lastVar.startsWith('num_');
   await A.press('2');
   // B: "1" בהמתנה, הפסקה, ואז הקלדה מחדש של "12" → 12 (לא 112)
   await B.press('1');
-  await sleep(2600);
+  await sleep(3500);                                     // לא סמוך לסוף של חלון הקשה (2 שניות) – כלומר הסתיים בסולמית
   await B.press('12');
   // C: "5" בהמתנה ואז רק סולמית → 5
   await C.press('5');
@@ -135,6 +146,173 @@ async function run() {
   const r2 = await A.press('None');
   check('pause message is said once, outside the read prompt', /^id_list_message=t-המשחק מוקפא/.test(r1) && /read=m-1292=/.test(r1) && !r2.includes('מוקפא'), [r1, r2]);
   await ctl(gid, 'resume');
+  await ctl(gid, 'end');
+  await typingAndSounds();
+}
+
+// ---------- מספר שלם בזמן ההמתנה, ותגובה לכל הקשה שלא נקלטה ----------
+async function typingAndSounds() {
+  const DOUBLE = 'm-1006.m-1006';                       // "לא נקלט"
+  const again = (r) => /^id_list_message=t-לא נקלט נסה שוב&read=/.test(r) && r.split('לא נקלט').length === 2;   // פעם אחת, מחוץ ל-read
+  const one = (r) => r.includes('m-1006') && !r.includes(DOUBLE);   // "נקלט"
+  const q = async (body) => (await api('POST', '/api/questions', { time_limit_sec: 60, ...body })).data.id;
+  const choice = (text) => q({ text, type: 'choice', options: [{ text: 'א', percent: 100 }, { text: 'ב', percent: 40 }, { text: 'ג', percent: 0 }] });
+  const number = (text, v) => q({ text, type: 'number', answer_value: v });
+  const c1 = await choice('בחירה ראשונה');
+  const n1 = await number('מספר ראשון', 137);
+  const poll = await q({ text: 'סקר', type: 'poll', options: [{ text: 'א' }, { text: 'ב' }], ask_option: 1 });
+  const c4 = await choice('בחירה בלי תשובה');
+  const c5 = await choice('הבאה אחריה');
+  const n3 = await number('מספר אחרי בחירה', 88);
+  const c2 = await choice('בחירה שנייה');
+  const c3 = await choice('בחירה שלישית');
+  const n2 = await number('מספר שני', 50);
+  const boom = await q({ text: 'בום', type: 'boom', target: 4321 });
+  // פרק 1 בלי הדחות, פרק 2 עם הדחות עד הבום
+  const g = (await api('POST', '/api/games', {
+    name: 'typing 2', settings: { finalists: 1, eliminated_mode: 'out', no_elim: [1] },
+    items: [[c1, 1], [n1, 1], [poll, 1], [c4, 1], [c5, 1], [n3, 1], [c2, 2], [c3, 2], [n2, 2], [boom, 2]].map(([question_id, chapter]) => ({ question_id, chapter })),
+  })).data;
+  const gid = g.id;
+  await ctl(gid, 'start');
+  const [D, E, F, H] = ['1', '2', '3', '4'].map((n) => new Phone(`054200000${n}`, `t2-${n}`));
+  for (const ph of [D, E, F, H]) { await ph.send(); await ph.press(String(g.join_code)); }
+  let s;
+  const pid = (ph) => s.players.find((p) => String(p.phone || '').endsWith(ph.phone.slice(-4)))?.id;
+  const got = async (ph, kind) => { s = await host(gid); return s.responses.find((r) => r.player_id === pid(ph) && r.kind === kind); };
+  const all = async (...phones) => { for (const ph of phones) await ph.press('None'); };
+  const isNumWait = (ph) => ph.lastVar?.startsWith('wait_') && ph.wait.max === '9' && ph.wait.tries === '3' && ph.wait.sec === '2';
+  const isOneDigitWait = (ph) => ph.lastVar?.startsWith('wait_') && ph.wait.max === '1';
+
+  let r = await D.press('3');
+  check('lobby: pressing too early → "לא נקלט נסה שוב", once', again(r), r);
+
+  // פרק 1, שאלת בחירה
+  await ctl(gid, 'chapter');
+  await all(D, E, F, H);
+  check('before a choice question the wait takes one digit (sent at once)', isOneDigitWait(D), [D.lastVar, D.wait]);
+  r = await D.press('2');
+  check('just before the question opens → "לא נקלט נסה שוב", once', again(r), r);
+  await ctl(gid, 'next');
+  r = await D.press('2');
+  check('choice: digit pressed while waiting is recorded', one(r) && (await got(D, 'answer'))?.digit === 2, r);
+  check('after answering, with a number question next, the wait takes a whole number', isNumWait(D), [D.lastVar, D.wait]);
+  await all(E, H);                                      // E ו-H בשאלה עצמה, בלי לענות
+  check('question prompt is asked once, until the end of the question (not 3 times)', E.lastVar.startsWith('ans_') && E.wait.tries === '1' && Number(E.wait.sec) > 50, [E.lastVar, E.wait]);
+  await ctl(gid, 'close');
+  r = await D.press('3');
+  check('pressing after the time is over → double beep, not "try again"', r.includes(DOUBLE) && !r.includes('נסה שוב'), r);
+  await ctl(gid, 'reveal');
+  await all(E, H);
+  r = await H.press('137');
+  check('number typed before the question opens → "לא נקלט נסה שוב", once', again(r), r);
+
+  // שאלה מספרית
+  await ctl(gid, 'next');
+  await D.press('None');                                // D עבר לשאלה ולא ענה
+  check('phone that polls during the question gets the number prompt, in short windows until its end', D.lastVar.startsWith('num_') && D.wait.max === '9' && D.wait.sec === '2' && D.wait.tries === '10', [D.lastVar, D.wait]);
+  r = await H.press('137');
+  check('number typed while waiting is recorded whole, at once', one(r) && Number((await got(H, 'answer'))?.value) === 137, [r, s.responses]);
+  r = await H.press('5');
+  check('answering again → "כבר ענית"', r.includes('כבר ענית'), r);
+  // E: חלון ההקשה נגמר באמצע (בלי סולמית) – הספרה הראשונה לבד לא נקלטת, וההמשך משלים אותה
+  await sleep(2200);
+  await E.press('1');
+  const isMore = (ph) => /^(num|est)_/.test(ph.lastVar || '') && ph.wait.tries === '1' && ph.wait.sec === '2';
+  check('number cut by the end of the window is not recorded yet, the phone waits for more digits', isMore(E) && !(await got(E, 'answer')), [E.lastVar, E.wait, s.responses]);
+  await E.press('37');
+  check('…and the rest of the number completes it (137)', Number((await got(E, 'answer'))?.value) === 137, s.responses);
+  // D: מספר שלם בלי סולמית, בשאלה עצמה – נקלט כשלא הגיעו ספרות נוספות
+  await D.press('None');
+  await sleep(2200);
+  await D.press('150');
+  const waits = isMore(D) && !(await got(D, 'answer'));
+  r = await D.press('None');
+  check('number without # (no more digits) is recorded, with the "received" beep', waits && one(r) && Number((await got(D, 'answer'))?.value) === 150, [r, s.responses]);
+  // F: בלי סולמית, ואז מקיש הכול מחדש – לא 1515 ולא 15150
+  await F.press('None');
+  await F.press('None');
+  await sleep(2200);
+  await F.press('15');
+  await F.press('150');
+  check('number retyped in full while waiting for more digits → 150 (not 15150)', Number((await got(F, 'answer'))?.value) === 150, [F.last, s.responses]);
+  await ctl(gid, 'reveal');
+  await D.press('None');
+
+  // סקר: הצבעה בספרה אחת, ואז הערכה כמספר שלם
+  await ctl(gid, 'next');
+  r = await D.press('1');
+  check('poll: vote pressed while waiting is recorded', one(r) && (await got(D, 'vote'))?.digit === 1, r);
+  check('after voting the wait takes a whole number (the estimate)', isNumWait(D), [D.lastVar, D.wait]);
+  await ctl(gid, 'close');
+  r = await D.press('55');
+  check('press between the vote and the estimate → "לא נקלט נסה שוב"', again(r), r);
+  await ctl(gid, 'open_estimate');
+  r = await D.press('40');
+  check('estimate typed while waiting is recorded whole', one(r) && Number((await got(D, 'estimate'))?.value) === 40, [r, s.responses]);
+  await ctl(gid, 'close');
+  await ctl(gid, 'reveal');
+  await ctl(gid, 'reveal');
+
+  // F לא עונה על שאלה ונשאר "תקוע" בה; השאלה הבאה נפתחת – ההקשה שלו נקלטת לשאלה שעל המסך
+  await ctl(gid, 'next');
+  await all(F, E);
+  const stuck = F.lastVar;
+  await ctl(gid, 'reveal');
+  await ctl(gid, 'next');
+  r = await F.press('2');
+  check('phone stuck on an unanswered question: the press counts for the question on the screen', stuck.startsWith(`ans_${c4}_`) && one(r) && (await got(F, 'answer'))?.digit === 2 && s.question.id === c5, [stuck, r, s.responses]);
+  // E עדיין תקוע בשאלה c4, ועכשיו נפתחת שאלה מספרית: הספרה היא תחילת המספר, והטלפון עובר לשאלה
+  await ctl(gid, 'reveal');
+  r = await E.press('3');
+  check('stuck phone, nothing open on the screen → an answer, never silence', r.includes(DOUBLE) || again(r), r);
+  await all(E);
+  await ctl(gid, 'next');
+  await E.press('88');
+  check('…and afterwards it answers the next question normally', Number((await got(E, 'answer'))?.value) === 88, [E.last, s.responses]);
+  await ctl(gid, 'reveal');
+  await ctl(gid, 'next');                               // סוף פרק 1
+  await all(D, E, F, H);
+
+  // פרק 2, עם הדחות: H לא עונה ומודח
+  await ctl(gid, 'chapter');
+  await all(D, E, F, H);
+  await ctl(gid, 'next');
+  for (const ph of [D, E, F]) await ph.press('1');
+  await ctl(gid, 'reveal');
+  await all(D, E, F, H);
+  s = await host(gid);
+  check('the player who did not answer is eliminated', s.players.find((p) => p.id === pid(H))?.status === 'eliminated', s.players.map((p) => [p.name, p.status]));
+  await all(H);
+  r = await H.press('1');
+  check('eliminated player pressing between questions hears "הודחת", not "try again"', r.includes('הודחת') && !r.includes('נסה שוב'), r);
+  await ctl(gid, 'next');
+  r = await H.press('1');
+  check('eliminated player pressing on a choice question hears "הודחת"', r.includes('הודחת') && !(await got(H, 'answer')), r);
+  for (const ph of [D, E, F]) await ph.press('1');
+  await ctl(gid, 'reveal');
+  await all(D, E, F, H);
+  await ctl(gid, 'next');
+  r = await H.press('12');
+  check('eliminated player pressing on a number question hears "הודחת"', r.includes('הודחת') && !(await got(H, 'answer')), r);
+  await ctl(gid, 'reveal');
+  await all(H);
+  await ctl(gid, 'next');
+  s = await host(gid);
+  r = await H.press('5');
+  check('spectator pressing during the boom → double beep', s.stage === 'boom' && r.includes(DOUBLE), [s.stage, r]);
+  // שחקן גמר שהקיש לפני שהטלפון עבר לבום: ההודעה פעם אחת, מחוץ להקשה עצמה (ימות חוזרת 3 פעמים על מה שבתוך read)
+  const fin = [D, E, F].find((ph) => s.boom.finalists.includes(pid(ph)));
+  r = await fin.press('4');
+  check('boom finalist pressing too early → "לא נקלט נסה שוב" once, then the guess prompt', again(r) && fin.lastVar.startsWith('boom_'), r);
+  r = await fin.press('4000');
+  check('…and the next guess is received', one(r), r);
+  // בחירת אייקון: הקשה לפני שהטלפון עבר לבחירה
+  await ctl(gid, 'reveal');
+  await all(D);
+  await ctl(gid, 'avatars', { show: true });
+  r = await D.press('7');
+  check('pressing before the icon prompt → "לא נקלט נסה שוב" once, then the prompt', again(r) && D.lastVar.startsWith('icon_'), r);
 }
 
 (async () => {

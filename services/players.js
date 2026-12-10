@@ -30,4 +30,12 @@ function avatarOf(p) {
   };
 }
 
-module.exports = { PALETTE, avatarOf, avatarUrl, initials, defaultColor };
+// מספר טלפון אחיד: 972501234567 / +972-50-... / 0501234567 → 0501234567
+function normPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('972')) d = '0' + d.slice(3);
+  if (d.length === 9 && !d.startsWith('0')) d = '0' + d;
+  return d;
+}
+
+module.exports = { PALETTE, avatarOf, avatarUrl, initials, defaultColor, normPhone };

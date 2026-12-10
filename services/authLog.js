@@ -45,7 +45,7 @@ function list({ kind = '', ok = '', q = '', account = null, from = '', to = '', 
     ${sqlWhere} ORDER BY e.id DESC LIMIT ${n} OFFSET ${skip}`).all(...params)
     .map((r) => ({ ...r, ok: Boolean(r.ok) }));
   const { total } = db.prepare(`SELECT COUNT(*) AS total FROM auth_events e LEFT JOIN accounts a ON a.id = e.account_id ${sqlWhere}`).get(...params);
-  return { items, total };
+  return { items, total, more: skip + items.length < total };
 }
 
 // סיכום ל-24 השעות האחרונות (לוח הבקרה ודף היומן)

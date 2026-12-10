@@ -1,7 +1,7 @@
 /* סצנת ההגרלה לפני הבום (DrawShow) – כרגע רק בהדמיה */
 .dr-root {
   position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center;
-  padding: 4vh 4vw; gap: 3vh; overflow: hidden; direction: rtl;
+  padding: 4.4rem 4vw 4vh; gap: 3vh; /* למעלה – מקום לפס הקוד והטלפון */ overflow: hidden; direction: rtl;
   background: radial-gradient(ellipse at 50% 35%, #2A3E63 0%, #121D33 55%, #070B15 100%);
   color: var(--cream, #F7F3EA); font-family: var(--body, 'Assistant', sans-serif);
   animation: dr-in .35s ease-out both;
@@ -12,7 +12,7 @@
 
 .dr-head { position: relative; text-align: center; }
 .dr-kicker { font-family: var(--head, serif); font-weight: 900; font-size: 6rem; line-height: 1; color: #FFD23F; text-shadow: 0 0 2.4rem rgba(255,210,63,.45); animation: dr-pop .5s cubic-bezier(.3,.8,.35,1.5) both; }
-.dr-sub { margin-top: 1rem; font-size: 2rem; opacity: .85; }
+.dr-sub { margin-top: 1rem; font-size: 3rem; opacity: .85; }
 .dr-sub b { color: #FFE3A3; font-size: 1.15em; }
 
 /* רשת המועמדים */
@@ -29,7 +29,8 @@
   background: rgba(255,255,255,.06); border: max(1px, calc(var(--ch) * .03)) solid rgba(255,255,255,.12);
   transition: transform .12s, background .12s, border-color .12s, box-shadow .12s, opacity .35s, filter .35s;
 }
-.dr-av { flex: none; width: calc(var(--ch) * .76); height: calc(var(--ch) * .76); border-radius: 50%; }
+/* !important – הרכיב Avatar קובע מידות קבועות בפיקסלים ב-style, שלא גדלות עם המסך */
+.dr-av { flex: none; width: calc(var(--ch) * .76) !important; height: calc(var(--ch) * .76) !important; font-size: calc(var(--ch) * .76 * var(--avk, .38)) !important; border-radius: 50%; }
 .dr-name { min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .dr-card.is-on { transform: scale(1.1); background: rgba(255,210,63,.22); border-color: #FFD23F; box-shadow: 0 0 2.2rem rgba(255,210,63,.55); }
@@ -44,7 +45,7 @@
 /* --wn = מספר המוגרלים: עם יותר מוגרלים – הכול קטן יותר כדי שייכנסו בשורה אחת */
 .dr-winners { display: flex; justify-content: center; gap: calc(16vw / var(--wn)); max-width: 96vw; }
 .dr-win { display: flex; flex-direction: column; align-items: center; gap: 1.6rem; min-width: 0; animation: dr-jump .7s cubic-bezier(.25,.9,.3,1.5) both; animation-delay: calc(.2s + var(--k) * .26s); }
-.dr-win-av { width: min(15rem, calc(62vw / var(--wn))); height: min(15rem, calc(62vw / var(--wn))); border-radius: 50%; border: .45rem solid #FFD23F; box-shadow: 0 0 4rem rgba(255,210,63,.7); }
+.dr-win-av { --s: min(18rem, calc(62vw / var(--wn))); width: var(--s) !important; height: var(--s) !important; font-size: calc(var(--s) * var(--avk, .38)) !important; border-radius: 50%; border: .45rem solid #FFD23F; box-shadow: 0 0 4rem rgba(255,210,63,.7); }
 .dr-win-name { font-family: var(--head, serif); font-weight: 900; font-size: min(6rem, calc(22vw / var(--wn))); line-height: 1.05; color: #FFE3A3; text-shadow: 0 .3rem 1.6rem rgba(0,0,0,.6); text-align: center; max-width: calc(90vw / var(--wn)); }
 @keyframes dr-jump { 0% { opacity: 0; transform: translateY(40vh) scale(.3); } 70% { opacity: 1; transform: translateY(-3vh) scale(1.08); } 100% { transform: none; } }
 @keyframes dr-pop { from { opacity: 0; transform: scale(.6); } }

@@ -241,6 +241,38 @@ async function run() {
   r = await admin.get(`/api/admin/games?q=${gb.id}`);
   check('games list: search by game number', r.data.items.some((x) => x.id === gb.id), r.data.items.map((x) => x.id));
   check('games list is admin-only', (await A.get('/api/admin/games')).status === 403);
+
+  // ---------- רשימות בעמודים (טעינה בגלילה באזור הניהול) ----------
+  const all = (await admin.get('/api/admin/games')).data;
+  r = await admin.get('/api/admin/games?limit=2');
+  check('games paged: first page + more + full counts', r.data.items.length === 2 && r.data.more === true
+    && r.data.total === all.total && JSON.stringify(r.data.counts) === JSON.stringify(all.counts), r.data);
+  const pages = [];
+  for (let off = 0; off < all.total; off += 2) pages.push(...(await admin.get(`/api/admin/games?limit=2&offset=${off}`)).data.items.map((x) => x.id));
+  check('games paged: all pages = full list, in order', JSON.stringify(pages) === JSON.stringify(all.items.map((x) => x.id)), pages);
+  r = await admin.get(`/api/admin/games?limit=2&offset=${all.total - 1}`);
+  check('games paged: last page has no more', r.data.items.length === 1 && r.data.more === false, r.data);
+  r = await admin.get('/api/admin/games?pay=coupon&limit=1');
+  check('games paged: pay filter in SQL', r.data.items.length === 1 && r.data.items[0].pay === 'coupon' && r.data.more === false, r.data);
+  const payOk = all.items.every((x) => x.pay === (x.owner && x.owner.email === 'boss@test.local' ? 'admin' : x.purchase ? x.purchase.method : x.plan === 'trial' ? 'trial' : 'none'));
+  check('games: pay column matches purchase method', payOk, all.items.map((x) => [x.id, x.pay, x.purchase && x.purchase.method]));
+
+  r = await admin.get('/api/admin/accounts');
+  check('accounts without limit: full array (customer pickers)', Array.isArray(r.data) && r.data.length >= 3, r.data);
+  const nAcc = r.data.length;
+  r = await admin.get('/api/admin/accounts?limit=2&sort=email&dir=asc');
+  const emails = r.data.items.map((x) => x.email);
+  check('accounts paged + sorted on server', r.data.items.length === 2 && r.data.more === true && r.data.total === nAcc
+    && emails[0].localeCompare(emails[1]) <= 0, r.data);
+  r = await admin.get('/api/admin/accounts?limit=500&sort=games_count&dir=desc');
+  check('accounts sorted by games (desc)', r.data.items.every((x, i, a) => i === 0 || a[i - 1].games_count >= x.games_count), r.data.items.map((x) => x.games_count));
+
+  r = await admin.get('/api/admin/purchases?limit=1');
+  check('purchases paged: one row, totals for all', r.data.items.length === 1 && r.data.more === true && r.data.totals.count > 1, r.data);
+  r = await admin.get('/api/admin/auth-events?limit=1');
+  check('auth events paged: more flag', r.data.items.length === 1 && r.data.more === true && r.data.total > 1, r.data);
+  r = await admin.get('/api/admin/audit?limit=1');
+  check('audit paged: more flag', r.data.items.length === 1 && r.data.more === true, r.data);
 }
 
 (async () => {

@@ -5,6 +5,8 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
+import PlayerForm from '../components/PlayerForm.jsx';
+import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { useGameState } from '../live.js';
 import { STATUS, bandOfAcc, elimQuota, fmt, fmtNum, typeOf } from '../admin/heat.js';
@@ -55,7 +57,7 @@ const isTyping = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagN
 function moveFocus(dir) {
   const root = document.querySelector('.host');
   if (!root) return;
-  const els = [...root.querySelectorAll('button:not(:disabled), a[href], [tabindex="0"]')]
+  const els = [...root.querySelectorAll('button:not(:disabled):not(.hp-edit), a[href], [tabindex="0"]')]   // בלי כפתורי העריכה של השחקנים
     .filter((el) => el.offsetParent !== null);
   if (!els.length) return;
   const i = els.indexOf(document.activeElement);
@@ -88,6 +90,8 @@ export default function Host() {
   const [busy, setBusy] = useState(false);
   const [board, setBoard] = useState(null); // null = אוטומטי, 'chapter' | 'evening'
   const [help, setHelp] = useState(false);
+  const [editing, setEditing] = useState(null); // השחקן שעורכים (null = החלון סגור)
+  const [adding, setAdding] = useState(false); // חלון הוספת שחקנים מראש
   const unlock = useUnlock();
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
@@ -194,7 +198,7 @@ export default function Host() {
   if (error && !state) return <div className="alert alert-error">{error}</div>;
   if (!state) return <p className="subtitle">טוען…</p>;
 
-  const { game, question: q, chapter, counts = {}, players = [], responses = [] } = state;
+  const { game, question: q, chapter, counts = {}, players = [], responses = [], waiting = [] } = state;   // waiting – רשומים מראש שעוד לא התקשרו
   const phase = phaseOf(state);
   const secondary = secondaryFor(state);
   const qType = typeOf(q?.type);
@@ -407,12 +411,32 @@ export default function Host() {
             <span title="מחוברים עכשיו בטלפון">📞 {players.filter((p) => p.online).length}</span>
             {players.some((p) => p.status === 'gallery') && <span title="ביציע">🪑 {players.filter((p) => p.status === 'gallery').length}</span>}
           </div>
-          {boardMode === 'online' ? <OnlineList players={players} />
+          {boardMode === 'online' ? <OnlineList players={players} onEdit={setEditing} />
             : boardMode === 'chapter'
-              ? <ChapterList players={players} responded={responded} elimination={state.elimination} />
-              : <EveningList players={players} />}
+              ? <ChapterList players={players} responded={responded} elimination={state.elimination} onEdit={setEditing} />
+              : <EveningList players={players} onEdit={setEditing} />}
+          {waiting.length > 0 && (
+            <WaitingList
+              players={waiting} onEdit={setEditing}
+              open={['draft', 'lobby'].includes(phase)}
+              over={state.max_players && players.length + waiting.length > state.max_players ? state.max_players : 0}
+              onRemove={(p) => api(`/api/games/${id}/players/remove`, { method: 'POST', body: { player_ids: [p.id] } })
+                .then(reload).catch((err) => toast(err.message, 'error'))}
+            />
+          )}
+          {game.status !== 'ended' && (
+            <button
+              type="button" className="btn btn-outline btn-sm hp-add" title="רישום שחקנים מראש, כדי שיופיעו בשמם כשיתקשרו"
+              onClick={(e) => { e.currentTarget.blur(); setAdding(true); }}
+            >+ הוספת שחקנים</button>
+          )}
         </aside>
       </div>
+      <PlayerForm
+        player={editing} onClose={() => setEditing(null)} onChanged={reload}
+        onSaved={() => { toast('הפרטים עודכנו'); setEditing(null); reload(); }}
+      />
+      <GamePlayersDialog open={adding} gameId={id} fixed onClose={() => setAdding(false)} onDone={reload} />
     </div>
   );
 }
@@ -801,14 +825,14 @@ function EliminationPanel({ elimination, byId }) {
                 <span className="rank">{i + 1}</span>
                 <Avatar avatar={p.avatar} name={p.name || '?'} size={26} />
                 <span className="er-name">{p.name || `#${r.player_id}`}</span>
-                <b className="er-score">{fmt(r.chapter_score)}</b>
+                <b className="er-score">{fmt(r.score)}</b>
                 {isOut && <span className="er-tag">הודח</span>}
               </li>
             );
           })}
         </ol>
       )}
-      <p className="hint" style={{ margin: '6px 0 0' }}>הדירוג לפי הניקוד המצטבר בפרק, כולל השאלה הזו.</p>
+      <p className="hint" style={{ margin: '6px 0 0' }}>הדירוג וההדחה – לפי הניקוד בשאלה הזו בלבד.</p>
     </div>
   );
 }
@@ -947,7 +971,40 @@ function sortEvening(players) {
     : (b.evening_score ?? 0) - (a.evening_score ?? 0) || (b.chapter_wins ?? 0) - (a.chapter_wins ?? 0)));
 }
 
-function ChapterList({ players, responded, elimination }) {
+// עריכת שחקן (שם, טלפון, אייקון). blur – שאחרי סגירת החלון רווח יפעיל את המשחק ולא את הכפתור הזה
+function EditButton({ player, onEdit }) {
+  return (
+    <button
+      type="button" className="hp-edit" title={`עריכת ${player.name}`} aria-label={`עריכת ${player.name}`}
+      onClick={(e) => { e.currentTarget.blur(); onEdit(player); }}
+    >✎</button>
+  );
+}
+
+// רשומים מראש שעוד לא התקשרו. over – המגבלה של החבילה, אם נרשמו יותר ממנה
+function WaitingList({ players, open, over, onEdit, onRemove }) {
+  return (
+    <details className="hp-waiting" open={open}>
+      <summary>⏳ רשומים מראש, עוד לא התקשרו ({players.length})</summary>
+      {over > 0 && <p className="hint">נרשמו יותר מ-{over} המשתתפים שבחבילה. ייכנסו הראשונים שיתקשרו.</p>}
+      <ol className="hp-list">
+        {players.map((p) => (
+          <li key={p.id}>
+            <Avatar avatar={p.avatar} name={p.name} size={28} />
+            <span className="hp-name"><b>{p.name}</b><small dir="ltr">{p.phone}</small></span>
+            <EditButton player={p} onEdit={onEdit} />
+            <button
+              type="button" className="hp-edit" title={`הסרת ${p.name} מהמשחק`} aria-label={`הסרת ${p.name} מהמשחק`}
+              onClick={(e) => { e.currentTarget.blur(); onRemove(p); }}
+            >×</button>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function ChapterList({ players, responded, elimination, onEdit }) {
   const order = { active: 0, gallery: 1, eliminated: 2, spectator: 3 };
   const justOut = new Set(elimination?.eliminated || []);
   const sorted = [...players].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)
@@ -971,6 +1028,7 @@ function ChapterList({ players, responded, elimination }) {
               </small>
             </span>
             <b className="hp-score" title="ניקוד בפרק">{fmt(p.chapter_score)}</b>
+            <EditButton player={p} onEdit={onEdit} />
           </li>
         );
       })}
@@ -980,7 +1038,7 @@ function ChapterList({ players, responded, elimination }) {
 }
 
 // מחוברים עכשיו בטלפון (לפי השיחות הפעילות בימות)
-function OnlineList({ players }) {
+function OnlineList({ players, onEdit }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
   const sorted = [...players].sort((a, b) => Number(b.online) - Number(a.online) || String(a.name).localeCompare(String(b.name), 'he'));
@@ -1000,6 +1058,7 @@ function OnlineList({ players }) {
               </small>
             </span>
             <small className="hp-since">{p.online ? sinceText(p.online_since, now) : 'לא בשיחה'}</small>
+            <EditButton player={p} onEdit={onEdit} />
           </li>
         );
       })}
@@ -1008,7 +1067,7 @@ function OnlineList({ players }) {
   );
 }
 
-function EveningList({ players, compact = false }) {
+function EveningList({ players, compact = false, onEdit = null }) {
   const sorted = sortEvening(players);
   return (
     <ol className={`hp-list evening ${compact ? 'compact' : ''}`}>
@@ -1019,6 +1078,7 @@ function EveningList({ players, compact = false }) {
           <span className="hp-name"><b>{p.name}</b></span>
           <span className="wins" title="ניצחונות בפרקים">{p.chapter_wins ? `🏆×${p.chapter_wins}` : ''}</span>
           <b className="hp-score" title="ניקוד הערב">{fmt(p.evening_score)}</b>
+          {onEdit && <EditButton player={p} onEdit={onEdit} />}
         </li>
       ))}
       {players.length === 0 && <li className="empty-li">עוד לא הצטרפו שחקנים</li>}

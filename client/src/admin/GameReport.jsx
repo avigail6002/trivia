@@ -11,7 +11,7 @@ import { STATUS, bandOfAcc, fmt, fmtNum, pct, typeOf } from './heat.js';
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
 
 const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום', bonus: 'בונוס בום' };
-const REASON = { score: 'ניקוד מצטבר נמוך בפרק', timeout: 'לא הקיש ניחוש בזמן (בום)', boom: 'הפסיד בבום' };
+const REASON = { score: 'ניקוד נמוך', timeout: 'לא הקיש ניחוש בזמן (בום)', boom: 'הפסיד בבום' };
 const STAGE_NAME = { active: 'במשחק', eliminated: 'הודח', gallery: 'ביציע', spectator: 'צופה (הצטרף באמצע)' };
 const sec = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)} שנ׳`;
 

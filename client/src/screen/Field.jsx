@@ -3,7 +3,7 @@ import FitText from '../components/FitText.jsx';
 import { firstName, hash01 } from './heat.js';
 
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
-// ולכן כל שינוי מיקום (מגש -> גובה דיוק -> ניקוד פרק -> יציע) הוא מעבר CSS חלק על ה-GPU.
+// ולכן כל שינוי מיקום (מגש -> ניקוד בשאלה -> קו הקרח -> יציע) הוא מעבר CSS חלק על ה-GPU.
 // items: [{ p, x, y (מרכז האווטאר בפיקסלים), av (rem), k (קנה מידה), cls, delay (ms), dur (ms), z,
 //           badge, tag, extra, name }]
 export default function Field({ items, children, className = '' }) {

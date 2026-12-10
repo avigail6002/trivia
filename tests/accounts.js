@@ -257,6 +257,7 @@ async function run() {
   check('5 players in game', (await A.get(`/api/games/${gA.id}/host`)).data.players.length === 5);
 
   // שחקנים: כל לקוח רואה רק את שלו
+  const gAowner = (await A.get(`/api/games/${gA.id}`)).data.owner_id;
   const playersA = (await A.get('/api/players')).data;
   check('A sees the 5 players of A games', playersA.length === 5, playersA.length);
   check('B sees none of them', (await B.get('/api/players')).data.length === 0);
@@ -268,7 +269,33 @@ async function run() {
   check('owner cannot pre-register players → 403', (await A.post('/api/players', { phone: '0529999999', name: 'x' })).status === 403);
   check('owner cannot reset all icons → 403', (await A.post('/api/players/reset-icons')).status === 403);
   check('owner cannot delete all → 403', (await A.post('/api/players/delete-all', { confirm: 'DELETE_ALL' })).status === 403);
-  check('admin sees all players', (await admin.get('/api/players')).data.length >= 5);
+  check('B asking for everyone / for A / for A game gets nothing of A',
+    (await B.get('/api/players?owner=all')).data.length === 0
+    && (await B.get(`/api/players?owner=${gAowner}`)).data.length === 0
+    && (await B.get('/api/players?owner=none')).data.length === 0
+    && (await B.get(`/api/players?game=${gA.id}`)).status === 404);
+  check('A filters players by own game', (await A.get(`/api/players?game=${gA.id}`)).data.length === 5);
+  check('admin default: only players of own games', (await admin.get('/api/players')).data.every((p) => !playersA.some((x) => x.id === p.id)));
+  check('admin sees all players with owner=all', (await admin.get('/api/players?owner=all')).data.length >= 5);
+  check('admin sees players of one game / one owner', (await admin.get(`/api/players?game=${gA.id}`)).data.length === 5
+    && (await admin.get(`/api/players?owner=${gAowner}`)).data.length === 5);
+  r = await admin.post('/api/players', { phone: '0529999998', name: 'רשום מראש' });
+  const idle = (await admin.get('/api/players?owner=none')).data;
+  check('admin: players in no game', idle.some((p) => p.id === r.data.id) && !idle.some((p) => playersA.some((x) => x.id === p.id)), idle);
+  // עריכה מלוח המנחה: הפרטים של השחקן מגיעים במצב המנחה, והשם החדש מופיע מיד
+  const hostP = (await A.get(`/api/games/${gA.id}/host`)).data.players.find((p) => p.id === pid);
+  check('host state carries editable player fields', hostP.name === 'שם חדש' && hostP.phone === playersA[0].phone && hostP.avatar_text === '' && hostP.avatar_color === '', hostP);
+  const sEdit = ioClient(BASE, { transports: ['websocket'] });
+  let edits = 0;
+  sEdit.on('changed', () => { edits += 1; });
+  await new Promise((ok) => sEdit.on('connect', ok));
+  sEdit.emit('watch', { id: gA.id, k: (await A.get(`/api/games/${gA.id}`)).data.screen_key });
+  await sleep(300);
+  edits = 0;
+  await A.put(`/api/players/${pid}`, { phone: hostP.phone, name: 'שם מהמנחה' });
+  await sleep(500);
+  check('player edit updates the game screens', edits > 0, edits);
+  sEdit.close();
 
   // ---------- רכישה (ספק דמה) ----------
   const pub = (await anon.get('/api/public/products')).data;
@@ -409,7 +436,7 @@ async function run() {
   r = await C.post('/api/billing/quote', { product_id: small.id });
   check('quote without coupon still works', r.status === 200 && r.data.total === 6900, r);
 
-  const auditList = (await admin.get('/api/admin/audit?limit=500')).data;
+  const auditList = (await admin.get('/api/admin/audit?limit=500')).data.items;
   const actions = new Set(auditList.map((a) => a.action));
   const want = ['reset_link', 'password_reset_used', 'settings_update', 'coupon_create', 'coupon_fail', 'idea_pack_create',
     'idea_question_create', 'idea_questions_copy', 'account_block', 'account_unblock', 'grant', 'product_create', 'product_update', 'product_delete'];

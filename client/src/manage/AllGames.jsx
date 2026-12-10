@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PAY_LABEL, fmtDateTime, shekel } from '../components/format.js';
@@ -16,15 +16,10 @@ export default function AllGames() {
   const [status, setStatus] = useState('');
   const [pay, setPay] = useState('');
   const [month, setMonth] = useState('');
-  const [data, setData] = useState(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      api('/api/admin/games?' + new URLSearchParams({ q: q.trim(), status, pay, month }))
-        .then(setData).catch((e) => toast(e.message, 'error'));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, status, pay, month, toast]);
+  // טעינה בעמודים: עוד משחקים כשגוללים לסוף הטבלה. מונים וסכום כולל – לכל המשחקים שמתאימים לסינון
+  const paged = usePaged('/api/admin/games?' + new URLSearchParams({ q: q.trim(), status, pay, month }),
+    { delay: 250, onError: (m) => toast(m, 'error') });
+  const { data } = paged;
 
   const onSearch = (v) => {
     setQ(v);
@@ -75,7 +70,7 @@ export default function AllGames() {
               <tr><th>#</th><th>משחק</th><th>לקוח</th><th>סטטוס</th><th>נוצר</th><th>משתתפים</th><th>איך שולם</th><th>סכום</th></tr>
             </thead>
             <tbody>
-              {data.items.map((g) => (
+              {paged.items.map((g) => (
                 <tr key={g.id}>
                   <td className="num">{g.id}</td>
                   <td className="q-text">
@@ -98,6 +93,7 @@ export default function AllGames() {
             </tbody>
           </table>
         )}
+        {data && <LoadMore {...paged} count={paged.items.length} total={pay ? data.counts[pay] || 0 : data.total} />}
       </div>
       <p className="hint">רישום תשלום שהתקבל מחוץ לאתר (העברה, ביט) וקישור שלו למשחק – ב<Link to="/admin/manage/sales">מכירות</Link>.</p>
     </>

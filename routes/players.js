@@ -7,7 +7,8 @@ const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
 const { avatarOf } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
-const { isAdmin } = require('../middleware/auth');
+const { isAdmin, mustOwnGame } = require('../middleware/auth');
+const roster = require('../services/roster');
 
 const router = express.Router();
 
@@ -31,11 +32,24 @@ const upload = multer({
   },
 });
 
+// המשחקים של השחקן p: שהצטרף אליהם, או שנרשם אליהם מראש ועוד לא התקשר (services/roster.js)
+const GAMES_OF = `(SELECT game_id FROM game_players WHERE player_id = p.id UNION SELECT game_id FROM game_invites WHERE player_id = p.id)`;
+// שיחק אי פעם (יש תשובות שיימחקו אם השחקן יימחק)
+const HAS_RESULTS = 'EXISTS (SELECT 1 FROM answers WHERE player_id = p.id) AS has_results';
+
 const PLAYER_SQL = `
-  SELECT p.*,
-    (SELECT COUNT(*) FROM game_players WHERE player_id = p.id) AS games_count,
+  SELECT p.*, ${HAS_RESULTS},
+    (SELECT COUNT(*) FROM ${GAMES_OF}) AS games_count,
     COALESCE((SELECT SUM(points) FROM answers WHERE player_id = p.id), 0) AS total_points
   FROM players p`;
+
+// השחקנים של חלק מהמשחקים, והסיכומים – רק מהמשחקים האלה. cond – תנאי על המשחק (g)
+const scopedSql = (cond, extra = '') => `
+  SELECT p.*, ${HAS_RESULTS}, ${extra}
+    (SELECT COUNT(*) FROM ${GAMES_OF} m JOIN games g ON g.id = m.game_id WHERE ${cond}) AS games_count,
+    COALESCE((SELECT SUM(a.points) FROM answers a JOIN games g ON g.id = a.game_id WHERE a.player_id = p.id AND ${cond}), 0) AS total_points
+  FROM players p
+  WHERE EXISTS (SELECT 1 FROM ${GAMES_OF} m JOIN games g ON g.id = m.game_id WHERE ${cond})`;
 
 function toPlayer(row) {
   if (!row) return null;
@@ -47,18 +61,16 @@ function toPlayer(row) {
     avatar_text: row.avatar_text || '',
     avatar_color: row.avatar_color || '',
     games_count: row.games_count ?? 0,
+    has_results: Boolean(row.has_results),
+    waiting: Boolean(row.waiting),   // ברשימה של משחק אחד: נרשם מראש ועוד לא התקשר
     total_points: row.total_points ?? 0,
     created_at: row.created_at,
   };
 }
 
 // לקוח (לא מנהלת) רואה רק שחקנים שהשתתפו במשחקים שלו, והסיכומים – רק מהמשחקים שלו
-const OWNED_SQL = `
-  SELECT p.*,
-    (SELECT COUNT(*) FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.player_id = p.id AND g.owner_id = $owner) AS games_count,
-    COALESCE((SELECT SUM(a.points) FROM answers a JOIN games g ON g.id = a.game_id WHERE a.player_id = p.id AND g.owner_id = $owner), 0) AS total_points
-  FROM players p
-  WHERE EXISTS (SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE gp.player_id = p.id AND g.owner_id = $owner)`;
+const OWNED_SQL = scopedSql('g.owner_id = $owner');
+const GAME_SQL = scopedSql('g.id = $game', 'NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = $game AND player_id = p.id) AS waiting,');
 
 const getPlayer = (id) => toPlayer(db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id));
 const getOwnedPlayer = (id, owner) => toPlayer(db.prepare(`${OWNED_SQL} AND p.id = $id`).get({ owner, id }));
@@ -68,11 +80,8 @@ const viewPlayer = (req, id) => (isAdmin(req) ? getPlayer(id) : getOwnedPlayer(i
 function guardPlayer(req, res, id) {
   if (isAdmin(req)) return true;
   const owner = req.account.id;
-  const mine = db.prepare(`SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id
-    WHERE gp.player_id = ? AND g.owner_id = ? LIMIT 1`).get(id, owner);
+  const { mine, shared } = roster.relationOf(id, owner);
   if (!mine) { res.status(404).json({ error: 'השחקן לא נמצא' }); return false; }
-  const shared = db.prepare(`SELECT 1 FROM game_players gp JOIN games g ON g.id = gp.game_id
-    WHERE gp.player_id = ? AND (g.owner_id IS NULL OR g.owner_id <> ?) LIMIT 1`).get(id, owner);
   if (shared) { res.status(409).json({ error: 'השחקן משתתף גם במשחקים של חשבונות אחרים ולכן אי אפשר לשנות אותו' }); return false; }
   return true;
 }
@@ -103,9 +112,22 @@ function readBody(body = {}) {
   return { phone, name, avatar_text, avatar_color, error: errors.join(' · ') };
 }
 
+// ברירת המחדל לכולם (גם למנהלת): רק השחקנים מהמשחקים שלי. ?game=<מזהה> – של משחק אחד (רק לבעליו / למנהלת).
+// למנהלת בלבד: ?owner=all (כל המערכת), ?owner=<מזהה חשבון>, ?owner=none (רשומים שאינם באף משחק)
 router.get('/', (req, res) => {
-  if (isAdmin(req)) return res.json(db.prepare(`${PLAYER_SQL} ORDER BY p.name`).all().map(toPlayer));
-  res.json(db.prepare(`${OWNED_SQL} ORDER BY p.name`).all({ owner: req.account.id }).map(toPlayer));
+  const list = (sql, params) => res.json(db.prepare(`${sql} ORDER BY p.name`).all(...(params ? [params] : [])).map(toPlayer));
+  if (req.query.game) {
+    try {
+      return list(GAME_SQL, { game: mustOwnGame(req, req.query.game).id });
+    } catch (err) {
+      if (!err.status) console.error(err);
+      return res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+    }
+  }
+  const owner = isAdmin(req) ? String(req.query.owner || '') : '';
+  if (owner === 'all') return list(PLAYER_SQL);
+  if (owner === 'none') return list(`${PLAYER_SQL} WHERE NOT EXISTS (SELECT 1 FROM ${GAMES_OF})`);
+  list(OWNED_SQL, { owner: /^\d+$/.test(owner) ? Number(owner) : req.account.id });
 });
 
 // רישום מראש של שחקן – למנהלת בלבד (שחקן הוא רשומה גלובלית לפי טלפון)
@@ -132,6 +154,7 @@ router.put('/:id', (req, res) => {
   const r = db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ? WHERE id = ?')
     .run(phone, name, avatar_text, avatar_color, id);
   if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  notifyPlayerGames(id);
   res.json(viewPlayer(req, id));
 });
 
@@ -173,6 +196,7 @@ router.post('/:id/avatar', (req, res) => {
     }
     db.prepare('UPDATE players SET avatar_file = ? WHERE id = ?').run(req.file.filename, id);
     removeAvatarFile(old.avatar_file);
+    notifyPlayerGames(id);
     res.json(viewPlayer(req, id));
   });
 });
@@ -184,8 +208,15 @@ router.delete('/:id/avatar', (req, res) => {
   if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
   db.prepare('UPDATE players SET avatar_file = NULL WHERE id = ?').run(id);
   removeAvatarFile(old.avatar_file);
+  notifyPlayerGames(id);
   res.json(viewPlayer(req, id));
 });
+
+// שם / אייקון ששונו מופיעים מיד במסך ההקרנה ובלוח המנחה של המשחקים שהשחקן בהם
+function notifyPlayerGames(id) {
+  const game = require('../services/game');
+  for (const g of roster.gamesOf(id)) game.notify(g.id);
+}
 
 // עדכון המסכים של משחקים פעילים אחרי שינוי מרוכז בשחקנים
 function notifyLiveGames() {
@@ -225,6 +256,16 @@ router.post('/delete-all', (req, res) => {
   for (const f of files) removeAvatarFile(f.avatar_file);
   notifyLiveGames();
   res.json({ ok: true, deleted });
+});
+
+// מחיקה מרובה: { ids, with_results } – with_results: גם מי ששיחק, כולל התשובות והניקוד שלו
+router.post('/bulk-delete', (req, res) => {
+  try {
+    res.json(roster.deletePlayers(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, withResults: req.body?.with_results === true }));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: 'המחיקה נכשלה. לא נמחק דבר.' });
+  }
 });
 
 router.delete('/:id', (req, res) => {

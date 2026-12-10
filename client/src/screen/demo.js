@@ -130,9 +130,12 @@ function makeScenario(cfg) {
       const n = active.length;
       const r = NE - qi;
       const quota = Math.max(0, Math.min(n - FIN, Math.round((n - FIN) / r)));
-      const sorted = [...active].sort((a, b) => score[a] - score[b]);
-      const eliminated = sorted.slice(0, quota);
-      const ranking = [...active].sort((a, b) => score[b] - score[a]).map((id) => ({ player_id: id, chapter_score: score[id] }));
+      const got = new Map(resp.map((x) => [x.player_id, x]));
+      const pts = (id) => got.get(id)?.points ?? 0;
+      // לפי הניקוד בשאלה; בשוויון – האיטי (או מי שלא ענה) אחרון
+      const sorted = [...active].sort((a, b) => pts(b) - pts(a) || (got.get(a)?.ms ?? Infinity) - (got.get(b)?.ms ?? Infinity) || a - b);
+      const eliminated = quota ? sorted.slice(-quota) : [];
+      const ranking = sorted.map((id) => ({ player_id: id, score: pts(id), chapter_score: score[id] }));
       rounds.push({ it, resp, voteResp, votes, percents, quota, eliminated, ranking, activeBefore, before, after: { ...score } });
       active = active.filter((id) => !eliminated.includes(id));
     });

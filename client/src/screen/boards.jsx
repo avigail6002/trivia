@@ -19,10 +19,10 @@ export function eveningOrder(players) {
 
 // ---------- לובי ----------
 // גודל האייקונים בלובי: מתחילים לפי מספר המשתתפים, ואם עדיין לא נכנס – מקטינים (ובסוף מסתירים שמות)
-const LOBBY_STEPS = [['lg', true], ['md', true], ['sm', true], ['xs', true], ['xs', false]];
+const LOBBY_STEPS = [['xxl', true], ['xl', true], ['lg', true], ['md', true], ['sm', true], ['xs', true], ['xs', false]];
 function useLobbyFit(n) {
   const ref = useRef(null);
-  const start = n <= 20 ? 0 : n <= 40 ? 1 : n <= 70 ? 2 : 3;
+  const start = n <= 16 ? 0 : n <= 20 ? 1 : n <= 33 ? 2 : n <= 42 ? 3 : n <= 60 ? 4 : 5;
   const [step, setStep] = useState(start);
   const cur = Math.max(step, start);
   useLayoutEffect(() => {

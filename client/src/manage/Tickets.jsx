@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { PRODUCT_KIND, fmtDateTime, fmtValid, localInput, shekel } from '../components/format.js';
 import { ReplyBox, TICKET_STATUS, TOPICS, TicketStatus, TicketThread, messagePayload } from '../components/TicketThread.jsx';
 import { CouponForm } from './Coupons.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
 
 // פניות לקוחות (מנהלת): חיפוש וסינון, ההתכתבות המלאה בכל פנייה, מענה (נשלח ללקוח במייל) ושליטה בסטטוס
 
@@ -17,17 +18,12 @@ export default function Tickets() {
   const [params, setParams] = useSearchParams();
   const account = params.get('account') || '';   // מדף הלקוח: הפניות של לקוח אחד
   const [f, setF] = useState(EMPTY_FILTERS);
-  const [data, setData] = useState(null);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
-  useEffect(() => {
-    // חיפוש טקסט – אחרי הפסקה קצרה בהקלדה
-    const t = setTimeout(() => {
-      const qs = new URLSearchParams({ ...f, waiting: f.waiting ? '1' : '', account });
-      api('/api/admin/tickets?' + qs).then(setData).catch((e) => toast(e.message, 'error'));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [f, account, toast]);
+  // טעינה בעמודים (עוד פניות בגלילה לסוף הטבלה). חיפוש טקסט – אחרי הפסקה קצרה בהקלדה
+  const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, waiting: f.waiting ? '1' : '', account }),
+    { delay: 250, onError: (m) => toast(m, 'error') });
+  const { data } = paged;
 
   const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY_FILTERS) || account;
   const c = data?.counts;
@@ -117,6 +113,7 @@ export default function Tickets() {
             </tbody>
           </table>
         )}
+        {data && <LoadMore {...paged} count={data.items.length} />}
       </div>
     </>
   );

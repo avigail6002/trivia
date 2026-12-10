@@ -5,13 +5,10 @@ import Field from './Field.jsx';
 import { bandOf, firstName, fmt, heatColor, unit01 } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
 import { GalleryStrip, QuestionText, TopBar } from './parts.jsx';
-import { galleryItems, useGallery } from './QuestionView.jsx';
+import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 
-const TOP = 9.4;
-const PANEL_W = 38;
-const GAL_W = 10.5;
 const GRACE = 3000; // השרת מוסיף 3 שניות חסד לדדליין (SPEC §14.5) – הטבעת מציגה את 10 השניות של הטלפון
 const TREND = { warmer: { t: 'התחמם', a: '▲', c: 'is-warm' }, colder: { t: 'התקרר', a: '▼', c: 'is-cold' }, same: { t: 'אותו דבר', a: '●', c: 'is-same' } };
 
@@ -53,11 +50,11 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
   const top = TOP * rem;
   const galW = gal.show ? GAL_W * rem : 0;
   const n = finalists.length;
-  const av = n <= 3 ? 9.5 : n <= 6 ? 7.6 : 6;
+  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : 6.4;
   const avPx = av * rem;
   const box = {
     x0: galW + 3 * rem + avPx / 2, x1: W - PANEL_W * rem - 3 * rem - avPx / 2,
-    y0: top + avPx / 2 + 2.6 * rem, y1: H - avPx / 2 - 7.4 * rem,
+    y0: top + avPx / 2 + 2.6 * rem, y1: H - avPx * 0.65 - 10.4 * rem,
   };
   const yOf = (v) => box.y0 + (1 - v) * (box.y1 - box.y0);
   const xOf = (i) => box.x0 + ((i + 0.5) / Math.max(1, n)) * (box.x1 - box.x0);
@@ -66,6 +63,8 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
 
   const items = [];
   const trails = [];
+  // הניחושים הקודמים ליד כל שחקן: במספרים רק כשיש רווח ביניהם, אחרת נקודות צבע בלבד
+  const ghostText = (box.x1 - box.x0) / Math.max(1, n) >= avPx + 7 * rem;
   const ghosts = [];
   let winnerPos = null;
   finalists.forEach((p, i) => {
@@ -117,7 +116,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
       </>
     );
     let px = x, py = y, k = 1;
-    if (isWinner && hitPhase >= 3) { px = (galW + W - PANEL_W * rem) / 2; py = H * 0.5; k = 1.5; }
+    if (isWinner && hitPhase >= 3) { px = (galW + W - PANEL_W * rem) / 2; py = H * 0.6; k = 13 / av; }
     const champ = isWinner && hitPhase >= 3; // בזום: השם והבונוס מוצגים בגדול מתחת
     items.push({ p, x: px, y: py, av, k, cls, z: isWinner ? 6 : 4, dur: champ ? 1300 : 900, extra, tag: champ ? null : tag, name: !champ });
 
@@ -132,7 +131,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
         const hy = yOf(unit01(g.heat) ?? 0);
         ghosts.push(
           <span key={`g${p.id}:${g.seq}`} className="sx-ghost" style={{ left: x + avPx / 2 + 1.6 * rem, top: hy, '--c': heatColor((unit01(g.heat) ?? 0) * 100), opacity: 0.3 + (0.5 * (j + 1)) / arr.length }}>
-            <i />{g.value}
+            <i />{ghostText && g.value}
           </span>,
         );
       });
@@ -198,7 +197,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
           )}
           <div className="sx-hit-flash" />
           {hitPhase >= 1 && (
-            <div className="sx-hit-head">
+            <div className={`sx-hit-head ${exact ? '' : 'is-miss'}`}>
               <div className="sx-hit-kicker">{exact ? '💥 פגיעה! 💥' : '💥 הבום הוכרע – בלי פגיעה מדויקת 💥'}</div>
               <div className="sx-hit-num" dir="ltr">{target ?? '?'.repeat(digits)}</div>
               {!exact && closest && (

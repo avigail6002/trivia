@@ -3,6 +3,7 @@
 //   - 6 שחקנים, 6 שאלות הדחה → מכסה 1 (round(4/6))
 //   - שלושה עונים נכון, שלושה עונים רחוק מאוד (0 נקודות) → רק אחד מודח: האיטי מביניהם
 //   - שחקן שלא ענה בכלל מודח לפני מי שענה (גם אם טעה)
+//   - מוביל הפרק שנכשל בשאלה הנוכחית מודח – הניקוד המצטבר לא מגן עליו
 //   - בשוויון מלא (כולם לא ענו) – נשארת ההתנהגות הקודמת (נבדק ב-e2e)
 //   - פרק בלי בום בסופו → אין הדחות; מספר השחקנים לבום לפי ההגדרה של שאלת הבום
 // הפעלה: node tests/elim-tie.js
@@ -136,6 +137,20 @@ async function run() {
   await ctl(gid, 'reveal');
   s = await host(gid);
   check('no answer is eliminated before a slow wrong answer', s.elimination && s.elimination.eliminated.length === 1 && s.elimination.eliminated[0] === pid(3), s.elimination);
+
+  // שאלה 2: P0 (אחד ממובילי הפרק) נכשל, וכל השאר – גם מי שהיו על 0 – עונים נכון
+  await ctl(gid, 'next');
+  for (const ph of P) await ph.press('None');
+  const led = (await host(gid)).players;   // הניקוד לפני התשובות לשאלה הזו
+  for (const i of [1, 2, 4, 5]) await P[i].press(80);
+  await P[0].press(0);
+  const ch = (list, i) => list.find((p) => p.id === pid(i)).chapter_score;
+  await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('a chapter leader who fails the current question is the one eliminated', ch(led, 0) > 0 && ch(led, 4) < ch(led, 0)
+    && s.elimination && s.elimination.quota === 1 && s.elimination.eliminated.length === 1 && s.elimination.eliminated[0] === pid(0), [s.elimination, led.map((p) => [p.name, p.chapter_score])]);
+  check('ranking is by this question only', s.elimination.ranking.length === 5 && s.elimination.ranking[4].player_id === pid(0) && s.elimination.ranking[4].score === 0
+    && s.elimination.ranking.every((r, i, a) => !i || a[i - 1].score >= r.score), s.elimination.ranking);
   await ctl(gid, 'end');
 
   // ---- משחק 2: בלי בום בסוף הפרק → אין הדחות ----
