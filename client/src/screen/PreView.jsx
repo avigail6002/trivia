@@ -6,17 +6,37 @@ import { sound } from './sound.js';
 // שלבי ההכנה שלפני המענה (SPEC: intro → show → options → open). בשלבים האלה אין קבלת תגובות
 export const PRE_STAGES = ['intro', 'show', 'options', 'est_show'];
 
+// הטיימר מוצג רק בשלב האחרון לפני המענה. בהסבר אין טיימר, וגם לא בשאלה שאחריה עוד יבואו האפשרויות
+export const hasPreTimer = (state) => ['show', 'options', 'est_show'].includes(state.stage)
+  && ['open', 'est_open', 'boom'].includes(state.pre?.next);
+
+// שאלת בום: שלב show נפתח בכרטיס "בום!" (pre.card_ms), ורק אחריו מוצגות השאלה והטיימר.
+// מחזיר true כל עוד הכרטיס מוצג; מתעדכן לבד ברגע שהוא נגמר (ומחכה אם המשחק מוקפא – serverNow עומד)
+export function useBoomCard(state, serverNow) {
+  const pre = state.pre;
+  const on = state.stage === 'show' && state.question?.type === 'boom' && pre?.card_ms > 0 && pre.ends_at != null;
+  const cardEnd = on ? pre.ends_at - (Number(pre.sec) || 0) * 1000 : 0;
+  const [, tick] = useState(0);
+  const left = on ? cardEnd - serverNow() : 0;
+  useEffect(() => {
+    if (!on) return undefined;
+    const t = setInterval(() => { if (cardEnd - serverNow() <= 0) { tick((n) => n + 1); clearInterval(t); } }, 100);
+    return () => clearInterval(t);
+  }, [on, cardEnd, serverNow]);
+  return on && left > 0;
+}
+
 const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום' };
 const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥' };
 const DEF_WARNING = 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!';
 
 // טבעת הטיימר: מתרוקנת לפי pre.ends_at; ידני (ends_at=null) – שעון חול
-export function PreRing({ clock, small }) {
+export function PreRing({ clock }) {
   if (!clock) return null;
-  if (clock.manual) return <div className={`sx-pring is-manual ${small ? 'is-small' : ''}`}><span>⏳</span></div>;
+  if (clock.manual) return <div className="sx-pring is-manual"><span>⏳</span></div>;
   const urgent = clock.ms > 0 && clock.sec <= 3;
   return (
-    <div className={`sx-pring ${small ? 'is-small' : ''} ${urgent ? 'is-urgent' : ''}`} role="timer">
+    <div className={`sx-pring ${urgent ? 'is-urgent' : ''}`} role="timer">
       <svg viewBox="0 0 100 100" aria-hidden>
         <circle className="sx-pring-bg" cx="50" cy="50" r="44" />
         <circle className="sx-pring-fg" cx="50" cy="50" r="44" pathLength="1" style={{ strokeDashoffset: 1 - clock.frac, opacity: clock.frac > 0 ? 1 : 0 }} />
@@ -26,12 +46,12 @@ export function PreRing({ clock, small }) {
   );
 }
 
-// מתחת לשאלה (במקום מגש העונים): טיימר בולט + האזהרה מהשרת + רמז לשלב הבא
+// מתחת לשאלה (במקום מגש העונים): טיימר קטן ועדין + האזהרה מהשרת + רמז לשלב הבא
 export function PreDock({ state, serverNow }) {
   const pre = state.pre || {};
   const clock = usePreClock(state.pre, serverNow);
   const next = pre.next;
-  const hint = next === 'options' ? 'עוד רגע – האפשרויות' : next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!' : null;
+  const hint = next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!' : next === 'boom' ? 'עוד רגע – מתחילים לנחש!' : null;
   return (
     <div className={`sx-pre ${clock && !clock.manual && clock.ms > 0 && clock.sec <= 3 ? 'is-urgent' : ''}`}>
       <PreRing clock={clock} />
@@ -43,12 +63,11 @@ export function PreDock({ state, serverNow }) {
   );
 }
 
-// סצנת ההסבר (stage 'intro'): מסך מלא. בלי נוסח השאלה
+// סצנת ההסבר (stage 'intro'): מסך מלא. בלי נוסח השאלה ובלי טיימר – עוברת לבד בסוף הזמן שהוגדר
 export function IntroScene({ state, serverNow }) {
   const { question: q, intro } = state;
   const type = intro?.type || q?.type || 'choice';
   const lines = String(intro?.text || '').split('\n').map((l) => l.trim()).filter(Boolean);
-  const clock = usePreClock(state.pre, serverNow);
   const frameRef = useRef(null);
   const bodyRef = useRef(null);
   useAutoFit(frameRef, bodyRef);
@@ -65,9 +84,6 @@ export function IntroScene({ state, serverNow }) {
           </ul>
         </div>
       </section>
-      {clock && !clock.manual && (
-        <div className="sx-is-timer"><PreRing clock={clock} small /><span>ממשיכים בעוד רגע</span></div>
-      )}
     </div>
   );
 }

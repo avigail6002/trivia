@@ -190,7 +190,7 @@ export default function Players() {
             </>
           )}
           {isAdmin && <button className="btn btn-outline" onClick={() => setEditing({})} title="רישום שחקן בלי לשייך אותו למשחק">+ רישום שחקן</button>}
-          <button className="btn btn-primary" onClick={() => setAdding({})}>+ הוספת שחקנים למשחק</button>
+          <button className="btn btn-primary" onClick={() => setAdding({})}>+ הוספת שחקנים למשחק (גם מאקסל)</button>
         </div>
       </div>
 

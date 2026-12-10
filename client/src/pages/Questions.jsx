@@ -139,7 +139,7 @@ export default function Questions() {
           <p className="subtitle">{countText}</p>
         </div>
         <div className="actions">
-          <a className="btn btn-ghost" href="/api/questions/template.csv">הורדת תבנית לאקסל</a>
+          <a className="btn btn-ghost" href="/api/questions/template.xlsx">הורדת תבנית לאקסל</a>
           <button className="btn btn-outline" onClick={() => setImportOpen(true)}>ייבוא מקובץ</button>
           <button className="btn btn-primary" onClick={() => setEditing({})}>+ שאלה חדשה</button>
         </div>

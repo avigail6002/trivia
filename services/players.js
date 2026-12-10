@@ -4,6 +4,8 @@ const PALETTE = [
   '#6D597A', '#E76F51', '#4361EE', '#06A77D', '#B5179E',
 ];
 
+const ICONS = require('../shared/icons.json');
+
 const avatarUrl = (file) => (file ? '/avatars/' + file : null);
 
 // הטקסט שבאייקון כשאין תמונה ולא נבחרה מילה: מה שמזהה את השחקן הכי ברור –
@@ -30,6 +32,20 @@ function avatarOf(p) {
   };
 }
 
+// האייקון מהרשימה (shared/icons.json) שהטקסט הוא האימוג'י שלו, או null
+const plain = (s) => String(s ?? '').replace(/\ufe0f/g, '').trim();
+const ICON_BY_EMOJI = new Map(ICONS.map((i) => [plain(i.e), i]));
+const iconOf = (text) => ICON_BY_EMOJI.get(plain(text)) || null;
+
+// בדיקת המילה והצבע של האייקון. מחזיר רשימת שגיאות
+const AVATAR_TEXT_MAX = 12;
+function avatarErrors(text, color) {
+  const errors = [];
+  if (Array.from(text).length > AVATAR_TEXT_MAX) errors.push(`הטקסט באייקון ארוך מדי (עד ${AVATAR_TEXT_MAX} תווים)`);
+  if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) errors.push('צבע האייקון חייב להיות בפורמט ‎#RRGGBB');
+  return errors;
+}
+
 // מספר טלפון אחיד: 972501234567 / +972-50-... / 0501234567 → 0501234567
 function normPhone(raw) {
   let d = String(raw || '').replace(/\D/g, '');
@@ -38,4 +54,4 @@ function normPhone(raw) {
   return d;
 }
 
-module.exports = { PALETTE, avatarOf, avatarUrl, initials, defaultColor, normPhone };
+module.exports = { PALETTE, avatarOf, avatarUrl, initials, defaultColor, normPhone, iconOf, avatarErrors, AVATAR_TEXT_MAX };

@@ -1,4 +1,4 @@
-// ניהול מאגר השאלות: רשימה, הוספה, עריכה, מחיקה וייבוא מ-CSV
+// ניהול מאגר השאלות: רשימה, הוספה, עריכה, מחיקה וייבוא מאקסל / CSV
 // סוגים (SPEC-v3 סעיף 14.1): choice (אמריקאית מדורגת), number (מספרית), poll (סקר + הערכה), boom (בום)
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -6,9 +6,10 @@ const path = require('node:path');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const express = require('express');
 const multer = require('multer');
-const { parse } = require('csv-parse/sync');
 const { db, MEDIA_DIR } = require('../db');
 const Q = require('../services/questions');
+const sheet = require('../services/sheet');
+const sheetUpload = require('../services/sheetUpload');
 const { isAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -25,7 +26,6 @@ const canEdit = (req, id) => {
   const owner = Q.ownerOf(id);
   return owner !== undefined && (isAdmin(req) || owner === req.account.id);
 };
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 // קובץ מדיה לשאלה (תמונה / וידאו / אודיו) – נשמר ב-data/media בשם אקראי.
 // אבטחה: הסוג והסיומת נקבעים לפי תוכן הקובץ בלבד (services/mediaType), לא לפי השם או הסוג שהדפדפן הצהיר.
@@ -70,7 +70,7 @@ router.post('/media', (req, res) => {
 });
 const { clean } = Q;
 
-// עמודות ה-CSV: שאלה, סוג, קטגוריה, זמן מענה, ערך אמת/מספר בום, יחידה, סולם, גבול טעות,
+// עמודות הקובץ (אקסל / CSV): שאלה, סוג, קטגוריה, זמן מענה, ערך אמת/מספר בום, יחידה, סולם, גבול טעות,
 // שואלים על תשובה (סקר), ראשוני (בום), ואז זוגות תשובה/אחוז עד 4
 const FIXED = ['שאלה', 'סוג (אמריקאית/מספרית/סקר/בום)', 'קטגוריה', 'זמן מענה',
   'ערך אמת / מספר בום', 'יחידה', 'סולם (percent/log/linear)', 'גבול טעות', 'שואלים על תשובה (סקר)', 'ראשוני (בום)'];
@@ -100,8 +100,8 @@ router.get('/', (req, res) => {
 
 // זמני ברירת המחדל של הצגת השאלה והאפשרויות (לטופס השאלה ולעורך המשחק)
 router.get('/timing', (req, res) => {
-  const { show_sec, options_sec } = require('../services/questionFlow').get();
-  res.json({ show_sec, options_sec });
+  const { show_sec, options_sec, boom_show_sec } = require('../services/questionFlow').get();
+  res.json({ show_sec, options_sec, boom_show_sec });
 });
 
 router.get('/categories', (req, res) => {
@@ -112,22 +112,40 @@ router.get('/categories', (req, res) => {
   res.json(rows.map((r) => r.category));
 });
 
+// שורות הדוגמה שבתבניות
+const pad = (arr) => [...arr, ...Array(TEMPLATE_HEADER.length - arr.length).fill('')];
+const EXAMPLES = [
+  pad(['כמה שנים הלכו בני ישראל במדבר?', 'אמריקאית', 'תנ"ך', '15', '', '', '', '', '', '',
+    '40', '100', '39', '80', '50', '40', '20', '10']),
+  pad(['כמה פסוקים יש בתורה?', 'מספרית', 'תנ"ך', '15', '5845', 'פסוקים', 'percent', '100']),
+  pad(['מה גובה הר החרמון?', 'מספרית', 'גאוגרפיה', '15', '2814', 'מטרים', 'linear', '1000']),
+  pad(['איזה מאכל שבת הכי טעים?', 'סקר', 'סקרים', '15', '', '', '', '', '1', '',
+    'חמין', '', 'קוגל', '', 'דגים', '', 'סלטים', '']),
+  pad(['המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו', 'בום', 'בום', '', '', '', '', '', '', 'כן']),
+];
+
 // תבנית CSV להורדה (עם BOM כדי ש-Excel יציג עברית נכון)
 router.get('/template.csv', (req, res) => {
-  const pad = (arr) => [...arr, ...Array(TEMPLATE_HEADER.length - arr.length).fill('')];
-  const examples = [
-    pad(['כמה שנים הלכו בני ישראל במדבר?', 'אמריקאית', 'תנ"ך', '15', '', '', '', '', '', '',
-      '40', '100', '39', '80', '50', '40', '20', '10']),
-    pad(['כמה פסוקים יש בתורה?', 'מספרית', 'תנ"ך', '15', '5845', 'פסוקים', 'percent', '100']),
-    pad(['מה גובה הר החרמון?', 'מספרית', 'גאוגרפיה', '15', '2814', 'מטרים', 'linear', '1000']),
-    pad(['איזה מאכל שבת הכי טעים?', 'סקר', 'סקרים', '15', '', '', '', '', '1', '',
-      'חמין', '', 'קוגל', '', 'דגים', '', 'סלטים', '']),
-    pad(['המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו', 'בום', 'בום', '', '', '', '', '', '', 'כן']),
-  ];
   const toLine = (arr) => arr.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="trivia-template.csv"');
-  res.send('﻿' + [TEMPLATE_HEADER, ...examples].map(toLine).join('\r\n') + '\r\n');
+  res.send('﻿' + [TEMPLATE_HEADER, ...EXAMPLES].map(toLine).join('\r\n') + '\r\n');
+});
+
+// תבנית אקסל: אותן עמודות ואותן דוגמאות, עם רשימות נפתחות
+router.get('/template.xlsx', (req, res) => {
+  const cell = (v) => (/^\d+$/.test(v) ? Number(v) : v);
+  sheet.sendXlsx(res, 'trivia-template.xlsx', sheet.writeXlsx({ sheets: [{
+    name: 'שאלות',
+    rows: [TEMPLATE_HEADER, ...EXAMPLES.map((row) => row.map(cell))],
+    widths: TEMPLATE_HEADER.map((h, i) => (i === 0 ? 52 : i >= FIXED.length && h.startsWith('תשובה') ? 18 : Math.max(11, Math.ceil(h.length * 1.2)))),
+    validations: [
+      { col: 1, list: ['אמריקאית', 'מספרית', 'סקר', 'בום'] },
+      { col: 6, list: Q.SCALES },
+      { col: 8, list: Array.from({ length: Q.MAX_OPTIONS }, (_, n) => n + 1) },
+      { col: 9, list: ['כן', 'לא'] },
+    ],
+  }] }));
 });
 
 router.post('/', (req, res) => {
@@ -178,15 +196,6 @@ router.delete('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// פענוח הקובץ: UTF-8, ואם לא תקין – קידוד עברית ישן של Excel (windows-1255)
-function decode(buffer) {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-  } catch {
-    return new TextDecoder('windows-1255').decode(buffer);
-  }
-}
-
 function parseType(v) {
   const s = clean(v).toLowerCase().replace(/[\s\-–_"']/g, '');
   if (['', 'אמריקאית', 'אמריקאי', 'choice', 'scored', 'חםקר', 'חםוקר', 'רגיל', 'רגילה'].includes(s)) return 'choice';
@@ -196,7 +205,7 @@ function parseType(v) {
   return s; // יידחה בבדיקת התקינות
 }
 
-// שורת CSV → קלט לשאלה. legacy = תבנית v2 (שאלה, סוג, קטגוריה, זמן, ואז זוגות תשובה/אחוז)
+// שורה בקובץ → קלט לשאלה. legacy = תבנית v2 (שאלה, סוג, קטגוריה, זמן, ואז זוגות תשובה/אחוז)
 function rowToInput(row, legacy) {
   const optStart = legacy ? 4 : FIXED.length;
   const options = [];
@@ -218,37 +227,43 @@ function rowToInput(row, legacy) {
   return input;
 }
 
-router.post('/import', upload.single('file'), (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'לא נבחר קובץ' });
-  const text = decode(req.file.buffer).replace(/^﻿/, '');
-  const firstLine = text.split(/\r?\n/, 1)[0];
-  const delimiter = [',', ';', '\t'].reduce((best, d) =>
-    firstLine.split(d).length > firstLine.split(best).length ? d : best, ',');
+// מילות כותרת: תא שכל תוכנו הוא שם של עמודה (בלי ההסבר שבסוגריים)
+const HEADER_WORDS = new Set(['שאלה', 'השאלה', 'נוסח השאלה', 'סוג', 'סוג השאלה', 'סוג שאלה', 'קטגוריה', 'זמן', 'זמן מענה',
+  'ערך אמת', 'יחידה', 'סולם', 'גבול טעות', 'שואלים על', 'שואלים על תשובה', 'ראשוני', 'question', 'text', 'type', 'category']);
+const isHeaderWord = (c) => {
+  const s = clean(c).replace(/\(.*$/, '').trim().toLowerCase();
+  return HEADER_WORDS.has(s) || /^(תשובה|אחוז) ?\d$/.test(s);
+};
 
+// שורה 1 בקובץ היא הכותרות, ולכן לא נקלטת ולא נספרת כשגיאה – גם אם הכותרות נהרסו ("????").
+// רק אם היא שאלה תקינה לגמרי בלי שום מילת כותרת, הקובץ הוא בלי כותרות והיא נקלטת כמו כולן.
+// legacy – תבנית ישנה (v2): יש כותרות מוכרות, ואין בהן "יחידה"
+function splitHeader(rows) {
+  const cells = rows.length ? rows[0].cells : [];
+  const header = isHeaderWord(cells[0]) || cells.filter(isHeaderWord).length > 1 || Q.validate(rowToInput(cells, false)).errors.length > 0;
+  if (!header) return { data: rows, legacy: false };
+  const known = clean(cells[0]) === 'שאלה' || cells.filter((c) => /אחוז|תשובה \d/.test(c)).length > 1;
+  return { data: rows.slice(1), legacy: known && !cells.some((c) => /יחידה/.test(c)) };
+}
+
+router.post('/import', sheetUpload, (req, res) => {
   let rows;
   try {
-    rows = parse(text, { delimiter, skip_empty_lines: true, relax_column_count: true, relax_quotes: true, trim: true });
-  } catch (e) {
-    return res.status(400).json({ error: 'לא ניתן לקרוא את הקובץ. ודאי שזה קובץ CSV תקין.' });
+    rows = sheet.readRows(req.file.buffer);
+  } catch (err) {
+    if (!err.status) console.error(err);
+    return res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
   }
-
-  // שורת כותרת מזוהה לפי המילים "שאלה" / "אחוז". כותרת בלי "יחידה" = תבנית ישנה (v2)
-  let start = 0;
-  let legacy = false;
-  if (rows.length && (clean(rows[0][0]) === 'שאלה' || rows[0].some((c) => /אחוז|תשובה 1/.test(String(c))))) {
-    start = 1;
-    legacy = !rows[0].some((c) => /יחידה/.test(String(c)));
-  }
+  const { data, legacy } = splitHeader(rows);
 
   const exists = db.prepare('SELECT 1 FROM questions WHERE text = ? AND owner_id = ?');
   const result = { inserted: 0, duplicates: 0, errors: [] };
 
   db.exec('BEGIN');
   try {
-    for (let i = start; i < rows.length; i++) {
-      if (rows[i].every((c) => clean(c) === '')) continue;
-      const { q, errors } = Q.validate(rowToInput(rows[i], legacy));
-      if (errors.length) { result.errors.push({ line: i + 1, message: errors.join(' · ') }); continue; }
+    for (const { line, cells } of data) {
+      const { q, errors } = Q.validate(rowToInput(cells, legacy));
+      if (errors.length) { result.errors.push({ line, message: errors.join(' · ') }); continue; }
       if (exists.get(q.text, req.account.id)) { result.duplicates++; continue; }
       Q.insertQuestion(q, req.account.id);
       result.inserted++;

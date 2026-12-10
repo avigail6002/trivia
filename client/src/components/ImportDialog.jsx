@@ -38,10 +38,9 @@ export default function ImportDialog({ open, onClose, onImported }) {
       </>}
     >
       <p className="hint">
-        הורידו את <a href="/api/questions/template.csv">התבנית</a>, מלאו אותה באקסל ושמרו בפורמט
-        {' '}<b>CSV UTF-8</b>. שאלה שכבר קיימת במאגר לא תיכנס פעמיים.
+        הורידו את <a href="/api/questions/template.xlsx">תבנית האקסל</a>, מלאו אותה, שמרו והעלו כאן. שאלה שכבר קיימת במאגר לא תיכנס פעמיים.
       </p>
-      <p className="hint">כל שורה היא שאלה אחת. העמודה <b>סוג</b> קובעת אילו עמודות ממלאים – את השאר משאירים ריקות.</p>
+      <p className="hint">השורה הראשונה היא כותרות, והשאלות נקראות משורה 2 – שאלה אחת בכל שורה. העמודה <b>סוג</b> קובעת אילו עמודות ממלאים – את השאר משאירים ריקות.</p>
       <table className="csv-cols">
         <thead>
           <tr><th>עמודה</th><th>למי</th><td><b>מה כותבים</b></td></tr>
@@ -63,12 +62,12 @@ export default function ImportDialog({ open, onClose, onImported }) {
         </tbody>
       </table>
       <div className="csv-example" dir="rtl">
-        שמות העמודות המדויקים מופיעים ב<a href="/api/questions/template.csv">תבנית</a> – הכי בטוח להתחיל ממנה.
+        שמות העמודות המדויקים מופיעים ב<a href="/api/questions/template.xlsx">תבנית</a> – הכי בטוח להתחיל ממנה. אפשר להעלות גם קובץ CSV (<a href="/api/questions/template.csv">תבנית CSV</a>).
       </div>
       <div className="field">
-        <label htmlFor="importFile">קובץ CSV</label>
+        <label htmlFor="importFile">קובץ אקסל או CSV</label>
         <input
-          type="file" id="importFile" accept=".csv,text/csv" required
+          type="file" id="importFile" accept=".xlsx,.csv" required
           onChange={(e) => { setFile(e.target.files[0] || null); setResult(null); }}
         />
       </div>

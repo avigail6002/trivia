@@ -5,10 +5,13 @@ const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
-const { avatarOf } = require('../services/players');
+const { avatarOf, avatarErrors, iconOf } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin, mustOwnGame } = require('../middleware/auth');
 const roster = require('../services/roster');
+const sheet = require('../services/sheet');
+const sheetUpload = require('../services/sheetUpload');
+const playerSheet = require('../services/playerSheet');
 
 const router = express.Router();
 
@@ -101,14 +104,14 @@ function removeAvatarFile(file) {
 function readBody(body = {}) {
   const phone = String(body.phone || '').replace(/\D/g, '');
   const name = String(body.name || '').trim();
-  const avatar_text = String(body.avatar_text ?? '').trim();
+  const text = String(body.avatar_text ?? '').trim();
+  const avatar_text = iconOf(text)?.e || text;
   const avatar_color = String(body.avatar_color ?? '').trim();
   const errors = [];
   if (phone.length < 9 || phone.length > 10) errors.push('מספר הטלפון חייב להכיל 9 או 10 ספרות');
   if (!name) errors.push('חסר שם');
   if (name.length > 40) errors.push('השם ארוך מדי');
-  if (Array.from(avatar_text).length > 12) errors.push('הטקסט באייקון ארוך מדי (עד 12 תווים)');
-  if (avatar_color && !/^#[0-9a-fA-F]{6}$/.test(avatar_color)) errors.push('צבע האייקון חייב להיות בפורמט ‎#RRGGBB');
+  errors.push(...avatarErrors(avatar_text, avatar_color));
   return { phone, name, avatar_text, avatar_color, error: errors.join(' · ') };
 }
 
@@ -130,6 +133,39 @@ router.get('/', (req, res) => {
   list(OWNED_SQL, { owner: /^\d+$/.test(owner) ? Number(owner) : req.account.id });
 });
 
+// ---------- שחקנים מאקסל ----------
+router.get('/template.xlsx', (req, res) => sheet.sendXlsx(res, 'players-template.xlsx', playerSheet.template()));
+
+// קריאת קובץ שחקנים (xlsx / csv) לתצוגה לפני ההוספה – לא שומר דבר. השמירה: POST /api/games/:id/players
+router.post('/parse-file', sheetUpload, (req, res) => {
+  try {
+    res.json({ rows: playerSheet.parsePlayers(req.file.buffer) });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// האייקונים שתפוסים בידי שחקנים אחרים במשחקים של השחקן (לבחירת אייקון על ידי המנחה). ?game= – גם במשחק הזה
+router.get('/:id/icons', (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!viewPlayer(req, id)) return res.status(404).json({ error: 'השחקן לא נמצא' });
+    res.json({ taken: [...takenIcons(req, id, req.query.game).keys()] });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+const takenIcons = (req, id, game) => roster.takenIcons(id, {
+  owner: isAdmin(req) ? null : req.account.id,
+  gameId: game ? mustOwnGame(req, game).id : null,
+});
+
+function sendError(res, err) {
+  if (!err.status) console.error(err);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
+}
+
 // רישום מראש של שחקן – למנהלת בלבד (שחקן הוא רשומה גלובלית לפי טלפון)
 router.post('/', (req, res) => {
   if (!adminOnly(req, res)) return;
@@ -143,17 +179,31 @@ router.post('/', (req, res) => {
   res.status(201).json(getPlayer(Number(r.lastInsertRowid)));
 });
 
+// remove_image: true – מסיר את התמונה באותה שמירה. game_id (לא חובה) – לבדוק שהאייקון פנוי גם במשחק הזה
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
   if (!guardPlayer(req, res, id)) return;
   const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
   if (error) return res.status(400).json({ error });
+  const old = db.prepare('SELECT * FROM players WHERE id = ?').get(id);
+  if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  const removeImage = req.body?.remove_image === true && Boolean(old.avatar_file);
   if (db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
     return res.status(409).json({ error: 'מספר הטלפון כבר רשום לשחקן אחר' });
   }
-  const r = db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ? WHERE id = ?')
-    .run(phone, name, avatar_text, avatar_color, id);
-  if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  // אייקון מהרשימה (חדש, או כזה שהתמונה הסתירה עד עכשיו) – רק אם הוא פנוי אצל שאר השחקנים במשחק
+  if (iconOf(avatar_text) && (avatar_text !== old.avatar_text || removeImage)) {
+    let holder;
+    try {
+      holder = takenIcons(req, id, req.body?.game_id).get(avatar_text);
+    } catch (err) {
+      return sendError(res, err);
+    }
+    if (holder) return res.status(409).json({ error: `האייקון כבר נבחר על ידי ${holder}. בחרו אייקון אחר` });
+  }
+  db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
+    .run(phone, name, avatar_text, avatar_color, removeImage ? null : old.avatar_file, id);
+  if (removeImage) removeAvatarFile(old.avatar_file);
   notifyPlayerGames(id);
   res.json(viewPlayer(req, id));
 });

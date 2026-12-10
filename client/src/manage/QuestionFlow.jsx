@@ -14,6 +14,7 @@ const TYPES = [
 const toForm = (r) => ({
   show_sec: String(r.show_sec ?? ''),
   options_sec: String(r.options_sec ?? ''),
+  boom_show_sec: String(r.boom_show_sec ?? ''),
   warning: r.warning ?? '',
   intro: Object.fromEntries(TYPES.map(({ id }) => {
     const i = r.intro?.[id] || {};
@@ -41,7 +42,7 @@ export default function QuestionFlow() {
 
   const save = async (e) => {
     e?.preventDefault();
-    if (!okSec(form.show_sec) || !okSec(form.options_sec)) { toast('זמני ברירת המחדל חייבים להיות מספר בין 0 ל-120', 'error'); return; }
+    if (!okSec(form.show_sec) || !okSec(form.options_sec) || !okSec(form.boom_show_sec)) { toast('זמני ברירת המחדל חייבים להיות מספר בין 0 ל-120', 'error'); return; }
     for (const t of TYPES) {
       if (!okSec(form.intro[t.id].sec)) { toast(`שניות לא תקינות ב"${t.label}" (0–120)`, 'error'); return; }
     }
@@ -50,6 +51,7 @@ export default function QuestionFlow() {
       const body = {
         show_sec: num(form.show_sec),
         options_sec: num(form.options_sec),
+        boom_show_sec: num(form.boom_show_sec),
         warning: form.warning,
         intro: Object.fromEntries(TYPES.map(({ id }) => {
           const i = form.intro[id];
@@ -81,7 +83,8 @@ export default function QuestionFlow() {
       <section className="card le-section">
         <header className="le-section-head"><h2>הרצף</h2></header>
         <p dir="rtl" style={{ fontWeight: 600 }}>הסבר ← השאלה ← האפשרויות ← מענה</p>
-        <p className="hint">שלב ההסבר מופיע רק בפעם הראשונה של כל סוג שאלה במשחק. בשאלה מספרית ובבום אין שלב אפשרויות. הטלפונים (ימות המשיח) נפתחים לקבלת תשובות 2 שניות לפני שהמסך מציג "הקישו".</p>
+        <p className="hint">שלב ההסבר מופיע רק בפעם הראשונה של כל סוג שאלה במשחק, בלי טיימר על המסך. הטיימר מוצג רק בשלב האחרון לפני המענה: כשיש אפשרויות – רק אחרי שהן נוספות למסך. בשאלה מספרית אין שלב אפשרויות. הטלפונים (ימות המשיח) נפתחים לקבלת תשובות 2 שניות לפני שהמסך מציג "הקישו".</p>
+        <p dir="rtl" style={{ fontWeight: 600 }}>בבום: הסבר ← כרטיס "בום!" ← השאלה עם טיימר ← מסך הניחושים</p>
       </section>
 
       <section className="card le-section">
@@ -95,6 +98,10 @@ export default function QuestionFlow() {
           <div className="le-field">
             <label htmlFor="qf-opt">כמה שניות מוצגות האפשרויות לפני המענה</label>
             <input id="qf-opt" type="number" min={0} max={120} value={form.options_sec} onChange={(e) => setForm((f) => ({ ...f, options_sec: e.target.value }))} />
+          </div>
+          <div className="le-field">
+            <label htmlFor="qf-boom">כמה שניות מוצגת שאלת הבום לפני הניחושים</label>
+            <input id="qf-boom" type="number" min={0} max={120} value={form.boom_show_sec} onChange={(e) => setForm((f) => ({ ...f, boom_show_sec: e.target.value }))} />
           </div>
         </div>
         <div className="le-field">

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { db, AVATAR_DIR } = require('../db');
 const game = require('./game');
-const { avatarOf, normPhone } = require('./players');
+const { avatarOf, normPhone, iconOf, avatarErrors } = require('./players');
 
 const { GameError } = game;
 const MAX_INVITES = 500;                                 // רשומים מראש במשחק אחד
@@ -33,9 +33,24 @@ const waiting = (gameId) => db.prepare(`
   id: p.id, name: p.name, phone: p.phone, avatar: avatarOf(p), avatar_text: p.avatar_text || '', avatar_color: p.avatar_color || '',
 }));
 
+// השחקנים במשחק (גם אלה שעוד לא התקשרו) שבחרו אייקון מהרשימה. מי שיש לו תמונה – האייקון שלו לא מוצג, ולכן פנוי
+const iconHolders = (gameId) => db.prepare(`
+  SELECT id, name, avatar_text FROM players WHERE avatar_file IS NULL AND avatar_text <> ''
+    AND id IN (SELECT player_id FROM game_players WHERE game_id = $g UNION SELECT player_id FROM game_invites WHERE game_id = $g)`)
+  .all({ g: gameId }).map((p) => ({ id: p.id, name: p.name, icon: iconOf(p.avatar_text)?.e })).filter((p) => p.icon);
+
+// האייקונים שתפוסים בידי שחקנים אחרים: אימוג'י → שם השחקן. במשחקים של השחקן שעוד לא הסתיימו, ובמשחק gameId
+// owner – רק במשחקים של החשבון; null = מנהלת (כל המשחקים)
+function takenIcons(playerId, { owner = null, gameId = null } = {}) {
+  const ids = gamesOf(playerId).filter((g) => g.status !== 'ended' && (owner == null || g.owner_id === owner)).map((g) => g.id);
+  if (gameId) ids.push(gameId);
+  return new Map([...new Set(ids)].flatMap(iconHolders).filter((p) => p.id !== playerId).map((p) => [p.icon, p.name]));
+}
+
 const idsOf = (v) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
 
-// השחקן לפי שורה של שם וטלפון: קיים או חדש. מחזיר { id } או { error }
+// השחקן לפי שורה של שם וטלפון: קיים או חדש. מחזיר { id, avatar: { text, color } } או { error }
+// avatar.locked – השחקן נמצא גם במשחקים של חשבון אחר, ולכן לא משנים לו את האייקון
 // owner – החשבון שמוסיף; null = מנהלת (בלי הגבלות)
 function playerFromRow(row, owner) {
   const name = String(row?.name || '').trim().replace(/\s+/g, ' ');
@@ -43,8 +58,11 @@ function playerFromRow(row, owner) {
   if (!/^0\d{8,9}$/.test(phone)) return { error: 'מספר הטלפון לא תקין' };
   if (!name) return { error: 'חסר שם' };
   if (name.length > 40) return { error: 'השם ארוך מדי' };
+  const avatar = { text: String(row?.avatar_text ?? '').trim(), color: String(row?.avatar_color ?? '').trim() };
+  const [badAvatar] = avatarErrors(avatar.text, avatar.color);
+  if (badAvatar) return { error: badAvatar };
   const p = db.prepare('SELECT * FROM players WHERE phone = ?').get(phone);
-  if (!p) return { id: Number(db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, name).lastInsertRowid) };
+  if (!p) return { id: Number(db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, name).lastInsertRowid), avatar };
 
   const rel = relationOf(p.id, owner);
   if (owner != null && !rel.mine) {
@@ -52,22 +70,75 @@ function playerFromRow(row, owner) {
     if (rel.shared) return { error: 'המספר כבר רשום בחשבון אחר ולכן אי אפשר להוסיף אותו מראש. כשיתקשר ויקיש את הקוד הוא יצטרף כרגיל' };
     // לא נמצא באף משחק (למשל משחק שנמחק): נרשם מחדש בשם שהוקלד, בלי הפרטים הקודמים
     db.prepare(`UPDATE players SET name = ?, avatar_text = '', avatar_color = '', avatar_file = NULL WHERE id = ?`).run(name, p.id);
-    return { id: p.id, oldAvatar: p.avatar_file };
+    return { id: p.id, oldAvatar: p.avatar_file, avatar };
   }
+  avatar.locked = owner != null && rel.shared;
   if (isAutoName(p.name) && (owner == null || !rel.shared)) db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, p.id);
-  else if (p.name !== name) return { id: p.id, keptName: p.name };
-  return { id: p.id };
+  else if (p.name !== name) return { id: p.id, keptName: p.name, avatar };
+  return { id: p.id, avatar };
 }
 
-// מוסיף למשחק שחקנים מראש: rows – [{name, phone}], ids – שחקנים שכבר רשומים (לקוח – רק מהמשחקים שלו)
+// האייקונים והצבעים מקובץ השחקנים: wants – [{ id, name, phone, text, color, locked }] (ריק = לא לשנות).
+// אייקון שתפוס אצל שחקן אחר במשחק לא ניתן (הערה ב-notes). מחזיר { changed: מזהי השחקנים ששונו, files: תמונות שהוחלפו באייקון }
+function applyAvatars(gameId, wants, notes) {
+  const note = (w, text) => notes.push({ name: w.name, phone: w.phone, note: text });
+  const list = [];
+  const byIcon = new Map();   // אימוג'י → מי שמבקש אותו
+  for (const w of wants) {
+    if (!w.text && !w.color) continue;
+    if (w.locked) { note(w, 'השחקן משתתף גם במשחקים של חשבונות אחרים, ולכן האייקון שלו לא שונה'); continue; }
+    list.push(w);
+    const icon = iconOf(w.text);
+    if (!icon) continue;
+    w.text = icon.e;
+    if (byIcon.has(icon.e)) refuse(w, icon, byIcon.get(icon.e).name);
+    else byIcon.set(icon.e, w);
+  }
+  // מי שהאייקון שלו לא מתחלף בקובץ הזה – האייקון שלו תפוס. בקשה שנדחתה משאירה לשחקן את האייקון הישן, ולכן בודקים שוב
+  const holders = iconHolders(gameId);
+  for (let again = true; again;) {
+    again = false;
+    for (const h of holders) {
+      const w = byIcon.get(h.icon);
+      if (!w || w.id === h.id) continue;
+      if (list.some((x) => x.id === h.id && x.text && x.text !== h.icon)) continue;   // עובר לאייקון אחר
+      refuse(w, iconOf(h.icon), h.name);
+      byIcon.delete(h.icon);
+      again = true;
+    }
+  }
+  function refuse(w, icon, holder) {
+    note(w, `האייקון ${icon.e} כבר תפוס במשחק (${holder})`);
+    w.text = '';
+    if (w.color.toUpperCase() === icon.c.toUpperCase()) w.color = '';   // הצבע של האייקון
+  }
+
+  const changed = [];
+  const files = [];
+  for (const w of list) {
+    if (!w.text && !w.color) continue;
+    const p = db.prepare('SELECT avatar_text, avatar_color, avatar_file FROM players WHERE id = ?').get(w.id);
+    const file = iconOf(w.text) ? null : p.avatar_file;   // אייקון מהרשימה מחליף תמונה
+    if (p.avatar_file && !file) files.push(p.avatar_file);
+    db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
+      .run(w.text || p.avatar_text || '', w.color || p.avatar_color || '', file, w.id);
+    changed.push(w.id);
+  }
+  return { changed, files };
+}
+
+// מוסיף למשחק שחקנים מראש: rows – [{name, phone, avatar_text, avatar_color}] (האייקון והצבע לא חובה; ריק = לא לשנות),
+// ids – שחקנים שכבר רשומים (לקוח – רק מהמשחקים שלו)
 function addToGame(g, { rows, ids } = {}, owner = null) {
   if (g.status === 'ended') throw new GameError('המשחק הסתיים. אפשר להוסיף שחקנים רק למשחק שעוד לא הסתיים');
   const list = Array.isArray(rows) ? rows : [];
   const chosen = idsOf(ids);
   if (!list.length && !chosen.length) throw new GameError('לא נבחרו שחקנים');
   if (list.length + chosen.length > MAX_INVITES) throw new GameError(`אפשר להוסיף עד ${MAX_INVITES} שחקנים בבת אחת`);
-  const out = { added: 0, already: 0, kept: [], errors: [] };
+  const out = { added: 0, already: 0, kept: [], errors: [], notes: [] };
   const oldAvatars = [];
+  const wants = new Map();   // שחקן → האייקון והצבע שבקובץ (השורה הראשונה שלו)
+  let changed = [];
   game.tx(() => {
     const invite = (id) => {
       const added = !game.getGamePlayer(g.id, id)
@@ -87,13 +158,17 @@ function addToGame(g, { rows, ids } = {}, owner = null) {
       if (r.keptName) out.kept.push({ name, phone, kept: r.keptName });
       if (r.oldAvatar) oldAvatars.push(r.oldAvatar);
       invite(r.id);
+      if (!wants.has(r.id)) wants.set(r.id, { id: r.id, name, phone, ...r.avatar });
     }
+    const avatars = applyAvatars(g.id, [...wants.values()], out.notes);
+    changed = avatars.changed;
+    oldAvatars.push(...avatars.files);
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM game_invites WHERE game_id = ?').get(g.id);
     if (n > MAX_INVITES) throw new GameError(`אפשר לרשום מראש עד ${MAX_INVITES} שחקנים במשחק`);
   });
   removeAvatars(oldAvatars);
   game.wakeDraft(g.id);   // הוספת שחקנים = פעילות במשחק
-  game.notify(g.id);
+  for (const id of new Set([g.id, ...changed.flatMap((p) => gamesOf(p).map((x) => x.id))])) game.notify(id);
   return out;
 }
 
@@ -142,4 +217,4 @@ function deletePlayers(ids, { owner = null, withResults = false } = {}) {
   return out;
 }
 
-module.exports = { gamesOf, relationOf, waiting, addToGame, removeFromGame, deletePlayers };
+module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers };

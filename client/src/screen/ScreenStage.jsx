@@ -9,7 +9,7 @@ import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, Questio
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import DrawShow from './DrawShow.jsx';
-import { GoFlash, IntroScene, PRE_STAGES, PreTicker, useGoFlash } from './PreView.jsx';
+import { GoFlash, IntroScene, PRE_STAGES, PreTicker, hasPreTimer, useBoomCard, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 
@@ -42,13 +42,18 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   useLayoutEffect(() => { run(); });
   useScreenDocument();
   const vp = useViewport();
+  const { stage } = state;
 
   const scene = sceneOf(state);
-  const { stage } = state;
   const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
   const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed' ? REVEAL_SCHEDULE : NONE);
   const finale = useFinale(state, scene);
-  const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow);
+  // שאלת בום: כרטיס "בום!" בתחילת שלב ההצגה, ואחריו השאלה עם הטיימר. מי שראה את שלב ההצגה לא יראה את הכרטיס שוב בפתיחת הניחושים
+  const boomCard = useBoomCard(state, serverNow);
+  const cardSeen = useRef(new Set());
+  const cardKey = `${state.chapter?.number}:${state.index}`;
+  if (stage === 'show' && state.question?.type === 'boom') cardSeen.current.add(cardKey);
+  const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef });
   const timeUp = useTimeUp(state, scene);
@@ -65,7 +70,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
   else if (showScene === 'intro') view = <IntroScene state={state} serverNow={serverNow} />;
-  else if (showScene === 'question') view = <QuestionView {...props} />;
+  else if (showScene === 'question') view = boomCard ? null : <QuestionView {...props} />;
   else if (showScene === 'pollResult') view = (
     <>
       <TopBar state={state} left={left} serverNow={serverNow} phase={5} />
@@ -114,7 +119,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         <main className="sx-main">{view}</main>
         {timeUp && <TimeUpFx key={timeUp} />}
         {goFx && <GoFlash key={goFx} />}
-        {preOn && !state.paused && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
+        {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
         {scene === 'wait' && <IntroCard state={state} kind="wait" />}
         {boomDraw && (
@@ -125,6 +130,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
           />
         )}
         {boomIntro && <IntroCard key={boomIntro} state={state} kind="boom" />}
+        {boomCard && !finale && <IntroCard key={`card:${cardKey}`} state={state} kind="boom" />}
         {showLB && <EveningBoard players={state.players} overlay sub={state.chapter ? `פרק ${state.chapter.number}` : null} />}
         {picker && <AvatarPicker players={state.players} />}
         <JoinToasts players={state.players} lobby={scene === 'lobby'} />
@@ -235,9 +241,9 @@ function useFinale(state, scene) {
   return finale;
 }
 
-// כרטיס "שאלת בום" לזמן קצר בכניסה לבום
+// כרטיס "שאלת בום" לזמן קצר בכניסה לבום – רק אם לא הוצג כבר לפני שאלת הבום (שלב show)
 // פתיחת בום: אם השחקנים הוגרלו – קודם סצנת ההגרלה (DrawShow), ובסופה כרטיס הפתיחה של הבום
-function useBoomIntro(state, scene, serverNow) {
+function useBoomIntro(state, scene, serverNow, cardSeen) {
   const [intro, setIntro] = useState(null);
   const [draw, setDraw] = useState(null);   // { key, pool, drawn }
   const prev = useRef(null);
@@ -251,7 +257,7 @@ function useBoomIntro(state, scene, serverNow) {
     const b = state.boom;
     const drawn = b?.drawn && b.pool?.length > 1 ? (b.finalists || []).filter((id) => b.pool.includes(id)) : [];
     if (drawn.length && drawn.length < b.pool.length) setDraw({ key, pool: b.pool, drawn });
-    else setIntro(key);
+    else if (!cardSeen.current.has(key)) setIntro(key);   // הכרטיס כבר הוצג לפני השאלה – ישר לניחושים
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, key]);
   useEffect(() => {
@@ -259,7 +265,7 @@ function useBoomIntro(state, scene, serverNow) {
     const t = setTimeout(() => setIntro(null), 3300);
     return () => clearTimeout(t);
   }, [intro]);
-  const endDraw = useCallback(() => { setDraw((d) => { if (d) setIntro(d.key); return null; }); }, []);
+  const endDraw = useCallback(() => { setDraw((d) => { if (d && !cardSeen.current.has(d.key)) setIntro(d.key); return null; }); }, [cardSeen]);
   if (scene !== 'boom') return { intro: null, draw: null, endDraw };
   return { intro, draw: draw && draw.key === key ? draw : null, endDraw };
 }
@@ -307,7 +313,12 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
     const wasPre = PRE_STAGES.includes(String(before).split(':')[1]);
     if (stage === 'open' || stage === 'est_open') sound.play(wasPre ? 'go' : 'open');
     if (stage === 'intro') sound.play('chime');
-    if (stage === 'boom') { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); }
+    const bang = () => { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); };
+    if (stage === 'show' && state.question?.type === 'boom' && state.pre?.card_ms > 0) bang();   // כרטיס "בום!" לפני השאלה
+    if (stage === 'boom') {
+      if (String(before).split(':')[1] === 'show') sound.play('go');   // הכרטיס כבר נשמע – עכשיו רק פתיחת הניחושים
+      else bang();
+    }
     if (stage === 'closed' || stage === 'est_closed') { shake('sx-shake-lg'); sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
     if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');

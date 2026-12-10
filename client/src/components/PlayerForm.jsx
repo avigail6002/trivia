@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
 import Modal from './Modal.jsx';
 import Avatar from './Avatar.jsx';
+import IconGrid, { iconOf } from './IconGrid.jsx';
 
 const SWATCHES = [
   '#C0392B', '#7A1F2B', '#D35400', '#E67E22', '#B8955A', '#8A6A2E',
@@ -12,13 +13,17 @@ const MAX_BYTES = 3 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 // חלון עריכה / רישום של שחקן (דף השחקנים ולוח המנחה). player: null = סגור, {} = רישום חדש, שחקן = עריכה
-export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
+// gameId – המשחק שעורכים מתוכו (לוח המנחה). pickIcon – נפתח כדי לבחור אייקון לשחקן
+export default function PlayerForm({ player, gameId = null, pickIcon = false, onClose, onSaved, onChanged }) {
   const toast = useToast();
   const [form, setForm] = useState({ name: '', phone: '', avatar_text: '', avatar_color: '' });
   const [imageUrl, setImageUrl] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [taken, setTaken] = useState(() => new Set());   // אייקונים שכבר נבחרו בידי שחקנים אחרים
+  const [picked, setPicked] = useState('');              // האייקון שנבחר עכשיו מהרשימה
   const fileRef = useRef(null);
+  const errorRef = useRef(null);
   const isEdit = Boolean(player?.id);
 
   useEffect(() => {
@@ -29,23 +34,62 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
       });
       setImageUrl(player.avatar?.url || null);
       setError('');
+      setPicked('');
     }
   }, [player]);
 
+  // השרת לא ענה – מציגים את כל הרשימה (תפוס ייחסם בשמירה)
+  const loadTaken = () => api(`/api/players/${player.id}/icons${gameId ? `?game=${gameId}` : ''}`)
+    .then((r) => new Set(Array.isArray(r.taken) ? r.taken : [])).catch(() => new Set());
+  useEffect(() => {
+    setTaken(new Set());
+    if (!player?.id) return undefined;
+    let stop = false;
+    loadTaken().then((t) => { if (!stop) setTaken(t); });
+    return () => { stop = true; };
+  }, [player?.id, gameId]); // eslint-disable-line
+
+  // השגיאה מוצגת בראש החלון – גוללים אליה אם לחצו שמירה מלמטה
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  // האייקון מהרשימה. בחירה מחליפה את התמונה (אם יש), וביטול מחזיר את המילה / השם
+  const iconText = form.avatar_text.trim();
+  const dropImage = Boolean(imageUrl && picked && iconText === picked);
+  const ownIcon = player?.avatar?.url ? '' : player?.avatar_text || '';
+  const icon = !imageUrl || dropImage ? iconOf(iconText) : null;
+  const pickIt = (ic) => { setPicked(ic.e); setForm((f) => ({ ...f, avatar_text: ic.e, avatar_color: ic.c })); };
+  const unpick = () => {
+    const wasIcon = iconOf(player.avatar_text);
+    setPicked('');
+    setForm((f) => ({ ...f, avatar_text: wasIcon ? '' : player.avatar_text || '', avatar_color: wasIcon ? '' : player.avatar_color || '' }));
+  };
+
   const handleSubmit = async () => {
+    setError('');
     if (!form.name.trim()) { setError('יש להזין שם'); return; }
     if (!form.phone.trim()) { setError('יש להזין מספר טלפון'); return; }
     setBusy(true);
     try {
-      const body = { ...form, name: form.name.trim(), phone: form.phone.trim(), avatar_text: form.avatar_text.trim() };
+      const body = { ...form, name: form.name.trim(), phone: form.phone.trim(), avatar_text: iconText };
+      if (dropImage) body.remove_image = true;
+      if (gameId) body.game_id = Number(gameId);
       const saved = isEdit
         ? await api(`/api/players/${player.id}`, { method: 'PUT', body })
         : await api('/api/players', { method: 'POST', body });
       onSaved(!isEdit, saved);
     } catch (err) {
       setError(err.message);
+      // בינתיים מישהו אחר בחר את האייקון: מרעננים את הרשימה וחוזרים למה שהיה
+      if (err.status === 409 && isEdit) {
+        const now = await loadTaken();
+        setTaken(now);
+        if (picked && now.has(picked)) {
+          setPicked('');
+          setForm((f) => ({ ...f, avatar_text: player.avatar_text || '', avatar_color: player.avatar_color || '' }));
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -64,6 +108,7 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
       // מוסיפים חותמת זמן כדי לעקוף מטמון אם שם הקובץ לא השתנה
       const url = updated?.avatar?.url;
       setImageUrl(url ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : null);
+      setPicked('');
       toast('התמונה עודכנה');
       onChanged();
     } catch (err) {
@@ -88,7 +133,7 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
     }
   };
 
-  const preview = { url: imageUrl, text: form.avatar_text.trim() || null, color: form.avatar_color || null };
+  const preview = { url: dropImage ? null : imageUrl, text: form.avatar_text.trim() || null, color: form.avatar_color || null };
   const textPreview = { url: null, text: preview.text, color: preview.color };
 
   return (
@@ -99,13 +144,13 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
         <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
       </>}
     >
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error" ref={errorRef}>{error}</div>}
 
       <div className="player-editor">
         <div className="avatar-preview">
           <Avatar avatar={preview} name={form.name || '?'} size={112} className="avatar-big" />
           <span className="hint">כך יופיע על המסך</span>
-          {imageUrl && (
+          {preview.url && (
             <span className="avatar-alt">
               <Avatar avatar={textPreview} name={form.name || '?'} size={36} />
               <small>בלי תמונה</small>
@@ -116,7 +161,7 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
         <div className="player-fields">
           <div className="field">
             <label htmlFor="p_name">שם</label>
-            <input type="text" id="p_name" autoFocus value={form.name} onChange={set('name')} />
+            <input type="text" id="p_name" autoFocus={!pickIcon} value={form.name} onChange={set('name')} />
           </div>
           <div className="field">
             <label htmlFor="p_phone">טלפון</label>
@@ -131,6 +176,21 @@ export default function PlayerForm({ player, onClose, onSaved, onChanged }) {
             <p className="hint">מה שכתוב כאן מופיע באייקון במקום השם (עד 6 תווים מוצגים במלואם). אפשר גם אימוג׳י.</p>
           </div>
         </div>
+      </div>
+
+      <div className="field">
+        <div className="icon-pick-head">
+          <label>אייקון מהרשימה (לא חובה)</label>
+          {icon && <span>נבחר: <b>{icon.e} {icon.n}</b> · <button type="button" className="link-btn" onClick={unpick}>ביטול הבחירה</button></span>}
+        </div>
+        <IconGrid value={icon?.e} own={ownIcon} taken={taken} focus={pickIcon} onPick={pickIt} />
+        {dropImage ? <div className="alert alert-info icon-pick-note">בשמירה, האייקון יחליף את התמונה של השחקן.</div> : (
+          <p className="hint">
+            למי שלא הצליח להקיש את מספר האייקון בטלפון.
+            {isEdit && ' אייקונים שכבר נבחרו בידי שחקנים אחרים אינם מוצגים.'}
+            {imageUrl && ' לשחקן יש תמונה – בחירת אייקון תחליף אותה.'}
+          </p>
+        )}
       </div>
 
       <div className="field">

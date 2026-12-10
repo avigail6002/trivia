@@ -32,6 +32,16 @@ export const TIMED = ['open', 'est_open'];
 
 export const firstName = (n = '') => String(n).trim().split(/\s+/)[0] || '';
 
+// שם מקוצר: שם פרטי + האות הראשונה של שם המשפחה ("אברהם פ."). בשם אוטומטי ("שחקן 1234") – השם השלם
+export function shortName(n = '') {
+  const words = String(n).trim().split(/\s+/);
+  const last = words[words.length - 1];
+  if (words.length < 2) return words[0];
+  if (/^\d+$/.test(last)) return words.join(' ');
+  const letter = [...last].find((c) => /\p{L}/u.test(c)); // מדלגים על גרש / מקף בתחילת המילה
+  return letter ? `${words[0]} ${letter}.` : words[0];
+}
+
 export const fmt = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : Math.round(Number(n)).toLocaleString('en-US'));
 
 // מספר פסאודו-אקראי יציב לפי מפתח (0..1)
@@ -48,7 +58,8 @@ export const FIRE_LABEL_W = 5.4; // מקום לשלט "100%" בקצה השמאל
 
 // הצבה לפי גובה קבוע, בלי חפיפות: כל פריט רוצה גובה (wy) ו"בית" אופקי (wx), והשדה מחולק לעמודות ברוחב sep.w.
 // מהגבוה לנמוך: כל פריט מקבל את העמודה הפנויה הקרובה לבית שלו, בדיוק בגובה שלו. רק אם כל העמודות תפוסות
-// הוא יורד מתחת לפריט שמעליו (בעמודה שבה הוא זז הכי מעט) – כך מי שגבוה יותר לעולם לא יוצג נמוך יותר.
+// הוא יורד מתחת לפריט שמעליו (בעמודה שבה הוא זז הכי מעט), ואם חסר מקום בתחתית – שורות שלמות עולות יחד.
+// מובטח: מי שגבוה יותר לעולם לא יוצג נמוך יותר. זה קודם לכול – גם למניעת חפיפה.
 // items: [{ key, wx, wy }] ; box: { x0, x1, y0, y1 } ; sep: { w, h } (מרחק מינימלי בין מרכזים)
 // above – פריטים שכבר הוצבו מעל (Map כמו זה שחוזר מכאן, באותן עמודות): לא עולים עליהם
 // מחזיר Map של key → { x, y }, ועליו shift: כמה הפריטים זזו מהגובה שלהם (px): הכי הרבה, ובממוצע
@@ -56,35 +67,36 @@ export function placeByHeight(items, box, sep, above = new Map()) {
   const width = Math.max(0, box.x1 - box.x0);
   const cols = Math.max(1, Math.floor(width / sep.w) + 1);
   const colX = (c) => (cols === 1 ? (box.x0 + box.x1) / 2 : box.x0 + (c / (cols - 1)) * width);
-  const columns = Array.from({ length: cols }, () => []);
-  const floor = columns.map((_, c) => [...above.values()].reduce((m, p) => (Math.abs(p.x - colX(c)) < 1 ? Math.max(m, p.y + sep.h) : m), box.y0));
   const clampY = (y) => Math.max(box.y0, Math.min(box.y1, y));
+  const n = items.length;
+  const rows = Math.ceil(n / cols);
+  const h = rows > 1 ? Math.min(sep.h, (box.y1 - box.y0) / (rows - 1)) : sep.h; // אין מקום לכל השורות – מצופפים
+  // הגובה הפנוי הבא בכל עמודה
+  const next = Array.from({ length: cols }, (_, c) =>
+    [...above.values()].reduce((m, p) => (Math.abs(p.x - colX(c)) < 1 ? Math.max(m, p.y + sep.h) : m), box.y0));
+  const out = new Map();
+  let prev = null, max = 0, sum = 0;
   const order = [...items].sort((a, b) => a.wy - b.wy); // באותו גובה – לפי הסדר שבו התקבלו
-  for (const it of order) {
+  order.forEach((it, i) => {
     const wy = clampY(it.wy);
+    const cap = box.y1 - Math.floor((n - 1 - i) / cols) * h; // הכי נמוך שמשאיר מקום לכל מי שמתחתיו
+    let low = Math.min(wy, cap);
+    // מי שלפניו נדחק למטה – עדיין רואים שהוא גבוה יותר
+    if (prev) low = Math.max(low, prev.y, Math.min(cap, prev.y + Math.min(wy - prev.wy, 0.12 * h)));
     let best = null;
-    columns.forEach((col, c) => {
-      const y = Math.max(wy, col.length ? col[col.length - 1].y + sep.h : floor[c]);
+    next.forEach((free, c) => {
+      const y = Math.max(low, free);
       const dx = Math.abs(colX(c) - it.wx);
       if (!best || y < best.y - 0.5 || (y < best.y + 0.5 && dx < best.dx)) best = { c, y, dx };
     });
-    columns[best.c].push({ key: it.key, wy, y: best.y });
-  }
-  const out = new Map();
-  let max = 0, sum = 0;
-  columns.forEach((col, c) => {
-    // עמודה שגולשת מתחתית השדה: דוחפים אותה למעלה; ואם אין בה מקום לכולם – מצופפים
-    const h = col.length > 1 ? Math.min(sep.h, Math.max(0, box.y1 - floor[c]) / (col.length - 1)) : sep.h;
-    for (let i = col.length - 1, y = box.y1; i >= 0; i--, y -= h) col[i].y = Math.min(col[i].y, y);
-    for (let i = 0, y = Math.min(box.y1, floor[c]); i < col.length; i++, y += h) col[i].y = Math.max(col[i].y, y);
-    col.forEach((p) => {
-      const d = Math.abs(p.y - p.wy);
-      max = Math.max(max, d);
-      sum += d;
-      out.set(p.key, { x: colX(c), y: p.y });
-    });
+    const y = Math.min(best.y, box.y1);
+    next[best.c] = y + h;
+    prev = { y, wy };
+    out.set(it.key, { x: colX(best.c), y });
+    max = Math.max(max, Math.abs(y - wy));
+    sum += Math.abs(y - wy);
   });
-  out.shift = { max, avg: items.length ? sum / items.length : 0 };
+  out.shift = { max, avg: n ? sum / n : 0 };
   return out;
 }
 

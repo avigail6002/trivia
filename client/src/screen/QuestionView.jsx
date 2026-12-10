@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
-import { FIRE_LABEL_W, FIRE_Y, TIMED, firstName, fmt, hash01, heatColor, isFire, placeByHeight, unit01 } from './heat.js';
+import { FIRE_LABEL_W, FIRE_Y, TIMED, fmt, hash01, heatColor, isFire, placeByHeight, shortName, unit01 } from './heat.js';
 import { FireLine, GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
-import { PRE_STAGES, PreDock } from './PreView.jsx';
+import { PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
 // מידות בעיצוב (rem) – תואמות לבלוק "קריאות במקרן" ב-screen.css
 export const TOP = 11.6; // גובה הרצועה העליונה + שוליים (‎--top‎)
@@ -93,7 +93,7 @@ function scoreField(players, { rem, W, H, galW, avMax }) {
   // מהניקוד הגבוה לנמוך, ובשוויון – המודחים אחרונים: כך מיקום השורדים לא תלוי במודחים, והם לא זזים כשהקרח עולה
   players = [...players].sort((a, b) => b.score - a.score || a.out - b.out || a.id - b.id);
   let best = null;
-  for (let av = avMax; av >= 3.4; av -= 0.4) {
+  for (let av = avMax; av >= Math.min(3.4, avMax); av -= 0.4) {
     const f = build(Math.round(av * 10) / 10);
     const span = f.box.y1 - f.box.y0;
     const cost = (f.pos.shift.avg + 0.4 * f.pos.shift.max) / span + 0.3 * (1 - av / avMax);
@@ -289,12 +289,14 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
           {/* מפתח קבוע לשאלה (לא לפי שלב / opened_at): הווידאו/אודיו לא מתחיל מחדש במעבר show→options→open */}
           {withMedia && <TimedMedia key={q.id} media={withMedia} openedAt={pre ? null : state.opened_at} serverNow={serverNow} className="sx-qmedia" />}
           <div className="sx-qcard-body" ref={bodyRef}>
-            {poll && estStage ? pollPrompt(q) : <QuestionText q={q} />}
+            {/* data-flip: כשהאפשרויות נוספות, השאלה גולשת למקומה החדש במקום לקפוץ */}
+            {poll && estStage ? pollPrompt(q) : <div className="sx-qflip" data-flip={`qt:${q.id}`}><QuestionText q={q} /></div>}
             <OpenBody q={q} stage={stage} />
           </div>
         </section>
       )}
-      {!revealed && pre && <PreDock key={stage} state={state} serverNow={serverNow} />}
+      {/* הטיימר – רק בשלב האחרון לפני המענה (לא בשאלה שאחריה עוד יבואו האפשרויות) */}
+      {!revealed && pre && hasPreTimer(state) && <PreDock key={stage} state={state} serverNow={serverNow} />}
 
       {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
@@ -307,8 +309,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
               {elimList.length ? (
                 <>
                   <div className="sx-elim-h">{outMode ? '❄ הודחו' : '❄ עברו ליציע'}</div>
-                  {/* הרבה מודחים – שמות פרטיים בלבד (כמו על האייקונים), כדי שלא יקטינו את כל הלוח */}
-                  <div className="sx-elim-names">{elimList.map((p, i) => <span key={p.id}>{elimList.length > 6 ? firstName(p.name) : p.name}{i < elimList.length - 1 ? ',' : ''}</span>)}</div>
+                  {/* הרבה מודחים – שם פרטי ואות ראשונה של המשפחה, כדי שלא יקטינו את כל הלוח */}
+                  <div className={`sx-elim-names ${elimList.length > 6 ? 'is-short' : ''}`}>{elimList.map((p, i) => <span key={p.id}>{elimList.length > 6 ? shortName(p.name) : `${p.name}${i < elimList.length - 1 ? ',' : ''}`}</span>)}</div>
                 </>
               ) : <div className="sx-elim-h is-safe">כולם ממשיכים!</div>}
             </div>

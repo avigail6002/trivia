@@ -8,6 +8,9 @@
 //   poll (הערכה)     ליניארי, טווח 50, מול אחוז המצביעים בפועל ל-ask_option
 // ניקוד: 1000 × (85% × דיוק + 15% × מהירות) + (דיוק = 1 ? בונוס_פגיעה : 0) – נשמר ללא עיגול. דיוק 0 → 0 נקודות
 // מהירות (0..1): עד 2000ms → 1, אחר כך max(0, limit − ms) / (limit − 2000)
+// בחשיפה: accuracyFirst – מי שדייק יותר לעולם לא מקבל פחות ממי שדייק פחות וענה מהר יותר
+
+const { accuracyFirst } = require('../shared/accuracyFirst.mjs');
 
 const FAST_MS = 2000;
 const MAX_POINTS = 1000;
@@ -153,7 +156,7 @@ function drawTarget(prime = false, rnd = Math.random) {
 }
 
 module.exports = {
-  BANDS, band, bandOf, accuracy, speed, points, isCorrect, boomHeat, trend, elimQuota,
+  BANDS, band, bandOf, accuracy, speed, points, accuracyFirst, isCorrect, boomHeat, trend, elimQuota,
   isPrime, drawTarget, toleranceOf,
   FAST_MS, MAX_POINTS, ACC_SHARE, SPEED_SHARE, CORRECT_FROM, POLL_RANGE, DEFAULT_EXACT_BONUS,
 };

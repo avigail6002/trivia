@@ -15,6 +15,9 @@ const TREND = { warmer: { t: 'התחמם', a: '▲', c: 'is-warm' }, colder: { t
 // קו האש = פגיעה בול, ורק היא עליו. כל ניחוש אחר – בגובה יחסי לקרבה שלו, עד ממש מתחת לקו
 const NEAR_TOP = 0.95;
 
+// הניחוש הכי קרוב של השחקן עד כה (בשוויון – המאוחר)
+const closestOf = (list) => list.reduce((b, g) => (!b || (unit01(g.heat) ?? 0) >= (unit01(b.heat) ?? 0) ? g : b), null);
+
 // שאלת הבום: כל שחקן גמר מרחף בגובה החום של הניחוש האחרון שלו, עם שעון אישי של 10 שניות
 export default function BoomView({ state, left, serverNow, vp, finale }) {
   const { question: q } = state;
@@ -53,12 +56,16 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
   const top = TOP * rem;
   const galW = gal.show ? GAL_W * rem : 0;
   const n = finalists.length;
-  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : 6.4;
+  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : n <= 8 ? 6.4 : 5.2;
   const avPx = av * rem;
-  const box = {
-    x0: galW + (3 + FIRE_LABEL_W) * rem + avPx / 2, x1: W - PANEL_W * rem - 3 * rem - avPx / 2,
-    y0: FIRE_Y * rem, y1: H - avPx * 0.65 - 10.4 * rem,
-  };
+  const x0 = galW + (3 + FIRE_LABEL_W) * rem + avPx / 2, x1 = W - PANEL_W * rem - 3 * rem - avPx / 2;
+  // הניחושים הקודמים: ליד השחקן (במספרים) רק כשיש רווח בין השחקנים. כשצפוף – רק הניחוש הכי קרוב, בתגית שלו
+  const slot = (x1 - x0) / Math.max(1, n) / rem; // הרוחב שיש לכל שחקן (rem)
+  const ghostText = slot >= av + 7;
+  const narrow = slot < 7.6; // 9–10 שחקנים: אין מקום לכיתוב מלא בתגית
+  const tagFit = ghostText ? null : { '--slot': `${slot.toFixed(2)}rem`, '--len': Math.max(digits, ...boom.guesses.map((g) => String(g.value).length)) };
+  const bestH = ghostText ? 0 : 6; // המקום לניחוש הכי קרוב בתחתית התגית (rem)
+  const box = { x0, x1, y0: FIRE_Y * rem, y1: H - avPx * 0.65 - (10.4 + bestH) * rem };
   const yOf = (v) => box.y0 + (1 - (v >= 1 ? 1 : v * NEAR_TOP)) * (box.y1 - box.y0);
   const xOf = (i) => box.x0 + ((i + 0.5) / Math.max(1, n)) * (box.x1 - box.x0);
 
@@ -66,8 +73,6 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
 
   const items = [];
   const trails = [];
-  // הניחושים הקודמים ליד כל שחקן: במספרים רק כשיש רווח ביניהם, אחרת נקודות צבע בלבד
-  const ghostText = (box.x1 - box.x0) / Math.max(1, n) >= avPx + 7 * rem;
   const ghosts = [];
   let winnerPos = null;
   finalists.forEach((p, i) => {
@@ -103,14 +108,20 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
       );
     }
     const tr = last?.trend ? TREND[last.trend] : null;
+    const best = ghostText ? null : closestOf(list);
     const tag = last
       ? (
-        <span className="sx-ft-tag is-guess" style={{ '--c': color }}>
+        <span className="sx-ft-tag is-guess" style={{ '--c': color, ...tagFit }}>
           <b dir="ltr">{last.value}</b>
-          <small className={tr?.c || ''}>{tr ? `${tr.a} ${tr.t}` : bandOf(heat * 100)?.name}</small>
+          <small className={tr?.c || ''}>{tr ? (narrow ? tr.a : `${tr.a} ${tr.t}`) : bandOf(heat * 100)?.name}</small>
+          {best && best !== last && (
+            <span className="sx-ft-best" style={{ '--c': heatColor((unit01(best.heat) ?? 0) * 100) }}>
+              הכי קרוב <b dir="ltr">{best.value}</b>
+            </span>
+          )}
         </span>
       )
-      : <span className="sx-ft-tag is-none">{isOut ? 'נגמר הזמן' : 'ממתין לניחוש…'}</span>;
+      : <span className="sx-ft-tag is-none" style={tagFit}>{isOut ? 'נגמר הזמן' : slot >= 15 ? 'ממתין לניחוש…' : narrow ? 'ממתין' : 'ממתין…'}</span>;
     const extra = (
       <>
         {ring}
@@ -129,12 +140,12 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
         trails.push(<i key={`t${p.id}:${last.seq}`} className={`sx-trail ${y < y0 ? 'is-up' : 'is-down'}`} style={{ left: x, top: Math.min(y, y0), height: Math.abs(y0 - y), '--c': color, width: avPx * 0.55 }} />);
       }
     }
-    if (!(hit && hitPhase >= 2)) {
+    if (ghostText && !(hit && hitPhase >= 2)) {
       list.slice(-6, -1).forEach((g, j, arr) => {
         const hy = yOf(unit01(g.heat) ?? 0);
         ghosts.push(
           <span key={`g${p.id}:${g.seq}`} className="sx-ghost" style={{ left: x + avPx / 2 + 1.6 * rem, top: hy, '--c': heatColor((unit01(g.heat) ?? 0) * 100), opacity: 0.3 + (0.5 * (j + 1)) / arr.length }}>
-            <i />{ghostText && g.value}
+            <i />{g.value}
           </span>,
         );
       });

@@ -39,7 +39,7 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
 const sameSet = (a, b) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
 
 // ---------- בדיקות יחידה: services/scoring.js ----------
-function unitScoring() {
+async function unitScoring() {
   const S = scoring;
   const num = (extra) => ({ type: 'number', answer_value: 40, scale: 'percent', tolerance: 100, ...extra });
   check('unit: percent scale 40 vs 30 → 0.75', near(S.accuracy(num(), 30), 0.75));
@@ -62,6 +62,33 @@ function unitScoring() {
   check('unit: points unrounded REAL', near(S.points(0.75, 5000, 20, 200), 850 * 0.75 + 150 * 15 / 18) && !Number.isInteger(S.points(0.7, 3333, 20, 200)));
   check('unit: no points (not even for speed) at acc 0', S.points(0, 0, 20, 200) === 0);
   check('unit: points exact bonus only at acc 1', near(S.points(1, 1000, 20, 200), 1200) && near(S.points(0.999, 1000, 20, 200), 999.15) && near(S.points(1, 1000, 20, 50), 1050));
+  // הנכונות קודמת למהירות: אלפי חידונים אקראיים – מי שדייק יותר תמיד מעל, אף אחד לא מאבד נקודות, ואף פעם לא מעל 1000 (בלי בונוס)
+  let accOk = true;
+  for (let k = 0; k < 4000 && accOk; k++) {
+    const bonus = [0, 50, 200][k % 3];
+    const ans = Array.from({ length: 2 + Math.floor(Math.random() * 60) }, () => {
+      const acc = k % 2 ? [0, 0.1, 0.4, 0.7, 1][Math.floor(Math.random() * 5)] : Math.min(1, Math.random() * 1.1);
+      const ms = Math.random() * 20000;
+      const p = S.points(acc, ms, 20, bonus);
+      return { accuracy: acc, ms, points: p, was: p };
+    });
+    S.accuracyFirst(ans);
+    accOk = ans.every((a) => a.points >= a.was && a.points <= 1000 + bonus
+      && ans.every((b) => (a.accuracy > b.accuracy ? a.points > b.points : a.accuracy === b.accuracy && a.was > b.was ? a.points > b.points : true)));
+    if (!accOk) console.log(ans);
+  }
+  check('unit: the more accurate answer always scores more, however slow', accOk);
+  // ...ובמסך: מי שהניקוד שלו גבוה יותר לעולם לא מוצג נמוך יותר, גם בצפיפות
+  // (קובץ של הלקוח הוא ESM בתוך פרויקט CommonJS – נטען דרך data URL)
+  const src = fs.readFileSync(path.join(ROOT, 'client/src/screen/heat.js')).toString('base64');
+  const { placeByHeight } = await import(`data:text/javascript;base64,${src}`);
+  let placeOk = true;
+  for (let k = 0; k < 2000 && placeOk; k++) {
+    const list = Array.from({ length: 1 + Math.floor(Math.random() * 120) }, (_, i) => ({ key: i, wx: Math.random() * 1000, wy: k % 3 ? Math.random() * 600 : Math.random() * 60 + (k % 2 ? 540 : 0) }));
+    const pos = placeByHeight(list, { x0: 0, x1: 1000, y0: 0, y1: 600 }, { w: 100, h: 110 });
+    placeOk = list.every((a) => list.every((b) => a.wy >= b.wy || pos.get(a.key).y <= pos.get(b.key).y)) && [...pos.values()].every((p) => p.y >= 0 && p.y <= 600.001);
+  }
+  check('unit: screen – a higher score is never shown below a lower one', placeOk);
   check('unit: correct = acc ≥ 0.9', S.isCorrect(0.9) && !S.isCorrect(0.8999));
   check('unit: boomHeat', S.boomHeat(4321, 4321) === 1 && near(S.boomHeat(1000, 4321), 1 - 3321 / 5678) && S.boomHeat(9999, 1000) === 0 && S.boomHeat(0, 9000) === 0 && S.boomHeat(4320, 4321) > S.boomHeat(4300, 4321));
   check('unit: boomHeat one off is boiling but not a hit', [1000, 4321, 9999, 10341].every((t) => { const h = S.boomHeat(t - 1, t); return h > 0.999 && h < 1; }));
@@ -141,7 +168,7 @@ const playerOf = (snap, pid) => snap.players.find((p) => p.id === pid);
 const pollAll = async (phones) => { for (const ph of phones) await ph.timeout(); };
 
 async function main() {
-  unitScoring();
+  await unitScoring();
 
   // נתוני דוגמה במסד הזמני
   const seedOut = execFileSync(process.execPath, ['seed.js'], { cwd: ROOT, env: ENV, encoding: 'utf8' });

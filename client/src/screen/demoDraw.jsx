@@ -7,9 +7,7 @@ import { boomHeat } from '../admin/heat.js';
 // עם snapshots בצורה שהשרת שולח בפרק בלי הדחות: chapter.elim=false, chapter.boom_pick='draw', boom.drawn=true.
 // הלא-מוגרלים מקבלים status='eliminated' (בשרת: eliminated_reason='draw') ונשארים רק צופים בבום.
 
-const svgAvatar = (emoji, c1, c2) => `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><text x="50" y="68" font-size="54" text-anchor="middle">${emoji}</text></svg>`,
-)}`;
+const iconAvatar = (emoji, color) => ({ url: null, text: emoji, color }); // שחקן שבחר אייקון
 const NO_AV = { url: null, text: null, color: null };
 
 const BOOM_BONUS = 500;
@@ -21,16 +19,16 @@ const ITEMS = 6;          // 5 שאלות + בום
 const BOOM_NO = 6;
 
 const PLAYERS = [
-  { id: 1, name: 'משה כהן', avatar: { url: svgAvatar('🦁', '#F6B042', '#C0392B'), text: null, color: null } },
+  { id: 1, name: 'משה כהן', avatar: iconAvatar('🦁', '#F6B042') },
   { id: 2, name: 'יעקב לוי', avatar: NO_AV },
-  { id: 3, name: 'אברהם פרידמן', avatar: { url: svgAvatar('📚', '#4FB3E8', '#1B2A41'), text: null, color: null } },
+  { id: 3, name: 'אברהם פרידמן', avatar: iconAvatar('📚', '#4FB3E8') },
   { id: 4, name: 'יצחק ברגר', avatar: { url: null, text: 'יצחק', color: '#16A085' } },
   { id: 5, name: 'שמואל גולדברג', avatar: NO_AV },
-  { id: 6, name: 'דוד רוזן', avatar: { url: svgAvatar('🎻', '#8E44AD', '#2C3E50'), text: null, color: null } },
+  { id: 6, name: 'דוד רוזן', avatar: iconAvatar('🎻', '#8E44AD') },
   { id: 7, name: 'אליהו שפירא', avatar: { url: null, text: 'אלי', color: '#8E44AD' } },
-  { id: 8, name: 'נחום קליין', avatar: { url: svgAvatar('🌟', '#F2C14E', '#D35400'), text: null, color: null } },
+  { id: 8, name: 'נחום קליין', avatar: iconAvatar('🌟', '#F2C14E') },
   { id: 9, name: 'מנחם וייס', avatar: NO_AV },
-  { id: 10, name: 'חיים אדלר', avatar: { url: svgAvatar('🍎', '#3D6B4F', '#27AE60'), text: null, color: null } },
+  { id: 10, name: 'חיים אדלר', avatar: iconAvatar('🍎', '#3D6B4F') },
 ];
 const IDS = PLAYERS.map((p) => p.id);
 

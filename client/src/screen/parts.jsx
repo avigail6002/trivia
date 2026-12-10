@@ -420,6 +420,9 @@ export function IntroCard({ state, kind }) {
   const noElim = chapter?.elim === false;
   const finalBoom = chapter?.boom_final !== false;
   if (kind === 'boom') {
+    // הכרטיס מוצג לפני שאלת הבום – לפני ההגרלה / בחירת המובילים. לכן בהגרלה ובמובילים: כמה יעלו לבום, לא כמה פעילים עכשיו
+    const picked = chapter?.boom_pick === 'draw' || chapter?.boom_pick === 'top';
+    const n = picked && chapter?.boom_size ? Math.min(chapter.boom_size, active) : active;
     return (
       <div className="sx-intro sx-intro-boom">
         <div className="sx-boom-count" aria-hidden>
@@ -432,7 +435,7 @@ export function IntroCard({ state, kind }) {
           <div className="sx-intro-kicker">{finalBoom ? 'הגמר' : 'דו־קרב בונוס'}</div>
           <div className="sx-intro-mode sx-boomtxt">בום!</div>
           <p className="sx-intro-sub">
-            {active} שחקנים{chapter?.boom_pick === 'draw' ? ' (בהגרלה)' : chapter?.boom_pick === 'top' ? ' (המובילים בפרק)' : ''} · מצאו את המספר הסודי · מי שפוגע ראשון – {finalBoom ? 'מנצח' : 'מקבל בונוס'}
+            {n} שחקנים{chapter?.boom_pick === 'draw' ? ' (בהגרלה)' : chapter?.boom_pick === 'top' ? ' (המובילים בפרק)' : ''} · מצאו את המספר הסודי · מי שפוגע ראשון – {finalBoom ? 'מנצח' : 'מקבל בונוס'}
           </p>
         </div>
       </div>

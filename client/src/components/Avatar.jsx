@@ -24,14 +24,22 @@ export function initialsOf(text = '') {
 // גודל הגופן לפי אורך הטקסט, כדי שגם שם של 5–6 אותיות ייכנס בעיגול
 // יחס גודל הגופן לקוטר העיגול לפי אורך הכיתוב – כדי שגם שם של 6 אותיות ייכנס במלואו
 // (אימוג'י – גדול יותר, ממלא את העיגול)
+const isEmoji = (label) => /^\p{Extended_Pictographic}/u.test(label) && [...label].length <= 3;
 function scaleFor(label) {
-  if (/^\p{Extended_Pictographic}/u.test(label) && [...label].length <= 3) return 0.58;
+  if (isEmoji(label)) return 0.58;
   const n = [...label].length;
   return n <= 2 ? 0.38 : n === 3 ? 0.35 : n === 4 ? 0.315 : n === 5 ? 0.285 : 0.255;
 }
 function fontFor(label, size) {
   return Math.max(9, size * scaleFor(label));
 }
+
+// שחקן שבחר אייקון: רקע בהיר בגוון של הצבע שלו (הצבע המלא נשאר כמסגרת דקה), וצל שמפריד גם אייקון לבן מהרקע.
+// המסגרת מצוירת ברקע ולא ב-border / box-shadow – אלה שמורים לעיצוב של כל מסך (screen.css, draw-show.css)
+const iconLook = (color) => ({
+  background: `radial-gradient(closest-side, color-mix(in srgb, ${color} 26%, #fff) calc(100% - max(2.5px, 8%)), ${color} calc(100% - max(1.5px, 7%)))`,
+  textShadow: '0 0 .04em rgba(0,0,0,.55), 0 .04em .1em rgba(0,0,0,.35)',
+});
 
 export default function Avatar({ avatar = {}, name = '', size = 48, className = '', style, title }) {
   const label = avatar.text || name;
@@ -56,6 +64,7 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
         ...base, background: bg, color: '#fff', fontWeight: 700,
         fontFamily: "'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
         whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
+        ...(avatar.text && isEmoji(shown) && iconLook(bg)),
       }}
     >
       {shown}

@@ -13,7 +13,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-flow-'));
 const ENV = {
   ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', SESSION_SECRET: 's',
-  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', YEMOT_QUIET: '1', QUESTION_FLOW: '', ANSWER_LEAD_MS: '2000', AUTO_SCALE: '0.1', BOOM_DRAW_SHOW_MS: '4000',
+  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '4', YEMOT_QUIET: '1', QUESTION_FLOW: '', ANSWER_LEAD_MS: '2000', AUTO_SCALE: '0.1', BOOM_DRAW_SHOW_MS: '4000', BOOM_CARD_MS: '1000',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -96,14 +96,14 @@ async function run() {
 
   // ---------- הגדרות המנהלת ----------
   const flow0 = (await api('GET', '/api/admin/question-flow')).data;
-  check('admin: defaults', flow0.show_sec === 8 && flow0.options_sec === 5 && flow0.intro.choice.on && flow0.intro.boom.text && flow0.defaults.show_sec === 8, flow0);
+  check('admin: defaults', flow0.show_sec === 8 && flow0.options_sec === 5 && flow0.boom_show_sec === 5 && flow0.intro.choice.sec === 15 && flow0.intro.number.sec === 15 && flow0.intro.choice.on && flow0.intro.boom.text && flow0.defaults.show_sec === 8, flow0);
   const bad = await api('PUT', '/api/admin/question-flow', { show_sec: 500 });
   check('admin: invalid seconds rejected', bad.status === 400 && bad.data.error, bad);
   const saved = (await api('PUT', '/api/admin/question-flow', {
     show_sec: 3, options_sec: 4, intro: { choice: { sec: 1, title: 'אמריקאית', text: 'יהיו {n} אפשרויות' }, number: { sec: 0 }, poll: { on: false }, boom: { sec: 1, text: '{sec} שניות' } },
   })).data;
   check('admin: partial save keeps the rest', saved.show_sec === 3 && saved.intro.choice.sec === 1 && saved.intro.choice.on && saved.intro.number.title === flow0.intro.number.title && saved.intro.poll.on === false, saved);
-  check('timing endpoint', JSON.stringify((await api('GET', '/api/questions/timing')).data) === '{"show_sec":3,"options_sec":4}');
+  check('timing endpoint', JSON.stringify((await api('GET', '/api/questions/timing')).data) === '{"show_sec":3,"options_sec":4,"boom_show_sec":5}');
   {
     const keep = cookie; cookie = '';
     check('admin: anonymous blocked', [401, 403].includes((await api('GET', '/api/admin/question-flow')).status));
@@ -223,9 +223,11 @@ async function run() {
   h = await ctl(gid, 'next');
   check('boom: explanation', h.stage === 'intro' && h.intro.text === '10 שניות', h.intro);
   h = await until(gid, 'show');
-  check('boom: shown with a timer', h.pre.next === 'boom' && h.pre.sec === 2, h.pre);
+  // בבום: כרטיס "בום!" (card_ms) ואחריו השאלה עם טיימר של boom_show_sec – זמן ההצגה של המשחק (2) לא חל על הבום
+  check('boom: card, then the question with a timer', h.pre.next === 'boom' && h.pre.sec === 5 && h.pre.card_ms === 1000
+    && Math.abs(h.pre.ends_at - h.pre.answers_at) < 5 && h.pre.ends_at - h.server_now > 5000 && h.pre.ends_at - h.server_now <= 6100, h.pre);
   await P[0].press('None');
-  h = await until(gid, 'boom');
+  h = await until(gid, 'boom', 9000);
   check('boom: opens after the show', Boolean(h.boom), h.stage);
   await P[0].press('None');
   check('boom: phone is asked to guess', P[0].lastVar.startsWith('boom_'), P[0].last);

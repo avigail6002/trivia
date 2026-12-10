@@ -1,4 +1,5 @@
 // מהלך הצגת שאלה: הסבר (בפעם הראשונה של כל סוג) → השאלה → האפשרויות → קבלת תשובות.
+// בבום: הסבר (בפעם הראשונה) → כרטיס "בום!" + השאלה עם טיימר (boom_show_sec) → מסך הניחושים.
 // כאן: ההגדרות הכלליות שעורכת המנהלת (app_settings.question_flow) – זמני ברירת המחדל, נוסח האזהרה, ומסך ההסבר לכל סוג.
 // הזמנים בפועל: השאלה עצמה → הגדרות המשחק → ברירת המחדל כאן (ראו services/game.js – preSec)
 const settings = require('./settings');
@@ -18,14 +19,15 @@ const LEAD_MS = OFF ? 0 : Number(process.env.ANSWER_LEAD_MS ?? 2000);
 const DEFAULTS = Object.freeze({
   show_sec: 8,
   options_sec: 5,
+  boom_show_sec: 5,   // שאלת הבום: כמה שניות מוצגת השאלה (עם טיימר) אחרי כרטיס "בום!" ולפני מסך הניחושים
   warning: 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!',
   intro: {
     choice: {
-      on: true, sec: 12, title: 'שאלה אמריקאית',
+      on: true, sec: 15, title: 'שאלה אמריקאית',
       text: 'השאלה הבאה תביא {n} אפשרויות.\nכשייגמר טיימר השאלה – הקישו את התשובה בספרה אחת.\nשימו לב: ייתכן שיש יותר מתשובה אחת!',
     },
     number: {
-      on: true, sec: 12, title: 'שאלה מספרית',
+      on: true, sec: 15, title: 'שאלה מספרית',
       text: 'בשאלה הבאה התשובה היא מספר.\nכשייגמר טיימר השאלה – הקישו את המספר שניחשתם ואחריו סולמית (#).\nשימו לב: הקשות יתקבלו רק אחרי שהטיימר נגמר!',
     },
     poll: {
@@ -57,6 +59,7 @@ function merge(input, base, errors = []) {
   const out = {
     show_sec: sec(src.show_sec, base.show_sec, 'זמן הצגת השאלה'),
     options_sec: sec(src.options_sec, base.options_sec, 'זמן הצגת האפשרויות'),
+    boom_show_sec: sec(src.boom_show_sec, base.boom_show_sec, 'זמן הצגת שאלת הבום'),
     warning: src.warning === undefined ? base.warning : str(src.warning, MAX_WARNING),
     intro: {},
   };
@@ -76,7 +79,7 @@ function merge(input, base, errors = []) {
 let cache = null;
 function get() {
   if (OFF) {
-    const z = merge({ show_sec: 0, options_sec: 0 }, DEFAULTS);
+    const z = merge({ show_sec: 0, options_sec: 0, boom_show_sec: 0 }, DEFAULTS);
     for (const t of TYPES) z.intro[t].on = false;
     return z;
   }

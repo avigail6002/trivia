@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import { boomHeat, pointsFor, speedOf } from '../admin/heat.js';
+import { accuracyFirst } from '../../../shared/accuracyFirst.mjs';
 
 // ===== מצב הדגמה =====
 // /screen/demo   – פרק קצר עם 10 שחקנים מדומים: שאלה אחת מכל סוג (אמריקאית, מספרית, סקר, תמונה) + בום
@@ -17,9 +18,7 @@ const EXACT_BONUS = 200;
 const BOOM_BONUS = 500;
 const PLAYBACK_MS = 1200; // הערכת זמן השמעת המשוב בטלפון
 
-const svgAvatar = (emoji, c1, c2) => `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><text x="50" y="68" font-size="54" text-anchor="middle">${emoji}</text></svg>`,
-)}`;
+const iconAvatar = (emoji, color) => ({ url: null, text: emoji, color }); // שחקן שבחר אייקון
 const NO_AV = { url: null, text: null, color: null };
 
 // ---- סימולציה דטרמיניסטית ----
@@ -47,8 +46,9 @@ const INTRO_TEXT = {
   boom: { title: 'שאלת בום', text: 'מצאו את המספר הסודי\nאחרי כל ניחוש תקבלו רמז: חם או קר\nהראשון שפוגע – מנצח!' },
 };
 const introOf = (type) => ({ type, ...INTRO_TEXT[type] });
+// card – בבום: כרטיס "בום!" בתחילת השלב, לפני השאלה והטיימר (כמו pre.card_ms בשרת)
 const preOf = (step, openedAt) => ({
-  sec: step.pre.sec, ends_at: openedAt + step.pre.sec * 1000, next: step.pre.next, answers_at: null, warning: PRE_WARNING,
+  sec: step.pre.sec, card_ms: step.pre.card || 0, ends_at: openedAt + (step.pre.card || 0) + step.pre.sec * 1000, next: step.pre.next, answers_at: null, warning: PRE_WARNING,
 });
 const preStep = (qi, stage, label, sec, next) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage, pre: { sec, next } });
 // intro (רק בפעם הראשונה של כל סוג) → show → options (בבחירה/סקר; במספרית – ישר ל-open)
@@ -69,7 +69,7 @@ function boomPre(seen) {
     seen.add('boom');
     out.push({ id: 'boom-intro', label: 'בום – הסבר', scene: 'boom_pre', stage: 'intro', pre: { sec: 5, next: 'show' } });
   }
-  out.push({ id: 'boom-show', label: 'בום – הצגת השאלה', scene: 'boom_pre', stage: 'show', pre: { sec: 4, next: 'boom' } });
+  out.push({ id: 'boom-show', label: 'בום – כרטיס "בום!" והשאלה', scene: 'boom_pre', stage: 'show', pre: { sec: 5, next: 'boom', card: 3300 } });
   return out;
 }
 function defaultSteps(items, chapterNo, fin) {
@@ -162,6 +162,7 @@ function makeScenario(cfg) {
           resp.push({ player_id: id, kind: 'estimate', digit: null, value: est, accuracy: acc, points: pointsOf(acc, ms), correct: acc >= 0.9, ms });
         }
       }
+      accuracyFirst(resp);
       resp.forEach((r) => { score[r.player_id] += r.points; });
       // הדחה (SPEC §5)
       const n = active.length;
@@ -406,16 +407,16 @@ const DEMO_10 = makeScenario({
   gameName: 'ערב 7-בום – הדגמה', joinCode: '4827',
   chapterNo: 2, chapterTitle: 'ידע כללי', chapterCount: 3, gameFirst: 5, gameTotal: 15, guessSec: 10,
   players: [
-    { id: 1, name: 'משה כהן', avatar: { url: svgAvatar('🦁', '#F6B042', '#C0392B'), text: null, color: null } },
+    { id: 1, name: 'משה כהן', avatar: iconAvatar('🦁', '#F6B042') },
     { id: 2, name: 'יעקב לוי', avatar: NO_AV },
-    { id: 3, name: 'אברהם פרידמן', avatar: { url: svgAvatar('📚', '#4FB3E8', '#1B2A41'), text: null, color: null } },
+    { id: 3, name: 'אברהם פרידמן', avatar: iconAvatar('📚', '#4FB3E8') },
     { id: 4, name: 'יצחק ברגר', avatar: { url: null, text: 'יצחק', color: '#16A085' } },
     { id: 5, name: 'שמואל גולדברג', avatar: NO_AV },
-    { id: 6, name: 'דוד רוזן', avatar: { url: svgAvatar('🎻', '#8E44AD', '#2C3E50'), text: null, color: null } },
+    { id: 6, name: 'דוד רוזן', avatar: iconAvatar('🎻', '#8E44AD') },
     { id: 7, name: 'אליהו שפירא', avatar: { url: null, text: 'אלי', color: '#8E44AD' } },
-    { id: 8, name: 'נחום קליין', avatar: { url: svgAvatar('🌟', '#F2C14E', '#D35400'), text: null, color: null } },
+    { id: 8, name: 'נחום קליין', avatar: iconAvatar('🌟', '#F2C14E') },
     { id: 9, name: 'מנחם וייס', avatar: NO_AV },
-    { id: 10, name: 'חיים אדלר', avatar: { url: svgAvatar('🍎', '#3D6B4F', '#27AE60'), text: null, color: null } },
+    { id: 10, name: 'חיים אדלר', avatar: iconAvatar('🍎', '#3D6B4F') },
   ],
   skill: { 1: 0.9, 2: 0.55, 3: 0.82, 4: 0.45, 5: 0.7, 6: 0.38, 7: 0.62, 8: 0.5, 9: 0.42, 10: 0.76 },
   // הערב עד עכשיו (פרק 1 כבר שוחק)
@@ -479,8 +480,8 @@ const BIG_PLAYERS = Array.from({ length: 50 }, (_, i) => {
   const first = FIRST[i % FIRST.length];
   const name = `${first} ${LAST[(i * 7 + 3) % LAST.length]}`;
   const kind = i % 4;
-  const [c1, c2] = PALETTE[i % PALETTE.length];
-  const avatar = kind === 0 || kind === 3 ? { url: svgAvatar(EMOJI[i % EMOJI.length], c1, c2), text: null, color: null }
+  const [c1] = PALETTE[i % PALETTE.length];
+  const avatar = kind === 0 || kind === 3 ? iconAvatar(EMOJI[i % EMOJI.length], c1)
     : kind === 2 ? { url: null, text: first, color: TEXT_COLORS[i % TEXT_COLORS.length] }
       : NO_AV;
   return { id: 101 + i, name, avatar };
@@ -540,7 +541,7 @@ export const SCENARIOS = { demo: DEMO_10, demo50: DEMO_50 };
 
 // ריצה עצמית: כמה זמן להשאיר כל שלב על המסך (אחרי שכל התגובות הגיעו) לפני המעבר לבא
 function holdFor(step) {
-  if (step.pre) return step.pre.sec * 1000 + 300; // שלבי ההכנה: עד שהטיימר נגמר
+  if (step.pre) return (step.pre.card || 0) + step.pre.sec * 1000 + 300; // שלבי ההכנה: עד שהטיימר נגמר
   if (step.id === 'end') return 7000;
   if (step.id === 'evening') return 4000;
   if (step.scene === 'chapter_end') return 5000;

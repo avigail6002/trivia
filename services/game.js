@@ -25,6 +25,8 @@ const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // �
 // בום עם הגרלה: המסך מציג את סצנת ההגרלה (~7 שניות) ואחריה את כרטיס הבום (~3.3 שניות).
 // עד שהן נגמרות הטלפונים ממתינים – הבום לא מתחיל לפני שכולם ראו את ההגרלה
 const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
+// שאלת בום: שלב show מתחיל בכרטיס "בום!" במסך, ורק אחריו מוצגת השאלה עם הטיימר (boom_show_sec)
+const BOOM_CARD_MS = Number(process.env.BOOM_CARD_MS ?? 3300);
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
 const TIMED = ['open', 'est_open'];
@@ -225,6 +227,11 @@ function introOf(list, item) {
   return x && x.on && (x.title || x.text) ? x : null;
 }
 
+// שאלת בום: כמה שניות מוצגת השאלה עם הטיימר (בלי כרטיס "בום!" שלפניה). זמני ההצגה של המשחק לא חלים על הבום
+const boomShowSec = (item) => item.question.show_sec ?? questionFlow.get().boom_show_sec;
+// כרטיס "בום!" בתחילת שלב show של בום (0 = אין)
+const boomCardMs = (stage, item) => (stage === 'show' && isBoom(item) && boomShowSec(item) > 0 ? BOOM_CARD_MS : 0);
+
 // כמה שניות נמשך כל שלב לפני המענה (0 = אין שלב כזה; ב-intro / media – עד הלחיצה של המנחה)
 function stageSec(stage, s, list, item) {
   const q = item.question;
@@ -232,7 +239,9 @@ function stageSec(stage, s, list, item) {
   switch (stage) {
     case 'intro': return introOf(list, item)?.sec || 0;
     case 'media': return mediaSec(item, 'before');
-    case 'show': case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
+    case 'show': if (isBoom(item)) return boomShowSec(item) > 0 ? boomShowSec(item) + boomCardMs(stage, item) / 1000 : 0;
+    // falls through
+    case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
     case 'options': return q.options.length ? q.options_sec ?? s.options_sec ?? flow.options_sec : 0;
     default: return 0;
   }
@@ -542,8 +551,10 @@ function snapshot(id, { host = false } = {}) {
   let intro = null;
   if (item && PRE_STAGES.includes(stage)) {
     const sec = stageSec(stage, s, list, item);
+    const card = boomCardMs(stage, item);
     pre = {
-      sec,
+      sec: card ? boomShowSec(item) : sec,   // אורך הטיימר (בבום – אחרי הכרטיס)
+      card_ms: card,                         // בבום: כרטיס "בום!" בתחילת השלב, לפני השאלה והטיימר
       ends_at: sec > 0 && g.q_opened_at != null ? g.q_opened_at + sec * 1000 : null,   // null = עד הלחיצה של המנחה
       next: stage === 'est_show' ? 'est_open' : stepAfter(stage, s, list, item),
       answers_at: answersAt(g, s, list, item),
@@ -1082,6 +1093,14 @@ function openEstimate(id) {
   else openAnswers(g, 'est_open', s, list, item);
 }
 
+// הנכונות קודמת למהירות: לפני ההדחה משלימים נקודות למי שדייק יותר אבל ענה לאט (ראו shared/accuracyFirst.mjs)
+function levelScores(gameId, questionId) {
+  const rows = db.prepare(`SELECT id, accuracy, points FROM answers WHERE game_id = ? AND question_id = ?
+    AND kind IN ('answer','estimate','gallery') AND accuracy IS NOT NULL`).all(gameId, questionId);
+  const set = db.prepare('UPDATE answers SET points = ? WHERE id = ?');
+  for (const r of scoring.accuracyFirst(rows)) set.run(r.points, r.id);
+}
+
 // הדחה לפי הניקוד בשאלה הנוכחית בלבד (סעיף 5) – הצלחה בשאלות קודמות לא מגינה על מי שנכשל עכשיו
 function eliminate(g, ch, list, item, s) {
   const active = cpRows(ch.id).filter((r) => r.status === 'active');
@@ -1124,6 +1143,7 @@ function reveal(id) {
     return;
   }
   tx(() => {
+    levelScores(id, item.question_id);
     eliminate(g, ch, list, item, settingsOf(g));
     update(id, { q_state: 'revealed' });
   });
@@ -1154,7 +1174,7 @@ function pickIcon(gameId, playerId, n) {
   const icon = ICONS.find((i) => i.n === Number(n));
   if (!icon) return { status: 'invalid' };
   const taken = db.prepare(`SELECT p.id FROM players p JOIN game_players gp ON gp.player_id = p.id
-    WHERE gp.game_id = ? AND p.avatar_text = ? AND p.id <> ? LIMIT 1`).get(gameId, icon.e, playerId);
+    WHERE gp.game_id = ? AND p.avatar_text = ? AND p.avatar_file IS NULL AND p.id <> ? LIMIT 1`).get(gameId, icon.e, playerId);
   if (taken) return { status: 'taken', icon };
   db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = NULL WHERE id = ?')
     .run(icon.e, icon.c, playerId);

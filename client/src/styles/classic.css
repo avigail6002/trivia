@@ -322,6 +322,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .csv-cols { width: 100%; border-collapse: collapse; font-size: .86rem; margin: 0 0 10px; }
 .csv-cols th { text-align: right; white-space: nowrap; color: var(--navy); padding: 4px 8px; background: var(--gold-pale); border-bottom: 1px solid #fff; }
 .csv-cols td { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+@media (max-width: 700px) { .csv-cols th { white-space: normal; } .csv-cols code { overflow-wrap: anywhere; } }
 .csv-example { font-size: .8rem; color: var(--muted); margin-bottom: 14px; }
 .csv-example code { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
 
@@ -522,6 +523,26 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .swatch.custom span { color: #fff; font-weight: 900; text-shadow: 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
 .upload-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .upload-row .hint { margin: 0; }
+/* בחירת אייקון לשחקן מהרשימה */
+.icon-pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.icon-pick-head label { margin: 0; }
+.icon-pick {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; max-height: 216px; overflow-y: auto;
+  padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
+}
+.icon-pick button {
+  position: relative; display: grid; place-items: center; height: 54px; padding: 8px 0 0; border: 1px solid var(--line); border-radius: 10px;
+  background: #F7F8FC; color: var(--ink); font: 26px/1 var(--font-body); cursor: pointer;
+}
+.icon-pick button small { position: absolute; top: 4px; inset-inline-start: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.icon-pick button:hover { border-color: var(--gold); background: var(--gold-pale); }
+.icon-pick button.on { border-color: var(--navy); background: var(--gold-pale); box-shadow: 0 0 0 2px var(--navy); }
+.icon-pick button.on::after {
+  content: '✓'; position: absolute; top: 3px; inset-inline-end: 3px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--navy); color: #fff; font-size: 11px; font-weight: 700;
+}
+.icon-pick-note { margin: 0; padding: 8px 14px; }
+.icon-pick ~ .hint { margin: 0; }
 
 /* ============================================================
    לוח המנחה
@@ -746,6 +767,20 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .boom-pick.gp-pick { display: block; background: none; padding: 0; border: 0; }
 .gp-known { max-height: 190px; overflow-y: auto; margin-top: 8px; }
 .gp-names { font-weight: 600; max-height: 160px; overflow-y: auto; }
+/* העלאת שחקנים מאקסל */
+.gp-drop { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 14px; border: 2px dashed var(--gold-soft); border-radius: var(--radius); background: #fff; }
+.gp-drop.over { border-color: var(--gold); background: var(--gold-pale); }
+.gp-drop .hint, .gp-file .hint { margin: 0; }
+.gp-drop + .hint { margin: 6px 0 0; }
+.gp-file { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #F7F8FC; }
+.gp-file-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
+.gp-file-head b { overflow-wrap: anywhere; }
+.gp-file .import-errors { max-height: 120px; margin-bottom: 6px; }
+.gp-file .import-errors .bad { color: var(--burgundy); }
+.gp-rows { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 16px; }
+.gp-rows li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.gp-rows b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-rows small { flex: none; color: var(--muted); }
 
 /* ---------- סימולטור הטלפון ---------- */
 .phone-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--cream); }
@@ -862,6 +897,11 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .icon-mini-grid span { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 8px; background: var(--gold-pale, #f6efe1); font-size: 20px; }
 .icon-mini-grid span small { position: absolute; top: 1px; inset-inline-start: 3px; font-size: 9px; opacity: .6; }
 .icon-mini-grid span.taken { opacity: .35; }
+@media (max-width: 700px) { .icon-mini-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.pick-for-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto; padding: 3px; }
+.pick-for { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--navy); font: inherit; font-size: .88rem; cursor: pointer; }
+.pick-for span:last-child { color: var(--muted); font-size: .8rem; text-decoration: underline; }
+.pick-for:hover { border-color: var(--gold); background: var(--gold-pale); }
 
 /* ---------- לוח המנחה: ניווט במקלדת ועזרה ---------- */
 .host :is(button, a):focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 6px rgba(184,149,90,.25); }

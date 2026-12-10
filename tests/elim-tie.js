@@ -5,6 +5,7 @@
 //   - שחקן שלא ענה בכלל מודח לפני מי שענה (גם אם טעה)
 //   - מוביל הפרק שנכשל בשאלה הנוכחית מודח – הניקוד המצטבר לא מגן עליו
 //   - בשוויון מלא (כולם לא ענו) – נשארת ההתנהגות הקודמת (נבדק ב-e2e)
+//   - מי שענה נכון לאט נשאר מעל כל מי שדייק פחות וענה מהר, ולא מודח במקומו
 //   - פרק בלי בום בסופו → אין הדחות; מספר השחקנים לבום לפי ההגדרה של שאלת הבום
 // הפעלה: node tests/elim-tie.js
 const fs = require('node:fs');
@@ -171,6 +172,27 @@ async function run() {
   await ctl(gid, 'reveal');
   s = await host(gid);
   check('target 5: first question eliminates nobody (quota 0)', s.elimination && s.elimination.quota === 0 && s.elimination.eliminated.length === 0, s.elimination);
+  await ctl(gid, 'end');
+
+  // ---- משחק 4: הנכונות קודמת למהירות. בלי בונוס פגיעה – המקרה שבו לפי הנוסחה לבדה התשובה הנכונה הייתה אחרונה ומודחת ----
+  const race = (await api('POST', '/api/questions', {
+    text: 'מרוץ', type: 'number', answer_value: 1000, scale: 'linear', tolerance: 1000, time_limit_sec: 5,
+  })).data;
+  ({ gid, P } = await setup([race, ...qs.slice(1)], boom, { exact_bonus: 0 }));
+  const guess = [1000, 990, 980, 970, 960, 950];   // P0 נכון בדיוק; השאר פחות ופחות
+  for (const i of [5, 4, 3, 2, 1]) await P[i].press(guess[i]);
+  const openedAt = (await host(gid)).opened_at;
+  await sleep(Math.max(0, openedAt + 4200 - Date.now()));
+  await P[0].press(guess[0]);
+  s = await host(gid);
+  check('(before the reveal the slow exact answer has the fewest points)', [1, 2, 3, 4, 5].every((i) => pts(0) < pts(i)), [0, 1, 2, 3, 4, 5].map(pts));
+  const before = [0, 1, 2, 3, 4, 5].map(pts);
+  await ctl(gid, 'reveal');
+  s = await host(gid);
+  check('slow exact answer ends above every faster, less accurate one', [1, 2, 3, 4, 5].every((i) => pts(i - 1) > pts(i)) && pts(0) <= 1000, [0, 1, 2, 3, 4, 5].map(pts));
+  check('nobody lost points', [0, 1, 2, 3, 4, 5].every((i) => pts(i) >= before[i]), [before, [0, 1, 2, 3, 4, 5].map(pts)]);
+  check('the least accurate is eliminated, not the slow exact one', s.elimination && s.elimination.eliminated.join() === String(pid(5)), s.elimination);
+
   const bad = await api('PUT', `/api/games/${gid}`, { settings: { boom_finalists: { [boom2.id]: 0 } } });
   check('invalid per-boom value is rejected', bad.status === 400, bad);
 }

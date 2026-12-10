@@ -46,10 +46,10 @@ function explain(a, q, settings, pollActual) {
   const bonusText = bonus ? ` · בונוס פגיעה מדויקת ${fmt(bonus)}` : '';
   const bonusCalc = bonus ? ` + ${fmt(bonus)}` : '';
   const points = Number(a.points) || 0;
+  const speed = speedOf(a.ms, q?.time_limit_sec);
   // משחקים מלפני שינוי הניקוד נשמרו לפי הנוסחה הישנה: 1000 × דיוק² × מכפיל מהירות (1 עד 1.5)
-  const mult = (points - bonus) / (1000 * acc * acc);
-  const matchesNew = Math.abs(pointsFor(acc, speedOf(a.ms, q?.time_limit_sec), bonus) - points) < 1;
-  if (!matchesNew && mult >= 0.999 && mult <= 1.501) {
+  const mult = a.ms <= 2000 ? 1.5 : 1 + 0.3 * speed;
+  if (Math.abs(1000 * acc * acc * mult + bonus - points) < 1) {
     return (
       <>
         {pre}דיוק {pct(acc)} ({why}) · מהירות ×{mult.toFixed(2)} (ענה אחרי {sec(a.ms)}){bonusText}
@@ -57,11 +57,16 @@ function explain(a, q, settings, pollActual) {
       </>
     );
   }
-  const speedPts = points - bonus - 850 * acc;
+  // השלמה בחשיפה: מי שדייק יותר לא מקבל פחות ממי שדייק פחות וענה מהר יותר
+  const lift = points - pointsFor(acc, speed, bonus);
+  const lifted = lift > 0.4;
+  const speedPts = points - bonus - 850 * acc - (lifted ? lift : 0);
+  const liftPts = lift < 10 ? lift.toFixed(1) : fmt(lift);
   return (
     <>
       {pre}דיוק {pct(acc)} ({why}) – {fmt(850 * acc)} מתוך 850 · מהירות – {fmt(speedPts)} מתוך 150 (ענה אחרי {sec(a.ms)}){bonusText}
-      <span className="rt-calc" dir="ltr">850 × {acc.toFixed(2)} + {fmt(speedPts)}{bonusCalc} = {fmt(points)}</span>
+      {lifted && ` · השלמה ${liftPts} – כי דייק יותר ממי שענה מהר ממנו`}
+      <span className="rt-calc" dir="ltr">850 × {acc.toFixed(2)} + {fmt(speedPts)}{bonusCalc}{lifted ? ` + ${liftPts}` : ''} = {fmt(points)}</span>
     </>
   );
 }

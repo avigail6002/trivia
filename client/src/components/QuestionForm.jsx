@@ -423,10 +423,10 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           <label htmlFor="f_show">זמן הצגת השאלה (שניות, רשות)</label>
           <input
             type="number" id="f_show" min="0" max="120"
-            placeholder={timing?.show_sec != null ? String(timing.show_sec) : 'ברירת מחדל'}
+            placeholder={(type === 'boom' ? timing?.boom_show_sec : timing?.show_sec) != null ? String(type === 'boom' ? timing.boom_show_sec : timing.show_sec) : 'ברירת מחדל'}
             value={form.show_sec} onChange={set('show_sec')}
           />
-          <p className="hint">ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.</p>
+          <p className="hint">{type === 'boom' ? 'ריק = ברירת המחדל לשאלת בום. השאלה מוצגת אחרי כרטיס "בום!" ולפני מסך הניחושים.' : 'ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.'}</p>
         </div>
         {(isChoice || isPoll) && (
           <div className="field">

@@ -9,6 +9,7 @@ import Avatar from './Avatar.jsx';
 // games – המשחקים לבחירה (רק כשאין משחק קבוע). gameId – המשחק שנבחר מראש. fixed – המשחק קבוע (לוח המנחה)
 // assign – שיוך של שחקנים שכבר סומנו ברשימה: בוחרים רק משחק
 // onDone(gameId) – אחרי כל הוספה שהצליחה (גם חלקית)
+// קובץ אקסל / CSV רק נקרא בשרת; השחקנים שבו נוספים יחד עם השאר בלחיצה על "הוספה"
 
 // שורה של שם וטלפון, בכל סדר (גם הדבקה מאקסל). הטלפון: רצף ספרות (עם מקפים); ואם אין – גם עם רווחים
 function parseLine(raw) {
@@ -17,6 +18,13 @@ function parseLine(raw) {
     .map((re) => [...line.matchAll(re)].find((x) => x[0].replace(/\D/g, '').length >= 9)).find(Boolean);
   const name = (m ? line.replace(m[0], ' ') : line).replace(/^[\s,;:|"–-]+|[\s,;:|"–-]+$/g, '').replace(/\s+/g, ' ');
   return { raw: line, name, phone: m ? m[0] : '', error: !m ? 'חסר טלפון' : !name ? 'חסר שם' : '' };
+}
+
+// טלפון בצורה אחידה, להשוואה בין הקובץ לשורות שהוקלדו
+function phoneKey(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('972')) d = `0${d.slice(3)}`;
+  return d.length === 9 && d[0] !== '0' ? `0${d}` : d;
 }
 
 const people = (n) => (n === 1 ? 'שחקן אחד' : `${n} שחקנים`);
@@ -34,12 +42,18 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);         // הקובץ שהועלה: { name, rows }
+  const [reading, setReading] = useState(false);
+  const [over, setOver] = useState(false);        // גוררים קובץ מעל האזור
+  const fileRef = useRef(null);
+  const topRef = useRef(null);
+  const readRun = useRef(0);                      // תשובה על קובץ קודם נזרקת
   const created = useRef(null);                   // משחק חדש שכבר נוצר (אם ההוספה נכשלה – לא יוצרים שוב)
 
   const first = gameId ? String(gameId) : games[0] ? String(games[0].id) : 'new';
   useEffect(() => {
     if (!open) return;
-    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setError(''); setResult(null);
+    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setError(''); setResult(null); dropFile();
     created.current = null;
     if (assign) return;
     Promise.all([api('/api/players'), isAdmin ? api('/api/players?owner=none') : []])
@@ -55,19 +69,46 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
     return () => { stop = true; };
   }, [open, target, assign]);
 
+  // ההודעות מוצגות בראש החלון – גוללים אליהן אם לחצו למטה
+  useEffect(() => { if (error || result) topRef.current?.scrollIntoView({ block: 'nearest' }); }, [error, result]);
+
+  const dropFile = () => { readRun.current += 1; setFile(null); setReading(false); setOver(false); };
+  const readFile = async (f) => {
+    if (!f) return;
+    const n = ++readRun.current;
+    const fd = new FormData();
+    fd.append('file', f);
+    setFile(null); setReading(true); setError(''); setResult(null);
+    try {
+      const { rows } = await api('/api/players/parse-file', { method: 'POST', body: fd });
+      if (n !== readRun.current) return;
+      if (rows?.length) setFile({ name: f.name, rows }); else setError('לא נמצאו שחקנים בקובץ');
+    } catch (err) {
+      if (n === readRun.current) setError(err.message);
+    } finally {
+      if (n === readRun.current) setReading(false);
+    }
+  };
+
   const lines = useMemo(() => text.split('\n').filter((l) => l.trim()).map(parseLine), [text]);
-  const good = lines.filter((l) => !l.error);
+  const rows = file?.rows || [];
+  const fileGood = rows.filter((r) => !r.error);
+  const fileBad = rows.filter((r) => r.error);
+  const fileNoted = fileGood.filter((r) => r.notes?.length);
+  const inFile = new Set(fileGood.map((r) => phoneKey(r.phone)));
+  const good = lines.filter((l) => !l.error && !inFile.has(phoneKey(l.phone)));   // מי שמופיע גם בקובץ – נשלח פעם אחת, מהקובץ
   const bad = lines.filter((l) => l.error);
+  const twice = lines.length - bad.length - good.length;
   const choices = known.filter((p) => !inGame.has(p.id));
   const chosen = choices.filter((p) => picked.has(p.id));
   const s = q.trim();
   const shown = choices.filter((p) => !s || p.name.includes(s) || p.phone.includes(s) || picked.has(p.id));
-  const total = assign ? assign.length : good.length + chosen.length;
+  const total = assign ? assign.length : fileGood.length + good.length + chosen.length;
   const toggle = (id) => setPicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const submit = async () => {
-    if (busy) return;
-    if (!total) { setError(assign ? 'לא נבחרו שחקנים' : 'כתבו שם וטלפון, או סמנו שחקנים מהרשימה'); return; }
+    if (busy || reading) return;
+    if (!total) { setError(assign ? 'לא נבחרו שחקנים' : 'כתבו שם וטלפון, העלו קובץ או סמנו שחקנים מהרשימה'); return; }
     if (target === 'new' && !newName.trim()) { setError('חסר שם למשחק החדש'); return; }
     setBusy(true);
     setError('');
@@ -77,15 +118,25 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
       const r = await api(`/api/games/${id}/players`, {
         method: 'POST',
         body: assign ? { player_ids: assign.map((p) => p.id) }
-          : { players: good.map(({ name, phone }) => ({ name, phone })), player_ids: chosen.map((p) => p.id) },
+          : {
+            players: [
+              ...fileGood.map(({ name, phone, avatar_text, avatar_color }) => ({ name, phone, avatar_text, avatar_color })),
+              ...good.map(({ name, phone }) => ({ name, phone })),
+            ],
+            player_ids: chosen.map((p) => p.id),
+          },
       });
+      const notes = r.notes || [];
       onDone(id);
       const summary = [r.added && (r.added === 1 ? 'נוסף שחקן אחד' : `נוספו ${r.added} שחקנים`), r.already && `${r.already} כבר היו במשחק`].filter(Boolean).join(' · ') || 'לא נוספו שחקנים';
-      if (!r.errors.length && !r.kept.length && !bad.length) { toast(summary); onClose(); return; }
+      if (!r.errors.length && !r.kept.length && !notes.length && !bad.length && !fileBad.length) { toast(summary); onClose(); return; }
       // משהו דורש תשומת לב: נשארים בחלון, ובתיבה נשארות רק השורות שלא נקלטו
-      setResult({ ...r, summary });
+      setResult({ ...r, notes, summary });
       setPicked(new Set());
       const failed = new Set(r.errors.map((e) => e.phone));
+      const reason = new Map(r.errors.map((e) => [e.phone, e.error]));
+      const left = [...fileBad, ...fileGood.filter((x) => reason.has(x.phone)).map((x) => ({ ...x, error: reason.get(x.phone) }))];
+      setFile(left.length ? { ...file, rows: left } : null);
       setText(lines.filter((l) => l.error || failed.has(l.phone)).map((l) => l.raw).join('\n'));
     } catch (err) {
       setError(err.message);
@@ -98,7 +149,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
     <Modal
       open={open} wide title={assign ? `שיוך ${people(assign.length)} למשחק` : 'הוספת שחקנים למשחק'} onClose={onClose} onSubmit={submit}
       footer={<>
-        <button type="submit" className="btn btn-primary" disabled={busy || !total}>
+        <button type="submit" className="btn btn-primary" disabled={busy || reading || !total}>
           {busy ? 'מוסיף…' : assign ? 'שיוך למשחק' : total ? `הוספת ${people(total)}` : 'הוספה'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
@@ -109,14 +160,15 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
           ? 'השחקנים יופיעו גם במשחק הזה, בנוסף למשחקים שהם כבר נמצאים בהם.'
           : 'מי שנוסף כאן מופיע בשמו ברגע שהוא מתקשר ומקיש את קוד המשחק. הוא נספר במשתתפים רק אחרי שהתקשר.'}
       </p>
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error" ref={topRef}>{error}</div>}
       {result && (
-        <div className={`alert ${result.errors.length ? 'alert-error' : 'alert-ok'}`}>
+        <div ref={topRef} className={`alert ${result.errors.length ? 'alert-error' : 'alert-ok'}`}>
           <b>{result.summary}</b>
-          {(result.errors.length > 0 || result.kept.length > 0) && (
+          {(result.errors.length > 0 || result.kept.length > 0 || result.notes.length > 0) && (
             <ul className="import-errors">
               {result.errors.map((e, i) => <li key={`e${i}`}>{[e.name, e.phone].filter(Boolean).join(' · ')}{e.name || e.phone ? ': ' : ''}{e.error}</li>)}
               {result.kept.map((k, i) => <li key={`k${i}`}>{k.name} · {k.phone}: המספר כבר רשום בשם &quot;{k.kept}&quot;, והשם לא שונה</li>)}
+              {result.notes.map((n, i) => <li key={`n${i}`}>{[n.name, n.phone].filter(Boolean).join(' · ')}: {n.note}</li>)}
             </ul>
           )}
         </div>
@@ -148,9 +200,54 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
               id="gp_text" rows={5} value={text} onChange={(e) => setText(e.target.value)}
               placeholder={'ישראל ישראלי 050-1234567\nמשה כהן 052-7654321'}
             />
-            <p className="hint">אפשר להדביק ישר מאקסל.{good.length > 0 && <> נקלטו <b>{good.length}</b> שורות.</>}</p>
+            <p className="hint">אפשר להדביק ישר מאקסל.{good.length > 0 && <> נקלטו <b>{good.length}</b> שורות.</>}{twice > 0 && <> <b>{twice}</b> כבר מופיעים בקובץ ויתווספו פעם אחת.</>}</p>
             {bad.length > 0 && (
               <ul className="import-errors">{bad.map((l, i) => <li key={i}>{l.error}: {l.raw}</li>)}</ul>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="gp_file">או העלאה מאקסל</label>
+            <div
+              className={`gp-drop ${over ? 'over' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
+              onDrop={(e) => { e.preventDefault(); setOver(false); readFile(e.dataTransfer.files[0]); }}
+            >
+              <input
+                ref={fileRef} type="file" id="gp_file" accept=".xlsx,.csv" hidden
+                onChange={(e) => { readFile(e.target.files[0]); e.target.value = ''; }}
+              />
+              <button type="button" className="btn btn-outline btn-sm" disabled={busy || reading} onClick={() => fileRef.current?.click()}>
+                {reading ? 'קורא את הקובץ…' : file ? 'החלפת הקובץ' : 'בחירת קובץ'}
+              </button>
+              <span className="hint">או גרירה לכאן</span>
+              <a href="/api/players/template.xlsx">הורדת תבנית לאקסל</a>
+            </div>
+            <p className="hint">השורה הראשונה בקובץ היא כותרות – השחקנים נקראים משורה 2. שם וטלפון חובה, אייקון וצבע – רשות.</p>
+            {file && (
+              <div className="gp-file">
+                <div className="gp-file-head">
+                  <b>📄 {file.name}</b>
+                  <span>{fileGood.length ? `נקראו ${people(fileGood.length)}` : 'אין שחקנים להוספה'}{fileBad.length > 0 && ` · ${fileBad.length === 1 ? 'שורה אחת לא תיקלט' : `${fileBad.length} שורות לא ייקלטו`}`}</span>
+                  <button type="button" className="link-btn" onClick={dropFile}>הסרת הקובץ</button>
+                </div>
+                {(fileBad.length > 0 || fileNoted.length > 0) && (
+                  <ul className="import-errors">
+                    {fileBad.map((r) => <li key={r.line} className="bad">שורה {r.line}{r.name && ` · ${r.name}`}: {r.error}</li>)}
+                    {fileNoted.map((r) => <li key={r.line}>שורה {r.line} · {r.name}: {r.notes.join(' · ')}</li>)}
+                  </ul>
+                )}
+                {fileGood.length > 0 && (
+                  <ol className="gp-rows">
+                    {fileGood.map((r) => (
+                      <li key={r.line}>
+                        <Avatar avatar={{ text: r.avatar_text, color: r.avatar_color }} name={r.name} size={26} />
+                        <b>{r.name}</b><small dir="ltr">{r.phone}</small>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
             )}
           </div>
           {choices.length > 0 && (

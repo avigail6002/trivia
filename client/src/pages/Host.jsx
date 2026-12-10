@@ -62,7 +62,7 @@ const isTyping = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagN
 function moveFocus(dir) {
   const root = document.querySelector('.host');
   if (!root) return;
-  const els = [...root.querySelectorAll('button:not(:disabled):not(.hp-edit), a[href], [tabindex="0"]')]   // בלי כפתורי העריכה של השחקנים
+  const els = [...root.querySelectorAll('button:not(:disabled):not(.hp-edit):not(.pick-for), a[href], [tabindex="0"]')]   // בלי כפתורי העריכה של השחקנים
     .filter((el) => el.offsetParent !== null);
   if (!els.length) return;
   const i = els.indexOf(document.activeElement);
@@ -319,7 +319,7 @@ export default function Host() {
 
             {phase === 'ended' && <Podium players={players} />}
 
-            {state.avatarPick && <PickerPanel players={players} />}
+            {state.avatarPick && <PickerPanel players={players} onPickFor={(p) => setEditing({ ...p, pickIcon: true })} />}
           </div>
 
           {/* ---------- פעולות ---------- */}
@@ -438,12 +438,12 @@ export default function Host() {
             <button
               type="button" className="btn btn-outline btn-sm hp-add" title="רישום שחקנים מראש, כדי שיופיעו בשמם כשיתקשרו"
               onClick={(e) => { e.currentTarget.blur(); setAdding(true); }}
-            >+ הוספת שחקנים</button>
+            >+ הוספת שחקנים (גם מאקסל)</button>
           )}
         </aside>
       </div>
       <PlayerForm
-        player={editing} onClose={() => setEditing(null)} onChanged={reload}
+        player={editing} gameId={id} pickIcon={Boolean(editing?.pickIcon)} onClose={() => setEditing(null)} onChanged={reload}
         onSaved={() => { toast('הפרטים עודכנו'); setEditing(null); reload(); }}
       />
       <GamePlayersDialog open={adding} gameId={id} fixed onClose={() => setAdding(false)} onDone={reload} />
@@ -575,14 +575,26 @@ function YemotLog({ gameId, byId }) {
 }
 
 // ---------- בחירת אייקונים: מי בחר מה ----------
-function PickerPanel({ players }) {
+function PickerPanel({ players, onPickFor }) {
   const owner = new Map(players.filter((p) => p.avatar?.text && !p.avatar?.url).map((p) => [p.avatar.text, p]));
   const waiting = players.filter((p) => p.avatar?.url || !ICONS.some((i) => i.e === p.avatar?.text));
   return (
     <div className="host-picker">
       <p className="big-note">😀 מסך בחירת האייקונים פתוח</p>
       <p className="hint">השחקנים מקישים בטלפון את מספר האייקון וסולמית. אייקון שנבחר ננעל לשחקן ומתעדכן בטבלה. סגירה: <kbd>A</kbd> או <kbd>Esc</kbd>.</p>
-      {waiting.length > 0 && <p className="hint">עוד לא בחרו ({waiting.length}): {waiting.map((p) => p.name).join(', ')}</p>}
+      {waiting.length > 0 && (
+        <>
+          <p className="hint">עוד לא בחרו ({waiting.length}). מישהו לא מצליח להקיש? לחצו על שמו כדי לבחור עבורו:</p>
+          <div className="pick-for-list">
+            {waiting.map((p) => (
+              <button
+                type="button" key={p.id} className="pick-for" title={`לבחור אייקון עבור ${p.name}`}
+                onClick={(e) => { e.currentTarget.blur(); onPickFor(p); }}
+              ><Avatar avatar={p.avatar} name={p.name} size={24} /><b>{p.name}</b><span>לבחור עבורו</span></button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="icon-mini-grid">
         {visibleIconsFor(players).map((ic) => {
           const p = owner.get(ic.e);
@@ -985,7 +997,7 @@ function sortEvening(players) {
 function EditButton({ player, onEdit }) {
   return (
     <button
-      type="button" className="hp-edit" title={`עריכת ${player.name}`} aria-label={`עריכת ${player.name}`}
+      type="button" className="hp-edit" title={`עריכת ${player.name}: שם, טלפון ואייקון`} aria-label={`עריכת ${player.name}`}
       onClick={(e) => { e.currentTarget.blur(); onEdit(player); }}
     >✎</button>
   );
