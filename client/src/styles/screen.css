@@ -121,7 +121,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-ft .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(255,255,255,.95), 0 .5rem 1.4rem rgba(0,0,0,.45); }
 .sx-ft-name {
   margin-top: .45rem; padding: .1rem .7rem; border-radius: 1rem; white-space: nowrap;
-  max-width: calc(var(--av) * 1.9 + 1.5rem); overflow: hidden; text-overflow: ellipsis;
+  max-width: min(calc(var(--av) * 1.9 + 1.5rem), var(--nw, 100rem)); overflow: hidden; text-overflow: ellipsis; /* --nw: רוחב התא – לא עולים על השם של השכן */
   background: rgba(8,12,26,.78); color: #fff; font-weight: 800; line-height: 1.2;
   font-size: max(1.05rem, calc(var(--av) * .2));
   box-shadow: 0 .2rem .6rem rgba(0,0,0,.35);
@@ -1392,9 +1392,9 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-ft-name, .sx-ft-tag { position: relative; z-index: 2; } /* מעל ההילה של האייקון */
 .sx-mark3.is-ok { top: -14%; left: -26%; width: calc(var(--av) * .46); height: calc(var(--av) * .46); min-width: 2.1rem; min-height: 2.1rem; font-size: max(1.4rem, calc(var(--av) * .3)); }
 /* הרבה שחקנים: השם נצמד לאייקון, ובתגית רק המספר – כדי שהשם והניקוד יישארו גדולים */
-.sx-field.is-crowd .sx-ft-name { margin-top: -.45rem; padding: 0 .6rem; font-size: 1.6rem; max-width: 6.8rem; }
+.sx-field.is-crowd .sx-ft-name { margin-top: -.45rem; padding: 0 .6rem; font-size: 1.6rem; max-width: min(6.8rem, var(--nw, 100rem)); }
 /* במגש השחקנים מוקטנים יחד עם השם – לכן השם גדול יותר, ברוחב התא */
-.sx-field.is-crowd .sx-ft.is-tray .sx-ft-name { padding: 0 .25rem; font-size: 1.8rem; line-height: 1.15; max-width: 6.8rem; }
+.sx-field.is-crowd .sx-ft.is-tray .sx-ft-name { padding: 0 .25rem; font-size: 1.8rem; line-height: 1.15; max-width: min(6.8rem, var(--nw, 100rem)); }
 .sx-field.is-crowd .sx-ft-tag { margin-top: .15rem; padding: 0 .55rem; font-size: 1.7rem; }
 .sx-field.is-crowd .sx-ft-tag b { font-size: 1.1em; }
 .sx-field.is-crowd .sx-ft-time.is-fast { display: inline; margin-inline-start: .3em; font-size: .8em; }

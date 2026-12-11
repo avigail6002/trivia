@@ -90,8 +90,9 @@ async function unitScoring() {
   }
   check('unit: screen – a higher score is never shown below a lower one', placeOk);
   check('unit: correct = acc ≥ 0.9', S.isCorrect(0.9) && !S.isCorrect(0.8999));
-  check('unit: boomHeat', S.boomHeat(4321, 4321) === 1 && near(S.boomHeat(1000, 4321), 1 - 3321 / 5678) && S.boomHeat(9999, 1000) === 0 && S.boomHeat(0, 9000) === 0 && S.boomHeat(4320, 4321) > S.boomHeat(4300, 4321));
-  check('unit: boomHeat one off is boiling but not a hit', [1000, 4321, 9999, 10341].every((t) => { const h = S.boomHeat(t - 1, t); return h > 0.999 && h < 1; }));
+  check('unit: boomHeat', S.boomHeat(4321, 4321) === 1 && near(S.boomHeat(1000, 4321), 1000 / 4321) && near(S.boomHeat(400, 2700), 400 / 2700) && near(S.boomHeat(5400, 4000), 1 - 1400 / 4000) && S.boomHeat(8000, 4000) === 0 && S.boomHeat(9999, 1000) === 0 && S.boomHeat(0, 9000) === 0 && S.boomHeat(4320, 4321) > S.boomHeat(4300, 4321));
+  check('unit: boomHeat one off is boiling but not a hit', [1000, 4321, 9999, 10341].every((t) => { const h = S.boomHeat(t - 1, t); return h >= 0.999 && h < 1; }));
+  check('unit: boomTrend by distance (also past double the target, where heat is 0)', S.boomTrend(null, 5, 10) === null && S.boomTrend(9000, 6000, 2700) === 'warmer' && S.boomTrend(6000, 9000, 2700) === 'colder' && S.boomTrend(2600, 2800, 2700) === 'same');
   check('unit: heat bands', S.bandOf(0.95).name === 'רותח' && S.bandOf(0.9).name === 'רותח' && S.bandOf(0.75).name === 'חם' && S.bandOf(0.5).name === 'פושר' && S.bandOf(0.2).name === 'קר' && S.bandOf(0.1).name === 'קפוא');
   check('unit: trend', S.trend(null, 0.5) === null && S.trend(0.4, 0.5) === 'warmer' && S.trend(0.6, 0.5) === 'colder' && S.trend(0.5, 0.5) === 'same');
   // הדגמת הספק: 10 שחקנים → 1,1,2,1,2,1

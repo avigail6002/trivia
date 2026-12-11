@@ -327,7 +327,8 @@ const SCHEMA = {
     closed_at       TEXT,
     req_product_id  INTEGER,                           -- בקשת רכישה בהעברה: החבילה המבוקשת
     req_players     INTEGER,                           -- בקשת רכישה: מספר המשתתפים המבוקש
-    req_coupon_id   INTEGER                            -- הקופון שנוצר לבקשה
+    req_coupon_id   INTEGER,                           -- הקופון שנוצר לבקשה
+    req_coupon_mailed_at TEXT                          -- מתי נשלח ללקוח מייל "יש לך קופון" (בסגירת הפנייה)
   )`,
   ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

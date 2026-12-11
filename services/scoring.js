@@ -114,14 +114,21 @@ function points(acc, ms, limitSec, exactBonus = DEFAULT_EXACT_BONUS) {
 
 const isCorrect = (acc) => Number(acc) >= CORRECT_FROM;
 
-// חום בבום: יחסי (ליניארי) למרחק מהתשובה. 1 = פגיעה, 0 = המספר הכי רחוק שאפשר להקיש באותו מספר ספרות.
-// כך טעות של 1 ממש צמודה ל-100%, וכל ניחוש קרוב יותר תמיד חם יותר
+// חום בבום: יחסי (ליניארי) למרחק מהתשובה, ביחס לתשובה עצמה. 1 = פגיעה, 0 = רחוק ממנה כגודלה (0, או כפול ממנה ומעלה).
+// כך הגובה במסך פרופורציוני: יעד 2700, ניחוש 400 ← כ-15% (שביעית). כל ניחוש קרוב יותר תמיד חם יותר
 function boomHeat(guess, target) {
   const g = Number(guess);
   const t = Math.abs(Number(target));
   if (!Number.isFinite(g) || !Number.isFinite(t)) return 0;
-  const top = 10 ** String(Math.trunc(t)).length - 1;   // יעד בן 4 ספרות → 9999
-  return clamp01(1 - Math.abs(g - t) / Math.max(t, top - t));
+  const span = t || 9;   // יעד 0: אין גודל להשוות אליו – הסקאלה של ספרה אחת
+  return clamp01(1 - Math.abs(g - t) / span);
+}
+
+// מגמה בבום – לפי המרחק עצמו ולא לפי החום: מעבר לכפול מהיעד החום כבר 0, ועדיין רואים התקרבות / התרחקות
+function boomTrend(prevGuess, guess, target) {
+  if (prevGuess == null) return null;
+  const t = Number(target);
+  return trend(-Math.abs(Number(prevGuess) - t), -Math.abs(Number(guess) - t));
 }
 
 // השוואה לניחוש הקודם
@@ -156,7 +163,7 @@ function drawTarget(prime = false, rnd = Math.random) {
 }
 
 module.exports = {
-  BANDS, band, bandOf, accuracy, speed, points, accuracyFirst, isCorrect, boomHeat, trend, elimQuota,
+  BANDS, band, bandOf, accuracy, speed, points, accuracyFirst, isCorrect, boomHeat, boomTrend, trend, elimQuota,
   isPrime, drawTarget, toleranceOf,
   FAST_MS, MAX_POINTS, ACC_SHARE, SPEED_SHARE, CORRECT_FROM, POLL_RANGE, DEFAULT_EXACT_BONUS,
 };

@@ -764,9 +764,15 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .hp-waiting { flex: 0 1 auto; min-height: 0; max-height: 40vh; overflow-y: auto; margin-top: 10px; border-top: 1px dashed var(--line); }
 .hp-waiting summary { cursor: pointer; font-weight: 700; font-size: .88rem; color: var(--muted); position: sticky; top: 0; z-index: 1; background: var(--paper); padding: 8px 0 4px; }
 .hp-waiting small { justify-content: flex-end; color: var(--muted); }
-.hp-add { flex: none; margin-top: 10px; align-self: flex-start; }
+.hp-foot { flex: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.hp-foot:empty { display: none; }
 .boom-pick.gp-pick { display: block; background: none; padding: 0; border: 0; }
 .gp-known { max-height: 190px; overflow-y: auto; margin-top: 8px; }
+/* סינון השחקנים הרשומים לפי משחק + חיפוש, באותה שורה (במסך צר – זה מתחת לזה). הבחירה בגודל של שדה החיפוש, לא הקטן של .boom-pick */
+.gp-pick-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-pick-bar select, .gp-pick-bar input { flex: 1 1 220px; width: auto; min-width: 0; }
+.boom-pick .gp-pick-bar select { padding: 11px 14px; font-size: 1.05rem; }
+.gp-all { margin-top: 8px; font-size: .9rem; }
 .gp-names { font-weight: 600; max-height: 160px; overflow-y: auto; }
 /* העלאת שחקנים מאקסל */
 .gp-drop { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 12px 14px; border: 2px dashed var(--gold-soft); border-radius: var(--radius); background: #fff; }
@@ -1305,6 +1311,7 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .code-chip.small { font-size: .82rem; letter-spacing: 1px; padding: 0 6px; }
 .badge.purchase-paid, .badge.purchase-granted, .badge.acc-active { color: var(--success); border-color: #B9CFC0; background: #E7F0EA; }
 .badge.purchase-pending { color: #8A6A2E; border-color: var(--gold-soft); background: var(--gold-pale); }
+.badge.purchase-prepaid { color: var(--success); border-color: var(--gold-soft); background: var(--gold-pale); }
 .badge.purchase-failed, .badge.purchase-refunded, .badge.acc-blocked { color: var(--burgundy); border-color: #DDB7BC; background: #F6E6E8; }
 .plan-badge { color: var(--navy); border-color: var(--gold-soft); }
 .owner-email { font-size: .85rem; color: var(--muted); }
@@ -1407,6 +1414,10 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .check-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 12px; }
 .check-group legend { font-weight: 600; color: var(--navy); font-size: .92rem; padding: 0 6px; }
 .check-group .check-line { margin-top: 6px; font-weight: 400; }
+/* טופס קופון: שליחה במייל "יש לך קופון" אחרי השמירה */
+.coupon-mail { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+.coupon-mail .check-line { margin-top: 0; }
+.coupon-mail label[for] { display: block; margin-top: 10px; }
 .audit-details { font-size: .78rem; color: var(--muted); direction: ltr; unicode-bidi: plaintext; word-break: break-all; }
 
 /* ---------- בועה לטקסט שנחתך (overflowTip.js) ---------- */
@@ -1591,6 +1602,13 @@ a.code-chip { text-decoration: none; }
 .transfer-stage { margin: 10px 0; font-weight: 600; color: var(--muted); }
 .transfer-stage.is-action { color: var(--burgundy); }
 .transfer-request .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* פנייה כללית → בקשת רכישה: בחירת חבילה ומשתתפים */
+.transfer-setup .inline-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.transfer-setup .inline-row select { flex: 1 1 260px; min-width: 0; }
+.transfer-setup .inline-row input { flex: 0 1 150px; }
+.transfer-paid { color: var(--success); }
+.coupon-pay { margin-bottom: 16px; }
+.coupon-pay .row { margin-top: 6px; }
 .transfer-settings textarea { width: 100%; }
 .transfer-settings .hint { margin: 4px 0 8px; }
 .transfer-settings .actions { margin-top: 8px; }

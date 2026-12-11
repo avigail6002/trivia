@@ -25,6 +25,7 @@ const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם ה�
 
 const TIMED = ['open', 'est_open'];
 const PRE = ['intro', 'show', 'options', 'est_show'];   // שלבי הכנה לפני המענה (טיימר לפי state.pre)
+const SCORING = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom'];   // הניקוד עוד מחושב – אין איפוס נקודות (game.resetPoints)
 
 const STAGE_LABEL = {
   idle: 'מוכנה לפתיחה',
@@ -131,6 +132,30 @@ export default function Host() {
     await run(action, body);
   };
 
+  // איפוס הנקודות של כל השחקנים: המשחק ממשיך מאותו מקום (לא כמו "התחלה מחדש")
+  const resetAllPoints = async (e) => {
+    e.currentTarget.blur();
+    if (busyRef.current) return;
+    const ok = await confirm({
+      title: 'לאפס את הנקודות של כל השחקנים?',
+      text: 'הניקוד של כל השחקנים במשחק – בפרק ובטבלת הערב – יחזור ל-0, כולל בונוסי הבום. התשובות, ההדחות והניצחונות בפרקים נשארים, והמשחק ממשיך מאותו מקום. אי אפשר לבטל.',
+      ok: 'איפוס נקודות', tone: 'danger',
+    });
+    if (!ok) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const r = await api(`/api/games/${id}/players/reset-points`, { method: 'POST', body: {} });
+      toast(r.reset ? `הנקודות אופסו (${r.reset} שחקנים)` : 'לא היו נקודות לאפס');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const primary = state ? primaryFor(state, now) : null;
   const toggleBoard = () => act('leaderboard', { show: !state.showLeaderboard });
   const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !PRE.includes(state.stage) && state.stage !== 'boom';
@@ -225,6 +250,7 @@ export default function Host() {
     .filter((r) => (respondKind ? r.kind === respondKind : r.kind === 'answer' || r.kind === 'gallery'))
     .map((r) => r.player_id));
   const respondedLabel = respondKind === 'estimate' ? 'העריכו' : respondKind === 'vote' ? 'הצביעו' : 'ענו';
+  const scoringNow = game.status === 'live' && SCORING.includes(state.stage);
 
   return (
     <div className="host">
@@ -434,12 +460,21 @@ export default function Host() {
                 .then(reload).catch((err) => toast(err.message, 'error'))}
             />
           )}
-          {game.status !== 'ended' && (
-            <button
-              type="button" className="btn btn-outline btn-sm hp-add" title="רישום שחקנים מראש, כדי שיופיעו בשמם כשיתקשרו"
-              onClick={(e) => { e.currentTarget.blur(); setAdding(true); }}
-            >+ הוספת שחקנים (גם מאקסל)</button>
-          )}
+          <div className="hp-foot">
+            {game.status !== 'ended' && (
+              <button
+                type="button" className="btn btn-outline btn-sm" title="רישום שחקנים מראש, כדי שיופיעו בשמם כשיתקשרו"
+                onClick={(e) => { e.currentTarget.blur(); setAdding(true); }}
+              >+ הוספת שחקנים (גם מאקסל)</button>
+            )}
+            {players.some((p) => p.evening_score) && (
+              <button
+                type="button" className="btn btn-ghost btn-sm" disabled={busy || scoringNow}
+                title={scoringNow ? 'אפשר לאפס אחרי החשיפה, או לפני שפותחים את השאלה הבאה' : 'הניקוד של כל השחקנים חוזר ל-0, והמשחק ממשיך מאותו מקום. לשחקן אחד – דרך ✎'}
+                onClick={resetAllPoints}
+              >↺ איפוס נקודות</button>
+            )}
+          </div>
         </aside>
       </div>
       <PlayerForm

@@ -8,6 +8,7 @@
 //   CONTACT_EMAIL    – הכתובת שמקבלת את הפניות מהאתר (בלעדיה – הכתובת הראשונה ב-ADMIN_EMAIL)
 //   PUBLIC_URL       – כתובת האתר, לקישורים שבמיילים
 const templates = require('./mailTemplates');
+const coupons = require('./coupons');
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 10000;
@@ -78,10 +79,12 @@ function header(h = templates.header()) {
   return `${open}<b style="color:${h.bg === 'light' ? '#1B2A41' : '#FFD23F'};font-size:22px">7-בום</b></div>`;
 }
 
-// { greeting, lines: [...], quote: טקסט חופשי (הודעה), button: { label, url }, footnote } → { text, html }
-function compose({ greeting = '', lines = [], quote = '', button = null, footnote = '', hdr = undefined }) {
+// { greeting, lines: [...], code: { label, value } (קוד במסגרת בולטת), after: [שורות אחרי הקוד], quote: טקסט חופשי (הודעה),
+//   button: { label, url }, footnote } → { text, html }
+function compose({ greeting = '', lines = [], code = null, after = [], quote = '', button = null, footnote = '', hdr = undefined }) {
   const text = [
-    greeting, ...lines, quote && `\n${quote}\n`, button && `${button.label}: ${button.url}`, footnote && `\n${footnote}`,
+    greeting, ...lines, code && `\n${code.label} ${code.value}\n`, ...after, quote && `\n${quote}\n`,
+    button && `${button.label}: ${button.url}`, footnote && `\n${footnote}`,
   ].filter(Boolean).join('\n');
 
   const p = (s) => `<p style="margin:0 0 14px">${withBreaks(s)}</p>`;
@@ -91,6 +94,11 @@ function compose({ greeting = '', lines = [], quote = '', button = null, footnot
   <div style="padding:24px">
     ${greeting ? p(greeting) : ''}
     ${lines.map(p).join('')}
+    ${code ? `<div style="margin:4px 0 18px;padding:14px 16px;border:2px dashed #FF7A00;border-radius:12px;background:#FFF8F0;text-align:center">
+      <div style="font-size:14px;color:#5E6478;margin-bottom:6px">${esc(code.label)}</div>
+      <div dir="ltr" style="font-family:'Courier New',Courier,monospace;font-size:26px;font-weight:bold;letter-spacing:3px;color:#1B2A41">${esc(code.value)}</div>
+    </div>` : ''}
+    ${after.map(p).join('')}
     ${quote ? `<div style="margin:0 0 16px;padding:12px 16px;border-right:4px solid #FF7A00;background:#F7F8FC;border-radius:8px">${withBreaks(quote)}</div>` : ''}
     ${button ? `<p style="margin:20px 0"><a href="${esc(button.url)}" style="display:inline-block;background:#1B2A41;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">${esc(button.label)}</a></p>
     <p style="margin:0 0 14px;font-size:13px;color:#5E6478">אם הכפתור לא עובד, העתיקו את הקישור: <span dir="ltr">${esc(button.url)}</span></p>` : ''}
@@ -126,6 +134,13 @@ const BUILD = {
     ],
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
   }),
+  // הקוד במסגרת; שורת התוקף רק לקופון עם תאריך תפוגה
+  coupon: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')],
+    code: { label: t('code_label'), value: v.code },
+    after: [v.valid_until ? t('valid_line') : '', t('howto')],
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
   test: (t) => ({ subject: t('subject'), lines: [t('body')] }),
 };
 
@@ -133,7 +148,8 @@ const BUILD = {
 function build(id, vars = {}, overrides = null, hdr = undefined) {
   const m = BUILD[id](templates.texts(id, vars, overrides), vars);
   const lines = m.lines.filter(Boolean);
-  return { subject: m.subject, ...compose({ ...m, lines, hdr }) };
+  const after = (m.after || []).filter(Boolean);
+  return { subject: m.subject, ...compose({ ...m, lines, after, hdr }) };
 }
 
 // תצוגה מקדימה עם פרטים לדוגמה
@@ -142,6 +158,7 @@ function preview(id, overrides = null, hdr = undefined) {
   const url = {
     reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`,
     ticket_admin: `${publicUrl()}/admin/manage/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
+    coupon: `${publicUrl()}/admin/account`,
   }[id];
   return build(id, { ...v, url }, overrides, hdr);
 }
@@ -172,6 +189,17 @@ function sendTicketReply(ticket, body) {
   });
 }
 
+// "יש לך קופון" – בסגירת פנייה שנוצר בה קופון, או מטופס הקופון. name – שם הלקוח (ריק = "שלום,").
+// הכפתור: קופון לחבילה אחת – פותח ישר את הקנייה שלה עם הקוד; אחרת – לדף החשבון
+function sendCoupon(c, { to, name = '' }) {
+  const base = `${publicUrl()}/admin/account`;
+  const url = c.product_ids.length === 1 ? `${base}?buy=${c.product_ids[0]}&code=${encodeURIComponent(c.code)}` : base;
+  return send({
+    to, toName: name, link: url,
+    ...build('coupon', { name, code: c.code, benefit: coupons.benefitText(c), valid_until: coupons.validText(c.valid_until), url }),
+  });
+}
+
 // המנהלת עדכנה את פרטי החשבון. changes: { email?: { from, to }, password?: סיסמה חדשה (נשלחת) או true (בלי לשלוח אותה) }
 // נשלח לכתובת הנוכחית; בשינוי מייל – גם לכתובת הקודמת (שהבעלים יידע)
 async function sendAccountChanged(account, changes) {
@@ -192,5 +220,5 @@ function sendTest(to, id = 'test', overrides = null) {
 
 module.exports = {
   send, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
-  sendReset, sendTicketToAdmin, sendTicketReply, sendAccountChanged, sendTest,
+  sendReset, sendTicketToAdmin, sendTicketReply, sendCoupon, sendAccountChanged, sendTest,
 };

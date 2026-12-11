@@ -54,6 +54,7 @@ export function localInput(ms) {
 export const PURCHASE_STATUS = {
   pending: 'ממתינה לתשלום',
   paid: 'שולמה',
+  prepaid: 'שולמה – ממתינה למימוש הקופון',   // העברה שאושרה בפנייה; נספרת בהכנסות, החבילה – כשהקופון ממומש
   failed: 'נכשלה / בוטלה',
   refunded: 'הוחזרה',
   granted: 'ניתנה ידנית',
@@ -77,6 +78,7 @@ export const screenUrl = (id, key) => `/screen/${id}${key ? `?k=${encodeURICompo
 export const PAY_LABEL = {
   coupon: 'קופון', manual: 'תשלום ידני', card: 'סליקה', grant: 'מתן ידני (ללא תשלום)', free: 'חינם',
   trial: 'ניסיון חינם', admin: 'משחק של המנהלת', none: 'טרם הופעל',
+  transfer: 'העברה בנקאית',   // רק לסינון המכירות (תשלום ידני בהעברה)
 };
 
 // אמצעי תשלום ידני

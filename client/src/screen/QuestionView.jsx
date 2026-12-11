@@ -21,6 +21,7 @@ const labelH = (av, crowd) => (crowd ? 4.3 : nameH(av) + 0.8 + Math.max(1.7, av 
 const cellW = (av, crowd) => (crowd ? Math.max(av + 1.4, 7) : Math.max(av + 2.4, Math.max(1.7, av * 0.26) * 5.5));
 // במגש, בתצוגה צפופה: תא ברוחב השם
 const trayW = (av, crowd) => Math.max(av + (crowd ? 0.4 : 2.4), 6);
+const NAME_GAP = 0.4; // רווח בין שמות של שכנים (rem)
 
 // שלבי החשיפה (מספר ה-phase):
 // 0 – התשובה נחשפת בלוח; האייקונים עדיין במגש
@@ -204,18 +205,20 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
     // מגש (לפני החשיפה, ובשני שלביה הראשונים – כולל סימון ה-V)
     if (ph < 2) {
       // בזמן המענה – במגש שבתחתית; בתחילת החשיפה – על כל השטח הפנוי שליד לוח התשובה (בגדול, עם אחוז הדיוק)
+      // רוחב התא (ב-k=1) – השם מתחת לאייקון לא עובר אותו, כדי לא לעלות על השכן
+      const cw = ph < 0 ? trayW(av, crowd) : crowd ? cellW(av, true) : Math.max(av + 3, 12.5);
       const { k, pos } = ph < 0
         ? packRows(
           trayOrder,
           { x0: galW + 4 * rem, x1: W - 4 * rem, y0: H - (TRAY_H - 0.2) * rem, y1: H - 1.6 * rem },
-          { w: trayW(av, crowd) * rem, h: (av + nameH(av, crowd)) * rem }, avPx, Math.min(1.15, 7.4 / av),
+          { w: cw * rem, h: (av + nameH(av, crowd)) * rem }, avPx, Math.min(1.15, 7.4 / av),
         )
         : packRows(
           trayOrder,
           { x0: galW + 2.4 * rem, x1: galW + 2.4 * rem + fieldW, y0: top + 1.6 * rem, y1: H - 1.4 * rem },
-          { w: (crowd ? cellW(av, true) : Math.max(av + 3, 12.5)) * rem, h: (av + labelH(av, crowd) + 0.6) * rem }, avPx, Math.min(1.5, 10 / av), true,
+          { w: cw * rem, h: (av + labelH(av, crowd) + 0.6) * rem }, avPx, Math.min(1.5, 10 / av), true,
         );
-      trayOrder.forEach((id, i) => { const pt = pos.get(id); if (pt) items.set(id, { ...pt, k, delay: 0, i }); });
+      trayOrder.forEach((id, i) => { const pt = pos.get(id); if (pt) items.set(id, { ...pt, k, delay: 0, i, nw: cw - NAME_GAP }); });
       return items;
     }
     // שדה הניקוד
@@ -226,7 +229,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
     byScore.forEach((p, i) => {
       const pt = (ph >= 3 ? field.iced : field.pos).get(p.id);
       const delay = Math.round(i * stagger);
-      items.set(p.id, { ...pt, k: 1, delay: ph >= 3 ? 0 : delay, tagDelay: delay + 500 });
+      items.set(p.id, { ...pt, k: 1, delay: ph >= 3 ? 0 : delay, tagDelay: delay + 500, nw: cellW(field.av, field.crowd) - NAME_GAP });
     });
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,7 +264,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       if (outMode) cls += ' is-fall';
       else return; // עובר ליציע – מוצג ברשימת היציע
     }
-    items.push({ p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true });
+    items.push({ p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true, nw: pt.nw });
   });
 
   // יציע

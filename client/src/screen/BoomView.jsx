@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import Field from './Field.jsx';
-import { FIRE_LABEL_W, FIRE_Y, bandOf, firstName, fmt, heatColor, unit01 } from './heat.js';
+import { FIRE_LABEL_W, FIRE_Y, bandOf, fmt, heatColor, nameVariants, unit01 } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
 import { FireLine, GalleryStrip, QuestionText, TopBar } from './parts.jsx';
 import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
@@ -132,7 +132,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
     let px = x, py = y, k = 1;
     if (isWinner && hitPhase >= 3) { px = (galW + W - PANEL_W * rem) / 2; py = H * 0.6; k = 13 / av; }
     const champ = isWinner && hitPhase >= 3; // בזום: השם והבונוס מוצגים בגדול מתחת
-    items.push({ p, x: px, y: py, av, k, cls, z: isWinner ? 6 : 4, dur: champ ? 1300 : 900, extra, tag: champ ? null : tag, name: !champ });
+    items.push({ p, x: px, y: py, av, k, cls, z: isWinner ? 6 : 4, dur: champ ? 1300 : 900, extra, tag: champ ? null : tag, name: !champ, nw: slot - 0.4 });
 
     if (last && prev && !hit) {
       const y0 = yOf(unit01(prev.heat) ?? 0);
@@ -185,7 +185,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
             return (
               <div key={`${g.player_id}:${g.seq}`} className="sx-feed-row" style={{ '--c': b?.color }}>
                 <span className="sx-feed-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
-                <FitText className="sx-feed-name" min={0.6}>{firstName(p.name)}</FitText>
+                <FitText className="sx-feed-name" min={0.6} variants={nameVariants(p.name)} />
                 <b dir="ltr">{g.value}</b>
                 <span className="sx-feed-band">{b?.name}</span>
                 {tr && <span className={`sx-feed-tr ${tr.c}`}>{tr.a}</span>}

@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
-import { FIRE_Y, TIMED, bandOf, firstName } from './heat.js';
+import { FIRE_Y, TIMED, bandOf, nameVariants, shortName } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
@@ -126,7 +126,7 @@ export function AvatarPicker({ players }) {
             <div key={ic.n} className={`sx-pick ${p ? 'is-taken' : ''}`} style={{ '--c': ic.c }}>
               <span className="sx-pick-n">{ic.n}</span>
               <span className="sx-pick-e">{ic.e}</span>
-              {p && <FitText className="sx-pick-who" min={0.6}>{firstName(p.name)}</FitText>}
+              {p && <FitText className="sx-pick-who" min={0.6} variants={nameVariants(p.name)} />}
             </div>
           );
         })}
@@ -134,7 +134,7 @@ export function AvatarPicker({ players }) {
       {without.length > 0 && (
         <div className="sx-picker-wait">
           <span>עוד לא בחרו:</span>
-          {without.slice(0, 30).map((p) => <b key={p.id}>{firstName(p.name)}</b>)}
+          {without.slice(0, 30).map((p) => <b key={p.id}>{shortName(p.name)}</b>)}
           {without.length > 30 && <b>+{without.length - 30}</b>}
         </div>
       )}
@@ -159,7 +159,7 @@ export function Token({ p, size = 'md', flipKey, enter = 'fly', delay = 0, arc, 
           <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
           {children}
         </span>
-        {name && <FitText className="sx-tok-name" min={0.7}>{firstName(p.name)}</FitText>}
+        {name && <FitText className="sx-tok-name" min={0.7} variants={nameVariants(p.name)} />}
       </div>
     </div>
   );

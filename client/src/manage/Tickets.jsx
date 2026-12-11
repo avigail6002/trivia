@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { PRODUCT_KIND, fmtDateTime, fmtValid, localInput, shekel } from '../components/format.js';
 import { ReplyBox, TICKET_STATUS, TOPICS, TicketStatus, TicketThread, messagePayload } from '../components/TicketThread.jsx';
 import { CouponForm } from './Coupons.jsx';
+import Modal from '../components/Modal.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 
 // פניות לקוחות (מנהלת): חיפוש וסינון, ההתכתבות המלאה בכל פנייה, מענה (נשלח ללקוח במייל) ושליטה בסטטוס
@@ -130,6 +131,8 @@ export function TicketDetail() {
   const [couponDraft, setCouponDraft] = useState(null);   // טופס הקופון עם פרטי הבקשה
   const [products, setProducts] = useState([]);
   const [transferDetails, setTransferDetails] = useState('');
+  const [changingProduct, setChangingProduct] = useState(false);   // בחירת חבילה אחרת לבקשה (לפני שנוצר קופון)
+  const [paying, setPaying] = useState(false);   // רישום התשלום לבקשה שכבר יש בה קופון
 
   // בקשת רכישה שעוד לא נשלח בה קופון – המענה (פרטי ההעברה) לא סוגר את הפנייה
   const apply = useCallback((d) => {
@@ -138,18 +141,18 @@ export function TicketDetail() {
   }, []);
   const load = useCallback(() => api(`/api/admin/tickets/${id}`).then(apply).catch((e) => setError(e.message)), [id, apply]);
   useEffect(() => { load(); }, [load]);
-  const hasRequest = Boolean(data?.ticket.request);
+  // החבילות ופרטי ההעברה – בכל פנייה (גם פנייה כללית יכולה להפוך לבקשת רכישה)
   useEffect(() => {
-    if (!hasRequest) return;
     api('/api/admin/products').then(setProducts).catch(() => {});
     api('/api/admin/settings').then((s) => setTransferDetails(s.transfer_details || '')).catch(() => {});
-  }, [hasRequest]);
+  }, []);
 
   const reply = async (body, files) => {
     try {
       const r = await api(`/api/admin/tickets/${id}/reply`, { method: 'POST', body: messagePayload({ body, close: closeOnReply }, files) });
       apply(r);
-      toast(r.sent ? 'המענה נשלח ללקוח במייל' : 'המענה נשמר, אבל שליחת המייל נכשלה', r.sent ? 'ok' : 'error');
+      if (r.coupon_sent) toast('המענה נשמר בפנייה, והלקוח קיבל מייל "יש לך קופון" עם הקוד');
+      else toast(r.sent ? 'המענה נשלח ללקוח במייל' : 'המענה נשמר, אבל שליחת המייל נכשלה', r.sent ? 'ok' : 'error');
       return true;
     } catch (err) {
       toast(err.message, 'error');
@@ -157,26 +160,49 @@ export function TicketDetail() {
     }
   };
 
-  // יצירת קופון לבקשה: חינם, לחבילה המבוקשת, רק למייל של הלקוח, שימוש אחד, במספר המשתתפים שביקש,
-  // ובתוקף לפי החבילה (מעכשיו: שעות התוקף של כרטיס לאירוע / אורך המנוי)
-  const openCoupon = () => {
-    const r = data.ticket.request;
+  // יצירת קופון לבקשה: הקוד לפי המייל של הלקוח (מה שלפני ה-@), חינם, לחבילה המבוקשת, רק למייל של הלקוח, שימוש אחד,
+  // במספר המשתתפים שביקש, ובתוקף לפי החבילה (מעכשיו: שעות התוקף של כרטיס לאירוע / אורך המנוי)
+  const openCoupon = async (tk = data.ticket) => {
+    const r = tk.request;
     const hours = couponHours(r);
+    let code = '';   // לא הצליח – ריק = קוד אקראי בשמירה
+    try {
+      code = (await api(`/api/admin/coupons/code-from-email?email=${encodeURIComponent(tk.email || '')}`)).code;
+    } catch { /* קוד אקראי */ }
     setCouponDraft({
-      code: '', kind: 'free', value: '0', product_ids: [r.product_id], allowed_emails: data.ticket.email || '',
+      code, kind: 'free', value: '0', product_ids: [r.product_id], allowed_emails: tk.email || '',
       max_uses: '1', per_account: 1, max_players: String(r.players || ''), valid_from: '',
       valid_until: hours ? localInput(Date.now() + hours * 3600 * 1000) : '', active: true,
-      note: `העברה בנקאית – פנייה #${data.ticket.id}`,
+      note: `העברה בנקאית – פנייה #${tk.id}`,
     });
   };
 
-  const couponSaved = async (c) => {
+  // pay – { amount (₪), ref } מהטופס: התשלום נרשם בהכנסות יחד עם קישור הקופון
+  const couponSaved = async (c, pay) => {
     setCouponDraft(null);
     try {
-      apply(await api(`/api/admin/tickets/${id}/coupon`, { method: 'POST', body: { coupon_id: c.id } }));
+      const r = await api(`/api/admin/tickets/${id}/coupon`, {
+        method: 'POST', body: { coupon_id: c.id, amount: pay?.amount ?? '', ref: pay?.ref ?? '' },
+      });
+      apply(r);
       setCloseOnReply(true);
-      setDraft({ text: couponMessage(data.ticket, c) });
-      toast('הקופון נוצר. ההודעה עם הקוד מוכנה למטה – בדקי ושלחי');
+      setDraft({ text: couponMessage(r.ticket, c) });
+      if (r.payment_error) toast(`הקופון נוצר, אבל רישום התשלום נכשל: ${r.payment_error}`, 'error');
+      else toast(`הקופון נוצר${r.payment ? ` והתשלום (${shekel(r.payment.paid_agorot)}) נרשם בהכנסות` : ''}. ההודעה עם הקוד מוכנה למטה – בשליחה והסגירה הלקוח יקבל מייל "יש לך קופון"`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  // פנייה כללית → בקשת רכישה (או החלפת החבילה), ואז הפעולה שנבחרה: פרטי ההעברה למענה / יצירת קופון
+  const setRequest = async (productId, players, action) => {
+    try {
+      const r = await api(`/api/admin/tickets/${id}/request`, { method: 'POST', body: { product_id: productId, players } });
+      apply(r);
+      setChangingProduct(false);
+      if (action === 'details') setDraft({ text: transferMessage(r.ticket, transferDetails), append: true });
+      else if (action === 'coupon') await openCoupon(r.ticket);
+      else toast('החבילה עודכנה');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -185,7 +211,10 @@ export function TicketDetail() {
   const setStatus = async (status) => {
     setBusy(true);
     try {
-      apply(await api(`/api/admin/tickets/${id}/status`, { method: 'POST', body: { status } }));
+      const r = await api(`/api/admin/tickets/${id}/status`, { method: 'POST', body: { status } });
+      apply(r);
+      if (r.coupon_sent) toast('הפנייה נסגרה, והלקוח קיבל מייל "יש לך קופון" עם הקוד');
+      if (r.coupon_failed) toast('הפנייה נסגרה, אבל שליחת המייל "יש לך קופון" נכשלה', 'error');
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -196,6 +225,11 @@ export function TicketDetail() {
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!data) return <p className="subtitle">טוען…</p>;
   const t = data.ticket;
+  // קופון שעוד לא נשלח עליו מייל – יישלח כשהפנייה נסגרת (במענה שסוגר: במקום מייל המענה הרגיל)
+  const couponPending = Boolean(t.request?.coupon_id && !t.request.coupon_mailed_at);
+  const replyNote = !couponPending ? 'המענה יישלח ללקוח במייל ויישמר בפנייה.'
+    : closeOnReply ? 'המענה יישמר בפנייה, ובמקום מייל המענה הרגיל הלקוח יקבל מייל "יש לך קופון" עם הקוד.'
+      : 'המענה יישלח ללקוח במייל ויישמר בפנייה. מייל "יש לך קופון" יישלח כשהפנייה תיסגר.';
   return (
     <>
       <div className="page-head">
@@ -223,17 +257,24 @@ export function TicketDetail() {
         <Link to={`/admin/manage/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>
       </div>
 
-      {t.request && (
+      {t.request && !changingProduct && (
         <RequestCard
           ticket={t} messages={data.messages} transferDetails={transferDetails}
           onDetails={() => setDraft({ text: transferMessage(t, transferDetails), append: true })}
-          onCoupon={openCoupon}
+          onCoupon={() => openCoupon()}
           onResend={() => setDraft({ text: couponMessage(t, { code: t.request.coupon_code, valid_until: t.request.coupon_valid_until }) })}
+          onChangeProduct={() => setChangingProduct(true)}
+          onPayment={() => setPaying(true)}
+        />
+      )}
+      {(!t.request || changingProduct) && (
+        <PurchaseSetup
+          products={products} request={t.request} onPick={setRequest} onCancel={changingProduct ? () => setChangingProduct(false) : null}
         />
       )}
 
       <TicketThread messages={data.messages} viewer="admin" customerName={t.account_name} fileBase={`/api/admin/tickets/${t.id}/files`} />
-      <ReplyBox label="מענה ללקוח" submitLabel="שליחת מענה" note="המענה יישלח ללקוח במייל ויישמר בפנייה." onSend={reply} draft={draft}>
+      <ReplyBox label="מענה ללקוח" submitLabel="שליחת מענה" note={replyNote} onSend={reply} draft={draft}>
         <label className="check-line ticket-close-check">
           <input type="checkbox" checked={closeOnReply} onChange={(e) => setCloseOnReply(e.target.checked)} />
           לסגור את הפנייה עם המענה
@@ -241,10 +282,101 @@ export function TicketDetail() {
       </ReplyBox>
 
       <CouponForm
-        item={couponDraft} products={products} onClose={() => setCouponDraft(null)} onSaved={couponSaved}
-        intro={<div className="alert alert-ok">הפרטים מולאו לפי הבקשה: חינם, לחבילה שביקשו, רק למייל של הלקוח, שימוש אחד ומספר המשתתפים שביקשו{t.request && couponHours(t.request) ? `, ובתוקף ${validityLabel(t.request)} מעכשיו` : ''}. אפשר לשנות לפני השמירה.</div>}
+        item={couponDraft} products={products} onClose={() => setCouponDraft(null)} onSaved={couponSaved} mail={false}
+        payment={t.request ? { amount: String((t.request.price_agorot || 0) / 100) } : null}
+        intro={<div className="alert alert-ok">הפרטים מולאו לפי הבקשה: קוד לפי המייל של הלקוח, חינם, לחבילה שביקשו, רק למייל של הלקוח, שימוש אחד ומספר המשתתפים שביקשו{t.request && couponHours(t.request) ? `, ובתוקף ${validityLabel(t.request)} מעכשיו` : ''}. אפשר לשנות לפני השמירה. אחרי השמירה חוזרים לפנייה, וכשסוגרים אותה הלקוח מקבל מייל "יש לך קופון".</div>}
+      />
+      <TicketPaymentDialog
+        open={paying} ticket={t} onClose={() => setPaying(false)}
+        onDone={(r) => { setPaying(false); apply(r); toast(`התשלום (${shekel(r.payment.paid_agorot)}) נרשם בהכנסות`); }}
       />
     </>
+  );
+}
+
+// פנייה כללית של לקוח שרוצה לרכוש: בוחרים חבילה ומספר משתתפים, והפנייה נעשית בקשת רכישה בהעברה –
+// ואז אותן פעולות כמו בבקשה מדף החבילות. request – החבילה הנוכחית (בהחלפת חבילה)
+function PurchaseSetup({ products, request, onPick, onCancel }) {
+  const [pid, setPid] = useState(request ? String(request.product_id) : '');
+  const [players, setPlayers] = useState(request ? String(request.players) : '');
+  const [busy, setBusy] = useState(false);
+  const list = products.filter((p) => p.active || String(p.id) === pid);
+  const product = list.find((p) => String(p.id) === pid);
+  const go = async (action) => {
+    setBusy(true);
+    await onPick(Number(pid), players === '' ? product.max_players : Number(players), action);
+    setBusy(false);
+  };
+  return (
+    <section className="card transfer-request transfer-setup" aria-label="רכישה בהעברה בנקאית">
+      <b>🏦 {request ? 'החלפת החבילה בבקשה' : 'הלקוח רוצה לרכוש בהעברה בנקאית?'}</b>
+      {!request && <p className="hint">בוחרים חבילה ומספר משתתפים, והפנייה נעשית בקשת רכישה: פרטי ההעברה למענה, קופון ללקוח ורישום התשלום בהכנסות.</p>}
+      <div className="inline-row">
+        <select value={pid} onChange={(e) => { setPid(e.target.value); setPlayers(''); }} aria-label="חבילה">
+          <option value="" disabled>בחירת חבילה</option>
+          {list.map((p) => <option key={p.id} value={p.id}>{p.name} · {shekel(p.price_agorot)} · עד {p.max_players} משתתפים</option>)}
+        </select>
+        <input type="number" min={1} value={players} onChange={(e) => setPlayers(e.target.value)} aria-label="מספר משתתפים"
+          placeholder={product ? `${product.max_players} משתתפים` : 'משתתפים'} />
+      </div>
+      <div className="actions">
+        {request ? (
+          <>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!product || busy} onClick={() => go('save')}>שמירה</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>ביטול</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-outline btn-sm" disabled={!product || busy} onClick={() => go('details')}>הוספת פרטי ההעברה למענה</button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={!product || busy} onClick={() => go('coupon')}>✓ התשלום התקבל – יצירת קופון ללקוח</button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// רישום התשלום בהעברה לבקשה שכבר יש בה קופון (בלי תשלום רשום) – למשל קופון שנוצר לפני שהיה רישום כזה
+function TicketPaymentDialog({ open, ticket, onClose, onDone }) {
+  const [amount, setAmount] = useState('');
+  const [ref, setRef] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setAmount(String((ticket.request?.price_agorot || 0) / 100));
+    setRef('');
+    setError('');
+  }, [open]);   // ticket – של אותה פנייה
+  const submit = async () => {
+    setBusy(true);
+    try {
+      onDone(await api(`/api/admin/tickets/${ticket.id}/payment`, { method: 'POST', body: { amount, ref } }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} title="רישום התשלום בהכנסות" onClose={onClose} onSubmit={submit}
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={busy}>רישום התשלום</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
+      </>}>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      <p className="hint">ההעברה הבנקאית תירשם במכירות ובהכנסות החודש, עם קישור לפנייה הזו. קופון שכבר מומש – הרכישה שלו מתעדכנת לתשלום בהעברה.</p>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="tp-amount">הסכום שהתקבל (₪)</label>
+          <input type="number" id="tp-amount" min="1" step="0.01" dir="ltr" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="tp-ref">מספר אסמכתא <small className="muted">(לא חובה)</small></label>
+          <input type="text" id="tp-ref" dir="ltr" maxLength={120} value={ref} onChange={(e) => setRef(e.target.value)} />
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -287,7 +419,7 @@ ${c.valid_until ? `הקוד בתוקף עד ${fmtValid(c.valid_until)} – יש 
 }
 
 // בקשת רכישה בהעברה: מה ביקשו, איפה זה עומד, ופעולות מהירות
-function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, onResend }) {
+function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, onResend, onChangeProduct, onPayment }) {
   const r = ticket.request;
   const proof = messages.some((m) => m.author === 'customer' && m.files?.length);
   const answered = messages.some((m) => m.kind === 'message' && m.author === 'admin');
@@ -318,6 +450,7 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
             <button type="button" className={`btn btn-sm ${proof ? 'btn-primary' : 'btn-outline'}`} onClick={onCoupon}>
               ✓ התשלום התקבל – יצירת קופון ללקוח
             </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onChangeProduct}>החלפת חבילה</button>
           </>
         )}
         {r.coupon_id && (
@@ -325,9 +458,25 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
             <span className="code-chip">{r.coupon_code}</span>
             <Link className="btn btn-ghost btn-sm" to={`/admin/manage/coupons?id=${r.coupon_id}`}>לקופון</Link>
             {!r.coupon_used && <button type="button" className="btn btn-outline btn-sm" onClick={onResend}>שליחת הקוד שוב</button>}
+            {!r.payment && <button type="button" className="btn btn-outline btn-sm" onClick={onPayment}>💰 רישום התשלום בהכנסות</button>}
           </>
         )}
       </div>
+      {r.payment && (
+        <p className="hint transfer-paid">
+          💰 התשלום נרשם בהכנסות: <b>{shekel(r.payment.paid_agorot)}</b> בהעברה בנקאית
+          {r.payment.ref && <> · אסמכתא <b dir="ltr">{r.payment.ref}</b></>}
+          {r.payment.paid_at && <> · {fmtDateTime(r.payment.paid_at)}</>}
+          {' · '}<Link to="/admin/manage/sales?method=transfer">למכירות</Link>
+        </p>
+      )}
+      {r.coupon_id && (
+        <p className="hint">
+          {r.coupon_mailed_at
+            ? `✉ מייל "יש לך קופון" נשלח ללקוח ${fmtDateTime(r.coupon_mailed_at)}`
+            : '✉ מייל "יש לך קופון" עם הקוד יישלח ללקוח כשהפנייה תיסגר'}
+        </p>
+      )}
       {!transferDetails && !r.coupon_id && (
         <p className="hint">טיפ: שמרי את פרטי החשבון פעם אחת ב"מחירים וחבילות", והם יתווספו למענה בלחיצה.</p>
       )}

@@ -188,13 +188,31 @@ function dtInput(v, endOfDay) {
   return t == null ? '' : localInput(t);
 }
 
-// טופס קופון – גם מדף הפנייה (בקשת רכישה בהעברה), עם פרטים מוכנים מראש. onSaved(הקופון שנשמר)
-export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
+// רשימת מיילים מטקסט (שורות / פסיקים), באותיות קטנות ובלי כפילויות – כמו parseEmails בשרת
+const emailList = (v) => [...new Set(String(v || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const allowedBy = (allowed, e) => !allowed.length || allowed.some((x) => (x.startsWith('@') ? e.endsWith(x) : e === x));
+
+// טופס קופון – גם מדף הפנייה (בקשת רכישה בהעברה), עם פרטים מוכנים מראש. onSaved(הקופון שנשמר, התשלום)
+// mail – אפשר לשלוח את הקופון במייל "יש לך קופון" אחרי השמירה (בפנייה אין צורך: המייל נשלח כשסוגרים אותה)
+// payment – { amount: ₪ } מהפנייה: שדות "הסכום שהתקבל" ומספר אסמכתא; נמסרים ל-onSaved כ-{ amount, ref } (נרשם בהכנסות)
+export function CouponForm({ item, products, onClose, onSaved, intro = null, mail = true, payment = null }) {
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (item) { setF(item); setError(''); } }, [item]);
+  const [sendMail, setSendMail] = useState(false);
+  const [mailTo, setMailTo] = useState(null);   // null = לפי המורשים (כתובות מלאות בלבד, לא דומיינים); אחרת – מה שנכתב
+  const [pay, setPay] = useState({ amount: '', ref: '' });
+  useEffect(() => {
+    if (!item) return;
+    setF(item); setError(''); setSendMail(false); setMailTo(null);
+    setPay({ amount: payment ? String(payment.amount ?? '') : '', ref: '' });
+  }, [item]);   // payment מגיע יחד עם item (פתיחת הטופס מהפנייה)
+  const allowed = emailList(f.allowed_emails);
+  const defaultTo = allowed.filter((e) => !e.startsWith('@')).join(', ');
+  const recipients = mailTo ?? defaultTo;
+  const notAllowed = emailList(recipients).filter((e) => EMAIL_RE.test(e) && !allowedBy(allowed, e));
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const toggleProduct = (id) => setF((x) => ({
     ...x, product_ids: x.product_ids.includes(id) ? x.product_ids.filter((p) => p !== id) : [...x.product_ids, id],
@@ -219,13 +237,32 @@ export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
       max_players: f.max_players === '' || f.max_players == null ? null : Number(f.max_players),
       valid_from: f.valid_from || null, valid_until: f.valid_until || null, active: Boolean(f.active), note: f.note.trim(),
     };
+    // שליחה במייל: בודקים את הנמענים לפני השמירה, כדי לא לשמור ואז להיתקע
+    const to = sendMail ? emailList(recipients) : [];
+    if (payment && pay.amount !== '' && !(Number(pay.amount) >= 0)) return setError('הסכום שהתקבל אינו תקין');
+    if (sendMail) {
+      const invalid = to.filter((e) => !EMAIL_RE.test(e));
+      if (!to.length) return setError('נא לכתוב לאיזה מייל לשלוח את הקופון (או לבטל את הסימון של השליחה במייל)');
+      if (invalid.length) return setError(`כתובות מייל לא תקינות: ${invalid.slice(0, 3).join(', ')}`);
+      if (notAllowed.length) return setError(`הקוד לא יעבוד אצל ${notAllowed.slice(0, 3).join(', ')} – הכתובות לא ברשימת המורשים`);
+      if (!f.active) return setError('קופון מושבת – אין טעם לשלוח אותו במייל');
+    }
     setBusy(true);
     try {
       const saved = item.id
         ? await api(`/api/admin/coupons/${item.id}`, { method: 'PUT', body })
         : await api('/api/admin/coupons', { method: 'POST', body });
-      toast('הקופון נשמר');
-      onSaved(saved);
+      if (!to.length) toast('הקופון נשמר');
+      else {
+        try {
+          const r = await api(`/api/admin/coupons/${saved.id}/send`, { method: 'POST', body: { to } });
+          if (r.failed.length) toast(`הקופון נשמר, אבל שליחת המייל נכשלה אל ${r.failed.join(', ')}`, 'error');
+          else toast(`הקופון נשמר ונשלח במייל אל ${r.sent.join(', ')}`);
+        } catch (err) {
+          toast(`הקופון נשמר, אבל המייל לא נשלח: ${err.message}`, 'error');
+        }
+      }
+      onSaved(saved, payment ? { amount: pay.amount, ref: pay.ref.trim() } : null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -243,6 +280,24 @@ export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
     >
       {intro}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {payment && (
+        <fieldset className="field check-group coupon-pay">
+          <legend>💰 התשלום שהתקבל בהעברה <small className="muted">(נרשם בהכנסות החודש, עם קישור לפנייה)</small></legend>
+          <div className="row">
+            <div className="field">
+              <label htmlFor="cf-pay-amount">הסכום (₪) <small className="muted">(ריק = לא לרשום)</small></label>
+              <input type="number" id="cf-pay-amount" min="0" step="0.01" dir="ltr" value={pay.amount}
+                onChange={(e) => setPay((x) => ({ ...x, amount: e.target.value }))} />
+            </div>
+            <div className="field">
+              <label htmlFor="cf-pay-ref">מספר אסמכתא <small className="muted">(לא חובה)</small></label>
+              <input type="text" id="cf-pay-ref" dir="ltr" maxLength={120} value={pay.ref}
+                onChange={(e) => setPay((x) => ({ ...x, ref: e.target.value }))} />
+            </div>
+          </div>
+          <p className="hint">האסמכתא שהלקוח צירף נשארת בפנייה. הלקוח מקבל את החבילה כשהוא מממש את הקופון.</p>
+        </fieldset>
+      )}
       <div className="field">
         <label htmlFor="cf-code">קוד <small className="muted">(ריק = קוד אקראי)</small></label>
         <div className="inline-row">
@@ -310,6 +365,31 @@ export function CouponForm({ item, products, onClose, onSaved, intro = null }) {
         <input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} />
         <span>פעיל</span>
       </label>
+      {mail && (
+        <div className="field coupon-mail">
+          <label className="check-line">
+            <input type="checkbox" checked={sendMail} onChange={(e) => setSendMail(e.target.checked)} />
+            <span>✉ לשלוח במייל "יש לך קופון" עם הקוד, אחרי השמירה</span>
+          </label>
+          {sendMail && (
+            <>
+              <label htmlFor="cf-mailto">לשלוח אל</label>
+              <input type="text" id="cf-mailto" dir="ltr" value={recipients} placeholder="name@example.com"
+                onChange={(e) => setMailTo(e.target.value)} aria-invalid={notAllowed.length > 0} />
+              <p className="hint">
+                {mailTo === null && defaultTo ? 'ברירת המחדל: המיילים המורשים. ' : ''}
+                אפשר לשנות או להוסיף כתובות (מופרדות בפסיק) – כל נמען מקבל מייל נפרד. את הנוסח עורכים בניהול מערכת ← מיילים.
+                {mailTo !== null && mailTo !== defaultTo && defaultTo && (
+                  <> <button type="button" className="link-btn" onClick={() => setMailTo(null)}>↺ לפי המורשים</button></>
+                )}
+              </p>
+              {notAllowed.length > 0 && (
+                <span className="field-error">הקוד לא יעבוד אצל {notAllowed.join(', ')} – הכתובות לא ברשימת המורשים</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

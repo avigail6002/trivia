@@ -32,14 +32,55 @@ export const TIMED = ['open', 'est_open'];
 
 export const firstName = (n = '') => String(n).trim().split(/\s+/)[0] || '';
 
-// שם מקוצר: שם פרטי + האות הראשונה של שם המשפחה ("אברהם פ."). בשם אוטומטי ("שחקן 1234") – השם השלם
+// גרסאות של שם להצגה מתחת לאייקון, מהארוכה לקצרה – מציגים את הארוכה שנכנסת (FitText variants).
+// גם שני שחקנים באותו טלפון: "משה ויוסי כהן" / "משה כהן ויוסי לוי" / "משה & יוסי" / "משה, יוסי"
+//   → השם המלא → "משה ויוסי" → "משה וי." → "משה" (רק כשאין ברירה)
+// שחקן אחד: "אברהם פרידמן" → "אברהם פ." → "אברהם". בשם אוטומטי ("שחקן 1234") – רק השם השלם
+const JOINERS = new Set(['ו', '&', '+', '/', ',', 'עם']);
+const firstLetter = (w) => [...w].find((c) => /\p{L}/u.test(c)) || ''; // מדלגים על גרש / מקף בתחילת המילה
+
+export function nameVariants(n = '') {
+  const full = String(n).trim().replace(/\s+/g, ' ');
+  const tokens = full.replace(/\s*([,&+/])\s*/g, ' $1 ').split(' ').filter(Boolean);
+  if (tokens.length < 2 || /^\d+$/.test(tokens[tokens.length - 1])) return [full];
+  // חלוקה לאנשים: מילת חיבור נפרדת ("ו", "&", ",") או מילה שמתחילה ב-ו ("ויוסי") פותחת שחקן חדש
+  const persons = [];
+  for (const t of tokens) {
+    const cur = persons[persons.length - 1];
+    if (JOINERS.has(t)) { if (cur?.words.length) persons.push({ conn: t, words: [] }); continue; }
+    if (!cur) persons.push({ conn: null, words: [t] });
+    else if (cur.words.length && t[0] === 'ו' && [...t.slice(1)].filter((c) => /\p{L}/u.test(c)).length >= 2) persons.push({ conn: '', words: [t] });
+    else cur.words.push(t);
+  }
+  const people = persons.filter((p) => p.words.length);
+  if (!people.length) return [full];
+  const first = people[0].words[0];
+  const join = (p, s) => (p.conn === '' ? ` ${s}` : p.conn === 'ו' ? ` ו${s}` : p.conn === ',' ? `, ${s}`
+    : p.conn === '+' || p.conn === '/' ? `${p.conn}${s}` : ` ${p.conn} ${s}`);
+  const out = [full];
+  if (people.length === 1) {
+    const words = people[0].words;
+    const letter = firstLetter(words[words.length - 1]);
+    if (words.length > 1 && letter) out.push(`${first} ${letter}.`);
+  } else {
+    const rest = people.slice(1);
+    out.push(first + rest.map((p) => join(p, p.words[0])).join(''));
+    // האות הראשונה של השם השני; כשה-ו צמודה ("ויוסי") – "וי."
+    const ini = (p) => (p.conn === '' ? `ו${firstLetter(p.words[0].slice(1))}` : firstLetter(p.words[0]));
+    out.push(first + rest.map((p) => join(p, `${ini(p)}.`)).join(''));
+  }
+  out.push(first);
+  // כל גרסה קצרה מקודמתה (גרסה שלא קיצרה – מיותרת)
+  const res = [];
+  for (const v of out) if (!res.length || v.length < res[res.length - 1].length) res.push(v);
+  return res;
+}
+
+// שם מקוצר: שם פרטי + האות הראשונה של שם המשפחה ("אברהם פ."), ובשני שחקנים – של השם השני ("משה וי.")
+// בשם אוטומטי ("שחקן 1234") – השם השלם
 export function shortName(n = '') {
-  const words = String(n).trim().split(/\s+/);
-  const last = words[words.length - 1];
-  if (words.length < 2) return words[0];
-  if (/^\d+$/.test(last)) return words.join(' ');
-  const letter = [...last].find((c) => /\p{L}/u.test(c)); // מדלגים על גרש / מקף בתחילת המילה
-  return letter ? `${words[0]} ${letter}.` : words[0];
+  const v = nameVariants(n);
+  return v.length > 1 ? v[v.length - 2] : v[0];
 }
 
 export const fmt = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : Math.round(Number(n)).toLocaleString('en-US'));

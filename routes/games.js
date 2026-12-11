@@ -157,6 +157,12 @@ router.post('/:id/auto', handle((req) => {
 router.post('/:id/players', handle((req) => roster.addToGame(game.mustGame(gameId(req)),
   { rows: req.body?.players, ids: req.body?.player_ids }, isAdmin(req) ? null : req.account.id)));
 router.post('/:id/players/remove', handle((req) => roster.removeFromGame(game.mustGame(gameId(req)), req.body?.player_ids)));
+// איפוס נקודות במשחק: { player_ids: [] } – השחקנים האלה; בלי player_ids – כל שחקני המשחק
+router.post('/:id/players/reset-points', handle((req) => {
+  const ids = req.body?.player_ids;
+  if (ids !== undefined && !Array.isArray(ids)) throw new GameError('רשימת השחקנים לא תקינה');
+  return game.resetPoints(gameId(req), ids ?? null);
+}));
 
 // ---------- יומן ותוצאות: כל ההקשות והניקוד של המשחק (קריאה בלבד) ----------
 const yemotLog = () => require('./yemot');

@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
 
-const METHODS = ['card', 'coupon', 'manual', 'grant', 'free'];
+const METHODS = ['card', 'transfer', 'coupon', 'manual', 'grant', 'free'];
 
 // מכירות: כל הרכישות, סינון לפי סטטוס, אמצעי תשלום וחודש, וסכומים. רישום תשלום ידני וקישור כרטיס למשחק
 export default function Sales() {
   const toast = useToast();
+  const [params] = useSearchParams();
   const [status, setStatus] = useState('');
-  const [method, setMethod] = useState('');
+  const [method, setMethod] = useState(() => (METHODS.includes(params.get('method')) ? params.get('method') : ''));   // ?method= – מהפנייה
   const [month, setMonth] = useState('');
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(null);
@@ -76,10 +77,11 @@ const ACTION_LABEL = {
   account_block: 'חסימת חשבון', account_unblock: 'שחרור חשבון', reset_link: 'קישור איפוס', password_reset_used: 'שימוש בקישור איפוס',
   grant: 'מתן ידני', product_create: 'חבילה חדשה', product_update: 'עדכון חבילה', product_delete: 'מחיקת חבילה',
   settings_update: 'עדכון הגדרות', coupon_create: 'קופון חדש', coupon_update: 'עדכון קופון', coupon_delete: 'מחיקת קופון',
-  coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
+  coupon_send: 'שליחת קופון במייל', coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
   idea_pack_delete: 'מחיקת רשימת רעיונות', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
   ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש',
+  ticket_coupon: 'קופון לבקשת רכישה', ticket_payment: 'תשלום בהעברה (מפנייה)', ticket_request: 'פנייה → בקשת רכישה',
   account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
   landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
   manual_payment: 'רישום תשלום ידני', purchase_link_game: 'קישור רכישה למשחק', purchase_receipt: 'צירוף אסמכתא',

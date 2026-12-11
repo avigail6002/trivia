@@ -1,11 +1,11 @@
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
-import { firstName, hash01 } from './heat.js';
+import { hash01, nameVariants } from './heat.js';
 
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
 // ולכן כל שינוי מיקום (מגש -> ניקוד בשאלה -> קו הקרח -> יציע) הוא מעבר CSS חלק על ה-GPU.
 // items: [{ p, x, y (מרכז האווטאר בפיקסלים), av (rem), k (קנה מידה), cls, delay (ms), dur (ms), z,
-//           badge, tag, extra, name }]
+//           badge, tag, extra, name, nw (רוחב התא ב-rem: השם לא עובר אותו) }]
 export default function Field({ items, children, className = '' }) {
   return (
     <div className={`sx-field ${className}`} aria-hidden>
@@ -16,7 +16,7 @@ export default function Field({ items, children, className = '' }) {
   );
 }
 
-function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under }) {
+function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under, nw }) {
   const h = hash01(p.id);
   const style = {
     transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
@@ -29,6 +29,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
     '--fr': `${((h - 0.5) * 70).toFixed(0)}deg`,
   };
   if (dur) style.transitionDuration = `${dur}ms`;
+  if (nw) style['--nw'] = `${nw.toFixed(2)}rem`;
   return (
     <div className={`sx-ft ${cls}`} style={style}>
       {under}
@@ -39,7 +40,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
             {badge}
             {extra}
           </span>
-          {name && <FitText className="sx-ft-name" min={0.6}>{firstName(p.name)}</FitText>}
+          {name && <FitText className="sx-ft-name" min={0.6} variants={nameVariants(p.name)} fitKey={nw} />}
           {tag}
         </div>
       </div>

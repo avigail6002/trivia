@@ -51,8 +51,8 @@ router.get('/stats', handle(() => {
     customers: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner'`).n,
     blocked: one(`SELECT COUNT(*) AS n FROM accounts WHERE status = 'blocked'`).n,
     signups_week: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner' AND created_at >= datetime(il_now(),'-7 days')`).n,
-    revenue_month_agorot: one(`SELECT COALESCE(SUM(paid_agorot), 0) AS n FROM purchases WHERE status = 'paid' AND substr(paid_at, 1, 7) = ?`, month).n,
-    purchases_month: one(`SELECT COUNT(*) AS n FROM purchases WHERE status IN ('paid','granted') AND substr(paid_at, 1, 7) = ?`, month).n,
+    revenue_month_agorot: one(`SELECT COALESCE(SUM(paid_agorot), 0) AS n FROM purchases WHERE status IN ${purchases.REVENUE} AND substr(paid_at, 1, 7) = ?`, month).n,
+    purchases_month: one(`SELECT COUNT(*) AS n FROM purchases WHERE status IN ('paid','granted','prepaid') AND substr(paid_at, 1, 7) = ?`, month).n,
     active_games: one(`SELECT COUNT(*) AS n FROM games WHERE status = 'live'`).n,
     games_total: one('SELECT COUNT(*) AS n FROM games').n,
     tickets: tickets.counts(),
@@ -75,8 +75,8 @@ router.get('/auth-events', handle((req) => ({
 const ACCOUNT_SQL = `SELECT a.id, a.email, a.name, a.phone, a.role, a.status, a.created_at, a.last_login, a.login_count,
   a.signup_method, (a.google_sub IS NOT NULL) AS google, (a.pass_hash <> '') AS has_password,
   (SELECT COUNT(*) FROM games g WHERE g.owner_id = a.id) AS games_count,
-  (SELECT COUNT(*) FROM purchases p WHERE p.account_id = a.id AND p.status IN ('paid','granted')) AS purchases_count,
-  (SELECT COALESCE(SUM(p.paid_agorot), 0) FROM purchases p WHERE p.account_id = a.id AND p.status = 'paid') AS purchases_total_agorot
+  (SELECT COUNT(*) FROM purchases p WHERE p.account_id = a.id AND p.status IN ('paid','granted','prepaid')) AS purchases_count,
+  (SELECT COALESCE(SUM(p.paid_agorot), 0) FROM purchases p WHERE p.account_id = a.id AND p.status IN ('paid','prepaid')) AS purchases_total_agorot
   FROM accounts a`;
 // מיון רשימת הלקוחות: sort – עמודה (כמו בטבלה בדף הלקוחות), dir – asc / desc. a.id בסוף – סדר קבוע בין עמודים
 const SORTS = {
@@ -341,6 +341,8 @@ router.get('/coupons/random-code', handle(() => {
   do { code = coupons.randomCode(); } while (coupons.byCode(code));
   return { code };
 }));
+// קוד לפי מייל (מה שלפני ה-@), שעוד לא תפוס: ?email= – לקופון שנוצר מפנייה
+router.get('/coupons/code-from-email', handle((req) => ({ code: coupons.codeFromEmail(req.query.email) })));
 
 router.post('/coupons', handle((req, res) => {
   const { c, error } = coupons.validate(req.body || {});
@@ -372,6 +374,33 @@ router.delete('/coupons/:id', handle((req) => {
 router.get('/coupons/:id/uses', handle((req) => {
   if (!coupons.get(req.params.id)) throw nf('הקופון לא נמצא');
   return coupons.uses(req.params.id);
+}));
+
+// שליחת הקופון במייל "יש לך קופון": { to: כתובת או כמה (מערך, או טקסט מופרד בפסיקים / שורות) }.
+// כל נמען במייל נפרד, עד 50. בקופון עם רשימת מורשים – רק למורשים (לאחרים הקוד ממילא לא יעבוד).
+// מחזיר { sent: [...], failed: [...] }
+const MAIL_TO_MAX = 50;
+router.post('/coupons/:id/send', handle(async (req) => {
+  const c = coupons.get(req.params.id);
+  if (!c) throw nf('הקופון לא נמצא');
+  const why = coupons.unsendable(c);
+  if (why) throw bad(`${why} – אין טעם לשלוח אותו`);
+  const to = coupons.parseEmails(req.body && req.body.to);
+  if (!to.length) throw bad('נא לכתוב לאיזה מייל לשלוח את הקופון');
+  if (to.length > MAIL_TO_MAX) throw bad(`אפשר לשלוח לעד ${MAIL_TO_MAX} כתובות בבת אחת`);
+  const invalid = to.filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if (invalid.length) throw bad(`כתובות מייל לא תקינות: ${invalid.slice(0, 3).join(', ')}`);
+  const blocked = to.filter((e) => !coupons.emailAllowed(c, e));
+  if (blocked.length) throw bad(`הקוד לא יעבוד אצל ${blocked.slice(0, 3).join(', ')} – הכתובות לא ברשימת המורשים של הקופון`);
+  const sent = [];
+  const failed = [];
+  for (const email of to) {
+    const acc = accounts.byEmail(email);
+    const ok = (await mailer.sendCoupon(c, { to: email, name: acc ? acc.name : '' })).ok;
+    (ok ? sent : failed).push(email);
+  }
+  log(req, 'coupon_send', `coupon:${c.id}`, { code: c.code, sent, failed });
+  return { sent, failed };
 }));
 
 // ---------- רשימות רעיונות ----------
@@ -502,32 +531,88 @@ router.post('/tickets/:id/reply', handle(async (req, res) => {
   const t = mustTicket(req.params.id);
   const upload = await ticketFiles.parse(req, res);
   const close = !(req.body && (req.body.close === false || req.body.close === 'false'));
+  // מענה שסוגר פנייה עם קופון שעוד לא נשלח: הלקוח מקבל מייל "יש לך קופון" במקום מייל המענה הרגיל (המענה נשמר בפנייה)
+  const coupon = close ? tickets.pendingCoupon(t) : null;
   const { ticket, messageId, body } = tickets.adminReply(t, req.account.id, req.body && req.body.body, { close }, upload);
-  const sent = ticket.email ? (await mailer.sendTicketReply(ticket, body)).ok : false;
-  if (sent) tickets.markEmailed(messageId);
-  log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent, files: upload.length });
-  return { ticket, messages: tickets.messages(t.id), sent };
+  let sent = false;
+  if (ticket.email && coupon) {
+    sent = await sendTicketCoupon(ticket, coupon);
+  } else if (ticket.email) {
+    sent = (await mailer.sendTicketReply(ticket, body)).ok;
+    if (sent) tickets.markEmailed(messageId);
+  }
+  log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent, files: upload.length, ...(coupon ? { coupon_mail: coupon.code } : {}) });
+  return { ticket: tickets.get(t.id), messages: tickets.messages(t.id), sent, coupon_sent: Boolean(coupon && sent) };
 }));
+
+// מייל "יש לך קופון" ללקוח של הפנייה. נרשם בפנייה רק אם נשלח – אחרת יישלח בסגירה הבאה
+async function sendTicketCoupon(ticket, coupon) {
+  const ok = (await mailer.sendCoupon(coupon, { to: ticket.email, name: ticket.account_name })).ok;
+  if (ok) tickets.markCouponMailed(ticket.id);
+  return ok;
+}
 
 // קובץ מצורף: צפייה, או הורדה עם ?download=1
 router.get('/tickets/:id/files/:fileId', (req, res) => {
   ticketFiles.send(res, Number(req.params.id), req.params.fileId, req.query.download === '1');
 });
 
-// קישור הקופון שנוצר לבקשת רכישה: { coupon_id }
+// קישור הקופון שנוצר לבקשת רכישה: { coupon_id, amount?, ref? }. amount (₪) – התשלום שהתקבל בהעברה: נרשם בהכנסות
+// (ראו purchases.recordTicketPayment). ריק / 0 – רק קישור
+const shekelsToAgorot = (v) => (v === undefined || v === null || String(v).trim() === ''
+  ? 0 : Math.round(Number(String(v).replace(/[,₪\s]/g, '')) * 100));
 router.post('/tickets/:id/coupon', handle((req) => {
   const t = mustTicket(req.params.id);
-  const ticket = tickets.linkCoupon(t, Number(req.body && req.body.coupon_id));
+  const b = req.body || {};
+  const amount = shekelsToAgorot(b.amount);
+  if (!Number.isInteger(amount) || amount < 0) throw bad('הסכום שהתקבל אינו תקין');
+  if (amount && !t.request) throw bad('הפנייה אינה בקשת רכישה');
+  let ticket = tickets.linkCoupon(t, Number(b.coupon_id));
   log(req, 'ticket_coupon', `ticket:${t.id}`, { email: t.email, coupon_id: ticket.request && ticket.request.coupon_id });
+  let payment = null;
+  let paymentError = '';   // הקופון כבר קושר – שגיאה ברישום התשלום לא מבטלת את זה (אפשר לרשום שוב מכרטיס הבקשה)
+  if (amount) {
+    try {
+      payment = purchases.recordTicketPayment(ticket, { amount, ref: b.ref, adminId: req.account.id });
+      log(req, 'ticket_payment', `ticket:${t.id}`, { email: t.email, purchase_id: payment.id, paid_agorot: amount, ref: payment.provider_ref });
+      ticket = tickets.get(t.id);
+    } catch (err) {
+      if (!err.status) throw err;
+      paymentError = err.message;
+    }
+  }
+  return { ticket, messages: tickets.messages(t.id), payment, payment_error: paymentError };
+}));
+
+// רישום התשלום בהעברה לבקשה שכבר יש בה קופון (למשל קופון שנוצר לפני שהיה רישום כזה): { amount (₪), ref? }
+router.post('/tickets/:id/payment', handle((req) => {
+  const t = mustTicket(req.params.id);
+  const b = req.body || {};
+  const amount = shekelsToAgorot(b.amount);
+  if (!Number.isInteger(amount) || amount < 1) throw bad('נא לכתוב את הסכום שהתקבל');
+  const payment = purchases.recordTicketPayment(t, { amount, ref: b.ref, adminId: req.account.id });
+  log(req, 'ticket_payment', `ticket:${t.id}`, { email: t.email, purchase_id: payment.id, paid_agorot: amount, ref: payment.provider_ref });
+  return { ticket: tickets.get(t.id), messages: tickets.messages(t.id), payment };
+}));
+
+// פנייה כללית → בקשת רכישה בהעברה: { product_id, players }
+router.post('/tickets/:id/request', handle((req) => {
+  const t = mustTicket(req.params.id);
+  const ticket = tickets.setRequest(t, req.body || {});
+  log(req, 'ticket_request', `ticket:${t.id}`, { email: t.email, product_id: ticket.request.product_id, players: ticket.request.players });
   return { ticket, messages: tickets.messages(t.id) };
 }));
 
-router.post('/tickets/:id/status', handle((req) => {
+router.post('/tickets/:id/status', handle(async (req) => {
   const t = mustTicket(req.params.id);
   const status = String(req.body && req.body.status);
   const ticket = tickets.setStatus(t, status, req.account.id);
-  log(req, status === 'closed' ? 'ticket_close' : 'ticket_reopen', `ticket:${t.id}`, { email: t.email });
-  return { ticket, messages: tickets.messages(t.id) };
+  // סגירה של פנייה עם קופון שעוד לא נשלח – הלקוח מקבל מייל "יש לך קופון"
+  const coupon = status === 'closed' && t.status !== 'closed' && ticket.email ? tickets.pendingCoupon(t) : null;
+  const couponSent = coupon ? await sendTicketCoupon(ticket, coupon) : false;
+  log(req, status === 'closed' ? 'ticket_close' : 'ticket_reopen', `ticket:${t.id}`,
+    { email: t.email, ...(coupon ? { coupon_mail: coupon.code, sent: couponSent } : {}) });
+  return { ticket: tickets.get(t.id), messages: tickets.messages(t.id), coupon_sent: couponSent, coupon_failed: Boolean(coupon && !couponSent) };
 }));
 
 // ---------- מכירות ויומן ----------

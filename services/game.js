@@ -634,10 +634,10 @@ function snapshot(id, { host = false } = {}) {
     const last = new Map();
     const guesses = guessesOf(id, item.question_id).map((a) => {
       const prev = last.get(a.player_id);
-      last.set(a.player_id, a.accuracy);
+      last.set(a.player_id, a.value);
       return {
         player_id: a.player_id, seq: a.seq, value: a.value, heat: a.accuracy,
-        trend: scoring.trend(prev ?? null, a.accuracy), at: (g.q_opened_at || 0) + a.ms,
+        trend: scoring.boomTrend(prev ?? null, a.value, target), at: (g.q_opened_at || 0) + a.ms,
       };
     });
     // שחקני הבום: הפעילים, ומי שיצא בבום עצמו (לא מי שלא עלה בהגרלה / לא מהמובילים)
@@ -1237,6 +1237,28 @@ function restart(id) {
   });
 }
 
+// איפוס נקודות של שחקנים במשחק (ids – רשימה; null = כל שחקני המשחק): הנקודות בתשובות ובונוס הבום של פרקים שניצחו מתאפסים.
+// התשובות, ההדחות והניצחונות בפרקים נשארים, והמשחק ממשיך מאותו מקום.
+// לא באמצע שאלה או בום: הניקוד שלהם עוד מחושב (levelScores בחשיפה, ניחושי הבום בסופו) ומשפיע על ההדחה
+const SCORING_STAGES = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom'];
+function resetPoints(id, ids = null) {
+  const g = mustGame(id);
+  if (g.status === 'live' && SCORING_STAGES.includes(g.q_state)) {
+    throw new GameError('אי אפשר לאפס נקודות באמצע שאלה או בום. אפשר אחרי החשיפה, או לפני שפותחים את השאלה הבאה');
+  }
+  const inGame = db.prepare('SELECT player_id FROM game_players WHERE game_id = ?').all(id).map((r) => r.player_id);
+  const wanted = ids == null ? null : new Set(ids.map(Number));
+  const targets = wanted ? inGame.filter((p) => wanted.has(p)) : inGame;
+  let reset = 0;
+  tx(() => {
+    const pts = db.prepare('UPDATE answers SET points = 0 WHERE game_id = ? AND player_id = ? AND points <> 0');
+    const bonus = db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE game_id = ? AND winner_id = ? AND winner_bonus <> 0');
+    for (const p of targets) if (pts.run(id, p).changes + bonus.run(id, p).changes > 0) reset += 1;
+  });
+  if (reset) notify(id);
+  return { reset };
+}
+
 // חזרה אחורה: השאלה הנוכחית מסומנת כ"עוד לא נעשתה" (התשובות שלה וההדחות שבעקבותיה נמחקות).
 // אם השאלה הנוכחית עוד לא נפתחה – חוזרים לשאלה שלפניה בפרק
 function back(id) {
@@ -1516,7 +1538,7 @@ function boomGuess(gameId, playerId, value) {
     db.prepare('UPDATE chapter_players SET boom_deadline = ? WHERE chapter_id = ? AND player_id = ?')
       .run(now + 2000 + ctx.s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ctx.ch.id, playerId);
     notify(gameId);
-    const result = { status: hit ? 'win' : 'ok', seq, heat, trend: scoring.trend(prev ? prev.accuracy : null, heat) };
+    const result = { status: hit ? 'win' : 'ok', seq, heat, trend: scoring.boomTrend(prev ? prev.value : null, v, target) };
     if (hit) finishBoom(ctx, playerId);
     else resolveBoom(ctx);
     const g = getGame(gameId);
@@ -2044,7 +2066,7 @@ module.exports = {
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
-  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back,
+  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back, resetPoints,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

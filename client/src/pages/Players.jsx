@@ -276,6 +276,7 @@ export default function Players() {
 
       <PlayerForm
         player={editing} onClose={() => setEditing(null)}
+        pointsGame={oneGame ? view : null}   // איפוס נקודות – רק כשמוצג משחק אחד (הנקודות נשמרות לכל משחק בנפרד)
         onChanged={reload}
         onSaved={(isNew, saved) => {
           toast(isNew ? 'השחקן נרשם · עכשיו אפשר להעלות תמונה' : 'הפרטים עודכנו');

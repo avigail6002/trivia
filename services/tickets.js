@@ -57,11 +57,14 @@ const TICKET_SQL = `SELECT t.*, a.email, a.name AS account_name, a.phone AS acco
     p.name AS req_product_name, p.kind AS req_product_kind, p.price_agorot AS req_product_price, p.max_players AS req_product_players,
     p.valid_hours AS req_product_valid_hours, p.period_days AS req_product_period_days,
     c.code AS req_coupon_code, c.used_count AS req_coupon_used, c.valid_until AS req_coupon_valid_until,
+    pp.id AS req_pay_id, pp.paid_agorot AS req_pay_agorot, pp.status AS req_pay_status, pp.provider_ref AS req_pay_ref, pp.paid_at AS req_pay_at,
     (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message') AS message_count,
     (SELECT COUNT(*) FROM ticket_files f WHERE f.ticket_id = t.id) AS file_count,
     (SELECT m.body FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'message' ORDER BY m.id DESC LIMIT 1) AS last_body
   FROM tickets t LEFT JOIN accounts a ON a.id = t.account_id
-  LEFT JOIN products p ON p.id = t.req_product_id LEFT JOIN coupons c ON c.id = t.req_coupon_id`;
+  LEFT JOIN products p ON p.id = t.req_product_id LEFT JOIN coupons c ON c.id = t.req_coupon_id
+  LEFT JOIN purchases pp ON pp.id = (SELECT x.id FROM purchases x WHERE x.coupon_id = t.req_coupon_id AND x.account_id = t.account_id
+    AND x.provider = 'manual' ORDER BY x.id LIMIT 1)`;   // pp – התשלום בהעברה שנרשם לקופון של הבקשה (בהכנסות)
 
 const toTicket = (r) => (r ? {
   id: r.id, account_id: r.account_id, topic: r.topic, topic_label: TOPICS[r.topic] || r.topic, subject: r.subject,
@@ -74,6 +77,10 @@ const toTicket = (r) => (r ? {
     valid_hours: r.req_product_valid_hours ?? null, period_days: r.req_product_period_days ?? null,   // לתוקף הקופון שנוצר לבקשה
     coupon_id: r.req_coupon_id, coupon_code: r.req_coupon_code || '', coupon_used: Boolean(r.req_coupon_used),
     coupon_valid_until: r.req_coupon_valid_until || null,
+    coupon_mailed_at: r.req_coupon_mailed_at || null,   // מייל "יש לך קופון" (נשלח בסגירת הפנייה)
+    payment: r.req_pay_id ? {   // התשלום שנרשם בהכנסות: prepaid (הקופון עוד לא מומש) או paid
+      purchase_id: r.req_pay_id, paid_agorot: r.req_pay_agorot, status: r.req_pay_status, ref: r.req_pay_ref || '', paid_at: r.req_pay_at,
+    } : null,
   } : null,
 } : null);
 
@@ -170,12 +177,28 @@ function adminReply(ticket, adminId, text, { close = true } = {}, upload = []) {
   });
 }
 
-// קישור הקופון שנוצר לבקשת הרכישה
-function linkCoupon(ticket, couponId) {
-  if (!coupons.get(couponId)) throw new TicketError('הקופון לא נמצא', 404);
-  db.prepare('UPDATE tickets SET req_coupon_id = ? WHERE id = ?').run(Number(couponId), ticket.id);
+// פנייה כללית של לקוח שרוצה לרכוש: המנהלת בוחרת חבילה ומספר משתתפים, והפנייה נעשית בקשת רכישה בהעברה
+// (פרטי ההעברה, הקופון והתשלום – כמו בבקשה שנפתחה מדף החבילות). אפשר להחליף חבילה כל עוד לא נוצר קופון
+function setRequest(ticket, input = {}) {
+  if (ticket.request && ticket.request.coupon_id) throw new TicketError('כבר נוצר קופון לבקשה הזו – אי אפשר להחליף חבילה');
+  const request = validateRequest(input);
+  if (!request) throw new TicketError('בחרו חבילה');
+  db.prepare('UPDATE tickets SET req_product_id = ?, req_players = ? WHERE id = ?').run(request.product.id, request.players, ticket.id);
   return get(ticket.id);
 }
+
+// קישור הקופון שנוצר לבקשת הרכישה. קופון אחר מהקודם – מייל "יש לך קופון" יישלח עליו מחדש בסגירה
+function linkCoupon(ticket, couponId) {
+  if (!coupons.get(couponId)) throw new TicketError('הקופון לא נמצא', 404);
+  db.prepare(`UPDATE tickets SET req_coupon_mailed_at = CASE WHEN req_coupon_id IS ? THEN req_coupon_mailed_at END,
+    req_coupon_id = ? WHERE id = ?`).run(Number(couponId), Number(couponId), ticket.id);
+  return get(ticket.id);
+}
+
+// הקופון של הפנייה, אם עוד לא נשלח עליו מייל "יש לך קופון" (נשלח כשהפנייה נסגרת)
+const pendingCoupon = (ticket) =>
+  (ticket.request && ticket.request.coupon_id && !ticket.request.coupon_mailed_at ? coupons.get(ticket.request.coupon_id) : null);
+const markCouponMailed = (ticketId) => db.prepare('UPDATE tickets SET req_coupon_mailed_at = il_now() WHERE id = ?').run(Number(ticketId));
 
 // שינוי סטטוס ידני (המנהלת)
 function setStatus(ticket, status, adminId) {
@@ -243,6 +266,6 @@ const unreadFor = (accountId) =>
   db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE account_id = ? AND customer_unread = 1').get(Number(accountId)).n;
 
 module.exports = {
-  TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, linkCoupon,
-  markEmailed, markRead, list, counts, unreadFor,
+  TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
+  pendingCoupon, markCouponMailed, markEmailed, markRead, list, counts, unreadFor,
 };

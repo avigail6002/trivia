@@ -20,6 +20,7 @@ export default function PaymentInfo({ purchase, pay, admin = false }) {
           {PAY_METHOD[p.pay_method] || p.pay_method}
           {p.provider_ref && <> · אסמכתא <b dir="ltr">{p.provider_ref}</b></>}
           {admin && p.has_receipt && <> · <a href={`/api/admin/purchases/${p.id}/receipt`} target="_blank" rel="noreferrer">צילום האישור ↗</a></>}
+          {admin && p.ticket_id && <> · <Link to={`/admin/manage/tickets/${p.ticket_id}`} title="הפנייה שבה אושר התשלום">פנייה #{p.ticket_id}</Link></>}
         </span>
       )}
       {p && kind === 'card' && admin && p.provider_ref && <span className="sub-note" dir="ltr">{p.provider_ref}</span>}

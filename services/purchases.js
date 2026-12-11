@@ -12,6 +12,9 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const STALE_MS = 2 * HOUR;          // רכישה שלא שולמה תוך שעתיים – נכשלת ומשחררת את הקופון
 const PAID = `('paid','granted')`;
+// הכנסות: שולמו בפועל. prepaid – העברה בנקאית שהמנהלת אישרה בפנייה, והקופון שנשלח ללקוח עוד לא מומש:
+// נספרת בהכנסות מרגע האישור, אבל עוד לא נותנת חבילה (ראו redeemPrepaid – המימוש הופך אותה לרכישה הפעילה)
+const REVENUE = `('paid','prepaid')`;
 
 class BillingError extends Error {
   constructor(message, status = 400, extra = {}) {
@@ -46,7 +49,12 @@ const toPurchase = (r) => (r ? {
   valid_until: r.valid_until, created_at: r.created_at, paid_at: r.paid_at, note: r.note,
   used: r.kind === 'event' && r.game_id != null,
   method: methodOf(r), pay_method: r.pay_method || '', provider_ref: r.provider_ref || '', has_receipt: Boolean(r.receipt_file),
+  ticket_id: r.ticket_id ?? null,   // תשלום שאושר בפנייה (רק ברשימות שמצרפות אותו – TICKET_OF)
 } : null);
+
+// הפנייה שבה אושר התשלום: הפנייה שהקופון של הרכישה קושר אליה (בקשת רכישה בהעברה)
+const TICKET_OF = `(SELECT MIN(t.id) FROM tickets t WHERE p.coupon_id IS NOT NULL AND t.req_coupon_id = p.coupon_id
+  AND t.account_id = p.account_id) AS ticket_id`;
 
 const forAccount = (accountId) =>
   db.prepare('SELECT * FROM purchases WHERE account_id = ? ORDER BY id DESC').all(accountId).map(toPurchase);
@@ -136,6 +144,12 @@ function create(accountId, productId, code) {
     }
     const pr = coupons.price(product, c);
     if (transferBlocked(product, c, pr.total)) throw new BillingError(TRANSFER_ONLY, 400, { transfer_only: true });
+    // קופון חינם שהתשלום עליו כבר אושר בפנייה (העברה בנקאית) – הרכישה שנרשמה אז הופכת לחבילה הפעילה
+    if (c && pr.total === 0) {
+      const pre = db.prepare(`SELECT * FROM purchases WHERE coupon_id = ? AND account_id = ? AND status = 'prepaid'
+        ORDER BY id LIMIT 1`).get(c.id, accountId);
+      if (pre) return redeemPrepaid(pre, product, c);
+    }
     const r = db.prepare(`INSERT INTO purchases (account_id, product_id, kind, product_name, max_players, valid_hours, period_days,
       price_agorot, discount_agorot, paid_agorot, coupon_id, coupon_code, status, created_ms)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).run(accountId, product.id, product.kind, product.name,
@@ -152,6 +166,22 @@ function create(accountId, productId, code) {
     if (pr.total === 0) return markPaid(id, 'free', '');
     return toPurchase(get(id));
   });
+}
+
+// מימוש קופון של העברה שכבר נרשמה (prepaid): שמירת המקום בקופון כמו ברכישה רגילה, והרכישה מקבלת את פרטי החבילה
+// שממומשת ונעשית פעילה. הסכום, אמצעי התשלום ותאריך התשלום (paid_at – מתי שהמנהלת אישרה) נשארים. בתוך הטרנזקציה של create
+function redeemPrepaid(pre, product, c) {
+  const u = db.prepare(`UPDATE coupons SET used_count = used_count + 1
+    WHERE id = ? AND (max_uses IS NULL OR used_count < max_uses)`).run(c.id);
+  if (!u.changes) throw new BillingError('הקופון כבר נוצל עד הסוף', 400, { coupon_failed: true });
+  db.prepare('INSERT INTO coupon_uses (coupon_id, account_id, purchase_id) VALUES (?, ?, ?)').run(c.id, pre.account_id, pre.id);
+  const validUntil = product.kind === 'subscription'
+    ? Math.max(Date.now(), subscriptionUntil(pre.account_id) || 0) + product.period_days * DAY : null;
+  db.prepare(`UPDATE purchases SET product_id = ?, kind = ?, product_name = ?, max_players = ?, valid_hours = ?, period_days = ?,
+    price_agorot = ?, discount_agorot = ?, coupon_code = ?, status = 'paid', valid_until = ? WHERE id = ?`).run(product.id, product.kind,
+    product.name, withCoupon(product, c).max_players, product.valid_hours, product.period_days, product.price_agorot,
+    Math.max(product.price_agorot - pre.paid_agorot, 0), c.code, validUntil, pre.id);
+  return toPurchase(get(pre.id));
 }
 
 // מתן ידני על ידי המנהלת
@@ -230,6 +260,39 @@ function recordManual(m, { adminId, receiptFile = '' }) {
     markPaid(id, 'manual', m.ref);
     if (m.gameId) linkGame(id, m.gameId);
     return toPurchase(get(id));
+  });
+}
+
+// העברה בנקאית שהמנהלת אישרה בפנייה (בקשת רכישה עם קופון אישי). amount – באגורות, ref – מספר אסמכתא (רשות).
+// הקופון עוד לא מומש → רכישה prepaid (בהכנסות מעכשיו, החבילה – כשהלקוח מממש). כבר מומש → הרכישה של המימוש
+// (שנרשמה כקופון חינם) מתעדכנת לתשלום בהעברה. תשלום שכבר נרשם לקופון הזה – שגיאה
+function recordTicketPayment(ticket, { amount, ref = '', adminId }) {
+  const r = ticket.request;
+  const c = r && r.coupon_id ? coupons.get(r.coupon_id) : null;
+  if (!c) throw new BillingError('קודם יוצרים קופון לבקשה');
+  if (!Number.isInteger(amount) || amount < 1 || amount > 100000000) throw new BillingError('הסכום שהתקבל אינו תקין');
+  const note = `העברה בנקאית – פנייה #${ticket.id}`;
+  const cleanRef = String(ref || '').trim().slice(0, 120);
+  return tx(() => {
+    const done = db.prepare(`SELECT id FROM purchases WHERE coupon_id = ? AND account_id = ? AND provider = 'manual'`).get(c.id, ticket.account_id);
+    if (done) throw new BillingError(`התשלום על הקופון הזה כבר נרשם (רכישה #${done.id})`, 409);
+    const redeemed = db.prepare(`SELECT * FROM purchases WHERE coupon_id = ? AND account_id = ? AND status IN ${PAID}
+      ORDER BY id LIMIT 1`).get(c.id, ticket.account_id);
+    if (redeemed && redeemed.provider !== 'free') throw new BillingError(`הקופון כבר מומש ברכישה #${redeemed.id} ששולמה באתר`, 409);
+    if (redeemed) {
+      db.prepare(`UPDATE purchases SET provider = 'manual', pay_method = 'transfer', provider_ref = ?, paid_agorot = ?, discount_agorot = ?,
+        status = 'paid', granted_by = ?, note = ? WHERE id = ?`).run(cleanRef, amount, Math.max(redeemed.price_agorot - amount, 0),
+        adminId, note, redeemed.id);
+      return toPurchase(get(redeemed.id));
+    }
+    const product = mustProduct(r.product_id, { activeOnly: false });
+    const res = db.prepare(`INSERT INTO purchases (account_id, product_id, kind, product_name, max_players, valid_hours, period_days,
+      price_agorot, discount_agorot, paid_agorot, coupon_id, coupon_code, status, provider, provider_ref, granted_by, note, pay_method,
+      created_ms, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'prepaid', 'manual', ?, ?, ?, 'transfer', ?, il_now())`)
+      .run(ticket.account_id, product.id, product.kind, product.name, withCoupon(product, c).max_players, product.valid_hours,
+        product.period_days, product.price_agorot, Math.max(product.price_agorot - amount, 0), amount, c.id, c.code,
+        cleanRef, adminId, note, Date.now());
+    return toPurchase(get(Number(res.lastInsertRowid)));
   });
 }
 
@@ -441,7 +504,7 @@ function list({ status = '', month = '', account = null, method = '', page = nul
   if (status) { where.push('p.status = ?'); params.push(String(status)); }
   // אמצעי תשלום (כמו methodOf, ב-SQL)
   const METHOD_SQL = {
-    manual: `p.provider = 'manual'`, grant: `p.provider = 'grant'`,
+    manual: `p.provider = 'manual'`, grant: `p.provider = 'grant'`, transfer: `p.provider = 'manual' AND p.pay_method = 'transfer'`,
     coupon: `p.provider NOT IN ('manual','grant') AND p.coupon_code <> '' AND p.paid_agorot = 0`,
     free: `p.provider = 'free' AND NOT (p.coupon_code <> '' AND p.paid_agorot = 0)`,
     card: `p.provider NOT IN ('manual','grant','free') AND NOT (p.coupon_code <> '' AND p.paid_agorot = 0)`,
@@ -450,12 +513,12 @@ function list({ status = '', month = '', account = null, method = '', page = nul
   if (/^\d{4}-\d{2}$/.test(String(month || ''))) { where.push(`substr(COALESCE(p.paid_at, p.created_at), 1, 7) = ?`); params.push(month); }
   if (account) { where.push('p.account_id = ?'); params.push(Number(account)); }
   const sqlWhere = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const rows = db.prepare(`SELECT p.*, a.email, a.name AS account_name FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
+  const rows = db.prepare(`SELECT p.*, a.email, a.name AS account_name, ${TICKET_OF} FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
     ${sqlWhere} ORDER BY p.id DESC${paging.sql(page)}`).all(...params).map((r) => ({ ...toPurchase(r), email: r.email, account_name: r.account_name }));
   const t = db.prepare(`SELECT COUNT(*) AS count,
-      COALESCE(SUM(CASE WHEN p.status = 'paid' THEN p.paid_agorot ELSE 0 END), 0) AS paid_agorot,
+      COALESCE(SUM(CASE WHEN p.status IN ${REVENUE} THEN p.paid_agorot ELSE 0 END), 0) AS paid_agorot,
       COALESCE(SUM(CASE WHEN p.status IN ${PAID} THEN p.discount_agorot ELSE 0 END), 0) AS discount_agorot,
-      COALESCE(SUM(CASE WHEN p.status IN ${PAID} THEN 1 ELSE 0 END), 0) AS paid_count
+      COALESCE(SUM(CASE WHEN p.status IN ('paid','granted','prepaid') THEN 1 ELSE 0 END), 0) AS paid_count
     FROM purchases p ${sqlWhere}`).get(...params);
   return { ...paging.result(rows, page), totals: t };
 }
@@ -463,5 +526,5 @@ function list({ status = '', month = '', account = null, method = '', page = nul
 module.exports = {
   BillingError, get, toPurchase, forAccount, quote, create, markPaid, markFailed, grant, expireStale, entitlement,
   NEED_PURCHASE, prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
-  PAY_METHODS, methodOf, linkGame, validateManual, recordManual, receiptOf, attachReceipt, listGames,
+  PAY_METHODS, methodOf, linkGame, validateManual, recordManual, recordTicketPayment, receiptOf, attachReceipt, listGames, REVENUE,
 };

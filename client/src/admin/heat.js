@@ -92,11 +92,10 @@ export function elimQuota(n, r, finalists = 2) {
   return Math.max(0, Math.min(n - finalists, Math.round((n - finalists) / r)));
 }
 
-// חום בבום (§6): יחסי למרחק מהתשובה. 0 = המספר הכי רחוק שאפשר להקיש באותו מספר ספרות
+// חום בבום (§6): יחסי למרחק מהתשובה, ביחס לתשובה עצמה. 0 = רחוק ממנה כגודלה (0, או כפול ממנה ומעלה)
 export function boomHeat(guess, target) {
   const t = Math.abs(target);
-  const top = 10 ** String(Math.trunc(t)).length - 1;
-  return clamp01(1 - Math.abs(guess - t) / Math.max(t, top - t));
+  return clamp01(1 - Math.abs(guess - t) / (t || 9));
 }
 
 export const DEFAULT_SETTINGS = { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: 2 };

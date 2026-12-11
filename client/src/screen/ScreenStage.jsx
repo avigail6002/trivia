@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
 import { useOnce, usePhase, useViewport } from './hooks.js';
-import { TIMED, isFire, firstName, unit01 } from './heat.js';
+import { TIMED, isFire, nameVariants, unit01 } from './heat.js';
 import Avatar from '../components/Avatar.jsx';
+import FitText from '../components/FitText.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
 import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
@@ -201,7 +202,7 @@ function JoinToasts({ players, lobby }) {
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
           <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} />
-          <b>{firstName(p.name)}</b>
+          <FitText as="b" min={0.7} variants={nameVariants(p.name)} />
           <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>
       ))}

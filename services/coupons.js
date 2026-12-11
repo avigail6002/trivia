@@ -1,6 +1,7 @@
 // קופונים: אחוז הנחה, סכום קבוע (באגורות) או חינם. המחיר הסופי מחושב רק בשרת
 const crypto = require('node:crypto');
 const { db } = require('../db');
+const products = require('./products');
 
 const KINDS = ['percent', 'fixed', 'free'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // בלי תווים מבלבלים (O/0, I/1)
@@ -29,6 +30,17 @@ function emailAllowed(c, email) {
   if (!c.allowed_emails.length) return true;
   const e = String(email || '').toLowerCase();
   return c.allowed_emails.some((x) => (x.startsWith('@') ? e.endsWith(x) : e === x));
+}
+
+// קוד לפי המייל: מה שלפני ה-@ (באותיות גדולות; תווים שאסורים בקוד, כמו נקודה, הופכים למקף).
+// קצר מדי – משלימים בתווים אקראיים; קוד תפוס – COHEN-2, COHEN-3...
+function codeFromEmail(email) {
+  let base = String(email ?? '').trim().split('@')[0].toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '-').replace(/-{2,}/g, '-').slice(0, 34).replace(/^[-_]+|[-_]+$/g, '');
+  if (base.length < 3) base = (base ? `${base}-` : '') + randomCode(4);
+  let code = base;
+  for (let n = 2; byCode(code); n++) code = `${base}-${n}`;
+  return code;
 }
 
 function parseIds(json) {
@@ -101,6 +113,43 @@ function price(product, c) {
   return { price: base, discount, total: base - discount };
 }
 
+// ---------- למייל "יש לך קופון" ----------
+const shekelText = (agorot) => {
+  const n = (Number(agorot) || 0) / 100;
+  return `₪${Number.isInteger(n) ? n : n.toFixed(2)}`;
+};
+
+// מה הקופון נותן, במילים: 'החבילה "X" בחינם, עד 120 משתתפים' / '20% הנחה על כל החבילות'
+function benefitText(c) {
+  const names = c.product_ids.map((id) => products.get(id)).filter(Boolean).map((p) => `"${p.name}"`);
+  const which = !names.length ? '' : names.length === 1 ? `החבילה ${names[0]}` : `החבילות ${names.join(', ')}`;
+  let s;
+  if (c.kind === 'free') s = which ? `${which} בחינם` : 'חבילה לבחירתך בחינם';
+  else s = `${c.kind === 'percent' ? `${c.value}% הנחה` : `הנחה של ${shekelText(c.value)}`} על ${which || 'כל החבילות'}`;
+  return c.max_players ? `${s}, עד ${c.max_players} משתתפים` : s;
+}
+
+// "עד" של הקופון לתצוגה: תאריך בלבד → "14.12.2026"; תאריך ושעה → "14.12.2026 בשעה 20:00" (שעון ישראל)
+function validText(v) {
+  if (!v) return '';
+  const s = String(v).trim();
+  const t = timeOf(s, true);
+  if (t == null) return s;
+  const d = new Date(t);
+  const p = (n) => String(n).padStart(2, '0');
+  const date = `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? date : `${date} בשעה ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// אפשר לשלוח את הקופון במייל? מחזיר את הסיבה שלא, או '' (קופון מושבת / שפג תוקפו / שנוצל עד הסוף – לא שולחים)
+function unsendable(c, now = Date.now()) {
+  if (!c.active) return 'הקופון מושבת';
+  const until = timeOf(c.valid_until, true);
+  if (until != null && now > until) return 'תוקף הקופון פג';
+  if (c.max_uses != null && c.used_count >= c.max_uses) return 'הקופון כבר נוצל עד הסוף';
+  return '';
+}
+
 function validate(body = {}, current = null) {
   const pick = (k, d) => (body[k] !== undefined ? body[k] : current ? current[k] : d);
   const blankToNull = (v) => (v === '' || v === undefined || v === null ? null : v);
@@ -156,9 +205,10 @@ function update(id, c) {
   return get(id);
 }
 
-// קופון שנוצל לא נמחק – רק מושבת
+// קופון שנוצל (או שנרשם עליו תשלום בהעברה שממתין למימוש) לא נמחק – רק מושבת
 function remove(id) {
-  const used = db.prepare('SELECT 1 FROM coupon_uses WHERE coupon_id = ? LIMIT 1').get(Number(id));
+  const used = db.prepare('SELECT 1 FROM coupon_uses WHERE coupon_id = ? LIMIT 1').get(Number(id))
+    || db.prepare('SELECT 1 FROM purchases WHERE coupon_id = ? LIMIT 1').get(Number(id));
   if (used) {
     db.prepare('UPDATE coupons SET active = 0 WHERE id = ?').run(Number(id));
     return { deactivated: true };
@@ -172,4 +222,7 @@ function uses(id) {
     WHERE u.coupon_id = ? ORDER BY u.id DESC`).all(Number(id));
 }
 
-module.exports = { KINDS, normalizeCode, parseEmails, randomCode, get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon, timeOf };
+module.exports = {
+  KINDS, normalizeCode, parseEmails, randomCode, codeFromEmail, emailAllowed, benefitText, validText, unsendable,
+  get, byCode, list, check, price, validate, create, update, remove, uses, toCoupon, timeOf,
+};

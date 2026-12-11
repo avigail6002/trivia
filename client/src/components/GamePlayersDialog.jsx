@@ -28,6 +28,9 @@ function phoneKey(raw) {
 }
 
 const people = (n) => (n === 1 ? 'שחקן אחד' : `${n} שחקנים`);
+const countOf = (g) => (g.player_count || 0) + (g.waiting_count || 0);   // הצטרפו + נרשמו מראש
+// מצרף לרשימת השחקנים את מי שעוד לא בה
+const merge = (cur, more) => { const have = new Set(cur.map((p) => p.id)); return [...cur, ...more.filter((p) => !have.has(p.id))]; };
 
 export default function GamePlayersDialog({ open, games = [], gameId = null, fixed = false, assign = null, onClose, onDone }) {
   const toast = useToast();
@@ -39,6 +42,9 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const [inGame, setInGame] = useState(() => new Set());
   const [picked, setPicked] = useState(() => new Set());
   const [q, setQ] = useState('');
+  const [srcGames, setSrcGames] = useState([]);   // המשחקים שיש בהם שחקנים – לסינון הרשימה
+  const [src, setSrc] = useState('');             // סינון לפי משחק: '' = כל השחקנים
+  const [srcIds, setSrcIds] = useState(null);     // השחקנים של המשחק שבסינון; null – בטעינה
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,18 +53,34 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const [over, setOver] = useState(false);        // גוררים קובץ מעל האזור
   const fileRef = useRef(null);
   const topRef = useRef(null);
+  const allRef = useRef(null);                    // "בחירת הכל" – מצב ביניים כשרק חלק מסומנים
   const readRun = useRef(0);                      // תשובה על קובץ קודם נזרקת
   const created = useRef(null);                   // משחק חדש שכבר נוצר (אם ההוספה נכשלה – לא יוצרים שוב)
 
   const first = gameId ? String(gameId) : games[0] ? String(games[0].id) : 'new';
   useEffect(() => {
     if (!open) return;
-    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setError(''); setResult(null); dropFile();
+    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setSrc(''); setError(''); setResult(null); dropFile();
     created.current = null;
     if (assign) return;
+    setKnown([]);
     Promise.all([api('/api/players'), isAdmin ? api('/api/players?owner=none') : []])
-      .then((r) => setKnown(r.flat())).catch(() => setKnown([]));
+      .then((r) => setKnown((cur) => merge(r.flat(), cur))).catch(() => {});
+    api('/api/games').then((all) => setSrcGames(all.filter((g) => countOf(g) > 0))).catch(() => setSrcGames([]));
   }, [open]); // eslint-disable-line
+
+  // סינון לפי משחק: השחקנים שלו (גם מי שנרשם אליו מראש ועוד לא התקשר)
+  useEffect(() => {
+    setSrcIds(null);
+    if (!open || assign || !src) return undefined;
+    let stop = false;
+    api(`/api/players?game=${src}`).then((r) => {
+      if (stop) return;
+      setKnown((cur) => merge(cur, r));
+      setSrcIds(new Set(r.map((p) => p.id)));
+    }).catch((err) => { if (!stop) { setSrcIds(new Set()); setError(err.message); } });
+    return () => { stop = true; };
+  }, [open, src, assign]);
 
   // מי שכבר במשחק – לא מוצע שוב
   useEffect(() => {
@@ -102,9 +124,20 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const choices = known.filter((p) => !inGame.has(p.id));
   const chosen = choices.filter((p) => picked.has(p.id));
   const s = q.trim();
-  const shown = choices.filter((p) => !s || p.name.includes(s) || p.phone.includes(s) || picked.has(p.id));
+  const srcOptions = srcGames.filter((g) => String(g.id) !== target);   // המשחק שמוסיפים אליו – לא לסינון
+  const inSrc = choices.filter((p) => !src || srcIds?.has(p.id));
+  const matching = inSrc.filter((p) => !s || p.name.includes(s) || p.phone.includes(s));   // "בחירת הכל" חלה עליהם
+  const shown = inSrc.filter((p) => !s || p.name.includes(s) || p.phone.includes(s) || picked.has(p.id));
+  const allOn = matching.length > 0 && matching.every((p) => picked.has(p.id));
+  const someOn = !allOn && matching.some((p) => picked.has(p.id));
   const total = assign ? assign.length : fileGood.length + good.length + chosen.length;
   const toggle = (id) => setPicked((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = () => setPicked((cur) => {
+    const n = new Set(cur);
+    for (const p of matching) if (allOn) n.delete(p.id); else n.add(p.id);
+    return n;
+  });
+  useEffect(() => { if (allRef.current) allRef.current.indeterminate = someOn; });
 
   const submit = async () => {
     if (busy || reading) return;
@@ -177,7 +210,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
       {!fixed && (
         <div className="field">
           <label htmlFor="gp_game">לאיזה משחק?</label>
-          <select id="gp_game" value={target} onChange={(e) => setTarget(e.target.value)}>
+          <select id="gp_game" value={target} onChange={(e) => { setTarget(e.target.value); if (e.target.value === src) setSrc(''); }}>
             {games.map((g) => <option key={g.id} value={g.id}>{g.name} · {g.created_at?.slice(0, 10)}</option>)}
             <option value="new">+ משחק חדש…</option>
           </select>
@@ -253,7 +286,23 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
           {choices.length > 0 && (
             <div className="field boom-pick gp-pick">
               <label htmlFor="gp_q">או בחירה מהשחקנים שכבר רשומים{chosen.length > 0 && ` (${chosen.length} סומנו)`}</label>
-              <input type="search" id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="gp-pick-bar">
+                {srcOptions.length > 0 && (
+                  <select aria-label="סינון לפי משחק" value={src} onChange={(e) => setSrc(e.target.value)}>
+                    <option value="">כל השחקנים</option>
+                    {srcOptions.map((g) => (
+                      <option key={g.id} value={g.id}>מהמשחק: {g.name} · {g.created_at?.slice(0, 10)} ({countOf(g)})</option>
+                    ))}
+                  </select>
+                )}
+                <input type="search" id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+              {matching.length > 0 && (
+                <label className="check-line gp-all">
+                  <input type="checkbox" ref={allRef} checked={allOn} onChange={toggleAll} />
+                  {allOn ? 'ביטול הבחירה' : 'בחירת הכל'} ({matching.length})
+                </label>
+              )}
               <div className="boom-pick-names gp-known">
                 {shown.map((p) => (
                   <label key={p.id} className={`name-chip ${picked.has(p.id) ? 'on' : ''}`} title={p.phone}>
@@ -262,7 +311,11 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
                     {p.name}
                   </label>
                 ))}
-                {!shown.length && <span className="hint">לא נמצאו שחקנים.</span>}
+                {!shown.length && (
+                  <span className="hint">
+                    {src && !srcIds ? 'טוען…' : src && !s ? 'כל השחקנים של המשחק הזה כבר נמצאים במשחק שמוסיפים אליו.' : 'לא נמצאו שחקנים.'}
+                  </span>
+                )}
               </div>
             </div>
           )}

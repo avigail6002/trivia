@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
+import { useConfirm } from './ConfirmDialog.jsx';
 import Modal from './Modal.jsx';
 import Avatar from './Avatar.jsx';
 import IconGrid, { iconOf } from './IconGrid.jsx';
@@ -14,14 +15,17 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 // חלון עריכה / רישום של שחקן (דף השחקנים ולוח המנחה). player: null = סגור, {} = רישום חדש, שחקן = עריכה
 // gameId – המשחק שעורכים מתוכו (לוח המנחה). pickIcon – נפתח כדי לבחור אייקון לשחקן
-export default function PlayerForm({ player, gameId = null, pickIcon = false, onClose, onSaved, onChanged }) {
+// pointsGame – המשחק שאפשר לאפס בו את נקודות השחקן (ברירת מחדל: gameId). הנקודות – evening_score (לוח המנחה) או total_points (דף השחקנים)
+export default function PlayerForm({ player, gameId = null, pointsGame = gameId, pickIcon = false, onClose, onSaved, onChanged }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [form, setForm] = useState({ name: '', phone: '', avatar_text: '', avatar_color: '' });
   const [imageUrl, setImageUrl] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [taken, setTaken] = useState(() => new Set());   // אייקונים שכבר נבחרו בידי שחקנים אחרים
   const [picked, setPicked] = useState('');              // האייקון שנבחר עכשיו מהרשימה
+  const [points, setPoints] = useState(null);           // הנקודות של השחקן במשחק pointsGame (null = לא ידוע / לא במשחק)
   const fileRef = useRef(null);
   const errorRef = useRef(null);
   const isEdit = Boolean(player?.id);
@@ -35,8 +39,32 @@ export default function PlayerForm({ player, gameId = null, pickIcon = false, on
       setImageUrl(player.avatar?.url || null);
       setError('');
       setPicked('');
+      setPoints(player.waiting ? null : player.evening_score ?? player.total_points ?? null);
     }
   }, [player]);
+
+  // איפוס הנקודות של השחקן במשחק – התשובות וההדחות נשארות
+  const canResetPoints = isEdit && Boolean(pointsGame) && points != null;
+  const resetPoints = async () => {
+    const ok = await confirm({
+      title: `לאפס את הנקודות של ${player.name}?`,
+      text: 'הניקוד של השחקן במשחק הזה יחזור ל-0, כולל בונוס הבום. התשובות, ההדחות והניצחונות בפרקים נשארים. אי אפשר לבטל.',
+      ok: 'איפוס נקודות', tone: 'danger',
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/api/games/${pointsGame}/players/reset-points`, { method: 'POST', body: { player_ids: [player.id] } });
+      setPoints(0);
+      toast('הנקודות אופסו');
+      onChanged();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // השרת לא ענה – מציגים את כל הרשימה (תפוס ייחסם בשמירה)
   const loadTaken = () => api(`/api/players/${player.id}/icons${gameId ? `?game=${gameId}` : ''}`)
@@ -235,6 +263,21 @@ export default function PlayerForm({ player, gameId = null, pickIcon = false, on
           <p className="hint">אפשר להעלות תמונה אחרי שהשחקן נרשם.</p>
         )}
       </div>
+
+      {canResetPoints ? (
+        <div className="field">
+          <label>ניקוד במשחק</label>
+          <div className="upload-row">
+            <b>{Math.round(points).toLocaleString('he-IL')} נקודות</b>
+            <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={resetPoints}>↺ איפוס הנקודות</button>
+            <span className="hint">התשובות וההדחות נשארות – רק הניקוד חוזר ל-0</span>
+          </div>
+        </div>
+      ) : isEdit && !pointsGame && player.total_points > 0 && (
+        <p className="hint">
+          הנקודות נשמרות לכל משחק בנפרד, ובמשחק חדש השחקן מתחיל מ-0. לאיפוס הנקודות במשחק מסוים – בחרו אותו ברשימת המשחקים למעלה, או אפסו מלוח המנחה.
+        </p>
+      )}
     </Modal>
   );
 }
