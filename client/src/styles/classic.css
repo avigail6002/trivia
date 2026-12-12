@@ -427,7 +427,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 
 .items-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .chapter { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 14px; background: #FDFBF6; transition: .15s; }
-.chapter.is-target { border-color: var(--gold-soft); }
+.chapter.is-target { border-color: var(--gold-soft); box-shadow: 0 0 0 2px var(--gold-soft); }
 .chapter-head {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line);
   background: linear-gradient(to left, var(--gold-pale), transparent);
@@ -460,6 +460,30 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .stop-btn.on { opacity: 1; background: #FEF3C7; border-color: #F59E0B; }
 .item.has-stop { box-shadow: inset 4px 0 0 #F59E0B; }
 .stop-label { font-size: .8em; font-weight: 700; color: #B45309; }
+
+/* שאלה מסומנת – שאלות שמוסיפים נכנסות אחריה */
+.item-top { cursor: pointer; }
+.item[draggable=true] .item-top { cursor: grab; }
+button.opt-num { padding: 0; font-size: inherit; line-height: 1; cursor: pointer; transition: .15s; }
+button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); }
+.item.selected { box-shadow: 0 0 0 2px var(--gold); }
+.item.selected.has-stop { box-shadow: inset 4px 0 0 #F59E0B, 0 0 0 2px var(--gold); }
+.item.selected button.opt-num { background: var(--gold); border-color: var(--gold); color: #fff; }
+.sel-label { font-size: .8em; font-weight: 700; color: var(--gold); }
+.pool-target { background: var(--gold-pale); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 6px 10px; color: var(--navy); }
+.pool-target-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--muted); }
+
+/* גרירה מהמאגר: קו שמראה איפה השאלה תיכנס */
+.item.drop-before, .item.drop-after { position: relative; }
+.item.drop-before::before, .item.drop-after::after {
+  content: ''; position: absolute; inset-inline: -4px -1px; height: 4px; border-radius: 4px; background: var(--gold); pointer-events: none;
+}
+.item.drop-before::before { top: -6px; }
+.item.drop-after::after { bottom: -6px; }
+.empty-li.drop-here { border: 2px dashed var(--gold); border-radius: var(--radius); background: var(--gold-pale); color: var(--navy); }
+.pool-list li[draggable=true] { cursor: grab; }
+.pool-list li.dragging { opacity: .5; }
+.pool-list li.flash { animation: flash .9s; }
 .auto-choice { display: block; margin: 12px 0; }
 
 /* הגדרות המשחק */

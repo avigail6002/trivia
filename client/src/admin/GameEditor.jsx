@@ -84,6 +84,9 @@ export default function GameEditor() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [dragKey, setDragKey] = useState(null);
+  const [poolDrag, setPoolDrag] = useState(null); // שאלה מהמאגר שנגררת לתוך המשחק
+  const [dropAt, setDropAt] = useState(null);     // {ch, index} – איפה תיכנס השאלה הנגררת מהמאגר
+  const [selQid, setSelQid] = useState(null);     // השאלה המסומנת במשחק – שאלות שמוסיפים נכנסות אחריה
   const [flash, setFlash] = useState(null);
   const [baseline, setBaseline] = useState(null); // JSON של המצב השמור, לזיהוי שינויים
 
@@ -191,6 +194,13 @@ export default function GameEditor() {
     return () => window.removeEventListener('beforeunload', h);
   }, [dirty]);
 
+  // שאלה חדשה שנשמרה רק במאגר – גלילה אליה ברשימת המאגר
+  useEffect(() => {
+    if (typeof flash === 'string' && flash.startsWith('p')) {
+      document.getElementById(`pool-${flash.slice(1)}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [flash]);
+
   const started = meta.status !== 'draft';
   const playedCount = items.filter((i) => i.played).length;
 
@@ -244,21 +254,61 @@ export default function GameEditor() {
     if (!commit(next)) toast('אי אפשר להזיז לפני שאלה ששוחקה', 'error');
   };
 
-  const removeItem = (key) => setItems((list) => list.filter((i) => i.key !== key));
+  const selItem = selQid == null ? null : items.find((i) => i.question_id === selQid) || null;
+  const toggleSel = (qid) => setSelQid((cur) => (cur === qid ? null : qid));
 
-  // שאלות חדשות נכנסות לסוף הפרק האחרון
-  const addQuestions = (qs, chKey = chapters[chapters.length - 1].key, chs = chapters) => {
-    if (!qs.length) return;
-    const added = qs.map((q) => makeItem(q, chKey));
-    commit([...items, ...added], chs);
-    setFlash(added[added.length - 1].key);
-    setTimeout(() => setFlash(null), 900);
+  const removeItem = (key) => {
+    if (selItem?.key === key) setSelQid(null);
+    setItems((list) => list.filter((i) => i.key !== key));
   };
+
+  const flashOn = (k) => {
+    setFlash(k);
+    setTimeout(() => setFlash((f) => (f === k ? null : f)), 900);
+  };
+
+  // הוספת שאלות לפרק chKey, במקום index בתוכו (ריק = סוף הפרק). ברירת המחדל: סוף הפרק האחרון
+  const addQuestions = (qs, chKey = chapters[chapters.length - 1].key, chs = chapters, index = null) => {
+    if (!qs.length) return null;
+    const added = qs.map((q) => makeItem(q, chKey));
+    const chIts = items.filter((i) => i.ch === chKey);
+    const at = index != null && index < chIts.length ? items.indexOf(chIts[index]) : items.length;
+    if (!commit([...items.slice(0, at), ...added, ...items.slice(at)], chs)) {
+      toast('אי אפשר להוסיף לפני שאלה ששוחקה', 'error');
+      return null;
+    }
+    flashOn(added[added.length - 1].key);
+    return added;
+  };
+
+  // ＋ מהמאגר / שאלה חדשה: אחרי השאלה המסומנת; בלי סימון – לסוף הפרק האחרון.
+  // הסימון עובר לשאלה האחרונה שנוספה, כך שהבאות נכנסות אחריה לפי הסדר
+  const addHere = (qs) => {
+    if (!selItem) return addQuestions(qs);
+    const index = items.filter((i) => i.ch === selItem.ch).indexOf(selItem) + 1;
+    const added = addQuestions(qs, selItem.ch, chapters, index);
+    if (added) setSelQid(added[added.length - 1].question_id);
+    return added;
+  };
+
+  // ---------- גרירה מהמאגר ----------
+  // מקום ההכנסה בפרק לפי גובה העכבר: לפני השאלה הראשונה שמרכזה מתחת לעכבר (ואף פעם לא לפני שאלה ששוחקה)
+  const dropIndex = (e, g) => {
+    const lis = e.currentTarget.querySelectorAll(':scope > .item-list > li.item');
+    let at = g.items.length;
+    for (let k = 0; k < lis.length; k += 1) {
+      const r = lis[k].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { at = k; break; }
+    }
+    return Math.max(at, g.items.filter((i) => i.played).length);
+  };
+  const endPoolDrag = () => { setPoolDrag(null); setDropAt(null); };
 
   // ---------- פרקים ----------
   const setChapter = (key, patch) => setChapters((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const addChapter = () => {
     setChapters((cs) => [...cs, newChapter()]);
+    setSelQid(null); // כדי ששאלות מהמאגר ייכנסו לפרק החדש ולא אחרי שאלה מסומנת
     toast('נוסף פרק חדש בסוף – שאלות שמוסיפים מהמאגר נכנסות אליו');
   };
   // פיצול: מהשאלה הזו ועד סוף הפרק – פרק חדש מיד אחריו
@@ -465,6 +515,7 @@ export default function GameEditor() {
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && typeOf(q.type) === 'boom').length;
 
   const flowItems = groups.flatMap((g) => g.items.map((it) => ({ ...it, chapter: g.index + 1 })));
+  const selNo = selItem ? flowItems.findIndex((it) => it.key === selItem.key) + 1 : 0;
   const flowChapters = groups.map((g) => ({ number: g.index + 1, title: g.title || '' }));
   const warnCount = groups.filter((g) => g.items.length && !g.ok).length;
 
@@ -611,19 +662,40 @@ export default function GameEditor() {
             <p className="hint">
               לכל פרק בוחרים: <b>🎯 עם הדחות</b> – בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק (מומלץ: 6 שאלות ואז בום);
               או <b>🎲 בלי הדחות</b> – כולם עונים על הכול, ולכל בום מוגרלים שחקנים. אפשר כמה בומים בפרק (בום באמצע הפרק הוא דו־קרב בונוס), ואפשר פרק בלי בום.
-              גררו שאלות (גם בין פרקים) או השתמשו בחיצים. ✂ ליד שאלה – פרק חדש מהשאלה הזו.
+              גררו שאלות (גם בין פרקים, וגם מהמאגר למקום מסוים) או השתמשו בחיצים. ✂ ליד שאלה – פרק חדש מהשאלה הזו.
+              לחיצה על שאלה מסמנת אותה 📍 – שאלות שמוסיפים (＋ במאגר או "שאלה חדשה") ייכנסו אחריה.
               {warnCount > 0 && <> · <span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></>}
             </p>
 
             {groups.map((g) => {
               const chItems = g.items;
               const last = lastBoomOf(g);
+              const dropHere = dropAt?.ch === g.key ? dropAt.index : null; // מקום ההכנסה של שאלה שנגררת מהמאגר
               let qNo = 0;
               return (
                 <div
-                  key={g.key} className={`chapter ${g.elim ? 'is-elim' : 'is-noelim'} ${chItems.length && !g.ok ? 'has-warn' : ''}`}
-                  onDragOver={(e) => { if (dragKey) e.preventDefault(); }}
-                  onDrop={(e) => { e.preventDefault(); if (dragKey && !chItems.some((i) => i.key === dragKey)) moveToChapter(dragKey, g.key); setDragKey(null); }}
+                  key={g.key} className={`chapter ${g.elim ? 'is-elim' : 'is-noelim'} ${chItems.length && !g.ok ? 'has-warn' : ''} ${dropHere != null ? 'is-target' : ''}`}
+                  onDragOver={(e) => {
+                    if (dragKey) { e.preventDefault(); return; }
+                    if (!poolDrag) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    const at = dropIndex(e, g);
+                    if (dropHere !== at) setDropAt({ ch: g.key, index: at });
+                  }}
+                  onDragLeave={(e) => {
+                    if (poolDrag && !e.currentTarget.contains(e.relatedTarget)) setDropAt((d) => (d?.ch === g.key ? null : d));
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (poolDrag) {
+                      addQuestions([poolDrag], g.key, chapters, dropIndex(e, g));
+                      endPoolDrag();
+                      return;
+                    }
+                    if (dragKey && !chItems.some((i) => i.key === dragKey)) moveToChapter(dragKey, g.key);
+                    setDragKey(null);
+                  }}
                 >
                   <div className="chapter-head">
                     <span className="chapter-num">פרק {g.index + 1}</span>
@@ -672,6 +744,8 @@ export default function GameEditor() {
                         <ItemRow
                           key={it.key} it={it} n={counter} role={role}
                           dragging={dragKey === it.key} flash={flash === it.key}
+                          drop={dropHere === k ? 'before' : dropHere === chItems.length && k === chItems.length - 1 ? 'after' : null}
+                          selected={selItem?.key === it.key} onSelect={() => toggleSel(it.question_id)}
                           onDragStart={() => setDragKey(it.key)}
                           onDragEnd={() => setDragKey(null)}
                           onDragOver={(e) => {
@@ -709,7 +783,11 @@ export default function GameEditor() {
                         </ItemRow>
                       );
                     })}
-                    {!chItems.length && <li className="empty-li">עוד אין שאלות – הוסיפו מהמאגר (נכנסות לפרק האחרון), גררו לכאן שאלה, או לחצו "בניית פרק אוטומטית"</li>}
+                    {!chItems.length && (
+                      <li className={`empty-li ${dropHere != null ? 'drop-here' : ''}`}>
+                        {dropHere != null ? 'שחררו כאן – השאלה תיכנס לפרק הזה' : 'עוד אין שאלות – גררו לכאן שאלה מהמאגר, הוסיפו ב-＋ (נכנסות לפרק האחרון), או לחצו "בניית פרק אוטומטית"'}
+                      </li>
+                    )}
                   </ol>
                 </div>
               );
@@ -726,9 +804,20 @@ export default function GameEditor() {
         <aside className="card pool-card">
           <div className="pool-head">
             <h2>מאגר השאלות</h2>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}>+ שאלה חדשה</button>
+            <button
+              type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}
+              title={selItem ? `השאלה תישמר במאגר ותיכנס למשחק אחרי שאלה ${selNo}` : 'השאלה תישמר במאגר (לסמן שאלה במשחק – כדי שתיכנס אחריה)'}
+            >+ שאלה חדשה</button>
           </div>
-          <p className="hint">שאלות נוספות נכנסות לסוף הפרק האחרון</p>
+          {selItem ? (
+            <p className="hint pool-target">
+              📍 שאלות שמוסיפים נכנסות אחרי <b>שאלה {selNo}</b>
+              {' '}<span className="pool-target-text">„{selItem.question?.text || ''}”</span>
+              {' '}· <button type="button" className="link-btn" onClick={() => setSelQid(null)}>ביטול הסימון</button>
+            </p>
+          ) : (
+            <p className="hint">גררו שאלה למקום הרצוי במשחק, או לחצו ＋ (לסוף הפרק האחרון). לחיצה על שאלה במשחק מסמנת אותה – ואז ＋ ו"שאלה חדשה" מוסיפים אחריה.</p>
+          )}
           <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
           <div className="pool-filters">
             <div className="seg small">
@@ -746,8 +835,22 @@ export default function GameEditor() {
               const hot = t === 'choice' ? hottestFirst(q.options)[0] : null;
               const hint = answerHint(q);
               return (
-                <li key={q.id} className={t === 'boom' ? 'pool-boom' : ''}>
-                  <button type="button" className="pool-add" onClick={() => addQuestions([q])} title="הוספה למשחק">+</button>
+                <li
+                  key={q.id} id={`pool-${q.id}`}
+                  className={`${t === 'boom' ? 'pool-boom' : ''} ${poolDrag?.id === q.id ? 'dragging' : ''} ${flash === `p${q.id}` ? 'flash' : ''}`}
+                  draggable title="גררו למקום הרצוי במשחק"
+                  onDragStart={(e) => {
+                    // סוג נתונים פרטי – כדי ששחרור על שדה טקסט לא יכתוב לתוכו
+                    e.dataTransfer.effectAllowed = 'copy';
+                    e.dataTransfer.setData('application/x-trivia-question', String(q.id));
+                    setPoolDrag(q);
+                  }}
+                  onDragEnd={endPoolDrag}
+                >
+                  <button
+                    type="button" className="pool-add" onClick={() => addHere([q])}
+                    title={selItem ? `הוספה למשחק אחרי שאלה ${selNo}` : 'הוספה לסוף הפרק האחרון'}
+                  >+</button>
                   <div className="pool-body">
                     <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>
                     <div className="pool-meta">
@@ -764,14 +867,14 @@ export default function GameEditor() {
             {!available.length && <li className="empty-li">{pool.length ? 'אין שאלות מתאימות' : 'המאגר ריק – הוסיפו שאלות בעמוד "מאגר שאלות"'}</li>}
           </ul>
           {available.length > 1 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => addQuestions(available)}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => addHere(available)}>
               הוספת כל המוצגות ({available.length})
             </button>
           )}
         </aside>
       </div>
 
-      {/* שאלה חדשה: נשמרת במאגר הכללי ומתווספת מיד לסוף המשחק הזה.
+      {/* שאלה חדשה: נשמרת במאגר הכללי. אם יש שאלה מסומנת במשחק – נכנסת מיד אחריה; אחרת נשארת במאגר (למעלה ברשימה).
           עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
       <QuestionForm
         question={formQ} categories={cats}
@@ -786,8 +889,12 @@ export default function GameEditor() {
             return;
           }
           setPool((list) => [q, ...list.filter((x) => x.id !== q.id)]);
-          addQuestions([q]);
-          toast('השאלה נשמרה במאגר ונוספה למשחק – לא לשכוח "שמירת המשחק"');
+          if (!selItem) {
+            flashOn(`p${q.id}`);
+            toast('השאלה נשמרה במאגר – גררו אותה למקום במשחק או לחצו ＋');
+            return;
+          }
+          if (addHere([q])) toast(`השאלה נשמרה במאגר ונוספה למשחק אחרי שאלה ${selNo} – לא לשכוח "שמירת המשחק"`);
         }}
       />
     </div>
@@ -851,23 +958,29 @@ function BoomPick({ d, n, players, onChange, mid = false }) {
   );
 }
 
-function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
+// drop: 'before' / 'after' – קו שמראה איפה תיכנס שאלה שנגררת מהמאגר.
+// selected: השאלה המסומנת – לחיצה על השורה (לא על הטקסט או הכפתורים) מסמנת / מבטלת
+function ItemRow({ it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
   const q = it.question || {};
   const t = typeOf(q.type);
   const locked = it.played;
   const hint = answerHint(q);
+  const selTitle = selected ? 'ביטול הסימון' : 'סימון – שאלות שמוסיפים מהמאגר ייכנסו אחרי השאלה הזו';
   return (
     <li
       id={`item-${it.key}`}
-      className={`item type-${t} ${locked ? 'locked' : ''} ${dragging ? 'dragging' : ''} ${flash ? 'flash' : ''} ${stop ? 'has-stop' : ''}`}
+      className={`item type-${t} ${locked ? 'locked' : ''} ${dragging ? 'dragging' : ''} ${flash ? 'flash' : ''} ${stop ? 'has-stop' : ''} ${selected ? 'selected' : ''} ${drop ? `drop-${drop}` : ''}`}
       draggable={!locked}
       onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', it.key); onDragStart(); }}
       onDragEnd={onDragEnd}
       onDragOver={locked ? undefined : onDragOver}
     >
-      <div className="item-top">
+      <div
+        className="item-top" title={selTitle}
+        onClick={(e) => { if (!e.target.closest('button, input, select, a, .is-editable')) onSelect(); }}
+      >
         <span className="drag-handle" aria-hidden>{locked ? '🔒' : '⋮⋮'}</span>
-        <span className="opt-num">{n}</span>
+        <button type="button" className="opt-num sel-btn" aria-pressed={selected} title={selTitle} onClick={onSelect}>{n}</button>
         <div className="item-text">
           <div className="pick-text is-editable" title="לחיצה לעריכת השאלה" onClick={onEdit}>{q.text || `שאלה ${it.question_id}`}</div>
           <div className="item-meta">
@@ -876,6 +989,7 @@ function ItemRow({ it, n, role, dragging, flash, onDragStart, onDragEnd, onDragO
             {hint && <small className="sub-note">{hint}</small>}
             {locked && <small className="sub-note">שוחקה – נעולה</small>}
             {stop && <span className="stop-label">✋ עצירה לפני השאלה</span>}
+            {selected && <span className="sel-label">📍 מסומנת – שאלות חדשות ייכנסו אחריה</span>}
           </div>
         </div>
         {auto && (

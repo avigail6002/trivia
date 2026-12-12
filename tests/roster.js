@@ -170,6 +170,38 @@ async function run() {
   check('full reset keeps the guest list', h.players.length === 0 && h.waiting.length === 8, { p: h.players.length, w: h.waiting.length });
   r = await A.post(`/api/games/${gC.id}/players`, { players: [] });
   check('empty list → 400', r.status === 400, r);
+
+  // ---------- בחירת אייקונים אוטומטית ----------
+  const ICONS = require('../shared/icons.json');
+  const iconOf = (t) => ICONS.find((i) => i.e === t);
+  const inC = async () => list(A, `?game=${gC.id}`);
+  let cs = await inC();
+  const [first, ...rest] = cs;
+  await A.put(`/api/players/${first.id}`, { name: first.name, phone: first.phone, avatar_text: '🔥' });
+  r = await A.post('/api/players/auto-icons', { ids: rest.map((p) => p.id), game_id: gC.id });
+  cs = await inC();
+  const icons = cs.map((p) => p.avatar_text);
+  check('auto icons: every player gets an icon from the list', r.status === 200 && r.data.assigned === 7 && cs.every((p) => iconOf(p.avatar_text)), r.data);
+  check('auto icons: no two players in the game share one (incl. a hand-picked one)', new Set(icons).size === icons.length && icons.filter((e) => e === '🔥').length === 1, icons);
+  check('auto icons: the colour is the icon colour', cs.filter((p) => p.id !== first.id).every((p) => p.avatar_color.toUpperCase() === iconOf(p.avatar_text).c.toUpperCase()), cs.map((p) => p.avatar_color));
+  r = await A.post('/api/players/auto-icons', { ids: cs.map((p) => p.id), game_id: gC.id });
+  check('auto icons again: those with an icon keep it', r.data.assigned === 0 && r.data.kept === 8 && (await inC()).map((p) => p.avatar_text).join() === icons.join(), r.data);
+  r = await A.post('/api/players/auto-icons', { ids: cs.map((p) => p.id), game_id: gC.id, replace: true });
+  const again = (await inC()).map((p) => p.avatar_text);
+  check('auto icons replace: new icons for all, still unique', r.data.assigned === 8 && again.every(iconOf) && new Set(again).size === 8, { r: r.data, again });
+  r = await B.post('/api/players/auto-icons', { ids: cs.map((p) => p.id), replace: true });
+  check('B cannot change icons of A players', r.status === 200 && r.data.assigned === 0 && (await inC()).map((p) => p.avatar_text).join() === again.join(), r.data);
+  check('auto icons with another account game → 404', (await B.post('/api/players/auto-icons', { ids: [], game_id: gC.id })).status === 404);
+  check('anonymous cannot auto-assign icons', (await new Client().post('/api/players/auto-icons', { ids: [cs[0].id] })).status === 401);
+
+  // יותר שחקנים מאייקונים: מי שלא נשאר לו אייקון פנוי – מדווח
+  const gBig = await mk(admin, 'ערב גדול');
+  const many = Array.from({ length: ICONS.length + 2 }, (_, i) => ({ name: `אורח ${i + 1}`, phone: `055${String(i).padStart(7, '0')}` }));
+  await admin.post(`/api/games/${gBig.id}/players`, { players: many });
+  const big = await list(admin, `?game=${gBig.id}`);
+  r = await admin.post('/api/players/auto-icons', { ids: big.map((p) => p.id), game_id: gBig.id });
+  const bigIcons = (await list(admin, `?game=${gBig.id}`)).map((p) => p.avatar_text).filter(iconOf);
+  check('more players than icons: all icons used once, the rest reported', r.data.assigned === ICONS.length && r.data.full === 2 && new Set(bigIcons).size === ICONS.length, r.data);
 }
 
 (async () => {

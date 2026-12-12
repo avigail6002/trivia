@@ -6,6 +6,7 @@ const path = require('node:path');
 const { db, AVATAR_DIR } = require('../db');
 const game = require('./game');
 const { avatarOf, normPhone, iconOf, avatarErrors } = require('./players');
+const ICONS = require('../shared/icons.json');
 
 const { GameError } = game;
 const MAX_INVITES = 500;                                 // רשומים מראש במשחק אחד
@@ -185,6 +186,54 @@ function removeFromGame(g, ids) {
   return { removed };
 }
 
+// בחירת אייקונים אוטומטית: לכל שחקן ב-ids – אייקון אקראי מהרשימה שפנוי בכל המשחקים שלו (כמו בחירה ידנית).
+// מי שיש לו תמונה – נשאר עם התמונה. replace=false – מי שכבר יש לו אייקון מהרשימה שומר עליו; true – מקבל אייקון חדש.
+// מעדיפים אייקון שאינו בשימוש גם במשחקים שהסתיימו, כדי שגם בדוחות לא יהיו שני שחקנים עם אותו אייקון.
+// owner: null = מנהלת. gameId – המשחק שמוצג (האייקון יהיה פנוי גם בו). מחזיר { assigned, kept, image, locked, full }
+function autoIcons(ids, { owner = null, gameId = null, replace = false } = {}) {
+  const out = { assigned: 0, kept: 0, image: 0, locked: 0, full: 0 };
+  const changed = new Set();
+  game.tx(() => {
+    const targets = [];
+    for (const id of idsOf(ids)) {
+      const p = db.prepare('SELECT id, avatar_text, avatar_file FROM players WHERE id = ?').get(id);
+      if (!p) continue;
+      const rel = relationOf(id, owner);
+      if (owner != null && (!rel.mine || rel.shared)) { if (rel.mine) out.locked += 1; continue; }
+      if (p.avatar_file) { out.image += 1; continue; }
+      if (!replace && iconOf(p.avatar_text)) { out.kept += 1; continue; }
+      targets.push({ id, games: rel.games });
+    }
+    // החלפה: קודם משחררים את האייקונים הקיימים, כדי שלא יחסמו זה את זה
+    const clear = db.prepare(`UPDATE players SET avatar_text = '', avatar_color = '' WHERE id = ?`);
+    if (replace) for (const t of targets) clear.run(t.id);
+    const set = db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ? WHERE id = ?');
+    for (const t of shuffle(targets)) {
+      const taken = takenIcons(t.id, { owner, gameId });
+      const free = ICONS.filter((ic) => !taken.has(ic.e));
+      if (!free.length) { out.full += 1; continue; }
+      const used = new Set(t.games.flatMap((g) => iconHolders(g.id)).filter((h) => h.id !== t.id).map((h) => h.icon));
+      const best = free.filter((ic) => !used.has(ic.e));
+      const pool = best.length ? best : free;
+      const icon = pool[Math.floor(Math.random() * pool.length)];
+      set.run(icon.e, icon.c, t.id);
+      out.assigned += 1;
+      for (const g of t.games) changed.add(g.id);
+    }
+  });
+  for (const gid of changed) game.notify(gid);
+  return out;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 function removeAvatars(files) {
   for (const f of files) if (f) fs.rm(path.join(AVATAR_DIR, path.basename(f)), { force: true }, () => {});
 }
@@ -217,4 +266,4 @@ function deletePlayers(ids, { owner = null, withResults = false } = {}) {
   return out;
 }
 
-module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers };
+module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, autoIcons };

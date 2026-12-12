@@ -284,6 +284,16 @@ router.post('/reset-icons', (req, res) => {
   res.json({ ok: true, changed: r.changes });
 });
 
+// בחירת אייקונים אוטומטית לשחקנים: { ids, game_id, replace } – ראו roster.autoIcons
+router.post('/auto-icons', (req, res) => {
+  try {
+    const gameId = req.body?.game_id ? mustOwnGame(req, req.body.game_id).id : null;
+    res.json(roster.autoIcons(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, gameId, replace: req.body?.replace === true }));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 // מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש
 router.post('/delete-all', (req, res) => {
   if (!adminOnly(req, res)) return;
