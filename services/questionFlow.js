@@ -13,7 +13,7 @@ const MAX_WARNING = 160;
 
 const OFF = process.env.QUESTION_FLOW === 'off';   // בדיקות ישנות: בלי שלבי הצגה – השאלה נפתחת מיד
 // כמה זמן לפני שהשחקנים רואים "הקישו עכשיו" השרת (וימות) כבר קולטים תשובות
-const LEAD_MS = OFF ? 0 : Number(process.env.ANSWER_LEAD_MS ?? 2000);
+const LEAD_MS = OFF ? 0 : Number(process.env.ANSWER_LEAD_MS ?? 1000);
 
 // sec של הסבר: 0 = עד הלחיצה של המנחה. {n} = מספר האפשרויות בשאלה, {sec} = שניות לניחוש בבום
 const DEFAULTS = Object.freeze({

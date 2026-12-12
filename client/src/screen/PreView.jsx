@@ -88,12 +88,12 @@ export function IntroScene({ state, serverNow }) {
   );
 }
 
-// צליל תקתוק עדין ב-3 השניות האחרונות של הטיימר המקדים (רכיב נפרד, כדי שהשעון לא ירנדר את כל הבמה)
+// ספירה לאחור דרמטית ב-3 השניות האחרונות של הטיימר המקדים (רכיב נפרד, כדי שהשעון לא ירנדר את כל הבמה)
 export function PreTicker({ pre, serverNow }) {
   const clock = usePreClock(pre, serverNow);
   const sec = clock && !clock.manual && clock.ms > 0 ? clock.sec : null;
   useEffect(() => {
-    if (sec != null && sec >= 1 && sec <= 3) sound.play('softTick');
+    if (sec != null && sec >= 1 && sec <= 3) sound.play(`count${sec}`);
   }, [sec]);
   return null;
 }
