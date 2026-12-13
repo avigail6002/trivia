@@ -146,6 +146,39 @@ async function run() {
   r = await resetPts(gX.id);
   h = await host(gX.id);
   check('reset all: everyone at 0', r.data.reset === 1 && h.players.every((p) => p.evening_score === 0), { r: r.data, players: h.players });
+
+  // ---------- איפוס מדף השחקנים: בכל המשחקים של השחקן ----------
+  const gZ = (await admin.post('/api/games', { name: 'ערב שלישי', question_ids: [choice.id] })).data;
+  await admin.post(`/api/games/${gZ.id}/players`, { player_ids: [id1, id2] });
+  await admin.post(`/api/games/${gZ.id}/start`);
+  const codeZ = (await admin.get(`/api/games/${gZ.id}`)).data.join_code;
+  const z1 = new Phone('0521111111', 'z1');
+  const z2 = new Phone('0522222222', 'z2');
+  await z1.join(codeZ); await z2.join(codeZ);
+  await admin.post(`/api/games/${gZ.id}/chapter`);
+  await admin.post(`/api/games/${gZ.id}/next`);
+  check('game 3: question opens', await untilStage(gZ.id, 'open'));
+  await z1.send(); await z1.press('1');
+  await z2.send(); await z2.press('1');
+  const resetEvery = (body, c = admin) => c.post('/api/players/reset-points', body);
+  check('every game: bad list → 400', (await resetEvery({ ids: 'x' })).status === 400);
+  check('every game: "all" is admin-only', (await resetEvery({ ids: [id1], all: true }, B)).status === 403);
+  r = await resetEvery({ ids: [id1] });
+  check('every game: a game mid-question is skipped and reported', r.status === 200 && r.data.busy.length === 1 && r.data.busy[0] === 'ערב שלישי' && r.data.reset === 0, r);
+  await admin.post(`/api/games/${gZ.id}/reveal`);
+  check('other account: nothing of mine to reset', (await resetEvery({ ids: [id1, id2] }, B)).data.reset === 0);
+  h = await host(gZ.id);
+  check('game 3: both scored', byName(h, 'ראובן').evening_score > 0 && byName(h, 'שמעון').evening_score > 0, h.players);
+  r = await resetEvery({ ids: [id1] });
+  h = await host(gZ.id);
+  check('every game: one player reset, the other keeps the points', r.data.reset === 1 && r.data.games === 1 && !r.data.busy.length
+    && byName(h, 'ראובן').evening_score === 0 && byName(h, 'שמעון').evening_score > 0, { r: r.data, players: h.players });
+  pl = (await admin.get('/api/players')).data;
+  check('players page (all my games): the reset player is at 0', pl.find((p) => p.id === id1)?.total_points === 0 && pl.find((p) => p.id === id2)?.total_points > 0, pl);
+  r = await resetEvery({ ids: [id1, id2], all: true });
+  pl = (await admin.get('/api/players?owner=all')).data;
+  check('every game (all): everyone at 0', r.data.reset === 1 && pl.every((p) => p.total_points === 0), { r: r.data, pl });
+  await z1.hangup(); await z2.hangup();
 }
 
 (async () => {

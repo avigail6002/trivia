@@ -20,6 +20,8 @@ const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
+// כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר – אחרי רגע קצר, שבו רואים במסך את התשובה האחרונה נכנסת
+const ALL_ANSWERED_MS = Number(process.env.ALL_ANSWERED_MS ?? 1000);
 const BOOM_GRACE_MS = 3000;       // גיבוי בשרת: עוד 3 שניות חסד אחרי שעון הניחוש (סעיף 14.5)
 const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // עד שהטלפון יקבל את הוראת הבום הראשונה
 // בום עם הגרלה: המסך מציג את סצנת ההגרלה (~7 שניות) ואחריה את כרטיס הבום (~3.3 שניות).
@@ -51,6 +53,7 @@ const paused = new Map();        // gameId → { at } – המשחק מוקפא 
 const autoRun = new Map();       // gameId → true/false – הפעלה/עצירה של הריצה האוטומטית מלוח המנחה (גובר על ההגדרה)
 const autoTimers = new Map();    // gameId → טיימר הצעד האוטומטי הבא
 const autoInfo = new Map();      // gameId → { at, label } או { hold } – לתצוגה בלוח המנחה
+const allDone = new Map();       // gameId → השלב שנסגר כי כולם ענו (stageKey) – למסכים ("כולם ענו")
 
 // ריצה אוטומטית: כמה זמן מחכים בכל שלב לפני הצעד הבא (AUTO_SCALE – להאצה בבדיקות)
 const AUTO_SCALE = Number(process.env.AUTO_SCALE) || 1;
@@ -690,10 +693,19 @@ function snapshot(id, { host = false } = {}) {
       text: host ? nextIt.question.text : null,
       same_chapter: !ch || nextIt.chapter === ch.number,
     } : null,
+    // ללוח המנחה: כל פריטי המשחק – לבחירת "מעבר לשאלה"
+    outline: host ? {
+      titles,
+      items: list.map((i) => ({
+        index: i.index, chapter: i.chapter, no: itemNo(list, i), type: i.question.type,
+        text: String(i.question.text || '').slice(0, 80),
+      })),
+    } : undefined,
     showLeaderboard: Boolean(boardShown.get(id)),
     avatarPick: Boolean(avatarPick.get(id)),
     media_after: Boolean(mediaFor(item, 'after')),
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
+    all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
       next_at: autoInfo.get(id)?.at ?? null,
@@ -745,6 +757,7 @@ function resume(id) {
   if (TIMED.includes(stage)) {
     update(id, { q_opened_at: openedAt });
     scheduleAt(id, openedAt + item.question.time_limit_sec * 1000 + GRACE_MS);
+    checkAllAnswered(id);   // כולם ענו לפני ההקפאה – הסגירה המוקדמת בוטלה בהקפאה ומתוזמנת מחדש
   } else if (MEDIA_STAGES.includes(stage)) {
     update(id, { q_opened_at: openedAt });
     const sec = mediaSec(item, slotOfStage(stage));
@@ -873,6 +886,44 @@ function scheduleAt(id, at) {
     timers.delete(id);
     try { close(id, { silent: true }); } catch { /* המשחק נמחק בינתיים */ }
   }, Math.max(0, at - Date.now())));
+}
+
+// ---------- כולם ענו ----------
+const stageKey = (g) => `${g.chapter_no}:${g.current_q_index}:${g.q_state}`;
+
+// האם כל מי שיכול לענות עכשיו כבר ענה: השחקנים הפעילים וביציע שמחוברים בטלפון.
+// מי שניתק לא יענה – לא מחכים לו. מי שעוד מקיש מספר (בלי סולמית) – עוד לא נקלט, ולכן מחכים לו
+function everyoneAnswered(g, item) {
+  const ch = currentChapter(g);
+  if (!ch) return false;
+  const online = onlineOf(g.id);
+  const waiting = db.prepare(`SELECT cp.player_id FROM chapter_players cp
+    JOIN game_players gp ON gp.game_id = ? AND gp.player_id = cp.player_id
+    WHERE cp.chapter_id = ? AND cp.status IN ('active', 'gallery')`).all(g.id, ch.id)
+    .map((r) => r.player_id).filter((pid) => online.has(pid));
+  if (!waiting.length) return false;
+  // ביציע התשובה נשמרת כ-gallery (חוץ מהצבעה בסקר, שנשארת vote)
+  const kinds = g.q_state === 'est_open' ? ['estimate', 'gallery'] : item.question.type === 'poll' ? ['vote'] : ['answer', 'gallery'];
+  const done = new Set(db.prepare(`SELECT player_id FROM answers WHERE game_id = ? AND question_id = ?
+    AND kind IN (${kinds.map(() => '?').join(',')})`).all(g.id, item.question_id, ...kinds).map((r) => r.player_id));
+  return waiting.every((pid) => done.has(pid));
+}
+
+// אם כולם ענו – השאלה נסגרת אחרי ALL_ANSWERED_MS (במקום בסוף הטיימר), והמסכים מציגים "כולם ענו"
+function checkAllAnswered(id) {
+  const g = getGame(id);
+  if (!g || g.status !== 'live' || !TIMED.includes(g.q_state) || paused.has(id) || g.q_opened_at == null) return;
+  const item = currentItem(g);
+  if (!item || isBoom(item) || !everyoneAnswered(g, item)) return;
+  const key = stageKey(g);
+  const end = g.q_opened_at + item.question.time_limit_sec * 1000 + GRACE_MS;
+  clearTimer(id);
+  timers.set(id, setTimeout(() => {
+    timers.delete(id);
+    const now = getGame(id);
+    if (!now || paused.has(id) || stageKey(now) !== key) return;   // נסגרה בינתיים (המנחה) / הוקפאה
+    try { close(id, { silent: true, all: true }); } catch { /* המשחק נמחק בינתיים */ }
+  }, Math.max(0, Math.min(Date.now() + ALL_ANSWERED_MS, end) - Date.now())));
 }
 
 // מדיה עם זמן מוגבל, ושלבי ההצגה שלפני המענה, עוברים אוטומטית לשלב הבא כשהטיימר של השרת מגיע לסוף.
@@ -1011,6 +1062,7 @@ function openAnswers(g, stage, s, list, item) {
   clearTimer(g.id);
   update(g.id, { current_q_index: item.index, q_state: stage, q_opened_at: openedAt });
   scheduleAt(g.id, openedAt + item.question.time_limit_sec * 1000 + GRACE_MS);
+  checkAllAnswered(g.id);   // כולם כבר ענו ב-LEAD_MS שלפני הפתיחה
 }
 
 // הצעד הבא בפרק: מתקדם בשלבי הצגת השאלה עד פתיחת המענה, ואחרי החשיפה – לפריט הבא.
@@ -1067,7 +1119,8 @@ function next(id, { auto = false } = {}) {
   enterStage(id, step, s, list, item);
 }
 
-function close(id, { silent = false } = {}) {
+// all: נסגרה לפני סוף הטיימר כי כולם ענו (ראו checkAllAnswered)
+function close(id, { silent = false, all = false } = {}) {
   notPaused(id);
   const g = mustGame(id);
   if (!TIMED.includes(g.q_state)) {
@@ -1075,7 +1128,10 @@ function close(id, { silent = false } = {}) {
     return;
   }
   clearTimer(id);
-  update(id, { q_state: g.q_state === 'open' ? 'closed' : 'est_closed' });
+  const q_state = g.q_state === 'open' ? 'closed' : 'est_closed';
+  if (all) allDone.set(id, stageKey({ ...g, q_state }));
+  else allDone.delete(id);
+  update(id, { q_state });
 }
 
 function openEstimate(id) {
@@ -1249,14 +1305,14 @@ function resetPoints(id, ids = null) {
   const inGame = db.prepare('SELECT player_id FROM game_players WHERE game_id = ?').all(id).map((r) => r.player_id);
   const wanted = ids == null ? null : new Set(ids.map(Number));
   const targets = wanted ? inGame.filter((p) => wanted.has(p)) : inGame;
-  let reset = 0;
+  const players = [];   // מי שהיו לו נקודות ואופסו
   tx(() => {
     const pts = db.prepare('UPDATE answers SET points = 0 WHERE game_id = ? AND player_id = ? AND points <> 0');
     const bonus = db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE game_id = ? AND winner_id = ? AND winner_bonus <> 0');
-    for (const p of targets) if (pts.run(id, p).changes + bonus.run(id, p).changes > 0) reset += 1;
+    for (const p of targets) if (pts.run(id, p).changes + bonus.run(id, p).changes > 0) players.push(p);
   });
-  if (reset) notify(id);
-  return { reset };
+  if (players.length) notify(id);
+  return { reset: players.length, players };
 }
 
 // חזרה אחורה: השאלה הנוכחית מסומנת כ"עוד לא נעשתה" (התשובות שלה וההדחות שבעקבותיה נמחקות).
@@ -1286,6 +1342,72 @@ function back(id) {
     db.prepare(`UPDATE chapters SET status = 'live', ended_at = NULL, winner_id = NULL, winner_bonus = 0, boom_target = NULL
       WHERE id = ?`).run(ch.id);
     update(id, { current_q_index: target.index, q_state: 'idle', q_opened_at: null });
+  });
+}
+
+// מעבר ישיר לפריט במשחק (דילוג קדימה או חזרה אחורה, גם לפרק אחר). הפריט נפתח מההתחלה (idle).
+//   - קדימה: שאלה שהייתה באמצע (עוד לא נחשפה / בום שרץ) – התשובות שלה נמחקות, כאילו לא נעשתה; מה שבדרך – פשוט מדולג.
+//     מעבר לפרק אחר: הפרק הנוכחי נסגר בלי מנצח, ופרק היעד נפתח עם כל השחקנים
+//   - אחורה: כמו back – התשובות של היעד ושל כל מה שאחריו נמחקות, מי שהודח בהם חוזר, ופרקים שאחרי פרק היעד נמחקים
+const DONE_STAGES = ['idle', 'revealed', 'media_after', 'boom_end', 'chapter_end'];
+function jump(id, index) {
+  const g = mustGame(id);
+  mustLive(g);
+  notPaused(id);
+  const list = items(id);
+  const target = Number.isInteger(Number(index)) ? list[Number(index)] : null;
+  if (!target) throw new GameError('השאלה לא נמצאה במשחק');
+  const cur = currentItem(g, list);
+  const ch = currentChapter(g);
+  const backward = Boolean(cur && ch && target.index <= cur.index);
+  const no = itemNo(list, target);
+  clearTimer(id);
+  stopBoomTicker(id);
+  boardShown.delete(id);
+  avatarPick.delete(id);
+  allDone.delete(id);
+  const newChapter = (number) => {
+    db.prepare('DELETE FROM chapters WHERE game_id = ? AND number >= ?').run(id, number);
+    const r = db.prepare(`INSERT INTO chapters (game_id, number, status, started_at) VALUES (?, ?, 'live', ?)`).run(id, number, Date.now());
+    db.prepare(`INSERT INTO chapter_players (chapter_id, player_id, status)
+      SELECT ?, player_id, 'active' FROM game_players WHERE game_id = ?`).run(Number(r.lastInsertRowid), id);
+  };
+  tx(() => {
+    if (backward) {
+      const undone = list.filter((i) => i.index >= target.index).map((i) => i.question_id);
+      db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id IN (${undone.map(() => '?').join(',')})`).run(id, ...undone);
+      db.prepare('DELETE FROM chapters WHERE game_id = ? AND number > ?').run(id, target.chapter);
+      const tch = db.prepare('SELECT * FROM chapters WHERE game_id = ? AND number = ?').get(id, target.chapter);
+      if (!tch) newChapter(target.chapter);
+      else {
+        db.prepare(`UPDATE chapter_players SET status = 'active', eliminated_at = NULL, eliminated_reason = NULL
+          WHERE chapter_id = ? AND eliminated_at >= ?`).run(tch.id, no);
+        db.prepare('UPDATE chapter_players SET boom_deadline = NULL, final_rank = NULL WHERE chapter_id = ?').run(tch.id);
+        // מי שהצטרף אחרי שהפרק התחיל – נכנס אליו כפעיל
+        db.prepare(`INSERT OR IGNORE INTO chapter_players (chapter_id, player_id, status)
+          SELECT ?, player_id, 'active' FROM game_players WHERE game_id = ?`).run(tch.id, id);
+        db.prepare(`UPDATE chapters SET status = 'live', ended_at = NULL, winner_id = NULL, winner_bonus = 0, boom_target = NULL
+          WHERE id = ?`).run(tch.id);
+      }
+    } else {
+      // השאלה הנוכחית באמצע – לא נעשתה: התשובות שלה נמחקות, ומי שיצא מהבום שלה (או לא עלה אליו) חוזר
+      if (cur && ch && !DONE_STAGES.includes(g.q_state)) {
+        db.prepare('DELETE FROM answers WHERE game_id = ? AND question_id = ?').run(id, cur.question_id);
+        db.prepare('UPDATE chapters SET boom_target = NULL WHERE id = ?').run(ch.id);
+      }
+      if (cur && ch && isBoom(cur) && ['boom', 'boom_end'].includes(g.q_state)) {
+        db.prepare(`UPDATE chapter_players SET status = 'active', eliminated_at = NULL, eliminated_reason = NULL
+          WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason IN ('draw', 'boom', 'timeout')`).run(ch.id, itemNo(list, cur));
+      }
+      if (ch) db.prepare('UPDATE chapter_players SET boom_deadline = NULL WHERE chapter_id = ?').run(ch.id);
+      if (ch && target.chapter === ch.number) {
+        if (ch.status !== 'live') db.prepare(`UPDATE chapters SET status = 'live', ended_at = NULL WHERE id = ?`).run(ch.id);
+      } else {
+        if (ch && ch.status === 'live') db.prepare(`UPDATE chapters SET status = 'ended', ended_at = ? WHERE id = ?`).run(Date.now(), ch.id);
+        newChapter(target.chapter);
+      }
+    }
+    update(id, { chapter_no: target.chapter, current_q_index: target.index, q_state: 'idle', q_opened_at: null });
   });
 }
 
@@ -2039,6 +2161,7 @@ function submit(gameId, playerId, questionId, kind, value) {
       acc != null && scoring.isCorrect(acc) ? 1 : 0, ms);
   if (!r.changes) return { status: 'duplicate' };
   notify(gameId);
+  checkAllAnswered(gameId);
   return { status: 'ok', kind: stored, accuracy: acc, points: pts };
 }
 
@@ -2066,7 +2189,7 @@ module.exports = {
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
-  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back, resetPoints,
+  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back, jump, resetPoints,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

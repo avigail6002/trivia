@@ -12,6 +12,8 @@ export const TicketStatus = ({ status }) => (
 );
 
 const EVENT_TEXT = { closed: 'הפנייה נסגרה', reopened: 'הפנייה נפתחה מחדש' };
+// בקשת משוב שנשלחה במייל: המנהלת רואה גם מה נשלח; הלקוח מגיע לכאן מהכפתור שבמייל
+const FEEDBACK_TEXT = { admin: '✉ נשלחה ללקוח בקשת משוב', customer: '✉ ביקשנו את המשוב שלך – אפשר לכתוב אותו כאן למטה' };
 
 export const MAX_FILES = 5;
 const MAX_SIZE = 8 * 1024 * 1024;
@@ -67,6 +69,16 @@ export function TicketThread({ messages, viewer, customerName = '', fileBase = '
           </div>
           {m.body && <div className="ticket-msg-body">{m.body}</div>}
           <FileList files={m.files} base={fileBase} />
+        </li>
+      ) : m.kind === 'feedback' ? (
+        <li key={m.id} className="ticket-event ev-feedback">
+          <span>{FEEDBACK_TEXT[viewer]}</span> · <span className="sub-note">{fmtDateTime(m.created_at)}</span>
+          {viewer === 'admin' && m.body && (
+            <details className="ticket-event-details">
+              <summary>מה נשלח</summary>
+              <div className="ticket-msg-body">{m.body}</div>
+            </details>
+          )}
         </li>
       ) : (
         <li key={m.id} className={`ticket-event ev-${m.kind}`}>

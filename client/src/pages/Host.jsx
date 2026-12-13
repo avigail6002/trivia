@@ -7,9 +7,10 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import PlayerForm from '../components/PlayerForm.jsx';
 import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
+import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { useGameState } from '../live.js';
-import { STATUS, bandOfAcc, elimQuota, fmt, fmtNum, typeOf } from '../admin/heat.js';
+import { QTYPES, STATUS, bandOfAcc, elimQuota, fmt, fmtNum, typeOf } from '../admin/heat.js';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
@@ -26,6 +27,10 @@ const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם ה�
 const TIMED = ['open', 'est_open'];
 const PRE = ['intro', 'show', 'options', 'est_show'];   // שלבי הכנה לפני המענה (טיימר לפי state.pre)
 const SCORING = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom'];   // הניקוד עוד מחושב – אין איפוס נקודות (game.resetPoints)
+// שלבים שבהם מסך ההקרנה לא מציג את טבלת המובילים גם כשהיא מופעלת (screen/ScreenStage.jsx – NO_BOARD ומסכי מדיה / תוצאות סקר)
+const BOARD_HIDDEN = ['intro', 'show', 'options', 'est_show', 'open', 'est_open', 'boom', 'poll_result', 'media', 'media_after'];
+// מעבר לשאלה אחרת מהשלבים האלה לא מוחק כלום מהשאלה הנוכחית (services/game.js – DONE_STAGES)
+const JUMP_SAFE = ['idle', 'revealed', 'media_after', 'boom_end', 'chapter_end'];
 
 const STAGE_LABEL = {
   idle: 'מוכנה לפתיחה',
@@ -98,6 +103,12 @@ export default function Host() {
   const [help, setHelp] = useState(false);
   const [editing, setEditing] = useState(null); // השחקן שעורכים (null = החלון סגור)
   const [adding, setAdding] = useState(false); // חלון הוספת שחקנים מראש
+  const [pq, setPq] = useState('');           // חיפוש ברשימת השחקנים
+  const [picking, setPicking] = useState(false);       // בחירה מרובה ברשימת השחקנים
+  const [sel, setSel] = useState(() => new Set());     // השחקנים שנבחרו
+  const [hpNotice, setHpNotice] = useState(null);      // מה שלא הצליח בפעולה על הנבחרים
+  const pickIcons = useAutoIcons();
+  const zeroPoints = useResetPoints();
   const unlock = useUnlock();
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
@@ -232,7 +243,8 @@ export default function Host() {
   const phase = phaseOf(state);
   const secondary = secondaryFor(state);
   const qType = typeOf(q?.type);
-  const stageText = (qType === 'poll' && POLL_STAGE_LABEL[state.stage]) || STAGE_LABEL[state.stage] || '';
+  const stageText = ((qType === 'poll' && POLL_STAGE_LABEL[state.stage]) || STAGE_LABEL[state.stage] || '')
+    + (state.all_answered ? ' · כולם ענו ✓' : '');
   const timed = TIMED.includes(state.stage) && state.opened_at && state.time_limit_sec;
   const inPre = PRE.includes(state.stage) && state.pre;
   const preTimed = Boolean(inPre && state.pre.ends_at && state.pre.sec);
@@ -251,6 +263,87 @@ export default function Host() {
     .map((r) => r.player_id));
   const respondedLabel = respondKind === 'estimate' ? 'העריכו' : respondKind === 'vote' ? 'הצביעו' : 'ענו';
   const scoringNow = game.status === 'live' && SCORING.includes(state.stage);
+  const match = playerMatcher(pq);
+  const live = game.status === 'live';
+
+  // בחירה מרובה בפאנל השחקנים: איפוס נקודות, בחירת אייקונים והסרת רשומים מראש – בלי לעבור לדף השחקנים.
+  // הפעולות חלות על כל מי שנבחר (גם אם החיפוש מסתיר אותו עכשיו). "בחירת הכל" – מי שמוצג בחיפוש
+  const everyone = [...players, ...waiting];
+  const picked = everyone.filter((p) => sel.has(p.id));
+  const pickedPoints = picked.filter((p) => p.evening_score > 0);
+  const pickedWaiting = waiting.filter((p) => sel.has(p.id));
+  const visible = match ? everyone.filter(match) : everyone;
+  const allPicked = visible.length > 0 && visible.every((p) => sel.has(p.id));
+  const togglePicked = (pid) => setSel((cur) => { const n = new Set(cur); if (n.has(pid)) n.delete(pid); else n.add(pid); return n; });
+  const toggleAllPicked = () => setSel((cur) => {
+    const n = new Set(cur);
+    for (const p of visible) if (allPicked) n.delete(p.id); else n.add(p.id);
+    return n;
+  });
+  const stopPicking = () => { setPicking(false); setSel(new Set()); setHpNotice(null); };
+  const pick = picking ? { sel, toggle: togglePicked } : null;
+  const pickedWho = (n) => `${n} השחקנים שנבחרו`;
+  const afterBulk = (out) => { if (out === false) return; setHpNotice(out); setSel(new Set()); reload(); };
+  const bulkReset = async (e) => {
+    e.currentTarget.blur();
+    afterBulk(await zeroPoints(picked, { who: pickedWho, points: (p) => p.evening_score, gameId: id, gameName: game.name }));
+  };
+  const bulkIcons = async (e) => {
+    e.currentTarget.blur();
+    afterBulk(await pickIcons(picked, { who: pickedWho, gameId: id }));
+  };
+  const bulkRemove = async (e) => {
+    e.currentTarget.blur();
+    try {
+      const r = await api(`/api/games/${id}/players/remove`, { method: 'POST', body: { player_ids: pickedWaiting.map((p) => p.id) } });
+      toast(r.removed === 1 ? 'שחקן אחד הוסר מהמשחק' : `הוסרו מהמשחק: ${r.removed}`);
+      afterBulk(null);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  // חזרה אחורה: התשובות לשאלה נמחקות ומי שהודח בעקבותיה חוזר
+  const idleNow = !state.stage || state.stage === 'idle';
+  const canBack = live && Boolean(chapter && q) && !(idleNow && (chapter.item_no ?? 1) <= 1);
+  const goBack = () => act('back', undefined, idleNow
+    ? 'לחזור לשאלה הקודמת? התשובות שלה יימחקו, ומי שהודח בעקבותיה יחזור למשחק.'
+    : 'להחזיר את השאלה הנוכחית להתחלה? התשובות שלה יימחקו, ומי שהודח בעקבותיה יחזור למשחק.');
+
+  // טבלת המובילים: מסך ההקרנה מציג אותה רק בין שאלות ובסוף פרק (לא בזמן מענה, בום או לובי)
+  const boardOnScreen = phase === 'chapter_end' || (['ready', 'question'].includes(phase) && !BOARD_HIDDEN.includes(state.stage));
+  const boardLater = phase === 'lobby' ? 'תוצג מפרק 1' : phase === 'boom' ? 'תוצג אחרי הבום' : 'תוצג אחרי המענה';
+
+  // מעבר לשאלה: כל פריטי המשחק (state.outline), מקובצים לפי פרק
+  const outline = state.outline?.items || [];
+  const titles = state.outline?.titles || {};
+  const outlineGroups = [];
+  for (const it of outline) {
+    const last = outlineGroups[outlineGroups.length - 1];
+    if (last && last.chapter === it.chapter) last.items.push(it);
+    else outlineGroups.push({ chapter: it.chapter, items: [it] });
+  }
+  const nextItem = outline.find((it) => it.index === (state.index ?? -1) + 1) || null;
+  const itemWhere = (it) => `${chapter && it.chapter === chapter.number ? '' : `פרק ${it.chapter} · `}${it.type === 'boom' ? 'שאלת בום' : `שאלה ${it.no}`}`;
+  // אישור רק כשמשהו הולך לאיבוד: תשובות שנמחקות או פרק שנסגר
+  const jumpTo = (it) => {
+    if (!it) return;
+    const backward = Boolean(chapter) && it.index <= state.index;
+    const otherChapter = !chapter || it.chapter !== chapter.number;
+    const inProgress = Boolean(chapter && q) && !JUMP_SAFE.includes(state.stage);
+    const notes = [];
+    if (backward) notes.push('התשובות של השאלה הזו ושל כל מה שאחריה יימחקו, ומי שהודח בהן יחזור למשחק.');
+    else {
+      if (inProgress) notes.push('השאלה הנוכחית באמצע – התשובות שלה יימחקו.');
+      if (otherChapter && chapter && chapter.status === 'live' && state.stage !== 'chapter_end') notes.push(`פרק ${chapter.number} ייסגר בלי מנצח, ופרק ${it.chapter} ייפתח עם כל השחקנים.`);
+    }
+    act('jump', { index: it.index }, notes.length ? `לעבור ל${itemWhere(it)}? ${notes.join(' ')} השאלה תהיה מוכנה לפתיחה.` : undefined);
+  };
+
+  const autoMsg = !live || !state.auto?.on || isPaused ? null
+    : state.auto.hold ? <>▶▶ ממתין לך: {state.auto.hold}</>
+    : state.auto.next_at ? <>▶▶ הבא: <b>{state.auto.label}</b> בעוד {Math.max(0, Math.ceil((state.auto.next_at - now) / 1000))} שנ׳</>
+    : '▶▶ רץ לבד…';
 
   return (
     <div className="host">
@@ -281,29 +374,153 @@ export default function Host() {
 
       <div className="host-grid">
         <section className="host-main">
-          {/* ---------- סרגל מצב ---------- */}
-          {chapter && game.status === 'live' && (
-            <div className="host-status card">
-              <span className="hs-pos">
-                <small>פרק {chapter.number}{chapter.count ? ` מתוך ${chapter.count}` : ''}{chapter.title ? ` · ${chapter.title}` : ''}</small>
-                <b>{qType === 'boom' ? 'שאלת בום' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
-              </span>
-              {q && <TypeBadge type={q.type} />}
-              {stageText && <span className={`badge stage-badge stage-${state.stage}`}>{stageText}</span>}
-              {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && (
-                <span className="hs-count">
-                  <b>{counts.answered ?? responded.size}</b>/{counts.active ?? 0}
-                  <small>{respondedLabel}</small>
-                </span>
-              )}
-              {(timed || preTimed) && (
-                <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': left / ringTotal }}>
-                  <b>{left}</b>
+          {/* ---------- לוח השליטה: תמיד למעלה, וכל כפתור במקום קבוע (מושבת כשאינו זמין, לא נעלם) ---------- */}
+          <div className={`card host-controls ${isPaused ? 'is-paused' : ''}`}>
+            <div className="hc-status">
+              {chapter && live ? (
+                <>
+                  <span className="hs-pos">
+                    <small>פרק {chapter.number}{chapter.count ? ` מתוך ${chapter.count}` : ''}{chapter.title ? ` · ${chapter.title}` : ''}</small>
+                    <b>{qType === 'boom' ? 'שאלת בום' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
+                  </span>
+                  {q && <TypeBadge type={q.type} />}
+                  {stageText && <span className={`badge stage-badge stage-${state.stage}`}>{stageText}</span>}
+                </>
+              ) : (
+                <span className="hs-pos">
+                  <small>{STATUS[game.status]}</small>
+                  <b>{phase === 'draft' ? 'המשחק עוד לא התחיל' : phase === 'lobby' ? `לובי · ${counts.players ?? players.length} שחקנים בפנים` : 'הערב הסתיים'}</b>
                 </span>
               )}
             </div>
-          )}
 
+            <div className="hc-main">
+              {isPaused ? (
+                <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={togglePause}>
+                  <span className="ab-icon">▶</span> המשך המשחק <kbd>רווח</kbd>
+                </button>
+              ) : primary ? (
+                <button
+                  type="button"
+                  className={`btn btn-primary btn-xl action-${primary.action || 'none'} ${primary.cls || ''}`}
+                  disabled={busy || primary.disabled}
+                  onClick={() => act(primary.action, undefined, primary.confirm)}
+                >
+                  <span className="ab-icon">{primary.icon}</span> {primary.label}
+                  {primary.action && <kbd>רווח</kbd>}
+                </button>
+              ) : <span className="hc-none">{game.status === 'ended' ? '🏆 הערב הסתיים' : 'אין פעולה ממתינה'}</span>}
+              {/* המונה והשעון – רק בתוך פרק. לפני כן (טיוטה, לובי) הכפתור הראשי תופס את כל הרוחב */}
+              {chapter && live && <div className="hc-live">
+                {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && (
+                  <span className="hs-count">
+                    <b>{counts.answered ?? responded.size}</b>/{counts.active ?? 0}
+                    <small>{respondedLabel}</small>
+                  </span>
+                )}
+                {(timed || preTimed) && (
+                  <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': left / ringTotal }}>
+                    <b>{left}</b>
+                  </span>
+                )}
+              </div>}
+            </div>
+
+            <p className={`hint hc-msg ${isPaused ? 'is-paused' : autoMsg ? 'is-auto' : ''}`}>
+              {isPaused ? <>⏸ <b>המשחק מוקפא</b> – השעונים עומדים, הטלפונים לא קולטים הקשות, ומסך ההקרנה מציג "המשחק מוקפא".</>
+                : <>{autoMsg}{autoMsg && primary?.hint ? ' · ' : ''}{primary?.hint}</>}
+            </p>
+
+            <div className="hc-tools" role="toolbar" aria-label="שליטה במשחק">
+              <Tool
+                icon={isPaused ? '▶' : '⏸'} label={isPaused ? 'המשך המשחק' : 'הקפאה'} k="F" tone="pause"
+                note={isPaused ? 'המשחק מוקפא' : live ? 'עצירת כל השעונים' : 'זמין כשהמשחק פעיל'}
+                on={isPaused} disabled={busy || !live} onClick={togglePause}
+              />
+              <Tool
+                icon={state.auto?.on ? '⏹' : '▶▶'} label="ריצה אוטומטית" k="R" tone="auto"
+                note={state.auto?.on ? 'פועלת · לחיצה עוצרת' : live ? 'כבויה · מתקדמים בלחיצה' : 'זמין כשהמשחק פעיל'}
+                on={Boolean(state.auto?.on)} disabled={busy || !live} onClick={toggleAuto}
+              />
+              <Tool
+                icon="🏆" label="טבלת מובילים" k="L"
+                note={!live ? 'זמין כשהמשחק פעיל' : !state.showLeaderboard ? 'מוסתרת' : boardOnScreen ? 'מוצגת עכשיו במסך' : boardLater}
+                title="הצגה / הסתרה של טבלת המובילים במסך ההקרנה"
+                on={state.showLeaderboard} disabled={busy || !live} onClick={toggleBoard}
+              />
+              <Tool
+                icon="😀" label="בחירת אייקונים" k="A"
+                note={state.avatarPick ? 'פתוחה במסך' : pickAllowed ? 'סגורה' : game.status === 'ended' ? 'המשחק הסתיים' : 'לא בזמן שאלה פתוחה'}
+                on={state.avatarPick} disabled={busy || !(pickAllowed || state.avatarPick)} onClick={togglePick}
+              />
+              <Tool
+                icon="⚡" label={secondary?.label || 'סגירה וחשיפה מיד'} k="S"
+                note={!secondary ? 'זמין כשהמענה פתוח' : secondary.action === 'end' ? 'בלי הפרקים שנשארו' : state.stage === 'boom' ? 'בלי לחכות לפגיעה' : 'בלי לחכות לטיימר'}
+                disabled={busy || !secondary || isPaused} onClick={() => act(secondary.action, undefined, secondary.confirm)}
+              />
+              <Tool
+                icon="↩" label={idleNow ? 'חזרה לשאלה הקודמת' : 'השאלה לא נעשתה'}
+                note={!canBack ? 'אין לאן לחזור' : idleNow ? 'התשובות שלה יימחקו' : 'חזרה לתחילת השאלה'}
+                title="התשובות לשאלה נמחקות, מי שהודח בעקבותיה חוזר למשחק, והשאלה מוכנה לפתיחה מחדש"
+                disabled={busy || !canBack} onClick={goBack}
+              />
+              <Tool
+                icon="⏭" label="דילוג לשאלה הבאה"
+                note={nextItem ? itemWhere(nextItem) : 'אין שאלה הבאה'}
+                title="מעבר מיד לשאלה הבאה במשחק, גם באמצע השאלה הנוכחית"
+                disabled={busy || !live || isPaused || !nextItem} onClick={() => jumpTo(nextItem)}
+              />
+              <label className={`hc-tool hc-jump ${busy || !live || isPaused || !outline.length ? 'is-disabled' : ''}`} title="מעבר ישיר לכל שאלה במשחק – קדימה או אחורה, גם לפרק אחר">
+                <span className="hc-ic" aria-hidden>🔀</span>
+                <span className="hc-tx">
+                  <b>מעבר לשאלה</b>
+                  <select
+                    value="" aria-label="מעבר לשאלה" disabled={busy || !live || isPaused || !outline.length}
+                    onChange={(e) => { const it = outline.find((x) => x.index === Number(e.target.value)); e.target.blur(); if (it) jumpTo(it); }}
+                  >
+                    <option value="">בחירה מהרשימה…</option>
+                    {outlineGroups.map((grp) => (
+                      <optgroup key={grp.chapter} label={`פרק ${grp.chapter}${titles[grp.chapter] ? ` · ${titles[grp.chapter]}` : ''}`}>
+                        {grp.items.map((it) => (
+                          <option key={it.index} value={it.index}>
+                            {it.index === state.index ? '◀ ' : ''}{it.no}. {QTYPES[typeOf(it.type)]?.icon || ''} {it.text || '(בלי טקסט)'}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </span>
+              </label>
+            </div>
+
+            <div className="hc-more">
+              <span className="hc-more-label">ניהול הערב:</span>
+              <button
+                type="button" className="btn btn-outline btn-sm" disabled={busy || game.status === 'draft'}
+                title="כל התשובות והניקוד יימחקו – השחקנים והאייקונים נשמרים"
+                onClick={() => act('restart', undefined, 'להתחיל את המשחק מההתחלה? כל התשובות והניקוד יימחקו (השחקנים והאייקונים נשמרים).')}
+              >⟲ התחלה מחדש</button>
+              <button
+                type="button" className="btn btn-outline btn-sm" disabled={busy || scoringNow || !players.some((p) => p.evening_score)}
+                title={scoringNow ? 'אפשר לאפס אחרי החשיפה, או לפני שפותחים את השאלה הבאה' : 'הניקוד של כל השחקנים חוזר ל-0, והמשחק ממשיך מאותו מקום. לשחקן אחד – דרך ✎, לכמה שחקנים – "☑ בחירה" ברשימת השחקנים'}
+                onClick={resetAllPoints}
+              >↺ איפוס נקודות</button>
+              <button
+                type="button" className="btn btn-danger btn-sm" disabled={busy || !live}
+                onClick={() => act('end', undefined, 'לסיים את הערב עכשיו ולהציג את הפודיום?')}
+              >🏁 סיום הערב</button>
+              <button
+                type="button" className="btn btn-danger btn-sm" disabled={busy || game.status === 'draft'}
+                onClick={() => act('reset', undefined, 'לאפס את המשחק לגמרי? כל התשובות, הפרקים והניקוד יימחקו, השחקנים יוסרו מהמשחק והאייקונים שבחרו יתאפסו.')}
+              >✖ איפוס מלא</button>
+              <span className="hint shortcuts">
+                <kbd>רווח</kbd> הצעד הבא · <kbd>←</kbd><kbd>→</kbd> מעבר בין כפתורים ·{' '}
+                <button type="button" className="link-btn" onClick={() => setHelp(true)}>כל המקשים <kbd>H</kbd></button>
+              </span>
+            </div>
+          </div>
+
+          {/* ---------- מכאן ולמטה: פרטי השאלה, ההצבעות והתשובות ---------- */}
           {chapter && game.status === 'live' && phase !== 'chapter_end' && (
             <Funnel chapter={chapter} counts={counts} finalists={finalists} stage={state.stage} qType={qType} />
           )}
@@ -348,87 +565,7 @@ export default function Host() {
             {state.avatarPick && <PickerPanel players={players} onPickFor={(p) => setEditing({ ...p, pickIcon: true })} />}
           </div>
 
-          {/* ---------- פעולות ---------- */}
-          {isPaused && (
-            <div className="host-paused">
-              <b>⏸ המשחק מוקפא</b>
-              <span>השעונים עומדים, הטלפונים לא קולטים הקשות, ומסך ההקרנה מציג "המשחק מוקפא".</span>
-            </div>
-          )}
-          {game.status === 'live' && state.auto && (
-            <div className={`host-auto ${state.auto.on ? 'is-on' : ''}`}>
-              <button type="button" className={`btn btn-sm ${state.auto.on ? 'btn-gold' : 'btn-outline'}`} disabled={busy} onClick={toggleAuto}>
-                {state.auto.on ? '⏹ עצירת הריצה האוטומטית' : '▶▶ ריצה אוטומטית'} <kbd>R</kbd>
-              </button>
-              <span className="host-auto-msg">
-                {!state.auto.on ? 'השאלות מתקדמות רק בלחיצה שלך'
-                  : isPaused ? 'מוקפא – הריצה תמשיך אחרי ההקפאה'
-                  : state.auto.hold ? <>⏸ ממתין לך: {state.auto.hold}</>
-                  : state.auto.next_at ? <>הבא: <b>{state.auto.label}</b> בעוד {Math.max(0, Math.ceil((state.auto.next_at - now) / 1000))} שנ׳</>
-                  : 'רץ לבד…'}
-              </span>
-            </div>
-          )}
-          <div className="host-actionbar">
-            {isPaused ? (
-              <button className="btn btn-primary btn-xl" disabled={busy} onClick={togglePause}>
-                <span className="ab-icon">▶</span> המשך המשחק <kbd>רווח</kbd>
-              </button>
-            ) : primary && (
-              <button
-                className={`btn btn-primary btn-xl action-${primary.action || 'none'} ${primary.cls || ''}`}
-                disabled={busy || primary.disabled}
-                onClick={() => act(primary.action, undefined, primary.confirm)}
-              >
-                <span className="ab-icon">{primary.icon}</span> {primary.label}
-                {primary.action && <kbd>רווח</kbd>}
-              </button>
-            )}
-            <div className="ab-side">
-              {game.status === 'live' && (
-                <button className={`btn ${isPaused ? 'btn-gold' : 'btn-outline'}`} disabled={busy} onClick={togglePause}>
-                  {isPaused ? '▶ המשך' : '⏸ הקפאה'} <kbd>F</kbd>
-                </button>
-              )}
-              {secondary && !isPaused && (
-                <button className="btn btn-outline" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm)}>{secondary.label} <kbd>S</kbd></button>
-              )}
-              {(pickAllowed || state.avatarPick) && (
-                <button className={`btn ${state.avatarPick ? 'btn-gold' : 'btn-outline'}`} disabled={busy} onClick={togglePick}>
-                  {state.avatarPick ? 'סגירת בחירת האייקונים' : '😀 בחירת אייקונים'} <kbd>A</kbd>
-                </button>
-              )}
-              {game.status === 'live' && (
-                <button className={`btn ${state.showLeaderboard ? 'btn-gold' : 'btn-outline'}`} disabled={busy} onClick={toggleBoard}>
-                  {state.showLeaderboard ? 'הסתרת הטבלה מהמסך' : 'הצגת טבלה במסך'} <kbd>L</kbd>
-                </button>
-              )}
-            </div>
-          </div>
-          {primary?.hint && <p className="hint ab-hint">{primary.hint}</p>}
           {game.status !== 'draft' && <YemotLog gameId={id} byId={byId} />}
-
-          <div className="host-footer">
-            {game.status === 'live' && chapter && q && !(state.stage === 'idle' && (chapter.item_no ?? 1) <= 1) && (
-              <button
-                className="btn btn-outline btn-sm" disabled={busy}
-                title="התשובות לשאלה נמחקות, מי שהודח בעקבותיה חוזר למשחק, והשאלה מוכנה לפתיחה מחדש"
-                onClick={() => act('back')}
-              >↩ {state.stage === 'idle' ? 'חזרה לשאלה הקודמת' : 'השאלה לא נעשתה – חזרה אליה'}</button>
-            )}
-            {game.status !== 'draft' && (
-              <button
-                className="btn btn-outline btn-sm" disabled={busy}
-                onClick={() => act('restart', undefined, 'להתחיל את המשחק מההתחלה? כל התשובות והניקוד יימחקו (השחקנים והאייקונים נשמרים).')}
-              >⟲ התחלה מחדש (השחקנים נשמרים)</button>
-            )}
-            {game.status === 'live' && <button className="btn btn-danger btn-sm" onClick={() => act('end', undefined, 'לסיים את הערב עכשיו ולהציג את הפודיום?')}>סיום הערב</button>}
-            {game.status !== 'draft' && <button className="btn btn-danger btn-sm" onClick={() => act('reset', undefined, 'לאפס את המשחק לגמרי? כל התשובות, הפרקים והניקוד יימחקו, השחקנים יוסרו מהמשחק והאייקונים שבחרו יתאפסו.')}>איפוס מלא</button>}
-            <span className="hint shortcuts">
-              <kbd>רווח</kbd> הפעולה המומלצת · <kbd>←</kbd><kbd>→</kbd> מעבר בין כפתורים · <kbd>L</kbd> טבלה · <kbd>A</kbd> אייקונים ·{' '}
-              <button type="button" className="link-btn" onClick={() => setHelp(true)}>כל המקשים <kbd>H</kbd></button>
-            </span>
-          </div>
         </section>
         {help && <KeyboardHelp onClose={() => setHelp(false)} />}
 
@@ -446,14 +583,68 @@ export default function Host() {
             <span title="סך הכול">👥 {counts.players ?? players.length}</span>
             <span title="מחוברים עכשיו בטלפון">📞 {players.filter((p) => p.online).length}</span>
             {players.some((p) => p.status === 'gallery') && <span title="ביציע">🪑 {players.filter((p) => p.status === 'gallery').length}</span>}
+            {(players.length + waiting.length > 0 || picking) && (
+              <button
+                type="button" className={`btn btn-sm hp-pick-toggle ${picking ? 'btn-gold' : 'btn-outline'}`} aria-pressed={picking}
+                title={picking ? 'סיום הבחירה' : 'בחירת כמה שחקנים: איפוס נקודות, בחירת אייקונים והסרה מהמשחק'}
+                onClick={(e) => { e.currentTarget.blur(); if (picking) stopPicking(); else setPicking(true); }}
+              >☑ בחירה</button>
+            )}
           </div>
-          {boardMode === 'online' ? <OnlineList players={players} onEdit={setEditing} />
+          {(players.length + waiting.length > 0 || pq) && (
+            <div className="hp-search">
+              <input
+                type="search" value={pq} onChange={(e) => setPq(e.target.value)}
+                placeholder="🔍 חיפוש – שם, טלפון או מס׳ אייקון" aria-label="חיפוש שחקן"
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); if (pq) setPq(''); else e.currentTarget.blur(); } }}
+              />
+              {match && <small className="hint">נמצאו {players.filter(match).length + waiting.filter(match).length}</small>}
+            </div>
+          )}
+          {picking && (
+            <div className="hp-bulk" role="region" aria-label="פעולות על השחקנים שנבחרו">
+              <div className="hp-bulk-top">
+                <label className="check-line">
+                  <input type="checkbox" checked={allPicked} disabled={!visible.length} onChange={(e) => { toggleAllPicked(); e.currentTarget.blur(); }} />
+                  {allPicked ? 'ביטול הבחירה' : `${match ? 'בחירת כל מי שנמצא' : 'בחירת הכל'} (${visible.length})`}
+                </label>
+                <b>{picked.length ? `${picked.length} נבחרו` : 'סמנו שחקנים ברשימה'}</b>
+              </div>
+              <div className="hp-bulk-actions">
+                <button
+                  type="button" className="btn btn-outline btn-sm" disabled={!pickedPoints.length || scoringNow} onClick={bulkReset}
+                  title={scoringNow ? 'אפשר לאפס אחרי החשיפה, או לפני שפותחים את השאלה הבאה'
+                    : !pickedPoints.length ? (picked.length ? 'לשחקנים שנבחרו אין נקודות' : 'סמנו שחקנים ברשימה')
+                      : 'הניקוד של השחקנים שנבחרו חוזר ל-0. התשובות וההדחות נשארות'}
+                >↺ איפוס נקודות{pickedPoints.length > 0 && ` (${pickedPoints.length})`}</button>
+                <button
+                  type="button" className="btn btn-outline btn-sm" disabled={!picked.length} onClick={bulkIcons}
+                  title="אייקון אקראי מהרשימה לכל שחקן שנבחר – בלי כפילויות במשחק"
+                >😀 בחירת אייקונים</button>
+                {pickedWaiting.length > 0 && (
+                  <button
+                    type="button" className="btn btn-outline btn-sm" onClick={bulkRemove}
+                    title="רק מי שנרשם מראש ועוד לא התקשר. השחקן נשאר רשום במערכת"
+                  >הסרה מהמשחק ({pickedWaiting.length})</button>
+                )}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={(e) => { e.currentTarget.blur(); stopPicking(); }}>סיום</button>
+              </div>
+              {hpNotice && (
+                <div className="alert alert-error">
+                  <b>{hpNotice.title}</b>
+                  <ul className="import-errors">{hpNotice.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+                  <button type="button" className="link-btn" onClick={() => setHpNotice(null)}>סגירה</button>
+                </div>
+              )}
+            </div>
+          )}
+          {boardMode === 'online' ? <OnlineList players={players} show={match} pick={pick} onEdit={setEditing} />
             : boardMode === 'chapter'
-              ? <ChapterList players={players} responded={responded} elimination={state.elimination} onEdit={setEditing} />
-              : <EveningList players={players} onEdit={setEditing} />}
-          {waiting.length > 0 && (
+              ? <ChapterList players={players} show={match} pick={pick} responded={responded} elimination={state.elimination} onEdit={setEditing} />
+              : <EveningList players={players} show={match} pick={pick} onEdit={setEditing} />}
+          {waiting.length > 0 && (!match || waiting.some(match)) && (
             <WaitingList
-              players={waiting} onEdit={setEditing}
+              players={match ? waiting.filter(match) : waiting} pick={pick} onEdit={setEditing}
               open={['draft', 'lobby'].includes(phase)}
               over={state.max_players && players.length + waiting.length > state.max_players ? state.max_players : 0}
               onRemove={(p) => api(`/api/games/${id}/players/remove`, { method: 'POST', body: { player_ids: [p.id] } })
@@ -467,13 +658,6 @@ export default function Host() {
                 onClick={(e) => { e.currentTarget.blur(); setAdding(true); }}
               >+ הוספת שחקנים (גם מאקסל)</button>
             )}
-            {players.some((p) => p.evening_score) && (
-              <button
-                type="button" className="btn btn-ghost btn-sm" disabled={busy || scoringNow}
-                title={scoringNow ? 'אפשר לאפס אחרי החשיפה, או לפני שפותחים את השאלה הבאה' : 'הניקוד של כל השחקנים חוזר ל-0, והמשחק ממשיך מאותו מקום. לשחקן אחד – דרך ✎'}
-                onClick={resetAllPoints}
-              >↺ איפוס נקודות</button>
-            )}
           </div>
         </aside>
       </div>
@@ -483,6 +667,20 @@ export default function Host() {
       />
       <GamePlayersDialog open={adding} gameId={id} fixed onClose={() => setAdding(false)} onDone={reload} />
     </div>
+  );
+}
+
+// ---------- כפתור בלוח השליטה: שם קבוע + שורת מצב קטנה, כדי שהכפתורים לא יזוזו ממקומם ----------
+function Tool({ icon, label, note, k, on, tone, title, disabled, onClick }) {
+  return (
+    <button
+      type="button" className={`hc-tool ${on ? 'is-on' : ''} ${tone ? `tone-${tone}` : ''}`}
+      disabled={disabled} onClick={onClick} title={title || `${label} · ${note}`} aria-pressed={on === undefined ? undefined : Boolean(on)}
+    >
+      <span className="hc-ic" aria-hidden>{icon}</span>
+      <span className="hc-tx"><b>{label}</b><small>{note}</small></span>
+      {k && <kbd>{k}</kbd>}
+    </button>
   );
 }
 
@@ -645,7 +843,7 @@ const KEY_HELP = [
   { k: 'רווח', code: 'Space', c: '#1B2A41', t: 'הפעולה המומלצת (הכפתור הגדול)', d: 'פתיחת שאלה → סגירה → חשיפה → השאלה הבאה' },
   { k: 'Enter', code: 'Enter', c: '#1B2A41', t: 'לחיצה על הכפתור המסומן', d: 'אם אף כפתור לא מסומן – כמו רווח' },
   { k: '← →', code: 'Arrows', c: '#2E7D5B', t: 'מעבר בין הכפתורים', d: 'גם ↑ ↓. הכפתור המסומן מוקף מסגרת זהב' },
-  { k: 'L', code: 'KeyL', c: '#B8955A', t: 'טבלה במסך ההקרנה', d: 'הצגה / הסתרה' },
+  { k: 'L', code: 'KeyL', c: '#B8955A', t: 'טבלת מובילים במסך ההקרנה', d: 'הצגה / הסתרה (מוצגת בין שאלות, לא בזמן מענה)' },
   { k: 'A', code: 'KeyA', c: '#C2410C', t: 'מסך בחירת אייקונים', d: 'פתיחה / סגירה (לא בזמן שאלה פתוחה)' },
   { k: 'S', code: 'KeyS', c: '#7C3AED', t: 'פעולה משנית', d: 'למשל "סגירה וחשיפה מיד"' },
   { k: 'F', code: 'KeyF', c: '#0369A1', t: 'הקפאת המשחק', d: 'הקפאה / המשך – השעונים עומדים' },
@@ -1022,6 +1220,24 @@ function Podium({ players }) {
 }
 
 // ---------- רשימות שחקנים ----------
+// חיפוש שחקן: לפי שם, טלפון (כל חלק מהמספר, גם בפורמט 972) או מספר האייקון. ריק → null (בלי סינון)
+const plainEmoji = (s) => String(s ?? '').replace(/️/g, '').trim();
+const ICON_NO = new Map(ICONS.map((i) => [plainEmoji(i.e), i.n]));
+function playerMatcher(query) {
+  const t = String(query || '').trim().toLowerCase();
+  if (!t) return null;
+  let d = t.replace(/\D/g, '');
+  if (d.startsWith('972')) d = `0${d.slice(3)}`;
+  const onlyNum = /^[\d\s\-+()]+$/.test(t);
+  return (p) => {
+    if (String(p.name || '').toLowerCase().includes(t)) return true;
+    if (onlyNum && d && String(p.phone || '').replace(/\D/g, '').includes(d)) return true;
+    if (onlyNum && d && !p.avatar?.url && ICON_NO.get(plainEmoji(p.avatar?.text)) === Number(d)) return true;
+    return !onlyNum && plainEmoji(p.avatar?.text) === plainEmoji(t); // חיפוש לפי האימוג'י עצמו
+  };
+}
+const noMatch = (players, shown) => players.length > 0 && shown.length === 0 && <li className="empty-li">אין שחקנים מתאימים לחיפוש</li>;
+
 function sortEvening(players) {
   return [...players].sort((a, b) => (a.rank != null && b.rank != null
     ? a.rank - b.rank
@@ -1038,15 +1254,30 @@ function EditButton({ player, onEdit }) {
   );
 }
 
+// בחירה מרובה (pick = { sel, toggle }, או null כשהבחירה כבויה): תיבת סימון בתחילת השורה, ולחיצה על השורה מסמנת / מבטלת.
+// התיבה משתחררת מהמיקוד מיד – כדי שרווח ימשיך להפעיל את המשחק ולא יסמן שוב
+const pickCls = (pick, p) => (!pick ? '' : `pickable ${pick.sel.has(p.id) ? 'is-picked' : ''}`);
+const pickClick = (pick, p) => (!pick ? undefined : (e) => { if (!e.target.closest('button, input, a, label')) pick.toggle(p.id); });
+function PickBox({ pick, player }) {
+  if (!pick) return null;
+  return (
+    <input
+      type="checkbox" className="hp-pick" checked={pick.sel.has(player.id)} aria-label={`בחירת ${player.name}`}
+      onChange={(e) => { pick.toggle(player.id); e.currentTarget.blur(); }}
+    />
+  );
+}
+
 // רשומים מראש שעוד לא התקשרו. over – המגבלה של החבילה, אם נרשמו יותר ממנה
-function WaitingList({ players, open, over, onEdit, onRemove }) {
+function WaitingList({ players, open, over, pick = null, onEdit, onRemove }) {
   return (
     <details className="hp-waiting" open={open}>
       <summary>⏳ רשומים מראש, עוד לא התקשרו ({players.length})</summary>
       {over > 0 && <p className="hint">נרשמו יותר מ-{over} המשתתפים שבחבילה. ייכנסו הראשונים שיתקשרו.</p>}
       <ol className="hp-list">
         {players.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} className={pickCls(pick, p)} onClick={pickClick(pick, p)}>
+            <PickBox pick={pick} player={p} />
             <Avatar avatar={p.avatar} name={p.name} size={28} />
             <span className="hp-name"><b>{p.name}</b><small dir="ltr">{p.phone}</small></span>
             <EditButton player={p} onEdit={onEdit} />
@@ -1061,17 +1292,20 @@ function WaitingList({ players, open, over, onEdit, onRemove }) {
   );
 }
 
-function ChapterList({ players, responded, elimination, onEdit }) {
+// show – סינון החיפוש (null = כולם). בזמן חיפוש מוצג גם הטלפון, כדי לראות למה השחקן נמצא
+function ChapterList({ players, show = null, pick = null, responded, elimination, onEdit }) {
   const order = { active: 0, gallery: 1, eliminated: 2, spectator: 3 };
   const justOut = new Set(elimination?.eliminated || []);
   const sorted = [...players].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9)
     || (b.chapter_score ?? 0) - (a.chapter_score ?? 0));
+  const shown = show ? sorted.filter(show) : sorted;
   return (
     <ol className="hp-list">
-      {sorted.map((p) => {
+      {shown.map((p) => {
         const st = PLAYER_STATUS[p.status] || PLAYER_STATUS.active;
         return (
-          <li key={p.id} className={`st-${p.status} ${responded.has(p.id) ? 'answered' : ''} ${justOut.has(p.id) ? 'just-out' : ''}`}>
+          <li key={p.id} className={`st-${p.status} ${responded.has(p.id) ? 'answered' : ''} ${justOut.has(p.id) ? 'just-out' : ''} ${pickCls(pick, p)}`} onClick={pickClick(pick, p)}>
+            <PickBox pick={pick} player={p} />
             <span className="rank">{p.status === 'active' ? (p.chapter_rank ?? '') : st.icon}</span>
             <span className="hp-avatar">
               <Avatar avatar={p.avatar} name={p.name} size={34} />
@@ -1082,6 +1316,7 @@ function ChapterList({ players, responded, elimination, onEdit }) {
               <small>
                 <span className={`st-label st-${p.status}`}>{st.label}</span>
                 {p.eliminated_at != null && p.status !== 'active' && <span>· בשאלה {p.eliminated_at}</span>}
+                {show && p.phone && <span dir="ltr"> · {p.phone}</span>}
               </small>
             </span>
             <b className="hp-score" title="ניקוד בפרק">{fmt(p.chapter_score)}</b>
@@ -1090,21 +1325,24 @@ function ChapterList({ players, responded, elimination, onEdit }) {
         );
       })}
       {players.length === 0 && <li className="empty-li">עוד לא הצטרפו שחקנים</li>}
+      {noMatch(players, shown)}
     </ol>
   );
 }
 
 // מחוברים עכשיו בטלפון (לפי השיחות הפעילות בימות)
-function OnlineList({ players, onEdit }) {
+function OnlineList({ players, show = null, pick = null, onEdit }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
   const sorted = [...players].sort((a, b) => Number(b.online) - Number(a.online) || String(a.name).localeCompare(String(b.name), 'he'));
+  const shown = show ? sorted.filter(show) : sorted;
   return (
     <ol className="hp-list online">
-      {sorted.map((p) => {
+      {shown.map((p) => {
         const st = PLAYER_STATUS[p.status] || PLAYER_STATUS.active;
         return (
-          <li key={p.id} className={p.online ? 'is-online' : 'is-offline'}>
+          <li key={p.id} className={`${p.online ? 'is-online' : 'is-offline'} ${pickCls(pick, p)}`} onClick={pickClick(pick, p)}>
+            <PickBox pick={pick} player={p} />
             <span className="rank" title={p.online ? 'מחובר' : 'לא בשיחה'}>{p.online ? '🟢' : '⚪'}</span>
             <Avatar avatar={p.avatar} name={p.name} size={34} />
             <span className="hp-name">
@@ -1120,25 +1358,30 @@ function OnlineList({ players, onEdit }) {
         );
       })}
       {players.length === 0 && <li className="empty-li">עוד לא הצטרפו שחקנים</li>}
+      {noMatch(players, shown)}
     </ol>
   );
 }
 
-function EveningList({ players, compact = false, onEdit = null }) {
-  const sorted = sortEvening(players);
+function EveningList({ players, show = null, compact = false, pick = null, onEdit = null }) {
+  // המקום בטבלה נקבע לפני הסינון – כך שבחיפוש רואים את המקום האמיתי
+  const sorted = sortEvening(players).map((p, i) => ({ ...p, rank: p.rank ?? i + 1 }));
+  const shown = show ? sorted.filter(show) : sorted;
   return (
     <ol className={`hp-list evening ${compact ? 'compact' : ''}`}>
-      {sorted.map((p, i) => (
-        <li key={p.id}>
-          <span className="rank">{p.rank ?? i + 1}</span>
+      {shown.map((p) => (
+        <li key={p.id} className={pickCls(pick, p)} onClick={pickClick(pick, p)}>
+          <PickBox pick={pick} player={p} />
+          <span className="rank">{p.rank}</span>
           <Avatar avatar={p.avatar} name={p.name} size={compact ? 28 : 34} />
-          <span className="hp-name"><b>{p.name}</b></span>
+          <span className="hp-name"><b>{p.name}</b>{show && p.phone && <small dir="ltr">{p.phone}</small>}</span>
           <span className="wins" title="ניצחונות בפרקים">{p.chapter_wins ? `🏆×${p.chapter_wins}` : ''}</span>
           <b className="hp-score" title="ניקוד הערב">{fmt(p.evening_score)}</b>
           {onEdit && <EditButton player={p} onEdit={onEdit} />}
         </li>
       ))}
       {players.length === 0 && <li className="empty-li">עוד לא הצטרפו שחקנים</li>}
+      {noMatch(players, shown)}
     </ol>
   );
 }

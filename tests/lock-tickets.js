@@ -165,6 +165,36 @@ async function run() {
   check('bad status → 400', r.status === 400, r);
   r = await admin.get('/api/admin/tickets?status=closed');
   check('admin list: status filter', r.data.items.length === 1 && r.data.items[0].id === t1.id, r.data.items);
+
+  // ---------- בקשת משוב: הנוסח הקבוע עם פרטי הלקוח, עריכה ללקוח הזה, שליחה ורישום בפנייה ----------
+  r = await admin.get(`/api/admin/tickets/${t1.id}/feedback`);
+  const fb = Object.fromEntries((r.data.fields || []).map((f) => [f.id, f.value]));
+  check('feedback draft: template filled for the customer', r.status === 200 && r.data.to === 'a@test.local'
+    && fb.greeting === 'שלום משפחת א,' && fb.footnote.includes(`#${t1.id}`) && Boolean(fb.subject && fb.body && fb.button), r.data);
+  await admin.api('PUT', '/api/admin/mail/templates', { text: { 'feedback.body': 'נוסח שמור למשוב, {name}' } });
+  r = await admin.get(`/api/admin/tickets/${t1.id}/feedback`);
+  check('feedback draft: uses the saved template text', r.data.fields.find((f) => f.id === 'body').value === 'נוסח שמור למשוב, משפחת א', r.data.fields);
+  r = await admin.post(`/api/admin/tickets/${t1.id}/feedback/preview`, { text: { ...fb, body: 'איך היה האירוע ביום חמישי?' } });
+  check('feedback preview: own text + button to the ticket', r.status === 200 && r.data.html.includes('איך היה האירוע ביום חמישי?')
+    && r.data.html.includes(`/admin/contact/${t1.id}`), r.data);
+  r = await admin.post(`/api/admin/tickets/${t1.id}/feedback`, { text: { ...fb, subject: '  ' } });
+  check('feedback: empty subject → 400', r.status === 400, r);
+  check('feedback: customer cannot send', (await A.post(`/api/admin/tickets/${t1.id}/feedback`, { text: fb })).status === 403);
+  const mailsBefore = mailsTo('a@test.local').length;
+  // גוף זהה לברירת המחדל – נשלח כמו שהוא, גם כשבנוסח השמור יש טקסט אחר
+  r = await admin.post(`/api/admin/tickets/${t1.id}/feedback`, { text: { ...fb, subject: 'מה דעתכם?' } });
+  const ev = r.data.messages && r.data.messages.at(-1);
+  check('feedback sent: event in the thread, status unchanged', r.status === 200 && r.data.ticket.status === 'closed'
+    && r.data.ticket.last_author === 'admin' && ev.kind === 'feedback' && ev.emailed === true
+    && ev.body.includes('מה דעתכם?') && ev.body.includes(fb.body) && !ev.body.includes('נוסח שמור'), r.data);
+  const fbMails = mailsTo('a@test.local');
+  check('feedback mail to the customer', fbMails.length === mailsBefore + 1 && fbMails.at(-1).includes('subject=מה דעתכם?')
+    && fbMails.at(-1).includes(`/admin/contact/${t1.id}`), fbMails.slice(-2));
+  await admin.api('PUT', '/api/admin/mail/templates', { text: {} });
+  r = await A.get(`/api/tickets/${t1.id}`);
+  check('customer sees the feedback request in the thread', r.data.messages.some((m) => m.kind === 'feedback'), r.data.messages);
+  check('mail editor lists the feedback template', (await admin.get('/api/admin/mail/templates')).data.templates.some((t) => t.id === 'feedback'));
+  check('mail editor preview: feedback', (await admin.post('/api/admin/mail/preview', { template: 'feedback' })).data.subject === fb.subject);
   check('dashboard stats include tickets', (await admin.get('/api/admin/stats')).data.tickets.waiting === 1);
 }
 

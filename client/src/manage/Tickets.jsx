@@ -133,6 +133,7 @@ export function TicketDetail() {
   const [transferDetails, setTransferDetails] = useState('');
   const [changingProduct, setChangingProduct] = useState(false);   // בחירת חבילה אחרת לבקשה (לפני שנוצר קופון)
   const [paying, setPaying] = useState(false);   // רישום התשלום לבקשה שכבר יש בה קופון
+  const [askingFeedback, setAskingFeedback] = useState(false);   // חלון בקשת המשוב
 
   // בקשת רכישה שעוד לא נשלח בה קופון – המענה (פרטי ההעברה) לא סוגר את הפנייה
   const apply = useCallback((d) => {
@@ -225,6 +226,7 @@ export function TicketDetail() {
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!data) return <p className="subtitle">טוען…</p>;
   const t = data.ticket;
+  const lastFeedback = data.messages.filter((m) => m.kind === 'feedback').at(-1);
   // קופון שעוד לא נשלח עליו מייל – יישלח כשהפנייה נסגרת (במענה שסוגר: במקום מייל המענה הרגיל)
   const couponPending = Boolean(t.request?.coupon_id && !t.request.coupon_mailed_at);
   const replyNote = !couponPending ? 'המענה יישלח ללקוח במייל ויישמר בפנייה.'
@@ -239,9 +241,14 @@ export function TicketDetail() {
           <p className="subtitle">
             פנייה #{t.id} · {t.topic_label} · נפתחה {fmtDateTime(t.created_at)}
             {t.closed_at && t.status === 'closed' && <> · נסגרה {fmtDateTime(t.closed_at)}</>}
+            {lastFeedback && <> · בקשת משוב נשלחה {fmtDateTime(lastFeedback.created_at)}</>}
           </p>
         </div>
         <div className="actions">
+          <button type="button" className="btn btn-outline btn-sm" disabled={!t.email} onClick={() => setAskingFeedback(true)}
+            title={!t.email ? 'ללקוח של הפנייה אין כתובת מייל' : 'מייל ללקוח שמבקש את המשוב שלו. לפני השליחה אפשר לשנות את הנוסח'}>
+            ✉ {lastFeedback ? 'בקשת משוב שוב' : 'בקשת משוב'}
+          </button>
           <TicketStatus status={t.status} />
           {t.status === 'open'
             ? <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setStatus('closed')}>סגירת הפנייה</button>
@@ -290,7 +297,113 @@ export function TicketDetail() {
         open={paying} ticket={t} onClose={() => setPaying(false)}
         onDone={(r) => { setPaying(false); apply(r); toast(`התשלום (${shekel(r.payment.paid_agorot)}) נרשם בהכנסות`); }}
       />
+      <FeedbackDialog
+        open={askingFeedback} ticket={t} onClose={() => setAskingFeedback(false)}
+        onSent={(r) => { setAskingFeedback(false); apply(r); toast('בקשת המשוב נשלחה ללקוח במייל'); }}
+      />
     </>
+  );
+}
+
+// { שדה: הנוסח הקבוע עם הפרטים של הלקוח }
+const original = (fields) => Object.fromEntries(fields.map((f) => [f.id, f.value]));
+
+// בקשת משוב ללקוח: הנוסח הקבוע (ניהול מערכת ← מיילים) נפתח עם הפרטים של הלקוח, לעריכה ולתצוגה מקדימה לפני השליחה.
+// השינויים כאן חלים רק על המייל הזה
+function FeedbackDialog({ open, ticket, onClose, onSent }) {
+  const [fields, setFields] = useState(null);   // [{ id, label, multiline, required, value }] – value: הנוסח הקבוע עם הפרטים של הלקוח
+  const [text, setText] = useState({});         // { שדה: טקסט } – מה שיישלח
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    setFields(null);
+    setPreview(null);
+    setError('');
+    api(`/api/admin/tickets/${ticket.id}/feedback`)
+      .then((r) => { if (live) { setFields(r.fields); setText(original(r.fields)); } })
+      .catch((e) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [open, ticket.id]);
+
+  // תצוגה מקדימה – רגע אחרי שמפסיקים להקליד (כששדה חובה ריק נשארת התצוגה הקודמת)
+  useEffect(() => {
+    if (!open || !fields) return undefined;
+    const timer = setTimeout(() => {
+      api(`/api/admin/tickets/${ticket.id}/feedback/preview`, { method: 'POST', body: { text } }).then(setPreview).catch(() => {});
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [open, fields, text, ticket.id]);
+
+  const empty = (fields || []).filter((f) => f.required && !(text[f.id] || '').trim());
+  const changed = (fields || []).some((f) => text[f.id] !== f.value);
+  const setField = (id, value) => setText((x) => ({ ...x, [id]: value }));
+
+  const submit = async () => {
+    if (!fields || empty.length || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      onSent(await api(`/api/admin/tickets/${ticket.id}/feedback`, { method: 'POST', body: { text } }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} title="בקשת משוב" onClose={onClose} onSubmit={submit} className="feedback-dialog"
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={!fields || busy || empty.length > 0}>{busy ? 'שולח…' : '✉ שליחה ללקוח'}</button>
+        {changed && <button type="button" className="btn btn-ghost" onClick={() => setText(original(fields))}>↺ חזרה לנוסח הקבוע</button>}
+        <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
+      </>}>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      <p className="hint">
+        יישלח אל <b dir="ltr">{ticket.email}</b>{ticket.account_name ? ` (${ticket.account_name})` : ''}.
+        {' '}זה הנוסח הקבוע עם הפרטים של הלקוח – אפשר לשנות אותו כאן לפני השליחה, והשינויים חלים רק על המייל הזה.
+        {' '}את הנוסח הקבוע עורכים ב<Link to="/admin/manage/mail" target="_blank">נוסח המיילים</Link>.
+      </p>
+      {!fields ? (!error && <p className="subtitle">טוען…</p>) : (
+        <div className="me-layout">
+          <div>
+            {fields.map((f) => {
+              const id = `fb-${f.id}`;
+              const value = text[f.id] ?? '';
+              const missing = f.required && !value.trim();
+              const onChange = (e) => setField(f.id, e.target.value);
+              return (
+                <div key={f.id} className="le-field">
+                  <label htmlFor={id}>
+                    {f.label}{!f.required && <small> (אפשר להשאיר ריק)</small>}
+                    {value !== f.value && (
+                      <button type="button" className="link-btn le-reset" onClick={() => setField(f.id, f.value)} title={f.value}>↺ כמו בנוסח הקבוע</button>
+                    )}
+                  </label>
+                  {f.multiline
+                    ? <textarea id={id} rows={f.id === 'body' ? 6 : 2} maxLength={3000} value={value} onChange={onChange} aria-invalid={missing} />
+                    : <input type="text" id={id} maxLength={3000} value={value} onChange={onChange} aria-invalid={missing}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />}
+                  {missing && <span className="field-error">שדה חובה</span>}
+                </div>
+              );
+            })}
+          </div>
+          <section className="me-preview" aria-label="תצוגה מקדימה">
+            {preview ? (
+              <>
+                <p className="me-subject"><span>נושא:</span> {preview.subject}</p>
+                <iframe title="תצוגה מקדימה של המייל" className="me-frame" srcDoc={preview.html} sandbox="" />
+              </>
+            ) : <p className="subtitle">טוען תצוגה מקדימה…</p>}
+          </section>
+        </div>
+      )}
+    </Modal>
   );
 }
 

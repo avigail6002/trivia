@@ -80,7 +80,7 @@ const ACTION_LABEL = {
   coupon_send: 'שליחת קופון במייל', coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
   idea_pack_delete: 'מחיקת רשימת רעיונות', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
-  ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש',
+  ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש', ticket_feedback: 'בקשת משוב',
   ticket_coupon: 'קופון לבקשת רכישה', ticket_payment: 'תשלום בהעברה (מפנייה)', ticket_request: 'פנייה → בקשת רכישה',
   account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
   landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',

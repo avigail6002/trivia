@@ -50,17 +50,40 @@ function fill(text, vars) {
   }).trim();
 }
 
-// t(field) לתבנית אחת: הטקסט (שמור או ברירת מחדל) עם הפרטים. overrides – לתצוגה מקדימה של טיוטה שעוד לא נשמרה
+// t(field) לתבנית אחת: הטקסט (שמור או ברירת מחדל) עם הפרטים. overrides:
+//   { text } – טיוטת נוסח המיילים שעוד לא נשמרה (לתצוגה מקדימה – במקום השמור)
+//   { own: { שדה: טקסט } } – נוסח למייל אחד (בקשת משוב שהותאמה ללקוח, ראו ownTexts): גובר על השמור, גם כשהוא זהה לברירת המחדל
 function texts(id, vars = {}, overrides = null) {
   const tpl = TEMPLATES.get(id);
   if (!tpl) throw new Error(`unknown mail template: ${id}`);
-  const saved = overrides ? normalize(overrides).value.text : get().text;
+  const saved = overrides && overrides.text ? normalize(overrides).value.text : get().text;
+  const own = (overrides && overrides.own) || {};
   return (field) => {
     const def = tpl.fields[field];
     if (!def) throw new Error(`unknown mail field: ${id}.${field}`);
-    return fill(saved[`${id}.${field}`] ?? def.text, vars);
+    return fill(typeof own[field] === 'string' ? own[field] : saved[`${id}.${field}`] ?? def.text, vars);
   };
 }
+
+// נוסח שהמנהלת התאימה למייל אחד: { שדה: טקסט } → רק שדות של התבנית. שדה חובה ריק – שגיאה 400
+function ownTexts(id, input) {
+  const tpl = TEMPLATES.get(id);
+  if (!tpl) throw new Error(`unknown mail template: ${id}`);
+  const own = {};
+  const errors = [];
+  for (const [f, def] of Object.entries(tpl.fields)) {
+    if (!input || typeof input[f] !== 'string') continue;
+    const v = clean(input[f]);
+    if (def.required && !v) errors.push(`"${def.label}" לא יכול להיות ריק`);
+    else own[f] = v;
+  }
+  if (errors.length) throw Object.assign(new Error(errors.join(' · ')), { status: 400 });
+  return own;
+}
+
+// השדות של תבנית אחת (לטופס): [{ id, label, multiline, required }]
+const fieldsOf = (id) => Object.entries((TEMPLATES.get(id) || { fields: {} }).fields)
+  .map(([f, def]) => ({ id: f, label: def.label, multiline: Boolean(def.multiline), required: Boolean(def.required) }));
 
 const list = () => DEF.templates.map(({ id, title, to, when, vars, fields }) => ({ id, title, to, when, vars, fields }));
 const sample = (id) => ({ ...(TEMPLATES.get(id) || {}).sample });
@@ -103,4 +126,4 @@ function setHeader(patch = {}) {
 
 const headerBg = (h) => BG[h.bg] || BG.dark;
 
-module.exports = { get, save, normalize, texts, fill, list, sample, has, header, setHeader, headerBg };
+module.exports = { get, save, normalize, texts, ownTexts, fieldsOf, fill, list, sample, has, header, setHeader, headerBg };

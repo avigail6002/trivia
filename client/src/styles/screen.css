@@ -1631,6 +1631,9 @@ html.sx-html, html.sx-html body { background: #07080F; }
 }
 @keyframes sx-go-in { from { opacity: 0; translate: 0 1.6rem; scale: .96; } }
 .sx-go-banner span { font-size: 4rem; }
+/* כולם ענו: אותו באנר, קצת יותר זמן על המסך (כמו "הזמן נגמר") */
+.sx-allin { animation-duration: 2.8s; }
+.sx-allin .sx-go-banner span { color: #8CE0AE; font-weight: 900; }
 
 /* ---------- סצנת ההסבר ---------- */
 .sx-introscene { position: absolute; inset: 0; }

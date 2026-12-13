@@ -42,7 +42,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const [inGame, setInGame] = useState(() => new Set());
   const [picked, setPicked] = useState(() => new Set());
   const [q, setQ] = useState('');
-  const [srcGames, setSrcGames] = useState([]);   // המשחקים שיש בהם שחקנים – לסינון הרשימה
+  const [srcGames, setSrcGames] = useState(null); // המשחקים שיש בהם שחקנים – לסינון הרשימה; null – בטעינה
   const [src, setSrc] = useState('');             // סינון לפי משחק: '' = כל השחקנים
   const [srcIds, setSrcIds] = useState(null);     // השחקנים של המשחק שבסינון; null – בטעינה
   const [error, setError] = useState('');
@@ -63,7 +63,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
     setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setSrc(''); setError(''); setResult(null); dropFile();
     created.current = null;
     if (assign) return;
-    setKnown([]);
+    setKnown([]); setSrcGames(null);
     Promise.all([api('/api/players'), isAdmin ? api('/api/players?owner=none') : []])
       .then((r) => setKnown((cur) => merge(r.flat(), cur))).catch(() => {});
     api('/api/games').then((all) => setSrcGames(all.filter((g) => countOf(g) > 0))).catch(() => setSrcGames([]));
@@ -124,10 +124,12 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const choices = known.filter((p) => !inGame.has(p.id));
   const chosen = choices.filter((p) => picked.has(p.id));
   const s = q.trim();
-  const srcOptions = srcGames.filter((g) => String(g.id) !== target);   // המשחק שמוסיפים אליו – לא לסינון
+  const srcOptions = (srcGames || []).filter((g) => String(g.id) !== target);   // המשחק שמוסיפים אליו – לא לסינון
   const inSrc = choices.filter((p) => !src || srcIds?.has(p.id));
   const matching = inSrc.filter((p) => !s || p.name.includes(s) || p.phone.includes(s));   // "בחירת הכל" חלה עליהם
   const shown = inSrc.filter((p) => !s || p.name.includes(s) || p.phone.includes(s) || picked.has(p.id));
+  // בסינון לפי משחק: גם מי מהמשחק ההוא שכבר במשחק הזה – מוצג מסומן ✓, בלי אפשרות לבחור (שהרשימה לא תיראה ריקה / חסרה)
+  const already = src && srcIds ? known.filter((p) => srcIds.has(p.id) && inGame.has(p.id) && (!s || p.name.includes(s) || p.phone.includes(s))) : [];
   const allOn = matching.length > 0 && matching.every((p) => picked.has(p.id));
   const someOn = !allOn && matching.some((p) => picked.has(p.id));
   const total = assign ? assign.length : fileGood.length + good.length + chosen.length;
@@ -287,14 +289,16 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
             <div className="field boom-pick gp-pick">
               <label htmlFor="gp_q">או בחירה מהשחקנים שכבר רשומים{chosen.length > 0 && ` (${chosen.length} סומנו)`}</label>
               <div className="gp-pick-bar">
-                {srcOptions.length > 0 && (
-                  <select aria-label="סינון לפי משחק" value={src} onChange={(e) => setSrc(e.target.value)}>
-                    <option value="">כל השחקנים</option>
+                {/* תמיד מוצג, עם כותרת – כדי שיהיה ברור שאפשר לסנן לפי משחק (גם כשאין עדיין משחק אחר עם שחקנים) */}
+                <label className={`gp-src ${src ? 'on' : ''}`}>
+                  <span>🎮 סינון לפי משחק</span>
+                  <select value={src} onChange={(e) => setSrc(e.target.value)} disabled={!srcOptions.length}>
+                    <option value="">{!srcGames ? 'טוען משחקים…' : srcOptions.length ? 'כל המשחקים' : 'אין משחקים אחרים עם שחקנים'}</option>
                     {srcOptions.map((g) => (
-                      <option key={g.id} value={g.id}>מהמשחק: {g.name} · {g.created_at?.slice(0, 10)} ({countOf(g)})</option>
+                      <option key={g.id} value={g.id}>{g.name} · {g.created_at?.slice(0, 10)} ({people(countOf(g))})</option>
                     ))}
                   </select>
-                )}
+                </label>
                 <input type="search" id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
               {matching.length > 0 && (
@@ -311,12 +315,19 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
                     {p.name}
                   </label>
                 ))}
-                {!shown.length && (
-                  <span className="hint">
-                    {src && !srcIds ? 'טוען…' : src && !s ? 'כל השחקנים של המשחק הזה כבר נמצאים במשחק שמוסיפים אליו.' : 'לא נמצאו שחקנים.'}
+                {already.map((p) => (
+                  <span key={p.id} className="name-chip done" title="כבר נמצא במשחק הזה">
+                    <Avatar avatar={p.avatar || {}} name={p.name} size={22} />
+                    {p.name} ✓
                   </span>
-                )}
+                ))}
+                {!shown.length && !already.length && <span className="hint">{src && !srcIds ? 'טוען…' : 'לא נמצאו שחקנים.'}</span>}
               </div>
+              {already.length > 0 && (
+                <p className="hint gp-already">
+                  {!shown.length && !s ? 'כל השחקנים של המשחק הזה כבר נמצאים' : `${people(already.length)} מהמשחק הזה כבר נמצאים`} במשחק שמוסיפים אליו – הם מסומנים ✓ ואין צורך להוסיף אותם שוב.
+                </p>
+              )}
             </div>
           )}
         </>

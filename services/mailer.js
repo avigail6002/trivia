@@ -120,6 +120,10 @@ const BUILD = {
     subject: t('subject'), greeting: t('greeting'), lines: [t('body')], quote: v.quote,
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
   }),
+  feedback: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')],
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
   ticket_admin: (t, v) => ({
     subject: t(v.is_new === false ? 'subject_more' : 'subject_new'), lines: [t(v.is_new === false ? 'body_more' : 'body_new')], quote: v.quote,
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
@@ -156,7 +160,7 @@ function build(id, vars = {}, overrides = null, hdr = undefined) {
 function preview(id, overrides = null, hdr = undefined) {
   const v = templates.sample(id);
   const url = {
-    reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`,
+    reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`, feedback: `${publicUrl()}/admin/contact/${v.id}`,
     ticket_admin: `${publicUrl()}/admin/manage/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
     coupon: `${publicUrl()}/admin/account`,
   }[id];
@@ -187,6 +191,25 @@ function sendTicketReply(ticket, body) {
     to: ticket.email, toName: ticket.account_name, link: url,
     ...build('ticket_reply', { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
   });
+}
+
+// בקשת משוב ללקוח של פנייה. הכפתור מוביל לפנייה באתר – המשוב נכתב שם ונשמר בפנייה.
+// own – { שדה: טקסט }: הנוסח שהמנהלת התאימה ללקוח בחלון שבפנייה (mailTemplates.ownTexts); בלי – הנוסח השמור
+const feedbackVars = (ticket) => ({
+  name: ticket.account_name, id: ticket.id, subject: ticket.subject, url: `${publicUrl()}/admin/contact/${ticket.id}`,
+});
+const feedbackMail = (ticket, own = null) => build('feedback', feedbackVars(ticket), own ? { own } : null);
+
+// הנוסח שייפתח לעריכה בחלון: { שדה: הטקסט השמור עם הפרטים של הלקוח }
+function feedbackDraft(ticket) {
+  const t = templates.texts('feedback', feedbackVars(ticket));
+  return Object.fromEntries(templates.fieldsOf('feedback').map((f) => [f.id, t(f.id)]));
+}
+
+async function sendFeedback(ticket, own = null) {
+  const mail = feedbackMail(ticket, own);
+  const r = await send({ to: ticket.email, toName: ticket.account_name, link: feedbackVars(ticket).url, ...mail });
+  return { ...r, mail };
 }
 
 // "יש לך קופון" – בסגירת פנייה שנוצר בה קופון, או מטופס הקופון. name – שם הלקוח (ריק = "שלום,").
@@ -221,4 +244,5 @@ function sendTest(to, id = 'test', overrides = null) {
 module.exports = {
   send, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
   sendReset, sendTicketToAdmin, sendTicketReply, sendCoupon, sendAccountChanged, sendTest,
+  feedbackMail, feedbackDraft, sendFeedback,
 };

@@ -333,7 +333,7 @@ const SCHEMA = {
   ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     ticket_id  INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL DEFAULT 'message',         -- message | closed | reopened (אירועי סטטוס בהיסטוריה)
+    kind       TEXT NOT NULL DEFAULT 'message',         -- message | closed | reopened (אירועי סטטוס בהיסטוריה) | feedback (נשלחה בקשת משוב)
     author     TEXT NOT NULL DEFAULT 'customer',        -- customer | admin
     author_id  INTEGER,
     body       TEXT NOT NULL DEFAULT '',

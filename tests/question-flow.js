@@ -1,6 +1,7 @@
 // בדיקת מהלך הצגת השאלה: מסך הסבר (פעם אחת לכל סוג) → השאלה → האפשרויות → קבלת תשובות.
 //   - הקשות נקלטות רק מ-ANSWER_LEAD_MS לפני שהמסך מציג "הקישו", והטלפון כבר בשלב ההקשה
 //   - זמנים: שאלה → משחק → ברירת מחדל · מה נחשף למסך בכל שלב · דילוג של המנחה · הקפאה · סקר + הערכה · בום
+//   - כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר (מי שניתק – לא מחכים לו)
 // מסד זמני ופורט 3978 – לא נוגע במסד האמיתי. הפעלה: node tests/question-flow.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -231,6 +232,29 @@ async function run() {
   check('boom: opens after the show', Boolean(h.boom), h.stage);
   await P[0].press('None');
   check('boom: phone is asked to guess', P[0].lastVar.startsWith('boom_'), P[0].last);
+  await ctl(gid, 'end');
+
+  // ---------- כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר ----------
+  ({ G, gid, P } = await setup([c2, n2].map((q) => ({ question_id: q.id })), {}, 3));
+  await ctl(gid, 'next');
+  await until(gid, 'open', 4000);
+  for (const ph of P.slice(0, 2)) { await ph.press('None'); await ph.press('1'); }
+  await sleep(1500);
+  h = await host(gid);
+  check('all answered: not everyone yet – still open', h.stage === 'open' && h.responses.length === 2 && !h.all_answered, [h.stage, h.responses.length]);
+  await P[2].press('None'); await P[2].press('2');
+  h = await until(gid, 'closed', 2500);
+  check('all answered: closes before the timer ends', h.all_answered === true && h.server_now - h.opened_at < 10000, [h.all_answered, h.server_now - h.opened_at]);
+  check('all answered: the screen is told', (await screen(G)).all_answered === true);
+  await ctl(gid, 'reveal');
+  check('all answered: flag gone after the reveal', (await host(gid)).all_answered === false);
+  await ctl(gid, 'next');                                          // מסך הסבר של מספרית (עד הלחיצה)
+  await fetch(`${BASE}/yemot?${new URLSearchParams([...P[2].base, ['hangup', 'yes']])}`);
+  await ctl(gid, 'next');
+  await until(gid, 'open', 6000);
+  for (const ph of P.slice(0, 2)) { await ph.press('None'); await ph.press('40'); }
+  h = await until(gid, 'closed', 2500);
+  check('all answered: a player who hung up is not waited for', h.all_answered === true && h.responses.length === 2, [h.all_answered, h.responses.length]);
   await ctl(gid, 'end');
 
   // ---------- ריצה אוטומטית: מסך הסבר ידני לא נתקע ----------

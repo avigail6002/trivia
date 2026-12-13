@@ -16,7 +16,8 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 // חלון עריכה / רישום של שחקן (דף השחקנים ולוח המנחה). player: null = סגור, {} = רישום חדש, שחקן = עריכה
 // gameId – המשחק שעורכים מתוכו (לוח המנחה). pickIcon – נפתח כדי לבחור אייקון לשחקן
 // pointsGame – המשחק שאפשר לאפס בו את נקודות השחקן (ברירת מחדל: gameId). הנקודות – evening_score (לוח המנחה) או total_points (דף השחקנים)
-export default function PlayerForm({ player, gameId = null, pointsGame = gameId, pickIcon = false, onClose, onSaved, onChanged }) {
+// pointsScope – בלי משחק אחד: איפוס בכל המשחקים של השחקן. 'mine' – במשחקים שלי, 'all' – בכל המערכת (מנהלת)
+export default function PlayerForm({ player, gameId = null, pointsGame = gameId, pointsScope = null, pickIcon = false, onClose, onSaved, onChanged }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [form, setForm] = useState({ name: '', phone: '', avatar_text: '', avatar_color: '' });
@@ -43,21 +44,32 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
     }
   }, [player]);
 
-  // איפוס הנקודות של השחקן במשחק – התשובות וההדחות נשארות
-  const canResetPoints = isEdit && Boolean(pointsGame) && points != null;
+  // איפוס הנקודות של השחקן – במשחק אחד (pointsGame), או בכל המשחקים שלו (pointsScope). התשובות וההדחות נשארות
+  const everyGame = !pointsGame && Boolean(pointsScope);
+  const canResetPoints = isEdit && Boolean(pointsGame || pointsScope) && points != null;
   const resetPoints = async () => {
     const ok = await confirm({
       title: `לאפס את הנקודות של ${player.name}?`,
-      text: 'הניקוד של השחקן במשחק הזה יחזור ל-0, כולל בונוס הבום. התשובות, ההדחות והניצחונות בפרקים נשארים. אי אפשר לבטל.',
+      text: everyGame
+        ? `הניקוד של השחקן ${pointsScope === 'all' ? 'בכל המשחקים במערכת (גם של הלקוחות)' : 'בכל המשחקים שלך'} יחזור ל-0, כולל בונוס הבום. התשובות, ההדחות והניצחונות בפרקים נשארים. אי אפשר לבטל.`
+        : 'הניקוד של השחקן במשחק הזה יחזור ל-0, כולל בונוס הבום. התשובות, ההדחות והניצחונות בפרקים נשארים. אי אפשר לבטל.',
       ok: 'איפוס נקודות', tone: 'danger',
     });
     if (!ok) return;
     setBusy(true);
     setError('');
     try {
-      await api(`/api/games/${pointsGame}/players/reset-points`, { method: 'POST', body: { player_ids: [player.id] } });
-      setPoints(0);
-      toast('הנקודות אופסו');
+      if (everyGame) {
+        const r = await api('/api/players/reset-points', { method: 'POST', body: { ids: [player.id], all: pointsScope === 'all' } });
+        // משחק שבאמצע שאלה או בום – לא אופס בו
+        if (r.busy?.length) setError(`לא אופס במשחק שבאמצע שאלה או בום: ${r.busy.join(', ')}. אפשר לאפס בו אחרי החשיפה.`);
+        else setPoints(0);
+        toast(r.reset ? 'הנקודות אופסו' : 'לא היו נקודות לאפס', r.reset ? 'ok' : 'error');
+      } else {
+        await api(`/api/games/${pointsGame}/players/reset-points`, { method: 'POST', body: { player_ids: [player.id] } });
+        setPoints(0);
+        toast('הנקודות אופסו');
+      }
       onChanged();
     } catch (err) {
       setError(err.message);
@@ -264,19 +276,23 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
         )}
       </div>
 
-      {canResetPoints ? (
+      {canResetPoints && (
         <div className="field">
-          <label>ניקוד במשחק</label>
+          <label>{everyGame ? (pointsScope === 'all' ? 'ניקוד בכל המשחקים' : 'ניקוד בכל המשחקים שלי') : 'ניקוד במשחק'}</label>
           <div className="upload-row">
             <b>{Math.round(points).toLocaleString('he-IL')} נקודות</b>
-            <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={resetPoints}>↺ איפוס הנקודות</button>
+            <button
+              type="button" className="btn btn-outline btn-sm" disabled={busy || !points} onClick={resetPoints}
+              title={points ? undefined : 'אין נקודות לאפס'}
+            >↺ איפוס הנקודות</button>
             <span className="hint">התשובות וההדחות נשארות – רק הניקוד חוזר ל-0</span>
           </div>
+          {everyGame && player.games_count > 1 && (
+            <p className="hint">
+              הנקודות נשמרות לכל משחק בנפרד, והאיפוס כאן חל על כל המשחקים של השחקן. לאיפוס במשחק אחד – בחרו אותו ברשימת המשחקים למעלה, או אפסו מלוח המנחה.
+            </p>
+          )}
         </div>
-      ) : isEdit && !pointsGame && player.total_points > 0 && (
-        <p className="hint">
-          הנקודות נשמרות לכל משחק בנפרד, ובמשחק חדש השחקן מתחיל מ-0. לאיפוס הנקודות במשחק מסוים – בחרו אותו ברשימת המשחקים למעלה, או אפסו מלוח המנחה.
-        </p>
       )}
     </Modal>
   );

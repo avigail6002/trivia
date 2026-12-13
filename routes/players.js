@@ -294,6 +294,20 @@ router.post('/auto-icons', (req, res) => {
   }
 });
 
+// איפוס נקודות של שחקנים בכל המשחקים שלהם: { ids, all } – בלי all: רק במשחקים שלי; all (למנהלת בלבד): בכל המשחקים, גם של הלקוחות.
+// התשובות, ההדחות והניצחונות בפרקים נשארים. לאיפוס במשחק אחד: POST /api/games/:id/players/reset-points
+router.post('/reset-points', (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids)) return res.status(400).json({ error: 'רשימת השחקנים לא תקינה' });
+  const all = req.body?.all === true;
+  if (all && !adminOnly(req, res)) return;
+  try {
+    res.json(roster.resetPoints(ids, { owner: all ? null : req.account.id }));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 // מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש
 router.post('/delete-all', (req, res) => {
   if (!adminOnly(req, res)) return;

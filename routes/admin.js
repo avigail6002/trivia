@@ -552,6 +552,39 @@ async function sendTicketCoupon(ticket, coupon) {
   return ok;
 }
 
+// ---------- בקשת משוב ללקוח של פנייה ----------
+// הנוסח הקבוע נערך ב"נוסח המיילים" (תבנית feedback). בפנייה הוא נפתח עם הפרטים של הלקוח, ואפשר לשנות אותו למייל הזה בלבד
+const mustMailable = (id) => {
+  const t = mustTicket(id);
+  if (!t.email) throw bad('ללקוח של הפנייה אין כתובת מייל');
+  return t;
+};
+// { text: { שדה: טקסט } } – הנוסח מהחלון. שדה חובה ריק → 400
+const feedbackOwn = (body) => mailTemplates.ownTexts('feedback', (body && body.text) || {});
+
+// הנוסח לעריכה: השדות של התבנית, כל אחד עם הטקסט השמור והפרטים של הלקוח
+router.get('/tickets/:id/feedback', handle((req) => {
+  const t = mustMailable(req.params.id);
+  const draft = mailer.feedbackDraft(t);
+  return { to: t.email, fields: mailTemplates.fieldsOf('feedback').map((f) => ({ ...f, value: draft[f.id] })) };
+}));
+
+// תצוגה מקדימה של המייל עם הנוסח מהחלון
+router.post('/tickets/:id/feedback/preview', handle((req) => {
+  const m = mailer.feedbackMail(mustMailable(req.params.id), feedbackOwn(req.body));
+  return { subject: m.subject, html: m.html };
+}));
+
+// שליחה: { text }. נרשמת בפנייה (אירוע "נשלחה בקשת משוב" עם הטקסט שנשלח) רק אם המייל נשלח
+router.post('/tickets/:id/feedback', handle(async (req) => {
+  const t = mustMailable(req.params.id);
+  const r = await mailer.sendFeedback(t, feedbackOwn(req.body));
+  if (!r.ok) throw httpError(502, 'שליחת המייל נכשלה. אפשר לנסות שוב בעוד רגע (פרטים ביומן השרת)');
+  tickets.logFeedback(t.id, req.account.id, `נושא: ${r.mail.subject}\n\n${r.mail.text}`);
+  log(req, 'ticket_feedback', `ticket:${t.id}`, { email: t.email, subject: r.mail.subject });
+  return { ticket: tickets.get(t.id), messages: tickets.messages(t.id) };
+}));
+
 // קובץ מצורף: צפייה, או הורדה עם ?download=1
 router.get('/tickets/:id/files/:fileId', (req, res) => {
   ticketFiles.send(res, Number(req.params.id), req.params.fileId, req.query.download === '1');

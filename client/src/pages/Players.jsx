@@ -5,8 +5,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import PlayerForm from '../components/PlayerForm.jsx';
 import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
-import { iconOf } from '../components/IconGrid.jsx';
-import ICONS from '../../../shared/icons.json';
+import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { useAuth } from '../auth.jsx';
 
 const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.avatar_color };
@@ -18,6 +17,8 @@ export default function Players() {
   const toast = useToast();
   const confirm = useConfirm();
   const { isAdmin } = useAuth();   // פעולות גורפות ורישום ידני – למנהלת בלבד
+  const pickIcons = useAutoIcons();
+  const zeroPoints = useResetPoints();
   const [games, setGames] = useState([]);       // המשחקים שלי
   const [view, setView] = useState(null);       // null – עד שנקבעה ברירת המחדל
   const [list, setList] = useState(null);       // null – בטעינה
@@ -57,6 +58,8 @@ export default function Players() {
   useEffect(() => { reload(); }, [reload]);
   const show = (v) => { if (v !== view) { setList(null); setSel(new Set()); setStatus(''); setNotice(null); setView(v); } };
   const oneGame = Boolean(view) && !VIEW_URL[view];
+  // איפוס נקודות: במשחק המוצג, או בכל המשחקים (שלי / במערכת). לרשומים שאינם באף משחק אין נקודות
+  const pointsScope = oneGame ? 'game' : view === 'mine' || view === 'all' ? view : null;
 
   // אחרי שינוי: הרשימה, ומספרי השחקנים בבחירת המשחק
   const refresh = () => { setSel(new Set()); reload(); loadGames().catch(() => {}); };
@@ -106,53 +109,19 @@ export default function Players() {
     }
   };
 
-  // בחירת אייקון אקראי מהרשימה לכל אחד מהשחקנים – פנוי בכל המשחקים שלו. מי שיש לו תמונה – נשאר עם התמונה
-  // scope: 'shown' – כל המוצגים ברשימה, 'selected' – המסומנים
-  const autoIcons = async (chosen, scope) => {
-    const withImage = chosen.filter((p) => p.avatar?.url);
-    const withIcon = chosen.filter((p) => !p.avatar?.url && iconOf(p.avatar_text));
-    const without = chosen.filter((p) => !p.avatar?.url && !iconOf(p.avatar_text));
-    const withWord = without.filter((p) => p.avatar_text);
-    if (!without.length && !withIcon.length) { toast(chosen.length === 1 ? 'לשחקן יש תמונה' : 'לכל השחקנים האלה יש תמונה – אין למי לבחור אייקון', 'error'); return; }
-    const n = chosen.length;
-    const ok = await confirm({
-      icon: '😀', tone: 'info',
-      title: n === 1 ? `בחירת אייקון ל${chosen[0].name}`
-        : scope === 'selected' ? `בחירת אייקונים ל-${n} השחקנים המסומנים`
-          : s || status ? `בחירת אייקונים ל-${n} השחקנים שמוצגים ברשימה` : `בחירת אייקונים לכל ${n} השחקנים`,
-      text: without.length
-        ? `${without.length === 1 ? 'שחקן אחד יקבל' : `${without.length} שחקנים יקבלו`} אייקון אקראי מהרשימה.`
-        : 'לכל השחקנים כבר יש אייקון מהרשימה. אפשר להגריל לכולם אייקונים חדשים.',
-      body: (
-        <ul>
-          <li>אף פעם לא אייקון ששחקן אחר כבר בחר באותו משחק</li>
-          {withIcon.length > 0 && without.length > 0 && <li><b>{withIcon.length}</b> כבר בחרו אייקון – {withIcon.length === 1 ? 'שומר' : 'שומרים'} עליו, אלא אם בוחרים "אייקונים חדשים לכולם"</li>}
-          {withWord.length > 0 && <li><b>{withWord.length}</b> עם מילה באייקון – המילה תוחלף באייקון</li>}
-          {withImage.length > 0 && <li><b>{withImage.length}</b> עם תמונה – נשארים עם התמונה</li>}
-          <li>אפשר לשנות אחר כך לכל שחקן בעריכה</li>
-        </ul>
-      ),
-      ok: without.length ? `בחירת אייקונים (${without.length})` : `אייקונים חדשים לכולם (${withIcon.length})`,
-      extra: without.length && withIcon.length ? { label: `אייקונים חדשים לכולם (${without.length + withIcon.length})`, value: 'replace' } : null,
-    });
-    if (!ok) return;
-    const replace = ok === 'replace' || !without.length;
-    try {
-      const r = await api('/api/players/auto-icons', {
-        method: 'POST',
-        body: { ids: (replace ? [...without, ...withIcon] : without).map((p) => p.id), game_id: oneGame ? Number(view) : null, replace },
-      });
-      toast(r.assigned === 1 ? 'נבחר אייקון לשחקן אחד' : `נבחרו אייקונים ל-${r.assigned} שחקנים`, r.assigned ? 'ok' : 'error');
-      const lines = [
-        r.full > 0 && `${r.full === 1 ? 'לשחקן אחד' : `ל-${r.full} שחקנים`} לא נשאר אייקון פנוי – יש ${ICONS.length} אייקונים, ובאותו משחק אין שני שחקנים עם אותו אייקון`,
-        r.locked > 0 && `${r.locked === 1 ? 'שחקן אחד משתתף' : `${r.locked} שחקנים משתתפים`} גם במשחקים של חשבונות אחרים, ולכן האייקון לא שונה`,
-      ].filter(Boolean);
-      setNotice(lines.length ? { title: 'חלק מהשחקנים לא קיבלו אייקון:', lines } : null);
-      refresh();
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  };
+  // פעולות מרוכזות (components/playerBulk.jsx). scope: 'shown' – כל המוצגים ברשימה, 'selected' – המסומנים
+  const whoOf = (scope) => (n) => (scope === 'selected' ? `${n} השחקנים המסומנים` : s || status ? `${n} השחקנים שמוצגים ברשימה` : `כל ${n} השחקנים`);
+  const after = (out) => { if (out === false) return; setNotice(out); refresh(); };
+
+  // אייקון אקראי מהרשימה לכל שחקן – פנוי בכל המשחקים שלו (ובמשחק המוצג). מי שיש לו תמונה – נשאר עם התמונה
+  const autoIcons = async (chosen, scope) => after(await pickIcons(chosen, { who: whoOf(scope), gameId: oneGame ? view : null }));
+
+  // איפוס הנקודות: במשחק המוצג, או בכל המשחקים של השחקנים (בתצוגת "כל המשחקים שלי" / "כל השחקנים במערכת").
+  // התשובות, ההדחות והניצחונות בפרקים נשארים
+  const resetPoints = async (chosen, scope) => after(await zeroPoints(chosen, {
+    who: whoOf(scope), points: (p) => p.total_points,
+    gameId: oneGame ? view : null, gameName: oneGame ? games.find((g) => String(g.id) === view)?.name : '', all: view === 'all',
+  }));
 
   const resetIcons = async () => {
     const ok = await confirm({
@@ -221,6 +190,7 @@ export default function Players() {
   // פעולות מרוכזות חלות רק על מסומנים שמוצגים כרגע – לא על מי שהסינון הסתיר
   const selected = shown.filter((p) => sel.has(p.id));
   const selWaiting = oneGame ? selected.filter((p) => p.waiting) : [];
+  const selPoints = selected.filter((p) => p.total_points > 0);
   const allSel = shown.length > 0 && selected.length === shown.length;
   const toggleSel = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setSel(allSel ? new Set() : new Set(shown.map((p) => p.id)));
@@ -246,6 +216,12 @@ export default function Players() {
             <button className="btn btn-outline" onClick={() => autoIcons(shown, 'shown')} title="אייקון אקראי מהרשימה לכל שחקן שמוצג – בלי כפילויות באותו משחק">
               😀 בחירת אייקונים לכולם
             </button>
+          )}
+          {pointsScope && shown.some((p) => p.total_points > 0) && (
+            <button
+              className="btn btn-outline" onClick={() => resetPoints(shown, 'shown')}
+              title={oneGame ? 'הניקוד של כל השחקנים שמוצגים חוזר ל-0 במשחק הזה. התשובות וההדחות נשארות' : 'הניקוד של כל השחקנים שמוצגים חוזר ל-0 בכל המשחקים שלהם. התשובות וההדחות נשארות'}
+            >↺ איפוס נקודות לכולם</button>
           )}
           {isAdmin && <button className="btn btn-outline" onClick={() => setEditing({})} title="רישום שחקן בלי לשייך אותו למשחק">+ רישום שחקן</button>}
           <button className="btn btn-primary" onClick={() => setAdding({})}>+ הוספת שחקנים למשחק (גם מאקסל)</button>
@@ -290,6 +266,13 @@ export default function Players() {
           <b>✓ {selected.length === 1 ? 'שחקן אחד מסומן' : `${selected.length} שחקנים מסומנים`}</b>
           <button type="button" className="btn btn-gold btn-sm" onClick={() => setAdding({ assign: selected })}>שיוך למשחק</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => autoIcons(selected, 'selected')}>😀 בחירת אייקונים</button>
+          {/* תמיד מוצג; לא פעיל כשלמסומנים אין נקודות (או ברשומים שאינם באף משחק) */}
+          <button
+            type="button" className="btn btn-ghost btn-sm" disabled={!pointsScope || !selPoints.length} onClick={() => resetPoints(selected, 'selected')}
+            title={!pointsScope ? 'השחקנים האלה לא נמצאים באף משחק – אין להם נקודות'
+              : !selPoints.length ? 'לשחקנים המסומנים אין נקודות'
+                : oneGame ? 'הניקוד במשחק הזה חוזר ל-0. התשובות וההדחות נשארות' : 'הניקוד בכל המשחקים שלהם חוזר ל-0. התשובות וההדחות נשארות'}
+          >↺ איפוס נקודות{selPoints.length > 0 && ` (${selPoints.length})`}</button>
           {selWaiting.length > 0 && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeFromGame(selWaiting)} title="רק מי שעוד לא התקשר. השחקן נשאר רשום במערכת">
               הסרה מהמשחק ({selWaiting.length})
@@ -335,7 +318,8 @@ export default function Players() {
 
       <PlayerForm
         player={editing} onClose={() => setEditing(null)}
-        pointsGame={oneGame ? view : null}   // איפוס נקודות – רק כשמוצג משחק אחד (הנקודות נשמרות לכל משחק בנפרד)
+        pointsGame={oneGame ? view : null}   // איפוס נקודות במשחק המוצג, ובלי משחק אחד – בכל המשחקים של השחקן
+        pointsScope={oneGame ? null : pointsScope}
         onChanged={reload}
         onSaved={(isNew, saved) => {
           toast(isNew ? 'השחקן נרשם · עכשיו אפשר להעלות תמונה' : 'הפרטים עודכנו');

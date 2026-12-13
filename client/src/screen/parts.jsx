@@ -252,10 +252,11 @@ function TimerRing({ state, left, serverNow }) {
     if (stage === 'idle' || stage === 'boom' || stage === 'media' || stage === 'media_after') return null;
     if (stage === 'intro' || stage === 'show' || stage === 'options' || stage === 'est_show') return null; // שלבי הכנה: הטיימר שלהם בתחתית המסך
     const done = stage === 'revealed';
-    const label = done ? 'חשיפה' : stage === 'est_closed' ? 'ההערכות נסגרו' : state.question?.type === 'poll' && stage === 'closed' ? 'ההצבעה נסגרה' : 'הזמן נגמר';
+    const all = !done && state.all_answered;
+    const label = done ? 'חשיפה' : all ? 'כולם ענו' : stage === 'est_closed' ? 'ההערכות נסגרו' : state.question?.type === 'poll' && stage === 'closed' ? 'ההצבעה נסגרה' : 'הזמן נגמר';
     return (
       <div className={`sx-ring sx-ring-done ${done ? 'is-rev' : ''}`}>
-        <span>{done ? '✦' : '⏱'}</span>
+        <span>{done ? '✦' : all ? '✓' : '⏱'}</span>
         <small>{label}</small>
       </div>
     );

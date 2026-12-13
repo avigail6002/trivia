@@ -118,7 +118,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
-        {timeUp && <TimeUpFx key={timeUp} />}
+        {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
         {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
@@ -320,7 +320,11 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
       if (String(before).split(':')[1] === 'show') sound.play('go');   // הכרטיס כבר נשמע – עכשיו רק פתיחת הניחושים
       else bang();
     }
-    if (stage === 'closed' || stage === 'est_closed') { shake('sx-shake-lg'); sound.play('timeup'); sound.play('suspense'); sound.play('riser'); }
+    if (stage === 'closed' || stage === 'est_closed') {
+      if (state.all_answered) sound.play('chime');   // כולם ענו לפני סוף הטיימר
+      else { shake('sx-shake-lg'); sound.play('timeup'); }
+      sound.play('suspense'); sound.play('riser');
+    }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
     if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -421,6 +425,15 @@ function TimeUpFx() {
       </div>
       <div className="sx-timeup-ring" />
       <div className="sx-timeup-stamp"><span>⏱</span>הזמן נגמר!</div>
+    </div>
+  );
+}
+
+// כולם ענו לפני סוף הטיימר: באנר קטן בתחתית (במקום "הזמן נגמר" על כל המסך)
+function AllAnsweredFx() {
+  return (
+    <div className="sx-go sx-allin" aria-hidden>
+      <div className="sx-go-banner"><span>✓</span>כולם ענו!</div>
     </div>
   );
 }

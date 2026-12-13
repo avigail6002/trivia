@@ -301,7 +301,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       {/* הטיימר – רק בשלב האחרון לפני המענה (לא בשאלה שאחריה עוד יבואו האפשרויות) */}
       {!revealed && pre && hasPreTimer(state) && <PreDock key={stage} state={state} serverNow={serverNow} />}
 
-      {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
+      {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage, state.all_answered)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
       {revealed && (
         <aside className="sx-panel" ref={panelRef}>
@@ -334,8 +334,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   );
 }
 
-function trayLabel(type, stage) {
-  if (stage === 'closed' || stage === 'est_closed') return '⏱ הזמן נגמר';
+function trayLabel(type, stage, all) {
+  if (stage === 'closed' || stage === 'est_closed') return all ? '✓ כולם ענו' : '⏱ הזמן נגמר';
   if (type === 'poll') return stage === 'est_open' ? '🎯 העריכו' : '🗳 הצביעו';
   return '📞 ענו';
 }

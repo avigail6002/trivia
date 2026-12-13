@@ -145,6 +145,13 @@ router.post('/:id/avatars', handle((req) => {
   return hostSnapshot(req);
 }));
 
+// מעבר ישיר לשאלה: { index } – מספר הפריט במשחק (0..), קדימה או אחורה, גם לפרק אחר
+router.post('/:id/jump', handle((req) => {
+  requireEntitlement(req, 'jump');
+  game.jump(gameId(req), req.body && req.body.index);
+  return hostSnapshot(req);
+}));
+
 // ריצה אוטומטית: { on: true/false } – עצירה / המשך מלוח המנחה
 router.post('/:id/auto', handle((req) => {
   requireEntitlement(req, 'auto');

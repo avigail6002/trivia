@@ -1,6 +1,6 @@
 // פניות (צור קשר): הלקוח פותח פנייה ומוסיף הודעות, המנהלת עונה. כל הודעה נשלחת במייל לצד השני ונשמרת כאן.
 // סטטוס: מענה של המנהלת סוגר את הפנייה (ברירת מחדל, אפשר לבחור להשאיר פתוחה); הודעה חדשה של הלקוח פותחת אותה שוב.
-// שינויי סטטוס נשמרים כאירועים (kind = closed | reopened) כדי שכל מהלך הפנייה יופיע בהיסטוריה.
+// שינויי סטטוס נשמרים כאירועים (kind = closed | reopened) כדי שכל מהלך הפנייה יופיע בהיסטוריה, וכך גם בקשת משוב שנשלחה (feedback).
 // לכל הודעה אפשר לצרף קבצים (ticketFiles). בקשת רכישה בהעברה (req_product_id, req_players) היא פנייה בתחום billing;
 // אחרי אישור התשלום המנהלת יוצרת קופון אישי ומקשרת אותו לפנייה (req_coupon_id)
 const { db } = require('../db');
@@ -213,6 +213,13 @@ function setStatus(ticket, status, adminId) {
 
 const markEmailed = (messageId) => db.prepare('UPDATE ticket_messages SET emailed = 1 WHERE id = ?').run(messageId);
 
+// בקשת משוב שנשלחה ללקוח: אירוע בהיסטוריה (kind = feedback) עם הטקסט שנשלח. לא משנה את הסטטוס ולא את "ממתינה למענה"
+function logFeedback(ticketId, adminId, text) {
+  const id = insertMessage(Number(ticketId), 'feedback', 'admin', adminId, String(text || '').slice(0, MAX_BODY * 2));
+  markEmailed(id);
+  return id;
+}
+
 // side: 'admin' | 'customer' – הצד שפתח את הפנייה ראה את כל ההודעות
 function markRead(ticketId, side) {
   const col = side === 'admin' ? 'admin_unread' : 'customer_unread';
@@ -267,5 +274,5 @@ const unreadFor = (accountId) =>
 
 module.exports = {
   TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
-  pendingCoupon, markCouponMailed, markEmailed, markRead, list, counts, unreadFor,
+  pendingCoupon, markCouponMailed, markEmailed, logFeedback, markRead, list, counts, unreadFor,
 };

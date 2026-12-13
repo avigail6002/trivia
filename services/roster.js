@@ -225,6 +225,33 @@ function autoIcons(ids, { owner = null, gameId = null, replace = false } = {}) {
   return out;
 }
 
+// איפוס נקודות של שחקנים בכל המשחקים שהצטרפו אליהם (game.resetPoints בכל משחק). owner – רק במשחקים של החשבון; null = מנהלת (כל המשחקים).
+// משחק שבאמצע שאלה או בום – מדלגים עליו (busy: שמות המשחקים). מחזיר { reset: כמה שחקנים אופסו, games: בכמה משחקים, busy }
+function resetPoints(ids, { owner = null } = {}) {
+  const byGame = new Map();   // משחק → השחקנים שלו מתוך ids
+  for (const id of idsOf(ids)) {
+    for (const g of gamesOf(id)) {
+      if (g.joined && (owner == null || g.owner_id === owner)) byGame.set(g.id, [...(byGame.get(g.id) || []), id]);
+    }
+  }
+  const out = { reset: 0, games: 0, busy: [] };
+  const players = new Set();
+  for (const [gid, pids] of byGame) {
+    let r;
+    try {
+      r = game.resetPoints(gid, pids);
+    } catch (err) {
+      if (!(err instanceof GameError)) throw err;
+      out.busy.push(game.getGame(gid)?.name || `משחק ${gid}`);
+      continue;
+    }
+    if (r.players.length) out.games += 1;
+    for (const p of r.players) players.add(p);
+  }
+  out.reset = players.size;
+  return out;
+}
+
 function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -266,4 +293,4 @@ function deletePlayers(ids, { owner = null, withResults = false } = {}) {
   return out;
 }
 
-module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, autoIcons };
+module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, autoIcons, resetPoints };
