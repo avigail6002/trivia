@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import {
   BANDS, bandOf, bandOfAcc, QTYPES, TYPE_ORDER, SCALES, typeOf,
-  numberAccuracy, pointsFor, fmt, fmtNum, isPrime,
+  numberAccuracy, pointsFor, fmt, fmtNum, isPrime, MINES, MINES_TURNS, minesDemoUrl,
 } from '../admin/heat.js';
 import Modal from './Modal.jsx';
 import { HeatChip } from './HeatChip.jsx';
@@ -29,6 +29,8 @@ const EMPTY = {
   answer_value: '', unit: '', scale: 'percent', tolerance: '', ask_option: 1,
   target: '', target_random: true, target_prime: false, media: [],
   show_sec: '', options_sec: '',
+  // שדה מוקשים: מאגר התשובות [{text, ok, why}], הנקודות לחלוקה, מספר המתמודדים וסדר התורות
+  cells: [], pool: MINES.POOL, players: MINES.PLAYERS, turn_mode: 'order',
 };
 
 const PLACEHOLDER = {
@@ -36,7 +38,19 @@ const PLACEHOLDER = {
   number: 'למשל: כמה תושבים יש בירושלים? (במאות אלפים)',
   poll: 'למשל: מה המאכל הכי טעים בשבת?',
   boom: 'למשל: המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו!',
+  mines: 'למשל: מי מהם מבני יעקב אבינו?',
 };
+
+// ---------- שדה מוקשים: מאגר תשובות (נכונות + מוקשים) ----------
+// שאלה חדשה מתחילה עם שורות ריקות: 9 נכונות ו-4 מוקשים. שורות שנשארו ריקות לא נשמרות
+let cellSeq = 0;
+const cell = (ok, text = '', why = '') => ({ text, ok, why, key: ++cellSeq });
+const blankCells = () => [...Array.from({ length: 9 }, () => cell(true)), ...Array.from({ length: 4 }, () => cell(false))];
+const toCells = (opts) => {
+  const list = (opts || []).map((c) => cell(c.ok !== undefined ? Boolean(c.ok) : true, c.text ?? '', c.why ?? ''));
+  return list.length ? list : blankCells();
+};
+const filledCells = (cells = []) => cells.filter((c) => String(c.text || '').trim());
 
 let keySeq = 0;
 const withKeys = (opts) => opts.map((o) => ({ ...o, key: ++keySeq }));
@@ -51,7 +65,8 @@ const isNum = (v) => v !== '' && v !== null && v !== undefined && !Number.isNaN(
 
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
-export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true }) {
+// types: הסוגים שאפשר לבחור. במאגר השאלות – גם "שדה מוקשים" (BANK_TYPES); בעורך המשחק וברשימות הרעיונות – רק מה שהמשחק מריץ
+export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER }) {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,13 +87,13 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     if (question._draft) {
       const d = question._draft;
       draftId.current = d.did;
-      setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: toMediaList(d.form?.media) });
+      setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: toMediaList(d.form?.media), cells: toCells(d.form?.cells) });
       setError('');
       return;
     }
     draftId.current = null;
     const type = typeOf(question.type);
-    const opts = question.options?.length
+    const opts = question.options?.length && type !== 'mines'
       ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0 }))
       : blankOptions();
     setForm({
@@ -98,6 +113,11 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       show_sec: question.show_sec ?? '',
       options_sec: question.options_sec ?? '',
       media: toMediaList(question.media),
+      cells: type === 'mines' ? toCells(question.options) : blankCells(),
+      pool: question.pool ?? MINES.POOL,
+      players: question.players ?? MINES.PLAYERS,
+      turn_mode: question.turn_mode === 'random' ? 'random' : 'order',
+      time_limit_sec: question.time_limit_sec ?? (type === 'mines' ? MINES.TURN_SEC : EMPTY.time_limit_sec),
     });
     setError('');
   }, [question]);
@@ -173,7 +193,16 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       const t = Number(form.target);
       if (form.target === '' || !Number.isInteger(t) || t < 0 || t > BOOM_MAX) return 'המספר הסודי חייב להיות מספר שלם חיובי (עד 9 ספרות)';
     }
-    if (type !== 'boom') {
+    if (type === 'mines') {
+      const msg = minesProblem(form.cells);
+      if (msg) return msg;
+      const p = Number(form.pool);
+      if (!Number.isInteger(p) || p < 1 || p > MINES.POOL_MAX) return `הנקודות לחלוקה – מספר שלם בין 1 ל-${MINES.POOL_MAX}`;
+      const n = Number(form.players);
+      if (!Number.isInteger(n) || n < MINES.MIN_PLAYERS || n > MINES.MAX_PLAYERS) return `מספר המתמודדים – בין ${MINES.MIN_PLAYERS} ל-${MINES.MAX_PLAYERS}`;
+      const t = Number(form.time_limit_sec);
+      if (!Number.isInteger(t) || t < MINES.MIN_TURN || t > MINES.MAX_TURN) return `הזמן לכל תור – בין ${MINES.MIN_TURN} ל-${MINES.MAX_TURN} שניות`;
+    } else if (type !== 'boom') {
       const t = Number(form.time_limit_sec);
       if (!t || t < 5 || t > 120) return 'זמן המענה חייב להיות בין 5 ל-120 שניות';
     }
@@ -216,6 +245,13 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     if (type === 'boom') {
       body.target = form.target_random ? null : Number(form.target);
       body.target_prime = form.target_prime ? 1 : 0;
+    }
+    if (type === 'mines') {
+      body.options = filledCells(form.cells).map((c) => ({ text: c.text.trim(), ok: c.ok ? 1 : 0, why: c.ok ? '' : (c.why || '').trim() }));
+      body.pool = Number(form.pool);
+      body.players = Number(form.players);
+      body.turn_mode = form.turn_mode === 'random' ? 'random' : 'order';
+      body.media = [];
     }
     return body;
   };
@@ -271,11 +307,18 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     >
       {error && <div className="alert alert-error">{error}</div>}
 
-      <div className="type-switch four" role="radiogroup" aria-label="סוג השאלה">
-        {TYPE_ORDER.map((t) => (
+      <div className={`type-switch four ${types.length > 4 ? 'five' : ''}`} role="radiogroup" aria-label="סוג השאלה">
+        {types.map((t) => (
           <button
             key={t} type="button" role="radio" aria-checked={type === t}
-            className={type === t ? 'on' : ''} onClick={() => setForm((f) => ({ ...f, type: t }))}
+            className={type === t ? 'on' : ''}
+            onClick={() => setForm((f) => {
+              // בשדה מוקשים הזמן הוא לכל תור (ברירת מחדל 10). מעבר בין הסוגים מחליף רק ערך ברירת מחדל שלא שונה
+              const tl = Number(f.time_limit_sec);
+              const time = t === 'mines' && tl === EMPTY.time_limit_sec ? MINES.TURN_SEC
+                : t !== 'mines' && f.type === 'mines' && tl === MINES.TURN_SEC ? EMPTY.time_limit_sec : f.time_limit_sec;
+              return { ...f, type: t, time_limit_sec: time, cells: f.cells?.length ? f.cells : blankCells() };
+            })}
           >
             <span className="ts-icon">{QTYPES[t].icon}</span>
             <span><b>{QTYPES[t].label}</b><small>{QTYPES[t].desc}</small></span>
@@ -284,7 +327,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       </div>
 
       <div className="field">
-        <label htmlFor="f_text">{type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : 'נוסח השאלה'}</label>
+        <label htmlFor="f_text">{type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)' : 'נוסח השאלה'}</label>
         <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} />
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
       </div>
@@ -390,8 +433,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
 
       {type === 'number' && <NumberFields form={form} setForm={setForm} />}
       {type === 'boom' && <BoomFields form={form} setForm={setForm} />}
+      {type === 'mines' && <MinesFields form={form} setForm={setForm} />}
 
-      <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />
+      {type !== 'mines' && <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />}
 
 
       <div className="row">
@@ -412,11 +456,12 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         </div>
         {type !== 'boom' && (
           <div className="field">
-            <label htmlFor="f_time">זמן מענה (שניות)</label>
+            <label htmlFor="f_time">{type === 'mines' ? 'זמן לכל תור (שניות)' : 'זמן מענה (שניות)'}</label>
             <input
-              type="number" id="f_time" min="5" max="120"
+              type="number" id="f_time" min="5" max={type === 'mines' ? MINES.MAX_TURN : 120}
               value={form.time_limit_sec} onChange={set('time_limit_sec')}
             />
+            {type === 'mines' && <p className="hint">כמה זמן יש לשחקן שבתור להקיש. מי שלא מקיש בזמן – מודח.</p>}
           </div>
         )}
         <div className="field">
@@ -629,6 +674,175 @@ function BoomFields({ form, setForm }) {
         בבום כל שחקן גמר מקיש מספר שוב ושוב (ההקשה נשלחת אוטומטית כשמגיעים למספר הספרות של המספר הסודי, או בסולמית),
         ומקבל רק "רותח/חם/פושר/קר/קפוא" ו"התחממת/התקררת" – בלי למעלה/למטה.
         לכל ניחוש יש 10 שניות. הראשון שפוגע מנצח בפרק. אין זמן מענה כולל לשאלה הזו.
+      </p>
+    </fieldset>
+  );
+}
+
+// ---------- שדה מוקשים ----------
+// בעיה במאגר התשובות (לשמירה ולהדמיה), או '' אם הוא תקין. שורות ריקות לא נחשבות
+function minesProblem(cells = []) {
+  const list = filledCells(cells);
+  const texts = list.map((c) => c.text.trim());
+  if (list.length < MINES.MIN_ANSWERS) return `צריך לפחות ${MINES.MIN_ANSWERS} תשובות כדי למלא את הלוח – יש ${list.length}`;
+  if (list.length > MINES.MAX_ANSWERS) return `עד ${MINES.MAX_ANSWERS} תשובות בשאלה`;
+  if (texts.some((t) => t.length > MINES.TEXT_MAX)) return `הטקסט בכל תשובה – עד ${MINES.TEXT_MAX} תווים`;
+  if (!list.some((c) => c.ok)) return 'צריכה להיות לפחות תשובה נכונה אחת';
+  if (list.every((c) => c.ok)) return 'צריך לפחות מוקש אחד';
+  return '';
+}
+
+// תשובות שחוזרות באותו טקסט – מותר לשמור, רק מזהירים. מחזיר [{ key, text, n, mixed }] (mixed = גם נכונה וגם מוקש)
+const dupKey = (t) => t.trim().replace(/\s+/g, ' ');
+function minesDups(list) {
+  const by = new Map();
+  for (const c of list) {
+    const key = dupKey(c.text);
+    const d = by.get(key) || { key, text: key, n: 0, ok: false, mine: false };
+    d.n++;
+    if (c.ok) d.ok = true; else d.mine = true;
+    by.set(key, d);
+  }
+  return [...by.values()].filter((d) => d.n > 1).map((d) => ({ ...d, mixed: d.ok && d.mine }));
+}
+
+// רשימת תשובות מסוג אחד (נכונות / מוקשים). Enter – שורה חדשה; הדבקה של כמה שורות – כל שורה לתשובה נפרדת
+function MinesList({ ok, cells, setForm, dups }) {
+  const focusKey = useRef(null);
+  const rows = cells.filter((c) => c.ok === ok);
+  const filled = rows.filter((c) => c.text.trim()).length;
+  const update = (key, patch) => setForm((f) => ({ ...f, cells: f.cells.map((c) => (c.key === key ? { ...c, ...patch } : c)) }));
+  const remove = (key) => setForm((f) => ({ ...f, cells: f.cells.filter((c) => c.key !== key) }));
+  // הוספה אחרי שורה מסוימת (או בסוף), עם טקסטים מוכנים (בהדבקה)
+  const addAfter = (key, texts = ['']) => setForm((f) => {
+    const add = texts.map((t) => cell(ok, t));
+    focusKey.current = add[add.length - 1].key;
+    const i = key == null ? -1 : f.cells.findIndex((c) => c.key === key);
+    if (i < 0) return { ...f, cells: [...f.cells, ...add] };
+    return { ...f, cells: [...f.cells.slice(0, i + 1), ...add, ...f.cells.slice(i + 1)] };
+  });
+  const onPaste = (c) => (e) => {
+    const lines = e.clipboardData.getData('text').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) return;
+    e.preventDefault();
+    update(c.key, { text: (c.text.trim() ? c.text : '') || lines[0] });
+    addAfter(c.key, c.text.trim() ? lines : lines.slice(1));
+  };
+  return (
+    <div className={`mines-list ${ok ? 'is-ok' : 'is-mine'}`}>
+      <div className="mines-list-h">
+        <b>{ok ? '✓ תשובות נכונות' : '💣 מוקשים'}</b>
+        <span className="mines-list-n">{filled}</span>
+      </div>
+      <div className="mines-rows">
+        {rows.map((c, i) => (
+          <div key={c.key} className="mines-row">
+            <span className="mines-row-n">{i + 1}</span>
+            <div className="mines-row-in">
+              <input
+                type="text" value={c.text} maxLength={MINES.TEXT_MAX}
+                className={dups?.has(dupKey(c.text)) ? 'is-dup' : undefined}
+                title={dups?.has(dupKey(c.text)) ? 'יש תשובה נוספת עם אותו טקסט' : undefined}
+                placeholder={ok ? 'תשובה נכונה' : 'תשובה שגויה (מוקש)'} aria-label={`${ok ? 'תשובה נכונה' : 'מוקש'} ${i + 1}`}
+                ref={(el) => { if (el && focusKey.current === c.key) { el.focus(); focusKey.current = null; } }}
+                onChange={(e) => update(c.key, { text: e.target.value })}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAfter(c.key); } }}
+                onPaste={onPaste(c)}
+              />
+              {!ok && (
+                <input
+                  type="text" className="mines-why" value={c.why} maxLength={MINES.WHY_MAX} aria-label={`הסבר למוקש ${i + 1}`}
+                  placeholder="הסבר קצר (רשות) – מוצג כשעולים עליו"
+                  onChange={(e) => update(c.key, { why: e.target.value })}
+                />
+              )}
+            </div>
+            <button type="button" className="icon-btn danger" title="הסרה" onClick={() => remove(c.key)}>✕</button>
+          </div>
+        ))}
+      </div>
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => addAfter(null)}>+ {ok ? 'תשובה נכונה' : 'מוקש'}</button>
+    </div>
+  );
+}
+
+function MinesFields({ form, setForm }) {
+  const cells = form.cells || [];
+  const list = filledCells(cells);
+  const nSafe = list.filter((c) => c.ok).length;
+  const nMines = list.length - nSafe;
+  const pool = Number(form.pool) > 0 ? Number(form.pool) : MINES.POOL;
+  const players = Number(form.players) >= MINES.MIN_PLAYERS ? Number(form.players) : MINES.PLAYERS;
+  const share = (n) => Math.round(pool / n).toLocaleString('he-IL');
+  const problem = minesProblem(cells);
+  const dups = minesDups(list);
+  const dupSet = new Set(dups.map((d) => d.key));
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const preview = () => window.open(minesDemoUrl({ text: form.text, options: list, pool, time_limit_sec: form.time_limit_sec, players, turn_mode: form.turn_mode }), '_blank', 'noopener');
+  return (
+    <fieldset className="options mines-fields">
+      <legend>
+        מאגר התשובות
+        <span className="legend-hint"> · על הלוח מוצגות 9 בכל רגע. כל תשובה שנחשפת נרשמת בצד המסך ומתחלפת באחרת מהמאגר</span>
+      </legend>
+      <div className="mines-cols">
+        <MinesList ok cells={cells} setForm={setForm} dups={dupSet} />
+        <MinesList ok={false} cells={cells} setForm={setForm} dups={dupSet} />
+      </div>
+      {dups.length > 0 && (
+        <p className="soft-warn">
+          שימו לב: יש תשובות עם אותו טקסט –{' '}
+          {dups.map((d, i) => (
+            <span key={d.key}>{i > 0 && ', '}<b>"{d.text}"</b> ({d.mixed ? 'גם נכונה וגם מוקש' : `${d.n} פעמים`})</span>
+          ))}.
+          {' '}על הלוח הן ייראו זהות{dups.some((d) => d.mixed) ? ', ואי אפשר יהיה לדעת אם זו האש או המוקש' : ''}. אפשר לשמור בכל זאת.
+        </p>
+      )}
+      <div className="mines-summary">
+        <span className="mines-count">{list.length} תשובות במאגר <small>(לפחות {MINES.MIN_ANSWERS})</small></span>
+        <span className="hint mines-tip">טיפ: אפשר להדביק רשימה – כל שורה הופכת לתשובה</span>
+        <button
+          type="button" className="btn btn-outline btn-sm mines-preview" onClick={preview} disabled={Boolean(problem)}
+          title={problem || 'פתיחת הדמיה של השאלה הזו על מסך ההקרנה (בחלון חדש)'}
+        >▶ הדמיה על המסך</button>
+      </div>
+      {!problem && nSafe < players && (
+        <p className="soft-warn">יש {nSafe} תשובות נכונות ו-{players} מתמודדים – ייתכן שהשאלה תיגמר לפני שכולם יגיעו לתור. כדאי לפחות תשובה נכונה לכל מתמודד.</p>
+      )}
+      {!problem && nMines > nSafe && <p className="soft-warn">יותר מוקשים מתשובות נכונות – רוב השחקנים ייפלו מהר.</p>}
+
+      <div className="row mines-settings">
+        <div className="field">
+          <label htmlFor="f_players">👥 מתמודדים</label>
+          <input type="number" id="f_players" min={MINES.MIN_PLAYERS} max={MINES.MAX_PLAYERS} value={form.players} onChange={(e) => setF({ players: e.target.value })} />
+          <p className="hint">כמה שחקנים משחקים בלוח ({MINES.MIN_PLAYERS}–{MINES.MAX_PLAYERS})</p>
+        </div>
+        <div className="field">
+          <label htmlFor="f_pool">🏆 נקודות לחלוקה בין השורדים</label>
+          <input type="number" id="f_pool" min="1" max={MINES.POOL_MAX} step="1" value={form.pool} onChange={(e) => setF({ pool: e.target.value })} />
+          <p className="hint">
+            כולם שרדו – <b>{share(players)}</b> לכל אחד · שרדו 2 – <b>{share(2)}</b> · שרד אחד – <b>{share(1)}</b> · אף אחד – אף אחד לא זוכה
+          </p>
+        </div>
+      </div>
+
+      <div className="mines-turns-h">סדר התורות</div>
+      <div className="choice-cards mines-turns">
+        {Object.entries(MINES_TURNS).map(([k, t]) => (
+          <label key={k} className={`choice ${form.turn_mode === k ? 'on' : ''}`}>
+            <input type="radio" name="turn_mode" checked={form.turn_mode === k} onChange={() => setF({ turn_mode: k })} />
+            <b>{t.icon} {t.label}</b>
+            <small>{t.desc}</small>
+          </label>
+        ))}
+      </div>
+
+      <p className="hint mines-explain">
+        <b>איך זה עובד:</b> כל שחקן בתורו מקיש ספרה 1–9. תשובה נכונה – בטוח. מוקש, או מי שלא הקיש בזמן – קופא ויוצא מהשאלה.
+        כל תשובה שנחשפה נרשמת בצד המסך ומתחלפת באחרת מהמאגר, ותמיד יש על הלוח לפחות תשובה נכונה אחת.
+        ממשיכים עד שכל התשובות הנכונות במאגר נמצאו (או שלא נשארו מוקשים), גם אם נשאר רק שחקן אחד – והשורדים מתחלקים בנקודות.
+        <br /><b>במשחק:</b> שדה מוקשים הוא סוג של שאלת בום – משבצים אותו בפרק כמו בום: בסוף פרק עם הדחות הוא מכריע (כל השורדים מנצחים בפרק),
+        ובאמצע פרק – דו־קרב בונוס. מספר המתמודדים כאן הוא ברירת המחדל, ואפשר לשנות אותו לכל משחק בעורך המשחק.
       </p>
     </fieldset>
   );

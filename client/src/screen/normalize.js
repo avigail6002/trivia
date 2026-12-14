@@ -62,6 +62,20 @@ export function normalizeSnapshot(s) {
     };
   }
 
+  // שדה מוקשים (סוג של שאלת בום): הלוח והתורות – ראו MinesView.jsx
+  let mines = null;
+  if (s.mines) {
+    const m = s.mines;
+    mines = {
+      ...m,
+      players: arr(m.players), alive: arr(m.alive), board: arr(m.board), log: arr(m.log),
+      turns: m.turns && typeof m.turns === 'object' ? m.turns : {},
+      totals: { safe: 0, mines: 0, safe_found: 0, mines_found: 0, ...(m.totals || {}) },
+      timing: m.timing && typeof m.timing === 'object' ? m.timing : {},
+      result: m.result ? { survivors: arr(m.result.survivors), share: num(m.result.share, 0) } : null,
+    };
+  }
+
   let elimination = null;
   if (s.elimination) {
     elimination = {
@@ -89,6 +103,7 @@ export function normalizeSnapshot(s) {
     poll: s.poll ? { votes: arr(s.poll.votes), percents: arr(s.poll.percents), total: s.poll.total ?? null, ask_option: s.poll.ask_option ?? question?.ask_option ?? 1 } : null,
     elimination,
     boom,
+    mines,
     showLeaderboard: !!s.showLeaderboard,
   };
 }

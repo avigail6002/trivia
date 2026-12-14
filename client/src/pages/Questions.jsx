@@ -8,7 +8,7 @@ import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { removeDraft, useDrafts } from '../components/drafts.js';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import BulkBar from '../components/BulkBar.jsx';
-import { DIFFICULTY, QTYPES, SCALES, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from '../admin/heat.js';
+import { BANK_TYPES, DIFFICULTY, MINES, MINES_TURNS, QTYPES, SCALES, fmtNum, hottestFirst, minesDemoUrl, typeOf } from '../admin/heat.js';
 
 export { DIFFICULTY };
 
@@ -36,6 +36,21 @@ export function OptionChips({ question }) {
       <div className="opt-chips">
         <span className="answer-chip">✓ {fmtNum(question.answer_value)}{question.unit ? ` ${question.unit}` : ''}</span>
         <span className="poll-chip">סולם {sc.label} · {tolText}</span>
+      </div>
+    );
+  }
+  if (type === 'mines') {
+    // תקציר: כמה נכונות וכמה מוקשים במאגר (הרשימה המלאה – במעבר עכבר), מתמודדים, סדר התורות והנקודות
+    const safe = options.filter((c) => c.ok);
+    const mines = options.filter((c) => !c.ok);
+    const turns = MINES_TURNS[question.turn_mode] || MINES_TURNS.order;
+    return (
+      <div className="opt-chips">
+        <span className="mines-chip is-ok" title={safe.map((c) => c.text).join(' · ')}>✓ {safe.length} נכונות</span>
+        <span className="mines-chip is-mine" title={mines.map((c) => c.text).join(' · ')}>💣 {mines.length} מוקשים</span>
+        <span className="mines-chip is-meta">👥 {question.players ?? MINES.PLAYERS} מתמודדים</span>
+        <span className="mines-chip is-meta">{turns.icon} {turns.label}</span>
+        <span className="answer-chip">🏆 {fmtNum(question.pool ?? MINES.POOL)} נק׳ לשורדים</span>
       </div>
     );
   }
@@ -151,7 +166,7 @@ export default function Questions() {
           value={search} onChange={(e) => setSearch(e.target.value)}
         />
         <div className="seg" role="radiogroup" aria-label="סוג">
-          {[['', 'הכול'], ...TYPE_ORDER.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
+          {[['', 'הכול'], ...BANK_TYPES.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
             <button
               key={v} type="button" role="radio" aria-checked={filters.type === v}
               className={filters.type === v ? 'on' : ''} onClick={() => setFilters({ ...filters, type: v })}
@@ -223,8 +238,13 @@ export default function Questions() {
                 </td>
                 <td>{q.category && <span className="badge badge-cat">{q.category}</span>}</td>
                 <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
-                <td className="num">{typeOf(q.type) === 'boom' ? '—' : `${q.time_limit_sec}״`}</td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }} title={typeOf(q.type) === 'mines' ? 'זמן לכל תור' : undefined}>
+                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור` : `${q.time_limit_sec}״`}
+                </td>
                 <td className="row-actions">
+                  {typeOf(q.type) === 'mines' && (
+                    <a className="btn btn-ghost btn-sm" href={minesDemoUrl(q)} target="_blank" rel="noopener noreferrer" title="הדמיה של השאלה על מסך ההקרנה (בחלון חדש)">▶ הדמיה</a>
+                  )}
                   <button className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button className="btn btn-danger btn-sm" onClick={() => handleDelete(q)}>מחיקה</button>
                 </td>
@@ -236,7 +256,7 @@ export default function Questions() {
       </div>
 
       <QuestionForm
-        question={editing} categories={categories}
+        question={editing} categories={categories} types={BANK_TYPES}
         onClose={() => setEditing(null)} onSaved={handleSaved}
       />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onImported={reload} />

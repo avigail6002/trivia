@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
-import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, QTYPES, STATUS, TYPE_ORDER, fmtNum, hottestFirst, typeOf } from './heat.js';
+import { DEFAULT_SETTINGS, ELIM_PER_CHAPTER, GAME_TYPES, MINES, QTYPES, STATUS, fmtNum, hottestFirst, isBoomKind, typeOf } from './heat.js';
 import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -18,11 +18,13 @@ const newChapter = (patch = {}) => ({ key: `c${++seq}`, title: '', elim: true, .
 
 const qtype = (it) => typeOf(it.question?.type);
 
-// כמה שחקנים בבום: מספר שלם 1–10, אחרת def
-const clampFin = (v, def = DEFAULT_SETTINGS.finalists) => {
+// כמה שחקנים בבום: מספר שלם 1–10 (בשדה מוקשים – עד 12), אחרת def
+const clampFin = (v, def = DEFAULT_SETTINGS.finalists, max = 10) => {
   const n = Math.round(Number(v));
-  return n >= 1 && n <= 10 ? n : def;
+  return n >= 1 && n <= max ? n : def;
 };
+// שדה מוקשים: כמה מתמודדים לכל היותר (בבום רגיל – 10)
+const finMaxOf = (q) => (typeOf(q?.type) === 'mines' ? MINES.MAX_PLAYERS : 10);
 
 function makeItem(q, ch) {
   return { key: newKey(), question_id: q.id, question: q, played: false, ch };
@@ -85,6 +87,10 @@ function answerHint(q) {
   if (t === 'number') return q.answer_value != null ? `✓ ${fmtNum(q.answer_value)}${q.unit ? ` ${q.unit}` : ''}` : '';
   if (t === 'boom') return `${q.target != null ? `יעד ${q.target}` : 'הגרלה'}${q.target_prime ? ' · ראשוני' : ''}`;
   if (t === 'poll') return `${q.options?.length || 0} תשובות · שואלים על ${q.ask_option || 1}`;
+  if (t === 'mines') {
+    const safe = (q.options || []).filter((c) => c.ok).length;
+    return `🔥 ${safe} · ❄ ${(q.options?.length || 0) - safe} · ${q.players || MINES.PLAYERS} מתמודדים`;
+  }
   return '';
 }
 
@@ -155,9 +161,11 @@ export default function GameEditor() {
         options_sec: s.options_sec ?? '',
       });
       setStops(new Set((s.stops || []).map(Number)));
-      // נשמרים רק בומים ששונים מברירת המחדל של המשחק – השאר הולכים אחריה
+      // נשמרים רק בומים ששונים מברירת המחדל – השאר הולכים אחריה (בבום: של המשחק; בשדה מוקשים: של השאלה)
+      const qOf = (qid) => (g.items || []).find((it) => it.question_id === qid)?.question;
+      const defIn = (qid) => (typeOf(qOf(qid)?.type) === 'mines' ? clampFin(qOf(qid).players, clampFin(s.finalists), MINES.MAX_PLAYERS) : clampFin(s.finalists));
       setBoomFin(Object.fromEntries(Object.entries(s.boom_finalists || {})
-        .map(([k, v]) => [Number(k), Number(v)]).filter(([, v]) => v !== clampFin(s.finalists))));
+        .map(([k, v]) => [Number(k), Number(v)]).filter(([k, v]) => v !== defIn(k))));
       setBoomDraw(Object.fromEntries(Object.entries(s.boom_draw || {}).map(([k, v]) => [Number(k), { ...v }])));
       // אותם מפתחות לפי הסדר – כדי שפרקים מצומצמים יישארו מצומצמים אחרי שמירה
       const prevKeys = chaptersRef.current.map((c) => c.key);
@@ -195,9 +203,12 @@ export default function GameEditor() {
   const lastBoomOf = (g) => (g.lastBoom >= 0 ? g.items[g.lastBoom] : null);
   // הבום האחרון בפרק עם הדחות – אליו מגיעים לפי ההדחות (אין בו הגרלה)
   const isDecider = (g, it) => g.elim && lastBoomOf(g)?.key === it.key;
-  // שחקנים בבום: ברירת המחדל של המשחק, ולכל בום אפשר מספר משלו
+  // שחקנים בבום: ברירת המחדל של המשחק, ולכל בום אפשר מספר משלו.
+  // שדה מוקשים: ברירת המחדל – מספר המתמודדים שנקבע בשאלה עצמה
   const finDef = clampFin(settings.finalists);
-  const finOf = (qid) => (boomFin[qid] == null || boomFin[qid] === '' ? finDef : clampFin(boomFin[qid], finDef));
+  const qOfId = (qid) => items.find((i) => i.question_id === qid)?.question;
+  const defOf = (qid) => (typeOf(qOfId(qid)?.type) === 'mines' ? clampFin(qOfId(qid).players, finDef, MINES.MAX_PLAYERS) : finDef);
+  const finOf = (qid) => (boomFin[qid] == null || boomFin[qid] === '' ? defOf(qid) : clampFin(boomFin[qid], defOf(qid), finMaxOf(qOfId(qid))));
   const body = useMemo(() => ({
     name: name.trim(),
     settings: {
@@ -210,10 +221,10 @@ export default function GameEditor() {
       show_sec: settings.show_sec === '' || settings.show_sec == null ? null : Number(settings.show_sec),
       options_sec: settings.options_sec === '' || settings.options_sec == null ? null : Number(settings.options_sec),
       stops: items.map((i) => i.question_id).filter((qid) => stops.has(qid)),
-      boom_finalists: Object.fromEntries(items.filter((i) => qtype(i) === 'boom' && finOf(i.question_id) !== finDef)
+      boom_finalists: Object.fromEntries(items.filter((i) => isBoomKind(qtype(i)) && finOf(i.question_id) !== defOf(i.question_id))
         .map((i) => [i.question_id, finOf(i.question_id)])),
       no_elim: groups.filter((g) => g.number != null && !g.elim).map((g) => g.number),
-      boom_draw: Object.fromEntries(groups.flatMap((g) => g.items.filter((i) => qtype(i) === 'boom' && !isDecider(g, i)
+      boom_draw: Object.fromEntries(groups.flatMap((g) => g.items.filter((i) => isBoomKind(qtype(i)) && !isDecider(g, i)
         && boomDraw[i.question_id]?.from && (boomDraw[i.question_id].from !== 'elim' || !g.elim)))
         .map((i) => {
           const d = boomDraw[i.question_id];
@@ -422,7 +433,7 @@ export default function GameEditor() {
     const used = new Set(items.map((i) => i.question_id));
     const free = pool.filter((q) => !used.has(q.id));
     const freeBooms = shuffle(free.filter((q) => typeOf(q.type) === 'boom'));
-    const freeElim = shuffle(free.filter((q) => typeOf(q.type) !== 'boom'));
+    const freeElim = shuffle(free.filter((q) => !isBoomKind(q.type)));
     if (!freeBooms.length) { toast('אין במאגר שאלת בום פנויה – הוסיפו שאלת בום למאגר', 'error'); return; }
     const last = groups[groups.length - 1];
     // הפרק האחרון ריק, או בלי בום – משלימים אותו; אחרת פרק חדש
@@ -443,11 +454,11 @@ export default function GameEditor() {
 
   // ---------- איפוס להגדרות מומלצות ----------
   const resetRecommended = async () => {
-    const booms = items.filter((i) => qtype(i) === 'boom');
-    const finChanged = booms.filter((i) => finOf(i.question_id) !== 2).length;
+    const booms = items.filter((i) => isBoomKind(qtype(i)));
+    const finChanged = booms.filter((i) => finOf(i.question_id) !== (qtype(i) === 'mines' ? clampFin(i.question?.players, 2, MINES.MAX_PLAYERS) : 2)).length;
     const drawChanged = booms.filter((i) => boomDraw[i.question_id]?.from && boomDraw[i.question_id].from !== 'elim').length;
     // שאלות במשחק (לא בום ולא כאלה ששוחקו) שזמן המענה שלהן שונה מהמומלץ
-    const timeQs = items.filter((i) => qtype(i) !== 'boom' && !i.played && Number(i.question?.time_limit_sec) !== RECOMMENDED_TIME);
+    const timeQs = items.filter((i) => !isBoomKind(qtype(i)) && !i.played && Number(i.question?.time_limit_sec) !== RECOMMENDED_TIME);
     const same = (b) => (b ? <small className="sub-note"> · כבר כך ✓</small> : null);
     const lines = [
       [<>💥 <b>2 שחקנים בכל בום</b> – ברירת המחדל של המשחק, בלי מספר אחר לבומים מסוימים</>,
@@ -593,7 +604,7 @@ export default function GameEditor() {
     && (!poolType || typeOf(q.type) === poolType)
     && catMatch(poolCat, q)
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
-  const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && typeOf(q.type) === 'boom').length;
+  const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && isBoomKind(q.type)).length;
 
   const flowItems = groups.flatMap((g) => g.items.map((it) => ({ ...it, chapter: g.index + 1 })));
   const selNo = selItem ? flowItems.findIndex((it) => it.key === selItem.key) + 1 : 0;
@@ -645,7 +656,7 @@ export default function GameEditor() {
         <div className="card flow-card">
           <div className="flow-card-head">
             <b>רצף הערב</b>
-            <span className="flow-legend">{TYPE_ORDER.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')} · כל פרק – עם הדחות או בלי</span>
+            <span className="flow-legend">{GAME_TYPES.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')} · כל פרק – עם הדחות או בלי</span>
           </div>
           <FlowStrip
             items={flowItems} chapters={flowChapters}
@@ -888,15 +899,18 @@ export default function GameEditor() {
                   <ol className="item-list">
                     {chItems.map((it, k) => {
                       counter += 1;
-                      const isB = qtype(it) === 'boom';
+                      const isB = isBoomKind(qtype(it));
+                      const isM = qtype(it) === 'mines';   // שדה מוקשים – סוג של בום
                       if (!isB) qNo += 1;
                       const decider = isB && isDecider(g, it);
                       const beforeLast = last && k < g.lastBoom;
+                      const kindWord = isM ? 'שדה מוקשים' : 'בום';
                       const role = isB
-                        ? (decider ? 'בום · מכריע את המנצח בפרק' : g.elim ? 'בום · דו־קרב בונוס (הפרק ממשיך)' : 'בום · דו־קרב בין מוגרלים')
+                        ? (decider ? `${kindWord} · מכריע את המנצח בפרק` : g.elim ? `${kindWord} · דו־קרב בונוס (הפרק ממשיך)` : `${kindWord} · דו־קרב בין מוגרלים`)
                         : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elimQs}` : `שאלה ${qNo}`;
                       const fin = finOf(it.question_id);
-                      const finOwn = boomFin[it.question_id] != null && fin !== finDef; // שונה מברירת המחדל של המשחק
+                      const def = defOf(it.question_id);
+                      const finOwn = boomFin[it.question_id] != null && fin !== def; // שונה מברירת המחדל (של המשחק / של השאלה)
                       return (
                         <ItemRow
                           key={it.key} it={it} n={counter} role={role}
@@ -921,18 +935,18 @@ export default function GameEditor() {
                         >
                           {isB && (
                             <div className="boom-settings">
-                              <label className="chapter-fin" title={decider ? 'כמה שחקנים יגיעו לבום. ההדחות בשאלות הפרק מחושבות לפי המספר הזה' : 'כמה שחקנים משתתפים בדו־קרב'}>
-                                💥 {decider ? 'לבום מגיעים' : 'בדו־קרב'}
+                              <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : 'כמה שחקנים משתתפים בדו־קרב'}>
+                                {isM ? '💣' : '💥'} {decider ? (isM ? 'לשדה עולים' : 'לבום מגיעים') : 'בדו־קרב'}
                                 <input
-                                  type="number" min="1" max="10" value={boomFin[it.question_id] ?? finDef}
+                                  type="number" min="1" max={finMaxOf(it.question)} value={boomFin[it.question_id] ?? def}
                                   onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
                                 />
                                 שחקנים
                                 {finOwn && (
                                   <button
-                                    type="button" className="fin-reset" title={`חזרה לברירת המחדל של המשחק (${finDef})`}
+                                    type="button" className="fin-reset" title={`חזרה לברירת המחדל ${isM ? 'של השאלה' : 'של המשחק'} (${def})`}
                                     onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}
-                                  >↺ {finDef}</button>
+                                  >↺ {def}</button>
                                 )}
                               </label>
                               {!decider && (
@@ -985,7 +999,7 @@ export default function GameEditor() {
           <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
           <div className="pool-filters">
             <div className="seg small">
-              {[['', 'הכול'], ...TYPE_ORDER.map((t) => [t, QTYPES[t].icon])].map(([v, l]) => (
+              {[['', 'הכול'], ...GAME_TYPES.map((t) => [t, QTYPES[t].icon])].map(([v, l]) => (
                 <button key={v} type="button" title={v ? QTYPES[v].label : 'הכול'} className={poolType === v ? 'on' : ''} onClick={() => setPoolType(v)}>{l}</button>
               ))}
             </div>
@@ -1002,7 +1016,7 @@ export default function GameEditor() {
               return (
                 <li
                   key={q.id} id={`pool-${q.id}`}
-                  className={`${t === 'boom' ? 'pool-boom' : ''} ${poolDrag?.id === q.id ? 'dragging' : ''} ${flash === `p${q.id}` ? 'flash' : ''} ${dup ? 'pool-dup' : ''}`}
+                  className={`${isBoomKind(t) ? 'pool-boom' : ''} ${poolDrag?.id === q.id ? 'dragging' : ''} ${flash === `p${q.id}` ? 'flash' : ''} ${dup ? 'pool-dup' : ''}`}
                   draggable title="גררו למקום הרצוי במשחק"
                   onDragStart={(e) => {
                     // סוג נתונים פרטי – כדי ששחרור על שדה טקסט לא יכתוב לתוכו
@@ -1052,7 +1066,7 @@ export default function GameEditor() {
       {/* שאלה חדשה: נשמרת במאגר הכללי. אם יש שאלה מסומנת במשחק – נכנסת מיד אחריה; אחרת נשארת במאגר (למעלה ברשימה).
           עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
       <QuestionForm
-        question={formQ} categories={cats}
+        question={formQ} categories={cats} types={GAME_TYPES}
         onClose={() => setFormQ(null)}
         onSaved={(created, q) => {
           setFormQ(null);
@@ -1160,7 +1174,7 @@ function ItemRow({ it, n, role, dragging, flash, drop, selected, onSelect, onDra
           <div className="pick-text is-editable" title="לחיצה לעריכת השאלה" onClick={onEdit}>{q.text || `שאלה ${it.question_id}`}</div>
           <div className="item-meta">
             <TypeBadge type={q.type} />
-            <span className={`role-label ${t === 'boom' ? 'boom' : ''}`}>{role}</span>
+            <span className={`role-label ${isBoomKind(t) ? 'boom' : ''}`}>{role}</span>
             {hint && <small className="sub-note">{hint}</small>}
             {locked && <small className="sub-note">שוחקה – נעולה</small>}
             {stop && <span className="stop-label">✋ עצירה לפני השאלה</span>}

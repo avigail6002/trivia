@@ -10,7 +10,7 @@ import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { useGameState } from '../live.js';
-import { QTYPES, STATUS, bandOfAcc, elimQuota, fmt, fmtNum, typeOf } from '../admin/heat.js';
+import { MINES_TURNS, QTYPES, STATUS, bandOfAcc, elimQuota, fmt, fmtNum, isBoomKind, typeOf } from '../admin/heat.js';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
@@ -51,6 +51,7 @@ const STAGE_LABEL = {
   media_after: 'מדיה אחרי השאלה 🖼',
 };
 const POLL_STAGE_LABEL = { open: 'ההצבעה פתוחה', closed: 'ההצבעה נסגרה' };
+const MINES_STAGE_LABEL = { boom: 'שדה המוקשים רץ 💣', boom_end: 'שדה המוקשים הסתיים · הפרק ממשיך' };
 
 const PLAYER_STATUS = {
   active: { icon: '🟢', label: 'במשחק' },
@@ -243,7 +244,7 @@ export default function Host() {
   const phase = phaseOf(state);
   const secondary = secondaryFor(state);
   const qType = typeOf(q?.type);
-  const stageText = ((qType === 'poll' && POLL_STAGE_LABEL[state.stage]) || STAGE_LABEL[state.stage] || '')
+  const stageText = ((qType === 'poll' && POLL_STAGE_LABEL[state.stage]) || (qType === 'mines' && MINES_STAGE_LABEL[state.stage]) || STAGE_LABEL[state.stage] || '')
     + (state.all_answered ? ' · כולם ענו ✓' : '');
   const timed = TIMED.includes(state.stage) && state.opened_at && state.time_limit_sec;
   const inPre = PRE.includes(state.stage) && state.pre;
@@ -324,7 +325,7 @@ export default function Host() {
     else outlineGroups.push({ chapter: it.chapter, items: [it] });
   }
   const nextItem = outline.find((it) => it.index === (state.index ?? -1) + 1) || null;
-  const itemWhere = (it) => `${chapter && it.chapter === chapter.number ? '' : `פרק ${it.chapter} · `}${it.type === 'boom' ? 'שאלת בום' : `שאלה ${it.no}`}`;
+  const itemWhere = (it) => `${chapter && it.chapter === chapter.number ? '' : `פרק ${it.chapter} · `}${it.type === 'boom' ? 'שאלת בום' : it.type === 'mines' ? 'שדה מוקשים' : `שאלה ${it.no}`}`;
   // אישור רק כשמשהו הולך לאיבוד: תשובות שנמחקות או פרק שנסגר
   const jumpTo = (it) => {
     if (!it) return;
@@ -381,7 +382,7 @@ export default function Host() {
                 <>
                   <span className="hs-pos">
                     <small>פרק {chapter.number}{chapter.count ? ` מתוך ${chapter.count}` : ''}{chapter.title ? ` · ${chapter.title}` : ''}</small>
-                    <b>{qType === 'boom' ? 'שאלת בום' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
+                    <b>{qType === 'boom' ? 'שאלת בום' : qType === 'mines' ? 'שדה מוקשים' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
                   </span>
                   {q && <TypeBadge type={q.type} />}
                   {stageText && <span className={`badge stage-badge stage-${state.stage}`}>{stageText}</span>}
@@ -455,7 +456,7 @@ export default function Host() {
               />
               <Tool
                 icon="⚡" label={secondary?.label || 'סגירה וחשיפה מיד'} k="S"
-                note={!secondary ? 'זמין כשהמענה פתוח' : secondary.action === 'end' ? 'בלי הפרקים שנשארו' : state.stage === 'boom' ? 'בלי לחכות לפגיעה' : 'בלי לחכות לטיימר'}
+                note={!secondary ? 'זמין כשהמענה פתוח' : secondary.action === 'end' ? 'בלי הפרקים שנשארו' : state.stage === 'boom' ? (qType === 'mines' ? 'מי שעדיין בשדה – שורד' : 'בלי לחכות לפגיעה') : 'בלי לחכות לטיימר'}
                 disabled={busy || !secondary || isPaused} onClick={() => act(secondary.action, undefined, secondary.confirm)}
               />
               <Tool
@@ -556,7 +557,9 @@ export default function Host() {
               <div className="host-stage"><p className="big-note">פרק {chapter.number} נפתח</p><p className="hint">כל השחקנים חזרו למשחק והניקוד של הפרק התאפס.</p></div>
             )}
 
-            {phase === 'boom' && <BoomPanel state={state} byId={byId} now={now} />}
+            {phase === 'boom' && (qType === 'mines'
+              ? <MinesPanel state={state} byId={byId} now={now} />
+              : <BoomPanel state={state} byId={byId} now={now} />)}
 
             {phase === 'chapter_end' && <ChapterEnd state={state} byId={byId} />}
 
@@ -689,8 +692,9 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
   const active = counts.active ?? 0;
   const r = chapter.elim_left ?? 0;
   const draw = chapter.elim === false ? (chapter.draw || 'all') : null;   // פרק בלי הדחות – שחקני כל בום מוגרלים
-  const quota = qType !== 'boom' && ['idle', 'open', 'closed', 'est_open', 'est_closed', 'poll_result'].includes(stage) ? (finalists == null || draw || !r ? 0 : elimQuota(active, r, finalists)) : null;
+  const quota = !isBoomKind(qType) && ['idle', 'open', 'closed', 'est_open', 'est_closed', 'poll_result'].includes(stage) ? (finalists == null || draw || !r ? 0 : elimQuota(active, r, finalists)) : null;
   const boomNos = new Set(chapter.boom_nos || []);
+  const minesNos = new Set(chapter.mines_nos || []);   // מתוך הבומים – שדה מוקשים
   const dots = Array.from({ length: chapter.items || 0 }, (_, i) => i + 1);
   return (
     <div className="funnel card">
@@ -700,7 +704,7 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
         {draw ? <span>🎲 פרק <b>בלי הדחות</b>{boomNos.size ? <> – לכל בום מוגרלים שחקנים {DRAW_LABEL[draw] || ''}</> : ''}</span>
           : finalists == null ? <span>פרק בלי בום – <b>אין הדחות</b></span>
           : <span>יעד <b>{finalists}</b> בבום</span>}
-        {finalists != null && !draw && qType !== 'boom' && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
+        {finalists != null && !draw && !isBoomKind(qType) && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
         {quota != null && !draw && <span className="funnel-quota">בשאלה הזו יודחו כ-<b>{quota}</b></span>}
       </div>
       {dots.length > 0 && (
@@ -709,7 +713,7 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
             <span
               key={n}
               className={`cd ${boomNos.has(n) ? 'boom' : ''} ${n < chapter.item_no ? 'done' : ''} ${n === chapter.item_no ? 'now' : ''}`}
-            >{boomNos.has(n) ? '💥' : n}</span>
+            >{boomNos.has(n) ? (minesNos.has(n) ? '💣' : '💥') : n}</span>
           ))}
         </div>
       )}
@@ -739,7 +743,13 @@ function QuestionPanel({ state, byId }) {
           🎯 היעד: <b>{q.target != null ? q.target : 'יוגרל ברגע הפתיחה'}</b> · שחקני הגמר ינחשו את המספר שוב ושוב.
         </div>
       )}
-      {type === 'boom' ? null : <>
+      {type === 'mines' && q.mines_info && (
+        <div className="truth-line">
+          💣 <b>{q.mines_info.players}</b> מתמודדים · {q.mines_info.sec} שניות לכל תור · 🏆 <b>{fmt(q.mines_info.points)}</b> נק׳ לשורדים
+          {' '}· {(MINES_TURNS[q.mines_info.mode] || MINES_TURNS.order).label} · במאגר 🔥 {q.mines_info.safe} נכונות ו-❄ {q.mines_info.mines} מוקשים
+        </div>
+      )}
+      {isBoomKind(type) ? null : <>
       {type === 'choice' &&<ChoiceOptions options={options} responses={responses} />}
 
       {type === 'number' && (
@@ -1175,20 +1185,118 @@ function BoomPanel({ state, byId, now }) {
   );
 }
 
+// ---------- שדה מוקשים ----------
+const MINES_GRACE = 3000;   // השרת מוסיף 3 שניות חסד לדדליין – כאן מוצג זמן התור של הטלפון
+function MinesPanel({ state, byId, now }) {
+  const { question: q } = state;
+  const m = state.mines;
+  if (!m) return <div className="host-stage"><p className="big-note">💣 פותחים את שדה המוקשים…</p></div>;
+  const tot = m.totals || {};
+  const cur = m.cur != null ? byId[m.cur] : null;
+  const left = m.deadline ? Math.max(0, Math.ceil((m.deadline - MINES_GRACE - now) / 1000)) : null;
+  const soon = m.turn_at && now < m.turn_at;
+  const res = m.result;
+  const found = (pid) => m.log.filter((e) => e.pid === pid && e.ok).length;
+  const outOf = (pid) => [...m.log].reverse().find((e) => e.pid === pid && !e.ok);
+  return (
+    <div className="boom-panel mines-panel">
+      <div className="boom-top">
+        <h2>💣 {q?.text || 'שדה מוקשים'}</h2>
+        <span className={`badge ${m.final ? 'badge-boom-final' : 'badge-boom-duel'}`}>
+          {m.final ? 'מכריע את המנצחים בפרק' : `דו־קרב בונוס · ${m.drawn ? 'שחקנים מוגרלים' : 'המובילים בפרק'}`}
+        </span>
+        <div className="boom-target">
+          🔥 <b>{tot.safe_found}/{tot.safe}</b> נכונות · ❄ {tot.mines_found}/{tot.mines} מוקשים · 🏆 {fmt(m.points)} נק׳ לשורדים
+        </div>
+      </div>
+      {!res && state.stage === 'boom' && (
+        <p className="mines-now">
+          {m.end_at != null ? 'הלוח נגמר – עוד רגע מחלקים את הנקודות…'
+            : cur ? <>📞 בתור: <b>{cur.name}</b>{soon ? ' · מתחיל עוד רגע' : left != null ? ` · ${left} שניות` : ''}</>
+              : 'מתחילים…'}
+          <small> · {(MINES_TURNS[m.mode] || MINES_TURNS.order).label} · {m.sec} שניות לכל תור · {m.deck_left} עוד במאגר</small>
+        </p>
+      )}
+      <div className="mines-host">
+        <div className="mh-board" aria-label="הלוח (רק אתם רואים מה מוקש)">
+          {m.board.map((c, k) => (
+            <div key={k} className={`mh-tile ${!c ? 'empty' : c.ok ? 'ok' : 'mine'}`} title={c && !c.ok && c.why ? c.why : undefined}>
+              <span>{k + 1}</span>{c ? c.text : '—'}
+            </div>
+          ))}
+        </div>
+        <ol className="mh-log">
+          {[...m.log].reverse().map((e, i) => (
+            <li key={m.log.length - i} className={e.ok ? 'ok' : 'mine'}>
+              <b>{e.timeout ? '⏱ לא הקיש בזמן' : `${e.ok ? '🔥' : '❄'} ${e.text}`}</b>
+              <span>{byId[e.pid]?.name || ''}{e.slot != null ? ` · מקש ${e.slot + 1}` : ''}</span>
+            </li>
+          ))}
+          {!m.log.length && <li className="muted">עוד לא נחשפה אף תשובה</li>}
+        </ol>
+      </div>
+      <div className="boom-cards">
+        {m.players.map((pid, i) => {
+          const p = byId[pid];
+          if (!p) return null;
+          const out = !m.alive.includes(pid);
+          const won = res && res.survivors.includes(pid);
+          const o = out ? outOf(pid) : null;
+          return (
+            <div key={pid} className={`boom-card ${out ? 'out' : ''} ${won ? 'win' : ''} ${pid === m.cur && !res ? 'turn' : ''}`}>
+              <div className="bc-head">
+                <Avatar avatar={p.avatar} name={p.name} size={44} />
+                <div className="bc-name">
+                  <b>{m.mode === 'order' ? `${i + 1}. ` : ''}{p.name}</b>
+                  <small>{won ? `🏆 שרד/ה · +${fmt(res.share)}` : out ? (o?.timeout ? '⏱ לא הקיש בזמן – קפא' : '❄ עלה על מוקש') : `🔥 ${found(pid)} נכונות${m.turns?.[pid] ? ` · ${m.turns[pid]} תורות` : ''}`}</small>
+                </div>
+                {pid === m.cur && !res && left != null && !soon && <span className={`bc-clock ${left <= 3 ? 'urgent' : ''}`}>{left}</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {res && state.stage === 'boom_end' && (
+        <div className="alert alert-ok" style={{ marginTop: 10 }}>
+          שדה המוקשים הסתיים – {res.survivors.length ? <><b>{res.survivors.length}</b> שורדים קיבלו <b>{fmt(res.share)}</b> נקודות כל אחד (נספרות גם בניקוד הפרק)</> : 'אף אחד לא שרד'}.
+          {' '}בלחיצה הבאה כל מי שלא השתתף או קפא חוזר לשחק.
+        </div>
+      )}
+      <p className="hint" style={{ marginTop: 10 }}>
+        השדה רץ לבד: בכל תור מי שבתור מקיש בטלפון ספרה 1–9. תשובה נכונה – ממשיך; מוקש, או לא הקיש בזמן – קופא.
+        כשכל התשובות הנכונות נמצאו – השורדים מתחלקים בנקודות. הלוח עם הצבעים (🔥 נכונה / ❄ מוקש) – רק אצלכם.
+      </p>
+    </div>
+  );
+}
+
 // ---------- סוף פרק ----------
 function ChapterEnd({ state, byId }) {
   const { chapter, boom } = state;
   const winnerId = chapter?.winner_id ?? boom?.winner_id;
   const w = byId[winnerId];
   const more = chapter && chapter.number < chapter.count;
+  // שדה מוקשים שהכריע את הפרק: כל השורדים מנצחים
+  const many = (chapter?.winners || []).map((id) => byId[id]).filter(Boolean);
+  const share = state.question?.type === 'mines' ? state.mines?.result?.share : null;
   return (
     <div className="host-stage chapter-end">
       <p className="ce-label">פרק {chapter?.number} הסתיים{boom?.target != null ? ` · המספר היה ${boom.target}` : ''}</p>
-      {w ? (
+      {many.length > 1 ? (
+        <div className="ce-winners">
+          {many.map((p) => (
+            <div key={p.id} className="ce-winner">
+              <Avatar avatar={p.avatar} name={p.name} size={64} />
+              <b>{p.name}</b>
+            </div>
+          ))}
+          <span className="ce-winners-note">מנצחי הפרק 🏆 – שרדו בשדה המוקשים{share != null ? ` · +${fmt(share)} לכל אחד` : ''}</span>
+        </div>
+      ) : w ? (
         <div className="ce-winner">
           <Avatar avatar={w.avatar} name={w.name} size={88} />
           <b>{w.name}</b>
-          <span>מנצח/ת בפרק 🏆{boom?.bonus ? ` · +${fmt(boom.bonus)}` : ''}</span>
+          <span>מנצח/ת בפרק 🏆{boom?.bonus ? ` · +${fmt(boom.bonus)}` : share != null ? ` · שדה מוקשים +${fmt(share)}` : ''}</span>
         </div>
       ) : <p className="big-note">אין מנצח בפרק</p>}
       <p className="hint">

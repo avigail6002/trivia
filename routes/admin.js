@@ -462,6 +462,7 @@ router.post('/ideas/:id/questions', handle((req, res) => {
   }
   const { q, errors } = Q.validate(body.question || body);
   if (errors.length) throw bad(errors.join(' · '));
+  if (!Q.GAME_TYPES.includes(q.type)) throw bad('שאלות "שדה מוקשים" עדיין לא נתמכות ברשימות הרעיונות');
   const id = ideas.insertIdea(pack.id, q);
   log(req, 'idea_question_create', `idea_pack:${pack.id}`, { id, text: q.text });
   res.status(201);
@@ -491,6 +492,7 @@ router.put('/ideas/:id/questions/:qid', handle((req) => {
   const body = req.body || {};
   const { q, errors } = Q.validate(body.question || body);
   if (errors.length) throw bad(errors.join(' · '));
+  if (!Q.GAME_TYPES.includes(q.type)) throw bad('שאלות "שדה מוקשים" עדיין לא נתמכות ברשימות הרעיונות');
   ideas.updateIdea(it.id, q);
   log(req, 'idea_question_update', `idea_pack:${it.pack_id}`, { id: it.id });
   return ideas.getIdea(it.id);

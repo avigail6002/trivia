@@ -121,6 +121,10 @@ export function ChapterEnd({ state }) {
   const { chapter } = state;
   const winnerId = chapter?.winner_id ?? state.boom?.winner_id ?? null;
   const winner = state.players.find((p) => p.id === winnerId) || null;
+  // שדה מוקשים שהכריע את הפרק: כל השורדים מנצחים (winners – המנצח הראשי ראשון)
+  const winners = (chapter?.winners?.length ? chapter.winners : winnerId != null ? [winnerId] : [])
+    .map((id) => state.players.find((p) => p.id === id)).filter(Boolean);
+  const mines = state.question?.type === 'mines' ? state.mines : null;
   const [board, setBoard] = useState(!winner);
   useEffect(() => {
     if (!winner) return undefined;
@@ -139,6 +143,29 @@ export function ChapterEnd({ state }) {
     return <EveningBoard players={state.players} sub={chapter ? `אחרי פרק ${chapter.number}` : null} highlight={winnerId} />;
   }
   const target = state.boom?.target ?? state.question?.target ?? null;
+  if (winners.length > 1) {
+    return (
+      <div className="sx-champ is-many">
+        <div className="sx-champ-rays" aria-hidden />
+        <div className="sx-champ-in">
+          <div className="sx-champ-kicker">מנצחי פרק {chapter?.number ?? ''}</div>
+          <div className="sx-champ-crown2">👑</div>
+          <div className={`sx-champ-many ${winners.length > 4 ? 'is-small' : ''}`}>
+            {winners.map((p, i) => (
+              <div key={p.id} className="sx-champ-one" style={{ '--d': `${0.4 + i * 0.15}s` }}>
+                <span className="sx-champ-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+                <FitText as="b" className="sx-champ-mname" min={0.6}>{p.name}</FitText>
+              </div>
+            ))}
+          </div>
+          <div className="sx-champ-chips">
+            <span>💣 שרדו בשדה המוקשים</span>
+            {mines?.result && <span>לכל אחד <b dir="ltr">+{fmt(mines.result.share)}</b></span>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sx-champ">
       <div className="sx-champ-rays" aria-hidden />
@@ -149,7 +176,9 @@ export function ChapterEnd({ state }) {
         <h1 className="sx-champ-name">{winner.name}</h1>
         <div className="sx-champ-chips">
           {target != null && <span>המספר הסודי <b dir="ltr">{target}</b></span>}
-          <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>
+          {mines
+            ? (mines.result && <span>💣 שרד/ה בשדה המוקשים <b dir="ltr">+{fmt(mines.result.share)}</b></span>)
+            : <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>}
           {(winner.chapter_wins ?? 0) > 0 && <span>ניצחונות הערב <b>{winner.chapter_wins}</b></span>}
         </div>
       </div>

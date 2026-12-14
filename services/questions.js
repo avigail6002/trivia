@@ -1,9 +1,33 @@
 // מודל השאלה: המרה משורה במסד לאובייקט API, ובדיקת תקינות של שאלה חדשה/מעודכנת
-// סוגים (SPEC-v3 סעיף 2, 14.1): choice | number | poll | boom
+// סוגים (SPEC-v3 סעיף 2, 14.1): choice | number | poll | boom | mines
+// mines ("שדה מוקשים") – בינתיים רק במאגר ובהדמיה (/screen/demo-mines). עדיין לא אפשר לשבץ אותה במשחק (services/game.js)
 const { db } = require('../db');
 const { isPrime } = require('./scoring');
 
-const TYPES = ['choice', 'number', 'poll', 'boom'];
+const TYPES = ['choice', 'number', 'poll', 'boom', 'mines'];
+const GAME_TYPES = ['choice', 'number', 'poll', 'boom'];   // הסוגים שהמשחק החי יודע להריץ
+
+// ---------- שדה מוקשים ----------
+// options: מאגר התשובות [{text, ok: 1|0, why}] – 9 עד 60. ok=0 – מוקש; why – הסבר קצר שמוצג כשעולים עליו.
+//   על הלוח מוצגות 9 בכל רגע (מקשים 1–9); כל תשובה שנחשפת מתחלפת באחרת מהמאגר, ואף פעם לא כל הלוח מוקשים.
+// כדי לא לשנות את מבנה המסד, ההגדרות נשמרות בעמודות קיימות שאין להן שימוש בסוג הזה:
+//   pool (הנקודות שהשורדים מתחלקים בהן) – בעמודה target · players (כמה מתמודדים) – ב-ask_option
+//   turn_mode (order – סדר קבוע שנקבע בהגרלה בתחילת השאלה · random – הגרלה בכל תור) – ב-target_prime (1 = random)
+// time_limit_sec: הזמן לכל תור.
+const MINES_CELLS = 9;                 // משבצות על הלוח
+const MINES_MIN_ANSWERS = MINES_CELLS; // לפחות לוח מלא
+const MINES_MAX_ANSWERS = 60;
+const MINES_PLAYERS = 4;
+const MINES_PLAYERS_MIN = 2;
+const MINES_PLAYERS_MAX = 12;
+const MINES_TURN_MODES = ['order', 'random'];
+const MINES_POOL = 200;
+const MINES_POOL_MAX = 10000;
+const MINES_TURN = 10;
+const MINES_TURN_MIN = 5;
+const MINES_TURN_MAX = 60;
+const MINES_TEXT_MAX = 24;
+const MINES_WHY_MAX = 80;
 const SCALES = ['percent', 'log', 'linear'];
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 4;   // בטלפון מקישים 1–4
@@ -74,6 +98,7 @@ function toQuestion(row) {
   if (!row) return null;
   const type = TYPES.includes(row.type) ? row.type : 'choice';
   const hasOptions = type === 'choice' || type === 'poll';
+  const mines = type === 'mines';
   return {
     id: row.id,
     text: row.text,
@@ -86,7 +111,12 @@ function toQuestion(row) {
     options: hasOptions ? parseOptions(row.options).map((o) => ({
       text: String(o.text ?? ''),
       percent: type === 'poll' || o.percent == null ? null : Number(o.percent),
-    })) : [],
+    }))
+      : mines ? parseOptions(row.options).map((o) => ({ text: String(o.text ?? ''), ok: Boolean(o.ok), why: String(o.why ?? '') }))
+        : [],
+    pool: mines ? row.target ?? MINES_POOL : null,
+    players: mines ? (row.ask_option >= MINES_PLAYERS_MIN ? row.ask_option : MINES_PLAYERS) : null,
+    turn_mode: mines ? (row.target_prime ? 'random' : 'order') : null,
     answer_value: type === 'number' ? numOrNull(row.answer_value) : null,
     unit: type === 'number' ? row.unit || '' : '',
     scale: type === 'number' ? row.scale || 'percent' : null,
@@ -127,12 +157,13 @@ function validate(input = {}) {
   if (type === 'scored') type = 'choice';
   const rawOptions = Array.isArray(input.options) ? input.options : [];
   const hasOptions = type === 'choice' || type === 'poll';
+  const mines = type === 'mines';
   const q = {
     text: clean(input.text),
     type,
     category: clean(input.category),
     difficulty: blank(input.difficulty) ? 2 : Number(input.difficulty),
-    time_limit_sec: blank(input.time_limit_sec) ? DEFAULT_TIME : Number(input.time_limit_sec),
+    time_limit_sec: blank(input.time_limit_sec) ? (mines ? MINES_TURN : DEFAULT_TIME) : Number(input.time_limit_sec),
     show_sec: blank(input.show_sec) ? null : Number(input.show_sec),
     options_sec: blank(input.options_sec) || !hasOptions ? null : Number(input.options_sec),
     options: hasOptions ? rawOptions
@@ -146,16 +177,19 @@ function validate(input = {}) {
     ask_option: 1,
     target: null,
     target_prime: 0,
-    media: parseMedia(input.media),
+    pool: null,
+    players: null,
+    turn_mode: null,
+    media: mines ? [] : parseMedia(input.media),   // בשדה מוקשים אין מדיה (בינתיים)
   };
   const errors = [];
   {
     const given = (Array.isArray(input.media) ? input.media : input.media ? [input.media] : [])
       .filter((m) => m && typeof m === 'object' && m.file);
-    if (given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
+    if (!mines && given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
   }
   if (!q.text) errors.push('חסר נוסח השאלה');
-  if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, מספרית, סקר או בום');
+  if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, מספרית, סקר, בום או שדה מוקשים');
 
   if (hasOptions && (q.options.length < MIN_OPTIONS || q.options.length > MAX_OPTIONS)) {
     errors.push(`לשאלה צריכות להיות בין ${MIN_OPTIONS} ל-${MAX_OPTIONS} תשובות`);
@@ -206,8 +240,39 @@ function validate(input = {}) {
       errors.push('המספר הסודי שנבחר אינו ראשוני');
     }
   }
+  if (mines) {
+    // תשובות: מקבלים גם {text, ok}, גם {text, percent} (מעל 0 = נכונה) וגם טקסט בלבד (= נכונה). שורות ריקות – מדלגים
+    q.options = rawOptions.map((o) => {
+      const c = o && typeof o === 'object' ? o : { text: o };
+      const ok = c.ok !== undefined ? parseBool(c.ok) : c.percent !== undefined ? (Number(c.percent) > 0 ? 1 : 0) : 1;
+      return { text: clean(c.text), ok, why: ok ? '' : clean(c.why).replace(/\s+/g, ' ') };
+    }).filter((c) => c.text);
+    const nSafe = q.options.filter((c) => c.ok).length;
+    const n = q.options.length;
+    if (n < MINES_MIN_ANSWERS) errors.push(`בשדה מוקשים צריך לפחות ${MINES_MIN_ANSWERS} תשובות (לוח מלא) – יש ${n}`);
+    if (n > MINES_MAX_ANSWERS) errors.push(`עד ${MINES_MAX_ANSWERS} תשובות בשאלה`);
+    if (q.options.some((c) => c.text.length > MINES_TEXT_MAX)) errors.push(`הטקסט בכל תשובה – עד ${MINES_TEXT_MAX} תווים`);
+    if (q.options.some((c) => c.why.length > MINES_WHY_MAX)) errors.push(`ההסבר למוקש – עד ${MINES_WHY_MAX} תווים`);
+    // תשובות עם אותו טקסט – מותר (בטופס מוצגת אזהרה בלבד)
+    if (n && nSafe < 1) errors.push('צריכה להיות לפחות תשובה נכונה אחת');
+    if (n && nSafe === n) errors.push('צריך לפחות מוקש אחד');
+    const pool = parseNumber(input.pool);
+    q.pool = pool === null ? MINES_POOL : pool;
+    if (!Number.isInteger(q.pool) || q.pool < 1 || q.pool > MINES_POOL_MAX) errors.push(`הנקודות לחלוקה חייבות להיות מספר שלם בין 1 ל-${MINES_POOL_MAX}`);
+    const players = parseNumber(input.players);
+    q.players = players === null ? MINES_PLAYERS : players;
+    if (!Number.isInteger(q.players) || q.players < MINES_PLAYERS_MIN || q.players > MINES_PLAYERS_MAX) {
+      errors.push(`מספר המתמודדים חייב להיות בין ${MINES_PLAYERS_MIN} ל-${MINES_PLAYERS_MAX}`);
+    }
+    q.turn_mode = blank(input.turn_mode) ? 'order' : clean(input.turn_mode);
+    if (!MINES_TURN_MODES.includes(q.turn_mode)) errors.push('סדר התורות חייב להיות order (לפי הסדר) או random (הגרלה בכל תור)');
+  }
   if (![1, 2, 3].includes(q.difficulty)) errors.push('רמת הקושי חייבת להיות 1, 2 או 3');
-  if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < 5 || q.time_limit_sec > 120) {
+  if (mines) {
+    if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < MINES_TURN_MIN || q.time_limit_sec > MINES_TURN_MAX) {
+      errors.push(`הזמן לכל תור חייב להיות בין ${MINES_TURN_MIN} ל-${MINES_TURN_MAX} שניות`);
+    }
+  } else if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < 5 || q.time_limit_sec > 120) {
     errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
   }
   const preOk = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= PRE_MAX);
@@ -219,9 +284,16 @@ function validate(input = {}) {
 const COLUMNS = ['text', 'type', 'options', 'category', 'difficulty', 'time_limit_sec',
   'answer_value', 'unit', 'scale', 'tolerance', 'ask_option', 'target', 'target_prime', 'media',
   'show_sec', 'options_sec'];
-const values = (q) => [q.text, q.type, JSON.stringify(q.options), q.category, q.difficulty, q.time_limit_sec,
-  q.answer_value, q.unit, q.scale || 'percent', q.tolerance, q.ask_option || 1, q.target, q.target_prime ? 1 : 0,
-  mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null];
+// בשדה מוקשים: ask_option = מספר המתמודדים, target = הנקודות לחלוקה, target_prime = הגרלה בכל תור (ראו למעלה)
+const values = (q) => {
+  const mines = q.type === 'mines';
+  return [q.text, q.type, JSON.stringify(q.options), q.category, q.difficulty, q.time_limit_sec,
+    q.answer_value, q.unit, q.scale || 'percent', q.tolerance,
+    mines ? q.players ?? MINES_PLAYERS : q.ask_option || 1,
+    mines ? q.pool ?? MINES_POOL : q.target,
+    mines ? (q.turn_mode === 'random' ? 1 : 0) : q.target_prime ? 1 : 0,
+    mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null];
+};
 
 // ownerId: החשבון שהשאלה נכנסת למאגר שלו (NULL – משויך למנהלת בהפעלה הבאה של השרת)
 function insertQuestion(q, ownerId = null) {
@@ -272,10 +344,11 @@ function parseBulk(input = {}) {
   return { set, error: errors.join(' · ') };
 }
 
-// השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל); media_sec – רק לתמונות
+// השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל)
+// ולא על שדה מוקשים (שם הזמן הוא לכל תור – נספרות יחד עם הבום ב-skipped_boom); media_sec – רק לתמונות
 function applyBulk(q, set) {
   const next = { ...q };
-  const skippedBoom = set.time_limit_sec !== undefined && q.type === 'boom';
+  const skippedBoom = set.time_limit_sec !== undefined && (q.type === 'boom' || q.type === 'mines');
   if (set.time_limit_sec !== undefined && !skippedBoom) next.time_limit_sec = set.time_limit_sec;
   if (set.difficulty !== undefined) next.difficulty = set.difficulty;
   if (set.category !== undefined) next.category = set.category;
@@ -311,6 +384,6 @@ function bulkUpdate(ids, input, { load, save }) {
 }
 
 module.exports = {
-  TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
+  TYPES, GAME_TYPES, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
   toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, bulkUpdate,
 };

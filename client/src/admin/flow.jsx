@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { ELIM_PER_CHAPTER, QTYPES, typeOf } from './heat.js';
+import { ELIM_PER_CHAPTER, QTYPES, isBoomKind, typeOf } from './heat.js';
 
 const qtype = (it) => typeOf(it?.question?.type ?? it?.type);
 
@@ -18,7 +18,7 @@ export function groupChapters(list = []) {
   const groups = [{ number: 1, items: [] }];
   list.forEach((it, i) => {
     groups[groups.length - 1].items.push(it);
-    if (qtype(it) === 'boom' && i < list.length - 1) groups.push({ number: groups.length + 1, items: [] });
+    if (isBoomKind(qtype(it)) && i < list.length - 1) groups.push({ number: groups.length + 1, items: [] });
   });
   return groups.map((g) => ({ ...g, ...chapterStatus(g.items) }));
 }
@@ -26,17 +26,17 @@ export function groupChapters(list = []) {
 // מצב פרק: כמה שאלות הדחה (עד הבום האחרון), כמה בומים, האם נגמר בבום, ואזהרות ידידותיות.
 // elim=false – פרק בלי הדחות: כל בום הוא דו־קרב בין שחקנים מוגרלים, אין דרישות מבנה
 export function chapterStatus(items = [], elim = true) {
-  const boomIdx = items.map((it, i) => (qtype(it) === 'boom' ? i : -1)).filter((i) => i >= 0);
+  const boomIdx = items.map((it, i) => (isBoomKind(qtype(it)) ? i : -1)).filter((i) => i >= 0);
   const booms = boomIdx.length;
   const lastBoom = booms ? boomIdx[booms - 1] : -1;
-  const elimQs = items.filter((it, i) => qtype(it) !== 'boom' && i < lastBoom).length;
-  const questions = items.filter((it) => qtype(it) !== 'boom').length;
-  const endsWithBoom = items.length > 0 && qtype(items[items.length - 1]) === 'boom';
+  const elimQs = items.filter((it, i) => !isBoomKind(qtype(it)) && i < lastBoom).length;
+  const questions = items.filter((it) => !isBoomKind(qtype(it))).length;
+  const endsWithBoom = items.length > 0 && isBoomKind(qtype(items[items.length - 1]));
   const warnings = [];
   const out = { elimQs, questions, booms, lastBoom, endsWithBoom };
   if (!items.length || !elim) return { ...out, ok: items.length > 0, warnings };
   if (!booms) {
-    warnings.push('בפרק עם הדחות צריך שאלת בום 💥 – אליה מכוונות ההדחות. בלעדיה לא יהיו הדחות, והמנצח בפרק ייקבע לפי הניקוד (או סמנו "בלי הדחות").');
+    warnings.push('בפרק עם הדחות צריך שאלת בום 💥 (או שדה מוקשים 💣) – אליה מכוונות ההדחות. בלעדיה לא יהיו הדחות, והמנצח בפרק ייקבע לפי הניקוד (או סמנו "בלי הדחות").');
   } else {
     if (elimQs === 0) warnings.push('אין שאלות הדחה לפני הבום האחרון – כל השחקנים יגיעו ישר אליו.');
     else if (elimQs < ELIM_PER_CHAPTER) warnings.push(`יש רק ${elimQs} שאלות הדחה לפני הבום האחרון (מומלץ ${ELIM_PER_CHAPTER}) – ההדחות יהיו חדות יותר בכל שאלה.`);
@@ -50,7 +50,7 @@ export function chapterStatus(items = [], elim = true) {
 export function modeSummary(items = []) {
   if (!items.length) return '';
   const groups = groupChapters(items);
-  const booms = items.filter((it) => qtype(it) === 'boom').length;
+  const booms = items.filter((it) => isBoomKind(qtype(it))).length;
   const parts = [];
   if (groups.length > 1 || booms) parts.push(groups.length === 1 ? 'פרק אחד' : `${groups.length} פרקים`);
   parts.push(items.length === 1 ? 'שאלה אחת' : `${items.length} שאלות`);
@@ -71,7 +71,7 @@ export function FlowStrip({ items = [], chapters = [], current = -1, compact = f
         const m = QTYPES[t];
         const newChapter = i === 0 || withCh[i - 1].c !== c;
         if (newChapter) k = 0;
-        if (t !== 'boom') k += 1;
+        if (!isBoomKind(t)) k += 1;
         const chTitle = titles[String(c)];
         return (
           <Fragment key={it.key ?? `${it.position}-${i}`}>
@@ -87,7 +87,7 @@ export function FlowStrip({ items = [], chapters = [], current = -1, compact = f
               onClick={onPick ? () => onPick(i, it) : undefined}
               tabIndex={onPick ? 0 : -1}
             >
-              {t === 'boom' ? m.icon : <span className="flow-n">{k}</span>}
+              {isBoomKind(t) ? m.icon : <span className="flow-n">{k}</span>}
             </button>
           </Fragment>
         );

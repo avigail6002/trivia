@@ -9,6 +9,7 @@ const TYPES = [
   { id: 'number', label: 'שאלה מספרית' },
   { id: 'poll', label: 'סקר' },
   { id: 'boom', label: 'בום' },
+  { id: 'mines', label: 'שדה מוקשים' },
 ];
 
 const toForm = (r) => ({
@@ -118,13 +119,15 @@ export default function QuestionFlow() {
           <section key={id} className="card le-section">
             <header className="le-section-head">
               <h2>{label}</h2>
-              <label className="switch">
-                <input type="checkbox" checked={i.on} onChange={(e) => setIntro(id, { on: e.target.checked })} />
-                <span>{i.on ? 'מסך הסבר מוצג' : 'מסך הסבר כבוי'}</span>
-              </label>
-              {!isDefault && (
-                <button type="button" className="link-btn" onClick={() => setIntro(id, defaultsForm.intro[id])}>↺ חזרה לנוסח המקורי</button>
-              )}
+              <div className="le-head-actions">
+                {!isDefault && (
+                  <button type="button" className="link-btn" onClick={() => setIntro(id, defaultsForm.intro[id])}>↺ חזרה לנוסח המקורי</button>
+                )}
+                <label className="switch">
+                  <input type="checkbox" checked={i.on} onChange={(e) => setIntro(id, { on: e.target.checked })} />
+                  <span>{i.on ? 'מסך הסבר מוצג' : 'מסך הסבר כבוי'}</span>
+                </label>
+              </div>
             </header>
             <div className="le-fields">
               <div className="le-field">
@@ -139,7 +142,9 @@ export default function QuestionFlow() {
             <div className="le-field">
               <label htmlFor={`qf-x-${id}`}>טקסט</label>
               <textarea id={`qf-x-${id}`} rows={4} maxLength={600} value={i.text} onChange={(e) => setIntro(id, { text: e.target.value })} />
-              <p className="hint">כל שורה מוצגת בנפרד. <code>{'{n}'}</code> = מספר האפשרויות, <code>{'{sec}'}</code> = שניות לניחוש בבום.</p>
+              <p className="hint">כל שורה מוצגת בנפרד. {id === 'mines'
+                  ? <><code>{'{n}'}</code> = מספר המתמודדים, <code>{'{sec}'}</code> = שניות לכל תור.</>
+                  : <><code>{'{n}'}</code> = מספר האפשרויות, <code>{'{sec}'}</code> = שניות לניחוש בבום.</>}</p>
             </div>
           </section>
         );

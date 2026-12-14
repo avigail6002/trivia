@@ -25,11 +25,45 @@ export const QTYPES = {
   number: { label: 'מספרית', icon: '🔢', desc: 'מקישים מספר וסולמית · הדיוק לפי המרחק מהאמת' },
   poll: { label: 'סקר', icon: '📊', desc: 'מצביעים, ואז מעריכים כמה אחוז בחרו בתשובה מסוימת' },
   boom: { label: 'בום', icon: '💥', desc: 'מספר סודי (4 ספרות או יותר) · מסיים את הפרק' },
+  mines: { label: 'שדה מוקשים', icon: '💣', desc: 'מאגר של נכונות ומוקשים · 9 על הלוח, כמו מקשי הטלפון' },
 };
+// הסוגים "הרגילים" (גם ברשימות הרעיונות, שעדיין בלי "שדה מוקשים")
 export const TYPE_ORDER = ['choice', 'number', 'poll', 'boom'];
+// הסוגים שאפשר לשבץ במשחק: גם "שדה מוקשים" – סוג של שאלת בום
+export const GAME_TYPES = [...TYPE_ORDER, 'mines'];
+// הסוגים במאגר השאלות
+export const BANK_TYPES = GAME_TYPES;
+
+// ---------- שדה מוקשים ----------
+// מאגר של 9–60 תשובות (נכונות + מוקשים). על הלוח 9 בכל רגע (מקשים 1–9); כל תשובה שנחשפת מתחלפת באחרת מהמאגר,
+// ואף פעם לא כל הלוח מוקשים. השורדים מתחלקים ב-POOL נקודות; אין שורדים – אף אחד לא זוכה
+export const MINES = {
+  CELLS: 9, MIN_ANSWERS: 9, MAX_ANSWERS: 60, POOL: 200, POOL_MAX: 10000, TURN_SEC: 10, MIN_TURN: 5, MAX_TURN: 60,
+  TEXT_MAX: 24, WHY_MAX: 80, PLAYERS: 4, MIN_PLAYERS: 2, MAX_PLAYERS: 12,
+};
+// סדר התורות
+export const MINES_TURNS = {
+  order: { label: 'לפי הסדר', icon: '↻', desc: 'הסדר נקבע בהגרלה בתחילת השאלה ונשמר עד הסוף. משחק מסודר.' },
+  random: { label: 'הגרלה בכל תור', icon: '🎲', desc: 'לפני כל תור מגרילים מי עונה – יותר לחץ ומתח. אף אחד לא מקבל תור שלישי לפני שכולם היו פעם אחת.' },
+};
+export const minesShare = (pool, survivors) => (survivors > 0 ? pool / survivors : 0);
+// קישור להדמיה של שאלה (גם לפני שנשמרה): q = { text, options: [{text, ok, why}], pool, time_limit_sec, players, turn_mode }
+export function minesDemoUrl(q) {
+  const data = {
+    q: q.text || '',
+    cells: (q.options || []).filter((c) => String(c.text || '').trim()).map((c) => ({ t: c.text.trim(), ok: Boolean(c.ok), why: c.why || '' })),
+    pool: Number(q.pool) || MINES.POOL,
+    sec: Number(q.time_limit_sec) || MINES.TURN_SEC,
+    players: Number(q.players) || MINES.PLAYERS,
+    turns: q.turn_mode === 'random' ? 'random' : 'order',
+  };
+  return `/screen/demo-mines#q=${encodeURIComponent(JSON.stringify(data))}`;
+}
 // תאימות לנתונים ישנים: scored → choice
 export const typeOf = (t) => (t === 'scored' || !t ? 'choice' : t);
 export const isBoom = (q) => typeOf(q?.type) === 'boom';
+// שאלה "מסוג בום": בום, או שדה מוקשים (משחקים בה שחקני הגמר, באותו מקום בפרק)
+export const isBoomKind = (t) => { const x = typeOf(t); return x === 'boom' || x === 'mines'; };
 
 // ---------- סולמות לשאלה מספרית (§3) ----------
 export const SCALES = {

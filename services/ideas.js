@@ -119,7 +119,7 @@ function copyFromBank(packId, questionIds) {
   const added = [];
   for (const id of ids) {
     const q = Q.getQuestion(id);
-    if (!q) continue;
+    if (!q || !Q.GAME_TYPES.includes(q.type)) continue;   // "שדה מוקשים" – עדיין לא ברשימות הרעיונות
     const { q: norm, errors } = Q.validate(q);
     if (errors.length) continue;
     added.push(insertIdea(packId, norm));

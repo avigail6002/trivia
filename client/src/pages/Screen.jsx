@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
@@ -7,17 +7,23 @@ import ScreenRemote from '../screen/ScreenRemote.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
 import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
+import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
 const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS }; // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות)
+const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
+  if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
+  if (id === 'demo-fireice' || id === 'demo-fireice-word') {
+    return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-word' ? 'word' : 'full'} /></Suspense>;
+  }
   return SCENARIOS[id] ? <DemoScreen key={id} scenario={SCENARIOS[id]} /> : <LiveScreen id={id} />;
 }
 

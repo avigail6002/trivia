@@ -10,13 +10,20 @@ import { STATUS, bandOfAcc, fmt, fmtNum, pct, pointsFor, speedOf, typeOf } from 
 // יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
 
-const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום', bonus: 'בונוס בום' };
-const REASON = { score: 'ניקוד נמוך', timeout: 'לא הקיש ניחוש בזמן (בום)', boom: 'הפסיד בבום' };
+const KIND_LABEL = { answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום', bonus: 'בונוס בום', pick: 'הקשה בשדה' };
+const REASON = { score: 'ניקוד נמוך', timeout: 'לא הקיש בזמן (בום / שדה מוקשים)', boom: 'הפסיד בבום / עלה על מוקש' };
 const STAGE_NAME = { active: 'במשחק', eliminated: 'הודח', gallery: 'ביציע', spectator: 'צופה (הצטרף באמצע)' };
 const sec = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)} שנ׳`;
 
 // מה השחקן הקיש – בניסוח קריא
 function pressedText(a, q) {
+  // שדה מוקשים: digit = המקש בלוח, value = התשובה במאגר. בלי מקש – לא הקיש בזמן
+  if (a.kind === 'pick') {
+    if (a.digit == null) return '⏱ לא הקיש בזמן';
+    const c = q?.options?.[a.value];
+    return `מקש ${a.digit}${c ? ` · ${c.text} ${c.ok ? '🔥' : '❄'}` : ''}`;
+  }
+  if (a.kind === 'bonus' && typeOf(q?.type) === 'mines') return `שרד/ה · מצא/ה ${fmtNum(a.value)} נכונות`;
   if (!q) return a.digit != null ? `הקיש ${a.digit}` : fmtNum(a.value);
   if (a.digit != null) {
     const o = q.options?.[a.digit - 1];
@@ -29,6 +36,12 @@ function pressedText(a, q) {
 // הסבר החישוב של הנקודות – מפורק מתוך הערכים השמורים (דיוק, זמן, נקודות)
 function explain(a, q, settings, pollActual) {
   if (a.kind === 'vote') return 'הצבעה בלבד – בלי ניקוד (קובעת את האחוזים לשלב ההערכה)';
+  if (a.kind === 'pick') {
+    if (a.digit == null) return 'לא הקיש בזמן – קפא ויצא מהשדה';
+    const c = q?.options?.[a.value];
+    return a.correct ? 'תשובה נכונה – בוער 🔥, ממשיך בשדה' : `מוקש – קפא ויצא מהשדה ❄${c?.why ? ` (${c.why})` : ''}`;
+  }
+  if (a.kind === 'bonus' && typeOf(q?.type) === 'mines') return 'שרד/ה בשדה המוקשים – חלק שווה מהנקודות (נספר בניקוד הפרק ובטבלת הערב)';
   if (a.kind === 'bonus') return 'ניצחון בדו־קרב בום – בונוס הבום (נספר בניקוד הפרק ובטבלת הערב)';
   if (a.kind === 'guess') {
     const base = `חום ${pct(a.accuracy)}${a.correct ? ' · פגיעה בול! 🎯' : ''}`;
@@ -190,7 +203,7 @@ function PlayersTab({ players, chapters, items, answers, settings, standings, vi
           const chItems = items.filter((i) => i.chapter === n);
           const chAns = mine.filter((a) => chItems.some((i) => i.question_id === a.question_id));
           const chScore = sum(chAns.filter((a) => a.kind === 'answer' || a.kind === 'estimate' || a.kind === 'bonus'));
-          const won = ch && ch.winner_id === curPid;
+          const won = ch && (ch.winner_id === curPid || st?.final_rank === 1);   // בשדה מוקשים – כל השורדים
           return (
             <div key={n} className="card report-chapter">
               <div className="rc-head">
@@ -289,7 +302,8 @@ function QuestionsTab({ players, items, answers, settings, view, curQid, setQid 
             {t === 'number' && <>ערך האמת: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b></>}
             {t === 'poll' && <>שואלים על תשובה {q.ask_option || 1}: {q.options[(q.ask_option || 1) - 1]?.text}{view.pollActual.has(curQid) ? ` · הצביעו בפועל ${Math.round(view.pollActual.get(curQid))}%` : ''}</>}
             {t === 'boom' && <>המספר הסודי בפרק: <b>{q.target ?? 'הוגרל בפתיחת הבום'}</b></>}
-            {' '}· זמן מענה {q.time_limit_sec} שנ׳ · בונוס פגיעה {fmt(settings.exact_bonus)}
+            {t === 'mines' && <>במאגר: 🔥 {q.options.filter((c) => c.ok).length} נכונות · ❄ {q.options.filter((c) => !c.ok).length} מוקשים · {fmt(q.pool)} נק׳ לשורדים</>}
+            {t === 'mines' ? <>{' '}· {q.time_limit_sec} שנ׳ לכל תור</> : <>{' '}· זמן מענה {q.time_limit_sec} שנ׳ · בונוס פגיעה {fmt(settings.exact_bonus)}</>}
           </p>
         </div>
         <div className="card">

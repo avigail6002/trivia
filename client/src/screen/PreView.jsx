@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TopBar } from './parts.jsx';
+import { TopBar, isBoomType } from './parts.jsx';
 import { useAutoFit, usePreClock } from './hooks.js';
 import { sound } from './sound.js';
 
@@ -14,7 +14,7 @@ export const hasPreTimer = (state) => ['show', 'options', 'est_show'].includes(s
 // מחזיר true כל עוד הכרטיס מוצג; מתעדכן לבד ברגע שהוא נגמר (ומחכה אם המשחק מוקפא – serverNow עומד)
 export function useBoomCard(state, serverNow) {
   const pre = state.pre;
-  const on = state.stage === 'show' && state.question?.type === 'boom' && pre?.card_ms > 0 && pre.ends_at != null;
+  const on = state.stage === 'show' && isBoomType(state.question?.type) && pre?.card_ms > 0 && pre.ends_at != null;
   const cardEnd = on ? pre.ends_at - (Number(pre.sec) || 0) * 1000 : 0;
   const [, tick] = useState(0);
   const left = on ? cardEnd - serverNow() : 0;
@@ -26,8 +26,8 @@ export function useBoomCard(state, serverNow) {
   return on && left > 0;
 }
 
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום' };
-const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים' };
+const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥', mines: '💣' };
 const DEF_WARNING = 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!';
 
 // טבעת הטיימר: מתרוקנת לפי pre.ends_at; ידני (ends_at=null) – שעון חול
@@ -51,7 +51,8 @@ export function PreDock({ state, serverNow }) {
   const pre = state.pre || {};
   const clock = usePreClock(state.pre, serverNow);
   const next = pre.next;
-  const hint = next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!' : next === 'boom' ? 'עוד רגע – מתחילים לנחש!' : null;
+  const hint = next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!'
+    : next === 'boom' ? (state.question?.type === 'mines' ? 'עוד רגע – נכנסים לשדה!' : 'עוד רגע – מתחילים לנחש!') : null;
   return (
     <div className={`sx-pre ${clock && !clock.manual && clock.ms > 0 && clock.sec <= 3 ? 'is-urgent' : ''}`}>
       <PreRing clock={clock} />

@@ -202,6 +202,7 @@ function parseType(v) {
   if (['מספרית', 'מספר', 'מספרי', 'number', 'numeric'].includes(s)) return 'number';
   if (['סקר', 'poll'].includes(s)) return 'poll';
   if (['בום', 'boom'].includes(s)) return 'boom';
+  if (['שדהמוקשים', 'מוקשים', 'mines'].includes(s)) return 'mines';
   return s; // יידחה בבדיקת התקינות
 }
 
@@ -262,7 +263,10 @@ router.post('/import', sheetUpload, (req, res) => {
   db.exec('BEGIN');
   try {
     for (const { line, cells } of data) {
-      const { q, errors } = Q.validate(rowToInput(cells, legacy));
+      const input = rowToInput(cells, legacy);
+      // 9 משבצות לא נכנסות בתבנית הקובץ – "שדה מוקשים" מוסיפים רק בטופס
+      if (input.type === 'mines') { result.errors.push({ line, message: 'שאלות "שדה מוקשים" מוסיפים דרך הטופס במאגר השאלות – לא בייבוא מקובץ' }); continue; }
+      const { q, errors } = Q.validate(input);
       if (errors.length) { result.errors.push({ line, message: errors.join(' · ') }); continue; }
       if (exists.get(q.text, req.account.id)) { result.duplicates++; continue; }
       Q.insertQuestion(q, req.account.id);

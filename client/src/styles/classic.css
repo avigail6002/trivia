@@ -729,6 +729,32 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .bc-guesses { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; direction: ltr; justify-content: flex-end; }
 .bc-guesses li { --c: var(--gold-soft); font-size: .78rem; font-weight: 700; padding: 0 6px; border-radius: 4px; border-bottom: 3px solid var(--c); background: #FBF8F1; color: var(--navy); }
 
+/* שדה מוקשים (סוג של בום): הלוח עם הצבעים – רק אצל המנחה – ויומן החשיפות */
+.mines-now { margin: 0 0 12px; font-size: 1.05rem; }
+.mines-now b { font-family: var(--font-head); color: var(--navy); }
+.mines-now small { color: var(--muted); }
+.mines-host { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; margin-bottom: 14px; }
+.mh-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; direction: ltr; }
+.mh-tile {
+  position: relative; min-height: 58px; display: grid; place-items: center; padding: 14px 6px 6px; border-radius: 10px; direction: rtl;
+  font-weight: 800; text-align: center; line-height: 1.15; border: 2px solid var(--line); background: #fff;
+}
+.mh-tile span { position: absolute; top: 3px; right: 7px; font-size: .75rem; font-weight: 900; color: var(--muted); }
+.mh-tile.ok { border-color: #FFB800; background: #FFF6DF; color: #7A3F00; }
+.mh-tile.mine { border-color: #3EC5FF; background: #E8F7FF; color: #0B4A75; }
+.mh-tile.empty { border-style: dashed; color: var(--muted); background: transparent; }
+.mh-log { list-style: none; margin: 0; padding: 0; max-height: 230px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.mh-log li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 10px; border-radius: 8px; border-inline-start: 4px solid var(--line); background: #FAFBFE; font-size: .9rem; }
+.mh-log li.ok { border-color: #FFB800; }
+.mh-log li.mine { border-color: #3EC5FF; }
+.mh-log li span { color: var(--muted); }
+.mines-panel .boom-card.turn { box-shadow: 0 0 0 3px #FFB800; }
+.ce-winners { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 6px 0 12px; }
+.ce-winners .ce-winner { margin: 0; }
+.ce-winners .ce-winner b { font-size: 1.3rem; }
+.ce-winners-note { flex-basis: 100%; text-align: center; color: var(--gold); font-weight: 700; }
+@media (max-width: 760px) { .mines-host { grid-template-columns: 1fr; } }
+
 /* סוף פרק */
 .chapter-end .ce-label { color: var(--gold); font-weight: 700; margin: 0 0 6px; }
 .ce-winner { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 12px; }
@@ -1572,6 +1598,7 @@ dialog.feedback-dialog { width: min(1100px, 96vw); }
 .le-section { scroll-margin-top: 16px; }
 .le-section.is-off .le-block { opacity: .5; }
 .le-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.le-head-actions { display: flex; align-items: center; gap: 16px; }
 .le-block { border-top: 1px solid var(--line); padding: 14px 0 6px; }
 .le-block.is-off .le-fields { opacity: .45; }
 .le-block-head { margin-bottom: 8px; }
@@ -1816,4 +1843,51 @@ dialog.is-closing[open], dialog.confirm-dialog.is-closing[open] { animation: dlg
 dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 @media (prefers-reduced-motion: reduce) {
   dialog[open], dialog[open]::backdrop, dialog.confirm-dialog .confirm-ic { animation-duration: 1ms !important; }
+}
+
+/* ---------- שדה מוקשים (מאגר השאלות) – באותם צבעים של אש וקרח: נכונה = אש, מוקש = קרח ---------- */
+@media (min-width: 961px) {
+  .type-switch.five { grid-template-columns: repeat(5, 1fr); }
+  .type-switch.five button { padding: 9px 10px; }
+  .type-switch.five small { font-size: .74rem; }
+}
+.type-badge.type-mines { color: #fff; border-color: #1B2A41; background: linear-gradient(90deg, #FF8A1F, #2F6FD6); }
+.mines-chip {
+  display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; padding: 1px 10px; border-radius: 99px; border: 1px solid;
+  white-space: nowrap;
+}
+.mines-chip.is-ok { color: #8A4B00; border-color: #F6C77A; background: #FFF3DC; }
+.mines-chip.is-mine { color: #1D4A80; border-color: #B8D3EE; background: var(--ice-pale); }
+.mines-chip.is-meta { color: var(--navy); border-color: var(--line); background: #fff; font-weight: 600; }
+
+/* שתי רשימות: נכונות (אש) ומוקשים (קרח) */
+.mines-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 10px; }
+.mines-list { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--radius); border: 1px solid; }
+.mines-list.is-ok { border-color: #F6C77A; background: linear-gradient(180deg, #FFF6E6, #FFFDF8 60%); }
+.mines-list.is-mine { border-color: #B8D3EE; background: linear-gradient(180deg, #EAF3FC, #FFFDF8 60%); }
+.mines-list > .btn { align-self: flex-start; }
+.mines-list-h { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-head); font-size: 1.02rem; }
+.mines-list.is-ok .mines-list-h b { color: #A2470F; }
+.mines-list.is-mine .mines-list-h b { color: #1D4A80; }
+.mines-list-n { min-width: 26px; padding: 0 8px; border-radius: 99px; text-align: center; font-weight: 700; color: #fff; }
+.mines-list.is-ok .mines-list-n { background: linear-gradient(180deg, #FFB800, #E07A00); }
+.mines-list.is-mine .mines-list-n { background: linear-gradient(180deg, #4FB3E8, #2F6FD6); }
+.mines-rows { display: flex; flex-direction: column; gap: 5px; max-height: 340px; overflow-y: auto; padding-inline-end: 2px; }
+.mines-row { display: flex; align-items: flex-start; gap: 6px; }
+.mines-row-n { flex: none; width: 22px; padding-top: 7px; text-align: center; font-size: .78rem; font-weight: 700; color: var(--muted); }
+.mines-row-in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mines-row-in input { width: 100%; min-width: 0; }
+.mines-row-in input.is-dup { border-color: #D9A441; background: #FBF3E2; }   /* אותו טקסט כמו תשובה אחרת – אזהרה בלבד */
+.mines-row .mines-why { font-size: .8rem; padding-block: 3px; background: #fff; }
+.mines-row .icon-btn { margin-top: 3px; }
+.mines-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mines-count { font-size: .9rem; font-weight: 700; color: var(--navy); }
+.mines-count small { font-weight: 400; color: var(--muted); }
+.mines-tip { margin: 0; }
+.mines-preview { margin-inline-start: auto; }
+.mines-settings { margin-top: 12px; }
+.mines-turns-h { font-weight: 700; color: var(--navy); font-size: .92rem; margin: 2px 0 6px; }
+.mines-explain { margin: 10px 0 0; background: #F7F3EA; border-radius: var(--radius); padding: 8px 12px; color: var(--ink); }
+@media (max-width: 700px) {
+  .mines-cols { grid-template-columns: 1fr; }
 }
