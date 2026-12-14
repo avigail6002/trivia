@@ -10,7 +10,16 @@ const TYPES = [
   { id: 'poll', label: 'סקר' },
   { id: 'boom', label: 'בום' },
   { id: 'mines', label: 'שדה מוקשים' },
+  // שאלות קבוצתיות (אש נגד קרח) – מוצגות רק אם השרת מכיר אותן
+  { id: 'team_number', label: '🔥 מספר קבוצתי', team: true },
+  { id: 'team_word', label: '🔤 מילה קבוצתית', team: true },
 ];
+// מה המשתנים בטקסט ההסבר אומרים, לפי הסוג
+const VARS = {
+  mines: ['מספר המתמודדים', 'שניות לכל תור'],
+  team_number: [null, 'אורך הסבב בשניות'],
+  team_word: ['מספר האותיות במילה', 'אורך הסבב בשניות'],
+};
 
 const toForm = (r) => ({
   show_sec: String(r.show_sec ?? ''),
@@ -40,6 +49,7 @@ export default function QuestionFlow() {
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const setIntro = (id, patch) => setForm((f) => ({ ...f, intro: { ...f.intro, [id]: { ...f.intro[id], ...patch } } }));
   const defaultsForm = toForm(meta.defaults || {});
+  const shown = TYPES.filter((t) => !t.team || meta.intro?.[t.id] || meta.defaults?.intro?.[t.id]);
 
   const save = async (e) => {
     e?.preventDefault();
@@ -86,6 +96,12 @@ export default function QuestionFlow() {
         <p dir="rtl" style={{ fontWeight: 600 }}>הסבר ← השאלה ← האפשרויות ← מענה</p>
         <p className="hint">שלב ההסבר מופיע רק בפעם הראשונה של כל סוג שאלה במשחק, בלי טיימר על המסך. הטיימר מוצג רק בשלב האחרון לפני המענה: כשיש אפשרויות – רק אחרי שהן נוספות למסך. בשאלה מספרית אין שלב אפשרויות. הטלפונים (ימות המשיח) נפתחים לקבלת תשובות 2 שניות לפני שהמסך מציג "הקישו".</p>
         <p dir="rtl" style={{ fontWeight: 600 }}>בבום: הסבר ← כרטיס "בום!" ← השאלה עם טיימר ← מסך הניחושים</p>
+        {shown.some((t) => t.team) && (
+          <>
+            <p dir="rtl" style={{ fontWeight: 600 }}>בשאלה קבוצתית: הסבר ← מסך הקבוצות ← השאלה (או הרמז) ← הסבב ← התוצאה</p>
+            <p className="hint">מסך הקבוצות מוצג לפני השאלה הקבוצתית הראשונה במשחק (כשמגרילים לפני כל שאלה קבוצתית – לפני כל אחת). אורך הסבב נקבע בשאלה עצמה.</p>
+          </>
+        )}
       </section>
 
       <section className="card le-section">
@@ -112,11 +128,13 @@ export default function QuestionFlow() {
         </div>
       </section>
 
-      {TYPES.map(({ id, label }) => {
+      {shown.map(({ id, label, team }, k) => {
         const i = form.intro[id];
         const isDefault = JSON.stringify(i) === JSON.stringify(defaultsForm.intro[id]);
+        const vars = VARS[id] || ['מספר האפשרויות', 'שניות לניחוש בבום'];
         return (
           <section key={id} className="card le-section">
+            {team && !shown[k - 1]?.team && <p className="qf-group">🔥❄ שאלות קבוצתיות · אש נגד קרח</p>}
             <header className="le-section-head">
               <h2>{label}</h2>
               <div className="le-head-actions">
@@ -142,9 +160,10 @@ export default function QuestionFlow() {
             <div className="le-field">
               <label htmlFor={`qf-x-${id}`}>טקסט</label>
               <textarea id={`qf-x-${id}`} rows={4} maxLength={600} value={i.text} onChange={(e) => setIntro(id, { text: e.target.value })} />
-              <p className="hint">כל שורה מוצגת בנפרד. {id === 'mines'
-                  ? <><code>{'{n}'}</code> = מספר המתמודדים, <code>{'{sec}'}</code> = שניות לכל תור.</>
-                  : <><code>{'{n}'}</code> = מספר האפשרויות, <code>{'{sec}'}</code> = שניות לניחוש בבום.</>}</p>
+              <p className="hint">כל שורה מוצגת בנפרד.
+                {vars[0] && <> <code>{'{n}'}</code> = {vars[0]}{vars[1] ? ',' : '.'}</>}
+                {vars[1] && <> <code>{'{sec}'}</code> = {vars[1]}.</>}
+              </p>
             </div>
           </section>
         );

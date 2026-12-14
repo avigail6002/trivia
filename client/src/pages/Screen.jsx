@@ -7,13 +7,15 @@ import ScreenRemote from '../screen/ScreenRemote.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
 import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
+import { TEAM_SCENARIOS } from '../screen/demoTeams.jsx';
 import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
-const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS }; // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות)
+// /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS };
 const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
@@ -56,9 +58,18 @@ function DemoScreen({ scenario }) {
   // (נקבע כבר בציור הראשון – לפני שהרכיבים הפנימיים, כמו כפתורי הצליל, מתחילים לפעול)
   useState(() => sound.demoDefaults());
   useEffect(() => { sound.unlock(); }, []);
-  const demo = useDemo(scenario);
+  // תרחיש עם בקר משלו (demo-teams – מונע זמן); אחרת הבקר הרגיל. קבוע לכל תרחיש (DemoScreen נבנה מחדש לפי key)
+  const useScenario = scenario.useDemo || useDemo;
+  const demo = useScenario(scenario);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
   const left = useLeft(snap, demo.now);
   const Overlay = scenario.Overlay;   // שכבה של תרחיש (למשל סצנת ההגרלה ב-demo-draw)
-  return <ScreenStage state={snap} left={left} serverNow={demo.now} overlay={Overlay ? <Overlay demo={demo} /> : null} demoBar={<DemoBar demo={demo} />} />;
+  const [params] = useSearchParams();
+  const bar = params.get('bar') !== '0';   // ?bar=0 – בלי סרגל ההדגמה ובלי שכבת התרחיש (לצילומי מסך)
+  return (
+    <ScreenStage
+      state={snap} left={left} serverNow={demo.now}
+      overlay={Overlay && bar ? <Overlay demo={demo} /> : null} demoBar={bar ? <DemoBar demo={demo} /> : null}
+    />
+  );
 }

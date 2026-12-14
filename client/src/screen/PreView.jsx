@@ -26,8 +26,8 @@ export function useBoomCard(state, serverNow) {
   return on && left > 0;
 }
 
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים' };
-const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥', mines: '💣' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים', team_number: 'אש נגד קרח · מספר', team_word: 'אש נגד קרח · מילה' };
+const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥', mines: '💣', team_number: '🔥', team_word: '❄' };
 const DEF_WARNING = 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!';
 
 // טבעת הטיימר: מתרוקנת לפי pre.ends_at; ידני (ends_at=null) – שעון חול

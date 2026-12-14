@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import {
-  BANDS, bandOf, bandOfAcc, QTYPES, TYPE_ORDER, SCALES, typeOf,
+  BANDS, bandOf, bandOfAcc, QTYPES, TYPE_ORDER, TYPE_GROUPS, SCALES, typeOf,
   numberAccuracy, pointsFor, fmt, fmtNum, isPrime, MINES, MINES_TURNS, minesDemoUrl,
+  TEAM, TEAM_Q, TEAM_WORD_COLOR, isTeamKind, teamBandWord, teamNumberHeat, teamDemoUrl,
+  teamWordProblem, teamPreviewTiles, cleanWord, cleanDecoys, baseLetter,
 } from '../admin/heat.js';
 import Modal from './Modal.jsx';
 import { HeatChip } from './HeatChip.jsx';
@@ -31,7 +33,12 @@ const EMPTY = {
   show_sec: '', options_sec: '',
   // שדה מוקשים: מאגר התשובות [{text, ok, why}], הנקודות לחלוקה, מספר המתמודדים וסדר התורות
   cells: [], pool: MINES.POOL, players: MINES.PLAYERS, turn_mode: 'order',
+  // שאלות קבוצתיות: טווח לרמז (מספר), המילה והמסיחים (מילה), העלמת אות, נקודות לקבוצה ובונוס פגיעה
+  range_min: '', range_max: '', word: '', decoys: '', burn_sec: TEAM_Q.BURN, team_points: TEAM_Q.POINTS, hit_bonus: TEAM_Q.BONUS,
 };
+// זמן ברירת המחדל לכל סוג: בשדה מוקשים – לכל תור; בשאלה קבוצתית – אורך הסבב
+const DEF_TIME = { mines: MINES.TURN_SEC, team_number: TEAM_Q.SEC, team_word: TEAM_Q.SEC };
+const defTime = (t) => DEF_TIME[t] ?? EMPTY.time_limit_sec;
 
 const PLACEHOLDER = {
   choice: 'למשל: כמה ספרים יש בתנ״ך?',
@@ -39,6 +46,8 @@ const PLACEHOLDER = {
   poll: 'למשל: מה המאכל הכי טעים בשבת?',
   boom: 'למשל: המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו!',
   mines: 'למשל: מי מהם מבני יעקב אבינו?',
+  team_number: 'למשל: כמה שנים חי מתושלח?',
+  team_word: 'למשל: נשארת לוחשת אחרי שהאש כבתה',
 };
 
 // ---------- שדה מוקשים: מאגר תשובות (נכונות + מוקשים) ----------
@@ -62,6 +71,7 @@ function clampPct(v) {
   return Math.max(0, Math.min(100, n));
 }
 const isNum = (v) => v !== '' && v !== null && v !== undefined && !Number.isNaN(Number(v));
+const isBlank = (v) => v === '' || v === null || v === undefined;
 
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
@@ -93,7 +103,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     }
     draftId.current = null;
     const type = typeOf(question.type);
-    const opts = question.options?.length && type !== 'mines'
+    const opts = question.options?.length && type !== 'mines' && !isTeamKind(type)
       ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0 }))
       : blankOptions();
     setForm({
@@ -117,7 +127,14 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       pool: question.pool ?? MINES.POOL,
       players: question.players ?? MINES.PLAYERS,
       turn_mode: question.turn_mode === 'random' ? 'random' : 'order',
-      time_limit_sec: question.time_limit_sec ?? (type === 'mines' ? MINES.TURN_SEC : EMPTY.time_limit_sec),
+      time_limit_sec: question.time_limit_sec ?? defTime(type),
+      range_min: question.range_min ?? '',
+      range_max: question.range_max ?? '',
+      word: question.word || '',
+      decoys: question.decoys || '',
+      burn_sec: question.burn_sec ?? TEAM_Q.BURN,
+      team_points: question.team_points ?? TEAM_Q.POINTS,
+      hit_bonus: question.hit_bonus ?? TEAM_Q.BONUS,
     });
     setError('');
   }, [question]);
@@ -126,6 +143,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   const hasOptions = type === 'choice' || type === 'poll';
   const isChoice = type === 'choice';
   const isPoll = type === 'poll';
+  const isTeam = isTeamKind(type);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setOpt = (i, patch) => setForm((f) => ({
     ...f, options: f.options.map((o, j) => (j === i ? { ...o, ...patch } : o)),
@@ -160,7 +178,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   });
 
   const validate = () => {
-    if (!form.text.trim()) return type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : 'יש לכתוב את נוסח השאלה';
+    if (!form.text.trim()) return type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : type === 'team_word' ? 'יש לכתוב את הרמז' : 'יש לכתוב את נוסח השאלה';
     if (hasOptions) {
       const filled = form.options.filter((o) => o.text.trim());
       if (filled.length !== form.options.length) return 'יש תשובה ללא טקסט – מלאו אותה או הסירו אותה';
@@ -202,6 +220,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       if (!Number.isInteger(n) || n < MINES.MIN_PLAYERS || n > MINES.MAX_PLAYERS) return `מספר המתמודדים – בין ${MINES.MIN_PLAYERS} ל-${MINES.MAX_PLAYERS}`;
       const t = Number(form.time_limit_sec);
       if (!Number.isInteger(t) || t < MINES.MIN_TURN || t > MINES.MAX_TURN) return `הזמן לכל תור – בין ${MINES.MIN_TURN} ל-${MINES.MAX_TURN} שניות`;
+    } else if (isTeam) {
+      const msg = teamProblem(form);
+      if (msg) return msg;
     } else if (type !== 'boom') {
       const t = Number(form.time_limit_sec);
       if (!t || t < 5 || t > 120) return 'זמן המענה חייב להיות בין 5 ל-120 שניות';
@@ -252,6 +273,24 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       body.players = Number(form.players);
       body.turn_mode = form.turn_mode === 'random' ? 'random' : 'order';
       body.media = [];
+    }
+    if (isTeam) {
+      // שאלה קבוצתית: time_limit_sec = אורך הסבב. בלי מדיה ובלי אפשרויות (המילה נשמרת בשדה משלה)
+      body.media = [];
+      body.team_points = Number(form.team_points);
+      body.hit_bonus = Number(form.hit_bonus);
+    }
+    if (type === 'team_number') {
+      const ranged = !isBlank(form.range_min) && !isBlank(form.range_max);
+      body.answer_value = Number(form.answer_value);
+      body.unit = String(form.unit || '').trim();
+      body.range_min = ranged ? Number(form.range_min) : null;
+      body.range_max = ranged ? Number(form.range_max) : null;
+    }
+    if (type === 'team_word') {
+      body.word = cleanWord(form.word);
+      body.decoys = cleanDecoys(form.decoys);
+      body.burn_sec = Number(form.burn_sec);
     }
     return body;
   };
@@ -307,29 +346,46 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     >
       {error && <div className="alert alert-error">{error}</div>}
 
-      <div className={`type-switch four ${types.length > 4 ? 'five' : ''}`} role="radiogroup" aria-label="סוג השאלה">
-        {types.map((t) => (
-          <button
-            key={t} type="button" role="radio" aria-checked={type === t}
-            className={type === t ? 'on' : ''}
-            onClick={() => setForm((f) => {
-              // בשדה מוקשים הזמן הוא לכל תור (ברירת מחדל 10). מעבר בין הסוגים מחליף רק ערך ברירת מחדל שלא שונה
-              const tl = Number(f.time_limit_sec);
-              const time = t === 'mines' && tl === EMPTY.time_limit_sec ? MINES.TURN_SEC
-                : t !== 'mines' && f.type === 'mines' && tl === MINES.TURN_SEC ? EMPTY.time_limit_sec : f.time_limit_sec;
-              return { ...f, type: t, time_limit_sec: time, cells: f.cells?.length ? f.cells : blankCells() };
-            })}
-          >
-            <span className="ts-icon">{QTYPES[t].icon}</span>
-            <span><b>{QTYPES[t].label}</b><small>{QTYPES[t].desc}</small></span>
-          </button>
-        ))}
-      </div>
+      {/* הסוגים הרגילים, ומתחתם – בנפרד – השאלות הקבוצתיות (רק אם הן ברשימת הסוגים שמותר לבחור כאן) */}
+      {TYPE_GROUPS.map((g) => {
+        const list = g.types.filter((t) => types.includes(t));
+        if (!list.length) return null;
+        return (
+          <div key={g.key} className={`type-group type-group-${g.key}`}>
+            {g.title && (
+              <div className="type-group-h">
+                <b>🔥❄ {g.title}</b>
+                <small>{g.sub}</small>
+              </div>
+            )}
+            <div className={`type-switch four ${list.length > 4 ? 'five' : ''} ${g.key === 'team' ? 'two' : ''}`} role="radiogroup" aria-label={g.title || 'סוג השאלה'}>
+              {list.map((t) => (
+                <button
+                  key={t} type="button" role="radio" aria-checked={type === t}
+                  className={`${type === t ? 'on' : ''} ts-${t}`}
+                  onClick={() => setForm((f) => {
+                    // בשדה מוקשים הזמן הוא לכל תור, ובשאלה קבוצתית – אורך הסבב. מעבר בין הסוגים מחליף רק ערך ברירת מחדל שלא שונה
+                    const time = isBlank(f.time_limit_sec) || Number(f.time_limit_sec) === defTime(f.type) ? defTime(t) : f.time_limit_sec;
+                    return { ...f, type: t, time_limit_sec: time, cells: f.cells?.length ? f.cells : blankCells() };
+                  })}
+                >
+                  <span className="ts-icon">{QTYPES[t].icon}</span>
+                  <span><b>{QTYPES[t].label}</b><small>{QTYPES[t].desc}</small></span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
 
       <div className="field">
-        <label htmlFor="f_text">{type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)' : 'נוסח השאלה'}</label>
+        <label htmlFor="f_text">
+          {type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)'
+            : type === 'team_word' ? 'הרמז (מוצג על המסך מעל הלוח)' : type === 'team_number' ? 'נוסח השאלה (מוצג על המסך)' : 'נוסח השאלה'}
+        </label>
         <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} />
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
+        {type === 'team_word' && <p className="hint">משפט קצר שמוביל למילה. המילה עצמה לא מוצגת – רק משבצות ריקות לפי מספר האותיות.</p>}
       </div>
 
       {hasOptions && (
@@ -434,8 +490,10 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       {type === 'number' && <NumberFields form={form} setForm={setForm} />}
       {type === 'boom' && <BoomFields form={form} setForm={setForm} />}
       {type === 'mines' && <MinesFields form={form} setForm={setForm} />}
+      {type === 'team_number' && <TeamNumberFields form={form} setForm={setForm} />}
+      {type === 'team_word' && <TeamWordFields form={form} setForm={setForm} />}
 
-      {type !== 'mines' && <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />}
+      {type !== 'mines' && !isTeam && <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />}
 
 
       <div className="row">
@@ -454,7 +512,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
             <option value="3">קשה</option>
           </select>
         </div>
-        {type !== 'boom' && (
+        {type !== 'boom' && !isTeam && (
           <div className="field">
             <label htmlFor="f_time">{type === 'mines' ? 'זמן לכל תור (שניות)' : 'זמן מענה (שניות)'}</label>
             <input
@@ -471,7 +529,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
             placeholder={(type === 'boom' ? timing?.boom_show_sec : timing?.show_sec) != null ? String(type === 'boom' ? timing.boom_show_sec : timing.show_sec) : 'ברירת מחדל'}
             value={form.show_sec} onChange={set('show_sec')}
           />
-          <p className="hint">{type === 'boom' ? 'ריק = ברירת המחדל לשאלת בום. השאלה מוצגת אחרי כרטיס "בום!" ולפני מסך הניחושים.' : 'ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.'}</p>
+          <p className="hint">{type === 'boom' ? 'ריק = ברירת המחדל לשאלת בום. השאלה מוצגת אחרי כרטיס "בום!" ולפני מסך הניחושים.'
+            : isTeam ? 'ריק = לפי המשחק. כמה זמן מוצג כרטיס הסבב (השאלה ואיך מקישים) לפני שמתחילים לנחש.'
+              : 'ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.'}</p>
         </div>
         {(isChoice || isPoll) && (
           <div className="field">
@@ -815,7 +875,7 @@ function MinesFields({ form, setForm }) {
         <div className="field">
           <label htmlFor="f_players">👥 מתמודדים</label>
           <input type="number" id="f_players" min={MINES.MIN_PLAYERS} max={MINES.MAX_PLAYERS} value={form.players} onChange={(e) => setF({ players: e.target.value })} />
-          <p className="hint">כמה שחקנים משחקים בלוח ({MINES.MIN_PLAYERS}–{MINES.MAX_PLAYERS})</p>
+          <p className="hint">כמה שחקנים משחקים בלוח ({MINES.MIN_PLAYERS}–{MINES.MAX_PLAYERS}). במסך הכי טוב 4–6; מעל 8 – אייקונים קטנים, והתורות מגיעים לאט</p>
         </div>
         <div className="field">
           <label htmlFor="f_pool">🏆 נקודות לחלוקה בין השורדים</label>
@@ -844,6 +904,266 @@ function MinesFields({ form, setForm }) {
         <br /><b>במשחק:</b> שדה מוקשים הוא סוג של שאלת בום – משבצים אותו בפרק כמו בום: בסוף פרק עם הדחות הוא מכריע (כל השורדים מנצחים בפרק),
         ובאמצע פרק – דו־קרב בונוס. מספר המתמודדים כאן הוא ברירת המחדל, ואפשר לשנות אותו לכל משחק בעורך המשחק.
       </p>
+    </fieldset>
+  );
+}
+
+// ---------- שאלות קבוצתיות: אש נגד קרח ----------
+// הבדיקות כמו בשרת: בעיה ראשונה שנמצאה, או '' אם הכול תקין
+const intIn = (v, lo, hi) => { const n = Number(v); return !isBlank(v) && Number.isInteger(n) && n >= lo && n <= hi; };
+function teamProblem(form) {
+  const type = typeOf(form.type);
+  if (type === 'team_number') {
+    if (!isNum(form.answer_value)) return 'יש להזין את המספר הסודי';
+    const a = Number(form.answer_value);
+    if (!Number.isInteger(a) || a < 0 || a > TEAM_Q.ANS_MAX) return 'המספר הסודי – מספר שלם בין 0 ל-999,999,999 (בטלפון אי אפשר להקיש נקודה עשרונית)';
+    const hasMin = !isBlank(form.range_min);
+    const hasMax = !isBlank(form.range_max);
+    if (hasMin !== hasMax) return 'בטווח לרמז ממלאים את שני הערכים (או משאירים את שניהם ריקים)';
+    if (hasMin) {
+      if (!intIn(form.range_min, 0, TEAM_Q.ANS_MAX) || !intIn(form.range_max, 0, TEAM_Q.ANS_MAX)) return 'הטווח לרמז – מספרים שלמים וחיוביים';
+      if (Number(form.range_min) >= Number(form.range_max)) return 'בטווח לרמז – הערך הראשון קטן מהשני';
+      if (a < Number(form.range_min) || a > Number(form.range_max)) return 'המספר הסודי חייב להיות בתוך הטווח לרמז';
+    }
+  }
+  if (type === 'team_word') {
+    const msg = teamWordProblem(form.word, form.decoys);
+    if (msg) return msg;
+    const b = Number(form.burn_sec);
+    if (!intIn(form.burn_sec, 0, TEAM_Q.BURN_MAX) || (b > 0 && b < TEAM_Q.BURN_MIN)) return `העלמת אות – 0 (כבוי) או בין ${TEAM_Q.BURN_MIN} ל-${TEAM_Q.BURN_MAX} שניות`;
+  }
+  if (!intIn(form.time_limit_sec, TEAM_Q.MIN_SEC, TEAM_Q.MAX_SEC)) return `אורך הסבב – בין ${TEAM_Q.MIN_SEC} ל-${TEAM_Q.MAX_SEC} שניות`;
+  if (!intIn(form.team_points, 0, TEAM_Q.PTS_MAX)) return `הנקודות לקבוצה המנצחת – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`;
+  if (!intIn(form.hit_bonus, 0, TEAM_Q.PTS_MAX)) return `בונוס הפגיעה – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`;
+  return '';
+}
+
+// תג של המילה ששומעים בטלפון (באש ובקרח המילים הפוכות)
+function BandWord({ team, heat }) {
+  const w = teamBandWord(team, heat);
+  const c = TEAM_WORD_COLOR[w] || '#FFB800';
+  return <span className="tb-word" style={{ background: c, color: w === 'פושר' || w === 'פגיעה!' ? '#2A1600' : '#fff' }}>{w}</span>;
+}
+
+// "איך זה נראה" – ההדמיה של מסך ההקרנה עם השאלה הזו (בחלון חדש)
+function TeamDemoButton({ form, problem }) {
+  return (
+    <button
+      type="button" className="btn btn-outline btn-sm team-demo-btn" disabled={Boolean(problem)}
+      title={problem || 'פתיחת הדמיה של השאלה הזו על מסך ההקרנה (בחלון חדש) – שחקנים מדומים מנחשים לבד'}
+      onClick={() => window.open(teamDemoUrl(form), '_blank', 'noopener')}
+    >▶ איך זה נראה</button>
+  );
+}
+
+// השדות המשותפים: אורך הסבב, נקודות לקבוצה המנצחת, בונוס פגיעה (ובמילה – העלמת אות מיותרת)
+function TeamRoundFields({ form, setForm, word = false }) {
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  return (
+    <div className="team-round">
+      <div className="field">
+        <label htmlFor="f_round">⏱ אורך הסבב</label>
+        <span className="input-suffix">
+          <input type="number" id="f_round" min={TEAM_Q.MIN_SEC} max={TEAM_Q.MAX_SEC} step="5" value={form.time_limit_sec} onChange={(e) => setF({ time_limit_sec: e.target.value })} /> שניות
+        </span>
+        <p className="hint">כמה זמן מנחשים ({TEAM_Q.MIN_SEC}–{TEAM_Q.MAX_SEC}). פגיעה מדויקת עוצרת את הסבב מיד.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="f_tpts">🏆 נקודות לקבוצה המנצחת</label>
+        <span className="input-suffix">
+          <input type="number" id="f_tpts" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.team_points} onChange={(e) => setF({ team_points: e.target.value })} /> נק׳
+        </span>
+        <p className="hint">לכל מי שניחש לפחות פעם אחת בקבוצה המנצחת.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="f_tbonus">🎯 בונוס פגיעה</label>
+        <span className="input-suffix">
+          <input type="number" id="f_tbonus" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.hit_bonus} onChange={(e) => setF({ hit_bonus: e.target.value })} /> נק׳
+        </span>
+        <p className="hint">למי שפגע בדיוק – בנוסף.</p>
+      </div>
+      {word && (
+        <div className="field">
+          <label htmlFor="f_burn">🔥❄ העלמת אות מיותרת</label>
+          <span className="input-suffix">
+            כל <input type="number" id="f_burn" min="0" max={TEAM_Q.BURN_MAX} value={form.burn_sec} onChange={(e) => setF({ burn_sec: e.target.value })} /> שניות
+          </span>
+          <p className="hint">הקבוצה המובילה מעלימה אות מסיחה מהלוח (האש שורפת, הקרח מנפץ). 0 = כבוי.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeamNumberFields({ form, setForm }) {
+  const [guess, setGuess] = useState('');
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const ans = Number(form.answer_value);
+  const hasAns = isNum(form.answer_value) && Number.isInteger(ans) && ans >= 0;
+  const unit = String(form.unit || '').trim();
+  const u = unit ? ` ${unit}` : '';
+  const problem = teamProblem({ ...form, type: 'team_number' });
+  // ניחושים לדוגמה סביב התשובה: כמה קרוב, ומה שומעים באש ובקרח
+  const samples = hasAns && ans > 0 ? [...new Set([1, 0.95, 1.2, 0.75, 0.5, 2].map((k) => Math.round(ans * k)))] : [];
+  const g = guess === '' ? null : Number(guess);
+  const gHeat = g == null || !hasAns || Number.isNaN(g) ? null : teamNumberHeat(g, ans);
+  return (
+    <fieldset className="options team-fields">
+      <legend>
+        🔥 המספר הסודי
+        <span className="legend-hint"> · כולם מנחשים שוב ושוב, ושומעים כמה הם קרובים</span>
+      </legend>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="f_tans">המספר הסודי (התשובה)</label>
+          <input type="number" id="f_tans" min="0" max={TEAM_Q.ANS_MAX} step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם, למשל 969" />
+          {hasAns && <p className="hint">בטלפון מקישים מספר וסולמית – או {String(ans).length} ספרות, ואז הניחוש נשלח לבד.</p>}
+        </div>
+        <div className="field">
+          <label htmlFor="f_tunit">יחידה (לא חובה)</label>
+          <input type="text" id="f_tunit" value={form.unit} onChange={(e) => setF({ unit: e.target.value })} placeholder='למשל: "שנים", "מטר"' />
+          <p className="hint">מוצגת על המסך ליד השאלה.</p>
+        </div>
+      </div>
+      <div className="field team-range">
+        <label htmlFor="f_rmin">טווח לרמז (לא חובה)</label>
+        <span className="input-suffix">
+          בין <input type="number" id="f_rmin" min="0" value={form.range_min} onChange={(e) => setF({ range_min: e.target.value })} placeholder="1" aria-label="מ-" />
+          ל- <input type="number" id="f_rmax" min="0" value={form.range_max} onChange={(e) => setF({ range_max: e.target.value })} placeholder="1000" aria-label="עד" />{u}
+        </span>
+        <p className="hint">מוצג על המסך כרמז ("בין 1 ל-1000"). ממלאים את שני הערכים, והמספר הסודי חייב להיות בתוכם.</p>
+      </div>
+
+      <div className="preview-box team-try">
+        <div className="preview-try">
+          <label htmlFor="f_tguess">נסו ניחוש:</label>
+          <input type="number" id="f_tguess" value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="מספר" />
+          {gHeat == null
+            ? <span className="hint">{hasAns ? 'הקלידו מספר כדי לראות מה שומעים בכל קבוצה' : 'השלימו את המספר הסודי'}</span>
+            : (
+              <span className="preview-line">
+                קרבה <b>{Math.round(gHeat * 100)}%</b> · {TEAM.fire.icon} באש שומעים <BandWord team="fire" heat={gHeat} /> · {TEAM.ice.icon} בקרח שומעים <BandWord team="ice" heat={gHeat} />
+              </span>
+            )}
+        </div>
+        {samples.length > 0 && (
+          <table className="preview-table">
+            <thead><tr><th>ניחוש</th><th>קרבה</th><th>🔥 באש שומעים</th><th>❄ בקרח שומעים</th></tr></thead>
+            <tbody>
+              {samples.map((s) => {
+                const h = teamNumberHeat(s, ans);
+                return (
+                  <tr key={s} className={s === ans ? 'exact' : ''}>
+                    <td>{fmtNum(s)}{u}</td>
+                    <td>{Math.round(h * 100)}%</td>
+                    <td><BandWord team="fire" heat={h} /></td>
+                    <td><BandWord team="ice" heat={h} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <p className="hint" style={{ margin: '6px 0 0' }}>
+          הקרבה = 1 − המרחק מהתשובה ÷ התשובה (כמו בבום). בקרח המילים הפוכות: מתקרבים = "קפוא". על המסך לא מוצגים הניחושים עצמם – רק המילים.
+        </p>
+      </div>
+
+      <TeamRoundFields form={form} setForm={setForm} />
+
+      <div className="team-foot">
+        <p className="hint team-explain">
+          <b>איך זה עובד:</b> האולם מחולק לשתי קבוצות – 🔥 אש ו-❄ קרח. כל אחד מקיש ניחוש שוב ושוב, ושומע מילה אחת: רותח / חם / פושר / קר / קפוא.
+          מי שפוגע בדיוק – לוקח את הסבב לקבוצה שלו. נגמר הזמן – מנצחת הקבוצה שהגיעה הכי קרוב.
+          הנקודות נכנסות לטבלת הערב בלבד – זו לא שאלת הדחה.
+        </p>
+        <TeamDemoButton form={form} problem={problem || (!form.text.trim() ? 'כתבו קודם את נוסח השאלה' : '')} />
+      </div>
+    </fieldset>
+  );
+}
+
+function TeamWordFields({ form, setForm }) {
+  const [seed, setSeed] = useState(7);
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const w = cleanWord(form.word);
+  const problem = teamWordProblem(form.word, form.decoys);
+  const wordOk = w && !teamWordProblem(form.word, '');
+  const letters = [...w].map(baseLetter);
+  const uniq = new Set(letters).size;
+  const repeated = [...new Set(letters.filter((l, i) => letters.indexOf(l) !== i))];
+  const finals = [...w].filter((ch) => baseLetter(ch) !== ch);
+  const room = Math.max(0, 9 - uniq);
+  const preview = wordOk ? teamPreviewTiles(w, problem ? '' : form.decoys, seed) : null;
+  const autoN = preview ? preview.tiles.filter((t) => t.kind === 'auto').length : 0;
+  return (
+    <fieldset className="options team-fields team-word-fields">
+      <legend>
+        🔤 המילה והלוח
+        <span className="legend-hint"> · 9 אותיות על המסך, אות לכל מקש. מקישים את הספרות לפי סדר האותיות של המילה</span>
+      </legend>
+      <div className="team-word-grid">
+        <div className="team-word-in">
+          <div className="field">
+            <label htmlFor="f_word">המילה</label>
+            <input
+              type="text" id="f_word" className="team-word-input" maxLength={12} value={form.word} placeholder="למשל: גחלת"
+              aria-invalid={Boolean(w) && !wordOk} onChange={(e) => setF({ word: e.target.value })}
+            />
+            <p className="hint">אותיות עבריות בלבד, {TEAM_Q.WORD_MIN}–{TEAM_Q.WORD_MAX} אותיות.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="f_decoys">אותיות מסיחות (לא חובה)</label>
+            <input
+              type="text" id="f_decoys" value={form.decoys} maxLength={20} onChange={(e) => setF({ decoys: e.target.value })}
+              placeholder={wordOk ? `עד ${room} אותיות, למשל: שרמקנ` : 'למשל: שרמקנ'}
+            />
+            <p className="hint">אותיות נוספות ללוח, כדי לבלבל. מה שחסר עד 9 – המערכת תשלים. אסור אות שנמצאת במילה.</p>
+          </div>
+          {w && problem && <p className="field-error" role="alert">⚠ {problem}</p>}
+          {wordOk && repeated.length > 0 && (
+            <p className="soft-info">ℹ האות {repeated.join(', ')} חוזרת במילה – זה מותר: מקישים את אותה ספרה פעמיים.</p>
+          )}
+          {wordOk && finals.length > 0 && (
+            <p className="soft-info">ℹ אות סופית ({finals.join(' ')}) מוצגת על הלוח בצורה הרגילה ({finals.map(baseLetter).join(' ')}).</p>
+          )}
+        </div>
+        <div className="team-keypad-wrap">
+          <div className="team-keypad" dir="ltr" aria-label="תצוגה מקדימה של הלוח במסך">
+            {(preview ? preview.tiles : Array.from({ length: 9 }, () => null)).map((t, i) => (
+              <div key={i} className={`tk-tile ${t ? `is-${t.kind}` : 'is-empty'}`} title={t?.kind === 'auto' ? 'המערכת תשלים' : t?.kind === 'word' ? 'אות מהמילה' : t ? 'אות מסיחה' : undefined}>
+                <span className="tk-key">{i + 1}</span>
+                <b>{t ? t.l : '?'}</b>
+              </div>
+            ))}
+          </div>
+          {preview ? (
+            <>
+              <p className="tk-code">כאן מקישים: <b dir="ltr">{preview.keys.join(' ')}</b></p>
+              <p className="hint tk-note">
+                לדוגמה – במשחק הסידור אקראי.{' '}
+                <button type="button" className="link-btn" onClick={() => setSeed((s) => s + 1)}>🔀 סידור אחר</button>
+              </p>
+              <p className="tk-legend">
+                <span className="tk-sw is-word" /> מהמילה
+                {' '}<span className="tk-sw is-decoy" /> מסיחים שלכם
+                {autoN > 0 && <>{' '}<span className="tk-sw is-auto" /> המערכת תשלים ({autoN})</>}
+              </p>
+            </>
+          ) : <p className="hint tk-note">כתבו מילה כדי לראות את הלוח</p>}
+        </div>
+      </div>
+
+      <TeamRoundFields form={form} setForm={setForm} word />
+
+      <div className="team-foot">
+        <p className="hint team-explain">
+          <b>איך זה עובד:</b> על המסך הרמז ומשבצות ריקות, ומתחתן 9 אותיות בסידור מקשי הטלפון. כל אחד מקיש ספרות לפי סדר האותיות (בדיוק כמספר האותיות – נשלח לבד),
+          ושומע כמה הוא קרוב: אות במקום הנכון שווה נקודה, אות שבמילה אבל לא במקומה – חצי. 🔥 באש מחפשים חום, ❄ בקרח – קור.
+          מי שמקיש את המילה המדויקת – לוקח את הסבב לקבוצה שלו. נגמר הזמן – מנצחת הקבוצה שהגיעה הכי קרוב. לא שאלת הדחה – הנקודות לטבלת הערב בלבד.
+        </p>
+        <TeamDemoButton form={form} problem={problem || (!form.text.trim() ? 'כתבו קודם את הרמז' : '')} />
+      </div>
     </fieldset>
   );
 }

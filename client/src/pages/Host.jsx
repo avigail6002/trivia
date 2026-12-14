@@ -10,7 +10,10 @@ import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { useGameState } from '../live.js';
-import { MINES_TURNS, QTYPES, STATUS, bandOfAcc, elimQuota, fmt, fmtNum, isBoomKind, typeOf } from '../admin/heat.js';
+import {
+  MINES_TURNS, QTYPES, STATUS, TEAM, TEAM_KEYS, TEAM_MODES, TEAM_WHO, TEAM_WORD_COLOR, bandOfAcc, elimQuota, fmt, fmtNum,
+  isBoomKind, isTeamKind, teamBandWord, typeOf, withFinal,
+} from '../admin/heat.js';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
@@ -25,12 +28,12 @@ const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם ה�
 // לוח המנחה – v3 (docs/SPEC-v3.md §14.2, §14.4)
 
 const TIMED = ['open', 'est_open'];
-const PRE = ['intro', 'show', 'options', 'est_show'];   // שלבי הכנה לפני המענה (טיימר לפי state.pre)
-const SCORING = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom'];   // הניקוד עוד מחושב – אין איפוס נקודות (game.resetPoints)
+const PRE = ['intro', 'teams', 'show', 'options', 'est_show'];   // שלבי הכנה לפני המענה (טיימר לפי state.pre). teams – מסך הקבוצות
+const SCORING = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom', 'team'];   // הניקוד עוד מחושב – אין איפוס נקודות (game.resetPoints)
 // שלבים שבהם מסך ההקרנה לא מציג את טבלת המובילים גם כשהיא מופעלת (screen/ScreenStage.jsx – NO_BOARD ומסכי מדיה / תוצאות סקר)
-const BOARD_HIDDEN = ['intro', 'show', 'options', 'est_show', 'open', 'est_open', 'boom', 'poll_result', 'media', 'media_after'];
+const BOARD_HIDDEN = ['intro', 'teams', 'show', 'options', 'est_show', 'open', 'est_open', 'boom', 'team', 'poll_result', 'media', 'media_after'];
 // מעבר לשאלה אחרת מהשלבים האלה לא מוחק כלום מהשאלה הנוכחית (services/game.js – DONE_STAGES)
-const JUMP_SAFE = ['idle', 'revealed', 'media_after', 'boom_end', 'chapter_end'];
+const JUMP_SAFE = ['idle', 'revealed', 'media_after', 'boom_end', 'team_end', 'chapter_end'];
 
 const STAGE_LABEL = {
   idle: 'מוכנה לפתיחה',
@@ -49,6 +52,9 @@ const STAGE_LABEL = {
   est_show: 'שאלת ההערכה מוצגת',
   media: 'מדיה לפני השאלה 🖼',
   media_after: 'מדיה אחרי השאלה 🖼',
+  teams: 'מסך הקבוצות מוצג 🔥❄',
+  team: 'הסבב רץ 🔥❄',
+  team_end: 'התוצאה מוצגת · הבא',
 };
 const POLL_STAGE_LABEL = { open: 'ההצבעה פתוחה', closed: 'ההצבעה נסגרה' };
 const MINES_STAGE_LABEL = { boom: 'שדה המוקשים רץ 💣', boom_end: 'שדה המוקשים הסתיים · הפרק ממשיך' };
@@ -69,7 +75,7 @@ const isTyping = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagN
 function moveFocus(dir) {
   const root = document.querySelector('.host');
   if (!root) return;
-  const els = [...root.querySelectorAll('button:not(:disabled):not(.hp-edit):not(.pick-for), a[href], [tabindex="0"]')]   // בלי כפתורי העריכה של השחקנים
+  const els = [...root.querySelectorAll('button:not(:disabled):not(.hp-edit):not(.pick-for):not(.tp-skip), a[href], [tabindex="0"]')]   // בלי כפתורי העריכה של השחקנים ובלי שחקני לוח הקבוצות
     .filter((el) => el.offsetParent !== null);
   if (!els.length) return;
   const i = els.indexOf(document.activeElement);
@@ -113,7 +119,7 @@ export default function Host() {
   const unlock = useUnlock();
   const busyRef = useRef(false);
   const keyHandler = useRef(() => {});
-  const ticking = Boolean(state && (TIMED.includes(state.stage) || PRE.includes(state.stage) || state.stage === 'boom' || state.auto?.next_at));
+  const ticking = Boolean(state && (TIMED.includes(state.stage) || PRE.includes(state.stage) || state.stage === 'boom' || state.stage === 'team' || state.auto?.next_at));
   const liveNow = useNow(serverNow, ticking);
   const now = state?.paused ? state.paused.at : liveNow;   // מוקפא: כל השעונים עומדים
 
@@ -170,7 +176,7 @@ export default function Host() {
 
   const primary = state ? primaryFor(state, now) : null;
   const toggleBoard = () => act('leaderboard', { show: !state.showLeaderboard });
-  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !PRE.includes(state.stage) && state.stage !== 'boom';
+  const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !PRE.includes(state.stage) && state.stage !== 'boom' && state.stage !== 'team';
   const togglePick = () => act('avatars', { show: !state.avatarPick });
   const togglePause = () => act(state.paused ? 'resume' : 'pause');
   const toggleAuto = () => act('auto', { on: !state.auto?.on });
@@ -249,10 +255,19 @@ export default function Host() {
   const timed = TIMED.includes(state.stage) && state.opened_at && state.time_limit_sec;
   const inPre = PRE.includes(state.stage) && state.pre;
   const preTimed = Boolean(inPre && state.pre.ends_at && state.pre.sec);
+  // סבב קבוצתי: הזמן שנותר עד סוף הסבב (גם אחרי הארכה)
+  const tm = state.team;
+  const teamTimed = Boolean(state.stage === 'team' && tm?.end_at);
+  const teamTotal = teamTimed ? Math.max(1, tm.start_at ? (tm.end_at - tm.start_at) / 1000 : tm.sec || 90) : 0;
   const left = timed
     ? Math.max(0, Math.ceil((state.opened_at + state.time_limit_sec * 1000 - now) / 1000))
-    : preTimed ? Math.max(0, Math.ceil((state.pre.ends_at - now) / 1000)) : 0;
-  const ringTotal = timed ? state.time_limit_sec : preTimed ? state.pre.sec : 0;
+    : preTimed ? Math.max(0, Math.ceil((state.pre.ends_at - now) / 1000))
+      : teamTimed ? Math.max(0, Math.ceil((tm.end_at - now) / 1000)) : 0;
+  const ringTotal = timed ? state.time_limit_sec : preTimed ? state.pre.sec : teamTotal;
+  const isTeamQ = isTeamKind(qType);
+  // לוח הקבוצות: שחקנים שנרשמו מראש – עם הקבוצה שלהם (state.teams.waiting)
+  const waitTeam = new Map((state.teams?.waiting || []).map((w) => [w.id, w.team ?? null]));
+  const waitingT = state.teams ? waiting.map((p) => ({ ...p, team: waitTeam.has(p.id) ? waitTeam.get(p.id) : p.team ?? null })) : waiting;
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   // יעד הפרק: לפי שאלת הבום שסוגרת אותו (null – פרק בלי בום, אין הדחות)
   const finalists = state.chapter ? state.chapter.finalists ?? null : game.settings?.finalists ?? 2;
@@ -313,7 +328,7 @@ export default function Host() {
 
   // טבלת המובילים: מסך ההקרנה מציג אותה רק בין שאלות ובסוף פרק (לא בזמן מענה, בום או לובי)
   const boardOnScreen = phase === 'chapter_end' || (['ready', 'question'].includes(phase) && !BOARD_HIDDEN.includes(state.stage));
-  const boardLater = phase === 'lobby' ? 'תוצג מפרק 1' : phase === 'boom' ? 'תוצג אחרי הבום' : 'תוצג אחרי המענה';
+  const boardLater = phase === 'lobby' ? 'תוצג מפרק 1' : phase === 'boom' ? 'תוצג אחרי הבום' : phase === 'team' ? 'תוצג אחרי הסבב' : 'תוצג אחרי המענה';
 
   // מעבר לשאלה: כל פריטי המשחק (state.outline), מקובצים לפי פרק
   const outline = state.outline?.items || [];
@@ -325,7 +340,9 @@ export default function Host() {
     else outlineGroups.push({ chapter: it.chapter, items: [it] });
   }
   const nextItem = outline.find((it) => it.index === (state.index ?? -1) + 1) || null;
-  const itemWhere = (it) => `${chapter && it.chapter === chapter.number ? '' : `פרק ${it.chapter} · `}${it.type === 'boom' ? 'שאלת בום' : it.type === 'mines' ? 'שדה מוקשים' : `שאלה ${it.no}`}`;
+  const itemWhere = (it) => `${chapter && it.chapter === chapter.number ? '' : `פרק ${it.chapter} · `}${it.type === 'boom' ? 'שאלת בום' : it.type === 'mines' ? 'שדה מוקשים' : isTeamKind(it.type) ? `שאלה קבוצתית (${it.no})` : `שאלה ${it.no}`}`;
+  // מיקומי השאלות הקבוצתיות בפרק הנוכחי (לנקודות ההתקדמות)
+  const teamNos = chapter ? outline.filter((it) => it.chapter === chapter.number && isTeamKind(it.type)).map((it) => it.no) : [];
   // אישור רק כשמשהו הולך לאיבוד: תשובות שנמחקות או פרק שנסגר
   const jumpTo = (it) => {
     if (!it) return;
@@ -382,7 +399,7 @@ export default function Host() {
                 <>
                   <span className="hs-pos">
                     <small>פרק {chapter.number}{chapter.count ? ` מתוך ${chapter.count}` : ''}{chapter.title ? ` · ${chapter.title}` : ''}</small>
-                    <b>{qType === 'boom' ? 'שאלת בום' : qType === 'mines' ? 'שדה מוקשים' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
+                    <b>{qType === 'boom' ? 'שאלת בום' : qType === 'mines' ? 'שדה מוקשים' : isTeamQ ? 'שאלה קבוצתית' : `שאלה ${chapter.item_no || '—'}`}<span> / {chapter.items}</span></b>
                   </span>
                   {q && <TypeBadge type={q.type} />}
                   {stageText && <span className={`badge stage-badge stage-${state.stage}`}>{stageText}</span>}
@@ -413,14 +430,20 @@ export default function Host() {
               ) : <span className="hc-none">{game.status === 'ended' ? '🏆 הערב הסתיים' : 'אין פעולה ממתינה'}</span>}
               {/* המונה והשעון – רק בתוך פרק. לפני כן (טיוטה, לובי) הכפתור הראשי תופס את כל הרוחב */}
               {chapter && live && <div className="hc-live">
-                {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && (
+                {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && !isTeamQ && (
                   <span className="hs-count">
                     <b>{counts.answered ?? responded.size}</b>/{counts.active ?? 0}
                     <small>{respondedLabel}</small>
                   </span>
                 )}
-                {(timed || preTimed) && (
-                  <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': left / ringTotal }}>
+                {state.stage === 'team' && tm && (
+                  <span className="hs-count">
+                    <b>{tm.guessed ?? 0}</b>/{tm.players?.length ?? 0}
+                    <small>ניחשו</small>
+                  </span>
+                )}
+                {(timed || preTimed || teamTimed) && (
+                  <span className={`timer-ring ${left <= 5 ? 'urgent' : ''}`} style={{ '--p': Math.min(1, left / ringTotal) }}>
                     <b>{left}</b>
                   </span>
                 )}
@@ -456,7 +479,7 @@ export default function Host() {
               />
               <Tool
                 icon="⚡" label={secondary?.label || 'סגירה וחשיפה מיד'} k="S"
-                note={!secondary ? 'זמין כשהמענה פתוח' : secondary.action === 'end' ? 'בלי הפרקים שנשארו' : state.stage === 'boom' ? (qType === 'mines' ? 'מי שעדיין בשדה – שורד' : 'בלי לחכות לפגיעה') : 'בלי לחכות לטיימר'}
+                note={!secondary ? 'זמין כשהמענה פתוח' : secondary.action === 'end' ? 'בלי הפרקים שנשארו' : state.stage === 'boom' ? (qType === 'mines' ? 'מי שעדיין בשדה – שורד' : 'בלי לחכות לפגיעה') : state.stage === 'team' ? 'הקבוצה הקרובה מנצחת' : 'בלי לחכות לטיימר'}
                 disabled={busy || !secondary || isPaused} onClick={() => act(secondary.action, undefined, secondary.confirm)}
               />
               <Tool
@@ -523,7 +546,7 @@ export default function Host() {
 
           {/* ---------- מכאן ולמטה: פרטי השאלה, ההצבעות והתשובות ---------- */}
           {chapter && game.status === 'live' && phase !== 'chapter_end' && (
-            <Funnel chapter={chapter} counts={counts} finalists={finalists} stage={state.stage} qType={qType} />
+            <Funnel chapter={chapter} counts={counts} finalists={finalists} stage={state.stage} qType={qType} teamNos={teamNos} />
           )}
 
           {/* ---------- תוכן מרכזי ---------- */}
@@ -550,7 +573,10 @@ export default function Host() {
               </div>
             )}
 
-            {(phase === 'ready' || phase === 'question') && q && (
+            {(phase === 'ready' || phase === 'question' || phase === 'team') && q && isTeamQ && (
+              <TeamRoundPanel state={state} byId={byId} now={now} busy={busy || isPaused} act={act} />
+            )}
+            {(phase === 'ready' || phase === 'question') && q && !isTeamQ && (
               <QuestionPanel state={state} byId={byId} />
             )}
             {phase === 'ready' && !q && (
@@ -563,10 +589,12 @@ export default function Host() {
 
             {phase === 'chapter_end' && <ChapterEnd state={state} byId={byId} />}
 
-            {phase === 'ended' && <Podium players={players} />}
+            {phase === 'ended' && <Podium players={players} teams={state.teams} />}
 
             {state.avatarPick && <PickerPanel players={players} onPickFor={(p) => setEditing({ ...p, pickIcon: true })} />}
           </div>
+
+          {state.teams && <TeamsPanel state={state} players={players} waiting={waitingT} busy={busy} act={act} />}
 
           {game.status !== 'draft' && <YemotLog gameId={id} byId={byId} />}
         </section>
@@ -586,6 +614,12 @@ export default function Host() {
             <span title="סך הכול">👥 {counts.players ?? players.length}</span>
             <span title="מחוברים עכשיו בטלפון">📞 {players.filter((p) => p.online).length}</span>
             {players.some((p) => p.status === 'gallery') && <span title="ביציע">🪑 {players.filter((p) => p.status === 'gallery').length}</span>}
+            {state.teams && (
+              <span className="hp-teams" title="בקבוצת האש · בקבוצת הקרח">
+                <span className="team-mark is-fire">🔥</span>{players.filter((p) => p.team === 'fire').length}
+                {' '}<span className="team-mark is-ice">❄</span>{players.filter((p) => p.team === 'ice').length}
+              </span>
+            )}
             {(players.length + waiting.length > 0 || picking) && (
               <button
                 type="button" className={`btn btn-sm hp-pick-toggle ${picking ? 'btn-gold' : 'btn-outline'}`} aria-pressed={picking}
@@ -647,7 +681,7 @@ export default function Host() {
               : <EveningList players={players} show={match} pick={pick} onEdit={setEditing} />}
           {waiting.length > 0 && (!match || waiting.some(match)) && (
             <WaitingList
-              players={match ? waiting.filter(match) : waiting} pick={pick} onEdit={setEditing}
+              players={match ? waitingT.filter(match) : waitingT} pick={pick} onEdit={setEditing}
               open={['draft', 'lobby'].includes(phase)}
               over={state.max_players && players.length + waiting.length > state.max_players ? state.max_players : 0}
               onRemove={(p) => api(`/api/games/${id}/players/remove`, { method: 'POST', body: { player_ids: [p.id] } })
@@ -668,7 +702,7 @@ export default function Host() {
         player={editing} gameId={id} pickIcon={Boolean(editing?.pickIcon)} onClose={() => setEditing(null)} onChanged={reload}
         onSaved={() => { toast('הפרטים עודכנו'); setEditing(null); reload(); }}
       />
-      <GamePlayersDialog open={adding} gameId={id} fixed onClose={() => setAdding(false)} onDone={reload} />
+      <GamePlayersDialog open={adding} gameId={id} fixed teams={Boolean(state.teams)} onClose={() => setAdding(false)} onDone={reload} />
     </div>
   );
 }
@@ -688,13 +722,22 @@ function Tool({ icon, label, note, k, on, tone, title, disabled, onClick }) {
 }
 
 // ---------- משפך: כמה נשארו ----------
-function Funnel({ chapter, counts, finalists, stage, qType }) {
+function Funnel({ chapter, counts, finalists, stage, qType, teamNos = [] }) {
   const active = counts.active ?? 0;
   const r = chapter.elim_left ?? 0;
   const draw = chapter.elim === false ? (chapter.draw || 'all') : null;   // פרק בלי הדחות – שחקני כל בום מוגרלים
-  const quota = !isBoomKind(qType) && ['idle', 'open', 'closed', 'est_open', 'est_closed', 'poll_result'].includes(stage) ? (finalists == null || draw || !r ? 0 : elimQuota(active, r, finalists)) : null;
+  const team = isTeamKind(qType);   // שאלה קבוצתית – לא מדיחה
+  const quota = !isBoomKind(qType) && !team && ['idle', 'open', 'closed', 'est_open', 'est_closed', 'poll_result'].includes(stage) ? (finalists == null || draw || !r ? 0 : elimQuota(active, r, finalists)) : null;
   const boomNos = new Set(chapter.boom_nos || []);
   const minesNos = new Set(chapter.mines_nos || []);   // מתוך הבומים – שדה מוקשים
+  const teamSet = new Set(teamNos);                    // שאלות קבוצתיות
+  if (chapter.team_only) {
+    return (
+      <div className="funnel card">
+        <div className="funnel-text"><span>🔥❄ <b>פרק קבוצתי</b> – רק שאלות קבוצתיות: אין הדחות ואין מנצח בפרק</span></div>
+      </div>
+    );
+  }
   const dots = Array.from({ length: chapter.items || 0 }, (_, i) => i + 1);
   return (
     <div className="funnel card">
@@ -705,6 +748,7 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
           : finalists == null ? <span>פרק בלי בום – <b>אין הדחות</b></span>
           : <span>יעד <b>{finalists}</b> בבום</span>}
         {finalists != null && !draw && !isBoomKind(qType) && <><span>·</span><span>עוד <b>{r}</b> {r === 1 ? 'שאלת הדחה' : 'שאלות הדחה'}</span></>}
+        {team && <span className="funnel-quota is-team">🔥❄ שאלה קבוצתית – לא מדיחה, הנקודות לטבלת הערב</span>}
         {quota != null && !draw && <span className="funnel-quota">בשאלה הזו יודחו כ-<b>{quota}</b></span>}
       </div>
       {dots.length > 0 && (
@@ -712,8 +756,9 @@ function Funnel({ chapter, counts, finalists, stage, qType }) {
           {dots.map((n) => (
             <span
               key={n}
-              className={`cd ${boomNos.has(n) ? 'boom' : ''} ${n < chapter.item_no ? 'done' : ''} ${n === chapter.item_no ? 'now' : ''}`}
-            >{boomNos.has(n) ? (minesNos.has(n) ? '💣' : '💥') : n}</span>
+              className={`cd ${boomNos.has(n) ? 'boom' : ''} ${teamSet.has(n) ? 'team' : ''} ${n < chapter.item_no ? 'done' : ''} ${n === chapter.item_no ? 'now' : ''}`}
+              title={teamSet.has(n) ? 'שאלה קבוצתית' : undefined}
+            >{boomNos.has(n) ? (minesNos.has(n) ? '💣' : '💥') : teamSet.has(n) ? '🔥' : n}</span>
           ))}
         </div>
       )}
@@ -1270,6 +1315,372 @@ function MinesPanel({ state, byId, now }) {
   );
 }
 
+// ---------- שאלה קבוצתית (אש נגד קרח): לפני הסבב, בזמן הסבב והתוצאה ----------
+// המגמה כאן אובייקטיבית (▲ התקרב לתשובה). בטלפון של הקרח המילים הפוכות – זה רק בהשמעה
+const TEAM_TREND = { warmer: { t: 'התקרב', i: '▲', c: 'warmer' }, colder: { t: 'התרחק', i: '▼', c: 'colder' }, same: { t: 'אותו דבר', i: '＝', c: 'same' } };
+const pct = (h) => `${Math.round((Number(h) || 0) * 100)}%`;
+const guessVal = (o) => o?.value ?? o?.text;
+// ניחוש לתצוגה: מספר מעוצב, או מילה (אם הגיע כרצף מקשים – האותיות שעל המקשים)
+function teamGuessText(tm, v) {
+  if (v == null || v === '') return '—';
+  if (tm?.kind !== 'word') return Number.isFinite(Number(v)) ? fmtNum(v) : String(v);
+  const s = String(v);
+  if (/^[1-9]+$/.test(s) && Array.isArray(tm.tiles)) return withFinal([...s].map((d) => tm.tiles[Number(d) - 1] || '?'));
+  return s;
+}
+
+// סימון הקבוצה ליד שם שחקן
+function TeamMark({ team }) {
+  const t = TEAM[team];
+  if (!t) return null;
+  return <span className={`team-mark is-${team}`} title={t.name}>{t.icon}</span>;
+}
+
+// מילת החום כפי שהקבוצה שומעת אותה (באש מחפשים חום, בקרח – קור)
+function BandChip({ team, heat }) {
+  const w = teamBandWord(team, heat);
+  return <span className="tb-chip" style={{ '--c': TEAM_WORD_COLOR[w] || '#1F8A4C' }}>{w}</span>;
+}
+
+// לוח 9 האותיות של מילה קבוצתית (רק אצל המנחה: מה במילה, מה מסיח ומה כבר נעלם)
+function TeamTiles({ tm }) {
+  if (!Array.isArray(tm?.tiles)) return null;
+  const inWord = new Set(tm.ans || []);
+  return (
+    <div className="tr-tiles" dir="ltr" aria-label="הלוח: 9 האותיות על המקשים">
+      {tm.tiles.map((l, i) => {
+        const rm = tm.removed?.[i] ?? tm.removed?.[String(i)];
+        return (
+          <span
+            key={i} className={`tk-tile ${inWord.has(i) ? 'is-word' : 'is-decoy'} ${rm ? 'is-removed' : ''}`}
+            title={rm ? `נעלמה${TEAM[rm.by] ? ` – לטובת ${TEAM[rm.by].name}` : ''}` : inWord.has(i) ? 'אות מהמילה' : 'אות מסיחה'}
+          >
+            <span className="tk-key">{i + 1}</span><b>{l}</b>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function TeamRoundPanel({ state, byId, now, busy, act }) {
+  const { question: q, stage } = state;
+  const tm = state.team || null;
+  const kind = tm?.kind || (q?.type === 'team_word' ? 'word' : 'number');
+  const running = stage === 'team';
+  const ended = stage === 'team_end';
+  const res = tm?.result || null;
+  const score = state.teams?.score || {};
+  const sec = tm?.sec ?? q?.time_limit_sec ?? 90;
+  const points = tm?.points ?? q?.team_points ?? 100;
+  const bonus = tm?.bonus ?? q?.hit_bonus ?? 50;
+  const answer = tm?.answer ?? q?.answer_value;
+  const word = tm?.word ?? q?.word ?? '';
+  const unit = tm?.unit ?? q?.unit ?? '';
+  const range = tm?.range ?? (q?.range_min != null && q?.range_max != null ? { min: q.range_min, max: q.range_max } : null);
+  const burn = tm?.burn_sec ?? q?.burn_sec ?? 0;
+  const left = running && tm?.end_at ? Math.max(0, Math.ceil((tm.end_at - now) / 1000)) : null;
+  const burnIn = running && tm?.next_burn_at ? Math.max(0, Math.ceil((tm.next_burn_at - now) / 1000)) : null;
+  const inRound = tm?.players || [];
+  const members = (t) => inRound.filter((pid) => byId[pid]?.team === t);
+  const guessedIn = (t) => members(t).filter((pid) => tm?.last?.[pid] ?? tm?.last?.[String(pid)]).length;
+  const best = tm?.best || {};
+  const bf = best.fire?.heat ?? -1;
+  const bi = best.ice?.heat ?? -1;
+  const lead = bf === bi ? null : bf > bi ? 'fire' : 'ice';
+  const winName = res?.pid != null ? byId[res.pid]?.name : null;
+  const keys = kind === 'word' && Array.isArray(tm?.ans) ? tm.ans.map((i) => i + 1).join('') : null;
+  return (
+    <div className="boom-panel team-live">
+      <div className="boom-top">
+        <h2>{QTYPES[typeOf(q?.type)]?.icon || '🔥'} {q?.text || (kind === 'word' ? 'מילה קבוצתית' : 'מספר קבוצתי')}</h2>
+        <span className="badge badge-team">🔥 אש נגד קרח ❄ · לא מדיחה</span>
+        <div className="boom-target">
+          {kind === 'word'
+            ? <>🎯 המילה: <b>{word || '—'}</b>{keys && <> · מקישים <b dir="ltr">{keys}</b></>}</>
+            : <>🎯 התשובה: <b>{answer != null && answer !== '' ? fmtNum(answer) : '—'}</b>{unit ? ` ${unit}` : ''}</>}
+          {' '}<small>(רק אתם רואים)</small>
+        </div>
+      </div>
+
+      <p className="tr-meta">
+        <span>⏱ <b>{sec}</b> שניות לסבב</span>
+        <span>🏆 <b>{fmt(points)}</b> נק׳ לכל מי שניחש בקבוצה המנצחת</span>
+        {bonus > 0 && <span>🎯 +<b>{fmt(bonus)}</b> למי שפוגע</span>}
+        {kind === 'number' && range && <span>↔ בין {fmtNum(range.min)} ל-{fmtNum(range.max)}</span>}
+        {kind === 'word' && <span>🔤 {tm?.length ?? [...word].length} אותיות{burn > 0 ? ` · אות מסיחה נעלמת כל ${burn} שניות` : ''}</span>}
+      </p>
+
+      {kind === 'word' && (Array.isArray(tm?.tiles)
+        ? <TeamTiles tm={tm} />
+        : <p className="hint">הלוח (9 אותיות מעורבבות על המקשים) נבנה ברגע שהסבב נפתח.</p>)}
+
+      {running && (
+        <div className="tr-live">
+          <span className={`tr-clock ${left != null && left <= 10 ? 'urgent' : ''}`}>
+            <b>{left ?? '—'}</b><small>שניות נשארו</small>
+          </span>
+          <span className="tr-count">
+            <b>{fmt(tm?.guesses ?? 0)}</b> ניחושים · <b>{tm?.guessed ?? 0}</b>/{inRound.length} שחקנים ניחשו
+            {burnIn != null && <small> · אות נעלמת בעוד {burnIn} שנ׳</small>}
+          </span>
+          <span className="tr-btns">
+            <button type="button" className="btn btn-outline" disabled={busy} title="הארכת הסבב החי ב-30 שניות" onClick={(e) => { e.currentTarget.blur(); act('team/extend', { sec: 30 }); }}>
+              +30 שניות
+            </button>
+            <button
+              type="button" className="btn btn-primary" disabled={busy}
+              onClick={(e) => { e.currentTarget.blur(); act('reveal', undefined, 'לסיים את הסבב עכשיו? הקבוצה שהניחוש שלה הכי קרוב – מנצחת.'); }}
+            >🏁 סיום הסבב והכרעה</button>
+          </span>
+        </div>
+      )}
+
+      {(running || ended) && tm && (
+        <div className="tr-teams">
+          {TEAM_KEYS.map((t) => {
+            const b = best[t];
+            const win = ended && res?.team === t;
+            return (
+              <div key={t} className={`tr-team is-${t} ${win ? 'win' : ''} ${running && lead === t ? 'lead' : ''}`}>
+                <div className="tr-team-h">
+                  <b>{TEAM[t].icon} {TEAM[t].name}</b>
+                  {running && lead === t && <span className="tr-lead">מובילה</span>}
+                  {win && <span className="tr-lead">🏆 לקחה את הסבב</span>}
+                  <small>{guessedIn(t)}/{members(t).length} ניחשו</small>
+                </div>
+                {b ? (
+                  <div className="tr-best">
+                    <span className="tr-best-v" dir="auto">{teamGuessText(tm, guessVal(b))}</span>
+                    <BandChip team={t} heat={b.heat} />
+                    <b className="tr-pct">{pct(b.heat)}</b>
+                    <small>הכי קרוב: {byId[b.pid]?.name || '—'}</small>
+                  </div>
+                ) : <div className="tr-best muted">עוד אין ניחוש</div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(running || ended) && tm?.log?.length > 0 && (
+        <ol className="tr-log" aria-label="הניחושים האחרונים">
+          {[...tm.log].reverse().map((e) => {
+            const tr = TEAM_TREND[e.trend];
+            return (
+              <li key={e.seq ?? `${e.pid}-${e.at}`} className={`is-${e.team} ${e.exact ? 'hit' : ''}`}>
+                <TeamMark team={e.team} />
+                <b className="tr-log-name">{byId[e.pid]?.name || '—'}</b>
+                <span className="tr-log-v" dir="auto">{teamGuessText(tm, guessVal(e))}</span>
+                {e.exact ? <span className="tb-chip" style={{ '--c': '#1F8A4C' }}>🎯 פגיעה!</span>
+                  : <><BandChip team={e.team} heat={e.heat} /><small>{pct(e.heat)}</small></>}
+                {tr && !e.exact && <span className={`trend ${tr.c}`}>{tr.i} {tr.t}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {ended && res && (
+        <div className={`tr-result is-${res.team || 'none'}`}>
+          {res.team ? (
+            <>
+              <b>{TEAM[res.team].icon} {TEAM[res.team].name} לקחה את הסבב!</b>
+              <span>
+                {res.timeout
+                  ? <>נגמר הזמן – הניחוש הכי קרוב: <b>{teamGuessText(tm, res.value)}</b> ({pct(res.heat)}){winName ? ` של ${winName}` : ''}</>
+                  : <>🎯 {winName || 'שחקן'} פגע/ה: <b>{teamGuessText(tm, res.value)}</b></>}
+              </span>
+              <span>+{fmt(res.points ?? points)} לכל מי שניחש בקבוצה{!res.timeout && winName ? ` · +${fmt(res.bonus ?? bonus)} בונוס ל${winName}` : ''} · לטבלת הערב</span>
+            </>
+          ) : <b>אף אחד לא ניחש – אין קבוצה מנצחת בסבב (אין נקודות)</b>}
+          <span className="tr-score">תוצאת הסבבים: 🔥 <b>{score.fire ?? 0}</b> : <b>{score.ice ?? 0}</b> ❄</span>
+          {tm?.final && <small>זו הייתה השאלה הקבוצתית האחרונה – המסך מציג עכשיו את ניצחון הקבוצה.</small>}
+        </div>
+      )}
+
+      <p className="hint" style={{ marginTop: 10 }}>
+        {running
+          ? <>הסבב רץ לבד: כל שחקן מנחש בטלפון שוב ושוב ושומע {kind === 'word' ? 'כמה קרוב הוא למילה' : 'כמה קרוב הוא למספר'} – באש מחפשים חום, בקרח מחפשים קור.
+            פגיעה מדויקת מסיימת מיד; אחרת, בסוף הזמן מנצחת הקבוצה עם הניחוש הכי קרוב.</>
+          : ended ? <>בלחיצה הבאה – הפריט הבא במשחק. השאלה הקבוצתית לא מדיחה, והנקודות נכנסות רק לטבלת הערב.</>
+            : <>בפתיחת הסבב כל השחקנים{state.teams?.who === 'active' ? ' הפעילים בפרק' : ''} מנחשים בטלפון שוב ושוב{kind === 'word' ? ' (מקישים את מספרי המקשים של האותיות)' : ''}, עד פגיעה או עד סוף הזמן.
+              את הקבוצות אפשר לסדר בלוח "קבוצות" למטה – עד שהסבב נפתח.</>}
+      </p>
+    </div>
+  );
+}
+
+// ---------- לוח הקבוצות: שיבוץ, הגרלה, אופן החלוקה ומסך הקבוצות ----------
+function TeamsPanel({ state, players, waiting, busy, act }) {
+  const t = state.teams;
+  const [open, setOpen] = useState(true);
+  const { stage } = state;
+  const locked = stage === 'team';   // בזמן סבב פעיל אי אפשר להעביר שחקנים
+  const ended = state.game.status === 'ended';
+  const off = busy || locked || ended;
+  const mode = TEAM_MODES[t.mode] ? t.mode : 'auto';
+  const who = TEAM_WHO[t.who] ? t.who : 'all';
+  const people = [
+    ...players.map((p) => ({ ...p, pre: false })),
+    ...waiting.filter((w) => !players.some((p) => p.id === w.id)).map((w) => ({ ...w, pre: true })),
+  ];
+  const inTeam = (k) => people.filter((p) => p.team === k);
+  const none = people.filter((p) => !TEAM[p.team]);
+  const score = t.score || {};
+  const move = (e, ids, team) => { e.currentTarget.blur(); act('teams/move', { player_ids: ids, team }); };
+  const run = (e, action, body, confirmText) => { e.currentTarget.blur(); act(action, body, confirmText); };
+  // מסך הקבוצות – בין שאלות בלבד (לא בזמן מענה, הצגה או סבב)
+  const busyStage = PRE.includes(stage) || TIMED.includes(stage) || ['boom', 'team'].includes(stage);
+  const canShow = state.game.status === 'live' && (t.show || !busyStage);
+  return (
+    <div className={`card teams-panel ${locked ? 'is-locked' : ''}`}>
+      <div className="tp-head">
+        <h2>🔥 קבוצות ❄</h2>
+        <span className="tp-score" title="כמה סבבים כל קבוצה לקחה">
+          <span className="is-fire">🔥 <b>{score.fire ?? 0}</b></span>
+          <span className="tp-colon">:</span>
+          <span className="is-ice"><b>{score.ice ?? 0}</b> ❄</span>
+        </span>
+        <small className="tp-played">{t.played ?? 0} מתוך {t.total ?? 0} שאלות קבוצתיות</small>
+        <button type="button" className="link-btn tp-skip tp-toggle" aria-expanded={open} onClick={(e) => { e.currentTarget.blur(); setOpen(!open); }}>
+          {open ? 'הסתרה ▴' : 'הצגה ▾'}
+        </button>
+      </div>
+
+      {open && (
+        <>
+          <div className="tp-settings">
+            <div className="tp-set">
+              <span className="tp-lbl">חלוקה לקבוצות:</span>
+              <div className="seg small" role="radiogroup" aria-label="חלוקה לקבוצות">
+                {Object.entries(TEAM_MODES).map(([k, m]) => (
+                  <button
+                    key={k} type="button" role="radio" aria-checked={mode === k} title={m.desc}
+                    className={`tp-skip ${mode === k ? 'on' : ''}`} disabled={busy || ended}
+                    onClick={(e) => { if (mode !== k) run(e, 'teams/mode', { mode: k }); }}
+                  >{m.icon} {m.short || m.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="tp-set">
+              <span className="tp-lbl">מי משחק:</span>
+              <div className="seg small" role="radiogroup" aria-label="מי משחק בשאלות הקבוצתיות">
+                {Object.entries(TEAM_WHO).map(([k, w]) => (
+                  <button
+                    key={k} type="button" role="radio" aria-checked={who === k} title={w.desc}
+                    className={`tp-skip ${who === k ? 'on' : ''}`} disabled={busy || ended}
+                    onClick={(e) => { if (who !== k) run(e, 'teams/mode', { who: k }); }}
+                  >{w.label}</button>
+                ))}
+              </div>
+            </div>
+            <p className="hint tp-desc">{TEAM_MODES[mode].desc} {TEAM_WHO[who].desc}</p>
+          </div>
+
+          <div className="tp-actions">
+            <button
+              type="button" className="btn btn-outline btn-sm tp-skip" disabled={off || people.length < 2}
+              title="חלוקה אקראית של כל השחקנים לשתי קבוצות שוות"
+              onClick={(e) => run(e, 'teams/shuffle', { how: 'random' }, 'להגריל עכשיו את כל השחקנים לשתי קבוצות שוות? השיבוץ הנוכחי יוחלף.')}
+            >🎲 הגרלה עכשיו</button>
+            <button
+              type="button" className="btn btn-outline btn-sm tp-skip" disabled={off || people.length < 2}
+              title="הראשון לאש, השני לקרח, וכן הלאה – לפי סדר ההצטרפות"
+              onClick={(e) => run(e, 'teams/shuffle', { how: 'join' }, 'לחלק את כל השחקנים לסירוגין לפי סדר ההצטרפות? השיבוץ הנוכחי יוחלף.')}
+            >↔ לפי סדר ההצטרפות</button>
+            <button
+              type="button" className={`btn btn-sm tp-skip ${t.show ? 'btn-primary' : 'btn-outline'}`} aria-pressed={Boolean(t.show)}
+              disabled={busy || !canShow}
+              title={canShow ? 'מסך הקבוצות באולם – כדי שכל אחד יראה באיזו קבוצה הוא' : 'אפשר להציג בין שאלות (לא בזמן מענה או סבב)'}
+              onClick={(e) => run(e, 'teams/show', { show: !t.show })}
+            >🖥 {t.show ? 'הסתרת הקבוצות מהמסך' : 'הצגת הקבוצות במסך'}</button>
+          </div>
+
+          {locked && <p className="tp-lock">⛔ בזמן סבב פעיל אי אפשר להעביר שחקנים – רק לפניו או אחריו.</p>}
+
+          <div className="tp-cols">
+            {TEAM_KEYS.map((k) => {
+              const list = inTeam(k);
+              const other = k === 'fire' ? 'ice' : 'fire';
+              return (
+                <div key={k} className={`tp-col is-${k}`}>
+                  <div className="tp-col-h"><span>{TEAM[k].icon} {TEAM[k].name}</span><b>{list.length}</b></div>
+                  <ul className="tp-chips">
+                    {list.map((p) => (
+                      <li key={p.id} className={`tp-chip ${p.pre ? 'is-pre' : ''}`}>
+                        <button
+                          type="button" className="tp-move tp-skip" disabled={off}
+                          title={`${p.name}${p.pre ? ' · נרשם/ה מראש ועוד לא התקשר/ה' : ''} – לחיצה מעבירה ל${TEAM[other].name}`}
+                          onClick={(e) => move(e, [p.id], other)}
+                        >
+                          <Avatar avatar={p.avatar} name={p.name} size={22} />
+                          <span className="tp-name">{p.name}</span>
+                          {p.pre && <small aria-label="נרשם מראש">⏳</small>}
+                          <i className="tp-to-other" aria-hidden>→{TEAM[other].icon}</i>
+                        </button>
+                        {mode === 'manual' && (
+                          <button
+                            type="button" className="tp-x tp-skip" disabled={off} title="הוצאה מהקבוצה (חזרה לממתינים לשיבוץ)"
+                            aria-label={`הוצאת ${p.name} מהקבוצה`} onClick={(e) => move(e, [p.id], null)}
+                          >×</button>
+                        )}
+                      </li>
+                    ))}
+                    {!list.length && <li className="tp-empty">אין עדיין שחקנים</li>}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+
+          {none.length > 0 && (
+            <div className="tp-none">
+              <div className="tp-col-h">
+                <span>⏳ ממתינים לשיבוץ</span><b>{none.length}</b>
+                {none.length > 1 && (
+                  <button
+                    type="button" className="link-btn tp-skip" disabled={off}
+                    title="כל הממתינים נכנסים לקבוצות לסירוגין, כך שהקבוצות יישארו שוות"
+                    onClick={(e) => {
+                      // לסירוגין, החל מהקבוצה הקטנה
+                      const f = inTeam('fire').length;
+                      const i = inTeam('ice').length;
+                      const first = f <= i ? 'fire' : 'ice';
+                      const second = first === 'fire' ? 'ice' : 'fire';
+                      const a = none.filter((_, n) => n % 2 === 0).map((p) => p.id);
+                      const b = none.filter((_, n) => n % 2 === 1).map((p) => p.id);
+                      e.currentTarget.blur();
+                      act('teams/move', { player_ids: a, team: first }).then(() => (b.length ? act('teams/move', { player_ids: b, team: second }) : null));
+                    }}
+                  >שיבוץ כולם לסירוגין</button>
+                )}
+              </div>
+              <ul className="tp-chips">
+                {none.map((p) => (
+                  <li key={p.id} className={`tp-chip tp-wait ${p.pre ? 'is-pre' : ''}`}>
+                    <Avatar avatar={p.avatar} name={p.name} size={22} />
+                    <span className="tp-name">{p.name}</span>
+                    {p.pre && <small aria-label="נרשם מראש">⏳</small>}
+                    <button type="button" className="tp-to is-fire tp-skip" disabled={off} title={`ל${TEAM.fire.name}`} onClick={(e) => move(e, [p.id], 'fire')}>🔥</button>
+                    <button type="button" className="tp-to is-ice tp-skip" disabled={off} title={`ל${TEAM.ice.name}`} onClick={(e) => move(e, [p.id], 'ice')}>❄</button>
+                  </li>
+                ))}
+              </ul>
+              {mode === 'manual' && <p className="hint">מי שלא ישובץ עד שהשאלה הקבוצתית נפתחת – ייכנס לבד לקבוצה הקטנה.</p>}
+            </div>
+          )}
+
+          <p className="hint tp-foot">
+            לחיצה על שחקן מעבירה אותו לקבוצה השנייה{people.some((p) => p.pre) ? ' · ⏳ נרשם מראש ועוד לא התקשר' : ''}.
+            {mode === 'draw' ? ' לפני כל שאלה קבוצתית המערכת מגרילה מחדש.' : ''} הנקודות הקבוצתיות נכנסות לטבלת הערב בלבד.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---------- סוף פרק ----------
 function ChapterEnd({ state, byId }) {
   const { chapter, boom } = state;
@@ -1298,6 +1709,8 @@ function ChapterEnd({ state, byId }) {
           <b>{w.name}</b>
           <span>מנצח/ת בפרק 🏆{boom?.bonus ? ` · +${fmt(boom.bonus)}` : share != null ? ` · שדה מוקשים +${fmt(share)}` : ''}</span>
         </div>
+      ) : chapter?.team_only && state.teams ? (
+        <TeamScore teams={state.teams} note="פרק קבוצתי – בלי מנצח בפרק" />
       ) : <p className="big-note">אין מנצח בפרק</p>}
       <p className="hint">
         {more ? `בפרק הבא כל השחקנים חוזרים והניקוד של הפרק מתאפס. נשארו עוד ${chapter.count - chapter.number} פרקים.` : 'זה היה הפרק האחרון. אפשר לסיים את הערב ולהציג את הפודיום.'}
@@ -1308,11 +1721,25 @@ function ChapterEnd({ state, byId }) {
   );
 }
 
-function Podium({ players }) {
+// תוצאת הסבבים של הקבוצות (סוף פרק קבוצתי / סוף הערב)
+function TeamScore({ teams, note }) {
+  const f = teams?.score?.fire ?? 0;
+  const i = teams?.score?.ice ?? 0;
+  const lead = f === i ? null : f > i ? 'fire' : 'ice';
+  return (
+    <div className="team-score-box">
+      <span className="tsb-row"><span className="is-fire">🔥 {TEAM.fire.short} <b>{f}</b></span><span>:</span><span className="is-ice"><b>{i}</b> {TEAM.ice.short} ❄</span></span>
+      <small>{lead ? `${TEAM[lead].name} ${note ? 'מובילה' : 'ניצחה'} בשאלות הקבוצתיות` : 'שוויון בין הקבוצות'}{note ? ` · ${note}` : ''}</small>
+    </div>
+  );
+}
+
+function Podium({ players, teams = null }) {
   const sorted = sortEvening(players);
   return (
     <div className="host-stage">
       <p className="big-note">הערב הסתיים 🏆</p>
+      {teams && (teams.played ?? 0) > 0 && <TeamScore teams={teams} />}
       <div className="final-podium">
         {sorted.slice(0, 3).map((p, i) => (
           <div key={p.id} className={`fp fp-${i + 1}`}>
@@ -1387,7 +1814,7 @@ function WaitingList({ players, open, over, pick = null, onEdit, onRemove }) {
           <li key={p.id} className={pickCls(pick, p)} onClick={pickClick(pick, p)}>
             <PickBox pick={pick} player={p} />
             <Avatar avatar={p.avatar} name={p.name} size={28} />
-            <span className="hp-name"><b>{p.name}</b><small dir="ltr">{p.phone}</small></span>
+            <span className="hp-name"><b><TeamMark team={p.team} />{p.name}</b><small dir="ltr">{p.phone}</small></span>
             <EditButton player={p} onEdit={onEdit} />
             <button
               type="button" className="hp-edit" title={`הסרת ${p.name} מהמשחק`} aria-label={`הסרת ${p.name} מהמשחק`}
@@ -1420,7 +1847,7 @@ function ChapterList({ players, show = null, pick = null, responded, elimination
               {responded.has(p.id) && <span className="hp-check" title="הגיב">✓</span>}
             </span>
             <span className="hp-name">
-              <b>{p.name}</b>
+              <b><TeamMark team={p.team} />{p.name}</b>
               <small>
                 <span className={`st-label st-${p.status}`}>{st.label}</span>
                 {p.eliminated_at != null && p.status !== 'active' && <span>· בשאלה {p.eliminated_at}</span>}
@@ -1454,7 +1881,7 @@ function OnlineList({ players, show = null, pick = null, onEdit }) {
             <span className="rank" title={p.online ? 'מחובר' : 'לא בשיחה'}>{p.online ? '🟢' : '⚪'}</span>
             <Avatar avatar={p.avatar} name={p.name} size={34} />
             <span className="hp-name">
-              <b>{p.name}</b>
+              <b><TeamMark team={p.team} />{p.name}</b>
               <small>
                 <span className={`st-label st-${p.status}`}>{st.label}</span>
                 {p.phone && <span dir="ltr"> · {p.phone}</span>}
@@ -1482,7 +1909,7 @@ function EveningList({ players, show = null, compact = false, pick = null, onEdi
           <PickBox pick={pick} player={p} />
           <span className="rank">{p.rank}</span>
           <Avatar avatar={p.avatar} name={p.name} size={compact ? 28 : 34} />
-          <span className="hp-name"><b>{p.name}</b>{show && p.phone && <small dir="ltr">{p.phone}</small>}</span>
+          <span className="hp-name"><b><TeamMark team={p.team} />{p.name}</b>{show && p.phone && <small dir="ltr">{p.phone}</small>}</span>
           <span className="wins" title="ניצחונות בפרקים">{p.chapter_wins ? `🏆×${p.chapter_wins}` : ''}</span>
           <b className="hp-score" title="ניקוד הערב">{fmt(p.evening_score)}</b>
           {onEdit && <EditButton player={p} onEdit={onEdit} />}

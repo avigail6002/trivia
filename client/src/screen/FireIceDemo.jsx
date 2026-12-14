@@ -1,15 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import Avatar from '../components/Avatar.jsx';
 import { sound } from './sound.js';
 import { confetti, disposeConfetti } from './confetti.js';
-import { Embers, QuestionText, ThermalEdges } from './parts.jsx';
-import { FireIceFX, GRID } from './fireiceFx.js';
+import { Embers, ThermalEdges } from './parts.jsx';
+import { FireIceFX } from './fireiceFx.js';
+import {
+  CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiTopBar, NumberCenter, RoundCard as FiRoundCard, TeamPanel, WordBoard,
+  baseOf, bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, targetFor, teamLayout, tilePos, withFinal,
+} from './fireice.jsx';
 import '../styles/screen.css';
 import '../styles/fireice.css';
 
 // ===== הדמיה: "אש נגד קרח" – בום קבוצתי =====
 // /screen/demo-fireice       – משחק מלא: סבב מספר, סבב מילה, ואם צריך – סבב מספר מכריע.
 // /screen/demo-fireice-word  – סבבי מילה בלבד.
+// #q=<JSON> – שאלה אחת מהניהול (כפתור "איך זה נראה"): סבב אחד בלבד, ואז הסוף.
+//   {"kind":"number","q":"...","ans":969,"min":1,"max":1000} · {"kind":"word","word":"גחלת","clue":"...","decoys":"שרמקנ"} (min/max/decoys – לא חובה)
 // עצמאית לגמרי, בלי שרת ובלי ניהול: שחקנים מדומים "מקישים" בעצמם, כדי לראות איך זה נראה ומרגיש.
 // העיצוב בנוי מהרכיבים של מסך המשחק: הרצועה העליונה, תיבת השאלה, משבצות המספר הסודי (כמו בבום),
 // תגיות השם והחום של השחקנים, פיד הניחושים, לוח 3×3 (כמו בשדה מוקשים) והאש והקרח בפינות.
@@ -35,7 +40,6 @@ const REMOVE_FIRST = 15000;
 const REMOVE_EVERY = 13000;
 const WINS = 2;
 
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 function shuffle(arr) {
@@ -57,40 +61,6 @@ function makePlayers(perTeam) {
   }));
 }
 
-// ---- פריסה (rem של הבמה 120×67.5) ----
-// עמודת כל קבוצה: שתי עמודות משנה; הראשון בכל שורה – בצד החיצוני של המסך
-const AV_FOR = { 4: 7.4, 6: 6.4, 8: 4.8 };
-function posOf(p, perTeam) {
-  const av = AV_FOR[perTeam] ?? 6;
-  const pitch = av + 6;   // אייקון + שם + תגית + רווח
-  const rows = Math.ceil(perTeam / 2);
-  const y0 = 22.4 + (44 - rows * pitch) / 2;   // מתחת לראש העמודה ועד תחתית המסך
-  const outer = p.slot % 2 === 0;
-  const x = p.team === 'fire' ? (outer ? 111.4 : 98.6) : (outer ? 8.6 : 21.4);
-  return { x, y: y0 + av / 2 + Math.floor(p.slot / 2) * pitch, av };
-}
-// היריה יוצאת מהצד של האייקון שפונה למרכז
-function shotFrom(p, perTeam) {
-  const { x, y, av } = posOf(p, perTeam);
-  return { x: x + (p.team === 'fire' ? -1 : 1) * (av / 2 + 0.3), y };
-}
-// משבצות המספר הסודי (כמו בבום)
-const DIG = { w: 6.8, h: 8.2, gap: 0.7, y: 35.5 };
-// משבצות המילה: האות הראשונה מימין
-const SLOT = { w: 6, h: 7.4, pitch: 6.8, y: 31.9 };
-const slotPos = (i, L) => ({ x: 60 + ((L - 1) / 2 - i) * SLOT.pitch, y: SLOT.y });
-function tilePos(i) {
-  const col = i % 3;
-  const row = Math.floor(i / 3);
-  return { x: GRID.x + (col - 1) * (GRID.tw + GRID.gap), y: GRID.y + (row - 1) * (GRID.th + GRID.gap) };
-}
-// לאן נוחתות היריות: המספר הסודי / לוח האותיות
-function targetFor(def) {
-  if (def.kind === 'word') return { x: GRID.x, y: GRID.y, hw: (3 * GRID.tw + 2 * GRID.gap) / 2, hh: (3 * GRID.th + 2 * GRID.gap) / 2 };
-  const n = String(def.ans).length;
-  return { x: 60, y: DIG.y, hw: (n * DIG.w + (n - 1) * DIG.gap) / 2 + 0.4, hh: DIG.h / 2 };
-}
-
 // ---- השאלות של ההדגמה ----
 const NUMBER_QS = [
   { q: 'כמה שנים חי מתושלח?', ans: 969, min: 1, max: 1000 },
@@ -102,17 +72,48 @@ const WORD_QS = [
   { word: 'מדחום', clue: 'מודד כמה חם וכמה קר', decoys: 'שלתנק' },
   { word: 'כפור', clue: 'שכבה לבנה ודקה על החלון בבוקר קר', decoys: 'גתלשמ' },
 ];
-function roundsFor(content) {
+function roundsFor(content, custom) {
+  if (custom) return [custom];
   if (content === 'number') return NUMBER_QS.map((q) => ({ kind: 'number', ...q }));
   if (content === 'word') return WORD_QS.map((q) => ({ kind: 'word', ...q }));
   return [{ kind: 'number', ...NUMBER_QS[0] }, { kind: 'word', ...WORD_QS[0] }, { kind: 'number', ...NUMBER_QS[1] }];
 }
 
-// ---- מילים: אותיות סופיות נכתבות על האריח בצורתן הרגילה ----
-const FINAL_TO_BASE = { 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ' };
-const BASE_TO_FINAL = { 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' };
-const baseOf = (ch) => FINAL_TO_BASE[ch] || ch;
-const withFinal = (letters) => letters.map((l, i) => (i === letters.length - 1 && BASE_TO_FINAL[l]) || l);
+// ---- שאלה אחת מהניהול (#q=...) – כפתור "איך זה נראה" בטופס השאלה ----
+const HEB = /[\u05D0-\u05EA]/;
+const ALEF_BET = 'אבגדהוזחטיכלמנסעפצקרשת';
+function parseCustom(o) {
+  if (!o || typeof o !== 'object') return null;
+  if (o.kind === 'word') {
+    const word = [...String(o.word || '')].filter((c) => HEB.test(c)).join('');
+    const letters = [...word].map(baseOf);
+    const uniq = [...new Set(letters)];
+    if (letters.length < 2 || letters.length > 9 || uniq.length > 9) return null;
+    // המסיחים שנכתבו (בלי אותיות מהמילה), ומה שחסר עד 9 – אותיות אקראיות
+    const own = [...new Set([...String(o.decoys || '')].filter((c) => HEB.test(c)).map(baseOf))].filter((c) => !uniq.includes(c));
+    const fill = shuffle([...ALEF_BET].filter((c) => !uniq.includes(c) && !own.includes(c)));
+    return { kind: 'word', word, clue: String(o.clue || o.q || '').trim() || 'מה המילה?', decoys: [...own, ...fill].join(''), custom: true };
+  }
+  const ans = Math.round(Number(o.ans));
+  if (!Number.isFinite(ans) || ans < 0) return null;
+  const lo = o.min === '' || o.min == null ? null : Number(o.min);
+  const hi = o.max === '' || o.max == null ? null : Number(o.max);
+  const range = lo != null && hi != null && Number.isFinite(lo) && Number.isFinite(hi) && lo <= ans && hi >= ans;
+  return {
+    kind: 'number', q: String(o.q || '').trim() || 'מה המספר הסודי?', ans,
+    min: range ? lo : null, max: range ? hi : null, unit: String(o.unit || '').trim() || null, custom: true,
+  };
+}
+function customFromHash() {
+  const raw = new URLSearchParams(window.location.hash.slice(1)).get('q');
+  if (!raw) return null;
+  try { return parseCustom(JSON.parse(raw)); } catch { return null; }
+}
+// גבולות הניחושים של השחקנים המדומים (בלי טווח – עד פי שניים מהתשובה)
+const loOf = (def) => def.min ?? 0;
+const hiOf = (def) => def.max ?? Math.max(10, def.ans * 2);
+
+// ---- מילים ----
 function buildWord(def) {
   const letters = [...def.word].map(baseOf);
   const uniq = [...new Set(letters)];
@@ -134,34 +135,11 @@ function wordHeat(g, ans) {
   return (exact + 0.5 * mis) / ans.length;
 }
 
-// ---- המשוב בטלפון: באש מחפשים חום, בקרח – קור ----
-const LOS = [0.9, 0.7, 0.4, 0.15, 0];
-const BANDS = { fire: ['רותח', 'חם', 'פושר', 'קר', 'קפוא'], ice: ['קפוא', 'קר', 'פושר', 'חם', 'רותח'] };
-const bandWord = (team, h) => BANDS[team][LOS.findIndex((lo) => h >= lo)];
-// צבע לפי המילה ששומעים (שפת הצבעים של המשחק: רותח = כתום, קפוא = כחול)
-const WORD_COLOR = { 'רותח': '#FF5A0A', 'חם': '#FF8A1F', 'פושר': '#F2C14E', 'קר': '#4FB3E8', 'קפוא': '#2F6FD6' };
-const HIT_COLOR = '#FFD23F';
-// החץ = מה ששומעים: "התחממת" ▲ / "התקררת" ▼ (בקרח – התקררת זה טוב)
-function tempArrow(team, trend) {
-  if (trend == null) return null;
-  if (trend === 0) return { a: '●', c: 'is-same' };
-  const warmer = team === 'fire' ? trend > 0 : trend < 0;
-  return warmer ? { a: '▲', c: 'is-warm' } : { a: '▼', c: 'is-cold' };
-}
-const TEAM = {
-  fire: { name: 'קבוצת האש', short: 'האש', ic: '🔥', seek: 'מחפשים חום' },
-  ice: { name: 'קבוצת הקרח', short: 'הקרח', ic: '❄', seek: 'מחפשים קור' },
-};
-const CONFETTI = {
-  fire: ['#FFF1C9', '#FFD23F', '#FF9A1F', '#FF5A0A', '#F7F3EA'],
-  ice: ['#FFFFFF', '#B8F1FF', '#3EC5FF', '#1A5CFF', '#F7F3EA'],
-};
-
 // ================= הסימולציה =================
 let simUid = 0;
 function initSim(cfg, v) {
   return {
-    uid: ++simUid, cfg, players: makePlayers(cfg.perTeam), rounds: roundsFor(cfg.content),
+    uid: ++simUid, cfg, players: makePlayers(cfg.perTeam), rounds: roundsFor(cfg.content, cfg.custom),
     phase: 'intro', phaseAt: v, roundIdx: 0, round: null, score: { fire: 0, ice: 0 }, won: [], toast: null,
   };
 }
@@ -201,12 +179,14 @@ function teamFactor(r, team, prog) {
 }
 
 function numGuess(r, p, v) {
-  const { ans, min, max } = r.def;
+  const { ans } = r.def;
+  const min = loOf(r.def);
+  const max = hiOf(r.def);
   const st = r.bot[p.id];
   const prog = clamp((v - r.start) / (r.hitAt - r.start), 0, 1);
   let e = st.e0 * (1 - prog) ** 1.35 * rnd(0.5, 1.4) * teamFactor(r, p.team, prog);
   e = Math.max(e, rnd(0.002, 0.014));
-  const dist = Math.max(1, Math.round(e * ans));
+  const dist = Math.max(1, Math.round(e * Math.max(1, ans)));
   if (Math.random() < 0.3) st.sign *= -1;
   let g = ans + st.sign * dist;
   if (g < min || g > max) g = ans - st.sign * dist;
@@ -247,7 +227,7 @@ function doGuess(sim, p, v, ev) {
   let heat;
   if (r.kind === 'number') {
     g = exactNow ? r.def.ans : numGuess(r, p, v);
-    heat = Math.max(0, 1 - Math.abs(g - r.def.ans) / r.def.ans);
+    heat = Math.max(0, 1 - Math.abs(g - r.def.ans) / Math.max(1, r.def.ans));
   } else {
     g = exactNow ? r.ans.slice() : wordGuess(r, p, v);
     heat = wordHeat(g, r.ans);
@@ -260,12 +240,11 @@ function doGuess(sim, p, v, ev) {
   if (r.log.length > 12) r.log.shift();
   if (heat > r.best[p.team]) { r.best[p.team] = heat; r.bestPid[p.team] = p.id; r.bestG[p.team] = g; r.bestAt[p.team] = v; }
   ev.push({ k: 'guess', pid: p.id, team: p.team, heat, exact });
-  const lvl = heat >= 0.9 ? 2 : heat >= 0.7 ? 1 : 0;
+  const lvl = bandLevel(heat);
   if (!exact && lvl > r.bands[p.team]) {
     r.bands[p.team] = lvl;
     ev.push({ k: 'band', team: p.team, lvl });
-    const text = p.team === 'fire' ? (lvl === 2 ? '🔥 קבוצת האש רותחת!' : '🔥 קבוצת האש מתחממת') : (lvl === 2 ? '❄ קבוצת הקרח קפואה!' : '❄ קבוצת הקרח מתקררת');
-    sim.toast = { text, team: p.team, at: v };
+    sim.toast = { text: bandToast(p.team, lvl), team: p.team, at: v };
   }
   return exact;
 }
@@ -304,7 +283,7 @@ function stepSim(sim, v) {
           const idx = pick(left);
           r.removed[idx] = { by, at: v };
           ev.push({ k: 'remove', idx, by });
-          sim.toast = { text: by === 'fire' ? `🔥 האש שרפה את האות ${r.tiles[idx]}` : `❄ הקרח ניפץ את האות ${r.tiles[idx]}`, team: by, at: v };
+          sim.toast = { text: burnToast(by, r.tiles[idx]), team: by, at: v };
         }
         r.nextRemoveAt += REMOVE_EVERY;
       }
@@ -392,7 +371,7 @@ function onEvents(evs, sim, fx, quiet = false) {
     if (e.k === 'phase') {
       if (e.phase === 'card') {
         fx?.reset();
-        fx?.setTarget(targetFor(sim.round.def));
+        fx?.setTarget(defTarget(sim.round.def));
         play('whoosh');
         play('open', 250);
         if (!quiet) sound.music(0.3, 'boom');
@@ -411,7 +390,7 @@ function onEvents(evs, sim, fx, quiet = false) {
       const p = sim.players.find((x) => x.id === e.pid);
       const team = e.team;
       fx?.shoot({
-        team, from: shotFrom(p, sim.cfg.perTeam), heat: e.heat, exact: e.exact,
+        team, from: shotFrom(team, posOf(p, sim.cfg.perTeam)), heat: e.heat, exact: e.exact,
         onLand: e.exact ? () => {
           fx.winFx(team);
           play('boom');
@@ -445,7 +424,7 @@ export default function FireIceDemo({ content = 'full' }) {
   useState(() => sound.demoDefaults());
 
   const clock = useVClock();
-  const [cfg, setCfg] = useState(() => ({ content, winMode: 'random', perTeam: 6, speed: 1, ...hashCfg() }));
+  const [cfg, setCfg] = useState(() => ({ content, winMode: 'random', perTeam: 6, speed: 1, ...hashCfg(), custom: customFromHash() }));
   const simRef = useRef(null);
   if (!simRef.current) simRef.current = initSim(cfg, clock.now());
   const [, rerender] = useReducer((x) => x + 1, 0);
@@ -467,7 +446,7 @@ export default function FireIceDemo({ content = 'full' }) {
     if (!fxRef.current) {
       fxRef.current = new FireIceFX(canvasRef.current);
       const s = simRef.current;
-      fxRef.current.setTarget(targetFor(s.round?.def ?? s.rounds[0]));
+      fxRef.current.setTarget(defTarget(s.round?.def ?? s.rounds[0]));
     }
     const fx = fxRef.current;
     const onResize = () => fx.resize();
@@ -521,7 +500,7 @@ export default function FireIceDemo({ content = 'full' }) {
   const restart = (next = cfg) => {
     simRef.current = initSim(next, clock.now());
     fxRef.current?.reset();
-    fxRef.current?.setTarget(targetFor(simRef.current.rounds[0]));
+    fxRef.current?.setTarget(defTarget(simRef.current.rounds[0]));
     setCfg(next);
     rerender();
   };
@@ -591,8 +570,8 @@ export default function FireIceDemo({ content = 'full' }) {
 
       <div className="fi-stage">
         <TopBar sim={sim} phase={phase} sec={sec} frac={frac} />
-        <TeamPanel team="fire" sim={sim} live={live} />
-        <TeamPanel team="ice" sim={sim} live={live} />
+        <TeamPanel team="fire" best={live ? r.best.fire : 0} />
+        <TeamPanel team="ice" best={live ? r.best.ice : 0} />
 
         {sim.players.map((p) => (
           <Player key={`${sim.uid}-${p.id}`} p={p} sim={sim} v={v} showGuess={showGuess} />
@@ -605,12 +584,22 @@ export default function FireIceDemo({ content = 'full' }) {
             </div>
             <Caption sim={sim} v={v} />
             {r.kind === 'number'
-              ? <NumberCenter key={`n${sim.uid}-${sim.roundIdx}`} sim={sim} showGuess={showGuess} />
-              : <Board key={`b${sim.uid}-${sim.roundIdx}`} r={r} phase={phase} />}
+              ? (
+                <NumberCenter
+                  key={`n${sim.uid}-${sim.roundIdx}`} digits={String(r.def.ans).length} answer={r.result ? r.def.ans : null} unit={r.def.unit}
+                  feed={r.log.slice(-4).reverse().map((e) => ({ ...e, key: `${e.pid}:${e.seq}`, p: sim.players.find((x) => x.id === e.pid), g: showGuess ? e.g : null }))}
+                />
+              )
+              : (
+                <WordBoard
+                  key={`b${sim.uid}-${sim.roundIdx}`} tiles={r.tiles} removed={r.removed} length={r.ans.length} letters={withFinal(r.letters)} ans={r.ans}
+                  done={phase === 'hit' || phase === 'result'} reveal={!!r.result?.team} delay={r.result?.timeout ? 0.3 : 0.9}
+                />
+              )}
           </>
         )}
 
-        {phase === 'intro' && <Intro />}
+        {phase === 'intro' && <Intro single={sim.rounds.length === 1} />}
         {phase === 'card' && <RoundCard sim={sim} />}
         {phase === 'result' && <Result sim={sim} />}
         {phase === 'final' && <Final sim={sim} />}
@@ -647,14 +636,18 @@ export default function FireIceDemo({ content = 'full' }) {
           <button type="button" onClick={(e) => { blur(e); skip(); }} title="רווח" disabled={phase === 'final'}>⏭ דלג</button>
           <button type="button" className={cfg.speed > 1 ? 'is-on' : ''} onClick={(e) => { blur(e); cycleSpeed(); }} title="S">⏩ ×{cfg.speed}</button>
           <span className="sx-demo-sep" />
-          <label className="sx-demo-chk">
-            סבבים:{' '}
-            <select value={cfg.content} onChange={(e) => { e.target.blur(); restart({ ...cfg, content: e.target.value }); }}>
-              <option value="full">מספר ← מילה ← מספר</option>
-              <option value="number">מספרים בלבד</option>
-              <option value="word">מילים בלבד</option>
-            </select>
-          </label>
+          {cfg.custom ? (
+            <span className="sx-demo-chk" title="השאלה מהטופס בניהול – סבב אחד">סבב: {cfg.custom.kind === 'word' ? 'מילה' : 'מספר'} מהניהול</span>
+          ) : (
+            <label className="sx-demo-chk">
+              סבבים:{' '}
+              <select value={cfg.content} onChange={(e) => { e.target.blur(); restart({ ...cfg, content: e.target.value }); }}>
+                <option value="full">מספר ← מילה ← מספר</option>
+                <option value="number">מספרים בלבד</option>
+                <option value="word">מילים בלבד</option>
+              </select>
+            </label>
+          )}
           <label className="sx-demo-chk">
             מנצח:{' '}
             <select value={cfg.winMode} onChange={(e) => { e.target.blur(); setWinMode(e.target.value); }}>
@@ -683,247 +676,77 @@ export default function FireIceDemo({ content = 'full' }) {
   );
 }
 
-// ---- הרצועה העליונה – כמו במשחק: סבב, סוג, התוצאה בין הקבוצות, ומי ניחש + טיימר ----
+// ================= התצוגה: הרכיבים המשותפים (fireice.jsx) מקבלים את מצב הסימולציה =================
+
+// מיקום השחקן בעמודת הקבוצה (כמו במשחק החי – לפי מספר השחקנים בקבוצה)
+const posOf = (p, perTeam) => teamLayout(perTeam).pos(p.team, p.slot);
+const defTarget = (def) => targetFor(def.kind, String(def.ans ?? '').length);
+
+// ---- הרצועה העליונה: סבב, סוג, התוצאה בין הקבוצות, ומי ניחש + טיימר ----
 function TopBar({ sim, phase, sec, frac }) {
   const r = sim.round;
   const total = sim.rounds.length;
   const def = r?.def ?? sim.rounds[0];
-  const guessed = r && phase !== 'card' ? Object.keys(r.last).length : 0;
-  const all = sim.players.length;
   const res = r?.result;
-  let ring;
-  if (phase === 'play') {
-    ring = (
-      <div className={`sx-ring fi-ring${sec <= 5 ? ' is-urgent' : ''}`}>
-        <svg viewBox="0 0 100 100" aria-hidden>
-          <circle className="sx-ring-bg" cx="50" cy="50" r="44" />
-          <circle className="sx-ring-fg" cx="50" cy="50" r="44" pathLength="1" style={{ strokeDashoffset: 1 - frac }} />
-        </svg>
-        <b key={sec}>{sec}</b>
-      </div>
-    );
-  } else if ((phase === 'hit' || phase === 'result') && res) {
-    ring = <div className="sx-ring sx-ring-done is-rev"><span>{res.timeout ? '⏱' : '✦'}</span><small>{res.timeout ? 'הזמן נגמר' : 'פגיעה!'}</small></div>;
-  } else if (phase === 'final') {
-    ring = <div className="sx-ring sx-ring-done is-rev"><span>🏆</span><small>סוף המשחק</small></div>;
-  } else {
-    ring = (
-      <div className="sx-ring fi-ring">
-        <svg viewBox="0 0 100 100" aria-hidden><circle className="sx-ring-bg" cx="50" cy="50" r="44" /><circle className="sx-ring-fg" cx="50" cy="50" r="44" pathLength="1" style={{ strokeDashoffset: 0 }} /></svg>
-        <b>{ROUND_MS / 1000}</b>
-      </div>
-    );
-  }
+  let ring = { idle: ROUND_MS / 1000 };
+  if (phase === 'play') ring = { live: true, sec, frac };
+  else if ((phase === 'hit' || phase === 'result') && res) ring = { done: true, icon: res.timeout ? '⏱' : '✦', label: res.timeout ? 'הזמן נגמר' : 'פגיעה!' };
+  else if (phase === 'final') ring = { done: true, icon: '🏆', label: 'סוף המשחק' };
+  const dots = Array.from({ length: total }, (_, i) => {
+    const w = sim.won[i];
+    const cur = !w && i === sim.roundIdx && phase !== 'intro' && phase !== 'final';
+    return w || (cur ? 'cur' : null);
+  });
   return (
-    <header className="sx-top fi-top">
-      <div className="sx-top-r">
-        <div className="sx-qnum"><small>סבב</small><b>{phase === 'intro' ? 1 : sim.roundIdx + 1}</b><span>/ {total}</span></div>
-        <div className="sx-chips">
-          <span className="sx-chip sx-chip-type fi-chip">אש נגד קרח</span>
-          <span className="sx-chip">{def.kind === 'number' ? 'שאלת מספר' : 'שאלת מילה'}</span>
-        </div>
-      </div>
-      <div className="sx-top-c">
-        <div className="sx-funnel fi-tally">
-          <div className="sx-funnel-l">
-            <span className="fi-c-fire">🔥 האש</span>
-            <b key={`f${sim.score.fire}`} className="sx-bump fi-c-fire">{sim.score.fire}</b>
-            <span className="sx-funnel-sep">:</span>
-            <b key={`i${sim.score.ice}`} className="sx-bump fi-c-ice">{sim.score.ice}</b>
-            <span className="fi-c-ice">הקרח ❄</span>
-          </div>
-          <div className="sx-funnel-dots fi-dots">
-            {Array.from({ length: total }, (_, i) => {
-              const w = sim.won[i];
-              const cur = !w && i === sim.roundIdx && phase !== 'intro' && phase !== 'final';
-              return <i key={i} className={w ? `is-${w}` : cur ? 'is-cur' : ''} />;
-            })}
-            <em>הראשונה ל-{WINS} מנצחת</em>
-          </div>
-        </div>
-      </div>
-      <div className="sx-top-l">
-        {(phase === 'play' || phase === 'hit') && (
-          <div className="sx-count">
-            <div className="sx-count-line"><span>ניחשו</span><b key={guessed} className="sx-bump">{guessed}</b><span>מתוך {all}</span></div>
-            <div className="sx-count-bar"><i style={{ width: `${(guessed / all) * 100}%` }} /></div>
-          </div>
-        )}
-        {ring}
-      </div>
-    </header>
+    <FiTopBar
+      roundNo={phase === 'intro' ? 1 : sim.roundIdx + 1} total={total}
+      typeLabel={def.kind === 'number' ? 'שאלת מספר' : 'שאלת מילה'}
+      score={sim.score} dots={dots} note={total > 1 ? `הראשונה ל-${WINS} מנצחת` : null}
+      count={(phase === 'play' || phase === 'hit') && r ? { n: Object.keys(r.last).length, of: sim.players.length } : null}
+      ring={ring}
+    />
   );
 }
 
-// ---- ראש העמודה של כל קבוצה: שם, מה מחפשים, והניחוש הכי קרוב שלה ----
-function TeamPanel({ team, sim, live }) {
-  const best = live ? sim.round.best[team] : 0;
-  const word = best > 0 ? bandWord(team, best) : null;
-  return (
-    <div className={`fi-team is-${team}`}>
-      <div className="fi-team-h">
-        <span aria-hidden>{TEAM[team].ic}</span>
-        <b>{TEAM[team].name}</b>
-        <em>{TEAM[team].seek}</em>
-      </div>
-      <div className="fi-team-best">
-        <span>הכי קרוב</span>
-        {word
-          ? <b><i style={{ '--c': WORD_COLOR[word] }}>{word}</i> · <bdi>{Math.floor(best * 100)}%</bdi></b>
-          : <b className="is-none">—</b>}
-      </div>
-      <div className="fi-team-bar"><i style={{ width: `${best * 100}%` }} /></div>
-    </div>
-  );
-}
-
-// ---- שחקן בעמודת הקבוצה: אייקון, שם, ומה שהוא שמע בטלפון בניחוש האחרון ----
+// ---- שחקן בעמודת הקבוצה ----
 function Player({ p, sim, v, showGuess }) {
   const r = sim.round;
   const { phase } = sim;
-  const { x, y, av } = posOf(p, sim.cfg.perTeam);
+  const pos = posOf(p, sim.cfg.perTeam);
   const active = r && ['play', 'hit', 'result'].includes(phase);
   const last = active ? r.last[p.id] : null;
   const decided = r?.result && (phase === 'hit' || phase === 'result');
-  const star = decided && r.result.pid === p.id;
-  const lost = decided && r.result.team !== p.team;
-  const word = last ? (last.exact ? 'פגיעה!' : bandWord(p.team, last.heat)) : null;
-  const color = last ? (last.exact ? HIT_COLOR : WORD_COLOR[word]) : null;
-  const arrow = last && !last.exact ? tempArrow(p.team, last.trend) : null;
   return (
-    <div
-      className={`fi-pl is-${p.team}${star ? ' is-star' : ''}${lost ? ' is-lost' : ''}`}
-      style={{ left: `${x}rem`, top: `${y}rem`, '--av': `${av}rem`, '--j': p.join }}
-    >
-      <span className="fi-pl-av">
-        <Avatar avatar={p.avatar} name={p.name} className="sx-av" size={80} />
-        <span className="fi-badge" aria-hidden>{p.team === 'fire' ? '🔥' : '❄'}</span>
-        {last && v - last.at < 900 && <span key={`b${last.at}`} className="sx-burst" style={{ '--c': color }} />}
-        {star && <span className="fi-crown" aria-hidden>👑</span>}
-      </span>
-      <span className="sx-ft-name">{p.name}</span>
-      {last ? (
-        <span key={`t${last.at}`} className={`sx-ft-tag fi-tag${last.exact ? ' is-fire' : ''}`} style={{ '--c': color }}>
-          <b>{word}</b>
-          {arrow && <small className={arrow.c}>{arrow.a}</small>}
-          {showGuess && !last.exact && <em dir="ltr">{guessText(r, last.g)}</em>}
-        </span>
-      ) : phase === 'play' ? <span className="sx-ft-tag is-none fi-tag">ממתין…</span> : null}
-    </div>
+    <FiPlayer
+      p={p} team={p.team} pos={pos} last={last} burst={last && v - last.at < 900}
+      guess={showGuess && last ? guessText(r, last.g) : null} waiting={phase === 'play'}
+      star={decided && r.result.pid === p.id} lost={decided && r.result.team !== p.team}
+      style={{ '--j': p.join }}
+    />
   );
 }
 
-// ---- מה קורה עכשיו (מתחת לשאלה): "מקישים עכשיו", הודעה קצרה, או מי לקח את הסבב ----
+// ---- מה קורה עכשיו: "מקישים עכשיו", הודעה קצרה, או מי לקח את הסבב ----
 function Caption({ sim, v }) {
   const r = sim.round;
   const { phase } = sim;
   if (phase === 'hit' && r.result) {
     const res = r.result;
     const p = sim.players.find((x) => x.id === res.pid);
-    return (
-      <div className={`fi-cap is-big is-${res.team}`} key="hit">
-        {res.timeout
-          ? <>⏱ נגמר הזמן – <b>{TEAM[res.team].name}</b> הייתה הכי קרובה</>
-          : <>{TEAM[res.team].ic} <b>{p?.name}</b> פגע בול! {TEAM[res.team].name} לוקחת את הסבב</>}
-      </div>
-    );
+    return <FiCaption key="hit" big tone={res.team}>{hitCaption(res, p?.name)}</FiCaption>;
   }
   if (phase !== 'play') return null;
   const t = sim.toast;
-  if (t && v - t.at < 2800) return <div className={`fi-cap is-${t.team}`} key={`t${t.at}`}>{t.text}</div>;
+  if (t && v - t.at < 2800) return <FiCaption key={`t${t.at}`} tone={t.team}>{t.text}</FiCaption>;
   return (
-    <div className="fi-cap sx-keyhint is-live" key="keys">
-      <i aria-hidden />מקישים עכשיו:{' '}
-      {r.kind === 'number'
-        ? <>מספר בין {r.def.min} ל-{r.def.max} ואחריו <b>#</b></>
-        : <>{r.ans.length} ספרות – לפי סדר האותיות</>}
-    </div>
-  );
-}
-
-// ---- סבב מספר: המספר הסודי (כמו בבום) ופיד הניחושים האחרונים ----
-function NumberCenter({ sim, showGuess }) {
-  const r = sim.round;
-  const digits = String(r.def.ans).split('');
-  const reveal = !!r.result;
-  const feed = r.log.slice(-4).reverse();
-  return (
-    <>
-      <div className="fi-secret">
-        <small>המספר הסודי · {digits.length} ספרות</small>
-        <div className="sx-secret-d" dir="ltr">
-          {digits.map((d, i) => (
-            <span key={`${reveal ? d : 'q'}${i}`} className={reveal ? 'is-on' : 'is-q'} style={{ '--i': i }}>{reveal ? d : '?'}</span>
-          ))}
-        </div>
-      </div>
-      <div className="fi-feed">
-        {feed.map((e) => {
-          const p = sim.players.find((x) => x.id === e.pid);
-          const word = e.exact ? 'פגיעה!' : bandWord(e.team, e.heat);
-          const arrow = e.exact ? null : tempArrow(e.team, e.trend);
-          return (
-            <div key={`${e.pid}:${e.seq}`} className={`sx-feed-row fi-feed-row is-${e.team}`} style={{ '--c': e.exact ? HIT_COLOR : WORD_COLOR[word] }}>
-              <span className="fi-feed-ic" aria-hidden>{TEAM[e.team].ic}</span>
-              <span className="sx-feed-av"><Avatar avatar={p.avatar} name={p.name} className="sx-av" size={48} /></span>
-              <span className="sx-feed-name">{p.name}</span>
-              {showGuess && <b dir="ltr">{e.g}</b>}
-              <span className="sx-feed-band">{word}</span>
-              <span className={`sx-feed-tr ${arrow?.c || ''}`}>{arrow?.a}</span>
-            </div>
-          );
-        })}
-        {!feed.length && <div className="sx-feed-empty">ממתינים לניחוש הראשון…</div>}
-      </div>
-    </>
-  );
-}
-
-// ---- סבב מילה: משבצות המילה + 9 אותיות בסידור מקשי הטלפון (כמו בשדה מוקשים) ----
-function Board({ r, phase }) {
-  const done = phase === 'hit' || phase === 'result';
-  const L = r.ans.length;
-  const shown = withFinal(r.letters);
-  const team = r.result?.team;
-  return (
-    <>
-      {shown.map((_, i) => {
-        const s = slotPos(i, L);
-        return <span key={`s${i}`} className="fi-slot" style={{ left: `${s.x}rem`, top: `${s.y}rem`, '--i': i }}>?</span>;
-      })}
-      <div className="fi-board">
-        {r.tiles.map((t, i) => {
-          const rm = r.removed[i];
-          const used = done && team && r.ans.includes(i);
-          return (
-            <div key={i} className={`fi-tile${rm ? ` is-out is-${rm.by}` : ''}${used ? ' is-used' : ''}`} style={{ '--i': i }}>
-              <span className="fi-key">{i + 1}</span>
-              <span className="fi-tile-l">{t}</span>
-              {rm && <span className="fi-tile-x" aria-hidden>{rm.by === 'fire' ? '🔥' : '❄'}</span>}
-              {rm?.by === 'ice' && <span className="fi-shards" aria-hidden>{Array.from({ length: 12 }, (_, j) => <i key={j} style={{ '--a': `${j * 30 + 8}deg` }} />)}</span>}
-            </div>
-          );
-        })}
-      </div>
-      {done && team && shown.map((l, i) => {
-        const from = tilePos(r.ans[i]);
-        const to = slotPos(i, L);
-        return (
-          <span
-            key={`f${i}`}
-            className="fi-fly"
-            style={{ '--x0': `${from.x}rem`, '--y0': `${from.y}rem`, left: `${to.x}rem`, top: `${to.y}rem`, animationDelay: `${(r.result.timeout ? 0.3 : 0.9) + i * 0.2}s` }}
-          >
-            {l}
-          </span>
-        );
-      })}
-    </>
+    <FiCaption key="keys" live>
+      מקישים עכשיו:{' '}{keysHint(r.kind, { min: r.def.min, max: r.def.max, length: r.ans?.length })}
+    </FiCaption>
   );
 }
 
 // ---- פתיחה: החלוקה לקבוצות והמשוב ההפוך (השחקנים מצטרפים לעמודות בצדדים) ----
-function Intro() {
+function Intro({ single }) {
   return (
     <div className="fi-intro">
       <div className="sx-intro-kicker">שאלה מיוחדת · בום קבוצתי</div>
@@ -934,7 +757,9 @@ function Intro() {
         <li style={{ '--i': 0 }}>האולם מתחלק ל<b>שתי קבוצות</b> – לסירוגין, לפי סדר ההצטרפות</li>
         <li style={{ '--i': 1 }} className="is-fire">🔥 <b>קבוצת האש</b> מחפשת חום · מתקרבים? שומעים <q>רותח! התחממת</q></li>
         <li style={{ '--i': 2 }} className="is-ice">❄ <b>קבוצת הקרח</b> מחפשת קור · מתקרבים? שומעים <q>קפוא! התקררת</q></li>
-        <li style={{ '--i': 3 }}><b>פגיעה מדויקת</b> לוקחת את הסבב · הראשונה ל<b>{WINS} סבבים</b> מנצחת</li>
+        {single
+          ? <li style={{ '--i': 3 }}><b>פגיעה מדויקת</b> לוקחת את הסבב · נגמר הזמן? <b>הכי קרוב</b> מנצח</li>
+          : <li style={{ '--i': 3 }}><b>פגיעה מדויקת</b> לוקחת את הסבב · הראשונה ל<b>{WINS} סבבים</b> מנצחת</li>}
       </ul>
     </div>
   );
@@ -944,33 +769,12 @@ function RoundCard({ sim }) {
   const r = sim.round;
   const num = r.kind === 'number';
   return (
-    <div className="fi-intro fi-round">
-      <div className="sx-intro-kicker">סבב {sim.roundIdx + 1} · {num ? 'שאלת מספר' : `שאלת מילה · ${r.ans.length} אותיות`}</div>
-      <QuestionText q={{ id: `c${sim.uid}-${sim.roundIdx}`, text: num ? r.def.q : r.def.clue }} />
-      <ul className="fi-rules">
-        {num ? (
-          <>
-            <li style={{ '--i': 0 }}>מקישים מספר בין <b>{r.def.min}</b> ל-<b>{r.def.max}</b> ואחריו סולמית – <b>שוב ושוב</b></li>
-            <li style={{ '--i': 1 }}>אחרי כל ניחוש שומעים בטלפון <b>כמה קרוב</b></li>
-          </>
-        ) : (
-          <>
-            <li style={{ '--i': 0 }}>לכל מקש <b>אות אחת</b> · מקישים <b>{r.ans.length} ספרות</b> לפי סדר האותיות</li>
-            <li style={{ '--i': 1 }}>כל 13 שניות הקבוצה המובילה <b>מעלימה אות מיותרת</b></li>
-          </>
-        )}
-        <li style={{ '--i': 2 }}>מי שפוגע בדיוק – <b>לוקח את הסבב</b> לקבוצה</li>
-      </ul>
-      <span className="sx-keyhint is-wait fi-wait">עוד רגע מקישים…</span>
-    </div>
-  );
-}
-
-function Score({ sim }) {
-  return (
-    <div className="fi-score">
-      <span className="is-fire">🔥 {sim.score.fire}</span><i>:</i><span className="is-ice">{sim.score.ice} ❄</span>
-    </div>
+    <FiRoundCard
+      kicker={<>סבב {sim.roundIdx + 1} · {num ? 'שאלת מספר' : `שאלת מילה · ${r.ans.length} אותיות`}</>}
+      qid={`c${sim.uid}-${sim.roundIdx}`} text={num ? r.def.q : r.def.clue}
+      rules={roundRules(r.kind, { min: r.def.min, max: r.def.max, length: r.ans?.length, burnSec: REMOVE_EVERY / 1000 })}
+      footer={<span className="sx-keyhint is-wait fi-wait">עוד רגע מקישים…</span>}
+    />
   );
 }
 
@@ -978,55 +782,29 @@ function Result({ sim }) {
   const r = sim.round;
   const res = r.result;
   const p = sim.players.find((x) => x.id === res.pid);
-  const answer = r.kind === 'number' ? String(r.def.ans).split('') : withFinal(r.letters);
+  const num = r.kind === 'number';
   return (
-    <div className={`fi-result is-${res.team}`}>
-      <div className="fi-rays" aria-hidden />
-      {res.team === 'ice' && <div className="fi-frostwall" aria-hidden />}
-      <div className="sx-intro-kicker">סבב {sim.roundIdx + 1} · {res.timeout ? '⏱ נגמר הזמן' : '💥 פגיעה!'}</div>
-      <h2 className="fi-result-title">{TEAM[res.team].ic} {TEAM[res.team].name} לוקחת את הסבב!</h2>
-      <div className="fi-answer">
-        <small>{r.kind === 'number' ? 'המספר הסודי' : 'המילה'}</small>
-        <div className="sx-secret-d" dir={r.kind === 'number' ? 'ltr' : 'rtl'}>
-          {answer.map((d, i) => <span key={i} className="is-on" style={{ '--i': i }}>{d}</span>)}
-        </div>
-      </div>
-      {p && (
-        <div className="fi-result-p">
-          <span className="fi-result-av"><Avatar avatar={p.avatar} name={p.name} className="sx-av" size={120} /></span>
-          <span className="fi-result-who">
-            <b>{p.name}</b>
-            <span>
-              {res.timeout
-                ? <>היה הכי קרוב: <bdi>{res.value}</bdi> · {Math.floor(res.heat * 100)}%</>
-                : r.kind === 'number' ? 'פגע בדיוק במספר' : 'פיצח את המילה'}
-            </span>
-          </span>
-        </div>
-      )}
-      <Score sim={sim} />
-    </div>
+    <FiResult
+      team={res.team}
+      kicker={<>סבב {sim.roundIdx + 1} · {res.timeout ? '⏱ נגמר הזמן' : '💥 פגיעה!'}</>}
+      answer={{ label: num ? 'המספר הסודי' : 'המילה', chars: num ? String(r.def.ans).split('') : withFinal(r.letters), dir: num ? 'ltr' : 'rtl' }}
+      person={p && {
+        p,
+        line: res.timeout
+          ? <>היה הכי קרוב: <bdi>{res.value}</bdi> · {Math.floor(res.heat * 100)}%</>
+          : num ? 'פגע בדיוק במספר' : 'פיצח את המילה',
+      }}
+      score={sim.score}
+    />
   );
 }
 
 function Final({ sim }) {
   const team = sim.score.fire > sim.score.ice ? 'fire' : 'ice';
   return (
-    <div className={`fi-result fi-final is-${team}`}>
-      <div className="fi-rays" aria-hidden />
-      {team === 'ice' && <div className="fi-frostwall" aria-hidden />}
-      <div className="sx-intro-kicker">סוף המשחק</div>
-      <h2 className="fi-result-title">{TEAM[team].ic} {TEAM[team].name} ניצחה!</h2>
-      <Score sim={sim} />
-      <div className="fi-final-row">
-        {sim.players.filter((p) => p.team === team).map((p) => (
-          <span key={p.id} className="fi-final-p" style={{ '--k': p.slot }}>
-            <Avatar avatar={p.avatar} name={p.name} className="sx-av" size={90} />
-            <b>{p.name}</b>
-          </span>
-        ))}
-      </div>
-      <p className="fi-final-hint">R – משחק חדש</p>
-    </div>
+    <FiFinal
+      team={team} kicker="סוף המשחק" score={sim.score} hint="R – משחק חדש"
+      members={sim.players.filter((p) => p.team === team).map((p) => ({ ...p }))}
+    />
   );
 }

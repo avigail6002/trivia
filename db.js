@@ -53,13 +53,13 @@ const SCHEMA = {
   questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     text           TEXT    NOT NULL,
-    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | poll | boom | mines
-    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום [], בשדה מוקשים [{text, ok, why}]
+    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | poll | boom | mines | team_number | team_word
+    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום [], בשדה מוקשים [{text, ok, why}], בשאלה קבוצתית [{range_min, range_max, word, decoys, burn_sec, team_points, hit_bonus}]
     category       TEXT    DEFAULT '',
     difficulty     INTEGER DEFAULT 2,
     time_limit_sec INTEGER DEFAULT 15,
-    answer_value   REAL,                                -- מספרית: ערך האמת
-    unit           TEXT    NOT NULL DEFAULT '',         -- מספרית: יחידה ("במיליונים")
+    answer_value   REAL,                                -- מספרית: ערך האמת · מספר קבוצתי: המספר הסודי
+    unit           TEXT    NOT NULL DEFAULT '',         -- מספרית / מספר קבוצתי: יחידה ("במיליונים")
     scale          TEXT    NOT NULL DEFAULT 'percent',  -- מספרית: percent | log | linear
     tolerance      REAL,                                -- percent: T (ברירת מחדל 100), log: K (10), linear: טווח
     ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו" · שדה מוקשים: מספר המתמודדים
@@ -97,7 +97,8 @@ const SCHEMA = {
     plan            TEXT NOT NULL DEFAULT '',           -- '' | trial | event | subscription
     purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
     created_at      TEXT DEFAULT (il_now()),
-    touched_at      TEXT DEFAULT (il_now())             -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
+    touched_at      TEXT DEFAULT (il_now()),            -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
+    team_state      TEXT                                -- שאלות קבוצתיות: JSON {v, rounds: {index: תוצאה}, cur: הסבב (services/teams.js), drawn_at, show}
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id      INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
@@ -117,6 +118,15 @@ const SCHEMA = {
     game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
     player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     created_at TEXT DEFAULT (il_now()),
+    PRIMARY KEY (game_id, player_id)
+  )`,
+  // שאלות קבוצתיות (אש נגד קרח): הקבוצה של כל שחקן במשחק – גם של מי שנרשם מראש (game_invites) ועוד לא התקשר
+  game_teams: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
+    player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    team       TEXT NOT NULL,                          -- fire | ice
+    set_by     TEXT NOT NULL DEFAULT 'auto',           -- auto (בהצטרפות / שיבוץ אוטומטי) | host (המנחה) | draw (הגרלה)
+    set_at     INTEGER,                                -- מילישניות
     PRIMARY KEY (game_id, player_id)
   )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -147,7 +157,7 @@ const SCHEMA = {
     game_id     INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
     question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
     player_id   INTEGER NOT NULL REFERENCES players(id)   ON DELETE CASCADE,
-    kind        TEXT    NOT NULL DEFAULT 'answer',      -- answer | vote | estimate | gallery | guess | pick (הקשה בשדה מוקשים) | bonus
+    kind        TEXT    NOT NULL DEFAULT 'answer',      -- answer | vote | estimate | gallery | guess | pick (הקשה בשדה מוקשים) | bonus | tguess / team / thit (שאלות קבוצתיות)
     seq         INTEGER NOT NULL DEFAULT 0,             -- מספר הניחוש בבום (1..), אחרת 0
     digit       INTEGER,                                -- הספרה שהוקשה (אמריקאית / הצבעה)
     value       REAL,                                   -- המספר שהוקש (מספרית / הערכה / ניחוש)
@@ -406,7 +416,7 @@ function rebuild(table) {
 
   if (table === 'questions') {
     // v2: scored → choice (האפשרויות והאחוזים נשמרים)
-    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','poll','boom','mines')`);
+    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','poll','boom','mines','team_number','team_word')`);
   }
   if (table === 'games' && !oldCols.includes('settings')) {
     const set = db.prepare(`UPDATE ${tmp} SET settings = ? WHERE id = ?`);

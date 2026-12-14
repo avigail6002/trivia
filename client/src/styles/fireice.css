@@ -17,6 +17,7 @@
 .fi-root .sx-fire.is-l, .fi-root .sx-frost.is-r { display: none; }
 
 /* ---------- רצועה עליונה ---------- */
+.fi-dots i.is-none { background: rgba(255,255,255,.35); border-color: rgba(255,255,255,.6); }
 .fi-chip { background: linear-gradient(90deg, #8FD8FF, #FFD23F 50%, #FF7A00) !important; color: #1A0A00 !important; }
 .fi-tally .sx-funnel-l { gap: .9rem; }
 .fi-tally .sx-funnel-l span:not(.sx-funnel-sep) { font-size: 2.2rem; }
@@ -52,7 +53,7 @@
 
 /* ---------- השחקנים ---------- */
 .fi-pl {
-  position: absolute; z-index: 3; width: 12.4rem; translate: -50% calc(var(--av) * -.5);
+  position: absolute; z-index: 3; width: var(--w, 12.4rem); translate: -50% calc(var(--av) * -.5);
   display: flex; flex-direction: column; align-items: center;
   animation: fi-join .6s cubic-bezier(.3,.7,.4,1.5) both; animation-delay: calc(var(--j) * .22s + .5s);
   transition: filter .6s, opacity .6s;
@@ -68,9 +69,9 @@
   display: grid; place-items: center; font-size: max(1.6rem, calc(var(--av) * .31)); line-height: 1;
   border: .2rem solid rgba(247,243,234,.95); box-shadow: 0 .2rem .6rem rgba(0,0,0,.55);
 }
-.fi-pl.is-fire .fi-badge { background: radial-gradient(circle at 50% 35%, #5A2306, #2A0E02); box-shadow: 0 0 0 .14rem #FF8A1F, 0 0 1rem rgba(255,122,0,.65), 0 .2rem .6rem rgba(0,0,0,.55); }
-.fi-pl.is-ice .fi-badge { background: radial-gradient(circle at 50% 35%, #134A7A, #061A33); box-shadow: 0 0 0 .14rem #4FB3E8, 0 0 1rem rgba(62,197,255,.65), 0 .2rem .6rem rgba(0,0,0,.55); color: #F2FBFF; font-weight: 900; text-shadow: 0 0 .6rem rgba(140,220,255,.95); }
-.fi-pl .sx-ft-name { --nw: 12rem; position: relative; z-index: 2; }
+.fi-badge.is-fire { background: radial-gradient(circle at 50% 35%, #5A2306, #2A0E02); box-shadow: 0 0 0 .14rem #FF8A1F, 0 0 1rem rgba(255,122,0,.65), 0 .2rem .6rem rgba(0,0,0,.55); }
+.fi-badge.is-ice { background: radial-gradient(circle at 50% 35%, #134A7A, #061A33); box-shadow: 0 0 0 .14rem #4FB3E8, 0 0 1rem rgba(62,197,255,.65), 0 .2rem .6rem rgba(0,0,0,.55); color: #F2FBFF; font-weight: 900; text-shadow: 0 0 .6rem rgba(140,220,255,.95); }
+.fi-pl .sx-ft-name { --nw: calc(var(--w, 12.4rem) - .4rem); position: relative; z-index: 2; }
 .fi-tag { position: relative; z-index: 2; }
 .fi-tag b { direction: rtl; font-size: 1em; }
 .fi-tag small { font-size: .85em; }
@@ -291,6 +292,158 @@
 
 .fi-sound-hint { position: absolute; z-index: 50; top: .4rem; left: 2.6rem; }
 .fi-demo, .fi-demo label, .fi-demo button { white-space: nowrap; }
+
+/* ==========================================================================
+   המשחק החי (TeamView.jsx): אותו עיצוב, מונע מה-snapshot של השרת
+   ========================================================================== */
+.fi-live { position: absolute; inset: 0; }
+.fi-vig-pulse { box-shadow: none; }   /* רק ההבהוב של 5 השניות האחרונות (הוינייטה עצמה כבר בשורש) */
+.fi-live .fi-pl { animation-delay: var(--jd, .3s); transition: filter .6s, opacity .6s, left .8s cubic-bezier(.3,.7,.3,1), top .8s cubic-bezier(.3,.7,.3,1); }
+.fi-team-n {
+  flex: none; align-self: center; min-width: 2.6rem; padding: 0 .6rem; border-radius: 2rem; text-align: center;
+  font-style: normal; font-family: var(--head); font-weight: 900; font-size: 1.6rem; line-height: 2.2rem;
+  color: #1A0A00; background: var(--tl); animation: sx-bump .5s cubic-bezier(.3,.7,.4,1.6);
+}
+.fi-team-best.is-info { justify-content: flex-start; padding-bottom: .2rem; }
+.fi-team-best.is-info span { font-family: var(--head); font-size: 2.1rem; font-weight: 900; color: #fff; }
+/* שאלה ארוכה: הגופן קטן כדי שתיכנס בתיבה */
+.fi-qbox.is-l2 .sx-qtext { font-size: 2.9rem; }
+.fi-qbox.is-l3 .sx-qtext { font-size: 2.4rem; }
+.fi-qbox.is-l4 .sx-qtext { font-size: 2rem; }
+.fi-secret .sx-secret-d.is-long span { width: 5rem; font-size: 4.6rem; }
+
+/* ---------- גודל השחקנים לפי מספרם: mid (9–20 בקבוצה) – קטנים עם שם · dense – רשת צפופה בלי שמות ---------- */
+.fi-pl.fi-t-mid .sx-ft-name { margin-top: .25rem; padding: 0 .45rem; font-size: clamp(1.2rem, calc(var(--av) * .3), 1.6rem); }
+.fi-pl.fi-t-mid .fi-tag { margin-top: .2rem; padding: 0 .5rem; gap: .25rem; font-size: clamp(1.15rem, calc(var(--av) * .29), 1.5rem); border-width: .12rem; }
+.fi-pl.fi-t-mid .fi-badge, .fi-pl.fi-t-dense .fi-badge {
+  top: -12%; right: -16%; width: calc(var(--av) * .46); height: calc(var(--av) * .46);
+  font-size: calc(var(--av) * .28); border-width: .12rem;
+}
+.fi-pl.fi-t-dense .fi-badge { width: calc(var(--av) * .4); height: calc(var(--av) * .4); font-size: calc(var(--av) * .24); top: -10%; right: -12%; border-width: .1rem; }
+/* בלי שמות: מה שהשחקן שמע בניחוש האחרון – בצבע הטבעת, והחץ בפינה התחתונה */
+.fi-pl.fi-t-dense.has-band .sx-av { box-shadow: 0 0 0 calc(var(--av) * .08) var(--c), 0 0 1.2rem color-mix(in srgb, var(--c) 70%, transparent), 0 .3rem .8rem rgba(0,0,0,.5) !important; }
+.fi-pl-arrow {
+  position: absolute; left: -12%; bottom: -10%; z-index: 3; width: calc(var(--av) * .42); height: calc(var(--av) * .42); border-radius: 50%;
+  display: grid; place-items: center; font-size: calc(var(--av) * .26); font-weight: 900; line-height: 1;
+  background: rgba(8,9,18,.92); border: .12rem solid rgba(255,255,255,.7); animation: sx-pop .45s cubic-bezier(.3,.7,.4,1.5) both;
+}
+.fi-pl-arrow.is-warm { color: #FF9A5A; } .fi-pl-arrow.is-cold { color: #8FD0F5; } .fi-pl-arrow.is-same { color: #ddd; }
+/* בועת השם והמילה כשהשחקן מנחש עכשיו (ברשת הצפופה) */
+.fi-pop {
+  position: absolute; z-index: 6; left: 50%; bottom: calc(100% + .3rem); translate: -50% 0;
+  display: flex; flex-direction: column; align-items: center; padding: .15rem .9rem .25rem; border-radius: 1.2rem; white-space: nowrap;
+  background: rgba(8,9,18,.94); border: .18rem solid var(--c, #fff); box-shadow: 0 .6rem 1.6rem rgba(0,0,0,.55), 0 0 1.2rem color-mix(in srgb, var(--c, #fff) 45%, transparent);
+  font-weight: 800; line-height: 1.15; pointer-events: none;
+  animation: fi-pop-up 2.6s ease-out both;
+}
+.fi-pop b { font-size: 1.6rem; color: #fff; }
+.fi-pop span { font-size: 1.5rem; color: color-mix(in srgb, var(--c, #fff) 70%, #fff); }
+.fi-pop small { font-size: 1em; }
+.fi-pop small.is-warm { color: #FF9A5A; } .fi-pop small.is-cold { color: #8FD0F5; }
+@keyframes fi-pop-up { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1.05; } 18% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -.8rem; } }
+.fi-pl.fi-t-dense:has(.fi-pop) { z-index: 6; }
+
+/* ---------- הגרלת הקבוצות: ענן במרכז, ואז כל שחקן עף לעמודה שלו ---------- */
+.fi-live .fi-pl.is-drawn {
+  animation: fi-join .35s ease-out var(--jd) both, fi-draw-fly .7s cubic-bezier(.35,.1,.25,1) var(--fd) both;
+}
+@keyframes fi-draw-fly { from { left: var(--x0); top: var(--y0); scale: var(--k0, 1); } }
+.fi-pl.is-drawing .fi-pl-av::before {
+  content: ''; position: absolute; inset: -12%; z-index: 1; border-radius: 50%; pointer-events: none;
+  border: max(.2rem, calc(var(--av) * .07)) solid #FF8A1F; box-shadow: 0 0 1.4rem rgba(255,122,0,.7);
+  animation: fi-flick .3s steps(1) 0s var(--fn) both, fi-out .25s var(--fd) forwards;
+}
+@keyframes fi-flick { 50% { border-color: #3EC5FF; box-shadow: 0 0 1.4rem rgba(62,197,255,.75); } }
+@keyframes fi-out { to { opacity: 0; } }
+.fi-pl.is-drawing .fi-badge { animation: fi-badge-in .5s cubic-bezier(.3,.7,.4,1.6) calc(var(--fd) + .6s) both; }
+.fi-pl.is-drawing .sx-ft-name, .fi-pl.is-drawing .fi-tag { animation: fi-badge-in .4s ease-out calc(var(--fd) + .5s) both; }
+@keyframes fi-badge-in { from { opacity: 0; scale: 0; } }
+
+/* ---------- "האולם מתחלק לשתי קבוצות" ---------- */
+.fi-split { gap: .4rem; }
+.fi-split-head { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.fi-split .fi-title { font-size: 8.4rem; }
+.fi-split .fi-rules li { font-size: 2.3rem; }
+/* בהגרלה: הכותרת למעלה, הענן במרכז, וההסבר נכנס רק אחרי שכולם נחתו */
+.fi-split.is-draw { justify-content: flex-start; }
+.fi-split.is-draw .fi-title { font-size: 6.6rem; }
+.fi-split.is-draw .fi-rules { margin-top: 3.4rem; }
+.fi-split.is-draw .fi-rules li { animation-delay: calc(var(--rd) + var(--i) * .4s); }
+.fi-waiting {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; max-width: 60rem; margin-top: 1.4rem;
+  padding: .5rem 1.4rem; border-radius: 2rem; background: rgba(8,9,18,.7); border: .15rem dashed rgba(255,255,255,.3);
+  font-size: 1.7rem; font-weight: 800; color: var(--gold-p); --av: 3rem; animation: sx-card-in .6s 1.6s both;
+}
+.fi-waiting-av { display: block; width: var(--av); height: var(--av); }
+
+/* כרטיס הסבב: הטיימר של שלב ההצגה ליד "עוד רגע מקישים" */
+.fi-card-foot { display: flex; align-items: center; gap: 1.4rem; margin-top: 1rem; animation: sx-word-in .6s 1.2s both; }
+.fi-card-foot .fi-wait.sx-keyhint { margin: 0; animation: none; }
+.fi-card-foot .sx-pring { width: 6rem; height: 6rem; }
+
+/* ---------- תוצאה: הנקודות, ואף אחד לא ניחש ---------- */
+.fi-result-extra { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem 1.4rem; margin-top: 1.4rem; animation: sx-card-in .6s 1.1s both; }
+.fi-result-extra span {
+  padding: .2rem 1.4rem; border-radius: 2rem; font-size: 2rem; font-weight: 800; color: #FFE9C2;
+  background: rgba(20,12,4,.7); border: .15rem solid rgba(255,190,60,.5);
+}
+.fi-result-extra b { font-family: var(--head); font-size: 1.15em; color: #FFD23F; }
+.fi-result.is-ice .fi-result-extra span { color: #DDF6FF; background: rgba(4,14,34,.7); border-color: rgba(184,241,255,.5); }
+.fi-result.is-ice .fi-result-extra b { color: #B8F1FF; }
+.fi-result.is-none, .fi-result.is-tie { background: radial-gradient(circle at 50% 45%, rgba(48,40,60,.92), rgba(6,6,12,.97) 70%); }
+.fi-result.is-none .fi-result-title, .fi-result.is-tie .fi-result-title {
+  background: linear-gradient(90deg, #FFB347, #FFF1C9 50%, #8FD8FF); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 .4rem 1.6rem rgba(255,255,255,.25));
+}
+.fi-final-tie { margin: 1.6rem 0 0; font-size: 2.4rem; font-weight: 700; color: var(--gold-p); animation: sx-card-in .6s 1s both; }
+/* הרבה חברים בקבוצה המנצחת: אייקונים קטנים יותר; מעל 24 – בלי שמות */
+.fi-final-row.is-some { gap: 1rem 1.6rem; max-width: 108rem; }
+.fi-final-row.is-some .fi-final-p { --av: 5.4rem; }
+.fi-final-row.is-some .fi-final-p b { font-size: 1.7rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-final-row.is-many { gap: .7rem; max-width: 110rem; }
+.fi-final-row.is-many .fi-final-p { --av: 4rem; }
+.fi-final-p b { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- סוף פרק של שאלות קבוצתיות בלבד: תוצאת הקבוצות ---------- */
+.fi-chend { z-index: 5; }
+.fi-chend-rounds { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2rem; max-width: 104rem; margin-top: 2.6rem; }
+.fi-chend-r {
+  --av: 3.6rem; display: flex; align-items: center; gap: .7rem; padding: .4rem 1.2rem .4rem 1.6rem; border-radius: 3rem;
+  background: rgba(8,9,18,.78); border: .15rem solid rgba(255,255,255,.2); font-size: 1.8rem; font-weight: 800; color: #fff;
+  animation: sx-card-in .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(1.2s + var(--i) * .15s);
+}
+.fi-chend-r.is-fire { border-color: rgba(255,138,31,.7); box-shadow: 0 0 1.2rem rgba(255,122,0,.3); }
+.fi-chend-r.is-ice { border-color: rgba(62,197,255,.7); box-shadow: 0 0 1.2rem rgba(62,197,255,.3); }
+.fi-chend-r small { font-size: 1.5rem; color: var(--gold-p); }
+.fi-chend-r b { font-size: 2.4rem; line-height: 1; }
+.fi-chend-r em { font-style: normal; font-size: 1.5rem; color: rgba(255,255,255,.7); }
+.fi-chend-av { position: relative; display: block; width: var(--av); height: var(--av); }
+
+/* ---------- סימן הקבוצה בשאר המסכים (לובי, טבלאות, שחקנים בשאלות) ---------- */
+.fi-badge.is-mini {
+  top: -14%; right: -18%; width: max(1.2rem, calc(var(--av) * .44)); height: max(1.2rem, calc(var(--av) * .44));
+  font-size: max(.75rem, calc(var(--av) * .26)); border-width: max(.1rem, calc(var(--av) * .03));
+}
+.sx-tok-av, .sx-lb-av, .sx-pod-av, .sx-pod-chip-av, .sx-champ-av, .sx-intro-av > span, .fi-avwrap { position: relative; }
+.fi-avwrap { display: block; flex: none; width: var(--av); height: var(--av); }
+.fi-avwrap .sx-av { display: grid !important; }
+
+/* ---------- מסך ההסבר של שאלה קבוצתית: גוון אש וקרח ---------- */
+.sx-introscene.is-team_number .sx-is-badge, .sx-introscene.is-team_word .sx-is-badge {
+  border-color: transparent; color: #FFF4E0;
+  background: linear-gradient(rgba(8,9,18,.85), rgba(8,9,18,.85)) padding-box, linear-gradient(90deg, #FF8A1F, #FFD23F 50%, #3EC5FF) border-box;
+  box-shadow: 0 0 2.4rem rgba(255,154,31,.25), 0 0 2.4rem rgba(62,197,255,.2);
+}
+.sx-introscene.is-team_number .sx-is-title, .sx-introscene.is-team_word .sx-is-title {
+  background: linear-gradient(90deg, #8FD8FF 0%, #E6FAFF 30%, #FFF1C9 55%, #FFB347 75%, #FF7A00 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 2.2rem rgba(255,154,31,.35)) drop-shadow(0 0 2.2rem rgba(62,197,255,.25));
+}
+.sx-introscene.is-team_number .sx-is-lines li, .sx-introscene.is-team_word .sx-is-lines li {
+  background: linear-gradient(270deg, rgba(60,22,4,.72), rgba(8,9,18,.72) 50%, rgba(6,28,56,.72));
+  border-color: rgba(255,210,160,.22);
+}
+.sx-introscene.is-team_number .sx-is-lines li i, .sx-introscene.is-team_word .sx-is-lines li i { color: #FFB347; }
+.sx-chip-type.is-team_number, .sx-chip-type.is-team_word { background: linear-gradient(90deg, #8FD8FF, #FFD23F 50%, #FF7A00); color: #1A0A00; }
 
 @media (prefers-reduced-motion: reduce) {
   .fi-pl, .fi-tile, .fi-slot, .fi-fly, .fi-rules li, .fi-title, .fi-result-p, .fi-final-p, .fi-flash, .fi-rays { animation: none !important; }

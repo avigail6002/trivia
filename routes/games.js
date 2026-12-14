@@ -159,10 +159,43 @@ router.post('/:id/auto', handle((req) => {
   return hostSnapshot(req);
 }));
 
+// ---------- שאלות קבוצתיות ("אש נגד קרח", docs/SPEC-teams.md B6) – כל פעולה מחזירה את לוח המנחה ----------
+// העברה: { player_ids: [], team: 'fire' | 'ice' | null } – גם לרשומים מראש. לא בזמן סבב
+router.post('/:id/teams/move', handle((req) => {
+  requireEntitlement(req, 'teams');
+  game.teamsMove(gameId(req), req.body?.player_ids, req.body?.team === undefined ? undefined : req.body.team);
+  return hostSnapshot(req);
+}));
+// חלוקה מחדש: { how: 'random' (הגרלה שווה) | 'join' (לסירוגין לפי סדר ההצטרפות) }. לא בזמן סבב
+router.post('/:id/teams/shuffle', handle((req) => {
+  requireEntitlement(req, 'teams');
+  game.teamsShuffle(gameId(req), req.body?.how || 'random');
+  return hostSnapshot(req);
+}));
+// מסך הקבוצות במסך ההקרנה: { show: true/false }
+router.post('/:id/teams/show', handle((req) => {
+  requireEntitlement(req, 'teams');
+  game.teamsShow(gameId(req), req.body?.show);
+  return hostSnapshot(req);
+}));
+// אופן החלוקה ומי משחק: { mode?: 'auto' | 'manual' | 'draw', who?: 'all' | 'active' }
+router.post('/:id/teams/mode', handle((req) => {
+  requireEntitlement(req, 'teams');
+  game.teamsMode(gameId(req), { mode: req.body?.mode, who: req.body?.who });
+  return hostSnapshot(req);
+}));
+// הארכת הסבב החי: { sec: 30 } (5–300). סיום הסבב והכרעה – POST /:id/reveal
+router.post('/:id/team/extend', handle((req) => {
+  requireEntitlement(req, 'team');
+  game.teamExtend(gameId(req), req.body?.sec ?? 30);
+  return hostSnapshot(req);
+}));
+
 // ---------- רישום שחקנים מראש ----------
-// הוספה: { players: [{name, phone}], player_ids: [] } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
+// הוספה: { players: [{name, phone, team?}], player_ids: [], team? } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
+// team (שאלות קבוצתיות): 'fire' | 'ice' | 'auto' – לכל שורה; team ברמת הבקשה – לשחקנים שב-player_ids
 router.post('/:id/players', handle((req) => roster.addToGame(game.mustGame(gameId(req)),
-  { rows: req.body?.players, ids: req.body?.player_ids }, isAdmin(req) ? null : req.account.id)));
+  { rows: req.body?.players, ids: req.body?.player_ids, team: req.body?.team }, isAdmin(req) ? null : req.account.id)));
 router.post('/:id/players/remove', handle((req) => roster.removeFromGame(game.mustGame(gameId(req)), req.body?.player_ids)));
 // איפוס נקודות במשחק: { player_ids: [] } – השחקנים האלה; בלי player_ids – כל שחקני המשחק
 router.post('/:id/players/reset-points', handle((req) => {
@@ -183,15 +216,19 @@ router.get('/:id/report', handle((req) => {
     FROM chapter_players cp JOIN chapters c ON c.id = cp.chapter_id WHERE c.game_id = ?`).all(g.id);
   const answers = db.prepare(`SELECT id, question_id, player_id, kind, seq, digit, value, accuracy, points, correct, ms, created_at
     FROM answers WHERE game_id = ? ORDER BY id`).all(g.id);
+  // שאלות קבוצתיות: תוצאת כל סבב, והקבוצה והנקודות הקבוצתיות של כל שחקן
+  const tr = game.teamReport(g.id);
   const players = game.leaderboard(g.id).map((p) => ({
     id: p.id, name: p.name, phone: p.phone, evening_score: p.evening_score, chapter_wins: p.chapter_wins, rank: p.rank,
     avatar: require('../services/players').avatarOf(p),
+    team: tr.teams[p.id] || null, team_points: tr.team_points[p.id] || 0,
   }));
   return {
     game: { id: g.id, name: g.name, status: g.status, join_code: g.join_code },
     settings: game.settingsOf(g),
     items: game.items(g.id).map((i) => ({ index: i.index, chapter: i.chapter, question_id: i.question_id, question: i.question })),
     chapters, standings, answers, players,
+    team_rounds: tr.team_rounds, team_score: tr.team_score,
   };
 }));
 

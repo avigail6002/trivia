@@ -1,6 +1,7 @@
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { hash01, nameVariants } from './heat.js';
+import { TeamBadge } from './teamBadge.jsx';
 
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
 // ולכן כל שינוי מיקום (מגש -> ניקוד בשאלה -> קו הקרח -> יציע) הוא מעבר CSS חלק על ה-GPU.
@@ -38,6 +39,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
           <span className="sx-tok-av">
             <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
             {badge}
+            <TeamBadge team={p.team} mini />
             {extra}
           </span>
           {name && <FitText className="sx-ft-name" min={0.6} variants={nameVariants(p.name)} fitKey={nw} />}

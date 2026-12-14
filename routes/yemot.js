@@ -14,18 +14,22 @@
 // מי ששכח סולמית: ימות שולחת את המספר כשחלון ההקשה נגמר (YEMOT_NUM_SEC, ברירת מחדל 5 שניות), ולא רק בסוף זמן השאלה.
 // בום: max = מספר הספרות של המספר הסודי, min=1 (פחות ספרות – מסיימים בסולמית). ערך ריק (None) = הדחה.
 // שדה מוקשים: רק מי שבתור מתבקש להקיש – ספרה אחת 1–9 (המשבצת בלוח). ערך ריק (None) = לא הקיש בזמן – קופא.
+// שאלה קבוצתית ("אש נגד קרח", docs/SPEC-teams.md סעיף 8): כל משתתף מנחש שוב ושוב עד ההכרעה. מספר – max = מספר הספרות של התשובה
+// (פחות ספרות – מסיימים בסולמית); מילה – max = אורך המילה (ספרות 1–9, אריח לכל אות). ערך ריק (None) = לא הקיש בחלון – פשוט ממשיכים.
+// חלון ההקשה קצר (YEMOT_TEAM_SEC), כדי שהטלפון יפנה שוב לשרת וישמע בזמן שהסבב הוכרע. אחרי כל ניחוש – מילת החום של הקבוצה.
 //
 // מצב שקט (YEMOT_QUIET, ברירת מחדל: פעיל): חוץ מהפתיח (קוד המשחק, הצטרפות, בחירת אייקון) אין הקראות.
 // במהלך המשחק הטלפון שותק, ואחרי הקשה שנקלטה מושמע צליל אישור (YEMOT_ACK_SOUND, ברירת מחדל f-ack =
 // הקובץ ack.wav בשלוחה). YEMOT_SILENCE = ההודעה ה"ריקה" בזמן המתנה (ברירת מחדל f-silence = silence.wav).
 // את שני הקבצים יש להעלות לשלוחה – ראו התיקייה yemot-sounds.
 //
-// לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
+// לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>, team_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
 const { localDate } = require('../tz');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const game = require('../services/game');
+const { TEAM_NAMES } = require('../services/teams');
 const purchases = require('../services/purchases');
 const { bandOf } = require('../services/scoring');
 const { normPhone } = require('../services/players');
@@ -41,6 +45,9 @@ const WAIT_REPEAT = process.env.YEMOT_WAIT_REPEAT || 't-ממתינים';   // ה
 const NUM_SEC = Number(process.env.YEMOT_NUM_SEC) || 5;
 const MORE_SEC = 2;
 const MINES_POLL_SEC = 2;   // שדה מוקשים: כל כמה שניות טלפון של מתמודד שממתין לתורו פונה שוב (כדי להיות מוכן בזמן)
+// סבב קבוצתי: אורך חלון הקשה אחד. בסופו (גם בלי הקשה) הטלפון פונה שוב – וכך מי שלא מקיש שומע בזמן שהסבב הוכרע
+const TEAM_SEC = Number(process.env.YEMOT_TEAM_SEC) || 8;
+const TEAM_CUT_SLACK_MS = 800;   // ניחוש קצר שהגיע עד כך לפני סוף החלון (לפי הערכת זמן ההשמעה) – אולי נקטע באמצע ההקשה
 const CUT_EDGE_MS = 1200;   // ערך שהגיע עד כך אחרי סוף חלון – אולי נקטע (כולל זמן הרשת)
 const MAX_TRIES = 10;
 const READ_QUESTION = process.env.YEMOT_READ_QUESTION === '1';     // להקריא את השאלה והתשובות בטלפון
@@ -122,8 +129,8 @@ function parseParams(req) {
   return map;
 }
 
-// שמות המשתנים: <סוג>_<מספר שאלה>_<מונה> / wait_<מונה> / icon_<מונה> / code_<מונה> / boom_<שאלה>_<מונה> / mine_<שאלה>_<מונה>
-const VAR_RE = /^(ans|num|vote|est|wait|icon|code|boom|mine)_(?:(\d+)_)?(\d+)$/;
+// שמות המשתנים: <סוג>_<מספר שאלה>_<מונה> / wait_<מונה> / icon_<מונה> / code_<מונה> / boom_<שאלה>_<מונה> / mine_<שאלה>_<מונה> / team_<שאלה>_<מונה>
+const VAR_RE = /^(ans|num|vote|est|wait|icon|code|boom|mine|team)_(?:(\d+)_)?(\d+)$/;
 const PREFIX_KIND = { ans: 'answer', num: 'number', vote: 'vote', est: 'estimate' };
 function ourVars(params) {
   const out = [];
@@ -215,9 +222,9 @@ router.all('/', (req, res) => {
   if (expected && p.has(expected.name)) raw = p.get(expected.name);
   else {
     const cand = vars.filter((v) => v.seq > 0 && !st.done.has(v.name)
-      && (v.prefix in PREFIX_KIND || v.prefix === 'wait' || (recovered && v.prefix === 'mine')))
+      && (v.prefix in PREFIX_KIND || v.prefix === 'wait' || (recovered && (v.prefix === 'mine' || v.prefix === 'team'))))
       .sort((a, b) => b.seq - a.seq)[0];
-    if (cand && (recovered || (expected && expected.kind !== 'guess'))) {
+    if (cand && (recovered || (expected && expected.kind !== 'guess' && expected.kind !== 'tguess'))) {
       expected = recoverExpect(st, cand);
       if (expected) raw = p.get(cand.name);
     }
@@ -264,6 +271,7 @@ router.all('/', (req, res) => {
 function recoverExpect(st, v) {
   if (v.prefix === 'wait') return { kind: 'wait', name: v.name };
   if (v.prefix === 'mine') return { kind: 'pick', name: v.name, qid: v.qid };
+  if (v.prefix === 'team') return { kind: 'tguess', name: v.name, qid: v.qid };   // בלי max – הניחוש נקלט כמו שהוא
   const kind = PREFIX_KIND[v.prefix];
   if (!kind || !st.gameId) return null;
   const item = game.items(st.gameId).find((i) => i.question_id === v.qid);
@@ -577,6 +585,114 @@ function minesReply(st, g, ch, item, m, status, out) {
   return null;   // out (קפא) / watch – ממתינים כמו כולם
 }
 
+// ---------- שאלה קבוצתית ("אש נגד קרח") ----------
+// "אתם בקבוצת האש" – גם במצב שקט, פעם אחת לכל שיבוץ (במצב "גורל" – לכל שאלה קבוצתית, כי לפני כל אחת יש הגרלה).
+// נאמר בכרטיס הסבב (show) או בתחילת הסבב – לא בשלב ההגרלה, כדי לא להקדים את האנימציה במסך. מי שצופה בסבב (רק פעילים) – לא
+function teamIntro(st, g, item, status, out) {
+  const team = game.teamOf(g.id, st.playerId);
+  if (!team) return;
+  const s = game.settingsOf(g);
+  if (s.team_who === 'active' && status !== 'active') return;
+  const key = `${g.id}:${team}:${s.team_mode === 'draw' ? item.index : ''}`;
+  if (st.teamSaid === key) return;
+  st.teamSaid = key;
+  out.push(t(`אתם ב${TEAM_NAMES[team]}`));
+}
+
+// הקשה בזמן סבב חי, כשהטלפון עוד היה בהמתנה (לא נקלטת כניחוש – ייתכן שנקטעה באמצע)
+function teamWaitPress(st, g, value, out) {
+  const tp = game.teamPhone(g.id, st.playerId);
+  st.note = `press "${value}" while waiting – team round (${tp ? tp.role : 'closed'})`;
+  if (tp && tp.role === 'play') out.push(TRY_AGAIN);           // הטלפון עובר מיד לסבב – מקישים שוב
+  else out.push(QUIET ? NACK : t(tp ? 'הפעם צופים בסבב' : 'ההקשה לא נקלטה'));
+}
+
+// ניחוש שאולי נקטע: פחות ספרות מהמקסימום, והגיע סמוך לסוף החלון (ימות שולחת את מה שהוקש כשהחלון נגמר)
+function teamCut(expected, len) {
+  if (!expected.at || !expected.sec || !expected.max || len >= expected.max) return false;
+  return Date.now() - expected.at >= expected.sec * 1000 - TEAM_CUT_SLACK_MS;
+}
+
+function teamInput(st, g, expected, value, out) {
+  const empty = value === undefined || value === null || value === '' || value === EMPTY;
+  const typed = empty ? '' : String(value).replace(/\D/g, '');
+  const held = st.teamHeld;
+  st.teamHeld = null;
+  const prefix = expected.more && held && held.qid === expected.qid ? held.digits : '';
+  const digits = prefix + typed;
+  if (!digits) { st.note = 'team: no press in this window'; return; }
+  // ניחוש שאולי נקטע: מחכים עוד רגע לספרות נוספות (אם נשאר זמן בסבב), ואז מחברים
+  if (!expected.more && teamCut(expected, typed.length)) {
+    const tp = game.teamPhone(g.id, st.playerId);
+    if (tp && tp.role === 'play' && tp.question_id === expected.qid && tp.left_ms > (MORE_SEC + 1) * 1000) {
+      st.teamHeld = { qid: expected.qid, digits };
+      st.note = `team guess "${digits}" at the end of the window – waiting for more digits`;
+      return;
+    }
+  }
+  const r = game.teamGuess(g.id, st.playerId, digits);
+  st.note = `team guess ${digits}${prefix ? ` (joined "${prefix}")` : ''}: ${r.status}`;
+  if (r.status === 'win') out.push(t(`פגעת! הסבב ל${TEAM_NAMES[r.team]}!`));
+  // מילת החום של הקבוצה (באש מתקרבים = "רותח", בקרח = "קפוא"); במצב לא שקט – גם המגמה
+  else if (r.status === 'ok') out.push(t(QUIET ? r.band : [r.band, r.trend_word].filter(Boolean).join(' ')));
+  else if (r.status === 'invalid') {
+    out.push(QUIET ? NACK : t(expected.word ? `הקישו ${expected.max} ספרות 1 עד 9 לפי סדר האותיות` : 'יש להקיש מספר'));
+  } else if (r.status === 'watch') out.push(QUIET ? NACK : t('הפעם צופים בסבב'));
+  else out.push(QUIET ? NACK : t('הסבב הסתיים'));
+}
+
+// סבב חי: משתתף – חלון הקשה (ניחוש); צופה – null (ממתין כמו כולם)
+function teamReply(st, g, ch, item, tp, out) {
+  const q = item.question;
+  const key = `${ch.id}:${item.index}`;
+  if (tp.role !== 'play') {
+    if (!QUIET && !st.told.has(`teamwatch:${key}`)) {
+      st.told.add(`teamwatch:${key}`);
+      out.push(t('הסבב הקבוצתי מתחיל. הפעם צופים'));
+    }
+    return null;
+  }
+  const word = tp.kind === 'word';
+  const max = word ? tp.length : Math.min(9, tp.digits);
+  const name = `team_${q.id}_${++st.seq}`;
+  // המשך של ניחוש שאולי נקטע (ראו teamInput): עוד MORE_SEC שניות לספרות שחסרות
+  const held = st.teamHeld && st.teamHeld.qid === q.id ? st.teamHeld : null;
+  if (held && held.digits.length < max) {
+    st.expect = { kind: 'tguess', name, qid: q.id, max, word, more: true };
+    return say(out) + read(SILENCE, name, { max: max - held.digits.length, min: 1, sec: MORE_SEC, tries: 1 });
+  }
+  st.teamHeld = null;
+  const early = out.filter((x) => x === TRY_AGAIN);
+  const parts = out.filter((x) => x !== TRY_AGAIN);   // המשוב בתוך ה-read: אפשר להקיש את הניחוש הבא כבר בזמן ההשמעה
+  if (!QUIET && !st.told.has(`team:${key}`)) {
+    st.told.add(`team:${key}`);
+    parts.push(t('סבב קבוצתי!'));
+    if (READ_QUESTION) parts.push(t(q.text));
+    parts.push(t(word ? `הקישו ${max} ספרות לפי סדר האותיות` : 'הקישו מספר וסולמית'));
+  }
+  if (!parts.length) parts.push(SILENCE);
+  // חלון קצר (גם בלי הקשה הטלפון חוזר לשרת) – ולא אחרי סוף הסבב
+  const sec = Math.max(2, Math.min(TEAM_SEC, Math.ceil(tp.left_ms / 1000) + 1));
+  st.expect = { kind: 'tguess', name, qid: q.id, max, word, sec, at: Date.now() + playback([...early, ...parts]) };
+  return say(early) + read(msgs(...parts), name, { max, min: 1, sec, blockZero: false, tries: 1 });
+}
+
+// סוף הסבב (לא במצב שקט): איזו קבוצה לקחה ומה קיבלתי – פעם אחת לכל סבב
+function teamEndNews(st, g, ch, out) {
+  const r = game.teamResult(g.id, st.playerId);
+  if (!r) return;
+  const key = `teamend:${ch.id}:${r.round}`;
+  if (st.told.has(key)) return;
+  st.told.add(key);
+  if (r.timeout) out.push(t('נגמר הזמן'));
+  if (!r.team) { out.push(t('אף קבוצה לא ניחשה. אין מנצחת בסבב')); return; }
+  // הפוגע כבר שמע "פגעת! הסבב לקבוצת…" – רק הנקודות
+  if (r.timeout || r.hitter !== st.playerId) out.push(t(`${TEAM_NAMES[r.team]} ניצחה בסבב`));
+  const pts = round(r.points) + round(r.bonus);
+  if (pts > 0) out.push(t(`קיבלת ${pts} נקודות`));
+  else if (r.mine === r.team) out.push(t('נקודות מקבל רק מי שניחש בסבב'));
+}
+
 function handleInput(st, g, expected, value, out) {
   if (!expected) return;
   const empty = value === undefined || value === null || value === '' || value === EMPTY;
@@ -623,11 +739,21 @@ function handleInput(st, g, expected, value, out) {
     minesPick(st, g, value, out);
     return;
   }
+  if (expected.kind === 'tguess') { teamInput(st, g, expected, value, out); return; }
   if (expected.kind === 'wait') {
     // הקשה שהגיעה בזמן ההמתנה, אבל שאלה כבר פתוחה (השחקן ראה אותה על המסך לפני שהטלפון הספיק לעבור לשאלה)
     if (empty) return;
     // שדה מוקשים: מי שתורו מתחיל ממש עכשיו (המסך כבר מציג "תורך") – ההקשה נקלטת. אחרים – "עוד לא תורך"
     if (g.q_state === 'boom' && game.minesPhone(g.id, st.playerId)) { minesPick(st, g, value, out); return; }
+    // שאלה קבוצתית: בסבב החי – "נסו שוב" (הטלפון עובר מיד לסבב); לפני הסבב – מוקדם מדי; אחרי ההכרעה – לא נקלט
+    if (g.status === 'live' && ['teams', 'show', 'team', 'team_end'].includes(g.q_state) && game.isTeam(game.currentItem(g))) {
+      if (g.q_state === 'team') teamWaitPress(st, g, value, out);
+      else {
+        st.note = `press "${value}" while waiting – team item (${g.q_state})`;
+        out.push(g.q_state === 'team_end' ? (QUIET ? NACK : t('הסבב הסתיים')) : TRY_AGAIN);
+      }
+      return;
+    }
     // המתנה שאוספת מספר שלם: קולטים מיד, אלא אם ייתכן שההקשה נקטעה באמצע
     const cut = Boolean(expected.num) && maybeCut(expected);
     earlyPress(st, g, String(value).replace(/\D/g, ''), out, { whole: Boolean(expected.num) && !cut, cut });
@@ -733,6 +859,7 @@ function step(st, value) {
         if (ch && g.q_state === 'revealed') st.told.add(`rev:${ch.id}:${g.current_q_index}`);
         if (ch && g.q_state === 'chapter_end') st.told.add(`end:${ch.id}`);
         if (ch && g.q_state === 'boom_end') st.told.add(`boomend:${ch.id}:${g.current_q_index}`);
+        if (ch && g.q_state === 'team_end') st.told.add(`teamend:${ch.id}:${g.current_q_index}`);
       } else {
         st.attempts++;
         if (st.attempts >= MAX_CODE_ATTEMPTS) return say([t('לא התקבל קוד תקין. להתראות')]) + HANGUP;
@@ -773,8 +900,10 @@ function step(st, value) {
   const no = game.itemNo(list, item);
   const { status, cp: myCp } = game.playerStatus(g, st.playerId);
   const s = game.settingsOf(g);
+  const teamItem = g.status === 'live' && game.isTeam(item);
 
   // 3. משוב אחרי חשיפה / סוף פרק (במצב שקט – בלי הקראה; התוצאות מוצגות על המסך)
+  if (!QUIET && ch && ['team_end', 'chapter_end'].includes(g.q_state)) teamEndNews(st, g, ch, out);   // לפני "סוף הפרק"
   if (!QUIET && item && ch && g.q_state === 'revealed') feedback(st, g, ch, list, item, out);
   if (QUIET && item && ch && g.q_state === 'revealed') quietElimNotice(st, g, ch, list, item, out);
   if (!QUIET && ch && g.q_state === 'chapter_end') chapterEndNews(st, g, ch, out);
@@ -793,7 +922,7 @@ function step(st, value) {
   }
 
   // 4א. מסך בחירת האייקונים פתוח (לא בזמן שאלה פתוחה או בום): מקישים את מספר האייקון וסולמית
-  const busy = ['open', 'est_open', 'boom'].includes(g.q_state) && g.status === 'live';
+  const busy = ['open', 'est_open', 'boom', 'team'].includes(g.q_state) && g.status === 'live';
   if (!game.isAvatarPick(g.id) && st.iconDone === g.id) st.iconDone = null; // נפתח שוב בהמשך – אפשר לבחור מחדש
   if (game.isAvatarPick(g.id) && !busy && st.iconDone !== g.id) {
     const early = out.filter((m) => m === TRY_AGAIN);
@@ -809,6 +938,13 @@ function step(st, value) {
 
   if (g.status === 'live' && item && ch && ch.status === 'live') {
     const q = item.question;
+    // 5ב. שאלה קבוצתית: "אתם בקבוצת…" בכרטיס הסבב / בתחילתו, ובסבב החי – כל משתתף מנחש שוב ושוב
+    if (teamItem && ['show', 'team'].includes(g.q_state)) teamIntro(st, g, item, status, out);
+    if (teamItem && g.q_state === 'team') {
+      const tp = game.teamPhone(g.id, st.playerId);
+      const reply = tp ? teamReply(st, g, ch, item, tp, out) : null;
+      if (reply) return reply;
+    }
     // 5א. שדה מוקשים (סוג של שאלת בום): מי שבתור מקיש ספרה 1–9; שאר המתמודדים ממתינים לתורם
     const minesNow = g.q_state === 'boom' && q.type === 'mines' ? game.minesPhone(g.id, st.playerId) : null;
     if (minesNow) {
@@ -911,7 +1047,9 @@ function step(st, value) {
   // השאלה כבר מוצגת על המסך ועומדת להיפתח: ההמתנה נגמרת בדיוק כשהמענה נפתח לטלפונים (כשנייה לפני המסך),
   // וכך כולם כבר בשלב ההקשה כשהמסך מציג "הקישו"
   const win = num ? NUM_SEC : WAIT_SEC;
-  const due = status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
+  // שאלה קבוצתית: כולם משחקים (גם מי שהודח בפרק), וההודעה שלפני ההמתנה ("אתם בקבוצת…") לא על חשבון הסבב
+  const due = teamItem ? (() => { const d = game.answersDueMs(g, list, item); return d == null ? null : Math.max(0, d - playback(out)); })()
+    : status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
   const align = due != null && due <= win * 3000;
   const waitSec = align ? Math.max(1, Math.ceil(due / 1000)) : win;
   st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num, sec: waitSec, at: Date.now() };
