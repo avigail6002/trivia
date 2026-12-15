@@ -7,6 +7,9 @@ import { confetti } from './confetti.js';
 import { sound } from './sound.js';
 import { fmt } from './heat.js';
 import { Logo, Token } from './parts.jsx';
+import { TeamBadge } from './teamBadge.jsx';
+import { TeamChapterEnd } from './TeamView.jsx';
+import { CONFETTI } from './fireice.jsx';
 
 // דירוג הערב: נקודות הערב, ובשוויון ניצחונות בפרקים. אם השרת שלח rank – הוא קובע.
 export function eveningOrder(players) {
@@ -100,7 +103,7 @@ export function EveningBoard({ players, title = 'טבלת הערב', sub, highli
               <li key={p.id} className="sx-lb-row" data-flip={`lb:${p.id}`} data-flip-enter="pop" data-flip-delay={i * 80}>
                 <div className={`sx-lb-in ${rank <= 3 ? `is-r${rank}` : ''} ${p.id === highlight ? 'is-hl' : ''}`}>
                   <span className="sx-lb-rank">{rank}</span>
-                  <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+                  <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
                   <FitText className="sx-lb-name" min={0.55}>{p.name}{p.id === highlight && <em className="sx-lb-tag">👑 ניצח/ה בפרק</em>}</FitText>
                   <span className="sx-lb-wins">{wins > 0 ? (wins <= 4 ? '👑'.repeat(wins) : `👑 ×${wins}`) : <i>—</i>}</span>
                   <span className="sx-lb-score"><CountUp to={p.evening_score ?? 0} /></span>
@@ -121,35 +124,70 @@ export function ChapterEnd({ state }) {
   const { chapter } = state;
   const winnerId = chapter?.winner_id ?? state.boom?.winner_id ?? null;
   const winner = state.players.find((p) => p.id === winnerId) || null;
-  const [board, setBoard] = useState(!winner);
+  // שדה מוקשים שהכריע את הפרק: כל השורדים מנצחים (winners – המנצח הראשי ראשון)
+  const winners = (chapter?.winners?.length ? chapter.winners : winnerId != null ? [winnerId] : [])
+    .map((id) => state.players.find((p) => p.id === id)).filter(Boolean);
+  const mines = state.question?.type === 'mines' ? state.mines : null;
+  // פרק של שאלות קבוצתיות בלבד (אין מנצח אישי): חגיגת הקבוצה המובילה – מאזן אש מול קרח – ואז טבלת הערב
+  const teamOnly = !winner && !!chapter?.team_only && !!state.teams;
+  const sc = state.teams?.score || {};
+  const teamWin = !teamOnly ? null : (sc.fire || 0) > (sc.ice || 0) ? 'fire' : (sc.ice || 0) > (sc.fire || 0) ? 'ice' : null;
+  const colors = teamWin ? CONFETTI[teamWin] : undefined;
+  const [board, setBoard] = useState(!winner && !teamOnly);
   useEffect(() => {
-    if (!winner) return undefined;
+    if (!winner && !teamOnly) return undefined;
     const ts = [
-      setTimeout(() => { sound.play('fanfare'); confetti({ x: 0.5, y: 0.4, count: 220, spread: 110, power: 21 }); }, 500),
-      setTimeout(() => confetti({ rain: true, count: 220 }), 1100),
-      setTimeout(() => confetti({ x: 0.15, y: 0.75, count: 90, spread: 50 }), 2300),
-      setTimeout(() => confetti({ x: 0.85, y: 0.75, count: 90, spread: 50 }), 2500),
+      setTimeout(() => { sound.play('fanfare'); confetti({ x: 0.5, y: 0.4, count: 220, spread: 110, power: 21, colors }); }, 500),
+      setTimeout(() => confetti({ rain: true, count: 220, colors }), 1100),
+      setTimeout(() => confetti({ x: 0.15, y: 0.75, count: 90, spread: 50, colors }), 2300),
+      setTimeout(() => confetti({ x: 0.85, y: 0.75, count: 90, spread: 50, colors }), 2500),
       setTimeout(() => { setBoard(true); sound.play('swoosh'); }, CELEBRATE_MS),
     ];
     return () => ts.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [winnerId]);
+  }, [winnerId, teamOnly]);
 
-  if (board || state.showLeaderboard || !winner) {
+  if (board || state.showLeaderboard || (!winner && !teamOnly)) {
     return <EveningBoard players={state.players} sub={chapter ? `אחרי פרק ${chapter.number}` : null} highlight={winnerId} />;
   }
+  if (teamOnly) return <TeamChapterEnd state={state} />;
   const target = state.boom?.target ?? state.question?.target ?? null;
+  if (winners.length > 1) {
+    return (
+      <div className="sx-champ is-many">
+        <div className="sx-champ-rays" aria-hidden />
+        <div className="sx-champ-in">
+          <div className="sx-champ-kicker">מנצחי פרק {chapter?.number ?? ''}</div>
+          <div className="sx-champ-crown2">👑</div>
+          <div className={`sx-champ-many ${winners.length > 4 ? 'is-small' : ''}`}>
+            {winners.map((p, i) => (
+              <div key={p.id} className="sx-champ-one" style={{ '--d': `${0.4 + i * 0.15}s` }}>
+                <span className="sx-champ-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
+                <FitText as="b" className="sx-champ-mname" min={0.6}>{p.name}</FitText>
+              </div>
+            ))}
+          </div>
+          <div className="sx-champ-chips">
+            <span>💣 שרדו בשדה המוקשים</span>
+            {mines?.result && <span>לכל אחד <b dir="ltr">+{fmt(mines.result.share)}</b></span>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="sx-champ">
       <div className="sx-champ-rays" aria-hidden />
       <div className="sx-champ-in">
         <div className="sx-champ-kicker">מנצח/ת פרק {chapter?.number ?? ''}</div>
         <div className="sx-champ-crown2">👑</div>
-        <span className="sx-champ-av"><Avatar avatar={winner.avatar || {}} name={winner.name} className="sx-av" size={48} /></span>
+        <span className="sx-champ-av"><Avatar avatar={winner.avatar || {}} name={winner.name} className="sx-av" size={48} /><TeamBadge team={winner.team} mini /></span>
         <h1 className="sx-champ-name">{winner.name}</h1>
         <div className="sx-champ-chips">
           {target != null && <span>המספר הסודי <b dir="ltr">{target}</b></span>}
-          <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>
+          {mines
+            ? (mines.result && <span>💣 שרד/ה בשדה המוקשים <b dir="ltr">+{fmt(mines.result.share)}</b></span>)
+            : <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>}
           {(winner.chapter_wins ?? 0) > 0 && <span>ניצחונות הערב <b>{winner.chapter_wins}</b></span>}
         </div>
       </div>
@@ -185,7 +223,7 @@ export function Podium({ state }) {
           <div key={p.id} className={`sx-pod-col sx-pod-${place(p)}`}>
             <div className="sx-pod-who">
               {place(p) === 1 && <div className="sx-pod-crown">👑</div>}
-              <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+              <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
               <FitText as="div" className="sx-pod-name" min={0.5}>{p.name}</FitText>
               <div className="sx-pod-score">{fmt(p.evening_score)} נק׳{wins(p)}</div>
             </div>
@@ -198,7 +236,7 @@ export function Podium({ state }) {
           {top.slice(3, 9).map((p, i) => (
             <div key={p.id} className="sx-pod-chip" style={{ '--i': i }}>
               <b>{p.rank ?? i + 4}</b>
-              <span className="sx-pod-chip-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+              <span className="sx-pod-chip-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
               <span>{p.name}</span>
               <em>{fmt(p.evening_score)}</em>
             </div>

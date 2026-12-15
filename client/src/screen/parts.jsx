@@ -7,6 +7,7 @@ import { FIRE_Y, TIMED, bandOf, nameVariants, shortName } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
+import { TeamBadge } from './teamBadge.jsx';
 
 // ---------- מדיה של שאלה: תמונה / וידאו / אודיו ----------
 export function MediaBox({ media, className = '', big = false }) {
@@ -157,6 +158,7 @@ export function Token({ p, size = 'md', flipKey, enter = 'fly', delay = 0, arc, 
       <div className="sx-tok-in">
         <span className="sx-tok-av">
           <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
+          <TeamBadge team={p.team} mini />
           {children}
         </span>
         {name && <FitText className="sx-tok-name" min={0.7} variants={nameVariants(p.name)} />}
@@ -195,35 +197,41 @@ export function chapterInfo(state, phase = 0) {
   const revealed = stage === 'revealed';
   const itemNo = ch?.item_no ?? null;
   const booms = new Set(ch?.boom_nos ?? (ch?.items ? [ch.items] : []));
+  const mines = new Set(ch?.mines_nos ?? []);   // מתוך הבומים – שדה מוקשים
+  // פריטים קבוצתיים ("אש נגד קרח") – לא שאלות הדחה ולא בום. team_nos רשות: בלעדיו הם נספרים כשאלות רגילות
+  const teamNos = new Set(ch?.team_nos ?? []);
   const total = ch?.items ?? null;
   // מספר השאלה מבין השאלות שאינן בום, ומספר השאלות בפרק
-  const qNo = itemNo != null ? Array.from({ length: itemNo }, (_, i) => i + 1).filter((n) => !booms.has(n)).length : null;
-  const elimQs = total != null ? total - booms.size : null;
+  const qNo = itemNo != null ? Array.from({ length: itemNo }, (_, i) => i + 1).filter((n) => !booms.has(n) && !teamNos.has(n)).length : null;
+  const elimQs = total != null ? total - booms.size - teamNos.size : null;
   const nextBoom = itemNo != null ? [...booms].sort((a, b) => a - b).find((n) => n >= itemNo) ?? null : null;
   let left = null;
   if (itemNo != null && nextBoom != null) {
     left = 0;
-    for (let n = itemNo; n < nextBoom; n++) if (!booms.has(n) && !(n === itemNo && revealed)) left++;
+    for (let n = itemNo; n < nextBoom; n++) if (!booms.has(n) && !teamNos.has(n) && !(n === itemNo && revealed)) left++;
   }
   const elimNow = new Set(state.elimination?.eliminated || []);
   const hideElim = revealed && phase < 4;
   const alive = players.filter((p) => p.status === 'active' || (hideElim && (elimNow.has(p.id) || (itemNo != null && p.eliminated_at === itemNo)))).length;
-  return { itemNo, qNo, elimQs, left, alive, booms, total, nextBoom };
+  return { itemNo, qNo, elimQs, left, alive, booms, mines, teamNos, total, nextBoom };
 }
 
 function Funnel({ state, phase }) {
-  const boom = state.question?.type === 'boom' || state.stage === 'boom';
-  const { itemNo, left, alive, booms, total } = chapterInfo(state, phase);
+  const boom = isBoomType(state.question?.type) || state.stage === 'boom';
+  const { itemNo, left, alive, booms, mines, teamNos, total } = chapterInfo(state, phase);
   const noElim = state.chapter?.elim === false;
+  const what = state.question?.type === 'mines' ? 'שדה מוקשים' : 'שאלת הבום';
   let msg;
-  if (boom) msg = state.chapter?.boom_final === false ? 'שאלת בום · דו־קרב בונוס' : 'שאלת הבום · הגמר';
+  if (boom) msg = state.chapter?.boom_final === false ? `${what} · דו־קרב בונוס` : `${what} · הגמר`;
+  else if (isTeamQ(state.question?.type)) msg = 'שאלה קבוצתית · אש נגד קרח';
   else if (left == null) msg = noElim ? 'פרק בלי הדחות' : null;
   else if (left === 0) msg = 'הבא: שאלת בום';
   else if (left === 1) msg = 'עוד שאלה אחת עד הבום';
   else msg = `עוד ${left} שאלות עד הבום`;
   const dots = total != null && itemNo != null && !boom ? Array.from({ length: total }, (_, i) => {
     const n = i + 1;
-    if (booms.has(n)) return <em key={n}>💥</em>;
+    if (booms.has(n)) return <em key={n}>{mines.has(n) ? '💣' : '💥'}</em>;
+    if (teamNos.has(n)) return <em key={n} className="is-team">🔥</em>;
     const done = n < itemNo || (n === itemNo && state.stage === 'revealed');
     return <i key={n} className={done ? 'is-done' : n === itemNo ? 'is-cur' : ''} />;
   }) : null;
@@ -292,18 +300,23 @@ function TimerRing({ state, left, serverNow }) {
   );
 }
 
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים', team_number: 'מספר קבוצתי', team_word: 'מילה קבוצתית' };
+// שאלות "מסוג בום" – הבום הרגיל ושדה מוקשים (משחקים בהן שחקני הגמר)
+export const isBoomType = (t) => t === 'boom' || t === 'mines';
+// שאלות קבוצתיות ("אש נגד קרח") – לא שאלות הדחה, בלי מספר שאלה
+const isTeamQ = (t) => t === 'team_number' || t === 'team_word';
 
 export function TopBar({ state, left, serverNow, phase }) {
   const { question: q, chapter } = state;
   const { itemNo, qNo, elimQs } = chapterInfo(state, phase);
-  const boom = q?.type === 'boom' || state.stage === 'boom';
+  const boom = isBoomType(q?.type) || state.stage === 'boom';
+  const team = isTeamQ(q?.type);
   return (
     <header className={`sx-top ${boom ? 'is-boom' : ''}`}>
       <div className="sx-top-r">
         <div className="sx-qnum">
           {chapter && <small>פרק {chapter.number}</small>}
-          {boom ? <b className="sx-qnum-boom">💥</b> : <><b>{qNo ?? itemNo ?? q?.number ?? state.index + 1}</b><span>/ {elimQs ?? state.total}</span></>}
+          {boom || team ? <b className="sx-qnum-boom">{team ? '🔥' : q?.type === 'mines' ? '💣' : '💥'}</b> : <><b>{qNo ?? itemNo ?? q?.number ?? state.index + 1}</b><span>/ {elimQs ?? state.total}</span></>}
         </div>
         <div className="sx-chips">
           {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{TYPE_NAME[q.type] || 'שאלה'}</span>}
@@ -432,13 +445,29 @@ export function GalleryStrip({ n }) {
 export function IntroCard({ state, kind }) {
   const { chapter, players } = state;
   const active = players.filter((p) => p.status === 'active').length;
-  const { elimQs, booms, total } = chapterInfo(state);
+  const { elimQs, booms, teamNos, total } = chapterInfo(state);
   const noElim = chapter?.elim === false;
   const finalBoom = chapter?.boom_final !== false;
   if (kind === 'boom') {
     // הכרטיס מוצג לפני שאלת הבום – לפני ההגרלה / בחירת המובילים. לכן בהגרלה ובמובילים: כמה יעלו לבום, לא כמה פעילים עכשיו
     const picked = chapter?.boom_pick === 'draw' || chapter?.boom_pick === 'top';
     const n = picked && chapter?.boom_size ? Math.min(chapter.boom_size, active) : active;
+    const by = chapter?.boom_pick === 'draw' ? ' (בהגרלה)' : chapter?.boom_pick === 'top' ? ' (המובילים בפרק)' : '';
+    if (state.question?.type === 'mines') {
+      return (
+        <div className="sx-intro sx-intro-boom mn-card">
+          <div className="sx-boom-flash" aria-hidden />
+          <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
+          <div className="sx-intro-in">
+            <div className="sx-intro-kicker">{finalBoom ? 'הגמר' : 'דו־קרב בונוס'}</div>
+            <div className="sx-intro-mode mn-title">💣 שדה מוקשים</div>
+            <p className="sx-intro-sub">
+              {n} מתמודדים{by} · 🔥 תשובה נכונה – ממשיכים · ❄ מוקש – קופאים · השורדים מתחלקים בנקודות
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="sx-intro sx-intro-boom">
         <div className="sx-boom-count" aria-hidden>
@@ -451,7 +480,7 @@ export function IntroCard({ state, kind }) {
           <div className="sx-intro-kicker">{finalBoom ? 'הגמר' : 'דו־קרב בונוס'}</div>
           <div className="sx-intro-mode sx-boomtxt">בום!</div>
           <p className="sx-intro-sub">
-            {n} שחקנים{chapter?.boom_pick === 'draw' ? ' (בהגרלה)' : chapter?.boom_pick === 'top' ? ' (המובילים בפרק)' : ''} · מצאו את המספר הסודי · מי שפוגע ראשון – {finalBoom ? 'מנצח' : 'מקבל בונוס'}
+            {n} שחקנים{by} · מצאו את המספר הסודי · מי שפוגע ראשון – {finalBoom ? 'מנצח' : 'מקבל בונוס'}
           </p>
         </div>
       </div>
@@ -471,18 +500,24 @@ export function IntroCard({ state, kind }) {
         <div className="sx-intro-num">{chapter?.number ?? 1}</div>
         {chapter?.title && <h1 className="sx-intro-title">{chapter.title}</h1>}
         <div className="sx-intro-orn">✦ ✦ ✦</div>
-        <p className="sx-intro-sub">
-          {active} שחקנים · {elimQs ?? 0} {noElim ? 'שאלות' : 'שאלות הדחה'}
-          {booms.size ? ` · ${booms.size === 1 ? 'שאלת בום' : `${booms.size} שאלות בום`}` : ''}
-          {noElim ? ' · בלי הדחות' : ''}
-        </p>
+        {chapter?.team_only ? (
+          // פרק של שאלות קבוצתיות בלבד: אין הדחות ואין בום – אש נגד קרח
+          <p className="sx-intro-sub">{active} שחקנים · 🔥 אש נגד קרח ❄{total ? ` · ${total === 1 ? 'סבב אחד' : `${total} סבבים`}` : ''}</p>
+        ) : (
+          <p className="sx-intro-sub">
+            {active} שחקנים · {elimQs ?? 0} {noElim ? 'שאלות' : 'שאלות הדחה'}
+            {booms.size ? ` · ${booms.size === 1 ? 'שאלת בום' : `${booms.size} שאלות בום`}` : ''}
+            {noElim ? ' · בלי הדחות' : ''}
+          </p>
+        )}
         <div className="sx-intro-path" aria-hidden>
           {Array.from({ length: total ?? 0 }, (_, i) => (booms.has(i + 1)
-            ? <em key={i} style={{ '--i': i }}>💥</em> : <i key={i} style={{ '--i': i }} />))}
+            ? <em key={i} style={{ '--i': i }}>💥</em>
+            : chapter?.team_only || teamNos.has(i + 1) ? <em key={i} style={{ '--i': i }}>🔥</em> : <i key={i} style={{ '--i': i }} />))}
         </div>
         <div className={`sx-intro-av ${active > 28 ? 'is-many' : active > 14 ? 'is-some' : ''}`}>
           {players.filter((p) => p.status === 'active').slice(0, 40).map((p, i) => (
-            <span key={p.id} style={{ '--i': i }}><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
+            <span key={p.id} style={{ '--i': i }}><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
           ))}
         </div>
       </div>

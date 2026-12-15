@@ -162,7 +162,7 @@ function insertRows(snap) {
 }
 
 // ---------- הכנסה לארכיון ----------
-const QTYPES = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'בום' };
+const QTYPES = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'בום', mines: 'שדה מוקשים', team_number: 'מספר קבוצתי', team_word: 'מילה קבוצתית' };
 const accountOf = (id) => (id ? db.prepare('SELECT id, name, email FROM accounts WHERE id = ?').get(Number(id)) : null);
 
 // מה מוצג ברשימה: כותרת, פרט משני, הלקוח, מונים, קבצים בדיסק

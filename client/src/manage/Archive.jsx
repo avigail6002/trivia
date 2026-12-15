@@ -535,7 +535,7 @@ function QuestionBody({ e, r }) {
 }
 
 // מה לא חזר בשחזור: פריטים שנשארו בארכיון, ושורות שהאב שלהן כבר לא קיים (שחקן / שאלה שנמחקו בינתיים)
-const TABLE_TEXT = { answers: 'תשובות', game_questions: 'שאלות במשחק', game_players: 'משתתפים', game_invites: 'רשומים מראש',
+const TABLE_TEXT = { answers: 'תשובות', game_questions: 'שאלות במשחק', game_players: 'משתתפים', game_invites: 'רשומים מראש', game_teams: 'שיבוצים לקבוצות',
   chapter_players: 'מצב שחקנים בפרקים', idea_questions: 'פריטים' };
 function RestoreReport({ report, onClose }) {
   return (

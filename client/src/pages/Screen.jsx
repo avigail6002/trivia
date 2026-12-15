@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
@@ -7,17 +7,25 @@ import ScreenRemote from '../screen/ScreenRemote.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
 import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
+import { TEAM_SCENARIOS } from '../screen/demoTeams.jsx';
+import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
-const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS }; // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות)
+// /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS };
+const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
+  if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
+  if (id === 'demo-fireice' || id === 'demo-fireice-word') {
+    return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-word' ? 'word' : 'full'} /></Suspense>;
+  }
   return SCENARIOS[id] ? <DemoScreen key={id} scenario={SCENARIOS[id]} /> : <LiveScreen id={id} />;
 }
 
@@ -50,7 +58,9 @@ function DemoScreen({ scenario }) {
   // (נקבע כבר בציור הראשון – לפני שהרכיבים הפנימיים, כמו כפתורי הצליל, מתחילים לפעול)
   useState(() => sound.demoDefaults());
   useEffect(() => { sound.unlock(); }, []);
-  const demo = useDemo(scenario);
+  // תרחיש עם בקר משלו (demo-teams – מונע זמן); אחרת הבקר הרגיל. קבוע לכל תרחיש (DemoScreen נבנה מחדש לפי key)
+  const useScenario = scenario.useDemo || useDemo;
+  const demo = useScenario(scenario);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
   const left = useLeft(snap, demo.now);
   const Overlay = scenario.Overlay;   // שכבה של תרחיש (למשל סצנת ההגרלה ב-demo-draw)
