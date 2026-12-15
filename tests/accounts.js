@@ -404,11 +404,6 @@ async function run() {
     r.data.recent.some((e) => e.kind === 'signup') && r.data.recent.some((e) => e.kind === 'purchase')
     && r.data.recent.every((e, i, a) => !i || a[i - 1].at >= e.at), r.data.recent);
   check('dashboard: live games list', Array.isArray(r.data.live_games) && r.data.live_games.length === r.data.active_games, r.data.live_games);
-  // דף הבית של הלקוח: רק המשחקים שלו
-  r = await A.get('/api/games/home');
-  check('customer home: own games, totals, entitlement, explore', r.status === 200 && r.data.games.total === 2 && r.data.recent.length === 2
-    && r.data.recent.every((g) => typeof g.question_count === 'number') && typeof r.data.totals.answers === 'number'
-    && 'can_start' in r.data.entitlement && typeof r.data.explore.ready_games === 'number', r.data);
   r = await admin.get(`/api/admin/accounts/${accA.id}`);
   check('admin account detail: games + purchases', r.status === 200 && r.data.games.length === 2 && r.data.purchases.length >= 3, r.data && { g: r.data.games?.length, p: r.data.purchases?.length });
   r = await admin.post(`/api/admin/accounts/${accB.id}/block`, { blocked: true });

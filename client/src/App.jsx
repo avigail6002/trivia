@@ -11,7 +11,6 @@ import Contact, { ContactNew, ContactTicket } from './pages/Contact.jsx';
 import Questions from './pages/Questions.jsx';
 import Players from './pages/Players.jsx';
 import Games from './pages/Games.jsx';
-import Home from './pages/Home.jsx';
 import GameEditor from './admin/GameEditor.jsx';
 import GameReport from './admin/GameReport.jsx';
 import Guide from './admin/Guide.jsx';
@@ -53,8 +52,7 @@ export default function App() {
         <Route path="/admin/login" element={<Navigate to="/login" replace />} />
         <Route path="/billing/mock/:id" element={<RequireAuth><MockPay /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth><Layout /></RequireAuth>}>
-          <Route index element={<Navigate to="home" replace />} />
-          <Route path="home" element={<Home />} />
+          <Route index element={<Navigate to="games" replace />} />
           <Route path="questions" element={<Questions />} />
           <Route path="ideas" element={<Ideas />} />
           <Route path="players" element={<Players />} />

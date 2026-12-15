@@ -7,7 +7,6 @@ import { LockBanner, UnlockProvider } from './Unlock.jsx';
 
 // תפריט עליון – לפי תפקיד. contact: רק ללקוחות (המנהלת עונה לפניות מ"ניהול מערכת")
 const NAV = [
-  { to: '/admin/home', label: 'בית' },
   { to: '/admin/games', label: 'משחקים' },
   { to: '/admin/questions', label: 'מאגר שאלות' },
   { to: '/admin/ideas', label: 'רשימות רעיונות' },
