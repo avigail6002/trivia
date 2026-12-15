@@ -43,6 +43,8 @@ export default defineConfig({
       '/avatars': 'http://localhost:3000',
       '/media': 'http://localhost:3000',
       '/brand-assets': 'http://localhost:3000',
+      '/sitemap.xml': 'http://localhost:3000',
+      '/robots.txt': 'http://localhost:3000',
       '/socket.io': { target: 'http://localhost:3000', ws: true },
     },
   },

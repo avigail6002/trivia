@@ -157,6 +157,14 @@ async function run() {
   check('F8: CSP with frame-ancestors none', /frame-ancestors 'none'/.test(csp) && /script-src 'self'/.test(csp), csp);
   check('F8: X-Frame-Options DENY', home.headers.get('x-frame-options') === 'DENY');
   check('F8: nosniff + Referrer-Policy', home.headers.get('x-content-type-options') === 'nosniff' && home.headers.get('referrer-policy') === 'strict-origin-when-cross-origin');
+  // ההדמיה של המסך בדף הבית (iframe) – מותר להטמיע רק באותו אתר. דף בית, מסך אמיתי וכל השאר – בשום מקום
+  const reel = await anon.raw('GET', '/screen/reel');
+  const reelCsp = reel.headers.get('content-security-policy') || '';
+  check('F8: /screen/reel framable only by the site itself', /frame-ancestors 'self'/.test(reelCsp) && !/frame-ancestors 'none'/.test(reelCsp) && reel.headers.get('x-frame-options') === 'SAMEORIGIN', reelCsp);
+  for (const p of ['/', '/screen/demo', `/screen/${g.id}`, '/screen/reel/x']) {
+    const r2 = await anon.raw('GET', p);
+    check(`F8: ${p} not framable`, /frame-ancestors 'none'/.test(r2.headers.get('content-security-policy') || '') && r2.headers.get('x-frame-options') === 'DENY');
+  }
 
   // ---------- ממצא 10: דליפות מידע ----------
   r = await anon.get('/api/health');

@@ -7,6 +7,8 @@ import DEF from '../../../shared/landing-content.json';
 export const SECTIONS = DEF.sections;
 export const TONES = DEF.tones || [];
 const SECTION_BY_ID = new Map(SECTIONS.map((s) => [s.id, s]));
+// הדפים הנפרדים: אזור עם "page" (הכתובת שלו) – ‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq
+export const PAGES = SECTIONS.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page }));
 const BLOCKS = new Map(SECTIONS.flatMap((s) => s.blocks.map((b) => [b.key, b])));
 
 export const defaultText = (key, field) => BLOCKS.get(key)?.fields[field]?.text ?? '';
@@ -26,5 +28,11 @@ export function makeContent(overrides, trialPlayers = 0) {
   // הפריטים הממוספרים של אזור (how.1, how.2 …) שמוצגים. required – שדה שחייב תוכן (למשל השאלה ב-FAQ)
   const items = (prefix, required = null) => [...BLOCKS.keys()]
     .filter((k) => new RegExp(`^${prefix}\\.\\d+$`).test(k) && show(k) && (!required || t(k, required).trim()));
-  return { t, show, section, items, tone };
+  // דף נפרד קיים: האזור שלו מוצג, ואם הדף בנוי מפריטים (שלבים / שאלות) – יש לפחות אחד. כמו pageShown בשרת (services/landing.js)
+  const pageShown = (id) => {
+    const s = SECTION_BY_ID.get(id);
+    if (!s?.page || !section(id)) return false;
+    return !s.pageItems || items(id, s.pageItems === true ? null : s.pageItems).length > 0;
+  };
+  return { t, show, section, items, tone, pageShown };
 }

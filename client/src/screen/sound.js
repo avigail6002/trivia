@@ -575,10 +575,12 @@ export const sound = {
   },
   // מצב הדגמה: צלילים ומנגינה פועלים כברירת מחדל, בלי לשנות את ההעדפה השמורה של מסך ההקרנה האמיתי
   demo: false,                 // מצב הדגמה – רמז ההפעלה נשאר עד הלחיצה
-  demoDefaults() {
+  // on=false – הדמיה שקטה (ההדמיה בדף הבית, עד שמפעילים צלילים). גם זה בלי לשמור העדפה
+  demoDefaults(on = true) {
     this.demo = true;
-    muted = false;
-    musicOn = true;
+    muted = !on;
+    musicOn = on;
+    if (!on && ctx) stopDrone();
     if (ctx) applyMusic();
     emit();
   },

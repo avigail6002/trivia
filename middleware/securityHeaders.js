@@ -6,6 +6,10 @@
 
 const HSTS = 'max-age=31536000; includeSubDomains';
 
+// דפים שהאתר עצמו מטמיע ב-iframe – ההדמיה של המסך בדף הבית. מותר להטמיע אותם רק באותו אתר; כל שאר הדפים – בשום מקום
+const SELF_FRAMED = new Set(['/screen/reel']);
+const selfFramed = (req) => SELF_FRAMED.has(String(req.path || '').replace(/\/+$/, ''));
+
 function sitePolicy(req) {
   // WebSocket לאותו שרת (socket.io). 'self' מכסה את זה בדפדפנים חדשים; הכתובת המפורשת – לדפדפנים ישנים
   const host = String(req.headers.host || '').replace(/[^a-zA-Z0-9.:-]/g, '');
@@ -21,7 +25,7 @@ function sitePolicy(req) {
     "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "frame-ancestors 'none'",
+    selfFramed(req) ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
   ].join('; ');
 }
 
@@ -30,7 +34,7 @@ function site({ hsts = false } = {}) {
   return (req, res, next) => {
     res.setHeader('Content-Security-Policy', sitePolicy(req));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Frame-Options', selfFramed(req) ? 'SAMEORIGIN' : 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');

@@ -17,11 +17,14 @@ import '../styles/screen.css';
 // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
 const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS };
 const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
+// /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
+const Reel = lazy(() => import('../screen/Reel.jsx'));
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
+  if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
   if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
   if (id === 'demo-fireice' || id === 'demo-fireice-word') {
     return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-word' ? 'word' : 'full'} /></Suspense>;

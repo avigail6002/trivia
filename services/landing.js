@@ -64,4 +64,26 @@ function publicView() {
   return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers() };
 }
 
-module.exports = { get, save, normalize, publicView, showPricing };
+// הטקסטים וההצגה אחרי השינויים – כמו makeContent אצל הלקוח (client/src/pages/landingContent.js), בשביל השרת:
+// הכותרת והתיאור של כל דף בתוך ה-HTML, ומפת האתר (services/seo.js)
+function content(view = publicView()) {
+  const o = view.content;
+  const fill = (s) => String(s).replaceAll('{trial}', String(view.trial_players || 0));
+  const t = (key, field = 'text') => fill(o.text[`${key}.${field}`] ?? FIELDS.get(`${key}.${field}`)?.text ?? '');
+  const show = (key) => o.blocks[key] ?? !BLOCKS.get(key)?.hidden;
+  const section = (id) => o.sections[id] ?? !SECTIONS.get(id)?.hidden;
+  const items = (prefix, required = null) => [...BLOCKS.keys()]
+    .filter((k) => new RegExp(`^${prefix}\\.\\d+$`).test(k) && show(k) && (!required || t(k, required).trim()));
+  // לאזור שהוא דף משלו: מוצג, ואם הדף בנוי מפריטים (שלבים / שאלות) – יש לפחות אחד
+  const pageShown = (id) => {
+    const s = SECTIONS.get(id);
+    if (!s?.page || !section(id)) return false;
+    return !s.pageItems || items(id, s.pageItems === true ? null : s.pageItems).length > 0;
+  };
+  return { t, show, section, items, pageShown };
+}
+
+// הדפים הנפרדים (אזור עם "page" ב-landing-content.json): { id, path }
+const PAGES = DEF.sections.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page }));
+
+module.exports = { get, save, normalize, publicView, showPricing, content, PAGES };
