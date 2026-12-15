@@ -123,49 +123,65 @@ export default function Coupons() {
         {onlyId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({})}>הצגת כל הקופונים</button>}
       </div>
 
+      {/* כמה פרטים בכל עמודה (הקוד עם ההערה, ההנחה עם החבילות וכו') – כדי שהטבלה תיכנס לרוחב המסך בלי גלילה הצידה */}
       <div className="card table-wrap">
-        <table className="table">
+        <table className="table fit-table stack-table coupon-table">
           <thead>
-            <tr><th>קוד</th><th>מצב</th><th>הנחה</th><th>חבילות</th><th>מורשים</th><th>שימושים</th><th>לחשבון</th><th>תוקף</th><th>פעיל</th><th>הערה</th><th /></tr>
+            <tr><th>קופון</th><th>מצב</th><th>הנחה</th><th>מי יכול להשתמש</th><th>שימושים</th><th>תוקף</th><th><span className="sr-only">פעולות</span></th></tr>
           </thead>
           <tbody>
-            {reveal.items.map((c) => (
-              <tr key={c.id} className={couponState(c) === 'active' ? '' : 'row-muted'}>
-                <td>
-                  <button type="button" className="code-chip small code-copy" onClick={() => copy(c.code)} title="העתקת הקוד">{c.code}</button>
-                </td>
-                <td><span className={`badge ${STATE[couponState(c)].cls}`}>{STATE[couponState(c)].label}</span></td>
-                <td>{KIND[c.kind]}{c.kind !== 'free' && ` · ${valueText(c)}`}</td>
-                <td>
-                  {c.product_ids.length ? c.product_ids.map(productName).join(', ') : 'כל החבילות'}
-                  {c.max_players && <div className="sub-note">עד {c.max_players} משתתפים</div>}
-                </td>
-                <td title={c.allowed_emails.join('\n')}>
-                  {!c.allowed_emails.length ? 'כולם' : c.allowed_emails.length === 1
-                    ? <span dir="ltr">{c.allowed_emails[0]}</span> : `${c.allowed_emails.length} כתובות`}
-                </td>
-                <td>
-                  <button type="button" className="btn-link" onClick={() => setUsesOf(c)} aria-label={`שימושים בקופון ${c.code}`}>
-                    {c.used_count}{c.max_uses != null ? ` / ${c.max_uses}` : ''}
-                  </button>
-                </td>
-                <td>{c.per_account || 'ללא הגבלה'}</td>
-                <td className="nowrap">
-                  {c.valid_from || c.valid_until ? `${c.valid_from ? fmtValid(c.valid_from) : '…'} – ${c.valid_until ? fmtValid(c.valid_until) : '…'}` : 'ללא הגבלה'}
-                </td>
-                <td>
-                  <label className="switch">
-                    <input type="checkbox" checked={c.active} onChange={() => toggleActive(c)} aria-label={`קופון ${c.code} פעיל`} />
-                    <span>{c.active ? 'פעיל' : 'מושבת'}</span>
-                  </label>
-                </td>
-                <td className="sub-note">{c.note}</td>
-                <td className="row-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => edit(c)}>עריכה</button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(c)}>מחיקה</button>
-                </td>
-              </tr>
-            ))}
+            {reveal.items.map((c) => {
+              const st = couponState(c);
+              return (
+                <tr key={c.id} className={st === 'active' ? '' : 'row-muted'}>
+                  <td className="coupon-cell">
+                    <button type="button" className="code-chip small code-copy" onClick={() => copy(c.code)} title="העתקת הקוד">{c.code}</button>
+                    {c.note && <div className="sub-note clip-2">{c.note}</div>}
+                  </td>
+                  <td data-label="מצב">
+                    <div className="state-cell">
+                      <label className="toggle" title={c.active ? 'השבתת הקופון' : 'הפעלת הקופון'}>
+                        <input type="checkbox" checked={c.active} onChange={() => toggleActive(c)} aria-label={`קופון ${c.code} פעיל`} />
+                        <span aria-hidden="true" />
+                      </label>
+                      <span className={`badge ${STATE[st].cls}`}>{STATE[st].label}</span>
+                    </div>
+                  </td>
+                  <td data-label="הנחה">
+                    <b className="nowrap">{c.kind === 'free' ? 'חינם' : `${valueText(c)} הנחה`}</b>
+                    <div className="sub-note">
+                      {c.product_ids.length ? c.product_ids.map(productName).join(', ') : 'כל החבילות'}
+                      {c.max_players && ` · עד ${c.max_players} משתתפים`}
+                    </div>
+                  </td>
+                  <td data-label="מי יכול להשתמש" title={c.allowed_emails.length > 1 ? c.allowed_emails.join('\n') : undefined}>
+                    {!c.allowed_emails.length ? 'כל לקוח' : c.allowed_emails.length === 1
+                      ? <span className="clip-ltr" dir="ltr">{c.allowed_emails[0]}</span> : `${c.allowed_emails.length} כתובות`}
+                    <div className="sub-note">{!c.per_account ? 'בלי הגבלה לחשבון' : c.per_account === 1 ? 'פעם אחת לכל חשבון' : `${c.per_account} פעמים לכל חשבון`}</div>
+                  </td>
+                  <td data-label="שימושים">
+                    <button type="button" className="btn-link uses-link" onClick={() => setUsesOf(c)} aria-label={`שימושים בקופון ${c.code}`}>
+                      {c.used_count}{c.max_uses != null ? ` / ${c.max_uses}` : ''}
+                    </button>
+                    {c.max_uses != null && (
+                      <span className="uses-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (c.used_count / c.max_uses) * 100)}%` }} /></span>
+                    )}
+                  </td>
+                  <td data-label="תוקף" className="nowrap">
+                    {c.valid_from || c.valid_until ? (
+                      <>
+                        {c.valid_from && <div><span className="muted">מ־</span>{fmtValid(c.valid_from)}</div>}
+                        {c.valid_until && <div><span className="muted">עד </span>{fmtValid(c.valid_until)}</div>}
+                      </>
+                    ) : <span className="muted">ללא הגבלה</span>}
+                  </td>
+                  <td className="row-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => edit(c)}>עריכה</button>
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(c)}>מחיקה</button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {!shown.length && <div className="empty">{items.length ? 'אין קופונים שמתאימים לסינון' : 'אין קופונים'}</div>}

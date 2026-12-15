@@ -395,6 +395,20 @@ async function run() {
   // ---------- אזור הניהול ----------
   r = await admin.get('/api/admin/stats');
   check('admin stats', r.status === 200 && r.data.customers === 3 && r.data.signups_week === 3 && r.data.revenue_month_agorot === 6900, r.data);
+  // לוח הבקרה: גרף 6 חודשים (האחרון = החודש), השוואה, פעילות אחרונה ומשחקים פעילים
+  check('dashboard: 6 months of revenue, last = this month',
+    r.data.revenue_months.length === 6 && r.data.revenue_months[5].month === r.data.month && r.data.revenue_months[5].agorot === 6900, r.data.revenue_months);
+  check('dashboard: comparison fields', r.data.signups_prev_week === 0 && r.data.revenue_prev_same_agorot === 0
+    && typeof r.data.played_30.games === 'number' && typeof r.data.transfer_waiting === 'number' && typeof r.data.mail.configured === 'boolean', r.data);
+  check('dashboard: recent activity (signups + purchases, newest first)',
+    r.data.recent.some((e) => e.kind === 'signup') && r.data.recent.some((e) => e.kind === 'purchase')
+    && r.data.recent.every((e, i, a) => !i || a[i - 1].at >= e.at), r.data.recent);
+  check('dashboard: live games list', Array.isArray(r.data.live_games) && r.data.live_games.length === r.data.active_games, r.data.live_games);
+  // דף הבית של הלקוח: רק המשחקים שלו
+  r = await A.get('/api/games/home');
+  check('customer home: own games, totals, entitlement, explore', r.status === 200 && r.data.games.total === 2 && r.data.recent.length === 2
+    && r.data.recent.every((g) => typeof g.question_count === 'number') && typeof r.data.totals.answers === 'number'
+    && 'can_start' in r.data.entitlement && typeof r.data.explore.ready_games === 'number', r.data);
   r = await admin.get(`/api/admin/accounts/${accA.id}`);
   check('admin account detail: games + purchases', r.status === 200 && r.data.games.length === 2 && r.data.purchases.length >= 3, r.data && { g: r.data.games?.length, p: r.data.purchases?.length });
   r = await admin.post(`/api/admin/accounts/${accB.id}/block`, { blocked: true });

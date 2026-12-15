@@ -15,17 +15,26 @@ import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { TicketStatus } from '../components/TicketThread.jsx';
 
-const COLS = [
+// כל אפשרויות המיון (בתפריט "מיון לפי"). הטבלה עצמה מקבצת כמה שדות בכל עמודה, כדי שתיכנס לרוחב המסך בלי גלילה הצידה
+const SORTS = [
+  { k: 'created_at', label: 'תאריך הרשמה' },
   { k: 'name', label: 'שם' },
   { k: 'email', label: 'מייל' },
   { k: 'phone', label: 'טלפון' },
-  { k: 'created_at', label: 'הרשמה' },
-  { k: 'signup_method', label: 'נרשם דרך' },
+  { k: 'signup_method', label: 'דרך ההרשמה' },
   { k: 'last_login', label: 'כניסה אחרונה' },
-  { k: 'login_count', label: 'כניסות', num: true },
-  { k: 'games_count', label: 'משחקים', num: true },
-  { k: 'purchases_count', label: 'רכישות', num: true },
+  { k: 'login_count', label: 'מספר כניסות' },
+  { k: 'games_count', label: 'משחקים' },
+  { k: 'purchases_count', label: 'רכישות' },
   { k: 'status', label: 'סטטוס' },
+];
+// עמודות הטבלה: k – המיון בלחיצה על הכותרת
+const COLS = [
+  { k: 'name', label: 'לקוח' },
+  { k: 'created_at', label: 'הרשמה' },
+  { k: 'last_login', label: 'כניסה אחרונה' },
+  { k: 'games_count', label: 'משחקים' },
+  { k: 'purchases_count', label: 'רכישות' },
 ];
 
 export const ACCOUNT_STATUS = { active: 'פעיל', blocked: 'חסום' };
@@ -40,7 +49,9 @@ export default function Customers() {
     { delay: 250, onError: (m) => toast(m, 'error') });
   const rows = paged.items || [];
 
-  const sortBy = (k) => setSort((s) => (s.k === k ? { k, dir: -s.dir } : { k, dir: 1 }));
+  // מספרים ותאריכים – קודם הגבוה / החדש; טקסט – מא' עד ת'
+  const firstDir = (k) => (['created_at', 'last_login', 'login_count', 'games_count', 'purchases_count'].includes(k) ? -1 : 1);
+  const sortBy = (k) => setSort((s) => (s.k === k ? { k, dir: -s.dir } : { k, dir: firstDir(k) }));
   const ariaSort = (k) => (sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none');
 
   return (
@@ -53,9 +64,19 @@ export default function Customers() {
       </div>
       <div className="card toolbar">
         <input type="search" placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוחות" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="field-inline sort-pick">
+          <span aria-hidden="true">מיון לפי</span>
+          <select value={sort.k} onChange={(e) => setSort({ k: e.target.value, dir: firstDir(e.target.value) })} aria-label="מיון הלקוחות לפי">
+            {SORTS.map((s) => <option key={s.k} value={s.k}>{s.label}</option>)}
+          </select>
+          <button type="button" className="icon-btn sort-dir" onClick={() => setSort((s) => ({ ...s, dir: -s.dir }))}
+            aria-label={sort.dir > 0 ? 'סדר עולה – להפוך' : 'סדר יורד – להפוך'} title="הפיכת הסדר">
+            {sort.dir > 0 ? '▲' : '▼'}
+          </button>
+        </div>
       </div>
       <div className="card table-wrap">
-        <table className="table">
+        <table className="table fit-table stack-table cust-table">
           <thead>
             <tr>
               {COLS.map((c) => (
@@ -69,20 +90,31 @@ export default function Customers() {
           </thead>
           <tbody>
             {rows.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  <Link to={`/admin/manage/customers/${a.id}`} className="q-text">{a.name || '(ללא שם)'}</Link>
-                  {a.role === 'admin' && <span className="badge badge-cat" style={{ marginInlineStart: 6 }}>מנהלת</span>}
+              <tr key={a.id} className={a.status === 'blocked' ? 'row-muted' : ''}>
+                <td className="cust-cell">
+                  <div className="cust-name">
+                    <Link to={`/admin/manage/customers/${a.id}`} className="q-text">{a.name || '(ללא שם)'}</Link>
+                    {a.role === 'admin' && <span className="badge badge-cat">מנהלת</span>}
+                    {a.status !== 'active' && <span className={`badge acc-${a.status}`}>{ACCOUNT_STATUS[a.status] || a.status}</span>}
+                  </div>
+                  <div className="cust-contact">
+                    <Link to={`/admin/manage/customers/${a.id}`} className="clip-ltr" dir="ltr">{a.email}</Link>
+                    {a.phone && <span dir="ltr" className="nowrap">{a.phone}</span>}
+                  </div>
                 </td>
-                <td dir="ltr" className="cell-ltr"><Link to={`/admin/manage/customers/${a.id}`}>{a.email}</Link></td>
-                <td dir="ltr" className="cell-ltr">{a.phone || '—'}</td>
-                <td className="nowrap">{fmtDate(a.created_at)}</td>
-                <td><SignupBadge a={a} /></td>
-                <td className="nowrap">{fmtDateTime(a.last_login)}</td>
-                <td>{a.login_count || 0}</td>
-                <td>{a.games_count}</td>
-                <td>{a.purchases_count}{a.purchases_total_agorot ? <div className="sub-note">{shekel(a.purchases_total_agorot)}</div> : null}</td>
-                <td><span className={`badge acc-${a.status}`}>{ACCOUNT_STATUS[a.status] || a.status}</span></td>
+                <td data-label="הרשמה">
+                  <div className="nowrap">{fmtDate(a.created_at)}</div>
+                  <SignupBadge a={a} />
+                </td>
+                <td data-label="כניסה אחרונה">
+                  <div className="nowrap">{fmtDateTime(a.last_login)}</div>
+                  <div className="sub-note">{!a.login_count ? 'עוד לא נכנס' : a.login_count === 1 ? 'כניסה אחת' : `${a.login_count} כניסות`}</div>
+                </td>
+                <td data-label="משחקים" className="cell-num">{a.games_count}</td>
+                <td data-label="רכישות" className="cell-num">
+                  {a.purchases_count}
+                  {a.purchases_total_agorot ? <div className="sub-note">{shekel(a.purchases_total_agorot)}</div> : null}
+                </td>
               </tr>
             ))}
           </tbody>

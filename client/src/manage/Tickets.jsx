@@ -18,7 +18,8 @@ export default function Tickets() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const account = params.get('account') || '';   // מדף הלקוח: הפניות של לקוח אחד
-  const [f, setF] = useState(EMPTY_FILTERS);
+  // מלוח הבקרה: ?waiting=1 (ממתינות למענה), ?topic=billing (בקשות תשלום בהעברה)
+  const [f, setF] = useState(() => ({ ...EMPTY_FILTERS, waiting: params.get('waiting') === '1', topic: params.get('topic') || '' }));
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   // טעינה בעמודים (עוד פניות בגלילה לסוף הטבלה). חיפוש טקסט – אחרי הפסקה קצרה בהקלדה

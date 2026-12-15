@@ -115,3 +115,45 @@ export function deviceOf(ua = '') {
     : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : /node|curl|bot|spider/i.test(s) ? 'רובוט / סקריפט' : '';
   return [br, os].filter(Boolean).join(' · ') || s.slice(0, 40);
 }
+
+// כמה זמן עבר: "עכשיו", "לפני 5 דק׳", "לפני שעתיים", "אתמול", "לפני 3 ימים" – ואחרי שבוע התאריך עצמו
+export function fmtAgo(v, now = Date.now()) {
+  const d = toDate(v);
+  if (!d) return '—';
+  const min = Math.floor((now - d.getTime()) / 60000);
+  if (min < 1) return 'עכשיו';
+  if (min < 60) return min === 1 ? 'לפני דקה' : `לפני ${min} דק׳`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return h === 1 ? 'לפני שעה' : h === 2 ? 'לפני שעתיים' : `לפני ${h} שעות`;
+  const days = Math.floor(h / 24);
+  if (days === 1) return 'אתמול';
+  if (days === 2) return 'לפני יומיים';
+  if (days < 7) return `לפני ${days} ימים`;
+  return fmtDate(d);
+}
+
+// מספר באותיות (גימטריה) עד 999: 5 → ה׳, 15 → ט״ו, 787 → תשפ״ז
+const G_ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+const G_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+const G_HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+export function gematria(n) {
+  const rest = n % 100;
+  const s = G_HUNDREDS[Math.floor((n % 1000) / 100)]
+    + (rest === 15 ? 'טו' : rest === 16 ? 'טז' : G_TENS[Math.floor(rest / 10)] + G_ONES[rest % 10]);
+  return s.length === 1 ? `${s}׳` : `${s.slice(0, -1)}״${s.slice(-1)}`;
+}
+
+// התאריך העברי: "ה׳ בטבת תשפ״ז"
+export function hebrewDate(d = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('he-IL-u-ca-hebrew', { day: 'numeric', month: 'long', year: 'numeric' })
+    .formatToParts(d).map((p) => [p.type, p.value]));
+  return `${gematria(Number(parts.day))} ב${parts.month} ${gematria(Number(parts.year))}`;
+}
+
+// ברכה לפי השעה (לוחות הבקרה)
+export function greeting(h = new Date().getHours()) {
+  if (h >= 5 && h < 12) return 'בוקר טוב';
+  if (h >= 12 && h < 17) return 'צהריים טובים';
+  if (h >= 17 && h < 22) return 'ערב טוב';
+  return 'לילה טוב';
+}

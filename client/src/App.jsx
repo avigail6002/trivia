@@ -11,6 +11,7 @@ import Contact, { ContactNew, ContactTicket } from './pages/Contact.jsx';
 import Questions from './pages/Questions.jsx';
 import Players from './pages/Players.jsx';
 import Games from './pages/Games.jsx';
+import Home from './pages/Home.jsx';
 import GameEditor from './admin/GameEditor.jsx';
 import GameReport from './admin/GameReport.jsx';
 import Guide from './admin/Guide.jsx';
@@ -20,7 +21,8 @@ import { lazy, Suspense } from 'react';
 // סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד, ובקובץ נפרד (לא בחבילה הראשית)
 const Phone = lazy(() => import('./pages/Phone.jsx'));
 const PhoneGuard = import.meta.env.DEV ? RequireAuth : RequireAdmin;
-import Manage, { Dashboard } from './manage/Manage.jsx';
+import Manage from './manage/Manage.jsx';
+import Dashboard from './manage/Dashboard.jsx';
 import Customers, { CustomerDetail } from './manage/Customers.jsx';
 import Products from './manage/Products.jsx';
 import Coupons from './manage/Coupons.jsx';
@@ -51,7 +53,8 @@ export default function App() {
         <Route path="/admin/login" element={<Navigate to="/login" replace />} />
         <Route path="/billing/mock/:id" element={<RequireAuth><MockPay /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth><Layout /></RequireAuth>}>
-          <Route index element={<Navigate to="games" replace />} />
+          <Route index element={<Navigate to="home" replace />} />
+          <Route path="home" element={<Home />} />
           <Route path="questions" element={<Questions />} />
           <Route path="ideas" element={<Ideas />} />
           <Route path="players" element={<Players />} />

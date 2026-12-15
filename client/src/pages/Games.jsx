@@ -11,6 +11,9 @@ import JoinCode from '../components/JoinCode.jsx';
 
 export { STATUS };
 
+// הסמל של כרטיס המשחק לפי המצב (הצבעים ב-CSS, כמו טמפרטורה: טיוטה קרירה, משחק פעיל בוער, משחק שהסתיים – גביע)
+const STATUS_ICON = { draft: '✏️', live: '🔥', ended: '🏆' };
+
 export default function Games() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -94,40 +97,61 @@ export default function Games() {
       </div>
 
       <div className="game-cards">
-        {games.map((g) => {
+        {games.map((g, i) => {
           const d = details[g.id];
           const items = d?.items || [];
+          const questions = d ? items.length : g.question_count;
           return (
-            <article key={g.id} className={`card game-card status-card-${g.status}`}>
+            <article key={g.id} className={`card game-card gc-${g.status}`} style={{ '--i': Math.min(i, 9) }}>
               <header className="gc-head">
-                <div>
-                  <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>
-                  <div className="gc-meta">
-                    <span className={`badge status-${g.status}`}>{STATUS[g.status]}</span>
-                    <span>קוד <JoinCode code={g.join_code} /></span>
-                    <span>{g.player_count} משתתפים</span>
+                <span className="gc-avatar" aria-hidden="true">{STATUS_ICON[g.status] || '✏️'}</span>
+                <div className="gc-title">
+                  <div className="gc-tags">
+                    <span className="gc-status"><i aria-hidden="true" />{STATUS[g.status] || g.status}</span>
                     {g.plan && <span className="badge plan-badge">{PLAN_LABEL[g.plan] || g.plan}{g.max_players ? ` · עד ${g.max_players}` : ''}</span>}
-                    {owner === 'all' && g.owner_email && <span className="owner-email" dir="ltr" title="בעל המשחק">{g.owner_email}</span>}
                   </div>
+                  <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>
+                  {owner === 'all' && g.owner_email && <div className="owner-email" dir="ltr" title="בעל המשחק">{g.owner_email}</div>}
                 </div>
-                <span className="gc-id">#{g.id}</span>
+                <span className="gc-id" title="מספר המשחק">#{g.id}</span>
               </header>
-              <p className="gc-summary">
-                {d ? (modeSummary(items) || 'עוד אין שאלות') : `${g.question_count} שאלות`}
-                {d?.settings?.eliminated_mode && ` · מודחים: ${d.settings.eliminated_mode === 'out' ? 'יוצאים' : 'ליציע'}`}
-              </p>
-              {items.length > 0 && <FlowStrip items={items} chapters={d.chapters} compact />}
+
+              <div className="gc-facts">
+                <div className="gc-fact gc-fact-code">
+                  <small>קוד הצטרפות</small>
+                  <JoinCode code={g.join_code} keys />
+                </div>
+                <div className="gc-fact">
+                  <small>משתתפים</small>
+                  <b>{g.player_count ?? 0}</b>
+                </div>
+                <div className="gc-fact">
+                  <small>שאלות</small>
+                  <b>{questions ?? 0}</b>
+                </div>
+              </div>
+
+              <div className="gc-flow">
+                <p className="gc-summary">
+                  {d ? (modeSummary(items) || 'עוד אין שאלות – לחצו על "עריכה" כדי לבנות את המשחק') : `${g.question_count} שאלות`}
+                  {d?.settings?.eliminated_mode && ` · מודחים: ${d.settings.eliminated_mode === 'out' ? 'יוצאים' : 'ליציע'}`}
+                </p>
+                {items.length > 0 && <FlowStrip items={items} chapters={d.chapters} compact />}
+              </div>
+
               <footer className="gc-actions">
-                <Link className="btn btn-gold btn-sm" to={`/admin/host/${g.id}`}>▶ לוח המנחה</Link>
+                <Link className="btn btn-gold btn-sm gc-host" to={`/admin/host/${g.id}`}>▶ לוח המנחה</Link>
                 <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/edit`}>עריכה</Link>
                 <a className="btn btn-ghost btn-sm" href={screenUrl(g.id, d?.screen_key)} target="_blank" rel="noreferrer">מסך ↗</a>
-                <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g)}>מחיקה</button>
-                {isAdmin && owner === 'mine' && items.length > 0 && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">
-                    כמשחק מוכן
-                  </button>
-                )}
-                <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
+                <span className="gc-more">
+                  <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
+                  {isAdmin && owner === 'mine' && items.length > 0 && (
+                    <button className="btn btn-ghost btn-sm" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">
+                      כמשחק מוכן
+                    </button>
+                  )}
+                  <button type="button" className="icon-btn danger gc-delete" onClick={() => handleDelete(g)} title="מחיקת המשחק" aria-label={`מחיקת המשחק ${g.name}`}>🗑</button>
+                </span>
               </footer>
             </article>
           );
@@ -148,8 +172,8 @@ export default function Games() {
           <h2 id="ready-title">משחקים מוכנים</h2>
           <p className="subtitle">ערב שלם – שאלות, פרקים ובומים – מוכן להפעלה. המשחק נוסף למשחקים שלכם, ואפשר לערוך בו הכול</p>
           <div className="pack-cards">
-            {ready.map((p) => (
-              <article key={p.id} className="card pack-card">
+            {ready.map((p, i) => (
+              <article key={p.id} className="card pack-card" style={{ '--i': Math.min(i, 9) }}>
                 <h3>{p.title}</h3>
                 <div className="gc-meta">
                   {p.category && <span className="badge badge-cat">{p.category}</span>}

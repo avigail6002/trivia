@@ -13,6 +13,44 @@ import MAIL from '../../../shared/mail-templates.json';
 // מהפנייה ומכרטיס הלקוח מגיעים לכאן עם ?ticket= / ?account= (וגם ?thread= / ?email= / ?customer=, ?status=pending)
 
 export const MAIL_TYPE = Object.fromEntries(MAIL.templates.map((t) => [t.id, t.title]));
+
+// הגדרות השליחה (Brevo): { configured, from, support }
+function useMailStatus() {
+  const [st, setSt] = useState(null);
+  useEffect(() => { api('/api/admin/mail').then(setSt).catch(() => {}); }, []);
+  return st;
+}
+
+// שורת מצב קטנה: מאיפה המיילים יוצאים ולאן מגיעות הפניות – או מה חסר כדי שיישלחו
+function MailSetup({ st }) {
+  if (!st) return null;
+  return st.configured ? (
+    <p className="mail-setup">✉ נשלחים דרך Brevo מ-<b dir="ltr">{st.from}</b> · פניות מגיעות ל-<b dir="ltr">{st.support || '—'}</b></p>
+  ) : (
+    <div className="alert alert-info">
+      ✉ שליחת המיילים עוד לא הוגדרה – ממלאים <code>BREVO_API_KEY</code> ו-<code>MAIL_FROM_EMAIL</code> בקובץ ההגדרות (.env) ומפעילים מחדש את השרת.
+      עד אז המיילים רק נרשמים ביומן השרת.
+    </div>
+  );
+}
+
+function MailTestButton({ st }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!st?.configured) return null;
+  const test = async () => {
+    setBusy(true);
+    try {
+      const r = await api('/api/admin/mail/test', { method: 'POST' });
+      toast(`מייל בדיקה נשלח ל-${r.to}`);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={test}>שליחת מייל בדיקה</button>;
+}
 const INTERNAL = ['ticket_admin', 'test'];   // מיילים אלייך ולא ללקוחות
 const STATUS = {
   sent: { label: '✓ נשלח', cls: 'auth-ok' },
@@ -53,6 +91,7 @@ const serverFilter = (f) => ({ ...f, q: f.q.trim(), ...(f.status === 'pending' ?
 
 export default function MailLog() {
   const toast = useToast();
+  const mailSt = useMailStatus();
   const [params, setParams] = useSearchParams();
   const archive = params.get('archive') === '1';
   const scope = Object.fromEntries(SCOPES.map((k) => [k, params.get(k) || '']).filter(([, v]) => v));
@@ -111,9 +150,11 @@ export default function MailLog() {
           <p className="subtitle">כל מייל שהמערכת שולחת – למי, מתי ומה נשלח בדיוק. מיילים לא נמחקים: של לקוח שנמחק – בארכיון</p>
         </div>
         <div className="actions">
+          <MailTestButton st={mailSt} />
           <Link className="btn btn-ghost btn-sm" to="/admin/manage/mail">עריכת נוסח המיילים</Link>
         </div>
       </div>
+      <MailSetup st={mailSt} />
 
       <div className="seg mail-tabs" role="tablist" aria-label="מיילים או ארכיון">
         <button type="button" role="tab" aria-selected={!archive} className={archive ? '' : 'on'} onClick={() => switchTab(false)}>✉ מיילים</button>

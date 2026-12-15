@@ -46,20 +46,73 @@ const nf = (message = 'לא נמצא') => httpError(404, message);
 const log = (req, action, target, details) => audit.log(req.account, action, target, details);
 
 // ---------- לוח בקרה ----------
+// חודש "YYYY-MM" שלפני / אחרי month (shift חודשים)
+const shiftMonth = (month, shift) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + shift, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
 router.get('/stats', handle(() => {
   const one = (sql, ...p) => db.prepare(sql).get(...p);
-  const month = localDate().slice(0, 7);
+  const today = localDate();
+  const month = today.slice(0, 7);
+  const revenueSql = `SELECT COALESCE(SUM(paid_agorot), 0) AS agorot, COUNT(*) AS n FROM purchases WHERE status IN ${purchases.REVENUE}`;
+
+  // הכנסות: מתחילת החודש עד היום, מול אותם ימים בחודש הקודם (השוואה הוגנת לחודש שעוד לא נגמר)
+  const prev = shiftMonth(month, -1);
+  const [py, pm] = prev.split('-').map(Number);
+  const prevDay = Math.min(Number(today.slice(8, 10)), new Date(Date.UTC(py, pm, 0)).getUTCDate());
+  const prevSame = one(`${revenueSql} AND substr(paid_at, 1, 10) BETWEEN ? AND ?`, `${prev}-01`, `${prev}-${String(prevDay).padStart(2, '0')}`);
+
+  // הכנסות ב-6 החודשים האחרונים (כולל החודש הנוכחי) – לגרף
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
+  const byMonth = Object.fromEntries(db.prepare(`${revenueSql.replace('SELECT', 'SELECT substr(paid_at, 1, 7) AS m,')} AND substr(paid_at, 1, 7) >= ? GROUP BY m`)
+    .all(months[0]).map((r) => [r.m, r]));
+
+  // משחקים שהשחקנים התקשרו אליהם (game_players) – 30 הימים האחרונים מול 30 הימים שלפניהם
+  const played = (from, to) => one(`SELECT COUNT(DISTINCT game_id) AS games, COUNT(*) AS joins FROM game_players
+    WHERE joined_at >= datetime(il_now(), ?) AND joined_at < datetime(il_now(), ?)`, from, to);
+
+  // משחקים פעילים עכשיו
+  const live = db.prepare(`SELECT g.id, g.name, g.chapter_no, g.touched_at, g.owner_id, a.name AS owner_name, a.email AS owner_email,
+      (SELECT COUNT(*) FROM game_players gp WHERE gp.game_id = g.id) AS players
+    FROM games g LEFT JOIN accounts a ON a.id = g.owner_id WHERE g.status = 'live' ORDER BY g.touched_at DESC LIMIT 8`).all();
+
+  // פעילות אחרונה: הרשמות, רכישות ופניות חדשות
+  const recent = db.prepare(`SELECT * FROM (
+      SELECT 'signup' AS kind, a.created_at AS at, a.id AS account_id, a.name, a.email, NULL AS ref_id, '' AS title, 0 AS agorot, a.signup_method AS extra
+        FROM accounts a WHERE a.role = 'owner'
+      UNION ALL
+      SELECT 'purchase', p.paid_at, p.account_id, a.name, a.email, p.id, p.product_name, p.paid_agorot, p.status
+        FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id WHERE p.status IN ('paid','prepaid','granted') AND p.paid_at IS NOT NULL
+      UNION ALL
+      SELECT 'ticket', t.created_at, t.account_id, a.name, a.email, t.id, t.subject, 0, t.topic
+        FROM tickets t LEFT JOIN accounts a ON a.id = t.account_id
+    ) ORDER BY at DESC LIMIT 8`).all();
+
   return {
     customers: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner'`).n,
     blocked: one(`SELECT COUNT(*) AS n FROM accounts WHERE status = 'blocked'`).n,
     signups_week: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner' AND created_at >= datetime(il_now(),'-7 days')`).n,
+    signups_prev_week: one(`SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner'
+      AND created_at >= datetime(il_now(),'-14 days') AND created_at < datetime(il_now(),'-7 days')`).n,
     revenue_month_agorot: one(`SELECT COALESCE(SUM(paid_agorot), 0) AS n FROM purchases WHERE status IN ${purchases.REVENUE} AND substr(paid_at, 1, 7) = ?`, month).n,
+    revenue_prev_same_agorot: prevSame.agorot,
+    prev_period: { month: prev, to_day: prevDay },
+    revenue_months: months.map((m) => ({ month: m, agorot: byMonth[m]?.agorot || 0, purchases: byMonth[m]?.n || 0 })),
     purchases_month: one(`SELECT COUNT(*) AS n FROM purchases WHERE status IN ('paid','granted','prepaid') AND substr(paid_at, 1, 7) = ?`, month).n,
+    played_30: played('-30 days', '+1 day'),
+    played_prev_30: played('-60 days', '-30 days'),
     active_games: one(`SELECT COUNT(*) AS n FROM games WHERE status = 'live'`).n,
+    live_games: live,
     games_total: one('SELECT COUNT(*) AS n FROM games').n,
     tickets: tickets.counts(),
+    // בקשות רכישה בהעברה שעוד לא נוצר להן קופון (מחכות לאישור התשלום)
+    transfer_waiting: one(`SELECT COUNT(*) AS n FROM tickets WHERE status = 'open' AND req_product_id IS NOT NULL AND req_coupon_id IS NULL`).n,
+    recent,
     auth: authLog.summary(),
-    mail: mailLog.summary(),
+    mail: { ...mailLog.summary(), configured: mailer.status().configured },
     month,
   };
 }));

@@ -75,6 +75,39 @@ router.delete('/logs/files', requireAdmin, handle((req) => {
 
 router.post('/', handle((req) => detail(req, game.saveGame(null, req.body || {}, { ownerId: req.account.id, checkOwner: !isAdmin(req) }))));
 
+// ---------- דף הבית של הלקוח (pages/Home.jsx): הכול בבקשה אחת ----------
+// המשחקים (מספרים, אחרונים, "המשחק הבא" עם שלבי ההכנה), הנתונים המצטברים, הזכאות, ומה עוד יש לגלות באתר
+router.get('/home', handle((req) => {
+  const id = req.account.id;
+  const one = (sql) => db.prepare(sql).get(id).n;
+  const touched = Object.fromEntries(db.prepare('SELECT id, touched_at FROM games WHERE owner_id = ?').all(id).map((r) => [r.id, r.touched_at]));
+  const list = game.listGames(id)
+    .map((g) => ({
+      id: g.id, name: g.name, status: g.status, question_count: g.question_count, boom_count: g.boom_count,
+      player_count: g.player_count, waiting_count: g.waiting_count, touched_at: touched[g.id] || g.created_at,
+    }))
+    .sort((a, b) => String(b.touched_at).localeCompare(String(a.touched_at)));
+  const count = (st) => list.filter((g) => g.status === st).length;
+  const ideas = require('../services/ideas');
+  return {
+    games: { total: list.length, draft: count('draft'), live: count('live'), ended: count('ended') },
+    recent: list.slice(0, 4),
+    next: list.find((g) => g.status === 'live') || list.find((g) => g.status === 'draft') || null,
+    totals: {
+      questions: one('SELECT COUNT(*) AS n FROM questions WHERE owner_id = ?'),
+      participants: one('SELECT COUNT(*) AS n FROM game_players gp JOIN games g ON g.id = gp.game_id WHERE g.owner_id = ?'),
+      answers: one(`SELECT COUNT(*) AS n FROM answers a JOIN games g ON g.id = a.game_id WHERE g.owner_id = ?`),
+      chapters: one(`SELECT COUNT(*) AS n FROM chapters c JOIN games g ON g.id = c.game_id WHERE g.owner_id = ? AND c.status = 'ended'`),
+    },
+    entitlement: purchases.entitlement(id),
+    explore: {
+      ready_games: ideas.listPacks({ activeOnly: true, kind: 'game' }).length,
+      idea_lists: ideas.listPacks({ activeOnly: true, kind: 'list' }).length,
+    },
+    unread: require('../services/tickets').unreadFor(id),
+  };
+}));
+
 router.get('/:id', handle((req) => detail(req, gameId(req))));
 
 router.put('/:id', handle((req) => detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));

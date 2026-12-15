@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Logo7Boom from './Logo7Boom.jsx';
@@ -7,6 +7,7 @@ import { LockBanner, UnlockProvider } from './Unlock.jsx';
 
 // תפריט עליון – לפי תפקיד. contact: רק ללקוחות (המנהלת עונה לפניות מ"ניהול מערכת")
 const NAV = [
+  { to: '/admin/home', label: 'בית' },
   { to: '/admin/games', label: 'משחקים' },
   { to: '/admin/questions', label: 'מאגר שאלות' },
   { to: '/admin/ideas', label: 'רשימות רעיונות' },
@@ -28,10 +29,22 @@ function useTicketBadge() {
 
 const Count = ({ n, label }) => (n > 0 ? <span className="nav-count" aria-label={label}>{n}</span> : null);
 
+// מעבר לדף אחר: הדף החדש נכנס בהבלחה עדינה (page-anim ב-CSS) ומתחיל מלמעלה.
+// אזור הניהול מנפיש את הדפים שלו בעצמו – כדי שהתפריט שלו יישאר במקום ורק התוכן יתחלף
+function usePageKey() {
+  const { pathname } = useLocation();
+  const navType = useNavigationType();
+  useEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0);   // חזרה אחורה – הדפדפן מחליט
+  }, [pathname, navType]);
+  return pathname.startsWith('/admin/manage') ? '/admin/manage' : pathname;
+}
+
 export default function Layout() {
   const { logout, account, isAdmin } = useAuth();
   const navigate = useNavigate();
   const badge = useTicketBadge();
+  const pageKey = usePageKey();
 
   const handleLogout = async () => {
     await logout();
@@ -64,7 +77,9 @@ export default function Layout() {
       </header>
       <LockBanner />
       <main className="container">
-        <Outlet />
+        <div className="page-anim" key={pageKey}>
+          <Outlet context={{ badge }} />
+        </div>
       </main>
     </UnlockProvider>
   );
