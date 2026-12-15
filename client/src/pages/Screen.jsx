@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import ScreenStage from '../screen/ScreenStage.jsx';
@@ -13,11 +13,14 @@ import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
 const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS }; // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות)
+// /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
+const Reel = lazy(() => import('../screen/Reel.jsx'));
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
+  if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
   return SCENARIOS[id] ? <DemoScreen key={id} scenario={SCENARIOS[id]} /> : <LiveScreen id={id} />;
 }
 

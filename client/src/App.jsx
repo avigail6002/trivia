@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
-import Landing from './pages/Landing.jsx';
+import Landing, { LANDING_PAGES } from './pages/Landing.jsx';
 import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
 import Account, { MockPay } from './pages/Account.jsx';
@@ -42,6 +42,8 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
+        {/* הדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq) – הכתובות ב-shared/landing-content.json */}
+        {LANDING_PAGES.map((p) => <Route key={p.id} path={p.path} element={<SoonGate><Landing page={p.id} /></SoonGate>} />)}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SoonGate><Signup /></SoonGate>} />
         <Route path="/forgot" element={<Forgot />} />

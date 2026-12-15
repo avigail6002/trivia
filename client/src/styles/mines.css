@@ -1,0 +1,335 @@
+/* ==========================================================================
+   "שדה מוקשים": ההדמיה (/screen/demo-mines, MinesDemo.jsx) והמשחק החי (MinesView.jsx)
+   בשפה של המשחק – "אש וקרח": אותה רצועה עליונה, פאנל צד, כרטיסי תשובה, להבות למעלה וכפור למטה.
+   תשובה נכונה "בוערת" (אש), מוקש "מקפיא" (קרח) – כמו קו האש וקו הקרח של ההדחה.
+   נשען על המשתנים והמחלקות של screen.css (sx-*). כל המידות ב-rem של מסך ההקרנה.
+   ========================================================================== */
+
+.mn-stage { position: absolute; inset: 0; z-index: 2; }
+.mn-root .sx-thermal { z-index: 1; }
+
+/* רצועה עליונה */
+.sx-chip-type.is-mines { background: linear-gradient(135deg, #FFD23F, #FF7A00 48%, #3EC5FF 52%, #1A5CFF); color: #fff; text-shadow: 0 .1rem .3rem rgba(0,0,0,.5); }
+.mn-dots i.is-ice { background: #B8F1FF; border-color: #3EC5FF; box-shadow: 0 0 .6rem rgba(62,197,255,.8); }
+.mn-count { min-width: 17rem; }
+.mn-ring { width: 5.6rem; height: 5.6rem; }
+.mn-ring b { font-size: 2.8rem; }
+.mn-ring .sx-ring-fg { animation: none; transition: stroke-dashoffset .1s linear, stroke .4s; }
+.mn-ring.is-urgent .sx-ring-fg { stroke: #FF3B5C; }
+
+/* ---------- מדחום הסכנה (משמאל ללוח) ---------- */
+.mn-thermo {
+  position: absolute; left: 2.4rem; top: 12rem; width: 7rem; height: 28.8rem; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; gap: .6rem;
+  padding: 1rem .6rem; border-radius: 1.6rem; background: rgba(8,9,18,.72); box-shadow: 0 .8rem 2rem rgba(0,0,0,.45), inset 0 0 0 .15rem rgba(62,197,255,.25);
+}
+.mn-thermo-h { font-size: 1.2rem; font-weight: 800; line-height: 1.1; text-align: center; color: var(--ice); }
+.mn-thermo-tube {
+  position: relative; flex: 1; width: 1.8rem; border-radius: 1rem; overflow: hidden;
+  background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .15rem rgba(255,255,255,.18);
+}
+.mn-thermo-tube i {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--risk) * 100%); border-radius: inherit;
+  background: linear-gradient(0deg, #1A5CFF, var(--rc) 70%, #E8FBFF);
+  box-shadow: 0 0 1.4rem var(--rc); transition: height .8s cubic-bezier(.2,.8,.2,1), background .6s;
+}
+.mn-thermo b { font-family: var(--head); font-size: 2.6rem; font-weight: 900; line-height: 1; color: var(--rc); text-shadow: 0 0 1rem rgba(62,197,255,.5); animation: sx-bump .5s cubic-bezier(.3,.7,.4,1.6); }
+.mn-thermo small { font-size: 1rem; font-weight: 700; line-height: 1.2; text-align: center; color: var(--gold-p); }
+
+/* ---------- הלוח: 3×3 כמו מקשי הטלפון, בעיצוב כרטיסי התשובה של המשחק ---------- */
+.mn-board {
+  position: absolute; top: 12rem; left: 45.2rem; translate: -50% 0; z-index: 3;
+  display: grid; grid-template-columns: repeat(3, 21rem); grid-auto-rows: 8.8rem; gap: 1.2rem;
+  direction: ltr;   /* 1 בפינה השמאלית העליונה – כמו בטלפון */
+}
+.mn-tile {
+  position: relative; display: grid; place-items: center; padding: 0 1rem; direction: rtl;
+  font: inherit; color: #fff; cursor: default; outline: none; overflow: visible;
+  border-radius: 1.4rem; border: .2rem solid rgba(255,154,31,.38);
+  background: linear-gradient(180deg, rgba(22,20,38,.92), rgba(8,9,18,.92));
+  box-shadow: 0 .8rem 2rem rgba(0,0,0,.5), inset 0 .1rem 0 rgba(255,255,255,.08);
+  transition: border-color .3s, box-shadow .3s, scale .3s;
+  animation: sx-card-in .6s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 60ms) backwards;
+}
+.mn-key {
+  position: absolute; top: -.9rem; right: -.9rem; z-index: 2; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  display: grid; place-items: center; font-family: var(--head); font-weight: 900; font-size: 1.9rem;
+  background: linear-gradient(180deg, #FFE3A3, var(--gold)); color: var(--navy); box-shadow: 0 .2rem .6rem rgba(0,0,0,.5);
+}
+.mn-tile-t { font-family: var(--head); font-size: 3.1rem; font-weight: 800; line-height: 1.05; text-shadow: 0 .2rem .8rem rgba(0,0,0,.55); }
+.mn-tile.is-pickable { cursor: pointer; }
+.mn-tile.is-pickable:hover { border-color: #FFD27A; scale: 1.03; }
+
+/* ההקשה התקבלה – המשבצת רועדת עד החשיפה */
+.mn-tile.is-picking {
+  z-index: 4; border-color: #FFD27A; box-shadow: 0 0 0 .3rem rgba(255,210,122,.3), 0 0 3rem rgba(255,154,31,.55);
+  animation: mn-wobble .13s ease-in-out infinite alternate;
+}
+.mn-tile.is-picking .mn-key { animation: sx-throb .5s ease-in-out infinite; }
+@keyframes mn-wobble { from { rotate: -1.4deg; scale: 1.05; } to { rotate: 1.4deg; scale: 1.08; } }
+
+/* אש – תשובה נכונה */
+.mn-tile.is-fire {
+  z-index: 4; border-color: #FFF4D6; color: #2A1600;
+  background: linear-gradient(180deg, #FFF1A8 0%, #FFC21A 45%, #FF7A00 100%);
+  box-shadow: 0 0 0 .25rem rgba(255,210,63,.45), 0 0 3.6rem rgba(255,154,31,.9);
+  animation: mn-ignite .6s cubic-bezier(.3,.7,.4,1.4) both;
+}
+.mn-tile.is-fire .mn-tile-t { text-shadow: 0 .1rem 0 rgba(255,255,255,.4); }
+.mn-tile.is-fire .mn-key { background: #2A1600; color: #FFD23F; }
+@keyframes mn-ignite { 0% { scale: .9; filter: brightness(2.2); } 60% { scale: 1.08; } 100% { scale: 1.03; filter: none; } }
+.mn-blast { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: -1; }
+.mn-blast b {
+  position: absolute; left: -9rem; top: -9rem; width: 18rem; height: 18rem; border-radius: 50%;
+  background: radial-gradient(circle, #FFF6D0, #FFB347 35%, rgba(255,90,0,.55) 60%, transparent 70%);
+  animation: sx-fireball 1.1s ease-out both;
+}
+.mn-blast i {
+  position: absolute; left: -.4rem; top: -.4rem; width: .8rem; height: 1.6rem; border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(circle at 50% 70%, #FFF3B0, #FF9A00 60%, transparent 72%);
+  animation: mn-spark 1s ease-out both;
+}
+.mn-blast i:nth-of-type(1) { --x: -9rem; --y: -6rem; } .mn-blast i:nth-of-type(2) { --x: -4rem; --y: -8rem; }
+.mn-blast i:nth-of-type(3) { --x: 1rem; --y: -9rem; } .mn-blast i:nth-of-type(4) { --x: 5rem; --y: -7rem; }
+.mn-blast i:nth-of-type(5) { --x: 9rem; --y: -5rem; } .mn-blast i:nth-of-type(6) { --x: 0rem; --y: -11rem; }
+@keyframes mn-spark { from { translate: 0 0; opacity: 1; } to { translate: var(--x) var(--y); opacity: 0; scale: .4; } }
+
+/* קרח – מוקש */
+.mn-tile.is-ice {
+  z-index: 4; border-color: #E8FBFF; color: #06283D;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 90' preserveAspectRatio='none'><g fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' opacity='.9'><path d='M100 45 L58 8 M100 45 L150 12 M100 45 L182 52 M100 45 L118 86 M100 45 L30 70 M100 45 L12 34'/><path d='M74 22 L66 30 M132 24 L140 32 M150 50 L160 42 M110 70 L100 74 M58 58 L50 54'/></g></svg>") center / 100% 100% no-repeat,
+    radial-gradient(circle at 30% 25%, rgba(255,255,255,.95), rgba(191,230,255,.85) 35%, rgba(79,179,232,.9) 70%, rgba(26,92,255,.95));
+  box-shadow: 0 0 0 .25rem rgba(184,241,255,.5), 0 0 3.6rem rgba(62,197,255,.9), inset 0 0 1.6rem rgba(255,255,255,.8);
+  animation: mn-freeze .7s cubic-bezier(.2,.8,.2,1) both, mn-shiver .45s .7s ease-in-out;
+}
+.mn-tile.is-ice .mn-tile-t { text-shadow: 0 .1rem 0 rgba(255,255,255,.6); }
+.mn-tile.is-ice .mn-key { background: #06283D; color: #B8F1FF; }
+@keyframes mn-freeze { from { clip-path: circle(0% at 50% 50%); filter: brightness(2); } to { clip-path: circle(80% at 50% 50%); filter: none; } }
+@keyframes mn-shiver { 20% { translate: -.5rem 0; } 40% { translate: .5rem 0; } 60% { translate: -.3rem 0; } 80% { translate: .3rem 0; } }
+.mn-shards { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.mn-shards i {
+  position: absolute; left: -.5rem; top: -.9rem; width: 1rem; height: 1.8rem; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: linear-gradient(180deg, #FFFFFF, #B8F1FF 50%, #3EC5FF); filter: drop-shadow(0 0 .4rem #B8F1FF);
+  animation: mn-shard .9s cubic-bezier(.1,.7,.3,1) both;
+}
+@keyframes mn-shard { from { transform: rotate(var(--a)) translateY(0); opacity: 1; } to { transform: rotate(var(--a)) translateY(-14rem) rotate(200deg); opacity: 0; } }
+
+/* מי חשף */
+.mn-tile-by {
+  position: absolute; bottom: -1.1rem; left: 50%; translate: -50% 0; z-index: 3; white-space: nowrap;
+  padding: .05rem .9rem; border-radius: 1rem; font-size: 1.35rem; font-weight: 800; color: #fff;
+  background: rgba(8,9,18,.9); border: .15rem solid currentColor; animation: sx-pop .5s .3s cubic-bezier(.3,.7,.4,1.5) both;
+}
+.mn-tile.is-fire .mn-tile-by { color: #FFD23F; }
+.mn-tile.is-ice .mn-tile-by { color: #B8F1FF; }
+
+/* תשובה חדשה מהמאגר נכנסת למשבצת */
+.mn-tile.is-fresh { animation: mn-drop .6s cubic-bezier(.3,.7,.4,1.3) both; }
+.mn-tile.is-fresh::after { content: ''; position: absolute; inset: -.2rem; border-radius: inherit; box-shadow: 0 0 0 .2rem #FFD27A, 0 0 2.4rem rgba(255,210,122,.8); animation: mn-flash 1.2s ease-out both; pointer-events: none; }
+@keyframes mn-drop { from { opacity: 0; translate: 0 -2.4rem; scale: .9; } }
+@keyframes mn-flash { to { opacity: 0; } }
+
+/* בסוף השאלה – מה שנשאר על הלוח נחשף */
+.mn-tile.is-fire-shown { border-color: rgba(255,210,63,.8); background: linear-gradient(180deg, rgba(120,60,0,.75), rgba(40,18,4,.9)); }
+.mn-tile.is-fire-shown .mn-tile-t { color: #FFE3A3; }
+.mn-tile.is-ice-shown { border-color: rgba(184,241,255,.8); background: linear-gradient(180deg, rgba(20,70,130,.8), rgba(6,20,46,.9)); }
+.mn-tile.is-ice-shown .mn-tile-t { color: #B8F1FF; }
+.mn-tile.is-ice-shown::before { content: '❄'; position: absolute; top: .4rem; left: .8rem; font-size: 1.8rem; color: #B8F1FF; }
+.mn-tile.is-empty { border: .2rem dashed rgba(255,255,255,.14); background: rgba(8,9,18,.35); box-shadow: none; }
+.mn-tile.is-empty .mn-key { opacity: .35; }
+
+/* ---------- שורת ההסבר ---------- */
+.mn-caption {
+  position: absolute; top: 42.4rem; left: 45.2rem; translate: -50% 0; z-index: 4; max-width: 70rem;
+  display: block; text-align: center;
+  padding: .7rem 2.4rem; border-radius: 2rem; white-space: nowrap;
+  font-size: 2.1rem; font-weight: 800; color: #fff;
+  background: rgba(8,9,18,.85); border: .2rem solid rgba(255,154,31,.5); box-shadow: 0 .8rem 2rem rgba(0,0,0,.45);
+  animation: sx-pop .45s cubic-bezier(.3,.7,.4,1.4) both;
+}
+.mn-caption b { color: #FFD27A; }
+.mn-caption small { display: block; font-size: 1.5rem; font-weight: 700; opacity: .9; }
+.mn-caption.is-fire { border-color: #FFD23F; background: linear-gradient(180deg, rgba(90,40,0,.92), rgba(30,12,2,.92)); }
+.mn-caption.is-ice { border-color: #B8F1FF; background: linear-gradient(180deg, rgba(14,50,96,.92), rgba(4,14,34,.92)); }
+.mn-caption.is-ice b { color: #B8F1FF; }
+.mn-caption.is-draw { border-color: #FFD23F; }
+
+/* ---------- המתמודדים ---------- */
+.mn-row {
+  position: absolute; top: 50.2rem; left: 45.2rem; translate: -50% 0; z-index: 3; width: 70rem;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.mn-tok {
+  width: var(--slot); display: flex; flex-direction: column; align-items: center;
+  transition: translate .5s cubic-bezier(.3,.7,.4,1.3), opacity .6s, filter .6s;
+  animation: sx-card-in .6s cubic-bezier(.2,.8,.2,1) var(--d) backwards;
+}
+.mn-tok-av { position: relative; width: var(--av); height: var(--av); }
+.mn-tok .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(255,255,255,.95), 0 .5rem 1.4rem rgba(0,0,0,.45) !important; transition: box-shadow .4s, filter .6s; }
+.mn-tok .sx-ft-name { max-width: calc(var(--slot) - .4rem); font-size: max(1.2rem, calc(var(--av) * .24)); }
+.mn-tok .sx-ft-tag { font-size: max(1.1rem, calc(var(--av) * .21)); }
+.mn-tok-badge {
+  position: absolute; top: -.5rem; left: -.6rem; z-index: 3; min-width: 2.2rem; height: 2.2rem; padding: 0 .35rem; border-radius: 1.1rem;
+  display: grid; place-items: center; font-family: var(--head); font-weight: 900; font-size: 1.25rem;
+  background: rgba(8,9,18,.92); color: #FFD27A; border: .15rem solid #FFD27A;
+}
+/* בתור */
+.mn-tok.is-turn { translate: 0 -1.6rem; z-index: 5; }
+.mn-tok.is-turn .sx-av { box-shadow: 0 0 0 calc(var(--av) * .07) #FFD27A, 0 0 2.6rem rgba(255,190,60,.85) !important; }
+.mn-tok.is-turn .sx-ft-name { background: #FFD27A; color: #1A0A00; }
+/* ההגרלה: האור רץ בין מי שמותר להגריל; מי שכבר היו יותר פעמים – מחכים */
+.mn-tok.is-lit .sx-av { box-shadow: 0 0 0 calc(var(--av) * .09) #FFF4D6, 0 0 3rem rgba(255,210,63,1) !important; filter: brightness(1.2); transition: none; }
+.mn-tok.is-lit .sx-ft-name { background: #FFD27A; color: #1A0A00; }
+.mn-tok.is-wait { opacity: .38; filter: grayscale(.6); }
+/* קפא */
+.mn-tok.is-out { translate: 0 1rem; opacity: .78; }
+.mn-tok.is-out .mn-tok-av::after {
+  content: ''; position: absolute; inset: -7%; border-radius: 50%; z-index: 2; pointer-events: none;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' opacity='.95'><path d='M50 50 L22 18 M50 50 L80 26 M50 50 L86 62 M50 50 L58 90 M50 50 L16 70'/><path d='M34 32 L28 40 M68 36 L74 44 M70 57 L76 50 M54 72 L46 76 M32 61 L26 56'/></g></svg>") center / 100% no-repeat,
+    radial-gradient(circle at 35% 30%, rgba(255,255,255,.9), rgba(191,230,255,.6) 40%, rgba(79,179,232,.5) 75%, rgba(47,111,214,.6));
+  box-shadow: inset 0 0 .8rem rgba(255,255,255,.9), 0 0 1.6rem rgba(191,230,255,.9);
+  animation: sx-ice-in .9s cubic-bezier(.2,.8,.2,1) both;
+}
+.mn-tok.is-out .sx-av { filter: saturate(.25) brightness(1.15) hue-rotate(170deg); }
+.mn-tok.is-out .sx-ft-name { background: rgba(14,36,64,.9); color: var(--ice); }
+.mn-tag-ice { border-color: #B8F1FF !important; color: #B8F1FF; background: rgba(6,24,52,.9) !important; }
+.mn-tok.is-win .sx-av { box-shadow: 0 0 0 calc(var(--av) * .07) #FFD23F, 0 0 2.6rem rgba(255,190,40,.9) !important; }
+
+/* ---------- פאנל הצד: השאלה ויומן החשיפות ---------- */
+.mn-panel { top: 10.6rem; gap: 1.3rem; }
+.mn-panel .sx-qtext { flex: none; }
+.mn-panel .sx-qtext.sx-l1 { font-size: 4rem; } .mn-panel .sx-qtext.sx-l2 { font-size: 3.2rem; } .mn-panel .sx-qtext.sx-l3 { font-size: 2.6rem; }
+.mn-panel-wait { font-family: var(--head); font-size: 3.4rem; font-weight: 900; color: var(--gold-l); text-align: center; margin-top: 4rem; }
+.mn-pools { display: flex; flex-direction: column; gap: .6rem; }
+.mn-pool { display: grid; grid-template-columns: 9.6rem 1fr auto; align-items: center; gap: .8rem; font-size: 1.45rem; font-weight: 800; }
+.mn-pool i { height: .8rem; border-radius: 1rem; background: rgba(255,255,255,.1); overflow: hidden; }
+.mn-pool em { display: block; height: 100%; border-radius: inherit; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.mn-pool b { font-family: var(--head); font-size: 1.8rem; min-width: 4.4rem; text-align: left; direction: ltr; }
+.mn-pool.is-fire { color: #FFD27A; } .mn-pool.is-fire em { background: linear-gradient(270deg, #FFF1A8, #FFC21A, #FF7A00); box-shadow: 0 0 .8rem rgba(255,154,31,.8); }
+.mn-pool.is-ice { color: #B8F1FF; } .mn-pool.is-ice em { background: linear-gradient(270deg, #E8FBFF, #3EC5FF, #1A5CFF); box-shadow: 0 0 .8rem rgba(62,197,255,.8); }
+
+.mn-log { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .6rem; }
+.mn-log-h { font-size: 1.6rem; font-weight: 800; color: var(--gold-l); padding-bottom: .4rem; border-bottom: .15rem solid rgba(255,154,31,.35); }
+.mn-log-h span { font-weight: 600; color: var(--gold-p); opacity: .8; font-size: 1.35rem; }
+.mn-log ol {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; flex: 1; min-height: 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent); mask-image: linear-gradient(180deg, #000 78%, transparent);
+}
+.mn-log li {
+  flex: none; display: flex; align-items: center; gap: .8rem; padding: .45rem .8rem; border-radius: 1.1rem;
+  background: rgba(8,12,26,.72); border: .15rem solid rgba(255,255,255,.16);
+  animation: mn-log-in .5s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes mn-log-in { from { opacity: 0; translate: 4rem 0; } }
+.mn-log li.is-fire { border-color: rgba(255,194,26,.75); background: linear-gradient(270deg, rgba(150,70,0,.6), rgba(8,12,26,.75) 75%); }
+.mn-log li.is-ice { border-color: rgba(184,241,255,.7); background: linear-gradient(270deg, rgba(20,80,150,.6), rgba(8,12,26,.75) 75%); }
+.mn-log-av { flex: none; --av: 2.8rem; width: var(--av); height: var(--av); }
+.mn-log-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.mn-log-t b { font-size: 1.75rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mn-log-t small { font-size: 1.1rem; color: var(--gold-p); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mn-log li.is-ice .mn-log-t small { color: #CDEFFF; }
+.mn-log-p { flex: none; padding: .15rem .7rem; border-radius: .8rem; font-size: 1.15rem; font-weight: 900; }
+.mn-log li.is-fire .mn-log-p { background: linear-gradient(180deg, #FFE27A, #FFB800 55%, #E07A00); color: #2A1600; }
+.mn-log li.is-ice .mn-log-p { background: linear-gradient(180deg, #E8FBFF, #7FD6FF 55%, #3EC5FF); color: #06283D; }
+.mn-log-empty { margin: 1rem 0 0; font-size: 1.4rem; color: var(--gold-p); opacity: .6; text-align: center; }
+.mn-panel-pool { flex: none; text-align: center; padding: .7rem 1rem; border-radius: 1.2rem; font-size: 1.5rem; font-weight: 800; color: var(--gold-p); background: rgba(255,154,31,.12); border: .15rem solid rgba(255,154,31,.4); }
+.mn-panel-pool b { font-family: var(--head); color: #FFD23F; font-size: 1.9rem; }
+
+/* ---------- כרטיסים: הסבר, השאלה, הגרלת הסדר ---------- */
+.mn-title { font-size: 9.6rem; background: linear-gradient(180deg, #FFF1B8 0%, #FFB347 38%, #FF6A00 52%, #7FD6FF 58%, #1A5CFF 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 2.4rem rgba(255,120,40,.55)); }
+.mn-rules { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; gap: 1rem; text-align: center; }
+.mn-rules li { font-size: 2.5rem; font-weight: 700; color: var(--gold-p); animation: sx-word-in .7s both; animation-delay: calc(1s + var(--i) * .55s); }
+.mn-rules li b { color: #FFD23F; }
+.mn-rules li.is-fire b { color: #FF9A1F; text-shadow: 0 0 1.2rem rgba(255,122,0,.7); }
+.mn-rules li.is-ice b { color: #7FD6FF; text-shadow: 0 0 1.2rem rgba(62,197,255,.7); }
+.mn-qcard .sx-qtext { max-width: 90rem; font-size: 6.4rem; margin: 1.4rem 0 1rem; }
+.mn-order { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.6rem 2.2rem; margin: 2.6rem 0 1.6rem; max-width: 100rem; }
+.mn-order-p { --av: 8rem; position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; animation: mn-pop-in .55s cubic-bezier(.3,.7,.4,1.5) var(--d) both; }
+.mn-order-p .sx-av { box-shadow: 0 0 0 .4rem rgba(255,255,255,.95), 0 .6rem 1.6rem rgba(0,0,0,.5) !important; }
+.mn-order-p b { font-size: 2rem; font-weight: 800; }
+.mn-order-n {
+  position: absolute; top: -.8rem; right: -.8rem; z-index: 2; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  display: grid; place-items: center; font-family: var(--head); font-weight: 900; font-size: 1.9rem;
+  background: linear-gradient(180deg, #FFE3A3, var(--gold)); color: var(--navy); box-shadow: 0 .2rem .6rem rgba(0,0,0,.5);
+}
+@keyframes mn-pop-in { from { opacity: 0; scale: .3; translate: 0 3rem; } }
+
+/* ---------- סוף שאלה ---------- */
+.mn-result {
+  position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(70,40,8,.9), rgba(10,6,4,.97) 70%);
+  animation: sx-fade-in-full .7s ease-out both;
+}
+.mn-rays {
+  position: absolute; left: 50%; top: 46%; width: 220rem; height: 220rem; margin: -110rem 0 0 -110rem; pointer-events: none; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, rgba(255,200,90,.2) 0deg 7deg, transparent 7deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 55%); mask-image: radial-gradient(circle, #000 0%, transparent 55%);
+  animation: sx-spin 60s linear infinite;
+}
+.mn-result > *:not(.mn-rays):not(.mn-frostwall) { position: relative; }
+.mn-result-title {
+  margin: .4rem 0 2.8rem; font-family: var(--head); font-weight: 900; font-size: 6.4rem; line-height: 1.05;
+  background: linear-gradient(180deg, #FFF1C9, #FFC21A 55%, #FF8A1F); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 .4rem 1.6rem rgba(255,140,30,.45)); animation: sx-slam .8s .15s cubic-bezier(.3,.7,.4,1.4) both;
+}
+.mn-result-sub { margin: 0; font-size: 2.6rem; font-weight: 700; color: #CDEFFF; }
+.mn-result-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 2.6rem 3.6rem; max-width: 104rem; }
+.mn-result-p { --av: 11rem; position: relative; display: flex; flex-direction: column; align-items: center; gap: .9rem; animation: mn-pop-in .8s cubic-bezier(.3,.7,.4,1.35) var(--d, 0s) both; }
+.mn-result.is-one .mn-result-p { --av: 17rem; }
+.mn-result.is-some .mn-result-p { --av: 8.6rem; }
+.mn-result.is-many .mn-result-p { --av: 7rem; }
+.mn-result-p .sx-av { box-shadow: 0 0 0 calc(var(--av) * .05) #FFD23F, 0 0 4rem rgba(255,190,40,.5) !important; }
+.mn-result-p b { font-size: 2.6rem; font-weight: 800; color: #fff; }
+.mn-result.is-one .mn-result-p b { font-size: 4.2rem; }
+.mn-result.is-many .mn-result-p b, .mn-result.is-some .mn-result-p b { font-size: 2rem; }
+.mn-result-pts {
+  padding: .2rem 1.8rem; border-radius: 3rem; font-family: var(--head); font-weight: 900; font-size: 3.2rem; color: #FFE3A3;
+  background: rgba(20,12,4,.8); border: .2rem solid rgba(255,190,60,.75); box-shadow: 0 0 1.6rem rgba(255,170,40,.35);
+}
+.mn-result.is-one .mn-result-pts { font-size: 4.6rem; }
+.mn-crown { position: absolute; top: -5.4rem; font-size: 7rem; line-height: 1; z-index: 2; animation: mn-pop-in .8s .6s cubic-bezier(.3,.7,.4,1.5) both; }
+/* אין שורדים – הכול קופא */
+.mn-result.is-none { background: radial-gradient(circle at 50% 45%, rgba(20,70,130,.85), rgba(3,8,22,.97) 70%); }
+.mn-result.is-none .mn-result-title { background: linear-gradient(180deg, #FFFFFF, #B8F1FF 50%, #3EC5FF); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 .4rem 1.6rem rgba(62,197,255,.6)); }
+.mn-frostwall {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 90' preserveAspectRatio='none'><g fill='none' stroke='white' stroke-width='.5' stroke-linecap='round' opacity='.55'><path d='M80 45 L30 0 M80 45 L130 0 M80 45 L160 55 M80 45 L100 90 M80 45 L0 70 M80 45 L0 25'/><path d='M50 18 L42 26 M115 15 L122 24 M130 52 L140 45 M92 72 L84 77 M35 58 L26 54'/></g></svg>") center / cover no-repeat;
+  animation: sx-ice-in 1.2s cubic-bezier(.2,.8,.2,1) both;
+}
+
+/* סיכום */
+.mn-final .mn-result-title { margin-bottom: 1.8rem; }
+.mn-final-list { list-style: none; margin: 0; padding: 0; width: 58rem; display: grid; gap: .6rem; }
+.mn-final-list.is-2col { width: 96rem; grid-template-columns: 1fr 1fr; grid-auto-flow: column; gap: .6rem 1.6rem; }
+.mn-final-list li {
+  --av: 3.8rem; display: flex; align-items: center; gap: 1.2rem; padding: .5rem 1.6rem; border-radius: 1.4rem;
+  background: rgba(8,9,18,.82); border: .15rem solid rgba(255,154,31,.3); animation: mn-log-in .5s ease-out var(--d, 0s) both;
+}
+.mn-final-list li.is-top { border-color: #FFD23F; background: linear-gradient(270deg, rgba(120,70,0,.55), rgba(8,9,18,.85)); }
+.mn-final-n { width: 3rem; text-align: center; font-family: var(--head); font-weight: 900; font-size: 2rem; color: #FFD27A; }
+.mn-final-list b { flex: 1; font-size: 2.1rem; }
+.mn-final-list em { font-style: normal; font-family: var(--head); font-weight: 900; font-size: 2.4rem; color: #FFD23F; }
+.mn-final-hint { margin-top: 1.4rem; font-size: 1.5rem; color: var(--gold-p); opacity: .6; }
+
+.mn-sound-hint { position: absolute; z-index: 50; top: .4rem; left: 2.6rem; }
+.mn-demo { white-space: nowrap; }
+.mn-demo select { max-width: 15em; }
+
+/* ---------- במשחק החי ---------- */
+/* כרטיס הפתיחה (במקום "בום!") */
+.mn-card .sx-intro-mode.mn-title { font-size: 8.4rem; }
+/* סוף פרק עם כמה מנצחים (כל השורדים בשדה שהכריע את הפרק) */
+.sx-champ.is-many .sx-champ-crown2 { margin-bottom: .4rem; }
+.sx-champ-many { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem 3.4rem; max-width: 120rem; }
+.sx-champ-one { display: flex; flex-direction: column; align-items: center; gap: .6rem; animation: mn-pop-in .8s cubic-bezier(.3,.7,.4,1.35) var(--d, .4s) both; }
+.sx-champ.is-many .sx-champ-av { --av: 13rem; animation: none; }
+.sx-champ-many.is-small .sx-champ-av { --av: 9rem; }
+.sx-champ-mname { max-width: 22rem; font-family: var(--head); font-size: 3.6rem; font-weight: 900; color: #FFE3A3; }
+.sx-champ-many.is-small .sx-champ-mname { max-width: 16rem; font-size: 2.6rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mn-tile.is-picking, .mn-tile.is-ice, .mn-rays, .mn-tok, .mn-result-p, .mn-final-list li, .mn-rules li { animation: none; }
+}

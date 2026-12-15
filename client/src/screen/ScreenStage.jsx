@@ -37,7 +37,9 @@ function sceneOf(state) {
 }
 
 // הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
-export default function ScreenStage({ state, left, serverNow, demoBar, overlay }) {
+// reel – רק להדמיה של דף הבית (Reel.jsx): { reveal: זמני שלבי החשיפה (מקוצרים), hit: זמני הפגיעה בבום,
+// music: false – מנגינת הרקע בשליטת ההדמיה (כדי שלא תתחיל מחדש בכל הבזק) }
+export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null }) {
   const rootRef = useRef(null);
   const run = useFlipEngine(rootRef);
   useLayoutEffect(() => { run(); });
@@ -47,7 +49,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
 
   const scene = sceneOf(state);
   const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
-  const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed' ? REVEAL_SCHEDULE : NONE);
+  const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed'
+    ? (reel?.reveal || REVEAL_SCHEDULE) : NONE);
   const finale = useFinale(state, scene);
   // שאלת בום: כרטיס "בום!" בתחילת שלב ההצגה, ואחריו השאלה עם הטיימר. מי שראה את שלב ההצגה לא יראה את הכרטיס שוב בפתיחת הניחושים
   const boomCard = useBoomCard(state, serverNow);
@@ -56,7 +59,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   if (stage === 'show' && state.question?.type === 'boom') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
-  useCues(state, { scene, phase, phaseKey, left, rootRef });
+  useCues(state, { scene, phase, phaseKey, left, rootRef, music: reel?.music !== false });
   const timeUp = useTimeUp(state, scene);
   const goFx = useGoFlash(state);
   const preOn = PRE_STAGES.includes(stage) && (scene === 'intro' || scene === 'question');
@@ -69,7 +72,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   if (showScene === 'podium') view = <Podium state={state} />;
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
-  else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
+  else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} hitSchedule={reel?.hit} />;
   else if (showScene === 'intro') view = <IntroScene state={state} serverNow={serverNow} />;
   else if (showScene === 'question') view = boomCard ? null : <QuestionView {...props} />;
   else if (showScene === 'pollResult') view = (
@@ -263,7 +266,7 @@ function useBoomIntro(state, scene, serverNow, cardSeen) {
 }
 
 // צלילים לפי מעברים בין snapshots
-function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
+function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
   const shake = (kind = 'sx-shake-sm') => {
     const el = rootRef.current;
     if (!el) return;
@@ -358,8 +361,8 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
   const boomDecided = boomScene && state.boom?.winner_id != null;
   const musicStyle = boomScene ? 'boom' : 'calm';
   const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : boomScene ? 0.8 : running ? 0.5 : 1;
-  useEffect(() => { sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle]);
-  useEffect(() => () => sound.music(0), []);
+  useEffect(() => { if (music) sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle, music]);
+  useEffect(() => () => { if (music) sound.music(0); }, [music]);
 
   // שלבי החשיפה
   useEffect(() => {

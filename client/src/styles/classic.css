@@ -1655,6 +1655,11 @@ a.badge.mail-gone { text-decoration: none; }
 .le-field label { display: flex; align-items: baseline; gap: 10px; font-size: .88rem; color: var(--muted); margin-bottom: 4px; }
 .le-field textarea { min-height: 70px; }
 .le-reset { font-size: .82rem; }
+/* איפה האזור מוצג (דף הבית / דף נפרד / בסוף כל הדפים), ומונה התווים של הכותרת והתיאור לגוגל */
+.le-where { margin-inline-start: 8px; padding: 2px 10px; border-radius: 99px; background: #F1F3F8; font-size: .8rem; font-weight: 600; vertical-align: middle; white-space: nowrap; }
+a.le-where { text-decoration: none; }
+.le-count { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.le-count.is-over { color: #B42318; font-weight: 700; }
 /* צבעי הכרטיסים בעורך דף הנחיתה (פלטת חם → קר) */
 .le-block-head:has(.le-tone-pick) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .le-tone { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 600; white-space: nowrap; }

@@ -8,12 +8,15 @@ const { meOf } = require('./me');
 // מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה
 const siteConfig = () => ({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'live', contact: process.env.CONTACT_EMAIL || '' });
 
+// דף הבית והדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq)
+const LANDING_PATHS = new Set(['/', ...landing.PAGES.map((p) => p.path)]);
+
 // כל מפתח = בדיוק התשובה של הכתובת המקבילה (/api/me, /api/public/config / landing / products),
 // כי כשאין נתוני פתיחה הלקוח טוען אותם משם. me – מצב הכניסה של החיבור, לכל דף.
-// דף הנחיתה (/) מקבל גם את התוכן ואת המחירים
+// דפי הנחיתה מקבלים גם את התוכן ואת המחירים (גם דף שאינו "מחירים" – כדי שמעבר אליו לא ימתין לטעינה)
 function bootData(pathname, session) {
   const data = { me: meOf(session), config: siteConfig() };
-  if (pathname === '/') {
+  if (LANDING_PATHS.has(String(pathname || '/').replace(/\/+$/, '') || '/')) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
   }

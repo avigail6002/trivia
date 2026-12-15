@@ -6,7 +6,9 @@ import { SECTIONS, TONES, defaultSectionShown, defaultShown, defaultText, defaul
 
 // עריכת דף הנחיתה (מנהלת): לכל אזור ולכל משפט / שאלה / כותרת – האם להציג, ואת הטקסט עצמו.
 // נשמרים רק השינויים מברירת המחדל, כך ששדה שלא נגעו בו מתעדכן אוטומטית כשברירת המחדל משתנה בגרסה חדשה.
-// כרטיסים עם צבע (למשל "למה 7-בום") – הצבע מוצג ליד הכרטיס ואפשר להחליף אותו מתוך הפלטה (חם → קר)
+// כרטיסים עם צבע (למשל "למה 7-בום") – הצבע מוצג ליד הכרטיס ואפשר להחליף אותו מתוך הפלטה (חם → קר).
+// האתר מפוצל לדפים: ליד כל אזור כתוב איפה הוא מוצג (דף הבית / דף נפרד עם קישור / בסוף כל הדפים).
+// שדה עם limit (הכותרת והתיאור לגוגל) – מונה תווים, שמסמן כשעוברים את מה שגוגל מציג (לא חוסם)
 
 const EMPTY = { sections: {}, blocks: {}, text: {}, tones: {} };
 
@@ -20,6 +22,14 @@ function ToneSwatch({ tone }) {
       {info.label}
     </span>
   );
+}
+
+// איפה האזור מוצג באתר
+function SectionWhere({ s }) {
+  if (s.page) return <a className="le-where" href={`${s.page}?preview`} target="_blank" rel="noreferrer">דף נפרד: {s.page} ↗</a>;
+  if (s.on === '/') return <span className="le-where">בדף הבית</span>;
+  if (s.on === '*') return <span className="le-where">בסוף כל הדפים</span>;
+  return null;
 }
 
 export default function LandingEditor() {
@@ -73,7 +83,7 @@ export default function LandingEditor() {
         <div>
           <h1>דף הנחיתה</h1>
           <p className="subtitle">
-            הטקסטים והאזורים של דף הבית. {changedCount ? `${changedCount} שינויים מברירת המחדל` : 'הכול בברירת המחדל'}
+            הטקסטים והאזורים של דף הבית ושל הדפים הנפרדים (איך זה עובד, שאלת הבום, מחירים, שאלות נפוצות). {changedCount ? `${changedCount} שינויים מברירת המחדל` : 'הכול בברירת המחדל'}
             {' · '}<code>{'{trial}'}</code> = מספר המשתתפים בניסיון ({trial || 'כבוי'})
           </p>
         </div>
@@ -98,7 +108,7 @@ export default function LandingEditor() {
         return (
           <section key={s.id} id={`le-${s.id}`} className={`card le-section ${on ? '' : 'is-off'}`}>
             <header className="le-section-head">
-              <h2>{s.title}</h2>
+              <h2>{s.title} <SectionWhere s={s} /></h2>
               {s.hideable !== false && (
                 <label className="switch">
                   <input type="checkbox" checked={on} onChange={(e) => setIn('sections', s.id, e.target.checked, defaultSectionShown(s.id))} />
@@ -157,6 +167,11 @@ export default function LandingEditor() {
                         <div key={f} className="le-field">
                           <label htmlFor={id}>
                             {def.label}
+                            {def.limit > 0 && (
+                              <span className={`le-count ${value.length > def.limit ? 'is-over' : ''}`} title={`גוגל מציג בערך עד ${def.limit} תווים`}>
+                                {value.length}/{def.limit}
+                              </span>
+                            )}
                             {changed && (
                               <button type="button" className="link-btn le-reset" onClick={() => setIn('text', `${b.key}.${f}`, def.text, def.text)}
                                 title={def.text ? `ברירת המחדל: ${def.text}` : 'ברירת המחדל: ריק'}>↺ ברירת מחדל</button>

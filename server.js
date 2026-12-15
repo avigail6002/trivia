@@ -154,6 +154,11 @@ app.get('/api/health', (req, res) => {
 // כתובת API שלא קיימת מחזירה שגיאה ברורה ולא את דף האתר
 app.use('/api', (req, res) => res.status(404).json({ error: 'כתובת לא קיימת' }));
 
+// קידום בגוגל: מפת האתר (הדפים הציבוריים שמוצגים כרגע) והנחיות לסורקים (services/seo.js)
+const seo = require('./services/seo');
+app.get('/sitemap.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(seo.sitemap(seo.siteUrl(req))));
+app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(seo.robots(seo.siteUrl(req))));
+
 // אתר הריאקט הבנוי (npm run build). כל כתובת אחרת מחזירה את index.html והריאקט מנתב בעצמו.
 // index.html לא מוגש כקובץ סטטי (index: false): השרת מכניס לתוכו את נתוני הפתיחה, כדי שהדף לא יהבהב.
 // הקובץ נקרא בכל בקשה (הוא קטן) – כך בנייה חדשה בזמן שהשרת רץ נקלטת מיד
@@ -168,6 +173,8 @@ app.get('/{*splat}', async (req, res) => {
   }
   // תקלה בנתונים – הדף עדיין יוצג, והלקוח יטען אותם בעצמו
   try { html = boot.injectBoot(html, boot.bootData(req.path, req.session)); } catch (err) { console.error('boot data', err); }
+  // הכותרת והתיאור של הדף (לגוגל ולשיתוף) – כבר בתוך ה-HTML. תקלה – הכותרת הכללית שב-index.html נשארת
+  try { html = seo.injectHead(html, req.path, seo.siteUrl(req)); } catch (err) { console.error('seo head', err); }
   // הדף כולל את מצב הכניסה של המשתמש – לא נשמר במטמון בכלל (גם לא בדפדפן, למשל בחזרה אחורה אחרי יציאה)
   res.set('Cache-Control', 'no-store').type('html').send(html);
 });

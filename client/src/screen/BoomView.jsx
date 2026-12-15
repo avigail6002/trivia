@@ -14,12 +14,15 @@ const TREND = { warmer: { t: 'התחמם', a: '▲', c: 'is-warm' }, colder: { t
 
 // קו האש = פגיעה בול, ורק היא עליו. כל ניחוש אחר – בגובה יחסי לקרבה שלו, עד ממש מתחת לקו
 const NEAR_TOP = 0.95;
+// הפגיעה: 0 – בום, 1 – המספר נחשף, 2 – השאר קופאים, 3 – נופלים והמנצח בזום
+const HIT_SCHEDULE = [700, 1500, 2600];
 
 // הניחוש הכי קרוב של השחקן עד כה (בשוויון – המאוחר)
 const closestOf = (list) => list.reduce((b, g) => (!b || (unit01(g.heat) ?? 0) >= (unit01(b.heat) ?? 0) ? g : b), null);
 
 // שאלת הבום: כל שחקן גמר מרחף בגובה החום של הניחוש האחרון שלו, עם שעון אישי של 10 שניות
-export default function BoomView({ state, left, serverNow, vp, finale }) {
+// hitSchedule – זמני שלבי הפגיעה (ההדמיה של דף הבית מקצרת אותם)
+export default function BoomView({ state, left, serverNow, vp, finale, hitSchedule = HIT_SCHEDULE }) {
   const { question: q } = state;
   const boom = state.boom || { guesses: [], deadlines: {}, out: [], winner_id: null };
   const guessSec = state.game.settings?.boom_guess_sec || 10;
@@ -28,7 +31,7 @@ export default function BoomView({ state, left, serverNow, vp, finale }) {
   // מספר הריבועים = מספר הספרות של המספר הסודי (השרת שולח רק את האורך, לא את המספר)
   const digits = state.boom_digits ?? (target != null ? String(Math.abs(target)).length : 4);
   const hit = winnerId != null;
-  const hitPhase = usePhase(hit ? `hit:${winnerId}` : 'live', hit ? [700, 1500, 2600] : []);
+  const hitPhase = usePhase(hit ? `hit:${winnerId}` : 'live', hit ? hitSchedule : []);
   const now = useNow(250, !hit);
 
   const pmap = useMemo(() => new Map(state.players.map((p) => [p.id, p])), [state.players]);
