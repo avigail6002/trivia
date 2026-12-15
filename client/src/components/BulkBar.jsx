@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';
-import { DIFFICULTY, isTeamKind, typeOf } from '../admin/heat.js';
+import { DIFFICULTY, typeOf } from '../admin/heat.js';
 
 // עריכה מרוכזת: שינוי זמן מענה / קושי / קטגוריה / זמן הצגת תמונה לכל השאלות המסומנות.
 // endpoint – מאגר השאלות (ברירת מחדל) או רשימת רעיונות; השרת מקבל { ids, set }
@@ -18,12 +18,9 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
 
   const n = selected.length;
   const booms = selected.filter((q) => typeOf(q.type) === 'boom').length;
-  const mines = selected.filter((q) => typeOf(q.type) === 'mines').length;   // בשדה מוקשים הזמן הוא לכל תור – לא משתנה כאן
-  const teams = selected.filter((q) => isTeamKind(q.type)).length;          // בשאלה קבוצתית הזמן הוא אורך הסבב – לא משתנה כאן
   const withImages = selected.filter((q) => (q.media || []).some((m) => m.kind === 'image')).length;
   const changes = [];
-  const skipped = [booms && `${booms} שאלות בום`, mines && `${mines} שאלות שדה מוקשים`, teams && `${teams} שאלות קבוצתיות`].filter(Boolean).join(', ');
-  if (time !== '') changes.push(`זמן מענה: ${time} שניות${skipped ? ` (לא חל על ${skipped})` : ''}`);
+  if (time !== '') changes.push(`זמן מענה: ${time} שניות${booms ? ` (לא חל על ${booms} שאלות בום)` : ''}`);
   if (difficulty) changes.push(`רמת קושי: ${DIFFICULTY[difficulty]}`);
   if (category !== null) changes.push(category.trim() ? `קטגוריה: ${category.trim()}` : 'הסרת הקטגוריה');
   if (mediaSec !== '') changes.push(`זמן הצגת תמונות: ${Number(mediaSec) ? `${mediaSec} שניות` : 'עד הלחיצה הבאה'} (${withImages} שאלות עם תמונה)`);
@@ -95,8 +92,6 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
       </button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>ביטול הסימון</button>
       {booms > 0 && time !== '' && <span className="bulk-note">לשאלות בום אין זמן מענה כולל – הן לא ישתנו בזמן (שעון הניחוש בבום נקבע בהגדרות המשחק).</span>}
-      {mines > 0 && time !== '' && <span className="bulk-note">בשדה מוקשים הזמן הוא לכל תור – משנים אותו בעריכת השאלה עצמה.</span>}
-      {teams > 0 && time !== '' && <span className="bulk-note">בשאלה קבוצתית הזמן הוא אורך הסבב (30–300 שניות) – משנים אותו בעריכת השאלה עצמה.</span>}
     </div>
   );
 }

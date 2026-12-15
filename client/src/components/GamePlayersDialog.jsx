@@ -4,13 +4,11 @@ import { useAuth } from '../auth.jsx';
 import { useToast } from './Toast.jsx';
 import Modal from './Modal.jsx';
 import Avatar from './Avatar.jsx';
-import { TEAM } from '../admin/heat.js';
 
 // הוספת שחקנים למשחק מראש, לפני שהם מתקשרים: הקלדה / הדבקה של שמות וטלפונים, ובחירה מהשחקנים שכבר רשומים.
 // games – המשחקים לבחירה (רק כשאין משחק קבוע). gameId – המשחק שנבחר מראש. fixed – המשחק קבוע (לוח המנחה)
 // assign – שיוך של שחקנים שכבר סומנו ברשימה: בוחרים רק משחק
 // onDone(gameId) – אחרי כל הוספה שהצליחה (גם חלקית)
-// teams – במשחק יש שאלות קבוצתיות: בוחרים לאיזו קבוצה נכנסים השחקנים שנוספים (אוטומטית / אש / קרח)
 // קובץ אקסל / CSV רק נקרא בשרת; השחקנים שבו נוספים יחד עם השאר בלחיצה על "הוספה"
 
 // שורה של שם וטלפון, בכל סדר (גם הדבקה מאקסל). הטלפון: רצף ספרות (עם מקפים); ואם אין – גם עם רווחים
@@ -34,10 +32,7 @@ const countOf = (g) => (g.player_count || 0) + (g.waiting_count || 0);   // הצ
 // מצרף לרשימת השחקנים את מי שעוד לא בה
 const merge = (cur, more) => { const have = new Set(cur.map((p) => p.id)); return [...cur, ...more.filter((p) => !have.has(p.id))]; };
 
-// אפשרויות הקבוצה בהוספה מלוח המנחה
-const TEAM_PICK = [['auto', '⚖ אוטומטית'], ['fire', `${TEAM.fire.icon} ${TEAM.fire.short}`], ['ice', `${TEAM.ice.icon} ${TEAM.ice.short}`]];
-
-export default function GamePlayersDialog({ open, games = [], gameId = null, fixed = false, assign = null, teams = false, onClose, onDone }) {
+export default function GamePlayersDialog({ open, games = [], gameId = null, fixed = false, assign = null, onClose, onDone }) {
   const toast = useToast();
   const { isAdmin } = useAuth();
   const [target, setTarget] = useState('');       // מזהה משחק, או 'new'
@@ -56,7 +51,6 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const [file, setFile] = useState(null);         // הקובץ שהועלה: { name, rows }
   const [reading, setReading] = useState(false);
   const [over, setOver] = useState(false);        // גוררים קובץ מעל האזור
-  const [team, setTeam] = useState('auto');       // הקבוצה של מי שנוסף (רק כשיש במשחק שאלות קבוצתיות)
   const fileRef = useRef(null);
   const topRef = useRef(null);
   const allRef = useRef(null);                    // "בחירת הכל" – מצב ביניים כשרק חלק מסומנים
@@ -66,7 +60,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
   const first = gameId ? String(gameId) : games[0] ? String(games[0].id) : 'new';
   useEffect(() => {
     if (!open) return;
-    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setSrc(''); setError(''); setResult(null); dropFile(); setTeam('auto');
+    setTarget(first); setNewName(''); setText(''); setPicked(new Set()); setQ(''); setSrc(''); setError(''); setResult(null); dropFile();
     created.current = null;
     if (assign) return;
     setKnown([]); setSrcGames(null);
@@ -156,18 +150,15 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
     try {
       if (target === 'new' && !created.current) created.current = (await api('/api/games', { method: 'POST', body: { name: newName.trim() } })).id;
       const id = target === 'new' ? created.current : Number(target);
-      // הקבוצה נשלחת לכל שורה (וגם לשחקנים שנבחרו מהרשימה) – רק כשיש במשחק שאלות קבוצתיות
-      const withTeam = teams && !assign ? (row) => ({ ...row, team }) : (row) => row;
       const r = await api(`/api/games/${id}/players`, {
         method: 'POST',
         body: assign ? { player_ids: assign.map((p) => p.id) }
           : {
             players: [
-              ...fileGood.map(({ name, phone, avatar_text, avatar_color }) => withTeam({ name, phone, avatar_text, avatar_color })),
-              ...good.map(({ name, phone }) => withTeam({ name, phone })),
+              ...fileGood.map(({ name, phone, avatar_text, avatar_color }) => ({ name, phone, avatar_text, avatar_color })),
+              ...good.map(({ name, phone }) => ({ name, phone })),
             ],
             player_ids: chosen.map((p) => p.id),
-            ...(teams ? { team } : {}),
           },
       });
       const notes = r.notes || [];
@@ -231,20 +222,6 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
               placeholder="שם המשחק החדש (את השאלות מוסיפים אחר כך)" aria-label="שם המשחק החדש" autoFocus
             />
           )}
-        </div>
-      )}
-
-      {teams && !assign && (
-        <div className="field gp-team">
-          <span className="gp-team-lbl">לאיזו קבוצה?</span>
-          <div className="seg small" role="radiogroup" aria-label="הקבוצה של השחקנים שנוספים">
-            {TEAM_PICK.map(([k, label]) => (
-              <button key={k} type="button" role="radio" aria-checked={team === k} className={team === k ? 'on' : ''} onClick={() => setTeam(k)}>{label}</button>
-            ))}
-          </div>
-          <span className="hint">
-            {team === 'auto' ? 'לפי אופן החלוקה של המשחק. אפשר להעביר אחר כך בלוח הקבוצות.' : `כל מי שנוסף עכשיו ייכנס ל${TEAM[team].name}.`}
-          </span>
         </div>
       )}
 

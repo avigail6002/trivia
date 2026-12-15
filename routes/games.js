@@ -164,43 +164,10 @@ router.post('/:id/auto', handle((req) => {
   return hostSnapshot(req);
 }));
 
-// ---------- שאלות קבוצתיות ("אש נגד קרח", docs/SPEC-teams.md B6) – כל פעולה מחזירה את לוח המנחה ----------
-// העברה: { player_ids: [], team: 'fire' | 'ice' | null } – גם לרשומים מראש. לא בזמן סבב
-router.post('/:id/teams/move', handle((req) => {
-  requireEntitlement(req, 'teams');
-  game.teamsMove(gameId(req), req.body?.player_ids, req.body?.team === undefined ? undefined : req.body.team);
-  return hostSnapshot(req);
-}));
-// חלוקה מחדש: { how: 'random' (הגרלה שווה) | 'join' (לסירוגין לפי סדר ההצטרפות) }. לא בזמן סבב
-router.post('/:id/teams/shuffle', handle((req) => {
-  requireEntitlement(req, 'teams');
-  game.teamsShuffle(gameId(req), req.body?.how || 'random');
-  return hostSnapshot(req);
-}));
-// מסך הקבוצות במסך ההקרנה: { show: true/false }
-router.post('/:id/teams/show', handle((req) => {
-  requireEntitlement(req, 'teams');
-  game.teamsShow(gameId(req), req.body?.show);
-  return hostSnapshot(req);
-}));
-// אופן החלוקה ומי משחק: { mode?: 'auto' | 'manual' | 'draw', who?: 'all' | 'active' }
-router.post('/:id/teams/mode', handle((req) => {
-  requireEntitlement(req, 'teams');
-  game.teamsMode(gameId(req), { mode: req.body?.mode, who: req.body?.who });
-  return hostSnapshot(req);
-}));
-// הארכת הסבב החי: { sec: 30 } (5–300). סיום הסבב והכרעה – POST /:id/reveal
-router.post('/:id/team/extend', handle((req) => {
-  requireEntitlement(req, 'team');
-  game.teamExtend(gameId(req), req.body?.sec ?? 30);
-  return hostSnapshot(req);
-}));
-
 // ---------- רישום שחקנים מראש ----------
-// הוספה: { players: [{name, phone, team?}], player_ids: [], team? } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
-// team (שאלות קבוצתיות): 'fire' | 'ice' | 'auto' – לכל שורה; team ברמת הבקשה – לשחקנים שב-player_ids
+// הוספה: { players: [{name, phone}], player_ids: [] } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
 router.post('/:id/players', handle((req) => roster.addToGame(game.mustGame(gameId(req)),
-  { rows: req.body?.players, ids: req.body?.player_ids, team: req.body?.team }, isAdmin(req) ? null : req.account.id)));
+  { rows: req.body?.players, ids: req.body?.player_ids }, isAdmin(req) ? null : req.account.id)));
 router.post('/:id/players/remove', handle((req) => roster.removeFromGame(game.mustGame(gameId(req)), req.body?.player_ids)));
 // איפוס נקודות במשחק: { player_ids: [] } – השחקנים האלה; בלי player_ids – כל שחקני המשחק
 router.post('/:id/players/reset-points', handle((req) => {

@@ -1,7 +1,5 @@
 // ברירות מחדל בטוחות ל-snapshot (SPEC-v3 §14.4), כדי ששדה חסר לא יפיל את המסך.
 const arr = (x) => (Array.isArray(x) ? x : []);
-const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-const teamOf = (x) => (x === 'fire' || x === 'ice' ? x : null);
 const num = (x, d = 0) => (x == null || Number.isNaN(Number(x)) ? d : Number(x));
 
 const TYPE_ALIAS = { scored: 'choice', knockout: 'choice' };
@@ -23,7 +21,6 @@ export function normalizeSnapshot(s) {
     avatar: p.avatar || {},
     status: STATUS_ALIAS[p.status] || p.status || 'active',
     rank: p.rank ?? i + 1,
-    team: teamOf(p.team),   // "אש נגד קרח": הקבוצה של השחקן (כשיש במשחק שאלות קבוצתיות)
   }));
 
   let question = null;
@@ -47,7 +44,7 @@ export function normalizeSnapshot(s) {
   }));
 
   const ch = s.chapter;
-  const chapter = ch ? { number: 1, title: '', first: null, item_no: null, items: null, elim_left: null, winner_id: null, ...ch, team_only: Boolean(ch.team_only) } : null;
+  const chapter = ch ? { number: 1, title: '', first: null, item_no: null, items: null, elim_left: null, winner_id: null, ...ch } : null;
 
   let boom = null;
   if (s.boom) {
@@ -62,51 +59,6 @@ export function normalizeSnapshot(s) {
       final: s.boom.final ?? true,          // false = דו־קרב בונוס באמצע פרק
       drawn: Boolean(s.boom.drawn),
       pool: s.boom.pool ? arr(s.boom.pool) : null,     // המועמדים בהגרלה (רק בתחילת הבום)
-    };
-  }
-
-  // שדה מוקשים (סוג של שאלת בום): הלוח והתורות – ראו MinesView.jsx
-  let mines = null;
-  if (s.mines) {
-    const m = s.mines;
-    mines = {
-      ...m,
-      players: arr(m.players), alive: arr(m.alive), board: arr(m.board), log: arr(m.log),
-      turns: m.turns && typeof m.turns === 'object' ? m.turns : {},
-      totals: { safe: 0, mines: 0, safe_found: 0, mines_found: 0, ...(m.totals || {}) },
-      timing: m.timing && typeof m.timing === 'object' ? m.timing : {},
-      result: m.result ? { survivors: arr(m.result.survivors), share: num(m.result.share, 0) } : null,
-    };
-  }
-
-  // "אש נגד קרח" (docs/SPEC-teams.md B5): הקבוצות והתוצאה בערב, והסבב הנוכחי – ראו TeamView.jsx
-  let teams = null;
-  if (s.teams) {
-    const x = s.teams;
-    teams = {
-      mode: x.mode || 'auto', who: x.who || 'all', ...x,
-      counts: { fire: 0, ice: 0, none: 0, ...obj(x.counts) },
-      score: { fire: num(x.score?.fire, 0), ice: num(x.score?.ice, 0) },
-      rounds: arr(x.rounds).filter(Boolean).map((r) => ({ ...r, team: teamOf(r.team) })),
-      total: num(x.total, 0), played: num(x.played, 0), show: Boolean(x.show), drawn_at: x.drawn_at ?? null, waiting: arr(x.waiting),
-    };
-  }
-  let team = null;
-  if (s.team) {
-    const t = s.team;
-    const best = obj(t.best);
-    team = {
-      sec: 90, points: 100, bonus: 50, final: false, start_at: null, end_at: null, guesses: 0, guessed: 0, ...t,
-      kind: t.kind === 'word' ? 'word' : 'number',
-      range: t.range && t.range.min != null && t.range.max != null ? t.range : null,
-      tiles: Array.isArray(t.tiles) ? t.tiles : null,
-      removed: obj(t.removed),
-      ans: Array.isArray(t.ans) ? t.ans : null,
-      players: arr(t.players),
-      last: obj(t.last),
-      log: arr(t.log).filter((e) => e && e.pid != null),
-      best: { fire: best.fire || null, ice: best.ice || null },
-      result: t.result ? { ...t.result, team: teamOf(t.result.team), timeout: Boolean(t.result.timeout) } : null,
     };
   }
 
@@ -137,9 +89,6 @@ export function normalizeSnapshot(s) {
     poll: s.poll ? { votes: arr(s.poll.votes), percents: arr(s.poll.percents), total: s.poll.total ?? null, ask_option: s.poll.ask_option ?? question?.ask_option ?? 1 } : null,
     elimination,
     boom,
-    mines,
-    teams,
-    team,
     showLeaderboard: !!s.showLeaderboard,
   };
 }

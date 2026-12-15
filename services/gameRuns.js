@@ -1,5 +1,5 @@
 // ריצות קודמות של משחק – התוצאות לא נמחקות באיפוס.
-// לפני "איפוס" (חזרה לטיוטה) ו"התחלה מחדש" הדוח המלא של הריצה ("יומן ותוצאות": השחקנים, התשובות, הפרקים, הסבבים הקבוצתיים)
+// לפני "איפוס" (חזרה לטיוטה) ו"התחלה מחדש" הדוח המלא של הריצה ("יומן ותוצאות": השחקנים, התשובות, הפרקים)
 // נשמר כאן אצל בעל המשחק, כפי שהיה באותו רגע – גם אם שחקן או שאלה נמחקים אחר כך. רואים אותו בדוח המשחק תחת "ריצות קודמות".
 // מחיקה של ריצה מעבירה אותה לארכיון (services/archive.js); כשהמשחק עצמו נמחק – הריצות שלו עוברות איתו לארכיון.
 const { db } = require('../db');
@@ -27,19 +27,15 @@ function report(id) {
     FROM chapter_players cp JOIN chapters c ON c.id = cp.chapter_id WHERE c.game_id = ?`).all(g.id);
   const answers = db.prepare(`SELECT id, question_id, player_id, kind, seq, digit, value, accuracy, points, correct, ms, created_at
     FROM answers WHERE game_id = ? ORDER BY id`).all(g.id);
-  // שאלות קבוצתיות: תוצאת כל סבב, והקבוצה והנקודות הקבוצתיות של כל שחקן
-  const tr = G.teamReport(g.id);
   const players = G.leaderboard(g.id).map((p) => ({
     id: p.id, name: p.name, phone: p.phone, evening_score: p.evening_score, chapter_wins: p.chapter_wins, rank: p.rank,
     avatar: require('./players').avatarOf(p),
-    team: tr.teams[p.id] || null, team_points: tr.team_points[p.id] || 0,
   }));
   return {
     game: { id: g.id, name: g.name, status: g.status, join_code: g.join_code },
     settings: G.settingsOf(g),
     items: G.items(g.id).map((i) => ({ index: i.index, chapter: i.chapter, question_id: i.question_id, question: i.question })),
     chapters, standings, answers, players,
-    team_rounds: tr.team_rounds, team_score: tr.team_score,
   };
 }
 

@@ -6,13 +6,9 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
+import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
-import MinesView from './MinesView.jsx';
-import TeamView, { teamLead } from './TeamView.jsx';
-import { isTeamType } from './fireice.jsx';
-import { TeamBadge } from './teamBadge.jsx';
 import DrawShow from './DrawShow.jsx';
 import { GoFlash, IntroScene, PRE_STAGES, PreTicker, hasPreTimer, useBoomCard, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
@@ -24,25 +20,15 @@ const NONE = [];
 const FINALE_MS = 7000;
 const DRAW_FROM = { all: 'מכל השחקנים', top: 'מבין המובילים בערב', chapter_top: 'מבין המובילים בפרק', list: 'מרשימת שמות' };
 
-// "אש נגד קרח": שלבי הפריט הקבוצתי (docs/SPEC-teams.md B4). בסבב החי לא מכסים את המסך ב"מסך הקבוצות"
-const TEAM_STAGES = ['teams', 'show', 'team', 'team_end'];
-const NO_TEAMS_OVERLAY = ['team', 'boom', ...TIMED];
-
 // איזו "סצנה" להציג לפי ה-snapshot
 function sceneOf(state) {
   const { game, stage, question: q, chapter } = state;
   if (game.status === 'ended') return 'podium';
-  // פריט קבוצתי: מסך הקבוצות / כרטיס הסבב / הסבב החי / התוצאה – סצנה אחת (TeamView)
-  if (stage === 'teams' || (isTeamType(q?.type) && TEAM_STAGES.includes(stage))) return state.team || stage === 'teams' ? 'team' : 'wait';
-  // מסך הקבוצות שהמנחה מציגה (teams.show) – מעל כל מסך אחר, חוץ משאלה פתוחה / בום / סבב חי
-  if (state.teams?.show && !NO_TEAMS_OVERLAY.includes(stage)) return 'teams';
   if (stage === 'chapter_end') return 'chapterEnd';
   if (game.status === 'draft' || !chapter) return 'lobby';
   if ((stage === 'media' || stage === 'media_after') && q?.media) return 'media';
   if (stage === 'idle') return chapter.item_no == null || chapter.item_no <= 1 ? 'chapterIntro' : 'wait';
   if (stage === 'intro') return q ? 'intro' : 'wait'; // מסך הסבר (בלי נוסח השאלה)
-  // שדה מוקשים (סוג של שאלת בום): הלוח – מ-stage 'boom' ועד הלחיצה הבאה של המנחה (boom_end)
-  if (q?.type === 'mines' && (stage === 'boom' || stage === 'boom_end')) return state.mines ? 'mines' : 'wait';
   // בבום: ב-show מוצגת שאלת הבום (עם טיימר); סצנת הבום עצמה – רק מ-stage 'boom'
   if (stage === 'boom' || (q?.type === 'boom' && !PRE_STAGES.includes(stage))) return q || state.boom ? 'boom' : 'wait';
   if (stage === 'poll_result' && q) return 'pollResult';
@@ -67,7 +53,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const boomCard = useBoomCard(state, serverNow);
   const cardSeen = useRef(new Set());
   const cardKey = `${state.chapter?.number}:${state.index}`;
-  if (stage === 'show' && isBoomType(state.question?.type)) cardSeen.current.add(cardKey);
+  if (stage === 'show' && state.question?.type === 'boom') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef });
@@ -75,9 +61,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   const goFx = useGoFlash(state);
   const preOn = PRE_STAGES.includes(stage) && (scene === 'intro' || scene === 'question');
 
-  const showScene = finale ? (finale.mines ? 'mines' : 'boom') : scene;
-  const boomLike = showScene === 'boom' || showScene === 'mines';
-  const teamScene = showScene === 'team' || showScene === 'teams';
+  const showScene = finale ? 'boom' : scene;
   const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);
 
   let view = null;
@@ -86,8 +70,6 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'boom') view = <BoomView {...props} finale={!!finale} />;
-  else if (showScene === 'mines') view = <MinesView state={state} serverNow={serverNow} finale={!!finale} />;
-  else if (teamScene) view = <TeamView state={state} serverNow={serverNow} overlay={showScene === 'teams'} />;
   else if (showScene === 'intro') view = <IntroScene state={state} serverNow={serverNow} />;
   else if (showScene === 'question') view = boomCard ? null : <QuestionView {...props} />;
   else if (showScene === 'pollResult') view = (
@@ -98,27 +80,21 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
   );
   else if (showScene === 'media') view = <MediaView state={state} left={left} serverNow={serverNow} />;
   // בחירת אייקונים: מוצגת בכל שלב (גם באמצע המשחק), חוץ משאלה פתוחה ומהבום – אז השחקנים עונים והטלפון לא שואל על אייקון
-  const picker = !!state.avatarPick && !boomLike && !(showScene === 'team' && ['show', 'team'].includes(stage)) && showScene !== 'intro' && !(showScene === 'question' && (TIMED.includes(stage) || PRE_STAGES.includes(stage)));
+  const picker = !!state.avatarPick && showScene !== 'boom' && showScene !== 'intro' && !(showScene === 'question' && (TIMED.includes(stage) || PRE_STAGES.includes(stage)));
 
   const timed = scene === 'question' && TIMED.includes(stage) && !state.paused;
   const urgent = timed && left > 0 && left <= 5;
   const limit = state.time_limit_sec || 0;
   const frac = timed && limit ? Math.max(0, Math.min(1, left / limit)) : 1;
   const tLevel = !timed ? '' : left <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
-  // סבב קבוצתי: הרקע חם בצד האש וקר בצד הקרח, לפי מי שמובילה (--lead)
-  const lead = teamScene ? teamLead(state) : 0;
-  const temp = teamScene ? (0.5 + lead * 0.4).toFixed(3) : roomTemp(state, scene, phase);
-  // גוון אש וקרח: מסך ההסבר של שאלה קבוצתית
-  const teamTint = showScene === 'intro' && isTeamType(state.intro?.type || state.question?.type);
+  const temp = roomTemp(state, scene, phase);
   // גוון הבום: שאלת הבום בשלב ההצגה, והסבר על בום
-  const boomTint = (showScene === 'question' && isBoomType(state.question?.type)) || (showScene === 'intro' && isBoomType(state.intro?.type || state.question?.type));
+  const boomTint = (showScene === 'question' && state.question?.type === 'boom') || (showScene === 'intro' && (state.intro?.type || state.question?.type) === 'boom');
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
-    boomLike ? 'sx-boom' : '',
-    showScene === 'mines' ? 'mn-root' : '',
-    teamScene || teamTint ? 'fi-root' : '',
+    showScene === 'boom' ? 'sx-boom' : '',
     boomTint ? 'sx-boomtint' : '',
     showScene === 'intro' ? 'sx-is-intro' : '',
     preOn && showScene === 'question' ? 'sx-pre-stage' : '',
@@ -133,13 +109,11 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
 
   return (
     <FlipProvider value={run}>
-      <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
+      <div className={cls} ref={rootRef} style={{ '--temp': temp }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
         {showScene !== 'podium' && <ThermalEdges />}
         {showScene === 'boom' && <Embers />}
-        {showScene === 'mines' && <Embers n={22} />}
-        {teamScene && <Embers n={18} />}
         <div className="sx-vignette" aria-hidden />
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
@@ -218,7 +192,7 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
-          <span className="fi-avwrap"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} /><TeamBadge team={p.team} mini /></span>
+          <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} />
           <FitText as="b" min={0.7} variants={nameVariants(p.name)} />
           <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>
@@ -236,31 +210,21 @@ function useScreenDocument() {
   }, []);
 }
 
-// אם עברנו מהבום ישר לסוף הפרק בלי שראינו את הפגיעה – מציגים קודם את רגע הפגיעה.
-// שדה מוקשים שהכריע את הפרק: קודם תוצאת השדה (השורדים ומה קיבלו), ורק אחר כך סוף הפרק
+// אם עברנו מהבום ישר לסוף הפרק בלי שראינו את הפגיעה – מציגים קודם את רגע הפגיעה
 function useFinale(state, scene) {
-  const [finale, setFinale] = useState(null);   // { key, mines? }
+  const [finale, setFinale] = useState(null);
   const prevScene = useRef(scene);
   const seen = useRef(new Set());
-  const mines = state.question?.type === 'mines';
   const winner = state.boom?.winner_id ?? state.chapter?.winner_id ?? null;
-  const key = mines ? (state.mines?.result ? `${state.chapter?.number}:m${state.index}` : null)
-    : winner != null ? `${state.chapter?.number}:${winner}` : null;
+  const key = winner != null ? `${state.chapter?.number}:${winner}` : null;
   useEffect(() => {
-    if (mines) {
-      if (scene === 'chapterEnd' && prevScene.current === 'mines' && key && !seen.current.has(key)) {
-        seen.current.add(key);
-        setFinale({ key, mines: true });
-      }
-    } else {
-      if (scene === 'boom' && state.boom?.winner_id != null && key) seen.current.add(key);
-      if (scene === 'chapterEnd' && prevScene.current === 'boom' && key && !seen.current.has(key) && state.boom) {
-        seen.current.add(key);
-        setFinale({ key });
-      }
+    if (scene === 'boom' && state.boom?.winner_id != null && key) seen.current.add(key);
+    if (scene === 'chapterEnd' && prevScene.current === 'boom' && key && !seen.current.has(key) && state.boom) {
+      seen.current.add(key);
+      setFinale(key);
     }
     prevScene.current = scene;
-  }, [scene, key, state.boom, mines]);
+  }, [scene, key, state.boom]);
   useEffect(() => {
     if (!finale) return undefined;
     const t = setTimeout(() => setFinale(null), FINALE_MS);
@@ -279,17 +243,6 @@ function useBoomIntro(state, scene, serverNow, cardSeen) {
   useEffect(() => {
     const was = prev.current;
     prev.current = scene;
-    if (scene === 'mines') {
-      // שדה מוקשים: אותה פתיחה – הגרלת השחקנים (אם מישהו לא עלה), ואז הכרטיס (אם לא הוצג לפני השאלה)
-      const m = state.mines;
-      if (!m || m.result || m.log.length) return;
-      const fresh = (was && was !== 'mines') || (state.opened_at && serverNow() - state.opened_at < 4000);
-      if (!fresh) return;
-      const drawn = m.drawn && m.draw_pool?.length > 1 ? m.players.filter((id) => m.draw_pool.includes(id)) : [];
-      if (drawn.length && drawn.length < m.draw_pool.length) setDraw({ key, pool: m.draw_pool, drawn });
-      else if (!cardSeen.current.has(key)) setIntro(key);
-      return;
-    }
     if (scene !== 'boom' || state.boom?.winner_id != null) return;
     const fresh = (was && was !== 'boom') || (state.opened_at && serverNow() - state.opened_at < 4000);
     if (!fresh || state.boom?.guesses?.length) return;
@@ -305,7 +258,7 @@ function useBoomIntro(state, scene, serverNow, cardSeen) {
     return () => clearTimeout(t);
   }, [intro]);
   const endDraw = useCallback(() => { setDraw((d) => { if (d && !cardSeen.current.has(d.key)) setIntro(d.key); return null; }); }, [cardSeen]);
-  if (scene !== 'boom' && scene !== 'mines') return { intro: null, draw: null, endDraw };
+  if (scene !== 'boom') return { intro: null, draw: null, endDraw };
   return { intro, draw: draw && draw.key === key ? draw : null, endDraw };
 }
 
@@ -353,7 +306,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
     if (stage === 'open' || stage === 'est_open') sound.play(wasPre ? 'go' : 'open');
     if (stage === 'intro') sound.play('chime');
     const bang = () => { sound.play('boomIntro'); setTimeout(() => { sound.play('boomBlast'); shake('sx-shake-lg'); }, 900); };
-    if (stage === 'show' && isBoomType(state.question?.type) && state.pre?.card_ms > 0) bang();   // כרטיס "בום!" לפני השאלה
+    if (stage === 'show' && state.question?.type === 'boom' && state.pre?.card_ms > 0) bang();   // כרטיס "בום!" לפני השאלה
     if (stage === 'boom') {
       if (String(before).split(':')[1] === 'show') sound.play('go');   // הכרטיס כבר נשמע – עכשיו רק פתיחת הניחושים
       else bang();
@@ -401,13 +354,10 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef }) {
   const mkind = state.question?.media?.kind;
   const mediaSound = (mkind === 'video' || mkind === 'audio')
     && (scene === 'media' || (scene === 'question' && state.question?.media?.mode === 'with' && stage !== 'revealed'));
-  const boomScene = scene === 'boom' || scene === 'mines';
-  const boomDecided = scene === 'mines' ? state.mines?.result != null : boomScene && state.boom?.winner_id != null;
-  // סבב קבוצתי: מנגינה קצבית ושקטה (כמו בהדמיה) מכרטיס הסבב ועד ההכרעה; אחריה – רגועה ושקטה
-  const teamLive = scene === 'team' && (stage === 'show' || stage === 'team');
-  const teamEnd = scene === 'team' && stage === 'team_end';
-  const musicStyle = boomScene || teamLive ? 'boom' : 'calm';
-  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : teamLive ? 0.3 : teamEnd ? 0.2 : boomScene ? 0.8 : running ? 0.5 : 1;
+  const boomScene = scene === 'boom';
+  const boomDecided = boomScene && state.boom?.winner_id != null;
+  const musicStyle = boomScene ? 'boom' : 'calm';
+  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : boomScene ? 0.8 : running ? 0.5 : 1;
   useEffect(() => { sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle]);
   useEffect(() => () => sound.music(0), []);
 

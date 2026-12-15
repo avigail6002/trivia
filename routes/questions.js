@@ -1,6 +1,5 @@
 // ניהול מאגר השאלות: רשימה, הוספה, עריכה, מחיקה וייבוא מאקסל / CSV
-// סוגים (SPEC-v3 סעיף 14.1): choice (אמריקאית מדורגת), number (מספרית), poll (סקר + הערכה), boom (בום).
-// שדה מוקשים ושאלות קבוצתיות (team_number / team_word) – רק בטופס, לא בייבוא מקובץ
+// סוגים (SPEC-v3 סעיף 14.1): choice (אמריקאית מדורגת), number (מספרית), poll (סקר + הערכה), boom (בום)
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -207,9 +206,6 @@ function parseType(v) {
   if (['מספרית', 'מספר', 'מספרי', 'number', 'numeric'].includes(s)) return 'number';
   if (['סקר', 'poll'].includes(s)) return 'poll';
   if (['בום', 'boom'].includes(s)) return 'boom';
-  if (['שדהמוקשים', 'מוקשים', 'mines'].includes(s)) return 'mines';
-  if (['מספרקבוצתי', 'teamnumber'].includes(s)) return 'team_number';
-  if (['מילהקבוצתית', 'teamword'].includes(s)) return 'team_word';
   return s; // יידחה בבדיקת התקינות
 }
 
@@ -270,12 +266,7 @@ router.post('/import', sheetUpload, (req, res) => {
   db.exec('BEGIN');
   try {
     for (const { line, cells } of data) {
-      const input = rowToInput(cells, legacy);
-      // 9 משבצות לא נכנסות בתבנית הקובץ – "שדה מוקשים" מוסיפים רק בטופס
-      if (input.type === 'mines') { result.errors.push({ line, message: 'שאלות "שדה מוקשים" מוסיפים דרך הטופס במאגר השאלות – לא בייבוא מקובץ' }); continue; }
-      // שאלות קבוצתיות (אש נגד קרח) – גם הן רק בטופס
-      if (Q.TEAM_TYPES.includes(input.type)) { result.errors.push({ line, message: 'שאלות קבוצתיות מוסיפים דרך הטופס במאגר השאלות – לא בייבוא מקובץ' }); continue; }
-      const { q, errors } = Q.validate(input);
+      const { q, errors } = Q.validate(rowToInput(cells, legacy));
       if (errors.length) { result.errors.push({ line, message: errors.join(' · ') }); continue; }
       if (exists.get(q.text, req.account.id)) { result.duplicates++; continue; }
       Q.insertQuestion(q, req.account.id);

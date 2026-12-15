@@ -53,18 +53,18 @@ const SCHEMA = {
   questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     text           TEXT    NOT NULL,
-    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | poll | boom | mines | team_number | team_word
-    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום [], בשדה מוקשים [{text, ok, why}], בשאלה קבוצתית [{range_min, range_max, word, decoys, burn_sec, team_points, hit_bonus}]
+    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | poll | boom
+    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום []
     category       TEXT    DEFAULT '',
     difficulty     INTEGER DEFAULT 2,
     time_limit_sec INTEGER DEFAULT 15,
-    answer_value   REAL,                                -- מספרית: ערך האמת · מספר קבוצתי: המספר הסודי
-    unit           TEXT    NOT NULL DEFAULT '',         -- מספרית / מספר קבוצתי: יחידה ("במיליונים")
+    answer_value   REAL,                                -- מספרית: ערך האמת
+    unit           TEXT    NOT NULL DEFAULT '',         -- מספרית: יחידה ("במיליונים")
     scale          TEXT    NOT NULL DEFAULT 'percent',  -- מספרית: percent | log | linear
     tolerance      REAL,                                -- percent: T (ברירת מחדל 100), log: K (10), linear: טווח
-    ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו" · שדה מוקשים: מספר המתמודדים
-    target         INTEGER,                             -- בום: המספר הסודי (NULL = הגרלה בפתיחה) · שדה מוקשים: הנקודות לחלוקה
-    target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד · שדה מוקשים: 1 = הגרלה בכל תור (0 = לפי הסדר)
+    ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו"
+    target         INTEGER,                             -- בום: המספר הסודי (NULL = הגרלה בפתיחה)
+    target_prime   INTEGER NOT NULL DEFAULT 0,          -- בום: הגרלת ראשוני בלבד
     show_sec       INTEGER,                             -- כמה שניות השאלה מוצגת לפני האפשרויות / המענה (NULL = לפי המשחק / ברירת המחדל)
     options_sec    INTEGER,                             -- כמה שניות האפשרויות מוצגות לפני המענה (NULL = כנ"ל)
     media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
@@ -97,8 +97,7 @@ const SCHEMA = {
     plan            TEXT NOT NULL DEFAULT '',           -- '' | trial | event | subscription
     purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
     created_at      TEXT DEFAULT (il_now()),
-    touched_at      TEXT DEFAULT (il_now()),            -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
-    team_state      TEXT                                -- שאלות קבוצתיות: JSON {v, rounds: {index: תוצאה}, cur: הסבב (services/teams.js), drawn_at, show}
+    touched_at      TEXT DEFAULT (il_now())             -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id      INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
@@ -120,15 +119,6 @@ const SCHEMA = {
     created_at TEXT DEFAULT (il_now()),
     PRIMARY KEY (game_id, player_id)
   )`,
-  // שאלות קבוצתיות (אש נגד קרח): הקבוצה של כל שחקן במשחק – גם של מי שנרשם מראש (game_invites) ועוד לא התקשר
-  game_teams: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
-    game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
-    player_id  INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-    team       TEXT NOT NULL,                          -- fire | ice
-    set_by     TEXT NOT NULL DEFAULT 'auto',           -- auto (בהצטרפות / שיבוץ אוטומטי) | host (המנחה) | draw (הגרלה)
-    set_at     INTEGER,                                -- מילישניות
-    PRIMARY KEY (game_id, player_id)
-  )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id      INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -139,7 +129,6 @@ const SCHEMA = {
     winner_id    INTEGER REFERENCES players(id) ON DELETE SET NULL,
     winner_bonus REAL    NOT NULL DEFAULT 0,            -- בונוס הבום שקיבל המנצח (נכנס לטבלת הערב)
     boom_target  INTEGER,                               -- היעד שנקבע/הוגרל בפתיחת הבום
-    mines        TEXT,                                  -- שדה מוקשים: מצב הלוח והתורות של השאלה הפעילה (JSON, services/mines.js)
     UNIQUE (game_id, number)
   )`,
   chapter_players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -147,7 +136,7 @@ const SCHEMA = {
     player_id         INTEGER NOT NULL REFERENCES players(id)  ON DELETE CASCADE,
     status            TEXT    NOT NULL DEFAULT 'active',  -- active | eliminated | gallery | spectator
     eliminated_at     INTEGER,                            -- מספר הפריט בפרק שבו הודח
-    eliminated_reason TEXT,                               -- score | timeout | boom (גם מוקש בשדה מוקשים) | draw
+    eliminated_reason TEXT,                               -- score | timeout | boom
     final_rank        INTEGER,
     boom_deadline     INTEGER,                            -- בום: עד מתי (מילישניות) צריך להגיע הניחוש הבא
     PRIMARY KEY (chapter_id, player_id)
@@ -157,7 +146,7 @@ const SCHEMA = {
     game_id     INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
     question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
     player_id   INTEGER NOT NULL REFERENCES players(id)   ON DELETE CASCADE,
-    kind        TEXT    NOT NULL DEFAULT 'answer',      -- answer | vote | estimate | gallery | guess | pick (הקשה בשדה מוקשים) | bonus | tguess / team / thit (שאלות קבוצתיות)
+    kind        TEXT    NOT NULL DEFAULT 'answer',      -- answer | vote | estimate | gallery | guess
     seq         INTEGER NOT NULL DEFAULT 0,             -- מספר הניחוש בבום (1..), אחרת 0
     digit       INTEGER,                                -- הספרה שהוקשה (אמריקאית / הצבעה)
     value       REAL,                                   -- המספר שהוקש (מספרית / הערכה / ניחוש)
@@ -491,7 +480,7 @@ function rebuild(table) {
 
   if (table === 'questions') {
     // v2: scored → choice (האפשרויות והאחוזים נשמרים)
-    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','poll','boom','mines','team_number','team_word')`);
+    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','poll','boom')`);
   }
   if (table === 'games' && !oldCols.includes('settings')) {
     const set = db.prepare(`UPDATE ${tmp} SET settings = ? WHERE id = ?`);
@@ -627,7 +616,6 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_archive_batch ON archive (batch_id);
   CREATE INDEX IF NOT EXISTS idx_game_runs_game ON game_runs (game_id);
   CREATE INDEX IF NOT EXISTS idx_chapter_players_player ON chapter_players (player_id);
-  CREATE INDEX IF NOT EXISTS idx_game_teams_player ON game_teams (player_id);
   CREATE INDEX IF NOT EXISTS idx_chapters_winner ON chapters (winner_id);
   CREATE INDEX IF NOT EXISTS idx_answers_question ON answers (question_id);
   CREATE INDEX IF NOT EXISTS idx_game_questions_question ON game_questions (question_id);

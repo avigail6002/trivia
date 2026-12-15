@@ -26,14 +26,12 @@ function relationOf(playerId, owner) {
   return { games, mine: games.some((g) => g.owner_id === owner), shared: games.some((g) => g.owner_id !== owner) };
 }
 
-// מי שנרשם מראש ועוד לא התקשר (ללוח המנחה). team – השיבוץ המוקדם לקבוצה (שאלות קבוצתיות), null = בלי
+// מי שנרשם מראש ועוד לא התקשר (ללוח המנחה)
 const waiting = (gameId) => db.prepare(`
-  SELECT p.*, (SELECT t.team FROM game_teams t WHERE t.game_id = $g AND t.player_id = p.id) AS team
-  FROM game_invites i JOIN players p ON p.id = i.player_id
+  SELECT p.* FROM game_invites i JOIN players p ON p.id = i.player_id
   WHERE i.game_id = $g AND NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = $g AND player_id = p.id)
   ORDER BY p.name`).all({ g: gameId }).map((p) => ({
   id: p.id, name: p.name, phone: p.phone, avatar: avatarOf(p), avatar_text: p.avatar_text || '', avatar_color: p.avatar_color || '',
-  team: p.team || null,
 }));
 
 // השחקנים במשחק (גם אלה שעוד לא התקשרו) שבחרו אייקון מהרשימה. מי שיש לו תמונה – האייקון שלו לא מוצג, ולכן פנוי
@@ -130,11 +128,9 @@ function applyAvatars(gameId, wants, notes) {
   return { changed, files };
 }
 
-// מוסיף למשחק שחקנים מראש: rows – [{name, phone, avatar_text, avatar_color, team}] (האייקון והצבע לא חובה; ריק = לא לשנות),
-// ids – שחקנים שכבר רשומים (לקוח – רק מהמשחקים שלו).
-// team (שאלות קבוצתיות): 'fire' | 'ice' – שיבוץ מראש; 'auto' / ריק – לפי אופן החלוקה כשהשחקן מצטרף. בשורה – לשחקן שלה,
-// ובפרמטר team – לשחקנים שב-ids
-function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
+// מוסיף למשחק שחקנים מראש: rows – [{name, phone, avatar_text, avatar_color}] (האייקון והצבע לא חובה; ריק = לא לשנות),
+// ids – שחקנים שכבר רשומים (לקוח – רק מהמשחקים שלו)
+function addToGame(g, { rows, ids } = {}, owner = null) {
   if (g.status === 'ended') throw new GameError('המשחק הסתיים. אפשר להוסיף שחקנים רק למשחק שעוד לא הסתיים');
   const list = Array.isArray(rows) ? rows : [];
   const chosen = idsOf(ids);
@@ -150,15 +146,10 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
         && db.prepare('INSERT OR IGNORE INTO game_invites (game_id, player_id) VALUES (?, ?)').run(g.id, id).changes > 0;
       if (added) out.added += 1; else out.already += 1;
     };
-    // שיבוץ לקבוצה (fire / ice). בזמן סבב קבוצתי – קבוצה קיימת לא משתנה
-    const placeTeam = (id, t, name = '', phone = '') => {
-      if (t !== 'fire' && t !== 'ice') return;
-      if (!game.setTeamFor(g.id, id, t)) out.notes.push({ name, phone, note: 'הקבוצה לא שונתה – יש סבב קבוצתי פעיל' });
-    };
     for (const id of chosen) {
       const exists = db.prepare('SELECT 1 FROM players WHERE id = ?').get(id);
       if (!exists || (owner != null && !relationOf(id, owner).mine)) out.errors.push({ name: '', phone: '', error: 'השחקן לא נמצא' });
-      else { invite(id); placeTeam(id, team); }
+      else invite(id);
     }
     for (const row of list) {
       const r = playerFromRow(row, owner);
@@ -168,7 +159,6 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
       if (r.keptName) out.kept.push({ name, phone, kept: r.keptName });
       if (r.oldAvatar) oldAvatars.push(r.oldAvatar);
       invite(r.id);
-      placeTeam(r.id, row?.team, name, phone);
       if (!wants.has(r.id)) wants.set(r.id, { id: r.id, name, phone, ...r.avatar });
     }
     const avatars = applyAvatars(g.id, [...wants.values()], out.notes);
@@ -189,9 +179,7 @@ function removeFromGame(g, ids) {
   game.tx(() => {
     for (const id of idsOf(ids)) {
       if (game.getGamePlayer(g.id, id)) continue;
-      const n = db.prepare('DELETE FROM game_invites WHERE game_id = ? AND player_id = ?').run(g.id, id).changes;
-      if (n) db.prepare('DELETE FROM game_teams WHERE game_id = ? AND player_id = ?').run(g.id, id);   // גם השיבוץ המוקדם לקבוצה
-      removed += n;
+      removed += db.prepare('DELETE FROM game_invites WHERE game_id = ? AND player_id = ?').run(g.id, id).changes;
     }
   });
   game.notify(g.id);

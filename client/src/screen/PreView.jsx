@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TopBar, isBoomType } from './parts.jsx';
+import { TopBar } from './parts.jsx';
 import { useAutoFit, usePreClock } from './hooks.js';
 import { TIMED } from './heat.js';
 import { sound } from './sound.js';
@@ -7,13 +7,12 @@ import { sound } from './sound.js';
 // שלבי ההכנה שלפני המענה (SPEC: intro → show → options → open). בשלבים האלה אין קבלת תגובות
 export const PRE_STAGES = ['intro', 'show', 'options', 'est_show'];
 
-// הטיימר מוצג רק בשלב האחרון לפני המענה. בהסבר אין טיימר, וגם לא בשאלה שאחריה עוד יבואו האפשרויות.
-// גם בכרטיס הסבב של שאלה קבוצתית (show → team) – אותו טיימר כמו בשאר המשחק
+// הטיימר מוצג רק בשלב האחרון לפני המענה. בהסבר אין טיימר, וגם לא בשאלה שאחריה עוד יבואו האפשרויות
 export const hasPreTimer = (state) => ['show', 'options', 'est_show'].includes(state.stage)
-  && ['open', 'est_open', 'boom', 'team'].includes(state.pre?.next);
+  && ['open', 'est_open', 'boom'].includes(state.pre?.next);
 
 // הנחיית ההקשה: בשלבי ההכנה – "עוד רגע" (מעומעם), בזמן המענה – "מקישים עכשיו" (ירוק ובולט).
-// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר. משותפת לשאלה הרגילה ולכרטיס הסבב הקבוצתי
+// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר
 export function KeyHint({ stage, what, className = '' }) {
   const pre = PRE_STAGES.includes(stage);
   const live = TIMED.includes(stage);
@@ -28,7 +27,7 @@ export function KeyHint({ stage, what, className = '' }) {
 // מחזיר true כל עוד הכרטיס מוצג; מתעדכן לבד ברגע שהוא נגמר (ומחכה אם המשחק מוקפא – serverNow עומד)
 export function useBoomCard(state, serverNow) {
   const pre = state.pre;
-  const on = state.stage === 'show' && isBoomType(state.question?.type) && pre?.card_ms > 0 && pre.ends_at != null;
+  const on = state.stage === 'show' && state.question?.type === 'boom' && pre?.card_ms > 0 && pre.ends_at != null;
   const cardEnd = on ? pre.ends_at - (Number(pre.sec) || 0) * 1000 : 0;
   const [, tick] = useState(0);
   const left = on ? cardEnd - serverNow() : 0;
@@ -40,8 +39,8 @@ export function useBoomCard(state, serverNow) {
   return on && left > 0;
 }
 
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים', team_number: 'אש נגד קרח · מספר', team_word: 'אש נגד קרח · מילה' };
-const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥', mines: '💣', team_number: '🔥', team_word: '❄' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום' };
+const TYPE_ICON = { choice: '🎯', number: '🔢', poll: '🗳', boom: '💥' };
 const DEF_WARNING = 'הקשות ייקלטו אך ורק אחרי שהטיימר ייגמר!';
 
 // טבעת הטיימר: מתרוקנת לפי pre.ends_at; ידני (ends_at=null) – שעון חול
@@ -65,8 +64,7 @@ export function PreDock({ state, serverNow }) {
   const pre = state.pre || {};
   const clock = usePreClock(state.pre, serverNow);
   const next = pre.next;
-  const hint = next === 'open' || next === 'est_open' || next === 'team' ? 'עוד רגע – מקישים!'
-    : next === 'boom' ? (state.question?.type === 'mines' ? 'עוד רגע – נכנסים לשדה!' : 'עוד רגע – מתחילים לנחש!') : null;
+  const hint = next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!' : next === 'boom' ? 'עוד רגע – מתחילים לנחש!' : null;
   return (
     <div className={`sx-pre ${clock && !clock.manual && clock.ms > 0 && clock.sec <= 3 ? 'is-urgent' : ''}`}>
       <PreRing clock={clock} />
