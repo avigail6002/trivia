@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { useAuth } from '../auth.jsx';
+import { usePublicData } from '../boot.js';
 import { makeContent } from './landingContent.js';
 import BoomShowcase from './BoomShowcase.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
@@ -36,20 +37,14 @@ function validityText(p) {
 
 const KIND_ORDER = { event: 0, subscription: 1 };
 
-// התוכן מהשרת. עד שהוא מגיע – ברירות המחדל (בלי אזור החבילות, שתלוי בהגדרה מהשרת)
+// התוכן מהשרת – בדרך כלל כבר בתוך הדף (client/src/boot.js). ready=false רק כשהוא עוד בדרך:
+// אז לא מציגים טקסט בכלל, כדי שברירות המחדל לא יהבהבו לפני הטקסט הערוך.
+// אם הטעינה נכשלה (data=null) – ברירות המחדל, בלי אזור החבילות (שתלוי בהגדרה מהשרת)
 function useLanding() {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    fetch('/api/public/landing', { headers: { Accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => { if (alive) setData(d); })
-      .catch(() => { if (alive) setData({ content: null, trial_players: 0 }); });
-    return () => { alive = false; };
-  }, []);
+  const data = usePublicData('landing', '/api/public/landing');
   const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
   const pricing = Boolean(data) && (data.show_pricing ?? c.section('pricing'));
-  return { c, ready: Boolean(data), trial: data?.trial_players || 0, pricing };
+  return { c, ready: data !== undefined, trial: data?.trial_players || 0, pricing };
 }
 
 // פריסת כרטיסי "למה 7-בום": מספר העמודות לפי מספר הכרטיסים, כך שאין שורה "שבורה"
@@ -77,21 +72,15 @@ function TransferCta({ product, label }) {
 }
 
 function Pricing({ c, trial }) {
-  const [state, setState] = useState({ status: 'loading', products: [] });
-
-  useEffect(() => {
-    let alive = true;
-    fetch('/api/public/products', { headers: { Accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data) => {
-        if (!alive) return;
-        const list = (Array.isArray(data) ? data : data?.products || [])
-          .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || (a.price_agorot || 0) - (b.price_agorot || 0));
-        setState({ status: 'ready', products: list });
-      })
-      .catch(() => { if (alive) setState({ status: 'error', products: [] }); });
-    return () => { alive = false; };
-  }, []);
+  // undefined – בטעינה; null – הטעינה נכשלה (מוצג רק כרטיס הניסיון, אם יש)
+  const data = usePublicData('products', '/api/public/products');
+  const state = useMemo(() => {
+    if (data === undefined) return { status: 'loading', products: [] };
+    if (data === null) return { status: 'error', products: [] };
+    const list = [...(Array.isArray(data) ? data : data.products || [])]
+      .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || (a.price_agorot || 0) - (b.price_agorot || 0));
+    return { status: 'ready', products: list };
+  }, [data]);
 
   return (
     <section className="ln-section ln-pricing" id="pricing" aria-labelledby="pricing-title">
@@ -151,14 +140,18 @@ function FaqItem({ q, a }) {
 }
 
 export default function Landing() {
-  const { account } = useAuth() || {};
-  const { c, trial, pricing: showPricing } = useLanding();
+  const { account, ready: authReady } = useAuth() || {};
+  const { c, ready, trial, pricing: showPricing } = useLanding();
 
   useEffect(() => {
+    if (!ready) return undefined;
     const prev = document.title;
     document.title = c.t('meta', 'title');
     return () => { document.title = prev; };
-  }, [c]);
+  }, [c, ready]);
+
+  // התוכן עוד בדרך (קורה רק כשהוא לא הגיע בתוך הדף) – רקע הדף בלבד, בלי טקסט שיתחלף
+  if (!ready) return <div className="ln-root" dir="rtl" lang="he" />;
 
   const steps = c.items('how');
   const boomPoints = c.items('boom');
@@ -180,7 +173,8 @@ export default function Landing() {
             {c.section('boom') && c.show('nav.boom') && <a href="#boom">{c.t('nav.boom')}</a>}
             {showPricing && c.show('nav.pricing') && <a href="#pricing">{c.t('nav.pricing')}</a>}
             {c.section('faq') && c.show('nav.faq') && faq.length > 0 && <a href="#faq">{c.t('nav.faq')}</a>}
-            {account ? (
+            {/* מצב הכניסה עוד לא ידוע (קורה רק כשהוא לא הגיע בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
+            {!authReady ? null : account ? (
               <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">לאזור שלי</Link>
             ) : (<>
               <Link to="/login" className="ln-nav-login">כניסה</Link>

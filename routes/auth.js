@@ -6,7 +6,6 @@ const audit = require('../services/audit');
 const authLog = require('../services/authLog');
 const google = require('../services/google');
 const mailer = require('../services/mailer');
-const purchases = require('../services/purchases');
 const rl = require('../services/rateLimit');
 const { accountOf } = require('../middleware/auth');
 
@@ -30,14 +29,8 @@ const GOOGLE_STATE_MS = 10 * MIN;
 
 const ipOf = (req) => req.ip || (req.socket && req.socket.remoteAddress) || '';
 
-// מצב המשתמש המחובר (אחרי כניסה / הרשמה וב-/me). can_start: false – פס האזהרה ונעילת "פתיחת הלובי"
-const meView = (acc) => ({
-  admin: acc.role === 'admin',
-  account: accounts.publicView(acc),
-  can_start: purchases.canStart(acc),
-  // זכאות בתוקף מקוד קופון – פס חיובי במקום פס האזהרה (purchases.activeCoupon)
-  active_coupon: acc.role === 'admin' ? null : purchases.activeCoupon(acc.id),
-});
+// מצב המשתמש המחובר (אחרי כניסה / הרשמה וב-/me) – services/me.js
+const { meView, meOf } = require('../services/me');
 
 // חיבור חדש (מונע קיבוע session) עם החשבון. done(err) – אחרי השמירה
 function openSession(req, account, done) {
@@ -214,11 +207,7 @@ router.post('/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 
-router.get('/me', (req, res) => {
-  const acc = accountOf(req.session);
-  if (!acc || acc.status === 'blocked') return res.json({ admin: false, account: null });
-  res.json(meView(acc));
-});
+router.get('/me', (req, res) => res.json(meOf(req.session)));
 
 // "שכחתי סיסמה": תמיד ok – כדי שאי אפשר יהיה לגלות אילו מיילים רשומים
 router.post('/forgot', async (req, res) => {

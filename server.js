@@ -90,9 +90,13 @@ app.use('/brand-assets', uploadsOnly, uploadStatic(BRAND_DIR, { maxAge: '365d', 
 require('./services/mediaQuarantine').sweep([MEDIA_DIR, AVATAR_DIR]);
 
 app.use('/api', require('./routes/auth'));
+// נתוני הפתיחה שנכנסים לתוך index.html (services/boot.js)
+const boot = require('./services/boot');
 // מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה (הכניסה, המשחק והטלפון עובדים כרגיל)
-app.get('/api/public/config', (req, res) => {
-  res.json({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'live', contact: process.env.CONTACT_EMAIL || '' });
+app.get('/api/public/config', (req, res) => res.json(boot.siteConfig()));
+// נתוני הפתיחה של דף מסוים (כולל מצב הכניסה של החיבור) – בשביל שרת הפיתוח (Vite), שמכניס אותם לדף בעצמו (vite.config.mjs)
+app.get('/api/boot', (req, res) => {
+  res.set('Cache-Control', 'no-store').json(boot.bootData(String(req.query.path || '/'), req.session));
 });
 // תוכן דף הנחיתה (הטקסטים והאזורים שהמנהלת ערכה) והאם יש ניסיון חינם – ציבורי
 app.get('/api/public/landing', (req, res) => res.json(require('./services/landing').publicView()));
@@ -150,13 +154,22 @@ app.get('/api/health', (req, res) => {
 // כתובת API שלא קיימת מחזירה שגיאה ברורה ולא את דף האתר
 app.use('/api', (req, res) => res.status(404).json({ error: 'כתובת לא קיימת' }));
 
-// אתר הריאקט הבנוי (npm run build). כל כתובת אחרת מחזירה את index.html והריאקט מנתב בעצמו
+// אתר הריאקט הבנוי (npm run build). כל כתובת אחרת מחזירה את index.html והריאקט מנתב בעצמו.
+// index.html לא מוגש כקובץ סטטי (index: false): השרת מכניס לתוכו את נתוני הפתיחה, כדי שהדף לא יהבהב.
+// הקובץ נקרא בכל בקשה (הוא קטן) – כך בנייה חדשה בזמן שהשרת רץ נקלטת מיד
 const DIST = path.join(__dirname, 'client', 'dist');
-app.use(express.static(DIST));
-app.get('/{*splat}', (req, res) => {
-  res.sendFile(path.join(DIST, 'index.html'), (err) => {
-    if (err) res.status(404).send('האתר עדיין לא נבנה. הריצי npm run build, או בפיתוח: npm run dev ופתחי http://localhost:5173');
-  });
+app.use(express.static(DIST, { index: false }));
+app.get('/{*splat}', async (req, res) => {
+  let html;
+  try {
+    html = await require('node:fs/promises').readFile(path.join(DIST, 'index.html'), 'utf8');
+  } catch {
+    return res.status(404).send('האתר עדיין לא נבנה. הריצי npm run build, או בפיתוח: npm run dev ופתחי http://localhost:5173');
+  }
+  // תקלה בנתונים – הדף עדיין יוצג, והלקוח יטען אותם בעצמו
+  try { html = boot.injectBoot(html, boot.bootData(req.path, req.session)); } catch (err) { console.error('boot data', err); }
+  // הדף כולל את מצב הכניסה של המשתמש – לא נשמר במטמון בכלל (גם לא בדפדפן, למשל בחזרה אחורה אחרי יציאה)
+  res.set('Cache-Control', 'no-store').type('html').send(html);
 });
 
 // קובץ אייקון שלא נמצא וכד' – תשובה קצרה במקום דף שגיאה

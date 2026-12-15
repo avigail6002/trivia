@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth.jsx';
+import { usePublicData } from '../boot.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import '../styles/landing.css';
 
@@ -16,15 +17,13 @@ function previewOn() {
   } catch { return false; }
 }
 
+// מצב האתר מגיע בדרך כלל בתוך הדף (client/src/boot.js) – אין המתנה לפני הצגת הדף. טעינה שנכשלה = האתר פתוח
 export function SoonGate({ children }) {
   const { account } = useAuth() || {};
-  const [cfg, setCfg] = useState(null);
+  const cfg = usePublicData('config', '/api/public/config');
   const [preview] = useState(previewOn);
-  useEffect(() => {
-    fetch('/api/public/config').then((r) => r.json()).then(setCfg).catch(() => setCfg({ mode: 'live' }));
-  }, []);
-  if (!cfg) return null;
-  if (cfg.mode === 'soon' && !account && !preview) return <ComingSoon contact={cfg.contact} />;
+  if (cfg === undefined) return null;
+  if (cfg?.mode === 'soon' && !account && !preview) return <ComingSoon contact={cfg.contact} />;
   return children;
 }
 

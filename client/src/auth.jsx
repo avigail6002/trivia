@@ -1,24 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { api, setUnauthorizedHandler } from './api.js';
+import { bootValue, takeFresh } from './boot.js';
 
 const AuthContext = createContext(null);
 
+// תשובת /api/me (או כניסה / הרשמה) → המצב. data = null – לא מחובר
+const toMe = (data) => ({
+  ready: true,
+  admin: Boolean(data && data.admin),
+  account: (data && data.account) || null,
+  canStart: data ? data.can_start !== false : true,
+  activeCoupon: (data && data.active_coupon) || null,
+});
+
 // מצב הכניסה: account = null (לא מחובר) / אובייקט החשבון; ready = הבדיקה הראשונה הסתיימה.
+// בדרך כלל השרת כבר הכניס אותו לתוך הדף (client/src/boot.js) – ready מהרגע הראשון, בלי "כניסה / הרשמה" שמתחלפים
 // canStart = false – אין זכאות להפעלת משחק (פס האזהרה ונעילת "פתיחת הלובי"). מתעדכן ב-refresh()
 // activeCoupon – זכאות בתוקף מקוד קופון (פס חיובי במקום האזהרה), או null
 export function AuthProvider({ children }) {
-  const [me, setMe] = useState({ ready: false, admin: false, account: null, canStart: true, activeCoupon: null });
+  const [me, setMe] = useState(() => {
+    const boot = bootValue('me');
+    return boot === undefined ? { ready: false, admin: false, account: null, canStart: true, activeCoupon: null } : toMe(boot);
+  });
 
-  const apply = useCallback((data) => {
-    setMe({
-      ready: true,
-      admin: Boolean(data && data.admin),
-      account: (data && data.account) || null,
-      canStart: data ? data.can_start !== false : true,
-      activeCoupon: (data && data.active_coupon) || null,
-    });
-  }, []);
+  const apply = useCallback((data) => setMe(toMe(data)), []);
 
   const refresh = useCallback(async () => {
     try {
@@ -30,7 +36,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => apply(null));
-    refresh();
+    if (!takeFresh('me')) refresh();   // המצב שבתוך הדף טרי – אין צורך לבקש שוב
   }, [apply, refresh]);
 
   // login(email, password) – או login(password) בצורה הישנה (סיסמת המנהלת בלבד)
