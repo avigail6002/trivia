@@ -269,7 +269,10 @@ async function run() {
   check('sales: both transfers, revenue 270', r.data.items.length === 2 && r.data.totals.paid_agorot === 27000
     && r.data.items.find((x) => x.id === genPurchase.id).ticket_id === gen.id, r.data);
   r = await admin.api('DELETE', `/api/admin/coupons/${genCoupon.id}`);
-  check('coupon with payment is deactivated, not deleted', r.data.deactivated === true, r.data);
+  check('deleted coupon moves to the archive', r.data.archived === true
+    && (await admin.get('/api/admin/archive?tab=coupon')).data.items.some((x) => x.ref_id === genCoupon.id), r.data);
+  r = await admin.get('/api/admin/purchases?method=transfer');
+  check('its payment stays in sales', r.data.items.some((x) => x.id === genPurchase.id && x.coupon_code === genCoupon.code), r.data);
 
   // מסנן הפניות בניהול
   r = await admin.get('/api/admin/tickets');

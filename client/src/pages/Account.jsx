@@ -156,7 +156,10 @@ export function PurchaseTable({ items, showAccount = false, onLinkGame = null })
             <td className="num">{p.id}</td>
             {showAccount && (
               <td>
-                {p.account_id ? <Link to={`/admin/manage/customers/${p.account_id}`}>{p.account_name || p.email}</Link> : '—'}
+                {p.account_deleted ? (
+                  // הלקוח נמחק (בארכיון) – הרכישה נשארת ברישום הכספי
+                  <><b>{p.account_name || p.email || `לקוח #${p.account_id}`}</b> <Link className="badge mail-gone" to={`/admin/manage/archive?tab=payment&account=${p.account_id}`}>נמחק · בארכיון</Link></>
+                ) : p.account_id ? <Link to={`/admin/manage/customers/${p.account_id}`}>{p.account_name || p.email}</Link> : '—'}
                 {p.email && <div className="sub-note" dir="ltr">{p.email}</div>}
               </td>
             )}

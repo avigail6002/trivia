@@ -87,7 +87,11 @@ const forTicket = (ticketId) => db.prepare('SELECT * FROM ticket_files WHERE tic
 
 // שליחת הקובץ: צפייה בדפדפן (inline) או הורדה (?download=1)
 function send(res, ticketId, fileId, download) {
-  const r = db.prepare('SELECT * FROM ticket_files WHERE id = ? AND ticket_id = ?').get(Number(fileId), Number(ticketId));
+  sendRow(res, db.prepare('SELECT * FROM ticket_files WHERE id = ? AND ticket_id = ?').get(Number(fileId), Number(ticketId)), download);
+}
+
+// r – שורה של ticket_files (גם מהעותק בארכיון של פנייה שנמחקה: הקובץ נשאר בדיסק עד מחיקה לצמיתות)
+function sendRow(res, r, download) {
   if (!r || !/^[a-f0-9]{32}\.(jpg|png|webp|gif|pdf)$/.test(r.file)) return res.status(404).json({ error: 'הקובץ לא נמצא' });
   const ascii = r.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
   res.set({
@@ -99,4 +103,4 @@ function send(res, ticketId, fileId, download) {
   res.sendFile(path.join(TICKET_DIR, r.file), (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'הקובץ לא נמצא' }); });
 }
 
-module.exports = { MAX_FILES, MAX_SIZE, DAILY_QUOTA, parse, validate, checkQuota, save, discard, forTicket, send, displayName };
+module.exports = { MAX_FILES, MAX_SIZE, DAILY_QUOTA, parse, validate, checkQuota, save, discard, forTicket, send, sendRow, displayName };

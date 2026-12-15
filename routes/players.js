@@ -9,6 +9,7 @@ const { avatarOf, avatarErrors, iconOf } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin, mustOwnGame } = require('../middleware/auth');
 const roster = require('../services/roster');
+const archive = require('../services/archive');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const playerSheet = require('../services/playerSheet');
@@ -308,26 +309,27 @@ router.post('/reset-points', (req, res) => {
   }
 });
 
-// מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש
+// מחיקת כל השחקנים – כולל ההשתתפות, התשובות והניקוד שלהם בכל המשחקים. דורש אישור מפורש.
+// כל שחקן עובר לארכיון עם כל אלה (services/archive.js) – משם אפשר לשחזר או למחוק לצמיתות
 router.post('/delete-all', (req, res) => {
   if (!adminOnly(req, res)) return;
   if (req.body?.confirm !== 'DELETE_ALL') return res.status(400).json({ error: 'חסר אישור למחיקה' });
   let deleted = 0;
-  const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
-  db.exec('BEGIN');
   try {
-    db.exec('DELETE FROM answers');
-    db.exec('DELETE FROM chapter_players');
-    db.exec('DELETE FROM game_players');
-    db.exec('UPDATE chapters SET winner_id = NULL, winner_bonus = 0');
-    deleted = db.prepare('DELETE FROM players').run().changes;
-    db.exec('COMMIT');
+    archive.tx(() => {
+      for (const { id } of db.prepare('SELECT id FROM players ORDER BY id').all()) {
+        if (roster.archivePlayer(id, { reason: 'admin', by: req.account })) deleted += 1;
+      }
+      // שאריות בלי שחקן (לא אמורות להיות – ON DELETE CASCADE): כמו קודם, הניקוד של כל המשחקים מתאפס
+      db.exec('DELETE FROM answers');
+      db.exec('DELETE FROM chapter_players');
+      db.exec('DELETE FROM game_players');
+      db.exec('UPDATE chapters SET winner_id = NULL, winner_bonus = 0');
+    });
   } catch (e) {
-    db.exec('ROLLBACK');
     console.error(e);
     return res.status(500).json({ error: 'המחיקה נכשלה. לא נמחק דבר.' });
   }
-  for (const f of files) removeAvatarFile(f.avatar_file);
   notifyLiveGames();
   res.json({ ok: true, deleted });
 });
@@ -335,7 +337,7 @@ router.post('/delete-all', (req, res) => {
 // מחיקה מרובה: { ids, with_results } – with_results: גם מי ששיחק, כולל התשובות והניקוד שלו
 router.post('/bulk-delete', (req, res) => {
   try {
-    res.json(roster.deletePlayers(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, withResults: req.body?.with_results === true }));
+    res.json(roster.deletePlayers(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, withResults: req.body?.with_results === true, by: req.account }));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'המחיקה נכשלה. לא נמחק דבר.' });
@@ -347,10 +349,10 @@ router.delete('/:id', (req, res) => {
   if (!guardPlayer(req, res, id)) return;
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE player_id = ?').get(id);
   if (n) return res.status(409).json({ error: 'לשחקן יש תשובות במשחקים קודמים ולכן אי אפשר למחוק אותו' });
-  const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
-  const r = db.prepare('DELETE FROM players WHERE id = ?').run(id);
-  if (!r.changes) return res.status(404).json({ error: 'השחקן לא נמצא' });
-  removeAvatarFile(old && old.avatar_file);
+  // מחיקה = העברה לארכיון של המנהלת (התמונה נשארת בדיסק עד מחיקה לצמיתות)
+  const admin = isAdmin(req);
+  const archiveId = roster.archivePlayer(id, { reason: admin ? 'admin' : 'customer', by: req.account, owner: admin ? null : req.account });
+  if (!archiveId) return res.status(404).json({ error: 'השחקן לא נמצא' });
   res.json({ ok: true });
 });
 

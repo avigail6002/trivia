@@ -14,6 +14,8 @@ const audit = require('../services/audit');
 const paging = require('../services/paging');
 const mailer = require('../services/mailer');
 const mailTemplates = require('../services/mailTemplates');
+const mailLog = require('../services/mailLog');
+const archive = require('../services/archive');
 const products = require('../services/products');
 const coupons = require('../services/coupons');
 const purchases = require('../services/purchases');
@@ -57,6 +59,7 @@ router.get('/stats', handle(() => {
     games_total: one('SELECT COUNT(*) AS n FROM games').n,
     tickets: tickets.counts(),
     auth: authLog.summary(),
+    mail: mailLog.summary(),
     month,
   };
 }));
@@ -117,6 +120,7 @@ router.get('/accounts/:id', handle((req) => {
     // איך שולם כל משחק (קופון / העברה / ניסיון...) – לטבלת המשחקים בכרטיס הלקוח
     game_pay: Object.fromEntries(purchases.listGames({ account: account.id }).items.map((g) => [g.id, { pay: g.pay, purchase: g.purchase }])),
     tickets: tickets.list({ account: account.id }).slice(0, 20),
+    mails: mailLog.list({ account: account.id, limit: 10 }),
   };
 }));
 
@@ -137,7 +141,7 @@ router.post('/accounts/:id/reset-link', handle(async (req) => {
   const url = mailer.resetUrl(token);
   const send = Boolean(req.body && req.body.send);
   let sent = false;
-  if (send) sent = (await mailer.sendReset(a, token)).ok;
+  if (send) sent = (await mailer.sendReset(a, token, req.account.id)).ok;
   log(req, 'reset_link', `account:${a.id}`, { email: a.email, send, sent });
   return { url, sent };
 }));
@@ -150,7 +154,7 @@ router.put('/accounts/:id', handle(async (req) => {
   accounts.updateProfile(a.id, fields);
   const emailChanged = fields.email !== undefined && fields.email !== a.email;
   let sent = null;
-  if (emailChanged) sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { email: { from: a.email, to: fields.email } })).ok;
+  if (emailChanged) sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { email: { from: a.email, to: fields.email } }, req.account.id)).ok;
   log(req, 'account_update', `account:${a.id}`, { before: { name: a.name, email: a.email, phone: a.phone }, after: fields, sent });
   return { ok: true, account: mustAccount(a.id), sent };
 }));
@@ -164,21 +168,22 @@ router.post('/accounts/:id/password', handle(async (req) => {
   accounts.setPassword(a.id, password);
   accounts.dropSessions(a.id);
   const send = Boolean(req.body && req.body.send);
-  const sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { password: send ? password : true })).ok;
+  const sent = (await mailer.sendAccountChanged(accounts.byId(a.id), { password: send ? password : true }, req.account.id)).ok;
   log(req, 'account_password', `account:${a.id}`, { email: a.email, send, sent });
   return { ok: true, sent };
 }));
 
-// מחיקת חשבון: { confirm: המייל של החשבון } – הגנה מלחיצה בטעות
+// מחיקת חשבון: { confirm: המייל של החשבון } – הגנה מלחיצה בטעות. הכול עובר לארכיון (accounts.remove)
 router.delete('/accounts/:id', handle((req) => {
   const a = mustAccount(req.params.id);
   if (a.role === 'admin') throw bad('אי אפשר למחוק חשבון מנהלת');
   if (accounts.normEmail(req.body && req.body.confirm) !== a.email) throw bad('כדי למחוק, הקלידו את כתובת המייל של החשבון');
-  if (db.prepare(`SELECT 1 FROM games WHERE owner_id = ? AND status = 'live' LIMIT 1`).get(a.id)) {
-    throw bad('ללקוח יש משחק פעיל עכשיו. אפשר למחוק אחרי שהמשחק יסתיים');
-  }
-  const out = accounts.remove(a.id);
-  log(req, 'account_delete', `account:${a.id}`, { email: a.email, name: a.name, games: a.games_count, purchases: a.purchases_count });
+  const live = db.prepare(`SELECT id FROM games WHERE owner_id = ? AND status = 'live'`).all(a.id);
+  if (live.length) throw bad('ללקוח יש משחק פעיל עכשיו. אפשר למחוק אחרי שהמשחק יסתיים');
+  const ids = db.prepare('SELECT id FROM games WHERE owner_id = ?').all(a.id).map((g) => g.id);
+  const out = accounts.remove(a.id, req.account);
+  for (const id of ids) game.forget(id);
+  log(req, 'account_delete', `account:${a.id}`, { email: a.email, name: a.name, games: a.games_count, purchases: a.purchases_count, archive_id: out.archive_id });
   return { ok: true, ...out };
 }));
 
@@ -214,7 +219,7 @@ router.put('/products/:id', handle((req) => {
 router.delete('/products/:id', handle((req) => {
   const cur = products.get(req.params.id);
   if (!cur) throw nf('המוצר לא נמצא');
-  const out = products.remove(cur.id);
+  const out = products.remove(cur.id, req.account);
   log(req, 'product_delete', `product:${cur.id}`, { name: cur.name, ...out });
   return { ok: true, ...out };
 }));
@@ -329,9 +334,158 @@ router.post('/mail/test', handle(async (req) => {
   const template = mustTemplate(body.template);
   const st = mailer.status();
   if (!st.configured) throw bad('שליחת המיילים עוד לא הוגדרה: חסרים BREVO_API_KEY ו-MAIL_FROM_EMAIL בקובץ ההגדרות');
-  const r = await mailer.sendTest(req.account.email, template, body.text ? { text: body.text } : null);
+  const r = await mailer.sendTest(req.account.email, template, body.text ? { text: body.text } : null, req.account.id);
   if (!r.ok) throw httpError(502, 'Brevo דחתה את השליחה. בדקו את המפתח ושהשולח מאומת (פרטים ביומן השרת)');
   return { ok: true, to: req.account.email };
+}));
+
+// ---------- יומן המיילים שנשלחו ----------
+// הסינון (ב-query): archived, q, template, status, pending, audience, from, to, account, ticket, thread, email, customer, day – ראו mailLog.filters
+const mailFilters = (q) => Object.fromEntries(
+  ['archived', 'q', 'template', 'status', 'pending', 'audience', 'from', 'to', 'account', 'ticket', 'thread', 'email', 'customer', 'day', 'order', 'limit', 'offset']
+    .map((k) => [k, typeof q[k] === 'string' ? q[k] : '']),
+);
+
+// רשימה (מהחדש לישן), או קבוצות עם ?group=thread|to|template|day|customer. בעמוד הראשון גם המונים לראש הדף
+router.get('/mails', handle((req) => {
+  const f = mailFilters(req.query);
+  const out = req.query.group ? mailLog.groups(String(req.query.group), f) : mailLog.list(f);
+  return Number(f.offset) > 0 ? out : { ...out, summary: mailLog.summary() };
+}));
+
+// מייל אחד – כולל מה שנשלח בדיוק
+const mustMail = (id) => {
+  const m = mailLog.get(id);
+  if (!m) throw nf('המייל לא נמצא ביומן');
+  return m;
+};
+router.get('/mails/:id', handle((req) => mustMail(req.params.id)));
+
+// ---------- שליחה חוזרת של מייל שנכשל ----------
+// אותו תוכן בדיוק לאותה כתובת; איפוס סיסמה – עם קישור חדש (הקוד הקודם לא נשמר ביומן).
+// כשהשליחה מצליחה – מסומן מה שהמייל המקורי היה אמור לסמן: הודעה בפנייה "נשלחה במייל", בקשת המשוב בהיסטוריה של הפנייה,
+// מייל "יש לך קופון" של הפנייה. מחזיר { ok, logId }
+const resending = new Set();   // מייל שנשלח שוב עכשיו – לחיצה כפולה לא תשלח פעמיים
+async function resendMail(req, m) {
+  const why = mailLog.cantResend(m);
+  if (why) throw bad(why);
+  if (resending.has(m.id)) throw httpError(409, 'המייל כבר בשליחה');
+  resending.add(m.id);
+  try {
+    const by = req.account.id;
+    const r = m.template === 'reset'
+      ? await mailer.sendReset(accounts.byId(m.account_id), accounts.createResetToken(m.account_id, by), by, m.id)
+      : await mailer.resend(m, by);
+    if (r.ok) afterResend(m, by);
+    log(req, 'mail_resend', `mail:${m.id}`, { to: m.to_email, template: m.template, ticket: m.ticket_id, sent: r.ok, new_mail: r.logId });
+    return r;
+  } finally {
+    resending.delete(m.id);
+  }
+}
+
+// המייל יצא אחרי שנכשל: הפנייה מתעדכנת – ההודעה מסומנת "נשלח במייל" עם הזמן שבו יצא בפועל, לצד הזמן שבו נכשל
+// (כדי לא לומר ללקוח "קיבלת מייל ב-X" כשהוא קיבל אותו ב-Y)
+function afterResend(m, by) {
+  const t = m.ticket_id ? tickets.get(m.ticket_id) : null;
+  if (!t) return;
+  if (['ticket_reply', 'ticket_admin'].includes(m.template) && m.ref_id) tickets.markEmailed(m.ref_id);
+  // בקשת משוב שנכשלה לא נרשמה בפנייה (ראו POST /tickets/:id/feedback) – נרשמת עכשיו, עם הזמן של הניסיון הראשון
+  if (m.template === 'feedback') tickets.logFeedback(t.id, by, `נושא: ${m.subject}\n\n${m.body_text}`, mailLog.firstAt(m.id));
+  if (m.template === 'coupon' && tickets.pendingCoupon(t)) tickets.markCouponMailed(t.id);
+}
+
+router.post('/mails/:id/resend', handle(async (req) => {
+  const r = await resendMail(req, mustMail(req.params.id));
+  return { sent: r.ok, id: r.logId, summary: mailLog.summary() };
+}));
+
+// כל מה שנכשל ועוד לא נשלח שוב, מהישן לחדש – עד 20 בכל לחיצה. אחרי 3 כישלונות ברצף עוצרים (Brevo כנראה לא זמינה כרגע).
+// מחזיר { sent, failed, skipped, left: כמה עוד ממתינים }
+const RESEND_BULK = 20;
+router.post('/mails/resend-failed', handle(async (req) => {
+  const out = { sent: 0, failed: 0, skipped: 0 };
+  let streak = 0;
+  for (const id of mailLog.pendingIds(RESEND_BULK)) {
+    const m = mailLog.get(id);
+    if (!m || mailLog.cantResend(m) || resending.has(m.id)) { out.skipped++; continue; }
+    const r = await resendMail(req, m);
+    if (r.ok) { out.sent++; streak = 0; } else { out.failed++; streak++; }
+    if (streak >= 3) break;
+  }
+  const summary = mailLog.summary();
+  return { ...out, left: summary.pending, summary };
+}));
+
+// ---------- ארכיון: כל מה שנמחק (services/archive.js) – צפייה, שחזור ומחיקה לצמיתות ----------
+// לשוניות (tab): account | game | question | ticket | player | coupon | product | idea_pack | idea_question – רשומות בארכיון;
+// mail – המיילים בארכיון (הרשימה עצמה: GET /mails?archived=1); payment – התשלומים של לקוחות שנמחקו (נשארים במכירות)
+const ARCHIVE_TABS = [...Object.keys(archive.KINDS), 'mail', 'payment'];
+const archiveTab = (v) => {
+  const tab = String(v || '');
+  if (!ARCHIVE_TABS.includes(tab)) throw bad('לשונית לא מוכרת');
+  return tab;
+};
+const archiveFilters = (q) => Object.fromEntries(['q', 'account', 'reason', 'from', 'to', 'batch']
+  .map((k) => [k, typeof q[k] === 'string' ? q[k] : '']));
+
+router.get('/archive', handle((req) => {
+  const tab = archiveTab(req.query.tab || 'account');
+  if (tab === 'mail') throw bad('המיילים בארכיון – ב-/mails?archived=1');
+  const page = paging.page(req.query.limit, req.query.offset);
+  const f = archiveFilters(req.query);
+  const out = tab === 'payment' ? archive.payments(f, page) : archive.list({ ...f, kind: tab }, page);
+  return page && page.offset > 0 ? out : { ...out, summary: archive.summary() };
+}));
+
+// כל המזהים שמתאימים לסינון – לבחירה של כל התוצאות (לא רק מה שנטען בדף)
+router.get('/archive/ids', handle((req) => {
+  const tab = archiveTab(req.query.tab);
+  if (tab === 'mail') return { ids: mailLog.ids({ ...mailFilters(req.query), archived: '1' }) };
+  if (tab === 'payment') return { ids: archive.paymentIds(archiveFilters(req.query)) };
+  return { ids: archive.ids({ ...archiveFilters(req.query), kind: tab }) };
+}));
+
+router.get('/archive/:id', handle((req) => archive.get(req.params.id)));
+
+// קובץ שצורף לפנייה שבארכיון (צפייה, או הורדה עם ?download=1)
+router.get('/archive/:id/files/:fileId', (req, res) => {
+  const f = archive.ticketFile(req.params.id, req.params.fileId);
+  if (!f) return res.status(404).json({ error: 'הקובץ לא נמצא' });
+  return ticketFiles.sendRow(res, f, req.query.download === '1');
+});
+
+const archiveIds = (body) => {
+  const ids = body && Array.isArray(body.ids) ? body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+  if (!ids.length) throw bad('לא נבחר דבר');
+  if (ids.length > 5000) throw bad('אפשר עד 5000 בכל פעם');
+  return ids;
+};
+
+// שחזור: { ids } – רשומות בארכיון. לקוח חוזר עם כל מה שנמחק איתו (משחקים, שאלות, פניות, מיילים)
+router.post('/archive/restore', handle((req) => {
+  const out = archive.restore(archiveIds(req.body));
+  log(req, 'archive_restore', 'archive', {
+    restored: out.restored.slice(0, 50).map((r) => `${r.kind}:${r.ref_id} ${r.title}`.slice(0, 120)), count: out.restored.length,
+    failed: out.failed.slice(0, 20).map((r) => `${r.kind}: ${r.title} – ${r.error}`.slice(0, 160)),
+  });
+  return { ...out, summary: archive.summary() };
+}));
+
+// מחיקה לצמיתות: { tab, ids, related, confirm: 'PURGE' }. related – בלקוחות: גם מה שנמחק איתם (משחקים, שאלות, פניות, מיילים).
+// התשלומים נמחקים רק מהלשונית שלהם
+router.post('/archive/purge', handle((req) => {
+  const body = req.body || {};
+  if (body.confirm !== 'PURGE') throw bad('חסר אישור למחיקה לצמיתות');
+  const tab = archiveTab(body.tab);
+  const ids = archiveIds(body);
+  const titles = tab === 'mail' || tab === 'payment' ? [] : db.prepare(`SELECT kind, ref_id, title FROM archive WHERE id IN (${ids.slice(0, 30).map(() => '?').join(',')})`)
+    .all(...ids.slice(0, 30)).map((r) => `${r.kind}:${r.ref_id} ${r.title}`.slice(0, 120));
+  const out = tab === 'mail' ? archive.purgeMails(ids)
+    : tab === 'payment' ? archive.purgePayments(ids)
+      : archive.purge(ids, { related: body.related === true });
+  log(req, 'archive_purge', `archive:${tab}`, { ...out, ids: ids.slice(0, 200), titles, related: body.related === true });
+  return { ...out, summary: archive.summary() };
 }));
 
 // ---------- קופונים ----------
@@ -366,7 +520,7 @@ router.put('/coupons/:id', handle((req) => {
 router.delete('/coupons/:id', handle((req) => {
   const cur = coupons.get(req.params.id);
   if (!cur) throw nf('הקופון לא נמצא');
-  const out = coupons.remove(cur.id);
+  const out = coupons.remove(cur.id, req.account);
   log(req, 'coupon_delete', `coupon:${cur.id}`, { code: cur.code, ...out });
   return { ok: true, ...out };
 }));
@@ -396,7 +550,7 @@ router.post('/coupons/:id/send', handle(async (req) => {
   const failed = [];
   for (const email of to) {
     const acc = accounts.byEmail(email);
-    const ok = (await mailer.sendCoupon(c, { to: email, name: acc ? acc.name : '' })).ok;
+    const ok = (await mailer.sendCoupon(c, { to: email, name: acc ? acc.name : '', by: req.account.id })).ok;
     (ok ? sent : failed).push(email);
   }
   log(req, 'coupon_send', `coupon:${c.id}`, { code: c.code, sent, failed });
@@ -443,9 +597,9 @@ router.put('/ideas/:id', handle((req) => {
 router.delete('/ideas/:id', handle((req) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur) throw nf('הרשימה לא נמצאה');
-  ideas.deletePack(cur.id);
-  log(req, 'idea_pack_delete', `idea_pack:${cur.id}`, { title: cur.title });
-  return { ok: true };
+  const archiveId = ideas.deletePack(cur.id, req.account);
+  log(req, 'idea_pack_delete', `idea_pack:${cur.id}`, { title: cur.title, archive_id: archiveId });
+  return { ok: true, archived: true };
 }));
 
 // הוספת שאלה לרשימה: {question: {...}} או העתקה מהמאגר שלך {from_question_ids: [...]}
@@ -500,7 +654,7 @@ router.put('/ideas/:id/questions/:qid', handle((req) => {
 
 router.delete('/ideas/:id/questions/:qid', handle((req) => {
   const it = mustIdea(req);
-  ideas.deleteIdea(it.id);
+  ideas.deleteIdea(it.id, req.account);
   log(req, 'idea_question_delete', `idea_pack:${it.pack_id}`, { id: it.id, text: it.text });
   return { ok: true };
 }));
@@ -538,19 +692,21 @@ router.post('/tickets/:id/reply', handle(async (req, res) => {
   const { ticket, messageId, body } = tickets.adminReply(t, req.account.id, req.body && req.body.body, { close }, upload);
   let sent = false;
   if (ticket.email && coupon) {
-    sent = await sendTicketCoupon(ticket, coupon);
+    sent = await sendTicketCoupon(ticket, coupon, req.account.id);
   } else if (ticket.email) {
-    sent = (await mailer.sendTicketReply(ticket, body)).ok;
+    sent = (await mailer.sendTicketReply(ticket, body, req.account.id, messageId)).ok;
     if (sent) tickets.markEmailed(messageId);
+    else tickets.markEmailFailed(messageId);   // אחרי שליחה חוזרת מיומן המיילים יופיעו בפנייה שני הזמנים
   }
   log(req, 'ticket_reply', `ticket:${t.id}`, { email: t.email, close, sent, files: upload.length, ...(coupon ? { coupon_mail: coupon.code } : {}) });
   return { ticket: tickets.get(t.id), messages: tickets.messages(t.id), sent, coupon_sent: Boolean(coupon && sent) };
 }));
 
 // מייל "יש לך קופון" ללקוח של הפנייה. נרשם בפנייה רק אם נשלח – אחרת יישלח בסגירה הבאה
-async function sendTicketCoupon(ticket, coupon) {
-  const ok = (await mailer.sendCoupon(coupon, { to: ticket.email, name: ticket.account_name })).ok;
+async function sendTicketCoupon(ticket, coupon, by) {
+  const ok = (await mailer.sendCoupon(coupon, { to: ticket.email, name: ticket.account_name, ticketId: ticket.id, by })).ok;
   if (ok) tickets.markCouponMailed(ticket.id);
+  else tickets.markCouponMailFailed(ticket.id);
   return ok;
 }
 
@@ -580,7 +736,7 @@ router.post('/tickets/:id/feedback/preview', handle((req) => {
 // שליחה: { text }. נרשמת בפנייה (אירוע "נשלחה בקשת משוב" עם הטקסט שנשלח) רק אם המייל נשלח
 router.post('/tickets/:id/feedback', handle(async (req) => {
   const t = mustMailable(req.params.id);
-  const r = await mailer.sendFeedback(t, feedbackOwn(req.body));
+  const r = await mailer.sendFeedback(t, feedbackOwn(req.body), req.account.id);
   if (!r.ok) throw httpError(502, 'שליחת המייל נכשלה. אפשר לנסות שוב בעוד רגע (פרטים ביומן השרת)');
   tickets.logFeedback(t.id, req.account.id, `נושא: ${r.mail.subject}\n\n${r.mail.text}`);
   log(req, 'ticket_feedback', `ticket:${t.id}`, { email: t.email, subject: r.mail.subject });
@@ -644,7 +800,7 @@ router.post('/tickets/:id/status', handle(async (req) => {
   const ticket = tickets.setStatus(t, status, req.account.id);
   // סגירה של פנייה עם קופון שעוד לא נשלח – הלקוח מקבל מייל "יש לך קופון"
   const coupon = status === 'closed' && t.status !== 'closed' && ticket.email ? tickets.pendingCoupon(t) : null;
-  const couponSent = coupon ? await sendTicketCoupon(ticket, coupon) : false;
+  const couponSent = coupon ? await sendTicketCoupon(ticket, coupon, req.account.id) : false;
   log(req, status === 'closed' ? 'ticket_close' : 'ticket_reopen', `ticket:${t.id}`,
     { email: t.email, ...(coupon ? { coupon_mail: coupon.code, sent: couponSent } : {}) });
   return { ticket: tickets.get(t.id), messages: tickets.messages(t.id), coupon_sent: couponSent, coupon_failed: Boolean(coupon && !couponSent) };

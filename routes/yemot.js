@@ -142,7 +142,8 @@ function ourVars(params) {
 }
 
 // ---------- יומן אבחון ----------
-// כל בקשה נרשמת לקובץ data/yemot-log/<תאריך>.jsonl, ו-500 האחרונות לכל משחק נשמרות בזיכרון לעמוד המנחה
+// כל בקשה נרשמת לקובץ data/yemot-log/<תאריך>.jsonl, ו-500 האחרונות לכל משחק נשמרות בזיכרון לעמוד המנחה.
+// הקבצים נשמרים 90 יום ונמחקים אוטומטית (pruneLogs למטה). "ניקוי היומן" של משחק רק מסתיר מהלקוח (routes/games.js)
 const LOG_DIR = path.join(DATA_DIR, 'yemot-log');
 fs.mkdirSync(LOG_DIR, { recursive: true });
 const recent = new Map();   // gameId → [אירועים]
@@ -1092,24 +1093,6 @@ function readAllFor(gameId, limit = 20000) {
   }
   return out.slice(-limit);
 }
-// מוחק את אירועי המשחק מהקבצים ומהזיכרון. מחזיר כמה נמחקו
-function clearFor(gameId) {
-  const id = Number(gameId);
-  let removed = 0;
-  for (const f of logFiles()) {
-    const file = path.join(LOG_DIR, f);
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
-    const keep = lines.filter((line) => {
-      if (!line) return false;
-      try { if (Number(JSON.parse(line).game) === id) { removed += 1; return false; } } catch { /* משאירים */ }
-      return true;
-    });
-    if (keep.length === lines.filter(Boolean).length) continue;
-    if (keep.length) fs.writeFileSync(file, keep.join('\n') + '\n'); else fs.unlinkSync(file);
-  }
-  recent.delete(id);
-  return removed;
-}
 const logFileInfo = () => logFiles().map((f) => ({ day: f.slice(0, 10), size: fs.statSync(path.join(LOG_DIR, f)).size }));
 // מחיקת קבצי יומן של ימים לפני תאריך (YYYY-MM-DD). היום עצמו לא נמחק
 function deleteLogsBefore(day) {
@@ -1121,8 +1104,19 @@ function deleteLogsBefore(day) {
   }
   return n;
 }
+// שמירה מוגבלת בזמן: ביומן יש מספרי טלפון והוא רק לאבחון (הניקוד והתוצאות שמורים במסד), ולכן קבצים בני יותר
+// מ-KEEP_DAYS ימים נמחקים אוטומטית – בהפעלת השרת ופעם ביום. YEMOT_LOG_DAYS ב-.env משנה את מספר הימים
+const KEEP_DAYS = Math.max(1, Number(process.env.YEMOT_LOG_DAYS) || 90);
+function pruneLogs() {
+  const n = deleteLogsBefore(localDate(new Date(Date.now() - KEEP_DAYS * 86400000)));
+  if (n) console.log(`יומן ימות: נמחקו ${n} קבצים בני יותר מ-${KEEP_DAYS} יום`);
+  return n;
+}
+try { pruneLogs(); } catch (err) { console.error('yemot log prune', err); }
+setInterval(() => { try { pruneLogs(); } catch (err) { console.error('yemot log prune', err); } }, 24 * 60 * 60 * 1000).unref();
 router.readAllFor = readAllFor;
-router.clearLogFor = clearFor;
 router.logFileInfo = logFileInfo;
 router.deleteLogsBefore = deleteLogsBefore;
+router.pruneLogs = pruneLogs;
+router.KEEP_DAYS = KEEP_DAYS;
 module.exports = router;

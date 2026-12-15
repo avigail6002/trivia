@@ -339,7 +339,8 @@ const SCHEMA = {
     req_product_id  INTEGER,                           -- בקשת רכישה בהעברה: החבילה המבוקשת
     req_players     INTEGER,                           -- בקשת רכישה: מספר המשתתפים המבוקש
     req_coupon_id   INTEGER,                           -- הקופון שנוצר לבקשה
-    req_coupon_mailed_at TEXT                          -- מתי נשלח ללקוח מייל "יש לך קופון" (בסגירת הפנייה)
+    req_coupon_mailed_at TEXT,                         -- מתי נשלח ללקוח מייל "יש לך קופון" (בסגירת הפנייה)
+    req_coupon_mail_failed_at TEXT                     -- הניסיון הראשון לשלוח את המייל הזה נכשל (ונשלח שוב מאוחר יותר – req_coupon_mailed_at)
   )`,
   ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -349,6 +350,8 @@ const SCHEMA = {
     author_id  INTEGER,
     body       TEXT NOT NULL DEFAULT '',
     emailed    INTEGER NOT NULL DEFAULT 0,              -- נשלח במייל לצד השני
+    emailed_at TEXT,                                    -- מתי המייל יצא בפועל (אחרי כישלון ושליחה חוזרת – מאוחר מ-created_at)
+    email_failed_at TEXT,                               -- הניסיון הראשון לשלוח את המייל נכשל
     created_at TEXT DEFAULT (il_now())
   )`,
   ticket_files: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -361,6 +364,78 @@ const SCHEMA = {
     size       INTEGER NOT NULL DEFAULT 0,
     file       TEXT NOT NULL,                           -- שם אקראי ב-data/ticket-files
     created_at TEXT DEFAULT (il_now())
+  )`,
+  // ---------- יומן המיילים שנשלחו (services/mailLog.js) ----------
+  mail_log: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    template    TEXT NOT NULL DEFAULT '',               -- סוג המייל: התבנית ב-shared/mail-templates.json (reset, ticket_reply, feedback...)
+    to_email    TEXT NOT NULL DEFAULT '',               -- באותיות קטנות
+    to_name     TEXT NOT NULL DEFAULT '',
+    account_id  INTEGER,                                -- החשבון של הנמען (NULL – כתובת בלי חשבון, או מייל פנימי אלייך)
+    ticket_id   INTEGER,                                -- הפנייה שהמייל שייך אליה
+    thread      TEXT NOT NULL DEFAULT '',               -- השרשור: ticket:<מספר> למיילים של פנייה, אחרת to:<מייל הנמען>
+    subject     TEXT NOT NULL DEFAULT '',
+    body_text   TEXT NOT NULL DEFAULT '',               -- הגרסה הטקסטואלית, כפי שנשלחה (סודות מוסתרים)
+    body_html   TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL DEFAULT 'sent',           -- sent | failed | logged (השליחה לא מוגדרת – רק נרשם ביומן השרת)
+    error       TEXT NOT NULL DEFAULT '',               -- למה נכשל (תשובת Brevo)
+    provider_id TEXT NOT NULL DEFAULT '',               -- מזהה ההודעה ב-Brevo (messageId)
+    masked      INTEGER NOT NULL DEFAULT 0,             -- הוסתרו במייל השמור קישור איפוס / סיסמה
+    actor_id    INTEGER,                                -- המנהלת ששלחה (NULL – נשלח אוטומטית מפעולה של הלקוח)
+    ref_id      INTEGER,                                -- ההודעה בפנייה (ticket_messages) שהמייל נשלח עליה – מענה / התראה אלייך
+    resend_of   INTEGER,                                -- שליחה חוזרת: המייל שנכשל ונשלח כאן שוב
+    resent_id   INTEGER,                                -- המייל נכשל ונשלח שוב: הניסיון הבא (resend_of שלו = המייל הזה)
+    archived_at TEXT,                                   -- בארכיון: חשבון הלקוח נמחק (המיילים לא נמחקים לעולם)
+    archived_name  TEXT NOT NULL DEFAULT '',            -- בארכיון: השם והמייל של החשבון שנמחק
+    archived_email TEXT NOT NULL DEFAULT '',
+    ticket_subject TEXT NOT NULL DEFAULT '',            -- בארכיון: נושא הפנייה (הפנייה עצמה נמחקה עם החשבון)
+    archive_id  INTEGER,                                -- בארכיון: הרשומה של הלקוח שנמחק בטבלת archive (שחזור הלקוח מחזיר גם את המיילים)
+    at          TEXT DEFAULT (il_now())
+  )`,
+  // ---------- ארכיון (services/archive.js): כל מה שנמחק נשמר כאן, עד שחזור או מחיקה לצמיתות ----------
+  archive: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL,                          -- account | game | question | ticket | player | coupon | product | idea_pack | idea_question
+    ref_id      INTEGER NOT NULL,                       -- המזהה המקורי (בשחזור הרשומה חוזרת עם אותו מזהה)
+    title       TEXT NOT NULL DEFAULT '',               -- לתצוגה: שם הלקוח / המשחק, טקסט השאלה, נושא הפנייה, קוד הקופון...
+    info        TEXT NOT NULL DEFAULT '',               -- פרט משני: מייל, קוד משחק, טלפון...
+    account_id  INTEGER,                                -- הלקוח שהרשומה שייכת לו (המזהה המקורי)
+    owner_name  TEXT NOT NULL DEFAULT '',               -- השם והמייל של הלקוח בזמן המחיקה
+    owner_email TEXT NOT NULL DEFAULT '',
+    batch_id    INTEGER,                                -- נמחק יחד עם לקוח: הרשומה של הלקוח כאן (שחזור הלקוח מחזיר גם אותו)
+    reason      TEXT NOT NULL DEFAULT 'admin',          -- admin (המנהלת מחקה) | customer (הלקוח מחק) | account (נמחק עם החשבון)
+    data        TEXT NOT NULL DEFAULT '{}',             -- JSON {rows: {טבלה: [שורות]}, nulls: [...]} – הרשומה וכל מה שנמחק איתה
+    counts      TEXT NOT NULL DEFAULT '{}',             -- JSON לתצוגה: {answers: 120, messages: 4...}
+    files       TEXT NOT NULL DEFAULT '[]',             -- JSON [[תיקייה, קובץ]] – קבצים שנשמרים בדיסק עד המחיקה לצמיתות
+    actor_id    INTEGER,                                -- מי מחק
+    actor_email TEXT NOT NULL DEFAULT '',
+    archived_at TEXT DEFAULT (il_now())
+  )`,
+  // ---------- ריצות קודמות של משחק (services/gameRuns.js): "איפוס" ו"התחלה מחדש" שומרים כאן את התוצאות במקום למחוק ----------
+  game_runs: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    account_id INTEGER,                                 -- בעל המשחק בזמן השמירה
+    run_no     INTEGER NOT NULL DEFAULT 1,              -- מספר הריצה במשחק (1, 2...)
+    how        TEXT NOT NULL DEFAULT 'reset',           -- reset (איפוס לטיוטה) | restart (התחלה מחדש עם אותם שחקנים)
+    started_at TEXT,                                    -- הפרק הראשון / התשובה הראשונה
+    ended_at   TEXT,                                    -- התשובה / סוף הפרק האחרון
+    from_ms    INTEGER NOT NULL DEFAULT 0,              -- טווח הזמן של הריצה ביומן ההקשות של ימות (Date.now)
+    to_ms      INTEGER NOT NULL DEFAULT 0,
+    players    INTEGER NOT NULL DEFAULT 0,
+    answers    INTEGER NOT NULL DEFAULT 0,
+    chapters   INTEGER NOT NULL DEFAULT 0,
+    top        TEXT NOT NULL DEFAULT '[]',              -- JSON: שלושת הראשונים [{name, score}]
+    report     TEXT NOT NULL DEFAULT '{}',              -- JSON: הדוח המלא ("יומן ותוצאות") כפי שהיה ברגע השמירה
+    saved_by   INTEGER,                                 -- מי איפס (החשבון)
+    saved_at   TEXT DEFAULT (il_now())
+  )`,
+  // ---------- "ניקוי יומן ההקשות" של משחק: הסתרה מהלקוח – הקבצים עצמם נמחקים רק אוטומטית אחרי 90 יום (routes/yemot.js) ----------
+  yemot_log_hides: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    before_ms  INTEGER NOT NULL DEFAULT 0,              -- הקשות מלפני הרגע הזה (Date.now) לא מוצגות ללקוח
+    by_id      INTEGER,                                 -- מי ניקה
+    at         TEXT DEFAULT (il_now())
   )`,
 };
 const TABLES = Object.keys(SCHEMA);
@@ -538,6 +613,24 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_ticket_files_ticket ON ticket_files (ticket_id);
   CREATE INDEX IF NOT EXISTS idx_auth_events_at ON auth_events (at);
   CREATE INDEX IF NOT EXISTS idx_auth_events_account ON auth_events (account_id);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_at ON mail_log (at);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_account ON mail_log (account_id);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_ticket ON mail_log (ticket_id);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_thread ON mail_log (thread);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_to ON mail_log (to_email);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_status ON mail_log (status);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_archived ON mail_log (archived_at);
+  CREATE INDEX IF NOT EXISTS idx_mail_log_archive ON mail_log (archive_id);
+  CREATE INDEX IF NOT EXISTS idx_archive_kind ON archive (kind, archived_at);
+  CREATE INDEX IF NOT EXISTS idx_archive_ref ON archive (kind, ref_id);
+  CREATE INDEX IF NOT EXISTS idx_archive_account ON archive (account_id);
+  CREATE INDEX IF NOT EXISTS idx_archive_batch ON archive (batch_id);
+  CREATE INDEX IF NOT EXISTS idx_game_runs_game ON game_runs (game_id);
+  CREATE INDEX IF NOT EXISTS idx_chapter_players_player ON chapter_players (player_id);
+  CREATE INDEX IF NOT EXISTS idx_game_teams_player ON game_teams (player_id);
+  CREATE INDEX IF NOT EXISTS idx_chapters_winner ON chapters (winner_id);
+  CREATE INDEX IF NOT EXISTS idx_answers_question ON answers (question_id);
+  CREATE INDEX IF NOT EXISTS idx_game_questions_question ON game_questions (question_id);
   CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_google ON accounts (google_sub) WHERE google_sub IS NOT NULL;
   CREATE INDEX IF NOT EXISTS idx_games_purchase ON games (purchase_id);`);
 // משחקים ישנים בלי מפתח מסך

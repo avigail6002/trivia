@@ -85,7 +85,8 @@ const ACTION_LABEL = {
   account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
   landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
   manual_payment: 'רישום תשלום ידני', purchase_link_game: 'קישור רכישה למשחק', purchase_receipt: 'צירוף אסמכתא',
-  mail_header_update: 'עדכון ראש המייל', mail_logo_upload: 'העלאת לוגו למיילים', idea_questions_bulk: 'עריכה מרוכזת ברשימה',
+  mail_header_update: 'עדכון ראש המייל', mail_resend: 'שליחה חוזרת של מייל', mail_logo_upload: 'העלאת לוגו למיילים', idea_questions_bulk: 'עריכה מרוכזת ברשימה',
+  archive_restore: 'שחזור מהארכיון', archive_purge: 'מחיקה לצמיתות מהארכיון',
 };
 
 // יעד הפעולה → קישור לדף שלו (לקוח, פנייה, קופון, רשימת רעיונות, חבילה, משחק)
@@ -100,6 +101,8 @@ const TARGET_LINKS = {
 };
 
 function targetLink(target) {
+  const a = /^archive(?::([a-z_]+))?$/.exec(target || '');   // שחזור / מחיקה לצמיתות מהארכיון
+  if (a) return <Link to={`/admin/manage/archive${a[1] ? `?tab=${a[1]}` : ''}`}>ארכיון</Link>;
   const m = /^([a-z_]+):(\d+)$/.exec(target || '');
   if (!m || !TARGET_LINKS[m[1]]) return target || '—';
   const [to, label] = TARGET_LINKS[m[1]](m[2]);

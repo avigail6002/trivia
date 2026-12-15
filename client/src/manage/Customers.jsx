@@ -10,6 +10,7 @@ import { PurchaseTable } from '../pages/Account.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PLAN_LABEL, SIGNUP_METHOD, fmtDate, fmtDateTime, shekel } from '../components/format.js';
 import { AuthTable } from './AuthLog.jsx';
+import { MailTable } from './MailLog.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { TicketStatus } from '../components/TicketThread.jsx';
@@ -113,7 +114,7 @@ export function CustomerDetail() {
 
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!data) return <p className="subtitle">טוען…</p>;
-  const { account: a, games, purchases, entitlement: ent, auth_events: logins = [], game_pay: gamePay = {}, tickets: custTickets = [] } = data;
+  const { account: a, games, purchases, entitlement: ent, auth_events: logins = [], game_pay: gamePay = {}, tickets: custTickets = [], mails = { items: [], total: 0 } } = data;
   const paidPurchases = purchases.filter((p) => ['paid', 'granted'].includes(p.status));
   const openTickets = custTickets.filter((t) => t.status === 'open').length;
   const liveGames = games.filter((g) => g.status === 'live').length;
@@ -306,6 +307,14 @@ export function CustomerDetail() {
         )}
       </section>
 
+      <section className="card table-wrap" aria-labelledby="m-h">
+        <div className="card-head">
+          <h2 id="m-h" className="card-title">מיילים אחרונים{mails.total ? ` (${mails.total})` : ''}</h2>
+          {mails.total > 0 && <Link className="btn btn-ghost btn-sm" to={`/admin/manage/mail-log?account=${a.id}`}>לכל המיילים ללקוח</Link>}
+        </div>
+        {mails.items.length ? <MailTable rows={mails.items} hide={['to']} onChanged={reload} /> : <div className="empty">עוד לא נשלחו מיילים ללקוח</div>}
+      </section>
+
       <section className="card table-wrap" aria-labelledby="l-h">
         <div className="card-head">
           <h2 id="l-h" className="card-title">כניסות אחרונות</h2>
@@ -453,7 +462,7 @@ function DeleteAccountDialog({ open, account, onClose }) {
     setBusy(true);
     try {
       await api(`/api/admin/accounts/${account.id}`, { method: 'DELETE', body: { confirm: typed.trim() } });
-      toast('החשבון נמחק');
+      toast('החשבון וכל מה ששייך לו הועברו לארכיון');
       navigate('/admin/manage/customers', { replace: true });
     } catch (err) {
       setError(err.message);
@@ -464,13 +473,14 @@ function DeleteAccountDialog({ open, account, onClose }) {
   return (
     <Modal open={open} title="מחיקת החשבון" onClose={onClose} onSubmit={submit}
       footer={<>
-        <button type="submit" className="btn btn-danger" disabled={busy || !match}>מחיקה לצמיתות</button>
+        <button type="submit" className="btn btn-danger" disabled={busy || !match}>מחיקה (לארכיון)</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <div className="alert alert-error">
-        יימחקו לצמיתות: החשבון, {account.games_count || 0} משחקים (עם השחקנים והתוצאות), כל השאלות במאגר שלו והפניות שלו.
-        {account.purchases_count > 0 && ` ${account.purchases_count} הרכישות נשמרות ברשימת המכירות (רישום כספי), בלי קישור לחשבון.`}
+      <div className="alert alert-warn">
+        הלקוח לא יוכל להיכנס יותר, וכל מה ששייך לו עובר <Link to="/admin/manage/archive">לארכיון</Link>: החשבון, {account.games_count || 0} משחקים (עם השחקנים והתוצאות),
+        השאלות במאגר שלו, הפניות והמיילים שנשלחו אליו. שום דבר לא נמחק לצמיתות – מהארכיון אפשר לשחזר הכול, או למחוק לצמיתות.
+        {account.purchases_count > 0 && ` ${account.purchases_count} הרכישות נשארות במכירות ובהכנסות (רישום כספי).`}
       </div>
       <p className="hint">אם רק צריך למנוע כניסה – עדיף "חסימת החשבון" (אפשר לבטל).</p>
       <div className="field">

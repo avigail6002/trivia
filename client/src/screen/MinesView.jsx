@@ -136,6 +136,8 @@ export default function MinesView({ state, serverNow, finale = false }) {
     sound.tension(0.25 + 0.75 * (1 - left / turnMs));
     if (leftSec <= 5 && leftSec > 0) sound.play('count');
   }, [leftSec, state.paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  // בהקפאה – כמו בשאר המשחק: שכבת המתח נעצרת (וחוזרת בשנייה הבאה של התור אחרי ההמשך)
+  useEffect(() => { if (state.paused) sound.tension(null); }, [state.paused]);
   useEffect(() => () => sound.tension(null), []);
 
   if (!m) return null;

@@ -125,26 +125,40 @@ function validatePassword(password) {
   return '';
 }
 
-// מחיקת חשבון (טעות בהרשמה וכד'): המשחקים, השאלות, הפניות, קישורי האיפוס והחיבורים שלו נמחקים.
-// הרכישות ויומן הפעולות נשמרים (רישום כספי) – בלי קישור לחשבון. משחק פעיל – אי אפשר
-function remove(id) {
+// מחיקת חשבון (טעות בהרשמה וכד'): שום דבר לא אובד – הכול עובר לארכיון (services/archive.js), ומשם אפשר לשחזר או למחוק לצמיתות:
+// החשבון (עם קישורי האיפוס והשימושים בקופונים שלו), וכל משחק, שאלה ופנייה שלו – כל אחד ברשומה משלו שקשורה לרשומה של הלקוח.
+// המיילים שנשלחו ללקוח וההתראות אלייך על הפניות שלו מסומנים כארכיון ביומן המיילים. הרכישות ויומן הפעולות נשארים במקומם
+// (רישום כספי – ההכנסות לא משתנות). משחק פעיל – אי אפשר (נבדק ב-routes/admin.js).
+// by – {id, email} של המנהלת. מחזיר { deleted, archive_id, games, questions, tickets, mails_archived }
+function remove(id, by = null) {
   const acc = byId(id);
   if (!acc) return { deleted: false };
-  db.exec('BEGIN');
-  try {
-    db.prepare('DELETE FROM games WHERE owner_id = ?').run(acc.id);   // התוכן, השחקנים והתשובות – ON DELETE CASCADE
-    db.prepare('DELETE FROM questions WHERE owner_id = ?').run(acc.id);
-    db.prepare('DELETE FROM tickets WHERE account_id = ?').run(acc.id);
+  const archive = require('./archive');
+  return archive.tx(() => {
+    const extra = {
+      password_resets: db.prepare('SELECT * FROM password_resets WHERE account_id = ?').all(acc.id),
+      coupon_uses: db.prepare('SELECT * FROM coupon_uses WHERE account_id = ? AND purchase_id IS NULL').all(acc.id),
+    };
+    const aid = archive.add('account', acc.id, { reason: 'admin', by, extra });
+    const opts = { reason: 'account', by, batch: aid, owner: acc };
+    const moveAll = (kind, sql) => db.prepare(sql).all(acc.id).map((r) => archive.move(kind, r.id, opts)).length;
+    // המשחקים לפני השאלות: העותק של משחק כולל את התשובות והשאלות שבו (שנמחקות גם עם השאלה)
+    const games = moveAll('game', 'SELECT id FROM games WHERE owner_id = ? ORDER BY id');
+    const questions = moveAll('question', 'SELECT id FROM questions WHERE owner_id = ? ORDER BY id');
+    // המיילים: עם השם והמייל של החשבון ונושא הפנייה – כי החשבון והפניות עצמם עוברים לארכיון
+    const mails = db.prepare(`UPDATE mail_log SET archived_at = il_now(), archived_name = ?, archived_email = ?, archive_id = ?,
+        ticket_subject = COALESCE((SELECT subject FROM tickets WHERE tickets.id = mail_log.ticket_id), ticket_subject)
+      WHERE archived_at IS NULL AND (account_id = ? OR ticket_id IN (SELECT id FROM tickets WHERE account_id = ?))`)
+      .run(acc.name, acc.email, aid, acc.id, acc.id).changes;
+    const ticketCount = moveAll('ticket', 'SELECT id FROM tickets WHERE account_id = ? ORDER BY id');
     db.prepare('DELETE FROM password_resets WHERE account_id = ?').run(acc.id);
     db.prepare('DELETE FROM coupon_uses WHERE account_id = ? AND purchase_id IS NULL').run(acc.id);
     dropSessions(acc.id);
     db.prepare('DELETE FROM accounts WHERE id = ?').run(acc.id);
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
-  return { deleted: true };
+    const purchases = db.prepare('SELECT COUNT(*) AS n FROM purchases WHERE account_id = ?').get(acc.id).n;
+    archive.setCounts(aid, { games, questions, tickets: ticketCount, mails, purchases });
+    return { deleted: true, archive_id: aid, games, questions, tickets: ticketCount, mails_archived: mails };
+  });
 }
 
 // password: null – חשבון בלי סיסמה (נרשם עם Google; אפשר לקבוע סיסמה דרך "שכחתי סיסמה")

@@ -1422,9 +1422,8 @@ function end(id) {
   update(id, { status: 'ended' });
 }
 
-// מחזיר את המשחק לטיוטה ומוחק את כל התשובות והפרקים שלו (לבדיקות ולחזרות)
-function reset(id) {
-  mustGame(id);
+// ניקוי המצב שבזיכרון של משחק (טיימרים, השהיה, הרצה אוטומטית...) – באיפוס, וגם כשהמשחק עובר לארכיון
+function forget(id) {
   paused.delete(id);
   autoRun.delete(id);
   clearAuto(id);
@@ -1432,7 +1431,15 @@ function reset(id) {
   stopBoomTicker(id);
   boardShown.delete(id);
   avatarPick.delete(id);
+}
+
+// מחזיר את המשחק לטיוטה, לריצה חדשה ונקייה (לבדיקות ולחזרות).
+// התוצאות לא הולכות לאיבוד: הריצה נשמרת קודם ב"ריצות קודמות" של המשחק (services/gameRuns.js), ורק אז מתנקה. by – מי איפס
+function reset(id, by = null) {
+  mustGame(id);
+  forget(id);
   tx(() => {
+    require('./gameRuns').save(id, 'reset', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
@@ -1450,8 +1457,9 @@ function reset(id) {
   });
 }
 
-// מתחיל את המשחק מחדש ושומר את השחקנים (והאייקונים שלהם): נמחקים רק התשובות, הפרקים והניקוד. חוזרים ללובי
-function restart(id) {
+// מתחיל את המשחק מחדש ושומר את השחקנים (והאייקונים שלהם): מתנקים התשובות, הפרקים והניקוד – אחרי שהריצה נשמרה
+// ב"ריצות קודמות". חוזרים ללובי
+function restart(id, by = null) {
   mustGame(id);
   paused.delete(id);
   clearAuto(id);
@@ -1460,6 +1468,7 @@ function restart(id) {
   boardShown.delete(id);
   avatarPick.delete(id);
   tx(() => {
+    require('./gameRuns').save(id, 'restart', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
@@ -3063,7 +3072,7 @@ module.exports = {
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
-  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, restart, back, jump, resetPoints,
+  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

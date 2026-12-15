@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
+import { useAutoFit } from './hooks.js';
 import { nameVariants } from './heat.js';
 import { QuestionText } from './parts.jsx';
 import { GRID } from './fireiceFx.js';
@@ -364,15 +366,21 @@ export function WordBoard({ tiles, removed = {}, length, letters, ans, done, rev
 }
 
 // ---- כרטיס הסבב: השאלה (או הרמז) ואיך מקישים ----
+// מתחתיו, בתחתית המסך – גלולת הטיימר (PreDock); שאלה ארוכה מוקטנת עד שהכרטיס נכנס מעליה (בלי חיתוך)
 export function RoundCard({ kicker, qid, text, rules, footer }) {
+  const frameRef = useRef(null);
+  const bodyRef = useRef(null);
+  useAutoFit(frameRef, bodyRef);
   return (
-    <div className="fi-intro fi-round">
-      <div className="sx-intro-kicker">{kicker}</div>
-      <QuestionText q={{ id: qid, text }} />
-      <ul className="fi-rules">
-        {rules.map((r, i) => <li key={i} style={{ '--i': i }}>{r}</li>)}
-      </ul>
-      {footer}
+    <div className="fi-intro fi-round" ref={frameRef}>
+      <div className="fi-round-body" ref={bodyRef}>
+        <div className="sx-intro-kicker">{kicker}</div>
+        <QuestionText q={{ id: qid, text }} />
+        <ul className="fi-rules">
+          {rules.map((r, i) => <li key={i} style={{ '--i': i }}>{r}</li>)}
+        </ul>
+        {footer}
+      </div>
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
-import { FIRE_LABEL_W, FIRE_Y, TIMED, fmt, hash01, heatColor, isFire, placeByHeight, shortName, unit01 } from './heat.js';
+import { FIRE_LABEL_W, FIRE_Y, fmt, hash01, heatColor, isFire, placeByHeight, shortName, unit01 } from './heat.js';
 import { FireLine, GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
-import { PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
+import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
 // מידות בעיצוב (rem) – תואמות לבלוק "קריאות במקרן" ב-screen.css
 export const TOP = 11.6; // גובה הרצועה העליונה + שוליים (‎--top‎)
@@ -338,18 +338,6 @@ function trayLabel(type, stage, all) {
   if (stage === 'closed' || stage === 'est_closed') return all ? '✓ כולם ענו' : '⏱ הזמן נגמר';
   if (type === 'poll') return stage === 'est_open' ? '🎯 העריכו' : '🗳 הצביעו';
   return '📞 ענו';
-}
-
-// הנחיית ההקשה: בשלבי ההכנה – "עוד רגע" (מעומעם), בזמן המענה – "מקישים עכשיו" (ירוק ובולט).
-// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר
-function KeyHint({ stage, what }) {
-  const pre = PRE_STAGES.includes(stage);
-  const live = TIMED.includes(stage);
-  return (
-    <span className={`sx-keyhint ${pre ? 'is-wait' : live ? 'is-live' : 'is-done'}`}>
-      <i aria-hidden />{pre ? 'עוד רגע מקישים' : 'מקישים עכשיו'}: {what}
-    </span>
-  );
 }
 
 // גוף כרטיס השאלה לפי השלב

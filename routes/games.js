@@ -5,6 +5,8 @@ const game = require('../services/game');
 const purchases = require('../services/purchases');
 const accounts = require('../services/accounts');
 const roster = require('../services/roster');
+const archive = require('../services/archive');
+const runs = require('../services/gameRuns');
 const { isAdmin, mustOwnGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -77,11 +79,13 @@ router.get('/:id', handle((req) => detail(req, gameId(req))));
 
 router.put('/:id', handle((req) => detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
 
+// מחיקה = העברה לארכיון של המנהלת, עם הפרקים, המשתתפים והתשובות (services/archive.js). משם אפשר לשחזר או למחוק לצמיתות
 router.delete('/:id', handle((req) => {
   const g = game.mustGame(gameId(req));
   if (g.status === 'live') throw new GameError('אי אפשר למחוק משחק פעיל. יש לסיים אותו קודם');
-  game.reset(g.id);
-  db.prepare('DELETE FROM games WHERE id = ?').run(g.id);
+  const mine = g.owner_id === req.account.id;
+  archive.move('game', g.id, { reason: isAdmin(req) && !mine ? 'admin' : 'customer', by: req.account, owner: mine ? req.account : null });
+  game.forget(g.id);
 }));
 
 // ---------- לוח המנחה ----------
@@ -126,7 +130,8 @@ for (const [route, fn] of Object.entries(ACTIONS)) {
       // זכאות (מנוי / כרטיס אירוע / ניסיון) נקבעת יחד עם ההפעלה: אם ההפעלה נכשלת – הכרטיס לא נצרך
       startWithEntitlement(req);
     } else {
-      game[fn](gameId(req));
+      // איפוס / התחלה מחדש: הריצה נשמרת ב"ריצות קודמות" – ונרשם מי איפס
+      game[fn](gameId(req), ...(route === 'reset' || route === 'restart' ? [req.account] : []));
     }
     return hostSnapshot(req);
   }));
@@ -206,38 +211,47 @@ router.post('/:id/players/reset-points', handle((req) => {
 
 // ---------- יומן ותוצאות: כל ההקשות והניקוד של המשחק (קריאה בלבד) ----------
 const yemotLog = () => require('./yemot');
-router.get('/:id/report', handle((req) => {
+// press_log_days – כמה ימים נשמר יומן ההקשות של ימות (לטקסט בלשונית הניקוי)
+router.get('/:id/report', handle((req) => ({ ...runs.report(gameId(req)), press_log_days: yemotLog().KEEP_DAYS })));
+
+// ---------- ריצות קודמות: התוצאות שנשמרו באיפוס / בהתחלה מחדש (services/gameRuns.js) ----------
+router.get('/:id/runs', handle((req) => { game.mustGame(gameId(req)); return runs.list(gameId(req)); }));
+router.get('/:id/runs/:runId', handle((req) => ({ ...runs.get(gameId(req), req.params.runId), press_log_days: yemotLog().KEEP_DAYS })));
+// מחיקת ריצה – לארכיון (המנהלת יכולה לשחזר או למחוק לצמיתות משם)
+router.delete('/:id/runs/:runId', handle((req) => {
   const g = game.mustGame(gameId(req));
-  const detail = game.gameDetail(g.id);
-  const titles = new Map((detail.chapters || []).map((c) => [Number(c.number), c.title || '']));
-  const chapters = db.prepare(`SELECT id, number, status, started_at, ended_at, winner_id, winner_bonus, boom_target
-    FROM chapters WHERE game_id = ? ORDER BY number`).all(g.id).map((c) => ({ ...c, title: titles.get(c.number) || '' }));
-  const standings = db.prepare(`SELECT c.number AS chapter, cp.player_id, cp.status, cp.eliminated_at, cp.eliminated_reason, cp.final_rank
-    FROM chapter_players cp JOIN chapters c ON c.id = cp.chapter_id WHERE c.game_id = ?`).all(g.id);
-  const answers = db.prepare(`SELECT id, question_id, player_id, kind, seq, digit, value, accuracy, points, correct, ms, created_at
-    FROM answers WHERE game_id = ? ORDER BY id`).all(g.id);
-  // שאלות קבוצתיות: תוצאת כל סבב, והקבוצה והנקודות הקבוצתיות של כל שחקן
-  const tr = game.teamReport(g.id);
-  const players = game.leaderboard(g.id).map((p) => ({
-    id: p.id, name: p.name, phone: p.phone, evening_score: p.evening_score, chapter_wins: p.chapter_wins, rank: p.rank,
-    avatar: require('../services/players').avatarOf(p),
-    team: tr.teams[p.id] || null, team_points: tr.team_points[p.id] || 0,
-  }));
-  return {
-    game: { id: g.id, name: g.name, status: g.status, join_code: g.join_code },
-    settings: game.settingsOf(g),
-    items: game.items(g.id).map((i) => ({ index: i.index, chapter: i.chapter, question_id: i.question_id, question: i.question })),
-    chapters, standings, answers, players,
-    team_rounds: tr.team_rounds, team_score: tr.team_score,
-  };
+  const mine = g.owner_id === req.account.id;
+  const owner = mine ? req.account : (g.owner_id ? accounts.byId(g.owner_id) : null);
+  return runs.remove(g.id, req.params.runId, { reason: isAdmin(req) && !mine ? 'admin' : 'customer', by: req.account, owner });
 }));
 
-// כל ההקשות מימות של המשחק, מכל קבצי היומן (החדש קודם)
-router.get('/:id/presses', handle((req) => { game.mustGame(gameId(req)); return yemotLog().readAllFor(gameId(req)).reverse(); }));
-// ניקוי יומן ההקשות של המשחק (הניקוד והתשובות לא נמחקים)
-router.delete('/:id/presses', handle((req) => { game.mustGame(gameId(req)); return { removed: yemotLog().clearLogFor(gameId(req)) }; }));
+// "ניקוי יומן ההקשות" = הסתרה: הקשות מלפני רגע הניקוי לא מוצגות ללקוח. המנהלת רואה הכול (מסומן hidden).
+// שום דבר לא נמחק מהקבצים – הם נמחקים רק אוטומטית אחרי 90 יום (routes/yemot.js)
+const hiddenBefore = (id) => Number(db.prepare('SELECT before_ms FROM yemot_log_hides WHERE game_id = ?').get(id)?.before_ms) || 0;
+function visiblePresses(req, list) {
+  const hide = hiddenBefore(gameId(req));
+  if (!hide) return list;
+  return isAdmin(req) ? list.map((e) => (Number(e.t) < hide ? { ...e, hidden: true } : e)) : list.filter((e) => Number(e.t) >= hide);
+}
 
-// יומן ימות המשיח של המשחק (500 הבקשות האחרונות) – לאבחון הקשות שלא נקלטו
-router.get('/:id/yemot-log', handle((req) => require('./yemot').logFor(gameId(req)).slice(-200).reverse()));
+// ההקשות מימות של המשחק, מכל קבצי היומן (החדש קודם): של הריצה הנוכחית, או ?run=<ריצה קודמת>
+router.get('/:id/presses', handle((req) => {
+  game.mustGame(gameId(req));
+  const { from, to } = runs.pressWindow(gameId(req), req.query.run);
+  return visiblePresses(req, yemotLog().readAllFor(gameId(req)).filter((e) => Number(e.t) >= from && Number(e.t) < to)).reverse();
+}));
+// ניקוי יומן ההקשות של המשחק: מסתיר את מה שנרשם עד עכשיו (הניקוד והתשובות לא משתנים). מחזיר כמה רשומות הוסתרו
+router.delete('/:id/presses', handle((req) => {
+  const g = game.mustGame(gameId(req));
+  const now = Date.now();
+  const before = hiddenBefore(g.id);
+  const hidden = yemotLog().readAllFor(g.id).filter((e) => Number(e.t) >= before && Number(e.t) < now).length;
+  db.prepare(`INSERT INTO yemot_log_hides (game_id, before_ms, by_id) VALUES (?, ?, ?)
+    ON CONFLICT(game_id) DO UPDATE SET before_ms = excluded.before_ms, by_id = excluded.by_id, at = il_now()`).run(g.id, now, req.account.id);
+  return { hidden, keep_days: yemotLog().KEEP_DAYS };
+}));
+
+// יומן ימות המשיח של המשחק (500 הבקשות האחרונות) – לאבחון הקשות שלא נקלטו (גם כאן: מה שנוקה לא מוצג ללקוח)
+router.get('/:id/yemot-log', handle((req) => visiblePresses(req, yemotLog().logFor(gameId(req))).slice(-200).reverse()));
 
 module.exports = router;

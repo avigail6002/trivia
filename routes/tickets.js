@@ -30,8 +30,9 @@ const own = (req) => {
 
 // שליחת המייל למנהלת. כישלון בשליחה לא מבטל את ההודעה – היא כבר שמורה באתר
 async function notifyAdmin(ticket, messageId, body, isNew) {
-  const r = await mailer.sendTicketToAdmin(ticket, body, { isNew });
+  const r = await mailer.sendTicketToAdmin(ticket, body, { isNew, messageId });
   if (r.ok) tickets.markEmailed(messageId);
+  else tickets.markEmailFailed(messageId);
 }
 
 router.get('/', handle((req) => tickets.forAccount(req.account.id)));

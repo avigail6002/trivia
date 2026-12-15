@@ -30,6 +30,8 @@ import Tickets, { TicketDetail } from './manage/Tickets.jsx';
 import LandingEditor from './manage/LandingEditor.jsx';
 import LegalEditor from './manage/LegalEditor.jsx';
 import MailEditor from './manage/MailEditor.jsx';
+import MailLog from './manage/MailLog.jsx';
+import Archive from './manage/Archive.jsx';
 import QuestionFlow from './manage/QuestionFlow.jsx';
 import AllGames from './manage/AllGames.jsx';
 import AuthLog from './manage/AuthLog.jsx';
@@ -78,6 +80,8 @@ export default function App() {
             <Route path="landing" element={<LandingEditor />} />
             <Route path="flow" element={<QuestionFlow />} />
             <Route path="mail" element={<MailEditor />} />
+            <Route path="mail-log" element={<MailLog />} />
+            <Route path="archive" element={<Archive />} />
             <Route path="legal" element={<LegalEditor />} />
             <Route path="sales" element={<Sales />} />
             <Route path="audit" element={<Audit />} />

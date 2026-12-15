@@ -79,7 +79,7 @@ export default function Tickets() {
         {!data ? <p className="subtitle">טוען…</p> : !data.items.length ? <div className="empty">אין פניות {filtered ? 'שמתאימות לסינון' : 'עדיין'}</div> : (
           <table className="table ticket-table">
             <thead>
-              <tr><th>#</th><th>נושא</th><th>לקוח</th><th>תחום</th><th>סטטוס</th><th>הודעות</th><th>עדכון אחרון</th></tr>
+              <tr><th>#</th><th>נושא</th><th>לקוח</th><th className="col-opt">תחום</th><th>סטטוס</th><th className="col-opt">הודעות</th><th>עדכון אחרון</th></tr>
             </thead>
             <tbody>
               {data.items.map((t) => (
@@ -96,18 +96,18 @@ export default function Tickets() {
                     {t.file_count > 0 && <span className="sub-note" title="קבצים מצורפים"> 📎{t.file_count}</span>}
                     <div className="sub-note ticket-preview">{t.preview}</div>
                   </td>
-                  <td>
+                  <td className="ticket-who">
                     {t.account_id
                       ? <Link to={`/admin/manage/customers/${t.account_id}`} onClick={(e) => e.stopPropagation()}>{t.account_name || t.email}</Link>
                       : (t.account_name || '—')}
                     <div className="sub-note" dir="ltr">{t.email}</div>
                   </td>
-                  <td>{t.topic_label}</td>
-                  <td>
+                  <td className="col-opt">{t.topic_label}</td>
+                  <td className="ticket-status">
                     <TicketStatus status={t.status} />
                     {t.status === 'open' && t.last_author === 'customer' && <div className="sub-note ticket-waiting">ממתינה למענה</div>}
                   </td>
-                  <td className="num">{t.message_count}</td>
+                  <td className="num col-opt">{t.message_count}</td>
                   <td className="nowrap">{fmtDateTime(t.updated_at)}</td>
                 </tr>
               ))}
@@ -134,6 +134,7 @@ export function TicketDetail() {
   const [changingProduct, setChangingProduct] = useState(false);   // בחירת חבילה אחרת לבקשה (לפני שנוצר קופון)
   const [paying, setPaying] = useState(false);   // רישום התשלום לבקשה שכבר יש בה קופון
   const [askingFeedback, setAskingFeedback] = useState(false);   // חלון בקשת המשוב
+  const [mailCount, setMailCount] = useState(null);   // כמה מיילים נשלחו בפנייה (יומן המיילים)
 
   // בקשת רכישה שעוד לא נשלח בה קופון – המענה (פרטי ההעברה) לא סוגר את הפנייה
   const apply = useCallback((d) => {
@@ -142,6 +143,11 @@ export function TicketDetail() {
   }, []);
   const load = useCallback(() => api(`/api/admin/tickets/${id}`).then(apply).catch((e) => setError(e.message)), [id, apply]);
   useEffect(() => { load(); }, [load]);
+  // מונה המיילים – מתעדכן אחרי כל פעולה (מענה, בקשת משוב, סגירה עם קופון...)
+  useEffect(() => {
+    if (!data) return;
+    api(`/api/admin/mails?ticket=${id}&limit=1`).then((r) => setMailCount(r.total)).catch(() => {});
+  }, [id, data]);
   // החבילות ופרטי ההעברה – בכל פנייה (גם פנייה כללית יכולה להפוך לבקשת רכישה)
   useEffect(() => {
     api('/api/admin/products').then(setProducts).catch(() => {});
@@ -262,6 +268,7 @@ export function TicketDetail() {
         {t.account_phone && <span dir="ltr">{t.account_phone}</span>}
         <Link to={`/admin/manage/customers/${t.account_id}`}>לכרטיס הלקוח</Link>
         <Link to={`/admin/manage/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>
+        <Link to={`/admin/manage/mail-log?ticket=${t.id}`}>✉ מיילים בפנייה{mailCount != null ? ` (${mailCount})` : ''}</Link>
       </div>
 
       {t.request && !changingProduct && (
@@ -585,9 +592,13 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
       )}
       {r.coupon_id && (
         <p className="hint">
-          {r.coupon_mailed_at
-            ? `✉ מייל "יש לך קופון" נשלח ללקוח ${fmtDateTime(r.coupon_mailed_at)}`
-            : '✉ מייל "יש לך קופון" עם הקוד יישלח ללקוח כשהפנייה תיסגר'}
+          {r.coupon_mailed_at && r.coupon_mail_failed_at ? (
+            // נכשל ונשלח שוב: שני הזמנים – הלקוח קיבל את המייל רק בזמן השני
+            <>✉ מייל "יש לך קופון" נכשל ב-{fmtDateTime(r.coupon_mail_failed_at)} · <b>נשלח ללקוח בפועל ב-{fmtDateTime(r.coupon_mailed_at)}</b></>
+          ) : r.coupon_mailed_at ? `✉ מייל "יש לך קופון" נשלח ללקוח ${fmtDateTime(r.coupon_mailed_at)}`
+            : r.coupon_mail_failed_at ? (
+              <>⚠ מייל "יש לך קופון" נכשל ב-{fmtDateTime(r.coupon_mail_failed_at)}. אפשר לשלוח שוב מ<Link to={`/admin/manage/mail-log?ticket=${ticket.id}`}>המיילים של הפנייה</Link>, או שיישלח שוב כשהפנייה תיסגר</>
+            ) : '✉ מייל "יש לך קופון" עם הקוד יישלח ללקוח כשהפנייה תיסגר'}
         </p>
       )}
       {!transferDetails && !r.coupon_id && (

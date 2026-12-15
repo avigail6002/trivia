@@ -53,6 +53,26 @@ export function FileList({ files, base }) {
   );
 }
 
+// מה קרה עם המייל על ההודעה (למנהלת בלבד). מייל שנכשל ונשלח שוב – שני הזמנים, כדי לא לומר ללקוח
+// "קיבלת מייל ב-X" כשהוא קיבל אותו בפועל ב-Y. author – מי כתב: מענה שלך נשלח ללקוח, הודעה של הלקוח – התראה אלייך
+export function MailNote({ m }) {
+  const [to, failed, sent] = m.author === 'admin' ? ['המייל ללקוח', 'נכשל', 'נשלח'] : ['ההתראה אלייך במייל', 'נכשלה', 'נשלחה'];
+  if (m.email_failed_at && m.emailed) {
+    return (
+      <span className="sub-note mail-note is-late">
+        ✉ {to} {failed} ב-{fmtDateTime(m.email_failed_at)} · <b>{sent} בפועל ב-{fmtDateTime(m.emailed_at)}</b>
+      </span>
+    );
+  }
+  if (m.email_failed_at) {
+    return <span className="sub-note mail-note is-failed">⚠ {to} {failed} ({fmtDateTime(m.email_failed_at)}) – אפשר לשלוח שוב מ"מיילים שנשלחו"</span>;
+  }
+  if (m.emailed) {
+    return <span className="sub-note mail-note" title={m.emailed_at ? `נשלח ${fmtDateTime(m.emailed_at)}` : 'נשלח גם במייל'}>✉ נשלח במייל</span>;
+  }
+  return null;
+}
+
 // כל מהלך הפנייה: הודעות ואירועי סטטוס. viewer: 'customer' | 'admin' – קובע איך נקרא כל צד. fileBase – כתובת הקבצים
 export function TicketThread({ messages, viewer, customerName = '', fileBase = '' }) {
   const who = (author) => (author === 'admin'
@@ -65,7 +85,7 @@ export function TicketThread({ messages, viewer, customerName = '', fileBase = '
           <div className="ticket-msg-head">
             <b>{who(m.author)}</b>
             <span className="sub-note">{fmtDateTime(m.created_at)}</span>
-            {viewer === 'admin' && m.emailed && <span className="sub-note" title="נשלח גם במייל">✉ נשלח במייל</span>}
+            {viewer === 'admin' && <MailNote m={m} />}
           </div>
           {m.body && <div className="ticket-msg-body">{m.body}</div>}
           <FileList files={m.files} base={fileBase} />
@@ -73,6 +93,7 @@ export function TicketThread({ messages, viewer, customerName = '', fileBase = '
       ) : m.kind === 'feedback' ? (
         <li key={m.id} className="ticket-event ev-feedback">
           <span>{FEEDBACK_TEXT[viewer]}</span> · <span className="sub-note">{fmtDateTime(m.created_at)}</span>
+          {viewer === 'admin' && m.email_failed_at && <> · <MailNote m={m} /></>}
           {viewer === 'admin' && m.body && (
             <details className="ticket-event-details">
               <summary>מה נשלח</summary>

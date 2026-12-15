@@ -78,6 +78,7 @@ const toTicket = (r) => (r ? {
     coupon_id: r.req_coupon_id, coupon_code: r.req_coupon_code || '', coupon_used: Boolean(r.req_coupon_used),
     coupon_valid_until: r.req_coupon_valid_until || null,
     coupon_mailed_at: r.req_coupon_mailed_at || null,   // מייל "יש לך קופון" (נשלח בסגירת הפנייה)
+    coupon_mail_failed_at: r.req_coupon_mail_failed_at || null,   // הניסיון הראשון לשלוח אותו נכשל (ואז coupon_mailed_at – מתי יצא בפועל)
     payment: r.req_pay_id ? {   // התשלום שנרשם בהכנסות: prepaid (הקופון עוד לא מומש) או paid
       purchase_id: r.req_pay_id, paid_agorot: r.req_pay_agorot, status: r.req_pay_status, ref: r.req_pay_ref || '', paid_at: r.req_pay_at,
     } : null,
@@ -93,7 +94,7 @@ function messages(ticketId) {
     if (!byMessage.has(f.message_id)) byMessage.set(f.message_id, []);
     byMessage.get(f.message_id).push(f);
   }
-  return db.prepare(`SELECT id, kind, author, body, emailed, created_at FROM ticket_messages
+  return db.prepare(`SELECT id, kind, author, body, emailed, emailed_at, email_failed_at, created_at FROM ticket_messages
     WHERE ticket_id = ? ORDER BY id`).all(Number(ticketId))
     .map((m) => ({ ...m, emailed: Boolean(m.emailed), files: byMessage.get(m.id) || [] }));
 }
@@ -191,7 +192,8 @@ function setRequest(ticket, input = {}) {
 function linkCoupon(ticket, couponId) {
   if (!coupons.get(couponId)) throw new TicketError('הקופון לא נמצא', 404);
   db.prepare(`UPDATE tickets SET req_coupon_mailed_at = CASE WHEN req_coupon_id IS ? THEN req_coupon_mailed_at END,
-    req_coupon_id = ? WHERE id = ?`).run(Number(couponId), Number(couponId), ticket.id);
+    req_coupon_mail_failed_at = CASE WHEN req_coupon_id IS ? THEN req_coupon_mail_failed_at END,
+    req_coupon_id = ? WHERE id = ?`).run(Number(couponId), Number(couponId), Number(couponId), ticket.id);
   return get(ticket.id);
 }
 
@@ -199,6 +201,9 @@ function linkCoupon(ticket, couponId) {
 const pendingCoupon = (ticket) =>
   (ticket.request && ticket.request.coupon_id && !ticket.request.coupon_mailed_at ? coupons.get(ticket.request.coupon_id) : null);
 const markCouponMailed = (ticketId) => db.prepare('UPDATE tickets SET req_coupon_mailed_at = il_now() WHERE id = ?').run(Number(ticketId));
+// השליחה נכשלה: נשמר מתי (הניסיון הראשון) – כדי שבפנייה יהיה כתוב גם מתי נכשל וגם מתי יצא בפועל אחרי שליחה חוזרת
+const markCouponMailFailed = (ticketId) => db.prepare(`UPDATE tickets SET req_coupon_mail_failed_at = COALESCE(req_coupon_mail_failed_at, il_now())
+  WHERE id = ?`).run(Number(ticketId));
 
 // שינוי סטטוס ידני (המנהלת)
 function setStatus(ticket, status, adminId) {
@@ -211,12 +216,18 @@ function setStatus(ticket, status, adminId) {
   });
 }
 
-const markEmailed = (messageId) => db.prepare('UPDATE ticket_messages SET emailed = 1 WHERE id = ?').run(messageId);
+// המייל על ההודעה יצא (emailed_at – מתי בפועל: אחרי כישלון ושליחה חוזרת זה מאוחר מזמן ההודעה)
+const markEmailed = (messageId) => db.prepare('UPDATE ticket_messages SET emailed = 1, emailed_at = il_now() WHERE id = ?').run(messageId);
+// השליחה נכשלה – נשמר הניסיון הראשון. בפנייה יופיעו שני הזמנים: מתי נכשל ומתי יצא בפועל
+const markEmailFailed = (messageId) => db.prepare(`UPDATE ticket_messages SET email_failed_at = COALESCE(email_failed_at, il_now())
+  WHERE id = ?`).run(messageId);
 
-// בקשת משוב שנשלחה ללקוח: אירוע בהיסטוריה (kind = feedback) עם הטקסט שנשלח. לא משנה את הסטטוס ולא את "ממתינה למענה"
-function logFeedback(ticketId, adminId, text) {
+// בקשת משוב שנשלחה ללקוח: אירוע בהיסטוריה (kind = feedback) עם הטקסט שנשלח. לא משנה את הסטטוס ולא את "ממתינה למענה".
+// failedAt – בקשה שנכשלה ונשלחה שוב מיומן המיילים: מתי נכשל הניסיון הראשון
+function logFeedback(ticketId, adminId, text, failedAt = null) {
   const id = insertMessage(Number(ticketId), 'feedback', 'admin', adminId, String(text || '').slice(0, MAX_BODY * 2));
   markEmailed(id);
+  if (failedAt) db.prepare('UPDATE ticket_messages SET email_failed_at = ? WHERE id = ?').run(String(failedAt), id);
   return id;
 }
 
@@ -274,5 +285,5 @@ const unreadFor = (accountId) =>
 
 module.exports = {
   TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
-  pendingCoupon, markCouponMailed, markEmailed, logFeedback, markRead, list, counts, unreadFor,
+  pendingCoupon, markCouponMailed, markCouponMailFailed, markEmailed, markEmailFailed, logFeedback, markRead, list, counts, unreadFor,
 };

@@ -175,6 +175,21 @@ export function Logo({ small }) {
   );
 }
 
+// "המשחק מוקפא": שכבה על כל המסך בזמן הקפאה – אותה שכבה בכל סוגי השאלות ובהדמיות.
+// בשורש המסך צריך גם is-paused (עוצר את כל האנימציות שמתחת לשכבה)
+export function PausedOverlay() {
+  return (
+    <div className="sx-paused">
+      <div className="sx-paused-in">
+        <Logo small />
+        <span className="sx-paused-ic">❄️</span>
+        <b>המשחק מוקפא</b>
+        <small>עוד רגע ממשיכים…</small>
+      </div>
+    </div>
+  );
+}
+
 // ---------- מידע על הפרק: כמה נשארו, כמה שאלות עד הבום הבא ----------
 // boom_nos: מספרי הבומים בפרק (יכולים להיות כמה, או אף אחד). משחק ישן בלי boom_nos – בום בסוף הפרק
 export function chapterInfo(state, phase = 0) {

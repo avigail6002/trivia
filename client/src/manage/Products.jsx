@@ -87,10 +87,10 @@ export default function Products() {
   };
 
   const remove = async (p) => {
-    if (!(await confirm({ title: 'מחיקת חבילה', text: `למחוק את "${p.name}"? חבילה שכבר נרכשה רק תושבת.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    if (!(await confirm({ title: 'מחיקת חבילה', text: `למחוק את "${p.name}"? היא תיעלם מדף המחירים ותעבור לארכיון – משם אפשר לשחזר אותה או למחוק לצמיתות. רכישות קודמות שלה נשארות. רק להסתיר אותה – עדיף להשבית.`, ok: 'מחיקה', tone: 'danger' }))) return;
     try {
-      const r = await api(`/api/admin/products/${p.id}`, { method: 'DELETE' });
-      toast(r.deactivated ? 'החבילה כבר נרכשה בעבר ולכן הושבתה' : 'החבילה נמחקה');
+      await api(`/api/admin/products/${p.id}`, { method: 'DELETE' });
+      toast('החבילה הועברה לארכיון');
       reload();
     } catch (err) {
       toast(err.message, 'error');

@@ -1309,11 +1309,17 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .report-key { margin: 8px 0 0; }
 .report-presses-bar { padding: 0 0 12px; }
 .presses-table tr.is-bad td { background: #FFF1F0; }
+.presses-table tr.is-hidden td { color: #8A8F98; background: #F6F7F9; }   /* נוקה ביומן – הלקוח לא רואה (רק אצל המנהלת) */
 .report-clean { display: grid; gap: 12px; max-width: 900px; }
 .report-clean h2 { font-size: 1.1rem; margin: 0 0 6px; }
 .report-clean-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .report-clean-row input { width: auto; }
-.report-danger { border: 1px solid #f3b3b3; }
+/* ריצות קודמות של המשחק (איפוס / התחלה מחדש שומרים את התוצאות) */
+.report-runs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.report-runs label { font-weight: 700; }
+.report-runs select { width: auto; min-width: 280px; }
+.report-run-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.report-run-note .actions { display: flex; gap: 8px; }
 .rt-calc { display: block; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; color: #333; text-align: right; }
 .rt-q { min-width: 200px; }
 
@@ -1367,6 +1373,7 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 .bulk-bar .btn-ghost { color: #fff; }
 .bulk-bar .btn-danger { background: var(--burgundy); color: #fff; }
 .bulk-bar .btn-ghost:hover:not(:disabled) { color: var(--navy); }
+.bulk-bar .btn-outline { background: #fff; color: var(--navy); border-color: #fff; }
 .bulk-bar .bulk-note { flex-basis: 100%; font-size: 13px; opacity: .8; }
 
 /* ===== טופס שאלה: עד שלושה קובצי מדיה (לפני / עם השאלה / אחרי) ===== */
@@ -1489,7 +1496,13 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .badge.ticket-new { margin-inline-start: 8px; color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
 .ticket-table tr.is-link { cursor: pointer; }
 .ticket-table tr.is-unread td { font-weight: 700; }
-.ticket-preview { max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+/* טבלת הפניות נכנסת ברוחב הדף בלי גלילה: התקציר בשורה אחת ברוחב העמודה (width: 0 + min-width – לא מרחיב אותה),
+   המייל נשבר בכל מקום, ועמודות התחום וההודעות מוסתרות במסך צר */
+.ticket-preview { width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.ticket-table .ticket-who { max-width: 220px; }
+.ticket-table .ticket-who .sub-note { overflow-wrap: anywhere; }
+.ticket-table td.ticket-status { white-space: nowrap; }
+@media (max-width: 900px) { .ticket-table .col-opt { display: none; } }
 .ticket-waiting { color: var(--burgundy); font-weight: 600; }
 .ticket-filters input[type=date] { width: auto; }
 .ticket-customer { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 18px; }
@@ -1514,6 +1527,69 @@ dialog.feedback-dialog { width: min(1100px, 96vw); }
 .feedback-dialog .me-layout { gap: 14px; }
 .feedback-dialog .le-field { margin-bottom: 10px; }
 .feedback-dialog .me-frame { height: 440px; }
+
+/* ---------- יומן המיילים שנשלחו ---------- */
+.mail-views { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.mail-views .hint { margin: 0; }
+.mail-scope { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mail-scope > span { flex: 1; }
+.badge.mail-type { color: var(--navy); background: #EEF5FD; border-color: #C9DDF2; }
+.badge.mail-type.is-internal { color: #5A4520; background: var(--gold-pale); border-color: var(--gold-soft); }
+.mail-types { display: flex; flex-wrap: wrap; gap: 4px; }
+.mail-table tr.is-link, .mail-groups tr.is-link { cursor: pointer; }
+.mail-table tr.is-failed td { background: #FDF3F2; }
+.mail-subject { text-align: start; font-weight: 600; text-decoration: none; }
+.mail-subject:hover { text-decoration: underline; }
+.mail-preview { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-ticket-subject { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-groups td.mail-caret-cell { width: 32px; padding-inline-end: 0; }
+.mail-caret { background: none; border: 0; padding: 0 4px; font-size: 1rem; line-height: 1; color: var(--muted); cursor: pointer; }
+.mail-groups tr.is-open > td { background: var(--gold-pale); }
+.mail-thread-kind { font-size: .8rem; color: var(--muted); }
+/* המיילים של קבוצה פתוחה: טבלה פנימית, מוזחת מעט */
+.mail-groups tr.mail-group-body > td { padding: 0 32px 6px 0; background: #FAFBFE; }
+.mail-groups tr.mail-group-body:hover { background: none; }
+.mail-group-body .table th { background: #F1F3F8; border-bottom: 1px solid var(--line); font-size: .85rem; padding: 8px 16px; }
+.mail-group-body .table td { padding: 9px 16px; }
+dialog.mail-viewer { width: min(860px, 96vw); }
+.mail-meta { margin: 0 0 12px; }
+.mail-meta dd { font-weight: 400; }
+.mail-mode { margin: 4px 0 10px; }
+.mail-frame { height: 460px; }
+.mail-text {
+  margin: 0; max-height: 460px; overflow: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: #F7F8FC; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.mail-error { color: var(--burgundy); overflow-wrap: anywhere; }
+.mail-tabs { margin: 0 0 14px; }
+.alert-warn { background: #FFF4E0; color: #7A4A00; border: 1px solid #F4C98A; }
+.mail-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mail-pending > span { flex: 1; }
+.mail-bulk { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.mail-bulk .hint { margin: 0; }
+.badge.mail-gone { color: var(--muted); background: #F1F3F8; border-color: var(--line); font-weight: 500; }
+.mail-status-cell { white-space: nowrap; }
+.mail-status-cell .sub-note { white-space: normal; max-width: 150px; }
+.mail-resend { display: block; margin-top: 6px; }
+/* המייל על הודעה בפנייה: נכשל ונשלח שוב – שני הזמנים */
+.mail-note.is-late { color: #7A4A00; background: #FFF4E0; border-radius: 8px; padding: 1px 8px; }
+.mail-note.is-failed { color: var(--burgundy); }
+.ticket-event .mail-note { display: inline; }
+
+/* ארכיון */
+.archive-tabs { display: flex; flex-wrap: wrap; border-radius: 16px; margin: 0 0 14px; width: fit-content; max-width: 100%; }
+.archive-tabs button { padding: 7px 14px; }
+.archive-table .archive-title { text-align: start; font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.badge.archive-reason { font-weight: 500; }
+.badge.archive-reason.is-customer { background: #EEF2FA; color: var(--navy); }
+.badge.archive-reason.is-account { background: #F1F3F8; color: var(--muted); }
+.archive-viewer .archive-meta { margin-top: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.archive-related { margin-top: 16px; }
+.archive-related h3 { font-size: 1rem; margin: 0 0 6px; color: var(--navy); }
+.archive-list { margin: 6px 0 0; padding-inline-start: 22px; max-height: 260px; overflow: auto; }
+.archive-list li { margin: 3px 0; }
+.archive-text { white-space: pre-wrap; font-size: 1.05rem; padding: 10px 14px; background: #F7F8FC; border-radius: 10px; }
+a.badge.mail-gone { text-decoration: none; }
 .ticket-reply label[for] { font-weight: 700; color: var(--navy); display: block; margin-bottom: 6px; }
 .ticket-reply .hint { margin: 8px 0 0; }
 .ticket-reply-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
@@ -2147,4 +2223,31 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 
 @media (max-width: 760px) {
   .team-word-grid, .team-mode-cards, .tr-teams, .tp-cols, .team-report-cols { grid-template-columns: 1fr; }
+}
+
+/* ---------- טופס השאלה: שגיאת שמירה ליד השדה הבעייתי ---------- */
+.q-err {
+  display: block; margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius);
+  background: #F6E6E8; border: 1px solid #E3B5BC; color: var(--burgundy);
+  font-size: .86rem; font-weight: 600; line-height: 1.45;
+}
+.qopt .q-err { margin-top: 8px; }
+.options > .q-err { margin: 4px 0 10px; }
+/* אחרי כל ניסיון שמירה ההודעה "נכנסת" מחדש, כדי שהעין תתפוס אותה */
+.dialog-body [data-save-err] { animation: q-err-in .5s ease-out; scroll-margin: 24px; }
+@keyframes q-err-in {
+  0% { opacity: 0; transform: translateY(-4px); }
+  40% { opacity: 1; transform: none; }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+  100% { transform: none; }
+}
+/* השדה הבעייתי – מסגרת אדומה (גם כשהסמן בתוכו) */
+.dialog-body input[aria-invalid="true"], .dialog-body textarea[aria-invalid="true"], .dialog-body select[aria-invalid="true"] {
+  border-color: var(--burgundy); box-shadow: 0 0 0 3px rgba(200, 16, 46, .14);
+}
+/* רשימה / קבוצת תשובות שצריך להשלים */
+.options.has-error, .mines-list.has-error { border-color: var(--burgundy); box-shadow: 0 0 0 2px rgba(200, 16, 46, .14); }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-body [data-save-err] { animation: none; }
 }

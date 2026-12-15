@@ -87,7 +87,7 @@ export default function Players() {
         method: 'POST',
         body: { ids: (ok === 'rest' ? rest : chosen).map((p) => p.id), with_results: ok === true && withResults.length > 0 },
       });
-      toast(r.deleted === 1 ? 'השחקן נמחק' : `נמחקו ${r.deleted} שחקנים`, r.deleted ? 'ok' : 'error');
+      toast(`${r.deleted === 1 ? 'השחקן נמחק' : `נמחקו ${r.deleted} שחקנים`}${isAdmin && r.deleted ? ' (בארכיון – אפשר לשחזר)' : ''}`, r.deleted ? 'ok' : 'error');
       setNotice(r.skipped.length ? {
         title: r.skipped.length === 1 ? 'שחקן אחד לא נמחק:' : `${r.skipped.length} שחקנים לא נמחקו:`,
         lines: r.skipped.map((x) => `${x.name ? `${x.name}: ` : ''}${x.reason}`),
@@ -150,7 +150,7 @@ export default function Players() {
   const deleteAll = async () => {
     const ok = await confirm({
       title: `למחוק את כל ${players.length} השחקנים במערכת, כולל אלה של הלקוחות?`,
-      text: 'מתחילים מאפס – כמו מערכת חדשה. אי אפשר לבטל את זה.',
+      text: 'מתחילים מאפס – כמו מערכת חדשה. הכול נשמר בארכיון (ניהול ← ארכיון ← שחקנים): משם אפשר לשחזר, או למחוק לצמיתות.',
       body: (
         <ul>
           <li>כל השחקנים, הטלפונים והאייקונים <b>יימחקו</b></li>
@@ -173,7 +173,7 @@ export default function Players() {
     if (typed.trim() !== 'מחיקה') { toast('לא נמחק דבר – המילה שהוקלדה אינה "מחיקה"', 'error'); return; }
     try {
       const r = await api('/api/players/delete-all', { method: 'POST', body: { confirm: 'DELETE_ALL' } });
-      toast(`נמחקו ${r.deleted} שחקנים`);
+      toast(`נמחקו ${r.deleted} שחקנים – הם בארכיון`);
       reload();
     } catch (err) {
       toast(err.message, 'error');

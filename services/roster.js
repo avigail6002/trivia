@@ -277,11 +277,12 @@ function removeAvatars(files) {
   for (const f of files) if (f) fs.rm(path.join(AVATAR_DIR, path.basename(f)), { force: true }, () => {});
 }
 
-// מחיקה מרובה של שחקנים. withResults – גם מי ששיחק (התשובות והניקוד שלו נמחקים). owner: null = מנהלת
-// מי שבאמצע משחק פעיל או בשיחה לא נמחק – המחיקה הייתה משבשת את המשחק
-function deletePlayers(ids, { owner = null, withResults = false } = {}) {
+// מחיקה מרובה של שחקנים. withResults – גם מי ששיחק (התשובות והניקוד שלו יוצאים מהמשחקים). owner: null = מנהלת
+// מי שבאמצע משחק פעיל או בשיחה לא נמחק – המחיקה הייתה משבשת את המשחק.
+// מחיקה = העברה לארכיון של המנהלת, עם ההשתתפות והתשובות (services/archive.js); התמונה נשארת בדיסק עד מחיקה לצמיתות.
+// by – החשבון שמחק
+function deletePlayers(ids, { owner = null, withResults = false, by = null } = {}) {
   const out = { deleted: 0, skipped: [] };
-  const files = [];
   const changed = new Set();
   game.tx(() => {
     for (const id of idsOf(ids)) {
@@ -293,16 +294,22 @@ function deletePlayers(ids, { owner = null, withResults = false } = {}) {
       if (rel.games.some((g) => g.joined && g.status === 'live')) { skip('משתתף במשחק פעיל. אפשר למחוק אחרי סיום המשחק'); continue; }
       if (rel.games.some((g) => game.onlineOf(g.id).has(id))) { skip('נמצא עכשיו בשיחה'); continue; }
       if (!withResults && db.prepare('SELECT 1 FROM answers WHERE player_id = ? LIMIT 1').get(id)) { skip('שיחק, והתוצאות שלו שמורות'); continue; }
-      db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE winner_id = ?').run(id);
-      db.prepare('DELETE FROM players WHERE id = ?').run(id);   // ההשתתפות, התשובות והרישום מראש – ON DELETE CASCADE
+      archivePlayer(id, { reason: owner == null ? 'admin' : 'customer', by, owner: owner == null ? null : by });
       out.deleted += 1;
-      files.push(p.avatar_file);
       for (const g of rel.games) changed.add(g.id);
     }
   });
-  removeAvatars(files);
   for (const gid of changed) game.notify(gid);
   return out;
 }
 
-module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, autoIcons, resetPoints };
+// שחקן לארכיון: ההשתתפות, התשובות והרישום מראש נמחקים איתו (ON DELETE CASCADE) ונשמרים בעותק.
+// פרק שהוא ניצח בו: הבונוס יוצא מטבלת הערב (המנצח מתאפס); בשחזור – חוזרים גם המנצח וגם הבונוס
+function archivePlayer(id, opts) {
+  const won = db.prepare('SELECT id FROM chapters WHERE winner_id = ?').all(id).map((r) => r.id);
+  const archiveId = require('./archive').move('player', id, opts);
+  for (const c of won) db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE id = ?').run(c);
+  return archiveId;
+}
+
+module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, archivePlayer, autoIcons, resetPoints };

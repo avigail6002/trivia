@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { sound } from './sound.js';
 import { confetti, disposeConfetti } from './confetti.js';
-import { Embers, ThermalEdges } from './parts.jsx';
+import { Embers, PausedOverlay, ThermalEdges } from './parts.jsx';
+import { KeyHint, PreDock, PreTicker } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
   CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiTopBar, NumberCenter, RoundCard as FiRoundCard, TeamPanel, WordBoard,
@@ -550,9 +551,11 @@ export default function FireIceDemo({ content = 'full' }) {
   const sec = left != null ? Math.ceil(left / 1000) : null;
   const frac = left != null ? left / ROUND_MS : 1;
   const lead = live ? clamp((r.best.fire - r.best.ice) * 3, -1, 1) : 0;
-  // צבע הטבעת והפתיל לפי הזמן שנותר – כמו במשחק
-  const tLevel = sec == null ? '' : sec <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
-  const urgent = sec != null && sec <= 5;
+  // צבע הטבעת והפתיל לפי הזמן שנותר – כמו במשחק. בהקפאה (כמו במשחק): בלי צבעי לחץ, בלי פתיל ובלי ספירה גדולה
+  const tLevel = sec == null || paused ? '' : sec <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
+  const urgent = sec != null && sec <= 5 && !paused;
+  // כרטיס הסבב: הטיימר בגלולה שבתחתית – כמו בשלב ההצגה במשחק (pre כמו שהשרת שולח)
+  const cardPre = phase === 'card' ? { sec: CARD_MS / 1000, ends_at: sim.phaseAt + CARD_MS, next: 'team' } : null;
   const blur = (e) => e.currentTarget.blur();
 
   return (
@@ -565,7 +568,7 @@ export default function FireIceDemo({ content = 'full' }) {
       <Embers n={18} />
       <canvas ref={canvasRef} className="fi-canvas" aria-hidden />
       <div className="sx-vignette" aria-hidden />
-      {phase === 'play' && <div className="sx-fuse fi-fuse" aria-hidden><i style={{ width: `${(frac * 100).toFixed(2)}%` }} /></div>}
+      {phase === 'play' && !paused && <div className="sx-fuse fi-fuse" aria-hidden><i style={{ width: `${(frac * 100).toFixed(2)}%` }} /></div>}
       {urgent && sec > 0 && <div className="sx-bigcount" key={`bc${sec}`} aria-hidden>{sec}</div>}
 
       <div className="fi-stage">
@@ -601,11 +604,14 @@ export default function FireIceDemo({ content = 'full' }) {
 
         {phase === 'intro' && <Intro single={sim.rounds.length === 1} />}
         {phase === 'card' && <RoundCard sim={sim} />}
+        {cardPre && <PreDock key={`pre${sim.uid}-${sim.roundIdx}`} state={{ pre: cardPre }} serverNow={clock.now} />}
         {phase === 'result' && <Result sim={sim} />}
         {phase === 'final' && <Final sim={sim} />}
       </div>
 
       {phase === 'hit' && <div className={`fi-flash is-${r.result.team}`} key={`fl${sim.uid}-${sim.roundIdx}`} aria-hidden />}
+      {cardPre && !paused && <PreTicker key={`pt${sim.uid}-${sim.roundIdx}`} pre={cardPre} serverNow={clock.now} />}
+      {paused && <PausedOverlay />}
 
       {!soundReady && <div className="sx-sound-hint fi-sound-hint">לחצו כדי להפעיל צלילים</div>}
 
@@ -773,7 +779,7 @@ function RoundCard({ sim }) {
       kicker={<>סבב {sim.roundIdx + 1} · {num ? 'שאלת מספר' : `שאלת מילה · ${r.ans.length} אותיות`}</>}
       qid={`c${sim.uid}-${sim.roundIdx}`} text={num ? r.def.q : r.def.clue}
       rules={roundRules(r.kind, { min: r.def.min, max: r.def.max, length: r.ans?.length, burnSec: REMOVE_EVERY / 1000 })}
-      footer={<span className="sx-keyhint is-wait fi-wait">עוד רגע מקישים…</span>}
+      footer={<KeyHint stage="show" className="fi-wait" what={keysHint(r.kind, { min: r.def.min, max: r.def.max, length: r.ans?.length })} />}
     />
   );
 }

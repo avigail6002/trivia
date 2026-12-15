@@ -205,15 +205,11 @@ function update(id, c) {
   return get(id);
 }
 
-// קופון שנוצל (או שנרשם עליו תשלום בהעברה שממתין למימוש) לא נמחק – רק מושבת
-function remove(id) {
-  const used = db.prepare('SELECT 1 FROM coupon_uses WHERE coupon_id = ? LIMIT 1').get(Number(id))
-    || db.prepare('SELECT 1 FROM purchases WHERE coupon_id = ? LIMIT 1').get(Number(id));
-  if (used) {
-    db.prepare('UPDATE coupons SET active = 0 WHERE id = ?').run(Number(id));
-    return { deactivated: true };
-  }
-  return { deleted: db.prepare('DELETE FROM coupons WHERE id = ?').run(Number(id)).changes > 0 };
+// מחיקה = העברה לארכיון (services/archive.js) – הקופון נשמר עד שהמנהלת מוחקת אותו לצמיתות מהארכיון.
+// הרכישות שמרו את קוד הקופון, והשימושים בו (coupon_uses) נשארים; שחזור מחזיר אותו עם אותו מזהה וכל הקישורים חוזרים
+function remove(id, by = null) {
+  const archiveId = require('./archive').move('coupon', Number(id), { reason: 'admin', by });
+  return { archived: Boolean(archiveId), archive_id: archiveId };
 }
 
 function uses(id) {

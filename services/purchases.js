@@ -513,8 +513,13 @@ function list({ status = '', month = '', account = null, method = '', page = nul
   if (/^\d{4}-\d{2}$/.test(String(month || ''))) { where.push(`substr(COALESCE(p.paid_at, p.created_at), 1, 7) = ?`); params.push(month); }
   if (account) { where.push('p.account_id = ?'); params.push(Number(account)); }
   const sqlWhere = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const rows = db.prepare(`SELECT p.*, a.email, a.name AS account_name, ${TICKET_OF} FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
-    ${sqlWhere} ORDER BY p.id DESC${paging.sql(page)}`).all(...params).map((r) => ({ ...toPurchase(r), email: r.email, account_name: r.account_name }));
+  // חשבון שנמחק: השם והמייל מהארכיון (הרכישה עצמה נשארת – רישום כספי)
+  const rows = db.prepare(`SELECT p.*, COALESCE(a.email, x.owner_email) AS email, COALESCE(a.name, x.owner_name) AS account_name,
+      a.id IS NULL AS account_deleted, ${TICKET_OF}
+    FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id
+    LEFT JOIN archive x ON a.id IS NULL AND x.id = (SELECT MAX(y.id) FROM archive y WHERE y.kind = 'account' AND y.ref_id = p.account_id)
+    ${sqlWhere} ORDER BY p.id DESC${paging.sql(page)}`).all(...params)
+    .map((r) => ({ ...toPurchase(r), email: r.email, account_name: r.account_name, account_deleted: Boolean(r.account_deleted) }));
   const t = db.prepare(`SELECT COUNT(*) AS count,
       COALESCE(SUM(CASE WHEN p.status IN ${REVENUE} THEN p.paid_agorot ELSE 0 END), 0) AS paid_agorot,
       COALESCE(SUM(CASE WHEN p.status IN ${PAID} THEN p.discount_agorot ELSE 0 END), 0) AS discount_agorot,

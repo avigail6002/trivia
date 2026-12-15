@@ -7,10 +7,12 @@
 //   MAIL_REPLY_TO    – (רשות) לאן יגיע "השב" של הנמען. ברירת מחדל: CONTACT_EMAIL
 //   CONTACT_EMAIL    – הכתובת שמקבלת את הפניות מהאתר (בלעדיה – הכתובת הראשונה ב-ADMIN_EMAIL)
 //   PUBLIC_URL       – כתובת האתר, לקישורים שבמיילים
+//   BREVO_API_URL    – (בדיקות בלבד) כתובת אחרת ל-API של Brevo, לשרת מדומה
 const templates = require('./mailTemplates');
 const coupons = require('./coupons');
+const mailLog = require('./mailLog');
 
-const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const BREVO_URL = String(process.env.BREVO_API_URL || '').trim() || 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 10000;
 
 const env = (k) => String(process.env[k] || '').trim();
@@ -26,9 +28,21 @@ const status = () => ({
   support: supportEmail(),
 });
 
-// שליחה. מחזיר { ok } – כישלון לא זורק שגיאה (הפעולה עצמה כבר נשמרה, המייל הוא תוספת)
-async function send({ to, toName = '', subject, text, html, link = '' }) {
+// שליחה. מחזיר { ok, logId } – כישלון לא זורק שגיאה (הפעולה עצמה כבר נשמרה, המייל הוא תוספת).
+// כל ניסיון נרשם ביומן המיילים (services/mailLog); logId – הרשומה שם. log – ההקשר לרישום:
+//   { template, accountId, ticketId, refId: ההודעה בפנייה, by: המנהלת ששלחה, secrets: [טקסטים להסתרה ביומן – קוד איפוס, סיסמה],
+//     resendOf: המייל שנכשל ונשלח כאן שוב }
+async function send({ to, toName = '', subject, text, html, link = '', log = {} }) {
   if (!to) return { ok: false };
+  const r = await deliver({ to, toName, subject, text, html, link });
+  const logId = mailLog.record({
+    ...log, to, toName, subject, text, html,
+    status: r.logged ? 'logged' : r.ok ? 'sent' : 'failed', error: r.error, providerId: r.id,
+  });
+  return { ok: r.ok, logId, ...(r.logged ? { logged: true } : {}) };
+}
+
+async function deliver({ to, toName, subject, text, html, link }) {
   const key = env('BREVO_API_KEY');
   const from = env('MAIL_FROM_EMAIL');
   if (!key || !from) {
@@ -51,13 +65,15 @@ async function send({ to, toName = '', subject, text, html, link = '' }) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {
-      console.error('שליחת מייל נכשלה (Brevo)', res.status, (await res.text()).slice(0, 300));
-      return { ok: false };
+      const detail = (await res.text()).slice(0, 300);
+      console.error('שליחת מייל נכשלה (Brevo)', res.status, detail);
+      return { ok: false, error: `Brevo ${res.status}: ${detail}` };
     }
-    return { ok: true };
+    const body = await res.json().catch(() => ({}));
+    return { ok: true, id: body && body.messageId ? String(body.messageId) : '' };
   } catch (err) {
     console.error('שליחת מייל נכשלה (Brevo)', err.message);
-    return { ok: false };
+    return { ok: false, error: err.message };
   }
 }
 
@@ -167,13 +183,18 @@ function preview(id, overrides = null, hdr = undefined) {
   return build(id, { ...v, url }, overrides, hdr);
 }
 
-function sendReset(account, token) {
+// by – המנהלת ששלחה (מניהול הלקוחות); בלי – הלקוח ביקש ("שכחתי סיסמה"). הקוד שבקישור מוסתר ביומן המיילים.
+// resendOf – שליחה חוזרת של מייל איפוס שנכשל (עם קוד חדש – הקודם לא נשמר)
+function sendReset(account, token, by = null, resendOf = null) {
   const url = resetUrl(token);
-  return send({ to: account.email, toName: account.name, link: url, ...build('reset', { name: account.name, url }) });
+  return send({
+    to: account.email, toName: account.name, link: url, ...build('reset', { name: account.name, url }),
+    log: { template: 'reset', accountId: account.id, by, secrets: [token], resendOf },
+  });
 }
 
-// הודעה חדשה מהלקוח → לכתובת הפניות
-function sendTicketToAdmin(ticket, body, { isNew }) {
+// הודעה חדשה מהלקוח → לכתובת הפניות. messageId – ההודעה בפנייה (לסימון "נשלחה במייל" גם בשליחה חוזרת מהיומן)
+function sendTicketToAdmin(ticket, body, { isNew, messageId = null }) {
   const to = supportEmail();
   if (!to) return Promise.resolve({ ok: false });
   const url = `${publicUrl()}/admin/manage/tickets/${ticket.id}`;
@@ -181,15 +202,17 @@ function sendTicketToAdmin(ticket, body, { isNew }) {
   return send({
     to, link: url,
     ...build('ticket_admin', { who, id: ticket.id, subject: ticket.subject, topic: ticket.topic_label, quote: body, url, is_new: Boolean(isNew) }),
+    log: { template: 'ticket_admin', ticketId: ticket.id, accountId: null, refId: messageId },
   });
 }
 
-// מענה של המנהלת → ללקוח
-function sendTicketReply(ticket, body) {
+// מענה של המנהלת → ללקוח. messageId – ההודעה בפנייה
+function sendTicketReply(ticket, body, by = null, messageId = null) {
   const url = `${publicUrl()}/admin/contact/${ticket.id}`;
   return send({
     to: ticket.email, toName: ticket.account_name, link: url,
     ...build('ticket_reply', { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
+    log: { template: 'ticket_reply', ticketId: ticket.id, accountId: ticket.account_id, refId: messageId, by },
   });
 }
 
@@ -206,43 +229,61 @@ function feedbackDraft(ticket) {
   return Object.fromEntries(templates.fieldsOf('feedback').map((f) => [f.id, t(f.id)]));
 }
 
-async function sendFeedback(ticket, own = null) {
+async function sendFeedback(ticket, own = null, by = null) {
   const mail = feedbackMail(ticket, own);
-  const r = await send({ to: ticket.email, toName: ticket.account_name, link: feedbackVars(ticket).url, ...mail });
+  const r = await send({
+    to: ticket.email, toName: ticket.account_name, link: feedbackVars(ticket).url, ...mail,
+    log: { template: 'feedback', ticketId: ticket.id, accountId: ticket.account_id, by },
+  });
   return { ...r, mail };
 }
 
 // "יש לך קופון" – בסגירת פנייה שנוצר בה קופון, או מטופס הקופון. name – שם הלקוח (ריק = "שלום,").
+// ticketId – הפנייה שהקופון נשלח ממנה (לשרשור ביומן המיילים); by – המנהלת ששלחה.
 // הכפתור: קופון לחבילה אחת – פותח ישר את הקנייה שלה עם הקוד; אחרת – לדף החשבון
-function sendCoupon(c, { to, name = '' }) {
+function sendCoupon(c, { to, name = '', ticketId = null, by = null }) {
   const base = `${publicUrl()}/admin/account`;
   const url = c.product_ids.length === 1 ? `${base}?buy=${c.product_ids[0]}&code=${encodeURIComponent(c.code)}` : base;
   return send({
     to, toName: name, link: url,
     ...build('coupon', { name, code: c.code, benefit: coupons.benefitText(c), valid_until: coupons.validText(c.valid_until), url }),
+    log: { template: 'coupon', ticketId, by },
   });
 }
 
 // המנהלת עדכנה את פרטי החשבון. changes: { email?: { from, to }, password?: סיסמה חדשה (נשלחת) או true (בלי לשלוח אותה) }
-// נשלח לכתובת הנוכחית; בשינוי מייל – גם לכתובת הקודמת (שהבעלים יידע)
-async function sendAccountChanged(account, changes) {
+// נשלח לכתובת הנוכחית; בשינוי מייל – גם לכתובת הקודמת (שהבעלים יידע). הסיסמה מוסתרת ביומן המיילים
+async function sendAccountChanged(account, changes, by = null) {
   if (!changes.email && !changes.password) return { ok: true };
   const mail = build('account_changed', {
     name: account.name, email: changes.email ? changes.email.to : '', password: changes.password, url: `${publicUrl()}/login`,
   });
-  const r = await send({ to: account.email, toName: account.name, ...mail });
-  if (changes.email && changes.email.from !== account.email) await send({ to: changes.email.from, toName: account.name, ...mail });
+  const log = { template: 'account_changed', accountId: account.id, by, secrets: typeof changes.password === 'string' ? [changes.password] : [] };
+  const r = await send({ to: account.email, toName: account.name, ...mail, log });
+  if (changes.email && changes.email.from !== account.email) await send({ to: changes.email.from, toName: account.name, ...mail, log });
   return r;
 }
 
 // מייל בדיקה מאזור הניהול. id – תבנית לדוגמה (עם פרטים לדוגמה ועם טיוטת הטקסטים), ברירת מחדל: מייל הבדיקה
-function sendTest(to, id = 'test', overrides = null) {
+function sendTest(to, id = 'test', overrides = null, by = null) {
   const mail = id === 'test' ? build('test', {}, overrides) : preview(id, overrides);
-  return send({ to, ...mail, subject: id === 'test' ? mail.subject : `[דוגמה] ${mail.subject}` });
+  return send({
+    to, ...mail, subject: id === 'test' ? mail.subject : `[דוגמה] ${mail.subject}`,
+    log: { template: 'test', accountId: null, by },
+  });
+}
+
+// שליחה חוזרת של מייל שנכשל, מהיומן: אותו נושא ותוכן בדיוק, לאותה כתובת. נרשם כמייל חדש שמקושר לזה שנכשל.
+// m – הרשומה ביומן (mailLog.get). איפוס סיסמה לא נשלח כך (הקוד לא נשמר) – ראו sendReset
+function resend(m, by = null) {
+  return send({
+    to: m.to_email, toName: m.to_name, subject: m.subject, text: m.body_text, html: m.body_html,
+    log: { template: m.template, accountId: m.account_id, ticketId: m.ticket_id, refId: m.ref_id, by, resendOf: m.id },
+  });
 }
 
 module.exports = {
-  send, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
+  send, resend, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
   sendReset, sendTicketToAdmin, sendTicketReply, sendCoupon, sendAccountChanged, sendTest,
   feedbackMail, feedbackDraft, sendFeedback,
 };

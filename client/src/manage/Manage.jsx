@@ -15,11 +15,13 @@ const SUB = [
   { to: '/admin/manage/ideas', label: 'רשימות רעיונות' },
   { to: '/admin/manage/landing', label: 'דף הנחיתה' },
   { to: '/admin/manage/flow', label: 'מהלך הצגת השאלות' },
-  { to: '/admin/manage/mail', label: 'מיילים' },
+  { to: '/admin/manage/mail', label: 'נוסח המיילים' },
+  { to: '/admin/manage/mail-log', label: 'מיילים שנשלחו' },
   { to: '/admin/manage/legal', label: 'מסמכים משפטיים' },
   { to: '/admin/manage/sales', label: 'מכירות' },
   { to: '/admin/manage/logins', label: 'כניסות' },
   { to: '/admin/manage/audit', label: 'יומן פעולות' },
+  { to: '/admin/manage/archive', label: '🗄 ארכיון' },
 ];
 
 export default function Manage() {
@@ -77,6 +79,10 @@ export function Dashboard() {
     { label: 'הכנסות החודש', value: shekel(s.revenue_month_agorot), note: `${s.purchases_month} רכישות (${s.month})` },
     { label: 'משחקים פעילים עכשיו', value: s.active_games, note: `${s.games_total} משחקים בסך הכול` },
     { label: 'פניות ממתינות למענה', value: s.tickets.waiting, note: `${s.tickets.open} פניות פתוחות`, to: '/admin/manage/tickets' },
+    {
+      label: 'מיילים ב-7 ימים', value: s.mail.week, to: s.mail.pending ? '/admin/manage/mail-log?status=pending' : '/admin/manage/mail-log',
+      note: s.mail.pending ? `⚠ ${s.mail.pending === 1 ? 'מייל אחד נכשל' : `${s.mail.pending} נכשלו`} – ממתין לשליחה שוב` : `${s.mail.today} היום`,
+    },
     { label: 'כניסות ב-24 שעות', value: s.auth.logins, note: s.auth.failed_logins ? `${s.auth.failed_logins} ניסיונות שנכשלו` : 'אין ניסיונות שנכשלו', to: '/admin/manage/logins' },
   ] : [];
 

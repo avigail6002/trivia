@@ -73,12 +73,26 @@ function clampPct(v) {
 const isNum = (v) => v !== '' && v !== null && v !== undefined && !Number.isNaN(Number(v));
 const isBlank = (v) => v === '' || v === null || v === undefined;
 
+// ---------- שגיאות שמירה ליד השדה ----------
+// at – איפה בטופס מוצגת ההודעה (לרוב ה-id של השדה), id – השדה שמסומן באדום ומקבל את הסמן (null = אף שדה מסוים)
+const bad = (at, msg, id = at, extra = {}) => ({ at, msg, id, ...extra });
+// aria-invalid לשדה – מסמן אותו באדום (ב-CSS)
+const invalid = (err, id) => (err?.id === id ? true : undefined);
+// ההודעה עצמה. data-save-err – אליה גוללים אחרי ניסיון שמירה. key=seq – האנימציה חוזרת בכל ניסיון
+function SaveError({ err, at, when = true }) {
+  if (!err || err.at !== at || !when) return null;
+  return <p key={err.seq} className="q-err" role="alert" data-save-err>⚠ {err.msg}</p>;
+}
+
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
 // types: הסוגים שאפשר לבחור. במאגר השאלות – גם "שדה מוקשים" (BANK_TYPES); בעורך המשחק וברשימות הרעיונות – רק מה שהמשחק מריץ
 export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER }) {
   const [form, setForm] = useState(EMPTY);
-  const [error, setError] = useState('');
+  // שגיאת שמירה: { msg, at, id, seq } – at: איפה בטופס מוצגת ההודעה, id: השדה שמסומן ומקבל את הסמן,
+  // seq: מתחלף בכל ניסיון שמירה (גלילה אל ההודעה). בלי at (למשל שגיאה מהשרת) – ההודעה בראש הטופס
+  const [error, setError] = useState(null);
+  const errSeq = useRef(0);
   const [busy, setBusy] = useState(false);
   const focusKey = useRef(null);
   const draftId = useRef(null);      // הטיוטה שממנה נפתח הטופס (אם נפתח מטיוטה)
@@ -98,7 +112,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       const d = question._draft;
       draftId.current = d.did;
       setForm({ ...EMPTY, ...d.form, options: withKeys(d.form?.options || []), media: toMediaList(d.form?.media), cells: toCells(d.form?.cells) });
-      setError('');
+      setError(null);
       return;
     }
     draftId.current = null;
@@ -136,7 +150,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       team_points: question.team_points ?? TEAM_Q.POINTS,
       hit_bonus: question.hit_bonus ?? TEAM_Q.BONUS,
     });
-    setError('');
+    setError(null);
   }, [question]);
 
   const { type } = form;
@@ -177,64 +191,87 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     return { ...f, options: list, ask_option: nextAsk };
   });
 
+  // הבעיה הראשונה בטופס, או null אם הכול תקין. ההודעה מוצגת ליד השדה – ראו bad()
   const validate = () => {
-    if (!form.text.trim()) return type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : type === 'team_word' ? 'יש לכתוב את הרמז' : 'יש לכתוב את נוסח השאלה';
+    if (!form.text.trim()) return bad('f_text', type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : type === 'team_word' ? 'יש לכתוב את הרמז' : 'יש לכתוב את נוסח השאלה');
     if (hasOptions) {
-      const filled = form.options.filter((o) => o.text.trim());
-      if (filled.length !== form.options.length) return 'יש תשובה ללא טקסט – מלאו אותה או הסירו אותה';
-      if (filled.length < MIN_OPTS) return 'צריך לפחות שתי תשובות';
-      if (filled.length > MAX_OPTS) return 'אפשר עד ארבע תשובות';
+      const empty = form.options.findIndex((o) => !o.text.trim());
+      if (empty >= 0) return bad('options', 'התשובה ריקה – מלאו אותה או הסירו אותה (✕)', `f_opt${empty}`, { idx: empty });
+      if (form.options.length < MIN_OPTS) return bad('options', 'צריך לפחות שתי תשובות', null);
+      if (form.options.length > MAX_OPTS) return bad('options', 'אפשר עד ארבע תשובות', null);
     }
     if (isChoice) {
-      if (form.options.some((o) => !isNum(o.percent))) return 'יש לקבוע אחוז לכל תשובה';
-      if (form.options.some((o) => Number(o.percent) < 0 || Number(o.percent) > 100)) return 'האחוז חייב להיות בין 0 ל-100';
-      if (!form.options.some((o) => Number(o.percent) > 0)) return 'לפחות תשובה אחת צריכה להיות חמה (מעל 0%)';
+      const noPct = form.options.findIndex((o) => !isNum(o.percent));
+      if (noPct >= 0) return bad('options', 'יש לקבוע אחוז לתשובה הזו', `f_pct${noPct}`, { idx: noPct });
+      const outPct = form.options.findIndex((o) => Number(o.percent) < 0 || Number(o.percent) > 100);
+      if (outPct >= 0) return bad('options', 'האחוז חייב להיות בין 0 ל-100', `f_pct${outPct}`, { idx: outPct });
+      if (!form.options.some((o) => Number(o.percent) > 0)) return bad('options', 'לפחות תשובה אחת צריכה להיות חמה (מעל 0%)', null);
     }
     if (isPoll) {
       const a = Number(form.ask_option);
-      if (!(a >= 1 && a <= form.options.length)) return 'יש לבחור על איזו תשובה שואלים בשלב ההערכה';
+      if (!(a >= 1 && a <= form.options.length)) return bad('options', 'יש לסמן ★ על איזו תשובה שואלים בשלב ההערכה', null);
     }
     if (type === 'number') {
-      if (!isNum(form.answer_value)) return 'יש להזין את התשובה הנכונה (מספר)';
+      if (!isNum(form.answer_value)) return bad('f_ans', 'יש להזין את התשובה הנכונה (מספר)');
       if (!Number.isInteger(Number(form.answer_value)) || Number(form.answer_value) < 0) {
-        return 'בטלפון מקישים מספרים שלמים בלבד – התשובה צריכה להיות מספר שלם וחיובי (השתמשו ביחידה, למשל "במיליונים")';
+        return bad('f_ans', 'בטלפון מקישים מספרים שלמים בלבד – התשובה צריכה להיות מספר שלם וחיובי (השתמשו ביחידה, למשל "במיליונים")');
       }
-      if (form.tolerance !== '' && !(Number(form.tolerance) > 0)) return 'גבול הטעות חייב להיות מספר חיובי';
-      if (form.scale === 'log' && form.tolerance !== '' && !(Number(form.tolerance) > 1)) return 'בסולם יחסי K חייב להיות גדול מ-1';
-      if (form.scale === 'log' && Number(form.answer_value) <= 0) return 'בסולם יחסי התשובה חייבת להיות גדולה מ-0';
+      if (form.tolerance !== '' && !(Number(form.tolerance) > 0)) return bad('f_tol', 'גבול הטעות חייב להיות מספר חיובי');
+      if (form.scale === 'log' && form.tolerance !== '' && !(Number(form.tolerance) > 1)) return bad('f_tol', 'בסולם יחסי K חייב להיות גדול מ-1');
+      if (form.scale === 'log' && Number(form.answer_value) <= 0) return bad('f_ans', 'בסולם יחסי התשובה חייבת להיות גדולה מ-0');
       const needsRange = form.scale === 'linear' || (form.scale === 'percent' && Number(form.answer_value) === 0);
       if (needsRange && !(Number(form.tolerance) > 0)) {
-        return form.scale === 'linear' ? 'בסולם ליניארי חובה לקבוע טווח' : 'כשהתשובה היא 0 משתמשים בטווח ליניארי – יש לקבוע אותו';
+        return bad('f_tol', form.scale === 'linear' ? 'בסולם ליניארי חובה לקבוע טווח' : 'כשהתשובה היא 0 משתמשים בטווח ליניארי – יש לקבוע אותו');
       }
     }
     if (type === 'boom' && !form.target_random) {
       const t = Number(form.target);
-      if (form.target === '' || !Number.isInteger(t) || t < 0 || t > BOOM_MAX) return 'המספר הסודי חייב להיות מספר שלם חיובי (עד 9 ספרות)';
+      if (form.target === '' || !Number.isInteger(t) || t < 0 || t > BOOM_MAX) return bad('f_target', 'המספר הסודי חייב להיות מספר שלם חיובי (עד 9 ספרות)');
     }
     if (type === 'mines') {
-      const msg = minesProblem(form.cells);
-      if (msg) return msg;
+      const m = minesIssue(form.cells);
+      if (m) return bad('cells', m.msg, null, { list: m.list });
       const p = Number(form.pool);
-      if (!Number.isInteger(p) || p < 1 || p > MINES.POOL_MAX) return `הנקודות לחלוקה – מספר שלם בין 1 ל-${MINES.POOL_MAX}`;
+      if (!Number.isInteger(p) || p < 1 || p > MINES.POOL_MAX) return bad('f_pool', `הנקודות לחלוקה – מספר שלם בין 1 ל-${MINES.POOL_MAX}`);
       const n = Number(form.players);
-      if (!Number.isInteger(n) || n < MINES.MIN_PLAYERS || n > MINES.MAX_PLAYERS) return `מספר המתמודדים – בין ${MINES.MIN_PLAYERS} ל-${MINES.MAX_PLAYERS}`;
+      if (!Number.isInteger(n) || n < MINES.MIN_PLAYERS || n > MINES.MAX_PLAYERS) return bad('f_players', `מספר המתמודדים – בין ${MINES.MIN_PLAYERS} ל-${MINES.MAX_PLAYERS}`);
       const t = Number(form.time_limit_sec);
-      if (!Number.isInteger(t) || t < MINES.MIN_TURN || t > MINES.MAX_TURN) return `הזמן לכל תור – בין ${MINES.MIN_TURN} ל-${MINES.MAX_TURN} שניות`;
+      if (!Number.isInteger(t) || t < MINES.MIN_TURN || t > MINES.MAX_TURN) return bad('f_time', `הזמן לכל תור – בין ${MINES.MIN_TURN} ל-${MINES.MAX_TURN} שניות`);
     } else if (isTeam) {
-      const msg = teamProblem(form);
-      if (msg) return msg;
+      const t = teamIssue(form);
+      if (t) return t;
     } else if (type !== 'boom') {
       const t = Number(form.time_limit_sec);
-      if (!t || t < 5 || t > 120) return 'זמן המענה חייב להיות בין 5 ל-120 שניות';
+      if (!t || t < 5 || t > 120) return bad('f_time', 'זמן המענה חייב להיות בין 5 ל-120 שניות');
     }
-    for (const [k, l] of [['show_sec', 'זמן הצגת השאלה'], ['options_sec', 'זמן הצגת האפשרויות']]) {
+    for (const [k, id, l] of [['show_sec', 'f_show', 'זמן הצגת השאלה'], ['options_sec', 'f_opts', 'זמן הצגת האפשרויות']]) {
       if (k === 'options_sec' && !(isChoice || isPoll)) continue;
       if (form[k] === '' || form[k] == null) continue;
       const n = Number(form[k]);
-      if (!Number.isFinite(n) || n < 0 || n > 120) return `${l} חייב להיות בין 0 ל-120 שניות (או ריק)`;
+      if (!Number.isFinite(n) || n < 0 || n > 120) return bad(id, `${l} חייב להיות בין 0 ל-120 שניות (או ריק)`);
     }
-    return '';
+    return null;
   };
+
+  // אחרי ניסיון שמירה שנכשל: כשמתקנים את השדה – ההודעה שלו נעלמת (או מתעדכנת, אם הוא עדיין לא תקין). בלי לגלול שוב
+  useEffect(() => {
+    setError((e) => {
+      if (!e?.at) return e;
+      const v = validate();
+      return v && v.at === e.at ? { ...v, seq: e.seq } : null;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form]);
+
+  // שמירה שנכשלה: גוללים אל ההודעה (ליד השדה הבעייתי) ומעמידים את הסמן בשדה עצמו
+  useEffect(() => {
+    if (!error?.seq) return;
+    const el = document.querySelector('.dialog-body [data-save-err]');
+    if (!el) return;
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+    if (error.id) document.getElementById(error.id)?.focus({ preventScroll: true });
+  }, [error?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buildBody = () => {
     const body = {
@@ -296,8 +333,8 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   };
 
   const handleSubmit = async () => {
-    const msg = validate();
-    if (msg) { setError(msg); return; }
+    const problem = validate();
+    if (problem) { setError({ ...problem, seq: ++errSeq.current }); return; }
     const body = buildBody();
     setBusy(true);
     try {
@@ -309,7 +346,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       draftId.current = null;
       onSaved(!isEdit, saved);
     } catch (err) {
-      setError(err.message);
+      setError({ msg: err.message, seq: ++errSeq.current });
     } finally {
       setBusy(false);
     }
@@ -344,7 +381,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}
     >
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && !error.at && <div key={error.seq} className="alert alert-error" role="alert" data-save-err>{error.msg}</div>}
 
       {/* הסוגים הרגילים, ומתחתם – בנפרד – השאלות הקבוצתיות (רק אם הן ברשימת הסוגים שמותר לבחור כאן) */}
       {TYPE_GROUPS.map((g) => {
@@ -383,13 +420,14 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           {type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)'
             : type === 'team_word' ? 'הרמז (מוצג על המסך מעל הלוח)' : type === 'team_number' ? 'נוסח השאלה (מוצג על המסך)' : 'נוסח השאלה'}
         </label>
-        <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} />
+        <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} aria-invalid={invalid(error, 'f_text')} />
+        <SaveError err={error} at="f_text" />
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
         {type === 'team_word' && <p className="hint">משפט קצר שמוביל למילה. המילה עצמה לא מוצגת – רק משבצות ריקות לפי מספר האותיות.</p>}
       </div>
 
       {hasOptions && (
-        <fieldset className="options">
+        <fieldset className={`options ${error?.at === 'options' && error.idx == null ? 'has-error' : ''}`}>
           <legend>
             תשובות ({form.options.length}/{MAX_OPTS})
             {isChoice && <span className="legend-hint"> · כמה כל תשובה "חמה"? 100% = מדויק, 0% = קפוא</span>}
@@ -415,7 +453,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                 <div className="qopt-main">
                   <span className="opt-num">{i + 1}</span>
                   <input
-                    type="text" value={o.text} placeholder={`תשובה ${i + 1}`}
+                    type="text" id={`f_opt${i}`} value={o.text} placeholder={`תשובה ${i + 1}`} aria-invalid={invalid(error, `f_opt${i}`)}
                     ref={(el) => { if (el && focusKey.current === o.key) { el.focus(); focusKey.current = null; } }}
                     onChange={(e) => setOpt(i, { text: e.target.value })}
                     onKeyDown={(e) => {
@@ -451,9 +489,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                       onChange={(e) => setOpt(i, { percent: Number(e.target.value) })}
                     />
                     <input
-                      type="number" min="0" max="100" className="pct-input" value={o.percent}
+                      type="number" min="0" max="100" className="pct-input" id={`f_pct${i}`} value={o.percent}
                       onChange={(e) => setOpt(i, { percent: clampPct(e.target.value) })}
-                      aria-label="אחוז"
+                      aria-label="אחוז" aria-invalid={invalid(error, `f_pct${i}`)}
                     />
                     <span className="presets">
                       {PRESETS.map((p) => (
@@ -465,10 +503,12 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                     </span>
                   </div>
                 )}
+                <SaveError err={error} at="options" when={error?.idx === i} />
               </div>
             );
           })}
 
+          <SaveError err={error} at="options" when={error?.idx == null} />
           <div className="options-foot">
             <button type="button" className="btn btn-outline btn-sm" disabled={form.options.length >= MAX_OPTS} onClick={addOption}>+ הוספת תשובה</button>
             {isChoice && <button type="button" className="btn btn-ghost btn-sm" onClick={sortHot}>מיון מהחם לקר ↓</button>}
@@ -487,11 +527,11 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         </fieldset>
       )}
 
-      {type === 'number' && <NumberFields form={form} setForm={setForm} />}
-      {type === 'boom' && <BoomFields form={form} setForm={setForm} />}
-      {type === 'mines' && <MinesFields form={form} setForm={setForm} />}
-      {type === 'team_number' && <TeamNumberFields form={form} setForm={setForm} />}
-      {type === 'team_word' && <TeamWordFields form={form} setForm={setForm} />}
+      {type === 'number' && <NumberFields form={form} setForm={setForm} err={error} />}
+      {type === 'boom' && <BoomFields form={form} setForm={setForm} err={error} />}
+      {type === 'mines' && <MinesFields form={form} setForm={setForm} err={error} />}
+      {type === 'team_number' && <TeamNumberFields form={form} setForm={setForm} err={error} />}
+      {type === 'team_word' && <TeamWordFields form={form} setForm={setForm} err={error} />}
 
       {type !== 'mines' && !isTeam && <MediaFields form={form} setForm={setForm} isBoom={type === 'boom'} />}
 
@@ -517,8 +557,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
             <label htmlFor="f_time">{type === 'mines' ? 'זמן לכל תור (שניות)' : 'זמן מענה (שניות)'}</label>
             <input
               type="number" id="f_time" min="5" max={type === 'mines' ? MINES.MAX_TURN : 120}
-              value={form.time_limit_sec} onChange={set('time_limit_sec')}
+              value={form.time_limit_sec} onChange={set('time_limit_sec')} aria-invalid={invalid(error, 'f_time')}
             />
+            <SaveError err={error} at="f_time" />
             {type === 'mines' && <p className="hint">כמה זמן יש לשחקן שבתור להקיש. מי שלא מקיש בזמן – מודח.</p>}
           </div>
         )}
@@ -527,8 +568,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           <input
             type="number" id="f_show" min="0" max="120"
             placeholder={(type === 'boom' ? timing?.boom_show_sec : timing?.show_sec) != null ? String(type === 'boom' ? timing.boom_show_sec : timing.show_sec) : 'ברירת מחדל'}
-            value={form.show_sec} onChange={set('show_sec')}
+            value={form.show_sec} onChange={set('show_sec')} aria-invalid={invalid(error, 'f_show')}
           />
+          <SaveError err={error} at="f_show" />
           <p className="hint">{type === 'boom' ? 'ריק = ברירת המחדל לשאלת בום. השאלה מוצגת אחרי כרטיס "בום!" ולפני מסך הניחושים.'
             : isTeam ? 'ריק = לפי המשחק. כמה זמן מוצג כרטיס הסבב (השאלה ואיך מקישים) לפני שמתחילים לנחש.'
               : 'ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.'}</p>
@@ -539,8 +581,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
             <input
               type="number" id="f_opts" min="0" max="120"
               placeholder={timing?.options_sec != null ? String(timing.options_sec) : 'ברירת מחדל'}
-              value={form.options_sec} onChange={set('options_sec')}
+              value={form.options_sec} onChange={set('options_sec')} aria-invalid={invalid(error, 'f_opts')}
             />
+            <SaveError err={error} at="f_opts" />
             <p className="hint">ריק = לפי המשחק. מתאים לשאלה ארוכה או עם מדיה.</p>
           </div>
         )}
@@ -594,7 +637,7 @@ function CategoryPicker({ value, categories, onChange }) {
 }
 
 // ---------- שאלה מספרית ----------
-function NumberFields({ form, setForm }) {
+function NumberFields({ form, setForm, err }) {
   const [guess, setGuess] = useState('');
   const sc = SCALES[form.scale] || SCALES.percent;
   const truth = Number(form.answer_value);
@@ -616,7 +659,8 @@ function NumberFields({ form, setForm }) {
       <div className="row">
         <div className="field">
           <label htmlFor="f_ans">התשובה הנכונה</label>
-          <input type="number" id="f_ans" min="0" step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם" />
+          <input type="number" id="f_ans" min="0" step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם" aria-invalid={invalid(err, 'f_ans')} />
+          <SaveError err={err} at="f_ans" />
         </div>
         <div className="field">
           <label htmlFor="f_unit">יחידה (לא חובה)</label>
@@ -639,10 +683,11 @@ function NumberFields({ form, setForm }) {
         <label htmlFor="f_tol">{zeroTruth ? 'טווח (התשובה 0, לכן הסולם ליניארי)' : sc.tolLabel}</label>
         <input
           type="number" id="f_tol" min="0" step="any" value={form.tolerance} placeholder={zeroTruth ? 'חובה' : tolPlaceholder}
-          onChange={(e) => setF({ tolerance: e.target.value })}
+          onChange={(e) => setF({ tolerance: e.target.value })} aria-invalid={invalid(err, 'f_tol')}
         />
         <span className="hint">{zeroTruth ? 'יחידות' : sc.tolUnit}</span>
       </div>
+      <SaveError err={err} at="f_tol" />
 
       <div className="preview-box">
         <div className="preview-try">
@@ -693,7 +738,7 @@ function PreviewLine({ form, guess, unit }) {
 }
 
 // ---------- שאלת בום ----------
-function BoomFields({ form, setForm }) {
+function BoomFields({ form, setForm, err }) {
   const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
   const t = Number(form.target);
   const validTarget = form.target !== '' && Number.isInteger(t) && t >= 0 && t <= BOOM_MAX;
@@ -712,14 +757,15 @@ function BoomFields({ form, setForm }) {
           <b>מספר קבוע</b>
           <small>
             <input
-              type="number" min="0" max={BOOM_MAX} className="target-input" value={form.target} placeholder="למשל 10341"
-              onFocus={() => setF({ target_random: false })}
+              type="number" id="f_target" min="0" max={BOOM_MAX} className="target-input" value={form.target} placeholder="למשל 10341"
+              onFocus={() => setF({ target_random: false })} aria-invalid={invalid(err, 'f_target')}
               onChange={(e) => setF({ target: e.target.value.replace(/\D/g, '').slice(0, 9), target_random: false })}
             />
             <span> כל מספר שלם, גם מעל 9999 (עד 9 ספרות)</span>
           </small>
         </label>
       </div>
+      <SaveError err={err} at="f_target" />
       <label className="check-line">
         <input type="checkbox" checked={form.target_prime} onChange={(e) => setF({ target_prime: e.target.checked })} />
         ראשוני בלבד – ההגרלה תבחר רק מספר ראשוני
@@ -740,17 +786,19 @@ function BoomFields({ form, setForm }) {
 }
 
 // ---------- שדה מוקשים ----------
-// בעיה במאגר התשובות (לשמירה ולהדמיה), או '' אם הוא תקין. שורות ריקות לא נחשבות
-function minesProblem(cells = []) {
+// בעיה במאגר התשובות (לשמירה ולהדמיה): { msg, list } – list: איזו רשימה צריך לתקן ('ok' / 'mine', בלי = שתיהן); או null.
+// שורות ריקות לא נחשבות
+function minesIssue(cells = []) {
   const list = filledCells(cells);
   const texts = list.map((c) => c.text.trim());
-  if (list.length < MINES.MIN_ANSWERS) return `צריך לפחות ${MINES.MIN_ANSWERS} תשובות כדי למלא את הלוח – יש ${list.length}`;
-  if (list.length > MINES.MAX_ANSWERS) return `עד ${MINES.MAX_ANSWERS} תשובות בשאלה`;
-  if (texts.some((t) => t.length > MINES.TEXT_MAX)) return `הטקסט בכל תשובה – עד ${MINES.TEXT_MAX} תווים`;
-  if (!list.some((c) => c.ok)) return 'צריכה להיות לפחות תשובה נכונה אחת';
-  if (list.every((c) => c.ok)) return 'צריך לפחות מוקש אחד';
-  return '';
+  if (list.length < MINES.MIN_ANSWERS) return { msg: `צריך לפחות ${MINES.MIN_ANSWERS} תשובות כדי למלא את הלוח – יש ${list.length}` };
+  if (list.length > MINES.MAX_ANSWERS) return { msg: `עד ${MINES.MAX_ANSWERS} תשובות בשאלה` };
+  if (texts.some((t) => t.length > MINES.TEXT_MAX)) return { msg: `הטקסט בכל תשובה – עד ${MINES.TEXT_MAX} תווים` };
+  if (!list.some((c) => c.ok)) return { msg: 'צריכה להיות לפחות תשובה נכונה אחת', list: 'ok' };
+  if (list.every((c) => c.ok)) return { msg: 'צריך לפחות מוקש אחד', list: 'mine' };
+  return null;
 }
+const minesProblem = (cells) => minesIssue(cells)?.msg || '';
 
 // תשובות שחוזרות באותו טקסט – מותר לשמור, רק מזהירים. מחזיר [{ key, text, n, mixed }] (mixed = גם נכונה וגם מוקש)
 const dupKey = (t) => t.trim().replace(/\s+/g, ' ');
@@ -767,7 +815,7 @@ function minesDups(list) {
 }
 
 // רשימת תשובות מסוג אחד (נכונות / מוקשים). Enter – שורה חדשה; הדבקה של כמה שורות – כל שורה לתשובה נפרדת
-function MinesList({ ok, cells, setForm, dups }) {
+function MinesList({ ok, cells, setForm, dups, flagged }) {
   const focusKey = useRef(null);
   const rows = cells.filter((c) => c.ok === ok);
   const filled = rows.filter((c) => c.text.trim()).length;
@@ -789,7 +837,7 @@ function MinesList({ ok, cells, setForm, dups }) {
     addAfter(c.key, c.text.trim() ? lines : lines.slice(1));
   };
   return (
-    <div className={`mines-list ${ok ? 'is-ok' : 'is-mine'}`}>
+    <div className={`mines-list ${ok ? 'is-ok' : 'is-mine'} ${flagged ? 'has-error' : ''}`}>
       <div className="mines-list-h">
         <b>{ok ? '✓ תשובות נכונות' : '💣 מוקשים'}</b>
         <span className="mines-list-n">{filled}</span>
@@ -826,7 +874,7 @@ function MinesList({ ok, cells, setForm, dups }) {
   );
 }
 
-function MinesFields({ form, setForm }) {
+function MinesFields({ form, setForm, err }) {
   const cells = form.cells || [];
   const list = filledCells(cells);
   const nSafe = list.filter((c) => c.ok).length;
@@ -838,6 +886,8 @@ function MinesFields({ form, setForm }) {
   const dups = minesDups(list);
   const dupSet = new Set(dups.map((d) => d.key));
   const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  // שגיאת שמירה במאגר: מסמנים את הרשימה שצריך להשלים (או את שתיהן)
+  const flag = (kind) => err?.at === 'cells' && (!err.list || err.list === kind);
   const preview = () => window.open(minesDemoUrl({ text: form.text, options: list, pool, time_limit_sec: form.time_limit_sec, players, turn_mode: form.turn_mode }), '_blank', 'noopener');
   return (
     <fieldset className="options mines-fields">
@@ -846,9 +896,10 @@ function MinesFields({ form, setForm }) {
         <span className="legend-hint"> · על הלוח מוצגות 9 בכל רגע. כל תשובה שנחשפת נרשמת בצד המסך ומתחלפת באחרת מהמאגר</span>
       </legend>
       <div className="mines-cols">
-        <MinesList ok cells={cells} setForm={setForm} dups={dupSet} />
-        <MinesList ok={false} cells={cells} setForm={setForm} dups={dupSet} />
+        <MinesList ok cells={cells} setForm={setForm} dups={dupSet} flagged={flag('ok')} />
+        <MinesList ok={false} cells={cells} setForm={setForm} dups={dupSet} flagged={flag('mine')} />
       </div>
+      <SaveError err={err} at="cells" />
       {dups.length > 0 && (
         <p className="soft-warn">
           שימו לב: יש תשובות עם אותו טקסט –{' '}
@@ -874,12 +925,14 @@ function MinesFields({ form, setForm }) {
       <div className="row mines-settings">
         <div className="field">
           <label htmlFor="f_players">👥 מתמודדים</label>
-          <input type="number" id="f_players" min={MINES.MIN_PLAYERS} max={MINES.MAX_PLAYERS} value={form.players} onChange={(e) => setF({ players: e.target.value })} />
+          <input type="number" id="f_players" min={MINES.MIN_PLAYERS} max={MINES.MAX_PLAYERS} value={form.players} onChange={(e) => setF({ players: e.target.value })} aria-invalid={invalid(err, 'f_players')} />
+          <SaveError err={err} at="f_players" />
           <p className="hint">כמה שחקנים משחקים בלוח ({MINES.MIN_PLAYERS}–{MINES.MAX_PLAYERS}). במסך הכי טוב 4–6; מעל 8 – אייקונים קטנים, והתורות מגיעים לאט</p>
         </div>
         <div className="field">
           <label htmlFor="f_pool">🏆 נקודות לחלוקה בין השורדים</label>
-          <input type="number" id="f_pool" min="1" max={MINES.POOL_MAX} step="1" value={form.pool} onChange={(e) => setF({ pool: e.target.value })} />
+          <input type="number" id="f_pool" min="1" max={MINES.POOL_MAX} step="1" value={form.pool} onChange={(e) => setF({ pool: e.target.value })} aria-invalid={invalid(err, 'f_pool')} />
+          <SaveError err={err} at="f_pool" />
           <p className="hint">
             כולם שרדו – <b>{share(players)}</b> לכל אחד · שרדו 2 – <b>{share(2)}</b> · שרד אחד – <b>{share(1)}</b> · אף אחד – אף אחד לא זוכה
           </p>
@@ -909,34 +962,37 @@ function MinesFields({ form, setForm }) {
 }
 
 // ---------- שאלות קבוצתיות: אש נגד קרח ----------
-// הבדיקות כמו בשרת: בעיה ראשונה שנמצאה, או '' אם הכול תקין
+// הבדיקות כמו בשרת: הבעיה הראשונה שנמצאה (כמו bad() – עם השדה שלידו מוצגת ההודעה), או null אם הכול תקין
 const intIn = (v, lo, hi) => { const n = Number(v); return !isBlank(v) && Number.isInteger(n) && n >= lo && n <= hi; };
-function teamProblem(form) {
+function teamIssue(form) {
   const type = typeOf(form.type);
   if (type === 'team_number') {
-    if (!isNum(form.answer_value)) return 'יש להזין את המספר הסודי';
+    if (!isNum(form.answer_value)) return bad('f_tans', 'יש להזין את המספר הסודי');
     const a = Number(form.answer_value);
-    if (!Number.isInteger(a) || a < 0 || a > TEAM_Q.ANS_MAX) return 'המספר הסודי – מספר שלם בין 0 ל-999,999,999 (בטלפון אי אפשר להקיש נקודה עשרונית)';
+    if (!Number.isInteger(a) || a < 0 || a > TEAM_Q.ANS_MAX) return bad('f_tans', 'המספר הסודי – מספר שלם בין 0 ל-999,999,999 (בטלפון אי אפשר להקיש נקודה עשרונית)');
     const hasMin = !isBlank(form.range_min);
     const hasMax = !isBlank(form.range_max);
-    if (hasMin !== hasMax) return 'בטווח לרמז ממלאים את שני הערכים (או משאירים את שניהם ריקים)';
+    if (hasMin !== hasMax) return bad('range', 'בטווח לרמז ממלאים את שני הערכים (או משאירים את שניהם ריקים)', hasMin ? 'f_rmax' : 'f_rmin');
     if (hasMin) {
-      if (!intIn(form.range_min, 0, TEAM_Q.ANS_MAX) || !intIn(form.range_max, 0, TEAM_Q.ANS_MAX)) return 'הטווח לרמז – מספרים שלמים וחיוביים';
-      if (Number(form.range_min) >= Number(form.range_max)) return 'בטווח לרמז – הערך הראשון קטן מהשני';
-      if (a < Number(form.range_min) || a > Number(form.range_max)) return 'המספר הסודי חייב להיות בתוך הטווח לרמז';
+      if (!intIn(form.range_min, 0, TEAM_Q.ANS_MAX)) return bad('range', 'הטווח לרמז – מספרים שלמים וחיוביים', 'f_rmin');
+      if (!intIn(form.range_max, 0, TEAM_Q.ANS_MAX)) return bad('range', 'הטווח לרמז – מספרים שלמים וחיוביים', 'f_rmax');
+      if (Number(form.range_min) >= Number(form.range_max)) return bad('range', 'בטווח לרמז – הערך הראשון קטן מהשני', 'f_rmin');
+      if (a < Number(form.range_min) || a > Number(form.range_max)) return bad('f_tans', 'המספר הסודי חייב להיות בתוך הטווח לרמז');
     }
   }
   if (type === 'team_word') {
     const msg = teamWordProblem(form.word, form.decoys);
-    if (msg) return msg;
+    // הבעיה במילה עצמה, או רק באותיות המסיחות
+    if (msg) return bad('word', msg, teamWordProblem(form.word, '') ? 'f_word' : 'f_decoys');
     const b = Number(form.burn_sec);
-    if (!intIn(form.burn_sec, 0, TEAM_Q.BURN_MAX) || (b > 0 && b < TEAM_Q.BURN_MIN)) return `העלמת אות – 0 (כבוי) או בין ${TEAM_Q.BURN_MIN} ל-${TEAM_Q.BURN_MAX} שניות`;
+    if (!intIn(form.burn_sec, 0, TEAM_Q.BURN_MAX) || (b > 0 && b < TEAM_Q.BURN_MIN)) return bad('f_burn', `העלמת אות – 0 (כבוי) או בין ${TEAM_Q.BURN_MIN} ל-${TEAM_Q.BURN_MAX} שניות`);
   }
-  if (!intIn(form.time_limit_sec, TEAM_Q.MIN_SEC, TEAM_Q.MAX_SEC)) return `אורך הסבב – בין ${TEAM_Q.MIN_SEC} ל-${TEAM_Q.MAX_SEC} שניות`;
-  if (!intIn(form.team_points, 0, TEAM_Q.PTS_MAX)) return `הנקודות לקבוצה המנצחת – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`;
-  if (!intIn(form.hit_bonus, 0, TEAM_Q.PTS_MAX)) return `בונוס הפגיעה – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`;
-  return '';
+  if (!intIn(form.time_limit_sec, TEAM_Q.MIN_SEC, TEAM_Q.MAX_SEC)) return bad('f_round', `אורך הסבב – בין ${TEAM_Q.MIN_SEC} ל-${TEAM_Q.MAX_SEC} שניות`);
+  if (!intIn(form.team_points, 0, TEAM_Q.PTS_MAX)) return bad('f_tpts', `הנקודות לקבוצה המנצחת – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`);
+  if (!intIn(form.hit_bonus, 0, TEAM_Q.PTS_MAX)) return bad('f_tbonus', `בונוס הפגיעה – מספר שלם בין 0 ל-${TEAM_Q.PTS_MAX.toLocaleString('he-IL')}`);
+  return null;
 }
+const teamProblem = (form) => teamIssue(form)?.msg || '';
 
 // תג של המילה ששומעים בטלפון (באש ובקרח המילים הפוכות)
 function BandWord({ team, heat }) {
@@ -957,37 +1013,41 @@ function TeamDemoButton({ form, problem }) {
 }
 
 // השדות המשותפים: אורך הסבב, נקודות לקבוצה המנצחת, בונוס פגיעה (ובמילה – העלמת אות מיותרת)
-function TeamRoundFields({ form, setForm, word = false }) {
+function TeamRoundFields({ form, setForm, err, word = false }) {
   const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
   return (
     <div className="team-round">
       <div className="field">
         <label htmlFor="f_round">⏱ אורך הסבב</label>
         <span className="input-suffix">
-          <input type="number" id="f_round" min={TEAM_Q.MIN_SEC} max={TEAM_Q.MAX_SEC} step="5" value={form.time_limit_sec} onChange={(e) => setF({ time_limit_sec: e.target.value })} /> שניות
+          <input type="number" id="f_round" min={TEAM_Q.MIN_SEC} max={TEAM_Q.MAX_SEC} step="5" value={form.time_limit_sec} onChange={(e) => setF({ time_limit_sec: e.target.value })} aria-invalid={invalid(err, 'f_round')} /> שניות
         </span>
+        <SaveError err={err} at="f_round" />
         <p className="hint">כמה זמן מנחשים ({TEAM_Q.MIN_SEC}–{TEAM_Q.MAX_SEC}). פגיעה מדויקת עוצרת את הסבב מיד.</p>
       </div>
       <div className="field">
         <label htmlFor="f_tpts">🏆 נקודות לקבוצה המנצחת</label>
         <span className="input-suffix">
-          <input type="number" id="f_tpts" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.team_points} onChange={(e) => setF({ team_points: e.target.value })} /> נק׳
+          <input type="number" id="f_tpts" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.team_points} onChange={(e) => setF({ team_points: e.target.value })} aria-invalid={invalid(err, 'f_tpts')} /> נק׳
         </span>
+        <SaveError err={err} at="f_tpts" />
         <p className="hint">לכל מי שניחש לפחות פעם אחת בקבוצה המנצחת.</p>
       </div>
       <div className="field">
         <label htmlFor="f_tbonus">🎯 בונוס פגיעה</label>
         <span className="input-suffix">
-          <input type="number" id="f_tbonus" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.hit_bonus} onChange={(e) => setF({ hit_bonus: e.target.value })} /> נק׳
+          <input type="number" id="f_tbonus" min="0" max={TEAM_Q.PTS_MAX} step="10" value={form.hit_bonus} onChange={(e) => setF({ hit_bonus: e.target.value })} aria-invalid={invalid(err, 'f_tbonus')} /> נק׳
         </span>
+        <SaveError err={err} at="f_tbonus" />
         <p className="hint">למי שפגע בדיוק – בנוסף.</p>
       </div>
       {word && (
         <div className="field">
           <label htmlFor="f_burn">🔥❄ העלמת אות מיותרת</label>
           <span className="input-suffix">
-            כל <input type="number" id="f_burn" min="0" max={TEAM_Q.BURN_MAX} value={form.burn_sec} onChange={(e) => setF({ burn_sec: e.target.value })} /> שניות
+            כל <input type="number" id="f_burn" min="0" max={TEAM_Q.BURN_MAX} value={form.burn_sec} onChange={(e) => setF({ burn_sec: e.target.value })} aria-invalid={invalid(err, 'f_burn')} /> שניות
           </span>
+          <SaveError err={err} at="f_burn" />
           <p className="hint">הקבוצה המובילה מעלימה אות מסיחה מהלוח (האש שורפת, הקרח מנפץ). 0 = כבוי.</p>
         </div>
       )}
@@ -995,7 +1055,7 @@ function TeamRoundFields({ form, setForm, word = false }) {
   );
 }
 
-function TeamNumberFields({ form, setForm }) {
+function TeamNumberFields({ form, setForm, err }) {
   const [guess, setGuess] = useState('');
   const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
   const ans = Number(form.answer_value);
@@ -1016,7 +1076,8 @@ function TeamNumberFields({ form, setForm }) {
       <div className="row">
         <div className="field">
           <label htmlFor="f_tans">המספר הסודי (התשובה)</label>
-          <input type="number" id="f_tans" min="0" max={TEAM_Q.ANS_MAX} step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם, למשל 969" />
+          <input type="number" id="f_tans" min="0" max={TEAM_Q.ANS_MAX} step="1" value={form.answer_value} onChange={(e) => setF({ answer_value: e.target.value })} placeholder="מספר שלם, למשל 969" aria-invalid={invalid(err, 'f_tans')} />
+          <SaveError err={err} at="f_tans" />
           {hasAns && <p className="hint">בטלפון מקישים מספר וסולמית – או {String(ans).length} ספרות, ואז הניחוש נשלח לבד.</p>}
         </div>
         <div className="field">
@@ -1028,9 +1089,10 @@ function TeamNumberFields({ form, setForm }) {
       <div className="field team-range">
         <label htmlFor="f_rmin">טווח לרמז (לא חובה)</label>
         <span className="input-suffix">
-          בין <input type="number" id="f_rmin" min="0" value={form.range_min} onChange={(e) => setF({ range_min: e.target.value })} placeholder="1" aria-label="מ-" />
-          ל- <input type="number" id="f_rmax" min="0" value={form.range_max} onChange={(e) => setF({ range_max: e.target.value })} placeholder="1000" aria-label="עד" />{u}
+          בין <input type="number" id="f_rmin" min="0" value={form.range_min} onChange={(e) => setF({ range_min: e.target.value })} placeholder="1" aria-label="מ-" aria-invalid={invalid(err, 'f_rmin')} />
+          ל- <input type="number" id="f_rmax" min="0" value={form.range_max} onChange={(e) => setF({ range_max: e.target.value })} placeholder="1000" aria-label="עד" aria-invalid={invalid(err, 'f_rmax')} />{u}
         </span>
+        <SaveError err={err} at="range" />
         <p className="hint">מוצג על המסך כרמז ("בין 1 ל-1000"). ממלאים את שני הערכים, והמספר הסודי חייב להיות בתוכם.</p>
       </div>
 
@@ -1069,7 +1131,7 @@ function TeamNumberFields({ form, setForm }) {
         </p>
       </div>
 
-      <TeamRoundFields form={form} setForm={setForm} />
+      <TeamRoundFields form={form} setForm={setForm} err={err} />
 
       <div className="team-foot">
         <p className="hint team-explain">
@@ -1083,11 +1145,12 @@ function TeamNumberFields({ form, setForm }) {
   );
 }
 
-function TeamWordFields({ form, setForm }) {
+function TeamWordFields({ form, setForm, err }) {
   const [seed, setSeed] = useState(7);
   const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
   const w = cleanWord(form.word);
   const problem = teamWordProblem(form.word, form.decoys);
+  const saveErr = err?.at === 'word';  // ניסיון שמירה נכשל בגלל המילה או המסיחים
   const wordOk = w && !teamWordProblem(form.word, '');
   const letters = [...w].map(baseLetter);
   const uniq = new Set(letters).size;
@@ -1108,7 +1171,7 @@ function TeamWordFields({ form, setForm }) {
             <label htmlFor="f_word">המילה</label>
             <input
               type="text" id="f_word" className="team-word-input" maxLength={12} value={form.word} placeholder="למשל: גחלת"
-              aria-invalid={Boolean(w) && !wordOk} onChange={(e) => setF({ word: e.target.value })}
+              aria-invalid={(Boolean(w) && !wordOk) || invalid(err, 'f_word')} onChange={(e) => setF({ word: e.target.value })}
             />
             <p className="hint">אותיות עבריות בלבד, {TEAM_Q.WORD_MIN}–{TEAM_Q.WORD_MAX} אותיות.</p>
           </div>
@@ -1116,11 +1179,15 @@ function TeamWordFields({ form, setForm }) {
             <label htmlFor="f_decoys">אותיות מסיחות (לא חובה)</label>
             <input
               type="text" id="f_decoys" value={form.decoys} maxLength={20} onChange={(e) => setF({ decoys: e.target.value })}
+              aria-invalid={invalid(err, 'f_decoys')}
               placeholder={wordOk ? `עד ${room} אותיות, למשל: שרמקנ` : 'למשל: שרמקנ'}
             />
             <p className="hint">אותיות נוספות ללוח, כדי לבלבל. מה שחסר עד 9 – המערכת תשלים. אסור אות שנמצאת במילה.</p>
           </div>
-          {w && problem && <p className="field-error" role="alert">⚠ {problem}</p>}
+          {/* הבעיה מוצגת כבר בזמן ההקלדה; מילה ריקה – רק אחרי ניסיון שמירה. data-save-err – אליה גוללים */}
+          {(w || saveErr) && problem && (
+            <p key={saveErr ? err.seq : 'live'} className="field-error" role="alert" data-save-err={saveErr || undefined}>⚠ {problem}</p>
+          )}
           {wordOk && repeated.length > 0 && (
             <p className="soft-info">ℹ האות {repeated.join(', ')} חוזרת במילה – זה מותר: מקישים את אותה ספרה פעמיים.</p>
           )}
@@ -1154,7 +1221,7 @@ function TeamWordFields({ form, setForm }) {
         </div>
       </div>
 
-      <TeamRoundFields form={form} setForm={setForm} word />
+      <TeamRoundFields form={form} setForm={setForm} err={err} word />
 
       <div className="team-foot">
         <p className="hint team-explain">

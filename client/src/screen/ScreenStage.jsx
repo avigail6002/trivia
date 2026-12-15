@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, Logo, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
+import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
@@ -161,16 +161,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay }
         {showLB && <EveningBoard players={state.players} overlay sub={state.chapter ? `פרק ${state.chapter.number}` : null} />}
         {picker && <AvatarPicker players={state.players} />}
         <JoinToasts players={state.players} lobby={scene === 'lobby'} />
-        {state.paused && (
-          <div className="sx-paused">
-            <div className="sx-paused-in">
-              <Logo small />
-              <span className="sx-paused-ic">❄️</span>
-              <b>המשחק מוקפא</b>
-              <small>עוד רגע ממשיכים…</small>
-            </div>
-          </div>
-        )}
+        {state.paused && <PausedOverlay />}
         <InfoStrip state={state} />
         <SoundControls />
         {overlay}

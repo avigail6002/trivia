@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { useOnce, usePreClock } from './hooks.js';
-import { GoFlash, PreRing, PreTicker } from './PreView.jsx';
+import { GoFlash, KeyHint, PreDock, PreRing, PreTicker, hasPreTimer } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
   CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard,
@@ -107,8 +107,10 @@ export default function TeamView({ state, serverNow, overlay = false }) {
   const leftMs = playing && t?.end_at != null ? Math.max(0, t.end_at - now) : null;
   const sec = leftMs != null ? Math.ceil(leftMs / 1000) : null;
   const frac = leftMs != null ? clamp(leftMs / span, 0, 1) : 1;
-  const tLevel = sec == null ? '' : sec <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
-  const urgent = sec != null && sec <= 5 && !state.paused;
+  // בהקפאה – כמו בשאר המשחק: בלי צבעי הלחץ של הטיימר, בלי פתיל ובלי ספירה גדולה (השעון עומד מתחת לשכבת ההקפאה)
+  const paused = !!state.paused;
+  const tLevel = sec == null || paused ? '' : sec <= 5 ? 'sx-t-crit' : frac <= 0.25 ? 'sx-t-hot' : frac <= 0.5 ? 'sx-t-warm' : 'sx-t-calm';
+  const urgent = sec != null && sec <= 5 && !paused;
   const bestFire = heatOf(t?.best?.fire);
   const bestIce = heatOf(t?.best?.ice);
 
@@ -326,7 +328,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
     <div className={`fi-live fi-ph-${phase} ${tLevel}${urgent ? ' sx-urgent' : ''}`} style={{ '--lead': lead.toFixed(3) }}>
       <canvas ref={canvasRef} className="fi-canvas" aria-hidden />
       {urgent && <div className="sx-vignette fi-vig-pulse" aria-hidden />}
-      {playing && <div className="sx-fuse fi-fuse" aria-hidden><i style={{ width: `${(frac * 100).toFixed(2)}%` }} /></div>}
+      {playing && !paused && <div className="sx-fuse fi-fuse" aria-hidden><i style={{ width: `${(frac * 100).toFixed(2)}%` }} /></div>}
       {urgent && sec > 0 && <div className="sx-bigcount" key={`bc${sec}`} aria-hidden>{sec}</div>}
 
       <div className={`fi-stage fi-lay-${lay.tier}`}>
@@ -378,7 +380,9 @@ export default function TeamView({ state, serverNow, overlay = false }) {
         )}
 
         {phase === 'teams' && <SplitCenter teams={teams} overlay={overlay} drawing={drawing} drawEnd={(drawLen - drawOff) / 1000} waiting={roster.none} />}
-        {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} state={state} serverNow={serverNow} />}
+        {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} />}
+        {/* הטיימר של כרטיס הסבב – אותה גלולה בתחתית כמו בשאר השאלות (טבעת + אזהרה + "עוד רגע – מקישים!") */}
+        {phase === 'card' && t && hasPreTimer(state) && <PreDock key={`pre${idx}`} state={state} serverNow={serverNow} />}
         {phase === 'result' && res && <TeamResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} />}
         {phase === 'final' && (
           <FiFinal
@@ -456,21 +460,15 @@ function SplitCenter({ teams, overlay, drawing, drawEnd, waiting }) {
   );
 }
 
-// ---- כרטיס הסבב (שלב show): השאלה / הרמז + איך מקישים, עם טיימר ההצגה ----
-function TeamRoundCard({ t, q, kind, roundNo, state, serverNow }) {
-  const clock = usePreClock(state.pre, serverNow);
+// ---- כרטיס הסבב (שלב show): השאלה / הרמז + איך מקישים. הטיימר – בגלולה שבתחתית (PreDock), כמו בשאר המשחק ----
+function TeamRoundCard({ t, q, kind, roundNo }) {
   const num = kind === 'number';
   return (
     <RoundCard
       kicker={<>סבב {roundNo} · {num ? `מספר קבוצתי${t.unit ? ` · ${t.unit}` : ''}` : `מילה קבוצתית · ${t.length} אותיות`}</>}
       qid={`c${t.index}`} text={q?.text || ''}
       rules={roundRules(kind, { min: t.range?.min, max: t.range?.max, length: t.length, burnSec: t.burn_sec })}
-      footer={(
-        <div className="fi-card-foot">
-          {clock && <PreRing clock={clock} />}
-          <span className="sx-keyhint is-wait fi-wait">{clock?.manual ? 'ממתינים להתחלה…' : 'עוד רגע מקישים…'}</span>
-        </div>
-      )}
+      footer={<KeyHint stage="show" className="fi-wait" what={keysHint(kind, { min: t.range?.min, max: t.range?.max, length: t.length })} />}
     />
   );
 }

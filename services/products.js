@@ -57,14 +57,10 @@ function update(id, p) {
   return get(id);
 }
 
-// מוצר שכבר נרכש לא נמחק – רק מושבת
-function remove(id) {
-  const used = db.prepare('SELECT 1 FROM purchases WHERE product_id = ? LIMIT 1').get(Number(id));
-  if (used) {
-    db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(Number(id));
-    return { deactivated: true };
-  }
-  return { deleted: db.prepare('DELETE FROM products WHERE id = ?').run(Number(id)).changes > 0 };
+// מחיקה = העברה לארכיון (services/archive.js). הרכישות שמרו עותק של פרטי החבילה, כך שהן לא נפגעות; שחזור מחזיר אותה עם אותו מזהה
+function remove(id, by = null) {
+  const archiveId = require('./archive').move('product', Number(id), { reason: 'admin', by });
+  return { archived: Boolean(archiveId), archive_id: archiveId };
 }
 
 module.exports = { KINDS, get, list, listActive, validate, create, update, remove, toProduct, publicView };

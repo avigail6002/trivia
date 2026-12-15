@@ -67,10 +67,10 @@ export default function Coupons() {
   };
 
   const remove = async (c) => {
-    if (!(await confirm({ title: 'מחיקת קופון', text: `למחוק את הקופון ${c.code}? קופון שכבר נוצל רק יושבת.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    if (!(await confirm({ title: 'מחיקת קופון', text: `למחוק את הקופון ${c.code}? הוא יפסיק לעבוד מיד ויעבור לארכיון – משם אפשר לשחזר אותו או למחוק לצמיתות. הרכישות שנעשו בו נשארות.`, ok: 'מחיקה', tone: 'danger' }))) return;
     try {
-      const r = await api(`/api/admin/coupons/${c.id}`, { method: 'DELETE' });
-      toast(r.deactivated ? 'הקופון כבר נוצל ולכן הושבת' : 'הקופון נמחק');
+      await api(`/api/admin/coupons/${c.id}`, { method: 'DELETE' });
+      toast('הקופון הועבר לארכיון');
       reload();
     } catch (err) {
       toast(err.message, 'error');

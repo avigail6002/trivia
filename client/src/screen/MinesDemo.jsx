@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import { MINES, MINES_TURNS } from '../admin/heat.js';
-import { Embers, QuestionText, ThermalEdges } from './parts.jsx';
+import { Embers, PausedOverlay, QuestionText, ThermalEdges } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti, disposeConfetti } from './confetti.js';
 import '../styles/screen.css';
@@ -524,7 +524,7 @@ export default function MinesDemo() {
 
   return (
     <div
-      className={`sx-root sx-boom mn-root mn-ph-${s.phase}${leftSec != null && leftSec <= 3 ? ' sx-urgent' : ''}`}
+      className={`sx-root sx-boom mn-root mn-ph-${s.phase}${leftSec != null && leftSec <= 3 && !paused ? ' sx-urgent' : ''}${paused ? ' is-paused' : ''}`}
       style={{ '--temp': started ? Math.max(0.12, Math.min(0.9, 0.85 - risk)) : 0.5 }}
     >
       <div className="sx-bg" aria-hidden><i /><i /><i /></div>
@@ -705,6 +705,9 @@ export default function MinesDemo() {
         {s.phase === 'result' && <Result result={s.result} pool={pool} />}
         {s.phase === 'final' && <Final s={s} />}
       </div>
+
+      {/* הקפאה – אותה שכבה כמו במשחק */}
+      {paused && <PausedOverlay />}
 
       {!soundReady && <div className="mn-sound-hint sx-sound-hint">לחצו כדי להפעיל צלילים</div>}
 

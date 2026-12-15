@@ -1,14 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { TopBar, isBoomType } from './parts.jsx';
 import { useAutoFit, usePreClock } from './hooks.js';
+import { TIMED } from './heat.js';
 import { sound } from './sound.js';
 
 // שלבי ההכנה שלפני המענה (SPEC: intro → show → options → open). בשלבים האלה אין קבלת תגובות
 export const PRE_STAGES = ['intro', 'show', 'options', 'est_show'];
 
-// הטיימר מוצג רק בשלב האחרון לפני המענה. בהסבר אין טיימר, וגם לא בשאלה שאחריה עוד יבואו האפשרויות
+// הטיימר מוצג רק בשלב האחרון לפני המענה. בהסבר אין טיימר, וגם לא בשאלה שאחריה עוד יבואו האפשרויות.
+// גם בכרטיס הסבב של שאלה קבוצתית (show → team) – אותו טיימר כמו בשאר המשחק
 export const hasPreTimer = (state) => ['show', 'options', 'est_show'].includes(state.stage)
-  && ['open', 'est_open', 'boom'].includes(state.pre?.next);
+  && ['open', 'est_open', 'boom', 'team'].includes(state.pre?.next);
+
+// הנחיית ההקשה: בשלבי ההכנה – "עוד רגע" (מעומעם), בזמן המענה – "מקישים עכשיו" (ירוק ובולט).
+// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר. משותפת לשאלה הרגילה ולכרטיס הסבב הקבוצתי
+export function KeyHint({ stage, what, className = '' }) {
+  const pre = PRE_STAGES.includes(stage);
+  const live = TIMED.includes(stage);
+  return (
+    <span className={`sx-keyhint ${pre ? 'is-wait' : live ? 'is-live' : 'is-done'}${className ? ` ${className}` : ''}`}>
+      <i aria-hidden />{pre ? 'עוד רגע מקישים' : 'מקישים עכשיו'}: {what}
+    </span>
+  );
+}
 
 // שאלת בום: שלב show נפתח בכרטיס "בום!" (pre.card_ms), ורק אחריו מוצגות השאלה והטיימר.
 // מחזיר true כל עוד הכרטיס מוצג; מתעדכן לבד ברגע שהוא נגמר (ומחכה אם המשחק מוקפא – serverNow עומד)
@@ -51,7 +65,7 @@ export function PreDock({ state, serverNow }) {
   const pre = state.pre || {};
   const clock = usePreClock(state.pre, serverNow);
   const next = pre.next;
-  const hint = next === 'open' || next === 'est_open' ? 'עוד רגע – מקישים!'
+  const hint = next === 'open' || next === 'est_open' || next === 'team' ? 'עוד רגע – מקישים!'
     : next === 'boom' ? (state.question?.type === 'mines' ? 'עוד רגע – נכנסים לשדה!' : 'עוד רגע – מתחילים לנחש!') : null;
   return (
     <div className={`sx-pre ${clock && !clock.manual && clock.ms > 0 && clock.sec <= 3 ? 'is-urgent' : ''}`}>

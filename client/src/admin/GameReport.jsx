@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
+import { fmtDateTime } from '../components/format.js';
+import { useAuth } from '../auth.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
 import { STATUS, TEAM, TEAM_KEYS, bandOfAcc, fmt, fmtNum, isTeamKind, pct, pointsFor, speedOf, typeOf } from './heat.js';
 
 // יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
+// ריצות קודמות (?run=…): איפוס / התחלה מחדש שומרים את הדוח של הריצה (services/gameRuns.js), וכאן רואים אותו כמו שהיה.
 
 const KIND_LABEL = {
   answer: 'תשובה', estimate: 'הערכה', vote: 'הצבעה', gallery: 'מהיציע', guess: 'ניחוש בבום', bonus: 'בונוס בום', pick: 'הקשה בשדה',
@@ -19,6 +22,8 @@ const TEAM_OF_VALUE = { 1: 'fire', 2: 'ice' };
 const REASON = { score: 'ניקוד נמוך', timeout: 'לא הקיש בזמן (בום / שדה מוקשים)', boom: 'הפסיד בבום / עלה על מוקש' };
 const STAGE_NAME = { active: 'במשחק', eliminated: 'הודח', gallery: 'ביציע', spectator: 'צופה (הצטרף באמצע)' };
 const sec = (ms) => `${(Number(ms || 0) / 1000).toFixed(1)} שנ׳`;
+const RUN_HOW = { reset: 'איפוס', restart: 'התחלה מחדש' };
+const runLabel = (r) => `ריצה ${r.run_no} · ${fmtDateTime(r.started_at || r.saved_at)} · ${r.players} שחקנים`;
 
 // מה השחקן הקיש – בניסוח קריא
 function pressedText(a, q) {
@@ -102,14 +107,42 @@ export default function GameReport() {
   const { id } = useParams();
   const toast = useToast();
   const confirm = useConfirm();
+  const { isAdmin } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const runId = params.get('run') || '';
   const [data, setData] = useState(null);
+  const [runs, setRuns] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('players');
   const [pid, setPid] = useState(null);
   const [qid, setQid] = useState(null);
 
-  const load = useCallback(() => api(`/api/games/${id}/report`).then(setData).catch((e) => setError(e.message)), [id]);
+  const load = useCallback(() => {
+    api(`/api/games/${id}/runs`).then(setRuns).catch(() => setRuns([]));
+    return api(runId ? `/api/games/${id}/runs/${runId}` : `/api/games/${id}/report`)
+      .then((d) => { setError(''); setData(d); })
+      .catch((e) => setError(e.message));
+  }, [id, runId]);
   useEffect(() => { load(); }, [load]);
+  // מעבר בין ריצות: הבחירה של שחקן / שאלה מתאפסת, ובריצה שמורה אין לשונית ניקוי
+  const pickRun = (v) => {
+    setPid(null); setQid(null); setData(null);
+    if (v && tab === 'clean') setTab('players');
+    setParams(v ? { run: v } : {}, { replace: true });
+  };
+  const deleteRun = async () => {
+    const r = data?.run;
+    if (!r || !(await confirm({
+      title: `למחוק את ריצה ${r.run_no}?`,
+      text: isAdmin ? 'התוצאות של הריצה הזו יוסרו מהמשחק ויעברו לארכיון – משם אפשר להחזיר אותן.' : 'התוצאות של הריצה הזו יימחקו מהמשחק.',
+      ok: 'מחיקה', tone: 'danger',
+    }))) return;
+    try {
+      await api(`/api/games/${id}/runs/${r.id}`, { method: 'DELETE' });
+      toast(isAdmin ? `ריצה ${r.run_no} הועברה לארכיון` : `ריצה ${r.run_no} נמחקה`);
+      pickRun('');
+    } catch (e) { toast(e.message, 'error'); }
+  };
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -129,7 +162,14 @@ export default function GameReport() {
     return { qById, noInChapter, pollActual, byPlayer };
   }, [data]);
 
-  if (error) return <div className="alert alert-error">{error}</div>;
+  if (error) {
+    return (
+      <div className="report">
+        <div className="alert alert-error">{error}</div>
+        {runId && <button type="button" className="btn btn-outline" onClick={() => pickRun('')}>לריצה הנוכחית</button>}
+      </div>
+    );
+  }
   if (!data || !view) return <p className="subtitle">טוען…</p>;
 
   const { game, players, chapters, items, answers, settings, standings } = data;
@@ -137,6 +177,7 @@ export default function GameReport() {
   const curQid = qid ?? items[0]?.question_id ?? null;
   const teamRounds = Array.isArray(data.team_rounds) ? data.team_rounds : [];
   const hasTeams = teamRounds.length > 0 || items.some((i) => isTeamKind(i.question?.type));
+  const run = data.run || null;   // ריצה שמורה (לא הריצה הנוכחית)
 
   return (
     <div className="report">
@@ -145,7 +186,7 @@ export default function GameReport() {
           <p className="crumbs"><Link to="/admin/games">משחקים</Link> ‹</p>
           <h1>📋 יומן ותוצאות · {game.name}</h1>
           <p className="subtitle">
-            קוד <span className="code-chip">{game.join_code}</span> · <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>
+            קוד <span className="code-chip">{game.join_code}</span> · {run ? <span className="badge">ריצה שמורה</span> : <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>}
             {' '}· {players.length} שחקנים · {answers.length} תגובות שמורות · {chapters.length} פרקים
           </p>
         </div>
@@ -155,8 +196,32 @@ export default function GameReport() {
         </div>
       </div>
 
+      {runs.length > 0 && (
+        <div className="report-runs">
+          <label htmlFor="rep_run">ריצות קודמות</label>
+          <select id="rep_run" value={runId} onChange={(e) => pickRun(e.target.value)}>
+            <option value="">הריצה הנוכחית</option>
+            {runs.map((r) => <option key={r.id} value={String(r.id)}>{runLabel(r)}</option>)}
+          </select>
+          <span className="hint">כל איפוס או התחלה מחדש שומרים כאן את התוצאות של הריצה – הן לא נמחקות.</span>
+        </div>
+      )}
+      {run && (
+        <div className="alert alert-info report-run-note">
+          <span>
+            <b>ריצה {run.run_no}</b> · נשמרה ב{RUN_HOW[run.how] || 'איפוס'} ב-{fmtDateTime(run.saved_at)}
+            {run.started_at && <> · שוחקה {fmtDateTime(run.started_at)}{run.ended_at ? ` – ${fmtDateTime(run.ended_at)}` : ''}</>}.
+            {' '}התוצאות מוצגות בדיוק כמו שהיו ברגע השמירה.
+          </span>
+          <span className="actions">
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => pickRun('')}>לריצה הנוכחית</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={deleteRun}>🗑 מחיקת הריצה</button>
+          </span>
+        </div>
+      )}
+
       <div className="seg report-tabs" role="tablist">
-        {[['players', '👤 לפי שחקן'], ['questions', '❓ לפי שאלה'], ...(hasTeams ? [['teams', '🔥❄ קבוצות']] : []), ['presses', '📞 כל ההקשות'], ['clean', '🧹 ניקוי']].map(([k, l]) => (
+        {[['players', '👤 לפי שחקן'], ['questions', '❓ לפי שאלה'], ...(hasTeams ? [['teams', '🔥❄ קבוצות']] : []), ['presses', '📞 כל ההקשות'], ...(run ? [] : [['clean', '🧹 ניקוי']])].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -168,8 +233,8 @@ export default function GameReport() {
         <QuestionsTab {...{ players, items, answers, settings, view, curQid, setQid, rounds: teamRounds }} />
       )}
       {tab === 'teams' && hasTeams && <TeamsTab {...{ players, items, rounds: teamRounds, score: data.team_score, view, setQid, setTab }} />}
-      {tab === 'presses' && <PressesTab gameId={game.id} view={view} players={players} />}
-      {tab === 'clean' && <CleanTab game={game} reload={load} toast={toast} confirm={confirm} />}
+      {tab === 'presses' && <PressesTab key={runId} gameId={game.id} runId={runId} view={view} players={players} />}
+      {tab === 'clean' && !run && <CleanTab game={game} reload={load} toast={toast} confirm={confirm} isAdmin={isAdmin} keepDays={data.press_log_days || 90} />}
     </div>
   );
 }
@@ -480,14 +545,14 @@ function TeamsTab({ players, items, rounds, score, view, setQid, setTab }) {
 const pressed = (r) => r.value != null && r.value !== 'None' && r.value !== '';
 const isBad = (r) => (pressed(r) && !/: ok$|: win$|icon .*: ok/.test(r.note || '')) || r.ms > 1500 || r.recovered || /error/.test(r.note || '');
 
-function PressesTab({ gameId, view, players }) {
+function PressesTab({ gameId, runId, view, players }) {
   const [rows, setRows] = useState(null);
   const [who, setWho] = useState('');
   const [onlyPress, setOnlyPress] = useState(true);
   const [onlyBad, setOnlyBad] = useState(false);
   const [live, setLive] = useState(false);
   const [q, setQ] = useState('');
-  const load = useCallback(() => api(`/api/games/${gameId}/presses`).then(setRows).catch(() => setRows([])), [gameId]);
+  const load = useCallback(() => api(`/api/games/${gameId}/presses${runId ? `?run=${runId}` : ''}`).then(setRows).catch(() => setRows([])), [gameId, runId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!live) return undefined;
@@ -510,7 +575,7 @@ function PressesTab({ gameId, view, players }) {
         <input type="search" placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check-line"><input type="checkbox" checked={onlyPress} onChange={(e) => setOnlyPress(e.target.checked)} /> רק הקשות ואירועים</label>
         <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק חריגות</label>
-        <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>
+        {!runId && <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>}
         <span className="hint">{list.length} מתוך {rows.length}</span>
       </div>
       <div className="table-wrap">
@@ -518,16 +583,16 @@ function PressesTab({ gameId, view, players }) {
           <thead><tr><th>זמן</th><th>שחקן</th><th>משתנה</th><th>הקשה</th><th>מה קרה</th><th>שיחה</th></tr></thead>
           <tbody>
             {list.slice(0, 2000).map((r, i) => (
-              <tr key={`${r.t}:${r.call}:${i}`} className={isBad(r) ? 'is-bad' : ''}>
+              <tr key={`${r.t}:${r.call}:${i}`} className={[isBad(r) ? 'is-bad' : '', r.hidden ? 'is-hidden' : ''].join(' ').trim()}>
                 <td dir="ltr" className="num">{new Date(r.t).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td>
                 <td>{view.byPlayer.get(r.player)?.name || <span dir="ltr">{r.phone || '—'}</span>}</td>
                 <td dir="ltr">{r.var || r.ev || ''}</td>
                 <td dir="ltr"><b>{pressed(r) ? r.value : ''}</b></td>
-                <td>{r.note || (pressed(r) ? 'ההקשה לא טופלה' : r.ev === 'hangup' ? 'ניתוק' : '')}{r.recovered ? ' · שוחזר אחרי אתחול' : ''}{r.dup ? ' · כפולה' : ''}{r.ms > 1500 ? ` · איטי ${r.ms}ms` : ''}</td>
+                <td>{r.note || (pressed(r) ? 'ההקשה לא טופלה' : r.ev === 'hangup' ? 'ניתוק' : '')}{r.recovered ? ' · שוחזר אחרי אתחול' : ''}{r.dup ? ' · כפולה' : ''}{r.ms > 1500 ? ` · איטי ${r.ms}ms` : ''}{r.hidden ? ' · נוקה – הלקוח לא רואה' : ''}</td>
                 <td dir="ltr"><small>{String(r.call || '').slice(-6)}</small></td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={6} className="hint">אין רשומות{rows.length ? ' שמתאימות לסינון' : ' ביומן של המשחק הזה'}</td></tr>}
+            {!list.length && <tr><td colSpan={6} className="hint">אין רשומות{rows.length ? ' שמתאימות לסינון' : runId ? ' ביומן מהזמן של הריצה הזו' : ' ביומן של המשחק הזה'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -537,20 +602,26 @@ function PressesTab({ gameId, view, players }) {
 }
 
 // ---------- ניקוי ----------
-function CleanTab({ game, reload, toast, confirm }) {
+// ניקוי: יומן ההקשות של המשחק רק מוסתר (הקבצים נמחקים אוטומטית אחרי keepDays ימים); קבצי היומן – למנהלת בלבד
+function CleanTab({ game, reload, toast, confirm, isAdmin, keepDays }) {
   const [files, setFiles] = useState(null);
-  const loadFiles = useCallback(() => api('/api/games/logs/files').then(setFiles).catch(() => setFiles([])), []);
+  const loadFiles = useCallback(() => (isAdmin ? api('/api/games/logs/files').then(setFiles).catch(() => setFiles([])) : undefined), [isAdmin]);
   useEffect(() => { loadFiles(); }, [loadFiles]);
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [before, setBefore] = useState(monthAgo);
   const kb = (n) => `${Math.max(1, Math.round(n / 1024))}KB`;
 
   const clearPresses = async () => {
-    if (!(await confirm({ title: 'לנקות את יומן ההקשות?', text: `כל ההקשות שנרשמו למשחק "${game.name}" יימחקו מהיומן. הניקוד והתוצאות לא משתנים.`, ok: 'ניקוי היומן', tone: 'danger' }))) return;
+    if (!(await confirm({
+      title: 'לנקות את יומן ההקשות?',
+      text: isAdmin
+        ? `ההקשות שנרשמו עד עכשיו למשחק "${game.name}" יוסתרו מהלקוח. אצלך הן נשארות (מסומנות) עד המחיקה האוטומטית אחרי ${keepDays} יום. הניקוד והתוצאות לא משתנים.`
+        : `ההקשות שנרשמו עד עכשיו למשחק "${game.name}" ינוקו מהיומן. הניקוד והתוצאות לא משתנים.`,
+      ok: 'ניקוי היומן',
+    }))) return;
     try {
       const r = await api(`/api/games/${game.id}/presses`, { method: 'DELETE' });
-      toast(`נמחקו ${r.removed} רשומות מהיומן`);
-      loadFiles();
+      toast(isAdmin ? `${r.hidden} רשומות הוסתרו מהלקוח` : `היומן נוקה (${r.hidden} רשומות)`);
     } catch (e) { toast(e.message, 'error'); }
   };
   const deleteOld = async () => {
@@ -563,13 +634,13 @@ function CleanTab({ game, reload, toast, confirm }) {
   };
   const resetResults = async () => {
     if (!(await confirm({
-      title: 'למחוק את כל התוצאות של המשחק?',
-      text: 'כל התשובות, הפרקים והניקוד של המשחק יימחקו והוא יחזור לטיוטה. השחקנים יוסרו מהמשחק (הם נשארים ברשימת השחקנים הכללית). אי אפשר לבטל.',
-      ok: 'מחיקת התוצאות', tone: 'danger',
+      title: 'לאפס את המשחק לריצה חדשה?',
+      text: 'המשחק יחזור לטיוטה ויתחיל מאפס. התוצאות של הריצה הזו לא נמחקות – הן נשמרות ב"ריצות קודמות" בראש הדף. השחקנים יוסרו מהמשחק (הם נשארים ברשימת השחקנים הכללית).',
+      ok: 'איפוס המשחק',
     }))) return;
     try {
       await api(`/api/games/${game.id}/reset`, { method: 'POST' });
-      toast('התוצאות נמחקו והמשחק חזר לטיוטה');
+      toast('התוצאות נשמרו ב"ריצות קודמות" והמשחק חזר לטיוטה');
       reload();
     } catch (e) { toast(e.message, 'error'); }
   };
@@ -578,31 +649,39 @@ function CleanTab({ game, reload, toast, confirm }) {
     <div className="report-clean">
       <div className="card">
         <h2>📞 יומן ההקשות של המשחק הזה</h2>
-        <p className="hint">מוחק רק את רישום ההקשות (לאבחון). התשובות, הניקוד וטבלת הערב נשארים כמו שהם.</p>
-        <button className="btn btn-danger" onClick={clearPresses}>ניקוי יומן ההקשות של "{game.name}"</button>
-      </div>
-      <div className="card">
-        <h2>🗂 קבצי היומן במחשב (כל המשחקים)</h2>
-        <p className="hint">קובץ אחד לכל יום. אפשר למחוק ימים ישנים כדי לפנות מקום.</p>
-        {files && (
-          <p className="hint">
-            {files.length ? <>{files.length} ימים · סה״כ {kb(files.reduce((s, f) => s + f.size, 0))} · {files.map((f) => `${f.day.split('-').reverse().join('/')} (${kb(f.size)})`).join(' · ')}</> : 'אין קבצי יומן'}
-          </p>
-        )}
-        <div className="report-clean-row">
-          <label htmlFor="rep_before">מחיקת כל הימים שלפני</label>
-          <input type="date" id="rep_before" value={before} onChange={(e) => setBefore(e.target.value)} />
-          <button className="btn btn-outline" disabled={!before} onClick={deleteOld}>מחיקה</button>
-        </div>
-      </div>
-      <div className="card report-danger">
-        <h2>⚠ מחיקת כל התוצאות של המשחק</h2>
         <p className="hint">
-          להתחלה נקייה של אותו משחק (למשל אחרי משחק ניסיון). השאלות וההגדרות נשמרות.
+          {isAdmin
+            ? <>מסתיר מהלקוח את רישום ההקשות (לאבחון) שנרשם עד עכשיו. אצלך הוא נשאר, מסומן. </>
+            : <>מנקה את רישום ההקשות (לאבחון) שנרשם עד עכשיו. </>}
+          התשובות, הניקוד וטבלת הערב נשארים כמו שהם. יומן ההקשות נשמר {keepDays} יום ונמחק אוטומטית.
+        </p>
+        <button className="btn btn-outline" onClick={clearPresses}>ניקוי יומן ההקשות של "{game.name}"</button>
+      </div>
+      {isAdmin && (
+        <div className="card">
+          <h2>🗂 קבצי היומן במחשב (כל המשחקים)</h2>
+          <p className="hint">קובץ אחד לכל יום. קבצים בני יותר מ-{keepDays} יום נמחקים אוטומטית (בהפעלת השרת ופעם ביום). אפשר גם למחוק ימים ישנים לפני כן.</p>
+          {files && (
+            <p className="hint">
+              {files.length ? <>{files.length} ימים · סה״כ {kb(files.reduce((s, f) => s + f.size, 0))} · {files.map((f) => `${f.day.split('-').reverse().join('/')} (${kb(f.size)})`).join(' · ')}</> : 'אין קבצי יומן'}
+            </p>
+          )}
+          <div className="report-clean-row">
+            <label htmlFor="rep_before">מחיקת כל הימים שלפני</label>
+            <input type="date" id="rep_before" value={before} onChange={(e) => setBefore(e.target.value)} />
+            <button className="btn btn-outline" disabled={!before} onClick={deleteOld}>מחיקה</button>
+          </div>
+        </div>
+      )}
+      <div className="card">
+        <h2>⟲ איפוס המשחק לריצה חדשה</h2>
+        <p className="hint">
+          להתחלה נקייה של אותו משחק (למשל אחרי משחק ניסיון). השאלות וההגדרות נשמרות,
+          והתוצאות של הריצה הזו <b>לא נמחקות</b> – הן עוברות ל"ריצות קודמות" בראש הדף.
           אם רוצים להתחיל מחדש <b>ולהשאיר את השחקנים</b> – משתמשים ב"התחלה מחדש" בלוח המנחה.
         </p>
-        <button className="btn btn-danger" disabled={game.status === 'draft'} onClick={resetResults}>מחיקת כל התוצאות</button>
-        {game.status === 'draft' && <p className="hint">המשחק בטיוטה – אין תוצאות למחוק.</p>}
+        <button className="btn btn-outline" disabled={game.status === 'draft'} onClick={resetResults}>איפוס המשחק</button>
+        {game.status === 'draft' && <p className="hint">המשחק בטיוטה – אין מה לאפס.</p>}
       </div>
     </div>
   );

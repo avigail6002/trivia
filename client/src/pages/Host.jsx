@@ -522,7 +522,7 @@ export default function Host() {
               <button
                 type="button" className="btn btn-outline btn-sm" disabled={busy || game.status === 'draft'}
                 title="כל התשובות והניקוד יימחקו – השחקנים והאייקונים נשמרים"
-                onClick={() => act('restart', undefined, 'להתחיל את המשחק מההתחלה? כל התשובות והניקוד יימחקו (השחקנים והאייקונים נשמרים).')}
+                onClick={() => act('restart', undefined, 'להתחיל את המשחק מההתחלה? המשחק יתחיל מאפס עם אותם שחקנים ואייקונים. התשובות והניקוד של הריצה הזו לא נמחקים – הם נשמרים ב"ריצות קודמות" ביומן ותוצאות.')}
               >⟲ התחלה מחדש</button>
               <button
                 type="button" className="btn btn-outline btn-sm" disabled={busy || scoringNow || !players.some((p) => p.evening_score)}
@@ -535,7 +535,7 @@ export default function Host() {
               >🏁 סיום הערב</button>
               <button
                 type="button" className="btn btn-danger btn-sm" disabled={busy || game.status === 'draft'}
-                onClick={() => act('reset', undefined, 'לאפס את המשחק לגמרי? כל התשובות, הפרקים והניקוד יימחקו, השחקנים יוסרו מהמשחק והאייקונים שבחרו יתאפסו.')}
+                onClick={() => act('reset', undefined, 'לאפס את המשחק לגמרי? המשחק יחזור לטיוטה, השחקנים יוסרו ממנו והאייקונים שבחרו יתאפסו. התוצאות של הריצה הזו לא נמחקות – הן נשמרות ב"ריצות קודמות" ביומן ותוצאות.')}
               >✖ איפוס מלא</button>
               <span className="hint shortcuts">
                 <kbd>רווח</kbd> הצעד הבא · <kbd>←</kbd><kbd>→</kbd> מעבר בין כפתורים ·{' '}

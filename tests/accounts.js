@@ -418,7 +418,8 @@ async function run() {
   r = await admin.put(`/api/admin/products/${prod.id}`, { price_agorot: 27900, active: false });
   check('admin edits product', r.status === 200 && r.data.price_agorot === 27900 && r.data.active === false, r);
   check('inactive product hidden publicly', !(await anon.get('/api/public/products')).data.some((p) => p.id === prod.id));
-  check('admin deletes product', (await admin.del(`/api/admin/products/${prod.id}`)).data.deleted === true);
+  check('admin deletes product → archive', (await admin.del(`/api/admin/products/${prod.id}`)).data.archived === true
+    && !(await admin.get('/api/admin/products')).data.some((p) => p.id === prod.id));
   r = await admin.get('/api/admin/purchases?status=paid');
   check('admin purchases with totals', r.status === 200 && r.data.items.every((p) => p.status === 'paid') && r.data.totals.paid_agorot === 6900, r.data && r.data.totals);
   const month = new Date().toISOString().slice(0, 7);

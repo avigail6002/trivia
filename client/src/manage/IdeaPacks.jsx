@@ -33,10 +33,10 @@ export default function IdeaPacks() {
   };
 
   const remove = async (p) => {
-    if (!(await confirm({ title: 'מחיקת רשימה', text: `למחוק את "${p.title}" ואת כל ${p.question_count || 0} השאלות שבה? שאלות שלקוחות כבר העתיקו נשארות אצלם.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    if (!(await confirm({ title: 'מחיקת רשימה', text: `למחוק את "${p.title}" ואת כל ${p.question_count || 0} השאלות שבה? הרשימה עוברת לארכיון (משם אפשר לשחזר אותה). שאלות שלקוחות כבר העתיקו נשארות אצלם.`, ok: 'מחיקה', tone: 'danger' }))) return;
     try {
       await api(`/api/admin/ideas/${p.id}`, { method: 'DELETE' });
-      toast('הרשימה נמחקה');
+      toast('הרשימה הועברה לארכיון');
       reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -171,7 +171,7 @@ export function IdeaPackDetail() {
     if (!(await confirm({ title: 'מחיקת שאלה', text: `למחוק מהרשימה את השאלה "${q.text}"?`, ok: 'מחיקה', tone: 'danger' }))) return;
     try {
       await api(`/api/admin/ideas/${id}/questions/${q.id}`, { method: 'DELETE' });
-      toast('השאלה נמחקה');
+      toast('השאלה הועברה לארכיון');
       reload();
     } catch (err) {
       toast(err.message, 'error');

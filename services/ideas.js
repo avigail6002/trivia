@@ -91,10 +91,8 @@ function updatePack(id, p) {
   return getPack(id);
 }
 
-function deletePack(id) {
-  db.prepare('DELETE FROM idea_questions WHERE pack_id = ?').run(Number(id));
-  return db.prepare('DELETE FROM idea_packs WHERE id = ?').run(Number(id)).changes > 0;
-}
+// מחיקה = העברה לארכיון, עם כל הפריטים שברשימה (services/archive.js). מחזיר את מזהה הרשומה בארכיון
+const deletePack = (id, by = null) => require('./archive').move('idea_pack', Number(id), { reason: 'admin', by });
 
 function nextSort(packId) {
   return (db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_questions WHERE pack_id = ?').get(Number(packId)).s || 0) + 1;
@@ -111,7 +109,7 @@ function updateIdea(id, q) {
     .run(...Q.values(q), Number(id)).changes;
 }
 
-const deleteIdea = (id) => db.prepare('DELETE FROM idea_questions WHERE id = ?').run(Number(id)).changes > 0;
+const deleteIdea = (id, by = null) => Boolean(require('./archive').move('idea_question', Number(id), { reason: 'admin', by }));
 
 // העתקה מהמאגר של המנהלת לרשימה
 function copyFromBank(packId, questionIds) {

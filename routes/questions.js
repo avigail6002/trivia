@@ -9,6 +9,7 @@ const express = require('express');
 const multer = require('multer');
 const { db, MEDIA_DIR } = require('../db');
 const Q = require('../services/questions');
+const archive = require('../services/archive');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const { isAdmin } = require('../middleware/auth');
@@ -192,8 +193,11 @@ router.delete('/:id', (req, res) => {
   // שאלה שכבר נענתה במשחק לא נמחקת, כדי לא לשנות ניקוד של משחקים קודמים
   const { used } = db.prepare('SELECT COUNT(*) AS used FROM answers WHERE question_id = ?').get(id);
   if (used) return res.status(409).json({ error: 'השאלה כבר נענתה במשחק ולכן אי אפשר למחוק אותה' });
-  const r = db.prepare('DELETE FROM questions WHERE id = ?').run(id);
-  if (!r.changes) return res.status(404).json({ error: 'השאלה לא נמצאה' });
+  // מחיקה = העברה לארכיון של המנהלת (services/archive.js) – משם אפשר לשחזר או למחוק לצמיתות
+  const q = db.prepare('SELECT owner_id FROM questions WHERE id = ?').get(id);
+  const mine = q && q.owner_id === req.account.id;
+  const archiveId = archive.move('question', id, { reason: isAdmin(req) && !mine ? 'admin' : 'customer', by: req.account });
+  if (!archiveId) return res.status(404).json({ error: 'השאלה לא נמצאה' });
   res.json({ ok: true });
 });
 
