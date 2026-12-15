@@ -16,7 +16,7 @@ export function HeatChip({ percent, showName = true, text, className = '', title
   );
 }
 
-// תג סוג שאלה (אמריקאית / מספרית / סקר / בום)
+// תג סוג שאלה (אמריקאית / מספרית / סקר / בום / שדה מוקשים / מספר קבוצתי / מילה קבוצתית)
 // count – מספר השאלות מהסוג (ברשימות רעיונות)
 export function TypeBadge({ type, short = false, count = null }) {
   const k = typeOf(type);

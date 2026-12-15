@@ -182,7 +182,8 @@ async function run() {
 
   const log = (await api('GET', `/api/games/${gid}/yemot-log`)).data;
   check('yemot log available to host, with decisions', Array.isArray(log) && log.some((r) => /: (ok|win)$/.test(r.note || '')), log.slice(0, 3));
-  const day = new Date().toISOString().slice(0, 10);
+  // היומן נשמר לפי התאריך בשעון ישראל (כמו בשרת) – לא לפי UTC, שבין חצות ל-2 בלילה הוא עוד אתמול
+  const day = require('../tz').localDate();
   const file = path.join(TMP, 'yemot-log', `${day}.jsonl`);
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   check('yemot log file: invalid press recorded with reason, survives restart', /invalid digit/.test(text) && /"recovered":true/.test(text));

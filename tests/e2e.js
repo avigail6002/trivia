@@ -246,7 +246,8 @@ async function run(seeded) {
   const tpl = await api('GET', '/api/questions/template.csv', undefined, { raw: true });
   const tplText = await tpl.text();
   const tplLines = tplText.trim().split('\r\n');
-  check('CSV template: 18 columns, all types', tplLines[0].split(',').length === 18 && /מספרית/.test(tplText) && /בום/.test(tplText) && /סקר/.test(tplText), tplLines[0]);
+  check('CSV template: 30 columns, all 7 types', tplLines[0].split(',').length === 30 && ['אמריקאית', 'מספרית', 'סקר', 'בום', 'שדה מוקשים', 'מספר קבוצתי', 'מילה קבוצתית']
+    .every((t) => tplLines.some((l) => l.split(',')[1] === `"${t}"`)), tplLines[0]);
   const csv = 'שאלה;סוג;קטגוריה;זמן מענה;ערך;יחידה;סולם;גבול טעות;שואלים על;ראשוני;תשובה 1;אחוז 1;תשובה 2;אחוז 2;תשובה 3;אחוז 3\n'
     + 'כמה ימים יש בשבוע?;;כללי;15;;;;;;;7;100;6;70;10;20\n'
     + 'כמה דקות יש ביממה?;מספרית;כללי;;1440;דקות;linear;500;;;;;;;;\n'

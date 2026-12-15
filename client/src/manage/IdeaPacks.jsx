@@ -8,7 +8,7 @@ import QuestionForm from '../components/QuestionForm.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
 import BulkBar from '../components/BulkBar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
-import { DIFFICULTY, QTYPES, TYPE_ORDER, typeOf } from '../admin/heat.js';
+import { BANK_TYPES, DIFFICULTY, QTYPES, isTeamKind, typeOf } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 
 const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
@@ -72,7 +72,7 @@ export default function IdeaPacks() {
                 <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
                 <td>{p.question_count || 0}</td>
                 <td className="type-counts">
-                  {TYPE_ORDER.filter((t) => p.type_counts?.[t]).map((t) => <TypeBadge key={t} type={t} count={p.type_counts[t]} />)}
+                  {BANK_TYPES.filter((t) => p.type_counts?.[t]).map((t) => <TypeBadge key={t} type={t} count={p.type_counts[t]} />)}
                 </td>
                 <td>
                   <label className="switch">
@@ -243,7 +243,10 @@ export function IdeaPackDetail() {
                 <td><TypeBadge type={q.type} /></td>
                 <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
                 <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
-                <td className="num">{typeOf(q.type) === 'boom' ? '—' : `${q.time_limit_sec}״`}</td>
+                <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור`
+                    : isTeamKind(q.type) ? `${q.time_limit_sec}״ לסבב` : `${q.time_limit_sec}״`}
+                </td>
                 <td className="row-actions">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
@@ -256,11 +259,11 @@ export function IdeaPackDetail() {
       </div>
 
       <QuestionForm
-        question={editing} categories={cats} endpoint={`/api/admin/ideas/${id}/questions`} allowDraft={false}
+        question={editing} categories={cats} endpoint={`/api/admin/ideas/${id}/questions`} allowDraft={false} types={BANK_TYPES}
         onClose={() => setEditing(null)}
         onSaved={(isNew) => { setEditing(null); toast(isNew ? 'השאלה נוספה לרשימה' : 'השאלה עודכנה'); reload(); }}
       />
-      <CopyFromBank open={copyOpen} packId={id} existing={pack.questions}onClose={() => setCopyOpen(false)} onDone={() => { setCopyOpen(false); reload(); }} />
+      <CopyFromBank open={copyOpen} packId={id} existing={pack.questions} onClose={() => setCopyOpen(false)} onDone={() => { setCopyOpen(false); reload(); }} />
     </>
   );
 }
@@ -320,7 +323,7 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
         <input type="search" placeholder="חיפוש בנוסח השאלה" aria-label="חיפוש שאלות" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={type} onChange={(e) => setType(e.target.value)} aria-label="סוג שאלה">
           <option value="">כל הסוגים</option>
-          {TYPE_ORDER.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
+          {BANK_TYPES.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
         </select>
         <CategoryMulti categories={cats} value={catSel} onChange={setCatSel} />
       </div>

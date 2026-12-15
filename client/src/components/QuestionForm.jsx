@@ -86,7 +86,7 @@ function SaveError({ err, at, when = true }) {
 
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
-// types: הסוגים שאפשר לבחור. במאגר השאלות – גם "שדה מוקשים" (BANK_TYPES); בעורך המשחק וברשימות הרעיונות – רק מה שהמשחק מריץ
+// types: הסוגים שאפשר לבחור (ברירת מחדל – ארבעת הסוגים הראשונים). במאגר השאלות, בעורך המשחק וברשימות הרעיונות – כל הסוגים (BANK_TYPES / GAME_TYPES)
 export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER }) {
   const [form, setForm] = useState(EMPTY);
   // שגיאת שמירה: { msg, at, id, seq } – at: איפה בטופס מוצגת ההודעה, id: השדה שמסומן ומקבל את הסמן,

@@ -399,6 +399,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .flow-dot.type-number { background: var(--ice-pale); border-color: #9CC3EC; }
 .flow-dot.type-boom { background: #FFE9E2; border-color: #FFB29E; }
 .flow-dot.type-poll { background: #F5F0FB; border-color: #D4C5EA; }
+.flow-dot.type-mines { background: linear-gradient(90deg, #FFF1E6, #EAF3FC); border-color: #9CC3EC; }   /* שדה מוקשים – אש וקרח */
 .flow-dot.played { opacity: .4; }
 .flow-dot.current { box-shadow: 0 0 0 2px var(--gold); }
 .flow-chapter {
@@ -447,6 +448,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .item.type-number { border-inline-start-color: var(--cold); }
 .item.type-boom { border-inline-start-color: var(--boil); background: linear-gradient(to left, #FFEDE6, #fff 40%); }
 .item.type-poll { border-inline-start-color: #9C84C9; }
+.item.type-mines { border-inline-start-color: #2F6FD6; background: linear-gradient(to left, #EAF3FC, #fff 40%); }
 .item.locked { opacity: .65; background: #F6F3EC; cursor: default; }
 .item-top { display: flex; align-items: center; gap: 8px; }
 .drag-handle { color: var(--gold-soft); font-weight: 900; letter-spacing: -2px; width: 14px; text-align: center; user-select: none; }

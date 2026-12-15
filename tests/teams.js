@@ -111,14 +111,46 @@ async function bank() {
   r = await api('GET', '/api/questions?type=team_word');
   check('list: filter type=team_word', r.status === 200 && r.data.items.length === 2 && r.data.items.every((q) => q.type === 'team_word'), r.data.items?.length);
 
-  // ייבוא: רק דרך הטופס
-  const csv = '﻿שאלה,סוג\r\n"כמה?","מספר קבוצתי"\r\n"רמז","מילה קבוצתית"\r\n';
-  const fd = new FormData();
-  fd.append('file', new Blob([csv], { type: 'text/csv' }), 'q.csv');
-  const res = await fetch(BASE + '/api/questions/import', { method: 'POST', headers: { cookie }, body: fd });
-  const data = await res.json();
-  check('import: team rows rejected with a clear message', res.status === 200 && data.inserted === 0 && data.errors.length === 2
-    && data.errors.every((e) => e.message.includes('דרך הטופס')), data);
+  // ייבוא מקובץ: עמודות בסוף התבנית (המספר הסודי והיחידה – בעמודות "ערך אמת" ו"יחידה")
+  {
+    const tpl = (await (await fetch(BASE + '/api/questions/template.csv', { headers: { cookie } })).text()).replace(/^﻿/, '');
+    const head = tpl.split('\r\n')[0].split(',').map((h) => h.replace(/^"|"$/g, ''));
+    const at = (name) => head.indexOf(name);
+    const row = (base, extra = {}) => {
+      const cells = Array(head.length).fill('');
+      base.forEach((v, i) => { cells[i] = v; });
+      for (const [name, v] of Object.entries(extra)) { if (at(name) < 0) throw new Error('no column ' + name); cells[at(name)] = v; }
+      return cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',');
+    };
+    const csv = '﻿' + [tpl.split('\r\n')[0],
+      row(['כמה שנים חי מתושלח? (ייבוא)', 'מספר קבוצתי', 'תנ"ך', '120', '969', 'שנים'], { 'טווח מ- (מספר קבוצתי)': '900', 'טווח עד (מספר קבוצתי)': '1,000', 'נקודות לקבוצה (קבוצתית)': '150', 'בונוס פגיעה (קבוצתית)': '0' }),
+      row(['רמז מהקובץ', 'מילה קבוצתית', '', ''], { 'מילה (מילה קבוצתית)': 'גחלת', 'אותיות מסיחות (מילה קבוצתית)': 'ש, ר, מ', 'העלמת אות כל (מילה קבוצתית)': '0' }),
+      row(['מספר בלי ערך', 'מספר קבוצתי']),
+      row(['מספר מחוץ לטווח', 'team_number', '', '', '5'], { 'טווח מ- (מספר קבוצתי)': '10', 'טווח עד (מספר קבוצתי)': '20' }),
+      row(['מילה עם מסיח מהמילה', 'מילה קבוצתית'], { 'מילה (מילה קבוצתית)': 'גחלת', 'אותיות מסיחות (מילה קבוצתית)': 'ג' }),
+      row(['מילה ארוכה מדי', 'מילה קבוצתית'], { 'מילה (מילה קבוצתית)': 'אבגדהוז' }),
+    ].join('\r\n') + '\r\n';
+    const fd = new FormData();
+    fd.append('file', new Blob([csv], { type: 'text/csv' }), 'q.csv');
+    const res = await fetch(BASE + '/api/questions/import', { method: 'POST', headers: { cookie }, body: fd });
+    const data = await res.json();
+    const err = (line) => data.errors.find((e) => e.line === line)?.message || '';
+    check('import: 2 team rows in, 4 rejected with the form\'s reasons', res.status === 200 && data.inserted === 2 && data.errors.length === 4
+      && /חסר המספר הסודי/.test(err(4)) && /בתוך הטווח/.test(err(5)) && /אות מסיחה/.test(err(6)) && /אותיות/.test(err(7)), data);
+    const all = (await api('GET', '/api/questions')).data.items;
+    const n = all.find((q) => q.text === 'כמה שנים חי מתושלח? (ייבוא)');
+    check('import: team number – secret, unit, range, round length, points', n && n.type === 'team_number' && n.answer_value === 969 && n.unit === 'שנים'
+      && n.range_min === 900 && n.range_max === 1000 && n.time_limit_sec === 120 && n.team_points === 150 && n.hit_bonus === 0, n);
+    const w = all.find((q) => q.text === 'רמז מהקובץ');
+    check('import: team word – word, decoys (commas skipped), burn off, defaults 90s / 100 / 50', w && w.type === 'team_word' && w.word === 'גחלת'
+      && w.decoys === 'שרמ' && w.burn_sec === 0 && w.time_limit_sec === 90 && w.team_points === 100 && w.hit_bonus === 50, w);
+    // תבנית ישנה (v2, בלי עמודות) – הפניה לתבנית החדשה
+    const fd2 = new FormData();
+    fd2.append('file', new Blob(['﻿שאלה,סוג,קטגוריה,זמן,תשובה 1,אחוז 1\r\n"רמז","מילה קבוצתית",,,,\r\n'], { type: 'text/csv' }), 'old.csv');
+    const old = await (await fetch(BASE + '/api/questions/import', { method: 'POST', headers: { cookie }, body: fd2 })).json();
+    check('import: old v2 file – team row rejected, pointing to the new template', old.inserted === 0 && /התבנית החדשה/.test(old.errors[0]?.message), old);
+    for (const q of [n, w]) if (q) await api('DELETE', `/api/questions/${q.id}`);
+  }
   return { qn, qw };
 }
 

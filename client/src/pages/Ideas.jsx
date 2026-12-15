@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { QTYPES, TYPE_ORDER, typeOf } from '../admin/heat.js';
+import { BANK_TYPES, QTYPES, fmtNum, typeOf } from '../admin/heat.js';
 import { TypeBadge } from '../components/HeatChip.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
@@ -50,7 +50,7 @@ export default function Ideas() {
           <span>סוג שאלה</span>
           <select value={type} onChange={(e) => setType(e.target.value)} aria-label="סינון לפי סוג שאלה">
             <option value="">כל הסוגים</option>
-            {TYPE_ORDER.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
+            {BANK_TYPES.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
           </select>
         </label>
       </div>
@@ -77,7 +77,12 @@ export default function Ideas() {
 function questionSummary(q) {
   const t = typeOf(q.type);
   if (t === 'choice' || t === 'poll') return (q.options || []).map((o) => o.text).join(' · ');
-  if (t === 'number') return `תשובה: ${q.answer_value ?? '—'}${q.unit ? ` ${q.unit}` : ''}`;
+  if (t === 'number' || t === 'team_number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
+  if (t === 'team_word') return `המילה: ${q.word || '—'}`;
+  if (t === 'mines') {
+    const safe = (q.options || []).filter((c) => c.ok).length;
+    return `✓ ${safe} נכונות · 💣 ${(q.options || []).length - safe} מוקשים`;
+  }
   return '';
 }
 

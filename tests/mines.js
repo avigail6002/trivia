@@ -132,24 +132,55 @@ async function run() {
   await liveDecider();
   await liveDuel(ch);
 
-  // ---------- 7. ייבוא מקובץ: "שדה מוקשים" רק בטופס ----------
+  // ---------- 7. ייבוא מקובץ: עמודות "נכונות" ו"מוקשים" בסוף התבנית ----------
   {
-    const csv = '﻿שאלה,סוג\r\n"מי מהם מבני יעקב?","שדה מוקשים"\r\n"שאלה רגילה","אמריקאית"\r\n';
+    // התבנית: 10 עמודות קבועות, 8 של תשובה/אחוז, ואז: נכונות, מוקשים, מתמודדים, סדר תורות, נקודות לשורדים
+    const row = (text, type, time, extra) => [text, type, 'תנ"ך', time, '', '', '', '', '', '', '', '', '', '', '', '', '', '', ...extra];
+    const csvLine = (cells) => cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',');
+    const head = (await (await fetch(BASE + '/api/questions/template.csv', { headers: { cookie } })).text()).replace(/^﻿/, '').split('\r\n')[0];
+    const csv = '﻿' + [head,
+      csvLine(row('מי מבני יעקב? (ייבוא)', 'שדה מוקשים', '12', ['ראובן, שמעון, לוי, יהודה, דן, נפתלי', 'אפרים (בנו של יוסף, נכדו של יעקב), עשו (אחיו של יעקב), יתרו', '5', 'הגרלה בכל תור', '300'])),
+      csvLine(row('ייבוא עם נקודה-פסיק', 'mines', '', ['א, ב;ג;ד;ה;ו;ז', 'ח;ט (הסבר);י', '', '', ''])),
+      csvLine(row('ייבוא בלי מוקשים', 'שדה מוקשים', '', ['א, ב, ג, ד, ה, ו, ז, ח, ט', '', '', '', ''])),
+      csvLine(row('ייבוא סדר שגוי', 'שדה מוקשים', '', ['א, ב, ג, ד, ה, ו, ז, ח', 'ט', '', 'כל אחד מתי שבא לו', ''])),
+      csvLine(row('ייבוא בלי תשובות', 'שדה מוקשים', '', [])),
+    ].join('\r\n') + '\r\n';
     const fd = new FormData();
     fd.append('file', new Blob([csv], { type: 'text/csv' }), 'q.csv');
     const res = await fetch(BASE + '/api/questions/import', { method: 'POST', headers: { cookie }, body: fd });
     const data = await res.json();
-    check('import: mines row rejected with a clear message', res.status === 200 && data.inserted === 0
-      && data.errors.some((e) => e.line === 2 && e.message.includes('דרך הטופס')), data);
+    const err = (line) => data.errors.find((e) => e.line === line)?.message || '';
+    check('import: 2 mines rows in, 3 rejected with a clear reason', res.status === 200 && data.inserted === 2 && data.errors.length === 3
+      && /מוקש אחד/.test(err(4)) && /סדר התורות/.test(err(5)) && /"נכונות" ו"מוקשים"/.test(err(6)), data);
+    const list = (await api('GET', '/api/questions?type=mines')).data.items;
+    const a = list.find((q) => q.text === 'מי מבני יעקב? (ייבוא)');
+    check('import: answers, mines with why (comma inside the brackets), players, turns, pool, time per turn', a
+      && a.options.length === 9 && a.options.filter((c) => c.ok).length === 6
+      && JSON.stringify(a.options.filter((c) => !c.ok)) === JSON.stringify([{ text: 'אפרים', ok: false, why: 'בנו של יוסף, נכדו של יעקב' }, { text: 'עשו', ok: false, why: 'אחיו של יעקב' }, { text: 'יתרו', ok: false, why: '' }])
+      && a.players === 5 && a.turn_mode === 'random' && a.pool === 300 && a.time_limit_sec === 12, a);
+    const b = list.find((q) => q.text === 'ייבוא עם נקודה-פסיק');
+    check('import: ";" splits (and keeps the comma), defaults – 4 players, order, 200, 10s', b
+      && JSON.stringify(b.options.map((c) => c.text)) === JSON.stringify(['א, ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י'])
+      && b.options[7].why === 'הסבר' && b.options.filter((c) => !c.ok).length === 3
+      && b.players === 4 && b.turn_mode === 'order' && b.pool === 200 && b.time_limit_sec === 10, b);
   }
 
-  // ---------- 8. רשימות הרעיונות: עדיין בלי "שדה מוקשים" ----------
+  // ---------- 8. רשימות הרעיונות: גם "שדה מוקשים" ----------
   {
     const pack = (await api('POST', '/api/admin/ideas', { title: 'רשימה', active: 1 })).data;
-    r = await api('POST', `/api/admin/ideas/${pack.id}/questions`, mines());
-    check('ideas: mines question rejected', r.status === 400 && String(r.data.error).includes('שדה מוקשים'), r);
+    r = await api('POST', `/api/admin/ideas/${pack.id}/questions`, mines({ text: 'רעיון: שדה מוקשים' }));
+    const idea = r.data;
+    check('ideas: mines question added to a list', r.status === 201 && idea.type === 'mines' && idea.options.length === 9, r);
     r = await api('POST', `/api/admin/ideas/${pack.id}/questions`, { from_question_ids: [q1.id, ch.id] });
-    check('ideas: copy from bank skips mines', r.status === 201 && r.data.added === 1, r);
+    check('ideas: copy from bank includes mines', r.status === 201 && r.data.added === 2 && r.data.questions.some((q) => q.type === 'mines'), r);
+    const packs = (await api('GET', '/api/ideas?type=mines')).data;
+    check('ideas: customers filter lists by type=mines', packs.some((p) => p.id === pack.id && p.type_counts.mines === 2), packs);
+    const one = (await api('GET', `/api/ideas/${pack.id}?type=mines`)).data;
+    check('ideas: list questions filtered by type=mines', one.questions.length === 2 && one.questions.every((q) => q.type === 'mines'), one);
+    const copied = (await api('POST', '/api/ideas/copy', { question_ids: [idea.id] })).data;
+    const inBank = (await api('GET', '/api/questions?q=' + encodeURIComponent('רעיון: שדה מוקשים'))).data.items[0];
+    check('ideas: a mines idea is copied to the bank intact', copied.copied === 1 && inBank?.type === 'mines'
+      && JSON.stringify(inBank.options) === JSON.stringify(idea.options), { copied, inBank });
   }
 
   // ---------- 9. נשמר גם אחרי הפעלה מחדש של השרת (המיגרציה לא הופכת ל-choice) ----------
@@ -159,7 +190,7 @@ async function run() {
   await api('POST', '/api/login', { password: 'pw' });
   r = await api('GET', '/api/questions?type=mines');
   const bigR = r.data.items?.find((q) => q.id === big.id);
-  check('restart: mines questions intact', r.status === 200 && r.data.items.length === 6 && bigR?.options.length === 19 && bigR.players === 10 && bigR.turn_mode === 'random', r.data.items?.length);
+  check('restart: mines questions intact', r.status === 200 && r.data.items.length === 9 && bigR?.options.length === 19 && bigR.players === 10 && bigR.turn_mode === 'random', r.data.items?.length);
 }
 
 // ---------- משחק חי: טלפונים מדומים (כמו ב-tests/e2e.js) ----------

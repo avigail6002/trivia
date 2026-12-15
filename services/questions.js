@@ -7,8 +7,6 @@ const { isPrime } = require('./scoring');
 const teams = require('./teams');
 
 const TYPES = ['choice', 'number', 'poll', 'boom', 'mines', 'team_number', 'team_word'];
-// הסוגים שאפשר גם ברשימות הרעיונות ובמשחקים המוכנים (שדה מוקשים – עדיין לא)
-const GAME_TYPES = ['choice', 'number', 'poll', 'boom', 'team_number', 'team_word'];
 const TEAM_TYPES = ['team_number', 'team_word'];
 
 // ---------- שאלות קבוצתיות ("אש נגד קרח") ----------
@@ -520,6 +518,6 @@ function bulkUpdate(ids, input, { load, save }) {
 }
 
 module.exports = {
-  TYPES, GAME_TYPES, TEAM_TYPES, TEAM_SEC, TEAM_POINTS, TEAM_BONUS, TEAM_BURN, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
+  TYPES, TEAM_TYPES, TEAM_SEC, TEAM_POINTS, TEAM_BONUS, TEAM_BURN, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
   toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, bulkUpdate,
 };
