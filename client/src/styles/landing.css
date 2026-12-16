@@ -267,11 +267,13 @@
 .ln-feature[data-tone='night'] { --tone: var(--ln-night); }
 
 /* ---------- מחירים ---------- */
-.ln-price-grid {
-  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch;
-}
+/* --cols (מהדף): כמה כרטיסים בשורה לפי מספר הכרטיסים – שורה אחרונה חלקית ממורכזת, בלי כרטיס בודד בצד */
+.ln-price-grid { --gap: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); align-items: stretch; }
+.ln-price-grid > * { flex: 0 1 calc((100% - (var(--cols, 4) - 1) * var(--gap)) / var(--cols, 4)); min-width: 0; }
+@media (max-width: 960px) { .ln-price-grid > * { flex-basis: calc((100% - var(--gap)) / 2); } }
+@media (max-width: 600px) { .ln-price-grid > * { flex-basis: 100%; } }
 .ln-price-card {
-  display: flex; flex-direction: column; gap: .4rem; text-align: center;
+  box-sizing: border-box; display: flex; flex-direction: column; gap: .4rem; text-align: center;
   padding: 1.75rem 1.5rem; border-radius: var(--ln-radius);
   background: var(--ln-paper); border: 1px solid var(--ln-line); box-shadow: var(--ln-shadow);
   transition: transform .2s, box-shadow .2s;
@@ -280,13 +282,178 @@
 .ln-price-card :is(h2, h3) { font-size: 1.35rem; color: var(--ln-navy); }
 .ln-price-card .ln-btn { margin-top: auto; }
 .ln-price-trial { border: 2px solid var(--ln-warm); background: linear-gradient(180deg, #FFF8E6, var(--ln-paper)); }
-.ln-price-kind { margin: 0; font-size: .85rem; font-weight: 700; color: var(--ln-gold); letter-spacing: .03em; }
-.ln-price { margin: .3rem 0; font-size: 1.2rem; color: var(--ln-navy); }
+/* הכותרת: תג צבעוני עם מספר המשתתפים (נראה אחרת מהמחיר – צבעוני, בתוך "גלולה"), ומתחת שם החבילה.
+   צבע התג לפי סוג הכרטיס: אירוע – כתום, ניסיון – צהוב, מנוי – תכלת (ניגודיות הטקסט מעל 4.5:1) */
+.ln-price-card { --chip-bg: #FFF0E0; --chip-line: #FFCB98; --chip-ink: #A94A06; }
+.ln-price-trial { --chip-bg: #FFF4CF; --chip-line: #EFD27E; --chip-ink: #7E5A00; }
+.ln-price-subscription { --chip-bg: #E5F2FB; --chip-line: #A9D3EE; --chip-ink: #135A8A; }
+.ln-price-card .ln-price-head { display: flex; flex-direction: column; align-items: center; gap: .55rem; font-size: 1rem; }
+.ln-price-players {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .35rem 1.05rem .35rem .95rem; border-radius: 999px;
+  background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-ink);
+  font-family: var(--ln-body); font-size: 1rem; font-weight: 700; line-height: 1.2;
+}
+.ln-price-players b { font-family: var(--ln-head); font-weight: 900; font-size: 1.45em; margin-inline: .08em; vertical-align: -.06em; }
+.ln-price-icon { width: 1.45rem; height: 1.45rem; flex: none; fill: currentColor; }
+.ln-price-name { font-family: var(--ln-head); font-size: 1.3rem; font-weight: 800; color: var(--ln-navy); }
+.ln-price {
+  margin: .55rem 0 .3rem; padding-top: .7rem; border-top: 1px dashed var(--ln-line); font-size: 1.2rem; color: var(--ln-navy);
+}
 .ln-price-num { font-family: var(--ln-head); font-weight: 900; font-size: 2.6rem; }
 .ln-price-per { font-size: 1rem; color: var(--ln-muted); }
 .ln-price-meta { margin: 0; font-weight: 700; }
 .ln-price-desc { margin: 0 0 .75rem; color: var(--ln-muted); }
 .ln-price-note { align-self: center; text-align: center; color: var(--ln-muted); }
+/* "למוסדות ולקבוצות – צרו קשר" מתחת לחבילות */
+.ln-price-org {
+  margin: 1.75rem auto 0; max-width: 44rem; padding: 1rem 1.4rem; text-align: center; font-size: 1.08rem; font-weight: 600;
+  color: var(--ln-navy); border-radius: var(--ln-radius); border: 1px dashed color-mix(in srgb, var(--ln-gold) 70%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ln-cold) 8%, var(--ln-paper)), var(--ln-paper), color-mix(in srgb, var(--ln-warm) 12%, var(--ln-paper)));
+}
+/* "צרו קשר" – כפתור קטן בתוך המשפט: גלולה בצבעי החום עם מעטפה, שמתרוממת קצת במעבר עכבר */
+.ln-root .ln-price-org a.ln-org-link {
+  display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; vertical-align: baseline;
+  margin: .15rem .15rem; padding: .22rem .95rem .26rem; border-radius: 999px;
+  font-family: var(--ln-head); font-weight: 800; color: var(--ln-deep); text-decoration: none;
+  background: linear-gradient(135deg, var(--ln-warm), var(--ln-hot));
+  box-shadow: 0 3px 10px rgba(255, 138, 31, .32), inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: transform .15s, box-shadow .15s, background .15s;
+}
+.ln-root .ln-price-org a.ln-org-link:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, var(--ln-hot), var(--ln-boil));
+  box-shadow: 0 7px 18px rgba(255, 90, 10, .38), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.ln-org-icon { width: 1.05em; height: 1.05em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ln-org-link:hover .ln-org-icon { animation: ln-org-wiggle .5s ease; }
+@keyframes ln-org-wiggle { 30% { transform: rotate(-12deg); } 65% { transform: rotate(8deg); } }
+
+/* ---------- צור קשר (בלי להתחבר) ---------- */
+.ln-contact-in { max-width: 44rem; }
+.ln-contact-card {
+  background: var(--ln-paper); border: 1px solid var(--ln-line); border-radius: var(--ln-radius); box-shadow: var(--ln-shadow);
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+.ln-contact-form { position: relative; display: grid; gap: 1rem; }
+.ln-contact-form .alert { margin: 0; }
+.ln-field { display: grid; gap: .35rem; min-width: 0; }
+.ln-field label { font-weight: 700; color: var(--ln-navy); }
+.ln-field :is(input, select, textarea) {
+  width: 100%; box-sizing: border-box; font: inherit; color: var(--ln-ink); background: #fff;
+  border: 1px solid #CFC5B1; border-radius: 10px; padding: .65rem .8rem;
+}
+.ln-field textarea { resize: vertical; min-height: 8rem; }
+.ln-field :is(input, select, textarea):focus { outline: 3px solid color-mix(in srgb, var(--ln-hot) 45%, transparent); outline-offset: 1px; border-color: var(--ln-hot); }
+.ln-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 600px) { .ln-field-row { grid-template-columns: 1fr; } }
+.ln-req { color: var(--ln-boil); }
+.ln-opt { font-weight: 400; color: var(--ln-muted); font-size: .9em; }
+.ln-req-note { margin: 0; font-size: .9rem; color: var(--ln-muted); }
+.ln-hint { margin: 0; font-size: .9rem; color: var(--ln-muted); }
+.ln-contact-form > .ln-btn { justify-self: start; }
+.ln-contact-privacy { text-align: start; }
+/* מלכודת לרובוטים: לא נראית (ולא display:none – חלק מהרובוטים מדלגים על שדות מוסתרים כך) */
+.ln-hp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
+.ln-contact-done { text-align: center; }
+.ln-contact-done h2 { color: var(--ln-navy); font-size: 1.6rem; margin: .5rem 0; }
+.ln-contact-done p { color: var(--ln-muted); font-size: 1.1rem; }
+.ln-contact-done-icon {
+  display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; font-size: 1.8rem; font-weight: 900; color: #fff;
+  background: linear-gradient(135deg, var(--ln-cold), var(--ln-frozen)); box-shadow: 0 0 0 6px rgba(79, 179, 232, .18);
+}
+
+/* ---------- כניסה, הרשמה ושחזור סיסמה (Login.jsx) ----------
+   התפריט של האתר למעלה, וכרטיס רחב שנכנס במסך בלי גלילה: הטופס מימין, לוח המותג משמאל */
+.ln-auth {
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+  background:
+    radial-gradient(45% 60% at 100% 0%, rgba(255, 138, 31, .14), transparent 70%),
+    radial-gradient(45% 60% at 0% 100%, rgba(79, 179, 232, .16), transparent 70%),
+    var(--ln-cream);
+}
+.ln-auth-main { flex: 1; display: grid; place-items: center; padding: clamp(.75rem, 4vh, 2.5rem) 1rem; }
+.ln-auth-card {
+  width: min(960px, 100%); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  background: var(--ln-paper); border: 1px solid var(--ln-line); border-radius: 22px; overflow: hidden;
+  box-shadow: 0 2px 6px rgba(27, 42, 65, .06), 0 24px 60px rgba(27, 42, 65, .16);
+}
+.ln-auth-form {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: clamp(1.4rem, 4.5vh, 2.6rem) clamp(1.25rem, 4vw, 2.8rem);
+}
+.ln-auth-title { font-size: clamp(1.6rem, 3vw, 2.1rem); font-weight: 900; color: var(--ln-navy); }
+.ln-auth-sub { margin: .2rem 0 1.2rem; color: var(--ln-muted); font-size: 1.05rem; }
+.ln-auth-form > .alert { margin: 0 0 1rem; }
+.ln-auth-fields { display: grid; gap: .9rem; }
+.ln-auth-btn { width: 100%; margin-top: .2rem; }
+.ln-auth-btn:disabled { opacity: .6; cursor: default; transform: none; }
+.ln-auth-accept { display: flex; align-items: flex-start; gap: .55rem; font-size: .95rem; font-weight: 400; cursor: pointer; }
+.ln-auth-accept input { flex: none; width: 18px; height: 18px; margin: .25rem 0 0; accent-color: var(--ln-hot); }
+.ln-root :is(.ln-auth-accept, .ln-auth-foot) a { font-weight: 700; color: var(--ln-navy); text-decoration-color: var(--ln-hot); text-underline-offset: 3px; }
+.ln-root :is(.ln-auth-accept, .ln-auth-foot) a:hover { color: var(--ln-boil); }
+.ln-auth-foot {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem;
+  margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--ln-line); font-size: .95rem; color: var(--ln-muted);
+}
+/* לוח המותג: זירה כהה – אש למעלה וקרח למטה (כמו ה-7 בלוגו) */
+.ln-auth-side {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9rem;
+  padding: 2rem 1.75rem; text-align: center; color: #E8E2D4;
+  background:
+    radial-gradient(90% 55% at 50% -8%, rgba(255, 90, 0, .55), transparent 70%),
+    radial-gradient(90% 50% at 50% 108%, rgba(62, 197, 255, .38), transparent 70%),
+    #0B0D18;
+}
+.ln-auth-side .login-heat { margin: 0; }
+.ln-auth-tag { margin: .2rem 0 0; font-family: var(--ln-head); font-weight: 900; font-size: 1.35rem; color: #fff; }
+.ln-auth-perks { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; text-align: start; }
+.ln-auth-perks li { display: flex; align-items: center; gap: .6rem; }
+.ln-auth-perks li::before {
+  content: ''; flex: none; width: .55rem; height: .55rem; border-radius: 50%;
+  background: var(--ln-hot); box-shadow: 0 0 10px rgba(255, 138, 31, .85);
+}
+.ln-auth-perks li:nth-child(2)::before { background: var(--ln-warm); box-shadow: 0 0 10px rgba(242, 193, 78, .85); }
+.ln-auth-perks li:nth-child(3)::before { background: var(--ln-cold); box-shadow: 0 0 10px rgba(79, 179, 232, .85); }
+.ln-auth-perks li:nth-child(4)::before { background: var(--ln-frozen); box-shadow: 0 0 10px rgba(47, 111, 214, .85); }
+.ln-auth-perks li:nth-child(5)::before { background: var(--ln-boil); box-shadow: 0 0 10px rgba(255, 90, 10, .85); }
+/* הלוח מוסתר בעורך: הטופס לבד, בכרטיס צר יותר – עם פס החום למעלה */
+.ln-auth-card.ln-auth-solo { grid-template-columns: minmax(0, 1fr); width: min(560px, 100%); }
+.ln-auth-card::before {   /* מוצג רק בכרטיס בלי הלוח (כאן ובטלפון) */
+  height: 5px;
+  background: linear-gradient(90deg, var(--ln-frozen), var(--ln-cold), var(--ln-warm), var(--ln-hot), var(--ln-boil));
+}
+.ln-auth-solo::before { content: ''; }
+/* "הרשמה" בתפריט כשנמצאים בדף ההרשמה – הכפתור נשאר קריא */
+.ln-root .ln-nav .ln-btn-primary[aria-current='page'] { color: var(--ln-deep); text-decoration: none; box-shadow: 0 0 0 2px var(--ln-cream); }
+/* טלפון וחלון צר: עמודה אחת, בלי לוח המותג (הלוגו כבר בתפריט) – רק פס החום מעל הטופס */
+@media (max-width: 760px) {
+  .ln-auth-main { place-items: start center; padding: .9rem .75rem; }
+  .ln-auth-card { grid-template-columns: 1fr; width: min(560px, 100%); }
+  .ln-auth-card::before { content: ''; }
+  .ln-auth-side { display: none; }
+  .ln-auth-form { padding-block: 1.3rem 1.1rem; }
+  .ln-auth-title { font-size: 1.6rem; }
+  .ln-auth-sub { margin-bottom: .9rem; }
+  .ln-auth-fields { gap: .7rem; }
+  .ln-auth-fields .ln-field-row { gap: .7rem; }
+  .ln-auth-fields .ln-field { gap: .2rem; }
+  .ln-auth-fields .ln-field input { padding-block: .55rem; }
+  .ln-auth-accept { font-size: .88rem; }
+  .ln-auth-foot { margin-top: 1rem; padding-top: .8rem; }
+}
+/* בטלפון – הטלפון והסיסמה (שדות קצרים) עדיין זה לצד זה, כדי שההרשמה תיכנס במסך */
+@media (min-width: 340px) and (max-width: 600px) {
+  .ln-auth-fields .ln-auth-pair { grid-template-columns: 1fr 1fr; align-items: end; }
+  .ln-auth-pair .ln-opt { display: block; font-size: .8em; }
+}
+/* מסך נמוך (מחשב נייד עם סרגלי דפדפן) – פחות רווחים, כדי שלא תהיה גלילה */
+@media (max-height: 700px) and (min-width: 761px) {
+  .ln-auth-main { padding-block: .9rem; }
+  .ln-auth-form { padding-block: 1.4rem; }
+  .ln-auth-sub { margin-bottom: .9rem; }
+  .ln-auth-fields { gap: .75rem; }
+  .ln-auth-foot { margin-top: .9rem; padding-top: .8rem; }
+}
 
 /* ---------- שאלת הבום ---------- */
 .ln-boom { background: radial-gradient(120% 90% at 85% 10%, #22304D 0%, var(--ln-deep) 60%); color: #E9ECF5; }

@@ -29,6 +29,7 @@ function SectionWhere({ s }) {
   if (s.page) return <a className="le-where" href={`${s.page}?preview`} target="_blank" rel="noreferrer">דף נפרד: {s.page} ↗</a>;
   if (s.on === '/') return <span className="le-where">בדף הבית</span>;
   if (s.on === '*') return <span className="le-where">בסוף כל הדפים</span>;
+  if (s.on === 'auth') return <a className="le-where" href="/signup?preview" target="_blank" rel="noreferrer">בדפי הכניסה וההרשמה ↗</a>;
   return null;
 }
 

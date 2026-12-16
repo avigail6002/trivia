@@ -1496,6 +1496,8 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .badge.ticket-open { color: #8A4B00; border-color: #FFC58F; background: #FFF1DF; }
 .badge.ticket-closed { color: var(--success); border-color: #B9CFC0; background: #E7F0EA; }
 .badge.ticket-new { margin-inline-start: 8px; color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
+/* פנייה מ"צור קשר" באתר בלי חשבון */
+.badge.ticket-guest { margin-inline-start: 6px; color: #0F4C81; background: #E6F2FB; border-color: #B9D8F0; font-size: .75rem; }
 .ticket-table tr.is-link { cursor: pointer; }
 .ticket-table tr.is-unread td { font-weight: 700; }
 /* טבלת הפניות נכנסת ברוחב הדף בלי גלילה: התקציר בשורה אחת ברוחב העמודה (width: 0 + min-width – לא מרחיב אותה),

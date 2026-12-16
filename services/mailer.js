@@ -136,6 +136,11 @@ const BUILD = {
     subject: t('subject'), greeting: t('greeting'), lines: [t('body')], quote: v.quote,
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
   }),
+  // מענה לפנייה שנשלחה מ"צור קשר" בלי חשבון: אין התכתבות באתר. הכפתור (אם יש לו טקסט) – לטופס "צור קשר"
+  guest_reply: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')], quote: v.quote,
+    button: t('button') ? { label: t('button'), url: v.url } : null, footnote: t('footnote'),
+  }),
   feedback: (t, v) => ({
     subject: t('subject'), greeting: t('greeting'), lines: [t('body')],
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
@@ -177,6 +182,7 @@ function preview(id, overrides = null, hdr = undefined) {
   const v = templates.sample(id);
   const url = {
     reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`, feedback: `${publicUrl()}/admin/contact/${v.id}`,
+    guest_reply: `${publicUrl()}/contact`,
     ticket_admin: `${publicUrl()}/admin/manage/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
     coupon: `${publicUrl()}/admin/account`,
   }[id];
@@ -198,7 +204,9 @@ function sendTicketToAdmin(ticket, body, { isNew, messageId = null }) {
   const to = supportEmail();
   if (!to) return Promise.resolve({ ok: false });
   const url = `${publicUrl()}/admin/manage/tickets/${ticket.id}`;
-  const who = ticket.account_name ? `${ticket.account_name} (${ticket.email})` : ticket.email;
+  let who = ticket.account_name ? `${ticket.account_name} (${ticket.email})` : ticket.email;
+  // פנייה מהאתר בלי חשבון: מסומן, עם הטלפון אם נכתב
+  if (ticket.guest) who += ` – בלי חשבון${ticket.account_phone ? `, טלפון ${ticket.account_phone}` : ''}`;
   return send({
     to, link: url,
     ...build('ticket_admin', { who, id: ticket.id, subject: ticket.subject, topic: ticket.topic_label, quote: body, url, is_new: Boolean(isNew) }),
@@ -206,13 +214,15 @@ function sendTicketToAdmin(ticket, body, { isNew, messageId = null }) {
   });
 }
 
-// מענה של המנהלת → ללקוח. messageId – ההודעה בפנייה
+// מענה של המנהלת → ללקוח. messageId – ההודעה בפנייה.
+// פנייה בלי חשבון (מ"צור קשר" באתר): תבנית guest_reply – בלי קישור להתכתבות (אין לפונה חשבון), והכפתור לטופס באתר
 function sendTicketReply(ticket, body, by = null, messageId = null) {
-  const url = `${publicUrl()}/admin/contact/${ticket.id}`;
+  const template = ticket.guest ? 'guest_reply' : 'ticket_reply';
+  const url = ticket.guest ? `${publicUrl()}/contact` : `${publicUrl()}/admin/contact/${ticket.id}`;
   return send({
     to: ticket.email, toName: ticket.account_name, link: url,
-    ...build('ticket_reply', { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
-    log: { template: 'ticket_reply', ticketId: ticket.id, accountId: ticket.account_id, refId: messageId, by },
+    ...build(template, { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
+    log: { template, ticketId: ticket.id, accountId: ticket.account_id, refId: messageId, by },
   });
 }
 

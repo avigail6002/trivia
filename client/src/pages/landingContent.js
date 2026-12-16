@@ -7,8 +7,9 @@ import DEF from '../../../shared/landing-content.json';
 export const SECTIONS = DEF.sections;
 export const TONES = DEF.tones || [];
 const SECTION_BY_ID = new Map(SECTIONS.map((s) => [s.id, s]));
-// הדפים הנפרדים: אזור עם "page" (הכתובת שלו) – ‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq
-export const PAGES = SECTIONS.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page }));
+// הדפים הנפרדים: אזור עם "page" (הכתובת שלו) – ‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq, ‎/contact.
+// explore: false – בלי כרטיס בדף הבית ("צור קשר" – בתפריט ובתחתית הדף בלבד)
+export const PAGES = SECTIONS.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page, explore: s.explore !== false }));
 const BLOCKS = new Map(SECTIONS.flatMap((s) => s.blocks.map((b) => [b.key, b])));
 
 export const defaultText = (key, field) => BLOCKS.get(key)?.fields[field]?.text ?? '';

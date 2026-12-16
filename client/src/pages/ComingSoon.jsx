@@ -8,7 +8,7 @@ import '../styles/landing.css';
 // מצב "בקרוב" (SITE_MODE=soon בשרת): הציבור רואה דף המתנה וההרשמה סגורה.
 // מי שמחובר (את) רואה את האתר המלא; הכניסה דרך /login נשארת פתוחה.
 // תצוגה מקדימה כמו לקוח (בלי להתחבר): ‎/?preview – נשמר ללשונית הנוכחית; ‎/?preview=off – מבטל
-function previewOn() {
+export function previewOn() {
   try {
     const p = new URLSearchParams(window.location.search).get('preview');
     if (p === 'off') sessionStorage.removeItem('7b-preview');

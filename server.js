@@ -106,6 +106,8 @@ app.get('/api/public/legal/:doc', (req, res) => {
   if (!doc) return res.status(404).json({ error: 'not_found' });
   res.json(doc);
 });
+// "צור קשר" בלי להתחבר (הדף ‎/contact): טוקן לטופס ושליחת פנייה עם קבצים. ההגנות – בתוך routes/contact.js
+app.use('/api/public/contact', require('./routes/contact'));
 // מחירים לדף הנחיתה – ציבורי
 app.get('/api/public/products', (req, res) => {
   const products = require('./services/products');

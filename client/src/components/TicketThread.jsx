@@ -110,49 +110,50 @@ export function TicketThread({ messages, viewer, customerName = '', fileBase = '
   );
 }
 
-// הוספת קבצים (שנבחרו, הודבקו או נגררו) לרשימה: רק תמונות / PDF עד 8MB, עד MAX_FILES.
+// הוספת קבצים (שנבחרו, הודבקו או נגררו) לרשימה: רק תמונות / PDF עד maxSize (8MB), עד maxFiles (MAX_FILES).
 // onChange לפני onError: מי שמנקה את השגיאה ב-onChange (ReplyBox) לא ימחק את השגיאה החדשה
-function addFiles(value, list, onChange, onError) {
+function addFiles(value, list, onChange, onError, { maxFiles = MAX_FILES, maxSize = MAX_SIZE } = {}) {
   const picked = [...list];
-  const ok = picked.filter((f) => ACCEPT.split(',').includes(f.type) && f.size <= MAX_SIZE);
-  onChange([...value, ...ok].slice(0, MAX_FILES));
-  if (ok.length < picked.length) onError?.('אפשר לצרף רק תמונות או PDF, עד 8MB לקובץ');
-  else if (value.length + ok.length > MAX_FILES) onError?.(`אפשר לצרף עד ${MAX_FILES} קבצים בהודעה`);
+  const ok = picked.filter((f) => ACCEPT.split(',').includes(f.type) && f.size <= maxSize);
+  onChange([...value, ...ok].slice(0, maxFiles));
+  if (ok.length < picked.length) onError?.(`אפשר לצרף רק תמונות או PDF, עד ${Math.round(maxSize / 1024 / 1024)}MB לקובץ`);
+  else if (value.length + ok.length > maxFiles) onError?.(`אפשר לצרף עד ${maxFiles} קבצים בהודעה`);
 }
 
-// הדבקת צילום מסך (Ctrl+V) וגרירת קבצים אל הטופס. מחזיר מאזינים ל-<form>
-export function fileDropHandlers(value, onChange, onError) {
+// הדבקת צילום מסך (Ctrl+V) וגרירת קבצים אל הטופס. מחזיר מאזינים ל-<form>. limits – { maxFiles, maxSize } (רשות)
+export function fileDropHandlers(value, onChange, onError, limits) {
   return {
     onPaste: (e) => {
       const cd = e.clipboardData;
       // טקסט שהועתק (גם כשמגיעה איתו תמונה, למשל מאקסל או מוורד) – מודבק כרגיל
       if (!cd?.files?.length || cd.types.includes('text/plain')) return;
       e.preventDefault();
-      addFiles(value, cd.files, onChange, onError);
+      addFiles(value, cd.files, onChange, onError, limits);
     },
     // בלי זה הדפדפן פותח את הקובץ שנגרר במקום הדף (והטקסט שנכתב הולך לאיבוד)
     onDragOver: (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); },
     onDrop: (e) => {
       if (!e.dataTransfer?.files?.length) return;
       e.preventDefault();
-      addFiles(value, e.dataTransfer.files, onChange, onError);
+      addFiles(value, e.dataTransfer.files, onChange, onError, limits);
     },
   };
 }
 
-// בחירת קבצים לצירוף (תמונות / PDF). value – מערך File, onChange(מערך חדש), onError(הודעה)
-export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ' }) {
+// בחירת קבצים לצירוף (תמונות / PDF). value – מערך File, onChange(מערך חדש), onError(הודעה).
+// maxFiles / maxSize – מגבלות אחרות מברירת המחדל (בטופס הציבורי: 3 קבצים של עד 5MB)
+export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ', maxFiles = MAX_FILES, maxSize = MAX_SIZE }) {
   const inputRef = useRef(null);
   const id = useId();
   const add = (e) => {
     const picked = [...e.target.files];
     e.target.value = '';
-    addFiles(value, picked, onChange, onError);
+    addFiles(value, picked, onChange, onError, { maxFiles, maxSize });
   };
   return (
     <div className="file-picker">
       <input ref={inputRef} type="file" id={id} multiple accept={ACCEPT} onChange={add} hidden />
-      <button type="button" className="btn btn-outline btn-sm" onClick={() => inputRef.current.click()} disabled={value.length >= MAX_FILES}>
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => inputRef.current.click()} disabled={value.length >= maxFiles}>
         {label}
       </button>
       {value.length === 0 && <span className="sub-note">אפשר גם להדביק צילום מסך (Ctrl+V) או לגרור קובץ לכאן</span>}

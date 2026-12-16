@@ -87,7 +87,8 @@ router.get('/stats', handle(() => {
       SELECT 'purchase', p.paid_at, p.account_id, a.name, a.email, p.id, p.product_name, p.paid_agorot, p.status
         FROM purchases p LEFT JOIN accounts a ON a.id = p.account_id WHERE p.status IN ('paid','prepaid','granted') AND p.paid_at IS NOT NULL
       UNION ALL
-      SELECT 'ticket', t.created_at, t.account_id, a.name, a.email, t.id, t.subject, 0, t.topic
+      SELECT 'ticket', t.created_at, t.account_id, COALESCE(a.name, NULLIF(t.guest_name, '')), COALESCE(a.email, NULLIF(t.guest_email, '')),
+        t.id, t.subject, 0, t.topic
         FROM tickets t LEFT JOIN accounts a ON a.id = t.account_id
     ) ORDER BY at DESC LIMIT 8`).all();
 
@@ -442,7 +443,7 @@ async function resendMail(req, m) {
 function afterResend(m, by) {
   const t = m.ticket_id ? tickets.get(m.ticket_id) : null;
   if (!t) return;
-  if (['ticket_reply', 'ticket_admin'].includes(m.template) && m.ref_id) tickets.markEmailed(m.ref_id);
+  if (['ticket_reply', 'guest_reply', 'ticket_admin'].includes(m.template) && m.ref_id) tickets.markEmailed(m.ref_id);
   // בקשת משוב שנכשלה לא נרשמה בפנייה (ראו POST /tickets/:id/feedback) – נרשמת עכשיו, עם הזמן של הניסיון הראשון
   if (m.template === 'feedback') tickets.logFeedback(t.id, by, `נושא: ${m.subject}\n\n${m.body_text}`, mailLog.firstAt(m.id));
   if (m.template === 'coupon' && tickets.pendingCoupon(t)) tickets.markCouponMailed(t.id);
@@ -720,7 +721,7 @@ const mustTicket = (id) => {
 router.get('/tickets', handle((req) => {
   const page = paging.page(req.query.limit, req.query.offset);
   const rows = tickets.list({
-    q: req.query.q, status: req.query.status, topic: req.query.topic, waiting: req.query.waiting === '1',
+    q: req.query.q, status: req.query.status, topic: req.query.topic, waiting: req.query.waiting === '1', guest: req.query.guest === '1',
     account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort, page,
   });
   return { ...paging.result(rows, page), counts: tickets.counts() };
@@ -766,6 +767,8 @@ async function sendTicketCoupon(ticket, coupon, by) {
 const mustMailable = (id) => {
   const t = mustTicket(id);
   if (!t.email) throw bad('ללקוח של הפנייה אין כתובת מייל');
+  // הקישור במייל המשוב מוביל לפנייה באזור האישי – ולמי שפנה בלי חשבון אין כזה
+  if (t.guest) throw bad('הפנייה נשלחה בלי חשבון – אין לפונה התכתבות באתר שבה אפשר לכתוב משוב');
   return t;
 };
 // { text: { שדה: טקסט } } – הנוסח מהחלון. שדה חובה ריק → 400

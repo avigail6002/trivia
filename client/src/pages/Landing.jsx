@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Link, NavLink, Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
-import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
-import { makeContent, PAGES } from './landingContent.js';
+import { PAGES } from './landingContent.js';
 import BoomShowcase from './BoomShowcase.jsx';
 import ReelShowcase from './ReelShowcase.jsx';
+import PublicContact from './PublicContact.jsx';
+import SiteHeader, { useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
 
@@ -15,6 +16,7 @@ import '../styles/landing.css';
 //   /boom          – שאלת הבום
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
+//   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
 // כל דף נפרד = אזור אחד (הכותרת שלו היא ה-H1 של הדף) + הסיום. אזור שמוסתר בעורך – הדף שלו יורד (הפניה לדף הבית).
 // הכותרת והתיאור של כל דף כבר בתוך ה-HTML מהשרת (services/seo.js); כאן הם מתעדכנים במעבר בין הדפים.
 // כל הטקסטים וההצגה נערכים מאזור הניהול (ניהול מערכת ← דף הנחיתה) – GET /api/public/landing.
@@ -46,15 +48,6 @@ function validityText(p) {
 }
 
 const KIND_ORDER = { event: 0, subscription: 1 };
-
-// התוכן מהשרת – בדרך כלל כבר בתוך הדף (client/src/boot.js). ready=false רק כשהוא עוד בדרך:
-// אז לא מציגים טקסט בכלל, כדי שברירות המחדל לא יהבהבו לפני הטקסט הערוך.
-// אם הטעינה נכשלה (data=null) – ברירות המחדל, בלי דף המחירים (שתלוי בהגדרה מהשרת)
-function useLanding() {
-  const data = usePublicData('landing', '/api/public/landing');
-  const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
-  return { c, ready: data !== undefined, trial: data?.trial_players || 0 };
-}
 
 // הכותרת, התיאור והכתובת הקנונית של הדף – במעבר בין דפים בתוך האתר (בטעינה הם כבר בתוך ה-HTML)
 function usePageMeta(title, description, path) {
@@ -153,7 +146,7 @@ function Features({ c }) {
 
 // כרטיס לכל דף נפרד: הכותרת – הטקסט של הקישור בתפריט העליון, והטקסט – התיאור של הדף (אותו תיאור שגוגל מציג)
 function Explore({ c }) {
-  const pages = PAGES.filter((p) => c.pageShown(p.id));
+  const pages = PAGES.filter((p) => p.explore && c.pageShown(p.id));
   if (!c.section('explore') || !pages.length) return null;
   return (
     <section className="ln-section" id="more" aria-labelledby="more-title">
@@ -225,6 +218,41 @@ function Boom({ c }) {
   );
 }
 
+// סמל "משתתפים" בכרטיס המחיר
+// מעטפה – בכפתור "צרו קשר" שבשורת המוסדות
+const MailIcon = () => (
+  <svg className="ln-org-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="m4.5 7.5 7.5 5.5 7.5-5.5" />
+  </svg>
+);
+
+const PeopleIcon = () => (
+  <svg className="ln-price-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="9" cy="8" r="3.4" />
+    <path d="M2.5 19.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6z" />
+    <circle cx="16.8" cy="9.2" r="2.7" />
+    <path d="M15.2 14.1c.5-.1 1-.15 1.6-.15 3 0 5.2 2 5.2 4.8v.75h-4.5c-.1-2.2-.9-4-2.3-5.4z" />
+  </svg>
+);
+
+// הכותרת של כרטיס מחיר: תג צבעוני עם מספר המשתתפים – ומתחת שם החבילה.
+// כך ברור מיד בשביל כמה אנשים כל חבילה (גם כשהשם הוא רק "אירוע קטן"), והתג נראה אחרת לגמרי מהמחיר שמתחתיו
+function PriceHead({ players, name }) {
+  return (
+    <h2 className="ln-price-head">
+      <span className="ln-price-players">
+        <PeopleIcon />
+        <span>{String(players).split(/(\d[\d,]*)/).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</span>
+      </span>
+      {name && <span className="ln-price-name">{name}</span>}
+    </h2>
+  );
+}
+
+// פריסת כרטיסי המחירים: כמה בשורה לפי מספר הכרטיסים, כך שאין כרטיס בודד בשורה (5 → 3+2 ממורכז, 4 → ארבעה בשורה)
+const priceCols = (n) => (n <= 4 ? Math.max(n, 1) : [5, 6, 9].includes(n) ? 3 : 4);
+
 function Pricing({ c, trial }) {
   // undefined – בטעינה; null – הטעינה נכשלה (מוצג רק כרטיס הניסיון, אם יש)
   const data = usePublicData('products', '/api/public/products');
@@ -242,12 +270,12 @@ function Pricing({ c, trial }) {
         <h1 id="pricing-title" className="ln-h2 ln-page-title">{c.t('pricing.title')}</h1>
         {c.show('pricing.lead') && <p className="ln-lead">{c.t('pricing.lead')}</p>}
 
-        <div className="ln-price-grid" aria-live="polite" aria-busy={state.status === 'loading'}>
+        <div className="ln-price-grid" aria-live="polite" aria-busy={state.status === 'loading'}
+          style={{ '--cols': priceCols((trial > 0 && c.show('pricing.trial') ? 1 : 0) + state.products.length) }}>
           {trial > 0 && c.show('pricing.trial') && (
             <article className="ln-price-card ln-price-trial">
-              <h2>{c.t('pricing.trial', 'title')}</h2>
+              <PriceHead players={c.t('pricing.trial', 'meta')} name={c.t('pricing.trial', 'title')} />
               <p className="ln-price"><span className="ln-price-num">0</span> ₪</p>
-              <p className="ln-price-meta">{c.t('pricing.trial', 'meta')}</p>
               <p className="ln-price-desc">{c.t('pricing.trial', 'text')}</p>
               <Link to="/signup" className="ln-btn ln-btn-primary">{c.t('pricing.trial', 'cta')}</Link>
             </article>
@@ -257,19 +285,23 @@ function Pricing({ c, trial }) {
 
           {state.status === 'ready' && state.products.map((p) => (
             <article key={p.id} className={`ln-price-card ln-price-${p.kind}`}>
-              <p className="ln-price-kind">{p.kind === 'subscription' ? 'מנוי' : 'לאירוע'}</p>
-              <h2>{p.name}</h2>
+              {p.max_players ? <PriceHead players={`עד ${p.max_players} משתתפים`} name={p.name} /> : <h2 className="ln-price-head">{p.name}</h2>}
               <p className="ln-price">
                 <span className="ln-price-num">{formatPrice(p.price_agorot)}</span> ₪
                 {validityText(p) && <span className="ln-price-per"> {validityText(p)}</span>}
               </p>
-              {p.max_players ? <p className="ln-price-meta">עד {p.max_players} משתתפים</p> : null}
+              {p.description && <p className="ln-price-desc">{p.description}</p>}
               {p.coupon_only
                 ? <TransferCta product={p} label={c.t('pricing.cta')} />
                 : <Link to={`/admin/account?buy=${p.id}`} className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
             </article>
           ))}
         </div>
+        {c.show('pricing.org') && (
+          <p className="ln-price-org">
+            {c.t('pricing.org')} <Link to="/contact?topic=org" className="ln-org-link"><MailIcon />{c.t('pricing.org', 'link')}</Link> {c.t('pricing.org', 'after')}
+          </p>
+        )}
         {c.show('pricing.note') && <p className="ln-small">{c.t('pricing.note')}</p>}
       </section>
     </div>
@@ -328,11 +360,10 @@ function Final({ c }) {
   );
 }
 
-const PAGE_BODY = { how: How, boom: Boom, pricing: Pricing, faq: Faq };
+const PAGE_BODY = { how: How, boom: Boom, pricing: Pricing, faq: Faq, contact: PublicContact };
 
-// page – המזהה של דף נפרד (how / boom / pricing / faq); בלי – דף הבית
+// page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 export default function Landing({ page = null }) {
-  const { account, ready: authReady } = useAuth() || {};
   const { c, ready, trial } = useLanding();
   const { hash } = useLocation();
   const path = page ? PAGES.find((p) => p.id === page)?.path || '/' : '/';
@@ -353,34 +384,13 @@ export default function Landing({ page = null }) {
   if (moved) return <Navigate to={moved.path} replace />;
 
   const pages = PAGES.filter((p) => c.pageShown(p.id));
-  const navLinks = pages.filter((p) => c.show(`nav.${p.id}`));
   const Body = page ? PAGE_BODY[page] : null;
 
   return (
     <div className="ln-root" dir="rtl" lang="he">
       <a href="#main" className="ln-skip">דלג לתוכן</a>
 
-      <header className="ln-header">
-        <div className="ln-wrap ln-header-in">
-          <Link to="/" className="ln-brand" aria-label="7-בום – דף הבית">
-            <Logo7Boom height={48} animated title="7-בום" />
-          </Link>
-          {navLinks.length > 0 && (
-            <nav className="ln-nav ln-nav-pages" aria-label="ניווט ראשי">
-              {navLinks.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
-            </nav>
-          )}
-          {/* מצב הכניסה עוד לא ידוע (קורה רק כשהוא לא הגיע בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
-          <div className="ln-nav ln-nav-account">
-            {!authReady ? null : account ? (
-              <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">לאזור שלי</Link>
-            ) : (<>
-              <Link to="/login" className="ln-nav-login">כניסה</Link>
-              <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">הרשמה</Link>
-            </>)}
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} /> : (<>
@@ -388,7 +398,7 @@ export default function Landing({ page = null }) {
           <Features c={c} />
           <Explore c={c} />
         </>)}
-        <Final c={c} />
+        {page !== 'contact' && <Final c={c} />}
       </main>
 
       <footer className="ln-footer">

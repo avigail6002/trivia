@@ -62,14 +62,14 @@ async function run() {
 
   // ---------- הדפים ב-landing-content.json ----------
   const pages = LANDING.sections.filter((s) => s.page).map((s) => s.page);
-  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/pricing', '/faq']), pages);
+  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/pricing', '/faq', '/contact']), pages);
   check('every page has a title + description block', LANDING.sections.filter((s) => s.page).every((s) => def(`meta.${s.id}`, 'title') && def(`meta.${s.id}`, 'description')));
 
   // ---------- מפת האתר ו-robots ----------
   let r = await anon.get('/sitemap.xml');
   check('sitemap is xml', r.status === 200 && /xml/.test(r.type), r);
   check('sitemap: home + shown pages, pricing hidden by default (PUBLIC_URL without trailing slash)',
-    JSON.stringify(locs(r.data)) === JSON.stringify(['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq']), locs(r.data));
+    JSON.stringify(locs(r.data)) === JSON.stringify(['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact']), locs(r.data));
 
   await admin.api('PUT', '/api/admin/landing', { sections: { pricing: true, faq: false } });
   r = await anon.get('/sitemap.xml');
@@ -92,8 +92,13 @@ async function run() {
     r = await anon.get(`/api/boot?path=${encodeURIComponent(p)}`);
     check(`boot data for ${p} has landing + products`, r.data.landing && Array.isArray(r.data.products), Object.keys(r.data || {}));
   }
-  r = await anon.get('/api/boot?path=/login');
-  check('boot data for /login has no landing content', !r.data.landing && !r.data.products, Object.keys(r.data || {}));
+  // דפי הכניסה: תוכן דף הנחיתה בשביל התפריט העליון – בלי המחירים
+  for (const p of ['/login', '/signup', '/reset/abc']) {
+    r = await anon.get(`/api/boot?path=${encodeURIComponent(p)}`);
+    check(`boot data for ${p} has landing (menu) but no products`, r.data.landing && !r.data.products, Object.keys(r.data || {}));
+  }
+  r = await anon.get('/api/boot?path=/terms');
+  check('boot data for /terms has no landing content', !r.data.landing && !r.data.products, Object.keys(r.data || {}));
 
   // ---------- ה-HTML של כל דף ----------
   r = await anon.get('/faq');

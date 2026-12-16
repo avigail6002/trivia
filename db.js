@@ -326,7 +326,10 @@ const SCHEMA = {
   // ---------- פניות (צור קשר) ----------
   tickets: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    account_id      INTEGER NOT NULL,
+    account_id      INTEGER,                           -- NULL = פנייה מ"צור קשר" באתר בלי חשבון (guest_*)
+    guest_name      TEXT NOT NULL DEFAULT '',          -- פנייה בלי חשבון: השם, המייל והטלפון שהפונה כתב/ה
+    guest_email     TEXT NOT NULL DEFAULT '',
+    guest_phone     TEXT NOT NULL DEFAULT '',
     topic           TEXT NOT NULL DEFAULT 'general',   -- shared/ticket-topics.json
     subject         TEXT NOT NULL,
     status          TEXT NOT NULL DEFAULT 'open',      -- open | closed

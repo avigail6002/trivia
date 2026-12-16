@@ -185,7 +185,9 @@ function describe(kind, row, snap, owner) {
     Object.assign(d, { title: row.text, info: QTYPES[row.type] || row.type, account: accountOf(row.owner_id) });
     d.counts = { games: n('game_questions'), answers: n('answers') };
   } else if (kind === 'ticket') {
-    Object.assign(d, { title: row.subject, info: `פנייה #${row.id}`, account: accountOf(row.account_id) });
+    // פנייה בלי חשבון (מ"צור קשר" באתר) – השם והמייל שהפונה כתב/ה
+    const guest = row.account_id == null && row.guest_email ? ` · ${row.guest_name || ''} ${row.guest_email} (בלי חשבון)` : '';
+    Object.assign(d, { title: row.subject, info: `פנייה #${row.id}${guest}`, account: accountOf(row.account_id) });
     d.counts = { messages: (snap.rows.ticket_messages || []).filter((m) => m.kind === 'message').length, files: n('ticket_files') };
     d.files = (snap.rows.ticket_files || []).map((f) => ['tickets', f.file]);
   } else if (kind === 'player') {

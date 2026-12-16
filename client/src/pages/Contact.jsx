@@ -9,7 +9,11 @@ import { TransferSteps } from '../components/TransferRequest.jsx';
 // צור קשר (לקוח): הפניות שלי, פנייה חדשה וההתכתבות בכל פנייה. כל הודעה נשלחת לצוות במייל ונשמרת כאן
 
 // נושא מוצע לפנייה חדשה לפי התחום (?topic=)
-const SUGGESTED_SUBJECT = { activate: 'אני רוצה להפעיל משחק' };
+const SUGGESTED_SUBJECT = { activate: 'אני רוצה להפעיל משחק', org: 'הצעת מחיר למוסד / לקבוצה' };
+const PLACEHOLDER = {
+  activate: 'ספרו לנו על האירוע: מתי, כמה משתתפים בערך…',
+  org: 'ספרו לנו על המוסד או הקבוצה: כמה משתתפים בערך, כמה משחקים, ומתי…',
+};
 
 export default function Contact() {
   const toast = useToast();
@@ -108,7 +112,7 @@ export function ContactNew() {
         <div className="field">
           <label htmlFor="t-body">ההודעה</label>
           <textarea id="t-body" rows={7} maxLength={5000} required value={form.body} onChange={set('body')}
-            placeholder={form.topic === 'activate' ? 'ספרו לנו על האירוע: מתי, כמה משתתפים בערך…' : ''} />
+            placeholder={PLACEHOLDER[form.topic] || ''} />
         </div>
         <div className="field">
           <FilePicker value={files} onChange={setFiles} onError={setError} />

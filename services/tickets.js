@@ -2,7 +2,9 @@
 // סטטוס: מענה של המנהלת סוגר את הפנייה (ברירת מחדל, אפשר לבחור להשאיר פתוחה); הודעה חדשה של הלקוח פותחת אותה שוב.
 // שינויי סטטוס נשמרים כאירועים (kind = closed | reopened) כדי שכל מהלך הפנייה יופיע בהיסטוריה, וכך גם בקשת משוב שנשלחה (feedback).
 // לכל הודעה אפשר לצרף קבצים (ticketFiles). בקשת רכישה בהעברה (req_product_id, req_players) היא פנייה בתחום billing;
-// אחרי אישור התשלום המנהלת יוצרת קופון אישי ומקשרת אותו לפנייה (req_coupon_id)
+// אחרי אישור התשלום המנהלת יוצרת קופון אישי ומקשרת אותו לפנייה (req_coupon_id).
+// פנייה מ"צור קשר" באתר בלי חשבון (createGuest): account_id = NULL, והשם / המייל / הטלפון של הפונה ב-guest_*.
+// המענה נשלח למייל של הפונה (אין לו התכתבות באתר), ואין בה בקשת רכישה (צריך חשבון כדי לממש קופון)
 const { db } = require('../db');
 const { tx } = require('./game');
 const files = require('./ticketFiles');
@@ -13,6 +15,9 @@ const TOPICS = require('../shared/ticket-topics.json');
 
 const MAX_SUBJECT = 150;
 const MAX_BODY = 5000;
+// התחומים שאפשר לבחור בטופס הציבורי (בלי חשבון). "הפעלת משחק" – רק מתוך החשבון
+const GUEST_TOPICS = ['general', 'tech', 'billing', 'org'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 class TicketError extends Error {
   constructor(message, status = 400) {
@@ -53,7 +58,9 @@ function validateNew(input = {}, fileCount = 0) {
   return { topic, subject, body: validateBody(body, fileCount), request };
 }
 
-const TICKET_SQL = `SELECT t.*, a.email, a.name AS account_name, a.phone AS account_phone,
+// email / account_name / account_phone: של החשבון, ובפנייה בלי חשבון – מה שהפונה כתב/ה
+const TICKET_SQL = `SELECT t.*, COALESCE(a.email, NULLIF(t.guest_email, '')) AS email,
+    COALESCE(a.name, NULLIF(t.guest_name, '')) AS account_name, COALESCE(a.phone, NULLIF(t.guest_phone, '')) AS account_phone,
     p.name AS req_product_name, p.kind AS req_product_kind, p.price_agorot AS req_product_price, p.max_players AS req_product_players,
     p.valid_hours AS req_product_valid_hours, p.period_days AS req_product_period_days,
     c.code AS req_coupon_code, c.used_count AS req_coupon_used, c.valid_until AS req_coupon_valid_until,
@@ -67,7 +74,7 @@ const TICKET_SQL = `SELECT t.*, a.email, a.name AS account_name, a.phone AS acco
     AND x.provider = 'manual' ORDER BY x.id LIMIT 1)`;   // pp – התשלום בהעברה שנרשם לקופון של הבקשה (בהכנסות)
 
 const toTicket = (r) => (r ? {
-  id: r.id, account_id: r.account_id, topic: r.topic, topic_label: TOPICS[r.topic] || r.topic, subject: r.subject,
+  id: r.id, account_id: r.account_id, guest: r.account_id == null, topic: r.topic, topic_label: TOPICS[r.topic] || r.topic, subject: r.subject,
   status: r.status, last_author: r.last_author, admin_unread: Boolean(r.admin_unread), customer_unread: Boolean(r.customer_unread),
   created_at: r.created_at, updated_at: r.updated_at, closed_at: r.closed_at, message_count: r.message_count, file_count: r.file_count,
   preview: String(r.last_body || '').slice(0, 140), email: r.email, account_name: r.account_name, account_phone: r.account_phone,
@@ -146,6 +153,35 @@ function create(accountId, input, upload = []) {
   });
 }
 
+// פנייה מהטופס הציבורי, בלי חשבון: { name, email, phone?, topic, body } + קבצים. הנושא – השורה הראשונה של ההודעה.
+// מחזיר { ticket, messageId, body } כמו create
+function createGuest(input = {}, upload = []) {
+  // שורה אחת: בלי תווי בקרה ובלי תווי כיווניות שמסתירים / הופכים טקסט (U+202A–202E, U+2066–2069)
+  const oneLine = (v, max) => clean(v).replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]+/g, ' ').replace(/\s+/g, ' ').slice(0, max).trim();
+  const name = oneLine(input.name, 80);
+  const email = clean(input.email).toLowerCase();
+  const phone = oneLine(input.phone, 30);
+  const errors = [];
+  if (!name) errors.push('נא לכתוב שם');
+  if (!EMAIL_RE.test(email) || email.length > 200) errors.push('נא לכתוב כתובת מייל תקינה');
+  if (phone && !/^[0-9+\-() ]{7,30}$/.test(phone)) errors.push('מספר הטלפון אינו תקין');
+  const body = clean(input.body).replace(/\u0000/g, '');
+  if (!body) errors.push('נא לכתוב את ההודעה');
+  if (body.length > MAX_BODY) errors.push(`ההודעה ארוכה מדי (עד ${MAX_BODY} תווים)`);
+  if (errors.length) throw new TicketError(errors.join(' · '));
+  const topic = GUEST_TOPICS.includes(input.topic) ? input.topic : 'general';
+  const first = body.split('\n').map((l) => l.trim()).find(Boolean) || '';
+  const subject = first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first;
+  return withFiles(upload, (attach) => {
+    const r = db.prepare(`INSERT INTO tickets (account_id, guest_name, guest_email, guest_phone, topic, subject)
+      VALUES (NULL, ?, ?, ?, ?, ?)`).run(name, email, phone, topic, subject);
+    const id = Number(r.lastInsertRowid);
+    const messageId = insertMessage(id, 'message', 'customer', null, body);
+    attach(id, messageId, 'customer');
+    return { ticket: get(id), messageId, body: mailText(body, upload) };
+  });
+}
+
 // הודעה של הלקוח בפנייה קיימת – פנייה סגורה נפתחת מחדש
 function customerMessage(ticket, accountId, text, upload = []) {
   const body = validateBody(text, upload.length);
@@ -181,6 +217,7 @@ function adminReply(ticket, adminId, text, { close = true } = {}, upload = []) {
 // פנייה כללית של לקוח שרוצה לרכוש: המנהלת בוחרת חבילה ומספר משתתפים, והפנייה נעשית בקשת רכישה בהעברה
 // (פרטי ההעברה, הקופון והתשלום – כמו בבקשה שנפתחה מדף החבילות). אפשר להחליף חבילה כל עוד לא נוצר קופון
 function setRequest(ticket, input = {}) {
+  if (ticket.guest) throw new TicketError('הפנייה נשלחה בלי חשבון – כדי לרכוש, הפונה צריך/ה להירשם לאתר');
   if (ticket.request && ticket.request.coupon_id) throw new TicketError('כבר נוצר קופון לבקשה הזו – אי אפשר להחליף חבילה');
   const request = validateRequest(input);
   if (!request) throw new TicketError('בחרו חבילה');
@@ -190,6 +227,7 @@ function setRequest(ticket, input = {}) {
 
 // קישור הקופון שנוצר לבקשת הרכישה. קופון אחר מהקודם – מייל "יש לך קופון" יישלח עליו מחדש בסגירה
 function linkCoupon(ticket, couponId) {
+  if (ticket.guest) throw new TicketError('הפנייה נשלחה בלי חשבון – אי אפשר לקשר אליה קופון');
   if (!coupons.get(couponId)) throw new TicketError('הקופון לא נמצא', 404);
   db.prepare(`UPDATE tickets SET req_coupon_mailed_at = CASE WHEN req_coupon_id IS ? THEN req_coupon_mailed_at END,
     req_coupon_mail_failed_at = CASE WHEN req_coupon_id IS ? THEN req_coupon_mail_failed_at END,
@@ -246,8 +284,9 @@ const SORTS = {
 // רשימה לאזור הניהול.
 // q: חיפוש בנושא, בתוכן ההודעות, במייל / בשם / בטלפון של הלקוח, או מספר פנייה (#12)
 // status: open | closed. waiting: רק פניות שהלקוח כתב בהן אחרון (ממתינות למענה). topic, account, from/to (YYYY-MM-DD).
+// guest: רק פניות שנשלחו בלי חשבון.
 // page (paging.page) – עמוד אחד: מחזיר שורה אחת יותר מהעמוד (paging.result מפריד אותה). בלי page – עד 500
-function list({ q = '', status = '', topic = '', waiting = false, account = null, from = '', to = '', sort = 'updated', page = null } = {}) {
+function list({ q = '', status = '', topic = '', waiting = false, guest = false, account = null, from = '', to = '', sort = 'updated', page = null } = {}) {
   const where = [];
   const params = [];
   const text = String(q || '').trim();
@@ -255,13 +294,15 @@ function list({ q = '', status = '', topic = '', waiting = false, account = null
     const idMatch = /^#?(\d+)$/.exec(text);
     const like = `%${text}%`;
     where.push(`(t.subject LIKE ? OR a.email LIKE ? OR a.name LIKE ? OR a.phone LIKE ?
+      OR t.guest_email LIKE ? OR t.guest_name LIKE ? OR t.guest_phone LIKE ?
       OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.body LIKE ?)${idMatch ? ' OR t.id = ?' : ''})`);
-    params.push(like, like, like, like, like);
+    params.push(like, like, like, like, like, like, like, like);
     if (idMatch) params.push(Number(idMatch[1]));
   }
   if (['open', 'closed'].includes(status)) { where.push('t.status = ?'); params.push(status); }
   if (Object.hasOwn(TOPICS, topic)) { where.push('t.topic = ?'); params.push(topic); }
   if (waiting) where.push(`t.status = 'open' AND t.last_author = 'customer'`);
+  if (guest) where.push('t.account_id IS NULL');
   if (account) { where.push('t.account_id = ?'); params.push(Number(account)); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(from || ''))) { where.push('substr(t.created_at, 1, 10) >= ?'); params.push(from); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(to || ''))) { where.push('substr(t.created_at, 1, 10) <= ?'); params.push(to); }
@@ -279,11 +320,15 @@ function counts() {
     FROM tickets`).get();
 }
 
+// כמה בתים של קבצים צורפו לפניות בלי חשבון ב-24 השעות האחרונות – למכסה הכללית של הטופס הציבורי
+const guestBytesToday = () => db.prepare(`SELECT COALESCE(SUM(f.size), 0) AS n FROM ticket_files f JOIN tickets t ON t.id = f.ticket_id
+  WHERE t.account_id IS NULL AND f.author = 'customer' AND f.created_at >= datetime(il_now(), '-1 day')`).get().n;
+
 // מספר הפניות עם מענה שהלקוח עוד לא ראה
 const unreadFor = (accountId) =>
   db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE account_id = ? AND customer_unread = 1').get(Number(accountId)).n;
 
 module.exports = {
-  TOPICS, TicketError, validateNew, get, messages, forAccount, create, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
+  TOPICS, GUEST_TOPICS, TicketError, validateNew, get, messages, forAccount, create, createGuest, guestBytesToday, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
   pendingCoupon, markCouponMailed, markCouponMailFailed, markEmailed, markEmailFailed, logFeedback, markRead, list, counts, unreadFor,
 };

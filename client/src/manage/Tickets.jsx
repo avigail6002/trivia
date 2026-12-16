@@ -11,7 +11,7 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 // פניות לקוחות (מנהלת): חיפוש וסינון, ההתכתבות המלאה בכל פנייה, מענה (נשלח ללקוח במייל) ושליטה בסטטוס
 
 const SORTS = { updated: 'עדכון אחרון', created: 'תאריך פתיחה', oldest: 'הוותיקות קודם' };
-const EMPTY_FILTERS = { q: '', status: '', topic: '', waiting: false, from: '', to: '', sort: 'updated' };
+const EMPTY_FILTERS = { q: '', status: '', topic: '', waiting: false, guest: false, from: '', to: '', sort: 'updated' };
 
 export default function Tickets() {
   const toast = useToast();
@@ -23,7 +23,7 @@ export default function Tickets() {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   // טעינה בעמודים (עוד פניות בגלילה לסוף הטבלה). חיפוש טקסט – אחרי הפסקה קצרה בהקלדה
-  const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, waiting: f.waiting ? '1' : '', account }),
+  const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, waiting: f.waiting ? '1' : '', guest: f.guest ? '1' : '', account }),
     { delay: 250, onError: (m) => toast(m, 'error') });
   const { data } = paged;
 
@@ -41,6 +41,10 @@ export default function Tickets() {
         <div className="actions">
           <button type="button" className={`btn btn-sm ${f.waiting ? 'btn-gold' : 'btn-outline'}`} onClick={() => setF((x) => ({ ...x, waiting: !x.waiting }))}>
             ממתינות למענה{c?.waiting ? ` (${c.waiting})` : ''}
+          </button>
+          <button type="button" className={`btn btn-sm ${f.guest ? 'btn-gold' : 'btn-outline'}`} onClick={() => setF((x) => ({ ...x, guest: !x.guest }))}
+            title='פניות שנשלחו מ"צור קשר" באתר בלי להתחבר'>
+            בלי חשבון
           </button>
         </div>
       </div>
@@ -101,6 +105,7 @@ export default function Tickets() {
                     {t.account_id
                       ? <Link to={`/admin/manage/customers/${t.account_id}`} onClick={(e) => e.stopPropagation()}>{t.account_name || t.email}</Link>
                       : (t.account_name || '—')}
+                    {t.guest && <span className="badge ticket-guest" title='נשלחה מ"צור קשר" באתר בלי להתחבר'>בלי חשבון</span>}
                     <div className="sub-note" dir="ltr">{t.email}</div>
                   </td>
                   <td className="col-opt">{t.topic_label}</td>
@@ -236,7 +241,8 @@ export function TicketDetail() {
   const lastFeedback = data.messages.filter((m) => m.kind === 'feedback').at(-1);
   // קופון שעוד לא נשלח עליו מייל – יישלח כשהפנייה נסגרת (במענה שסוגר: במקום מייל המענה הרגיל)
   const couponPending = Boolean(t.request?.coupon_id && !t.request.coupon_mailed_at);
-  const replyNote = !couponPending ? 'המענה יישלח ללקוח במייל ויישמר בפנייה.'
+  const replyNote = t.guest ? 'המענה יישלח במייל לפונה (שאין לו חשבון באתר) ויישמר כאן. אם יענה למייל – התשובה תגיע לתיבת המייל שלך.'
+    : !couponPending ? 'המענה יישלח ללקוח במייל ויישמר בפנייה.'
     : closeOnReply ? 'המענה יישמר בפנייה, ובמקום מייל המענה הרגיל הלקוח יקבל מייל "יש לך קופון" עם הקוד.'
       : 'המענה יישלח ללקוח במייל ויישמר בפנייה. מייל "יש לך קופון" יישלח כשהפנייה תיסגר.';
   return (
@@ -252,10 +258,13 @@ export function TicketDetail() {
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="btn btn-outline btn-sm" disabled={!t.email} onClick={() => setAskingFeedback(true)}
-            title={!t.email ? 'ללקוח של הפנייה אין כתובת מייל' : 'מייל ללקוח שמבקש את המשוב שלו. לפני השליחה אפשר לשנות את הנוסח'}>
-            ✉ {lastFeedback ? 'בקשת משוב שוב' : 'בקשת משוב'}
-          </button>
+          {/* בקשת משוב מובילה לפנייה באזור האישי – לפונה בלי חשבון אין כזה */}
+          {!t.guest && (
+            <button type="button" className="btn btn-outline btn-sm" disabled={!t.email} onClick={() => setAskingFeedback(true)}
+              title={!t.email ? 'ללקוח של הפנייה אין כתובת מייל' : 'מייל ללקוח שמבקש את המשוב שלו. לפני השליחה אפשר לשנות את הנוסח'}>
+              ✉ {lastFeedback ? 'בקשת משוב שוב' : 'בקשת משוב'}
+            </button>
+          )}
           <TicketStatus status={t.status} />
           {t.status === 'open'
             ? <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setStatus('closed')}>סגירת הפנייה</button>
@@ -265,12 +274,19 @@ export function TicketDetail() {
 
       <div className="card ticket-customer">
         <b>{t.account_name || 'לקוח'}</b>
+        {t.guest && <span className="badge ticket-guest" title='נשלחה מ"צור קשר" באתר בלי להתחבר'>בלי חשבון</span>}
         <span dir="ltr">{t.email}</span>
         {t.account_phone && <span dir="ltr">{t.account_phone}</span>}
-        <Link to={`/admin/manage/customers/${t.account_id}`}>לכרטיס הלקוח</Link>
-        <Link to={`/admin/manage/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>
+        {!t.guest && <Link to={`/admin/manage/customers/${t.account_id}`}>לכרטיס הלקוח</Link>}
+        {!t.guest && <Link to={`/admin/manage/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>}
         <Link to={`/admin/manage/mail-log?ticket=${t.id}`}>✉ מיילים בפנייה{mailCount != null ? ` (${mailCount})` : ''}</Link>
       </div>
+      {t.guest && (
+        <p className="hint">
+          הפנייה נשלחה מ"צור קשר" באתר בלי להתחבר. הקבצים שצורפו נבדקו (רק תמונות / PDF אמיתיים, בלי קוד) ונפתחים רק כאן.
+          כדי לרכוש חבילה או לממש קופון, הפונה צריך/ה להירשם לאתר עם המייל הזה.
+        </p>
+      )}
 
       {t.request && !changingProduct && (
         <RequestCard
@@ -282,7 +298,7 @@ export function TicketDetail() {
           onPayment={() => setPaying(true)}
         />
       )}
-      {(!t.request || changingProduct) && (
+      {(!t.request || changingProduct) && !t.guest && (
         <PurchaseSetup
           products={products} request={t.request} onPick={setRequest} onCancel={changingProduct ? () => setChangingProduct(false) : null}
         />

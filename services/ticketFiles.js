@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const multer = require('multer');
 const { db, TICKET_DIR } = require('../db');
 
@@ -22,16 +23,31 @@ const upload = multer({
   },
 }).array('files', MAX_FILES);
 
+// הטופס הציבורי ("צור קשר" בלי חשבון) – מגבלות קטנות יותר: 3 קבצים של עד 5MB, ומעט שדות קצרים
+// (כך בקשה אחת של מי שלא מחובר לא תופסת הרבה זיכרון בשרת)
+const GUEST = { files: 3, size: 5 * 1024 * 1024 };
+const guestUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: GUEST.size, files: GUEST.files, fields: 12, fieldSize: 32 * 1024, parts: 20, headerPairs: 50 },
+  fileFilter: (req, file, cb) => {
+    if (TYPES[file.mimetype]) return cb(null, true);
+    cb(httpError(400, 'אפשר לצרף רק תמונות (JPG, PNG, WEBP, GIF) או קובצי PDF'));
+  },
+}).array('files', GUEST.files);
+
 // multer כ-promise. בקשת JSON רגילה עוברת בלי שינוי (req.files ריק)
-const parse = (req, res) => new Promise((resolve, reject) => {
-  upload(req, res, (err) => {
+const run = (mw, max, maxMb) => (req, res) => new Promise((resolve, reject) => {
+  mw(req, res, (err) => {
     if (!err) return resolve(req.files || []);
     if (err.status) return reject(err);
-    if (err.code === 'LIMIT_FILE_SIZE') return reject(httpError(400, 'קובץ גדול מדי (עד 8MB לקובץ)'));
-    if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return reject(httpError(400, `אפשר לצרף עד ${MAX_FILES} קבצים בהודעה`));
+    if (err.code === 'LIMIT_FILE_SIZE') return reject(httpError(400, `קובץ גדול מדי (עד ${maxMb}MB לקובץ)`));
+    if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return reject(httpError(400, `אפשר לצרף עד ${max} קבצים בהודעה`));
+    if (err.code === 'LIMIT_FIELD_VALUE' || err.code === 'LIMIT_FIELD_COUNT' || err.code === 'LIMIT_PART_COUNT') return reject(httpError(400, 'הטופס ארוך מדי'));
     reject(httpError(400, 'העלאת הקבצים נכשלה'));
   });
 });
+const parse = run(upload, MAX_FILES, 8);
+const parseGuest = run(guestUpload, GUEST.files, 5);
 
 // בדיקת תוכן הקובץ (לא רק הסוג שהדפדפן הצהיר)
 function checkContent(file) {
@@ -52,6 +68,45 @@ function displayName(file) {
 
 // בדיקה לפני שמירה – כדי שקובץ פגום לא ישאיר הודעה בלי הקבצים שלה
 const validate = (files) => files.forEach(checkContent);
+
+// PDF "פעיל": קוד JavaScript, פעולת הפעלה (Launch), קבצים מוטמעים או מדיה מוטמעת. במסמך שנשלח ב"צור קשר" (צילום, אישור,
+// מכתב) אין בהם צורך, והם הדרך הנפוצה להחביא בו תוכן זדוני – ולכן קובץ כזה מהטופס הציבורי נדחה.
+// בודקים גם את התוכן הדחוס (FlateDecode – שם בדרך כלל מסתתרים האובייקטים), עם תקרה לגודל הפריסה (נגד "פצצת ZIP"),
+// ואחרי פענוח שמות שנכתבו בקוד hex (‎/J#61vaScript = ‎/JavaScript)
+const PDF_ACTIVE = /\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia)(?![A-Za-z0-9])/;
+const PDF_MAX_INFLATE = 40 * 1024 * 1024;
+const pdfNames = (s) => s.replace(/#([0-9a-fA-F]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+function pdfIsActive(buf) {
+  const raw = buf.toString('latin1');
+  if (PDF_ACTIVE.test(pdfNames(raw))) return true;
+  let budget = PDF_MAX_INFLATE;
+  const re = /(?<!end)stream\r?\n/g;   // תחילת זרם (ולא סוף של זרם קודם – endstream)
+  let m;
+  while ((m = re.exec(raw)) && budget > 0) {
+    const start = m.index + m[0].length;
+    const end = raw.indexOf('endstream', start);
+    if (end < 0) break;
+    try {
+      const out = zlib.inflateSync(buf.subarray(start, end), { maxOutputLength: budget, finishFlush: zlib.constants.Z_SYNC_FLUSH });
+      budget -= out.length;
+      if (PDF_ACTIVE.test(pdfNames(out.toString('latin1')))) return true;
+    } catch (err) {
+      // זרם שאינו דחוס ב-Flate (תמונה, טקסט גלוי) – כבר נבדק בתוכן הגולמי. פריסה שעברה את התקרה – קובץ חשוד
+      if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE') return true;
+    }
+    re.lastIndex = end;
+  }
+  return budget <= 0;
+}
+
+// בדיקה מחמירה לקבצים מהטופס הציבורי: התוכן תואם לסוג (כמו validate), ו-PDF בלי תוכן פעיל
+function validateGuest(files) {
+  for (const f of files) {
+    if (checkContent(f) === '.pdf' && pdfIsActive(f.buffer)) {
+      throw httpError(400, `הקובץ "${displayName(f)}" מכיל תוכן פעיל (קוד או קבצים מוטמעים) ולכן לא התקבל. אפשר לשלוח צילום מסך שלו במקום`);
+    }
+  }
+}
 
 // מכסה ללקוח: עד DAILY_QUOTA של קבצים ב-24 השעות האחרונות (בכל הפניות שלו יחד), כדי שחשבון אחד לא ימלא את הדיסק.
 // המענים של המנהלת לא נספרים
@@ -100,7 +155,10 @@ function sendRow(res, r, download) {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
   });
+  // תמונה שנפתחת ישירות בדפדפן: sandbox – גם קובץ "כפול" (תמונה שמסתתר בה HTML) לא ירוץ כדף של האתר.
+  // ל-PDF לא – בדפדפנים הצפייה המובנית ב-PDF לא עובדת ב-sandbox; הוא מוגש כ-application/pdf בלבד (nosniff)
+  if (r.mime.startsWith('image/')) res.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
   res.sendFile(path.join(TICKET_DIR, r.file), (err) => { if (err && !res.headersSent) res.status(404).json({ error: 'הקובץ לא נמצא' }); });
 }
 
-module.exports = { MAX_FILES, MAX_SIZE, DAILY_QUOTA, parse, validate, checkQuota, save, discard, forTicket, send, sendRow, displayName };
+module.exports = { MAX_FILES, MAX_SIZE, DAILY_QUOTA, GUEST, parse, parseGuest, validate, validateGuest, pdfIsActive, checkQuota, save, discard, forTicket, send, sendRow, displayName };

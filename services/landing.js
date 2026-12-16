@@ -83,7 +83,7 @@ function content(view = publicView()) {
   return { t, show, section, items, pageShown };
 }
 
-// הדפים הנפרדים (אזור עם "page" ב-landing-content.json): { id, path }
-const PAGES = DEF.sections.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page }));
+// הדפים הנפרדים (אזור עם "page" ב-landing-content.json): { id, path, explore } (explore: false – בלי כרטיס בדף הבית)
+const PAGES = DEF.sections.filter((s) => s.page).map((s) => ({ id: s.id, path: s.page, explore: s.explore !== false }));
 
 module.exports = { get, save, normalize, publicView, showPricing, content, PAGES };

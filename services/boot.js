@@ -10,15 +10,20 @@ const siteConfig = () => ({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'l
 
 // דף הבית והדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq)
 const LANDING_PATHS = new Set(['/', ...landing.PAGES.map((p) => p.path)]);
+// דפי הכניסה (client/src/pages/Login.jsx) – עם התפריט העליון של האתר, שבנוי מתוכן דף הנחיתה
+const AUTH_PATHS = new Set(['/login', '/signup', '/forgot']);
 
 // כל מפתח = בדיוק התשובה של הכתובת המקבילה (/api/me, /api/public/config / landing / products),
 // כי כשאין נתוני פתיחה הלקוח טוען אותם משם. me – מצב הכניסה של החיבור, לכל דף.
 // דפי הנחיתה מקבלים גם את התוכן ואת המחירים (גם דף שאינו "מחירים" – כדי שמעבר אליו לא ימתין לטעינה)
 function bootData(pathname, session) {
   const data = { me: meOf(session), config: siteConfig() };
-  if (LANDING_PATHS.has(String(pathname || '/').replace(/\/+$/, '') || '/')) {
+  const path = String(pathname || '/').replace(/\/+$/, '') || '/';
+  if (LANDING_PATHS.has(path)) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
+  } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/')) {
+    data.landing = landing.publicView();   // בשביל התפריט העליון בלבד – בלי המחירים
   }
   return data;
 }
