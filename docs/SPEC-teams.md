@@ -35,7 +35,8 @@
 | שדה | הסבר | ברירת מחדל / גבולות |
 |---|---|---|
 | רמז | "נשארת לוחשת אחרי שהאש כבתה" | חובה |
-| המילה | "גחלת" – אותיות עבריות בלבד | חובה, 2–6 אותיות |
+| המילה | "גחלת" או "FIRE" – כולה בעברית או כולה באנגלית (באנגלית – אותיות גדולות, והמשבצות על המסך משמאל לימין) | חובה, 2–6 אותיות |
+| קוד התשובה | הספרות שמקישים למילה הנכונה, ספרה 1–9 לכל אות (אות שחוזרת – אותה ספרה, אותיות שונות – ספרות שונות). אותיות המילה עומדות על המקשים האלה בכל משחק, ורק שאר האותיות מעורבבות. בטופס – "📌 לקבוע את הסידור הזה" | לא חובה – ריק = סידור אקראי בכל משחק |
 | אותיות מסיחות | אותיות נוספות ללוח | לא חובה – מה שחסר עד 9 משלימה המערכת. אסור אות שבמילה |
 | העלמת אות מיותרת | כל כמה שניות הקבוצה המובילה מעלימה אות מסיחה מהלוח | כל 13 שניות (0 = כבוי, 5–60) |
 | אורך הסבב / נקודות / בונוס | כמו במספר קבוצתי | 90 / 100 / 50 |
@@ -114,9 +115,9 @@
 - `TYPES` ו-`GAME_TYPES` מקבלים `team_number`, `team_word`. `TEAM_TYPES = ['team_number', 'team_word']` (גם ב-client/src/admin/heat.js).
 - שדות API (toQuestion / validate) – רק בסוגים הקבוצתיים, אחרת null:
   - `team_number`: `answer_value` (המספר הסודי, שלם), `unit`, `range_min`, `range_max` (שניהם או אף אחד)
-  - `team_word`: `word` (עם סופיות כפי שנכתבה), `decoys` (מחרוזת אותיות), `burn_sec`
+  - `team_word`: `word` (עם סופיות כפי שנכתבה; אנגלית – אותיות גדולות), `decoys` (מחרוזת אותיות), `burn_sec`, `code` (קוד התשובה, '' = אקראי)
   - שניהם: `team_points` (100), `hit_bonus` (50), `time_limit_sec` = אורך הסבב (90, 30–300)
-- אחסון (בלי עמודות חדשות): `options` = `[{"range_min","range_max","word","decoys","burn_sec","team_points","hit_bonus"}]` (אובייקט אחד); `answer_value` – המספר הסודי; `unit` – היחידה. `media` – תמיד ריק.
+- אחסון (בלי עמודות חדשות): `options` = `[{"range_min","range_max","word","decoys","burn_sec","code","team_points","hit_bonus"}]` (אובייקט אחד); `answer_value` – המספר הסודי; `unit` – היחידה. `media` – תמיד ריק.
 - `options` ב-API של סוג קבוצתי = `[]` (לא חושפים את המילה דרך options).
 - עדכון מרוכז (`POST /api/questions/bulk`) של `time_limit_sec` מדלג על סוגים קבוצתיים: נספרים ב-`skipped_boom` (תאימות) וגם בשדה חדש `skipped_team`.
 - ייבוא מאקסל (routes/questions.js – EXTRA): העמודות החדשות נוספו בסוף התבנית, אחרי "אחוז 4", כדי שקבצים בתבנית הקודמת (18 עמודות) ימשיכו להיקלט. בתבנית הישנה (v2) – שורה מסוג קבוצתי נדחית עם הפניה לתבנית החדשה.
@@ -194,7 +195,7 @@
   `{ status:'ok'|'win'|'invalid'|'closed'|'watch', heat, trend, exact, band /* המילה של הקבוצה */, trend_word /* התחממת/התקררת/אותו דבר לפי הקבוצה */, team, seq }`
   (ב-invalid / closed / watch – רק `status` ו-`team`). closed: אין סבב חי / מוקפא / הוכרע / עבר הזמן (+1.5 שניות חסד). watch: בלי קבוצה או לא ברשימת המשתתפים של הסבב.
 - `teamResult(gameId, playerId)` → בשלב team_end (או chapter_end מיד אחרי הפריט הקבוצתי), אחרת null: `{ team /* המנצחת, null = אין */, mine /* הקבוצה שלי */, points, bonus, timeout, hitter /* pid */, question_id, round }`
-- `services/teams.js`: `bandWord(team, heat)`, `trendWord(team, trend)`, `wordHeat(guess, ans)`, `buildTiles(word, decoys, rng)`, `TEAM_NAMES`.
+- `services/teams.js`: `bandWord(team, heat)`, `trendWord(team, trend)`, `wordHeat(guess, ans)`, `buildTiles(word, decoys, rng, code)`, `codeProblem(word, code)`, `TEAM_NAMES`.
 
 ### B7א. הטלפון בפועל (routes/yemot.js, בדיקה: tests/yemot-teams.js)
 - משתנה הניחוש: `team_<qid>_<n>`. חלון הקשה אחד (`tries=1`) של `YEMOT_TEAM_SEC` שניות (ברירת מחדל 8, לא יותר מהזמן שנשאר בסבב). חלון שנגמר בלי הקשה (None) – חלון חדש מיד. כך גם מי שלא מקיש פונה לשרת כל כמה שניות, ושומע בזמן שהסבב הוכרע.

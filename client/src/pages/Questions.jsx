@@ -72,7 +72,10 @@ export function OptionChips({ question }) {
           </>
         ) : (
           <>
-            <span className="answer-chip">🔤 {question.word || '—'}</span>
+            <span className="answer-chip" dir="auto">🔤 {question.word || '—'}</span>
+            {question.code && (
+              <span className="team-chip is-meta" title="קוד התשובה קבוע: אותיות המילה תמיד על המקשים האלה">📌 מקישים <b dir="ltr">{question.code}</b></span>
+            )}
             <span className="team-chip is-meta" title="אותיות נוספות ללוח. מה שחסר עד 9 – המערכת משלימה">
               מסיחים: {question.decoys ? [...question.decoys].join(' ') : 'המערכת תשלים'}
             </span>

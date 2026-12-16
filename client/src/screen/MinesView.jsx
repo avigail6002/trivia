@@ -241,7 +241,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
             return (
               <div key={`${k}:${gen[k]}:${isShown ? 1 : 0}`} className={cls} style={{ '--i': k }}>
                 <span className="mn-key">{k + 1}</span>
-                <span className="mn-tile-t">{c.text}</span>
+                <span className="mn-tile-t"><bdi>{c.text}</bdi></span>
                 {blaze && <span className="mn-tile-by">{c.ok ? '🔥' : '❄'} {firstName(P(L.pid))}</span>}
                 {blaze && c.ok && <span className="mn-blast" aria-hidden><b /><i /><i /><i /><i /><i /><i /></span>}
                 {blaze && !c.ok && <span className="mn-shards" aria-hidden>{Array.from({ length: 12 }, (_, j) => <i key={j} style={{ '--a': `${j * 30 + 8}deg` }} />)}</span>}

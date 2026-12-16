@@ -78,7 +78,7 @@ function questionSummary(q) {
   const t = typeOf(q.type);
   if (t === 'choice' || t === 'poll') return (q.options || []).map((o) => o.text).join(' · ');
   if (t === 'number' || t === 'team_number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
-  if (t === 'team_word') return `המילה: ${q.word || '—'}`;
+  if (t === 'team_word') return `המילה: ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
   if (t === 'mines') {
     const safe = (q.options || []).filter((c) => c.ok).length;
     return `✓ ${safe} נכונות · 💣 ${(q.options || []).length - safe} מוקשים`;

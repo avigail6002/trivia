@@ -2222,7 +2222,7 @@ function openTeam(g, ch, item, s) {
     ts.cur = teams.open({
       kind: q.type === 'team_word' ? 'word' : 'number', qid: item.question_id, idx: item.index,
       seed: crypto.randomInt(2 ** 31 - 1), now, sec: q.time_limit_sec, players: teamPlayers(g, ch, s),
-      answer: q.answer_value, word: q.word, decoys: q.decoys, burn_sec: q.burn_sec, points: q.team_points, bonus: q.hit_bonus,
+      answer: q.answer_value, word: q.word, decoys: q.decoys, burn_sec: q.burn_sec, code: q.code, points: q.team_points, bonus: q.hit_bonus,
     });
     saveTeamState(g.id, ts);
     update(g.id, { current_q_index: item.index, q_state: 'team', q_opened_at: now });
@@ -2474,6 +2474,8 @@ function teamSnap(list, item, ts, host) {
       next_burn_at: cur && !done ? cur.next_burn_at : null,
       word: open ? (cur ? cur.word : q.word) : null,
       ans: open && cur ? cur.ans : null,
+      // קוד התשובה הקבוע של השאלה (אם יש) – רק למנחה, כדי לראות מה מקישים גם לפני שהסבב נפתח
+      code: host && q.code ? q.code : null,
     });
   } else {
     const answer = cur ? cur.answer : q.answer_value;

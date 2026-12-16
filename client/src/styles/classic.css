@@ -2038,6 +2038,9 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .tk-code { margin: 8px 0 2px; font-size: .9rem; }
 .tk-code b { font: 800 1.15rem var(--font-head); letter-spacing: 3px; color: var(--navy); }
 .tk-note { margin: 0 0 4px; }
+.tk-fixed { font-size: .8rem; font-weight: 700; color: #A2470F; }   /* קוד התשובה קבוע */
+.team-code-input { font: 700 1.15rem var(--font-head) !important; letter-spacing: 4px; max-width: 12rem; text-align: left; }
+.team-code-input[aria-invalid=true] { border-color: var(--burgundy); }
 .tk-legend { display: flex; justify-content: center; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin: 0; }
 .tk-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 2px solid; vertical-align: middle; }
 .tk-sw.is-word { background: #FFF1E6; border-color: #FF8A1F; }

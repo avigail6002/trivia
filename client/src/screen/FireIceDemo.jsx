@@ -6,7 +6,7 @@ import { KeyHint, PreDock, PreTicker } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
   CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiTopBar, NumberCenter, RoundCard as FiRoundCard, TeamPanel, WordBoard,
-  baseOf, bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, targetFor, teamLayout, tilePos, withFinal,
+  baseOf, isLatinText, bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, targetFor, teamLayout, tilePos, withFinal,
 } from './fireice.jsx';
 import '../styles/screen.css';
 import '../styles/fireice.css';
@@ -81,19 +81,24 @@ function roundsFor(content, custom) {
 }
 
 // ---- שאלה אחת מהניהול (#q=...) – כפתור "איך זה נראה" בטופס השאלה ----
-const HEB = /[\u05D0-\u05EA]/;
+// אותיות: עברית או אנגלית (באנגלית – אות גדולה). מה שחסר עד 9 – מאותו אלפבית כמו המילה
+const LETTER = /[\u05D0-\u05EAA-Za-z]/;
 const ALEF_BET = 'אבגדהוזחטיכלמנסעפצקרשת';
+const ABC = 'ETAOINSRHLDCUMFPGWYBVK';
 function parseCustom(o) {
   if (!o || typeof o !== 'object') return null;
   if (o.kind === 'word') {
-    const word = [...String(o.word || '')].filter((c) => HEB.test(c)).join('');
+    const word = [...String(o.word || '')].filter((c) => LETTER.test(c)).join('').toUpperCase();
     const letters = [...word].map(baseOf);
     const uniq = [...new Set(letters)];
     if (letters.length < 2 || letters.length > 9 || uniq.length > 9) return null;
+    // קוד התשובה (נבדק כבר בטופס): ספרה לכל אות – אותיות המילה על המקשים האלה
+    const code = String(o.code || '');
+    const codeOk = /^[1-9]+$/.test(code) && code.length === letters.length;
     // המסיחים שנכתבו (בלי אותיות מהמילה), ומה שחסר עד 9 – אותיות אקראיות
-    const own = [...new Set([...String(o.decoys || '')].filter((c) => HEB.test(c)).map(baseOf))].filter((c) => !uniq.includes(c));
-    const fill = shuffle([...ALEF_BET].filter((c) => !uniq.includes(c) && !own.includes(c)));
-    return { kind: 'word', word, clue: String(o.clue || o.q || '').trim() || 'מה המילה?', decoys: [...own, ...fill].join(''), custom: true };
+    const own = [...new Set([...String(o.decoys || '')].filter((c) => LETTER.test(c)).map(baseOf))].filter((c) => !uniq.includes(c));
+    const fill = shuffle([.../[A-Z]/.test(word) ? ABC : ALEF_BET].filter((c) => !uniq.includes(c) && !own.includes(c)));
+    return { kind: 'word', word, clue: String(o.clue || o.q || '').trim() || 'מה המילה?', decoys: [...own, ...fill].join(''), code: codeOk ? code : '', custom: true };
   }
   const ans = Math.round(Number(o.ans));
   if (!Number.isFinite(ans) || ans < 0) return null;
@@ -118,7 +123,15 @@ const hiOf = (def) => def.max ?? Math.max(10, def.ans * 2);
 function buildWord(def) {
   const letters = [...def.word].map(baseOf);
   const uniq = [...new Set(letters)];
-  const tiles = shuffle([...uniq, ...[...def.decoys].slice(0, 9 - uniq.length)]);
+  const others = [...def.decoys].slice(0, 9 - uniq.length);
+  let tiles;
+  if (def.code) {
+    // קוד התשובה: אותיות המילה על המקשים שלו, ורק שאר האותיות מעורבבות (כמו במשחק)
+    const rest = shuffle(others);
+    tiles = Array.from({ length: 9 }, () => null);
+    letters.forEach((l, i) => { tiles[Number(def.code[i]) - 1] = l; });
+    tiles = tiles.map((t) => t ?? rest.shift() ?? '');
+  } else tiles = shuffle([...uniq, ...others]);
   return {
     tiles,
     letters,
@@ -583,7 +596,7 @@ export default function FireIceDemo({ content = 'full' }) {
         {live && (
           <>
             <div className="fi-qbox" key={`q${sim.uid}-${sim.roundIdx}`}>
-              <h1 className="sx-qtext">{r.kind === 'number' ? r.def.q : r.def.clue}</h1>
+              <h1 className="sx-qtext" dir="auto">{r.kind === 'number' ? r.def.q : r.def.clue}</h1>
             </div>
             <Caption sim={sim} v={v} />
             {r.kind === 'number'
@@ -793,7 +806,7 @@ function Result({ sim }) {
     <FiResult
       team={res.team}
       kicker={<>סבב {sim.roundIdx + 1} · {res.timeout ? '⏱ נגמר הזמן' : '💥 פגיעה!'}</>}
-      answer={{ label: num ? 'המספר הסודי' : 'המילה', chars: num ? String(r.def.ans).split('') : withFinal(r.letters), dir: num ? 'ltr' : 'rtl' }}
+      answer={{ label: num ? 'המספר הסודי' : 'המילה', chars: num ? String(r.def.ans).split('') : withFinal(r.letters), dir: num || isLatinText(r.letters) ? 'ltr' : 'rtl' }}
       person={p && {
         p,
         line: res.timeout

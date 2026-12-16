@@ -1389,7 +1389,8 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
   const bi = best.ice?.heat ?? -1;
   const lead = bf === bi ? null : bf > bi ? 'fire' : 'ice';
   const winName = res?.pid != null ? byId[res.pid]?.name : null;
-  const keys = kind === 'word' && Array.isArray(tm?.ans) ? tm.ans.map((i) => i + 1).join('') : null;
+  // מה מקישים: מהלוח החי, ולפני שהסבב נפתח – מקוד התשובה הקבוע של השאלה (אם יש)
+  const keys = kind === 'word' && Array.isArray(tm?.ans) ? tm.ans.map((i) => i + 1).join('') : kind === 'word' && tm?.code ? tm.code : null;
   return (
     <div className="boom-panel team-live">
       <div className="boom-top">
@@ -1397,7 +1398,7 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
         <span className="badge badge-team">🔥 אש נגד קרח ❄ · לא מדיחה</span>
         <div className="boom-target">
           {kind === 'word'
-            ? <>🎯 המילה: <b>{word || '—'}</b>{keys && <> · מקישים <b dir="ltr">{keys}</b></>}</>
+            ? <>🎯 המילה: <b dir="auto">{word || '—'}</b>{keys && <> · מקישים <b dir="ltr">{keys}</b></>}</>
             : <>🎯 התשובה: <b>{answer != null && answer !== '' ? fmtNum(answer) : '—'}</b>{unit ? ` ${unit}` : ''}</>}
           {' '}<small>(רק אתם רואים)</small>
         </div>

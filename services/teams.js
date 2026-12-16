@@ -38,14 +38,44 @@ function trendWord(team, trend) {
 // ---------- אותיות ----------
 const FINAL_TO_BASE = Object.freeze({ 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ' });
 const BASE_TO_FINAL = Object.freeze({ 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' });
-const baseOf = (ch) => FINAL_TO_BASE[ch] || ch;
 const isHebrew = (ch) => /^[א-ת]$/.test(ch);
-// אותיות נפוצות להשלמת המסיחים (בלי סופיות)
+const isLatin = (ch) => /^[A-Za-z]$/.test(ch);
+// אות במילה: עברית או אנגלית (באנגלית – תמיד אותיות גדולות, כמו על מקש)
+const isLetter = (ch) => isHebrew(ch) || isLatin(ch);
+const baseOf = (ch) => FINAL_TO_BASE[ch] || (isLatin(ch) ? ch.toUpperCase() : ch);
+// אותיות נפוצות להשלמת המסיחים (בלי סופיות). מילה באנגלית – משלימים באותיות אנגליות
 const COMMON = [...'יוהלאמרבתשנדכעקפחסגזצט'];
+const COMMON_EN = [...'ETAOINSRHLDCUMFPGWYBVK'];
 // האותיות של מילה בצורתן הרגילה (בלי רווחים / סימנים)
-const lettersOf = (word) => [...String(word ?? '')].filter(isHebrew).map(baseOf);
+const lettersOf = (word) => [...String(word ?? '')].filter(isLetter).map(baseOf);
+// מילה באנגלית: נכתבת משמאל לימין (גם המשבצות על המסך)
+const isLatinWord = (word) => lettersOf(word).some(isLatin);
 // טקסט לתצוגה: האות האחרונה בצורתה הסופית
 const withFinal = (letters) => letters.map((l, i) => (i === letters.length - 1 && BASE_TO_FINAL[l]) || l).join('');
+
+// ---------- קוד התשובה (לא חובה): הספרות שמקישים למילה הנכונה – ספרה 1–9 לכל אות, לפי הסדר ----------
+// כשיש קוד – האותיות של המילה תמיד על המקשים האלה, ושאר האותיות (המסיחים) – במקומות הפנויים, בסדר אקראי.
+// אות שחוזרת במילה – אותה ספרה; אותיות שונות – ספרות שונות. ריק = הסידור כולו אקראי בכל משחק
+const cleanCode = (v) => String(v ?? '').replace(/[\s,.\-–_/|]+/g, '');
+// בעיה בקוד (טקסט), או '' אם תקין / ריק. word – מילה תקינה
+function codeProblem(word, code) {
+  const c = cleanCode(code);
+  if (!c) return '';
+  const letters = lettersOf(word);
+  if (!/^[1-9]+$/.test(c)) return 'קוד התשובה – ספרות 1 עד 9 בלבד';
+  if (c.length !== letters.length) return `קוד התשובה – ספרה לכל אות במילה: ${letters.length} ספרות (נכתבו ${c.length})`;
+  const digitOf = {};
+  const letterOf = {};
+  for (let i = 0; i < c.length; i++) {
+    const l = letters[i];
+    const d = c[i];
+    if (digitOf[l] && digitOf[l] !== d) return `האות ${l} חוזרת במילה – צריך להקיש אותה באותה ספרה בכל פעם (${digitOf[l]})`;
+    if (letterOf[d] && letterOf[d] !== l) return `הספרה ${d} כבר של האות ${letterOf[d]} – לכל אות אחרת ספרה אחרת`;
+    digitOf[l] = d;
+    letterOf[d] = l;
+  }
+  return '';
+}
 
 // ---------- אקראיות דטרמיניסטית (כמו בשדה מוקשים): מצב ה-RNG נשמר במצב (rs) ----------
 function rngOf(st) {
@@ -67,15 +97,23 @@ const shuffle = (arr, R) => {
 const clone = (st) => JSON.parse(JSON.stringify(st));
 
 // לוח האותיות: האותיות השונות של המילה + מסיחים (מה שחסר עד 9 – אותיות נפוצות שאינן במילה), בסדר אקראי.
+// code – קוד התשובה (ראו למעלה): אם תקין, אותיות המילה על המקשים שלו, ורק שאר האותיות מעורבבות.
 // מחזיר { tiles: 9 אותיות, ans: אינדקס האריח לכל אות במילה, decoyIdx: האריחים המסיחים }
-function buildTiles(word, decoys = '', rng = Math.random) {
+function buildTiles(word, decoys = '', rng = Math.random, code = '') {
   const letters = lettersOf(word);
   const uniq = [...new Set(letters)];
   const room = Math.max(0, TILES - uniq.length);
   const extra = [...new Set(lettersOf(decoys))].filter((l) => !uniq.includes(l)).slice(0, room);
-  const pool = COMMON.filter((l) => !uniq.includes(l) && !extra.includes(l));
+  const pool = (letters.some(isLatin) ? COMMON_EN : COMMON).filter((l) => !uniq.includes(l) && !extra.includes(l));
   while (extra.length < room && pool.length) extra.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
-  const tiles = shuffle([...uniq, ...extra], rng);
+  const c = cleanCode(code);
+  let tiles;
+  if (c && !codeProblem(word, c)) {
+    const rest = shuffle(extra, rng);
+    tiles = Array.from({ length: TILES }, () => null);
+    letters.forEach((l, i) => { tiles[Number(c[i]) - 1] = l; });
+    tiles = tiles.map((t) => t ?? rest.shift() ?? '');
+  } else tiles = shuffle([...uniq, ...extra], rng);
   return {
     tiles,
     ans: letters.map((l) => tiles.indexOf(l)),
@@ -96,8 +134,8 @@ function wordHeat(g, ans) {
 }
 
 // ---------- הסבב ----------
-// פתיחת סבב. kind: number | word. players: המשתתפים. sec: אורך הסבב. number: answer · word: word, decoys, burn_sec
-function open({ kind, qid, idx, seed, now, sec, players = [], answer = null, word = '', decoys = '', burn_sec = 0, points = 0, bonus = 0 }) {
+// פתיחת סבב. kind: number | word. players: המשתתפים. sec: אורך הסבב. number: answer · word: word, decoys, burn_sec, code (קוד התשובה)
+function open({ kind, qid, idx, seed, now, sec, players = [], answer = null, word = '', decoys = '', burn_sec = 0, code = '', points = 0, bonus = 0 }) {
   const st = {
     v: 1, qid, idx, kind: kind === 'word' ? 'word' : 'number', seed: seed | 0, rs: seed | 0,
     sec, points, bonus, start_at: now, end_at: now + sec * 1000,
@@ -109,7 +147,7 @@ function open({ kind, qid, idx, seed, now, sec, players = [], answer = null, wor
     st.digits = String(Math.abs(Math.trunc(st.answer))).length;
   } else {
     const R = rngOf(st);
-    const b = buildTiles(word, decoys, R);
+    const b = buildTiles(word, decoys, R, code);
     R.save();
     st.word = String(word);
     st.tiles = b.tiles;
@@ -225,6 +263,6 @@ function extend(state, sec) {
 
 module.exports = {
   TEAMS, TEAM_NAMES, TILES, WORD_MIN, WORD_MAX, BANDS, FINAL_TO_BASE,
-  bandWord, trendWord, wordHeat, buildTiles, lettersOf, withFinal, baseOf, isHebrew,
+  bandWord, trendWord, wordHeat, buildTiles, lettersOf, withFinal, baseOf, isHebrew, isLatin, isLetter, isLatinWord, cleanCode, codeProblem,
   open, parseGuess, guess, tick, finish, shift, extend, leader, guessText,
 };

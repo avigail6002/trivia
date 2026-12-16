@@ -6,7 +6,7 @@ import { useOnce, usePreClock } from './hooks.js';
 import { GoFlash, KeyHint, PreDock, PreRing, PreTicker, hasPreTimer } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
-  CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard,
+  CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard, isLatinText,
   bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, targetFor, teamLayout, tilePos,
 } from './fireice.jsx';
 
@@ -354,7 +354,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
         {showCenter && (
           <>
             <div className={`fi-qbox${qLen > 150 ? ' is-l4' : qLen > 100 ? ' is-l3' : qLen > 56 ? ' is-l2' : ''}`} key={`q${idx}`}>
-              <h1 className="sx-qtext">{qText}</h1>
+              <h1 className="sx-qtext" dir="auto">{qText}</h1>
             </div>
             {phase === 'hit' && res ? (
               <FiCaption key="hit" big tone={res.team || undefined}>{hitCaption(res, P(res.pid)?.name)}</FiCaption>
@@ -483,7 +483,7 @@ function TeamResult({ t, res, kind, roundNo, P, score }) {
     <FiResult
       team={res.team}
       kicker={<>סבב {roundNo} · {res.timeout ? '⏱ נגמר הזמן' : '💥 פגיעה!'}</>}
-      answer={chars && { label: num ? `המספר הסודי${t.unit ? ` (${t.unit})` : ''}` : 'המילה', chars, dir: num ? 'ltr' : 'rtl' }}
+      answer={chars && { label: num ? `המספר הסודי${t.unit ? ` (${t.unit})` : ''}` : 'המילה', chars, dir: num || isLatinText(chars) ? 'ltr' : 'rtl' }}
       person={p && {
         p,
         line: res.timeout

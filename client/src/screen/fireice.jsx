@@ -59,15 +59,17 @@ export const burnToast = (by, letter) => (by === 'fire' ? `🔥 האש שרפה 
 // ---- מילים: אותיות סופיות נכתבות על האריח בצורתן הרגילה ----
 const FINAL_TO_BASE = { 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ' };
 const BASE_TO_FINAL = { 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' };
-export const baseOf = (ch) => FINAL_TO_BASE[ch] || ch;
+export const baseOf = (ch) => FINAL_TO_BASE[ch] || String(ch).toUpperCase();   // אנגלית – אות גדולה (כמו על המקש)
+// מילה באנגלית: המשבצות משמאל לימין (letters / tiles – מערך אותיות או טקסט)
+export const isLatinText = (x) => /[A-Za-z]/.test(Array.isArray(x) ? x.join('') : String(x ?? ''));
 export const withFinal = (letters) => letters.map((l, i) => (i === letters.length - 1 && BASE_TO_FINAL[l]) || l);
 
 // ================= פריסה =================
 // משבצות המספר הסודי (כמו בבום)
 export const DIG = { w: 6.8, h: 8.2, gap: 0.7, y: 35.5 };
-// משבצות המילה: האות הראשונה מימין
+// משבצות המילה: האות הראשונה מימין (מילה באנגלית – משמאל: ltr)
 export const SLOT = { w: 6, h: 7.4, pitch: 6.8, y: 31.9 };
-export const slotPos = (i, L) => ({ x: 60 + ((L - 1) / 2 - i) * SLOT.pitch, y: SLOT.y });
+export const slotPos = (i, L, ltr = false) => ({ x: 60 + (ltr ? i - (L - 1) / 2 : (L - 1) / 2 - i) * SLOT.pitch, y: SLOT.y });
 export function tilePos(i) {
   const col = i % 3;
   const row = Math.floor(i / 3);
@@ -326,10 +328,11 @@ export function NumberCenter({ digits, answer, unit, feed }) {
 // done – הסבב הוכרע; reveal – לחשוף את המילה (האותיות עפות מהלוח למשבצות); delay – מתי מתחילה החשיפה (שניות)
 export function WordBoard({ tiles, removed = {}, length, letters, ans, done, reveal, delay = 0.9 }) {
   const L = length;
+  const ltr = isLatinText(letters || tiles || '');   // מילה באנגלית – משמאל לימין
   return (
     <>
       {Array.from({ length: L }, (_, i) => {
-        const s = slotPos(i, L);
+        const s = slotPos(i, L, ltr);
         return <span key={`s${i}`} className="fi-slot" style={{ left: `${s.x}rem`, top: `${s.y}rem`, '--i': i }}>?</span>;
       })}
       {tiles && (
@@ -350,7 +353,7 @@ export function WordBoard({ tiles, removed = {}, length, letters, ans, done, rev
       )}
       {done && reveal && letters && ans && letters.map((l, i) => {
         const from = tilePos(ans[i] ?? 4);
-        const to = slotPos(i, L);
+        const to = slotPos(i, L, ltr);
         return (
           <span
             key={`f${i}`}

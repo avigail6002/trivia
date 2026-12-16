@@ -339,7 +339,7 @@ export function QuestionText({ q, small, text: override }) {
   const len = text.length;
   const cls = len > 180 ? 'sx-l4' : len > 110 ? 'sx-l3' : len > 60 ? 'sx-l2' : 'sx-l1';
   return (
-    <h1 key={`${q?.id}:${text}`} className={`sx-qtext ${cls} ${small ? 'sx-qtext-sm' : ''}`}>
+    <h1 key={`${q?.id}:${text}`} dir="auto" className={`sx-qtext ${cls} ${small ? 'sx-qtext-sm' : ''}`}>
       {words.map((w, i) => (
         <Fragment key={i}>{i > 0 && ' '}<span style={{ '--i': i }}>{w}</span></Fragment>
       ))}
@@ -356,7 +356,7 @@ export function OptionCard({ o, revealed, i = 0, inert = false }) {
   return (
     <div className={`sx-opt ${b ? 'is-hot' : ''} ${inert ? 'is-inert' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
       <span className="sx-opt-n">{o.n}</span>
-      <span className="sx-opt-t">{o.text}</span>
+      <span className="sx-opt-t"><bdi>{o.text}</bdi></span>
       {b && <span className="sx-opt-p"><b>{o.percent}%</b><small>{b.name}</small></span>}
     </div>
   );

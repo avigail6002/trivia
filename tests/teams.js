@@ -53,6 +53,26 @@ function pure() {
     && text === 'מדחומ' && !b.tiles.includes('ם') && b.ans[0] === b.ans[4], b);
   check('buildTiles: decoys kept + auto-filled, none from the word', ['ש', 'ל', 'ת'].every((l) => b.tiles.includes(l))
     && b.decoyIdx.length === 5 && b.decoyIdx.every((i) => !'מדחו'.includes(b.tiles[i])), b);
+  // קוד התשובה: אותיות המילה על המקשים שלו (אות שחוזרת – אותו מקש), ורק השאר מעורבב
+  for (let k = 0; k < 20; k++) {
+    const c = teams.buildTiles('מדחום', 'שלת', Math.random, '5 2 8 1 5');
+    if (c.ans.join() !== '4,1,7,0,4' || c.tiles[4] !== 'מ' || c.tiles[1] !== 'ד' || c.tiles[7] !== 'ח' || c.tiles[0] !== 'ו' || new Set(c.tiles).size !== 9) {
+      check('buildTiles with code: word letters on the code keys', false, c);
+      break;
+    }
+    if (k === 19) check('buildTiles with code: word letters on the code keys (20 times), other tiles still 9 unique', true);
+  }
+  check('buildTiles: invalid code is ignored (random board)', teams.buildTiles('גחלת', '', Math.random, '1111').tiles.length === 9);
+  check('codeProblem: length, digits, repeated letter, digit reuse', teams.codeProblem('גחלת', '3175') === ''
+    && /4 ספרות/.test(teams.codeProblem('גחלת', '317')) && /1 עד 9/.test(teams.codeProblem('גחלת', '3170'))
+    && /חוזרת/.test(teams.codeProblem('מים', '123')) && teams.codeProblem('מים', '121') === '' && /כבר של האות/.test(teams.codeProblem('גחלת', '3135')));
+  // אנגלית: אותיות גדולות, השלמה באותיות אנגליות
+  const e = teams.buildTiles('Fire', 'xq', rng);
+  check('buildTiles: English word – upper case, decoys kept, filled with English letters', e.tiles.length === 9 && new Set(e.tiles).size === 9
+    && e.ans.map((i) => e.tiles[i]).join('') === 'FIRE' && e.tiles.includes('X') && e.tiles.includes('Q') && e.tiles.every((l) => /^[A-Z]$/.test(l)), e);
+  // הפתיחה של סבב: עם קוד – הלוח לפי הקוד
+  const st = teams.open({ kind: 'word', qid: 1, idx: 0, seed: 12345, now: 0, sec: 90, word: 'גחלת', code: '9123' });
+  check('open: the code sets the board', st.ans.join() === '8,0,1,2' && st.tiles[8] === 'ג' && st.tiles[0] === 'ח' && st.tiles[1] === 'ל' && st.tiles[2] === 'ת', st.tiles);
 }
 
 // ---------- 2. המאגר ----------
@@ -92,11 +112,22 @@ async function bank() {
   await bad('points 10001', NUM({ team_points: 10001 }), 'לקבוצה המנצחת');
   await bad('bonus -1', NUM({ hit_bonus: -1 }), 'בונוס');
   await bad('word missing', WORD({ word: '' }), 'המילה');
-  await bad('word latin', WORD({ word: 'abc' }), 'עבריות');
+  await bad('word mixed Hebrew + English', WORD({ word: 'אבc' }), 'כולה בעברית');
+  await bad('word with a digit', WORD({ word: 'אב3' }), 'אותיות בלבד');
   await bad('word 1 letter', WORD({ word: 'א' }), '2 עד 6');
   await bad('word 7 letters', WORD({ word: 'אבגדהוז' }), '2 עד 6');
   await bad('decoy from the word', WORD({ decoys: 'שג' }), 'אות שבמילה');
-  await bad('decoys not hebrew', WORD({ decoys: 'x' }), 'עבריות');
+  await bad('decoys not letters', WORD({ decoys: '5' }), 'אותיות בלבד');
+  await bad('code too short', WORD({ code: '317' }), '4 ספרות');
+  await bad('code with 0', WORD({ code: '3170' }), '1 עד 9');
+  await bad('code: one digit for two letters', WORD({ code: '3135' }), 'כבר של האות');
+  await bad('code: repeated letter, two digits', WORD({ word: 'מים', decoys: '', code: '123' }), 'חוזרת');
+  r = await api('POST', '/api/questions', WORD({ text: 'באנגלית', word: 'Fire', decoys: 'x q', code: '' }));
+  check('word: English allowed – stored upper case, decoys upper case, no code', r.status === 201 && r.data.word === 'FIRE' && r.data.decoys === 'XQ' && r.data.code === '', r.data);
+  await api('DELETE', `/api/questions/${r.data.id}`);
+  r = await api('POST', '/api/questions', WORD({ text: 'What is hot? (English clue)', word: 'מים', decoys: '', code: '1-2-1' }));
+  check('word: code stored (dashes removed), English clue kept as is', r.status === 201 && r.data.code === '121' && r.data.text === 'What is hot? (English clue)', r.data);
+  await api('DELETE', `/api/questions/${r.data.id}`);
   await bad('too many decoys', WORD({ decoys: 'שרמקנבדה' }), 'יותר מדי');
   await bad('burn 3s', WORD({ burn_sec: 3 }), 'העלמת');
 
@@ -124,7 +155,7 @@ async function bank() {
     };
     const csv = '﻿' + [tpl.split('\r\n')[0],
       row(['כמה שנים חי מתושלח? (ייבוא)', 'מספר קבוצתי', 'תנ"ך', '120', '969', 'שנים'], { 'טווח מ- (מספר קבוצתי)': '900', 'טווח עד (מספר קבוצתי)': '1,000', 'נקודות לקבוצה (קבוצתית)': '150', 'בונוס פגיעה (קבוצתית)': '0' }),
-      row(['רמז מהקובץ', 'מילה קבוצתית', '', ''], { 'מילה (מילה קבוצתית)': 'גחלת', 'אותיות מסיחות (מילה קבוצתית)': 'ש, ר, מ', 'העלמת אות כל (מילה קבוצתית)': '0' }),
+      row(['רמז מהקובץ', 'מילה קבוצתית', '', ''], { 'מילה (מילה קבוצתית)': 'גחלת', 'קוד התשובה (מילה קבוצתית)': '3175', 'אותיות מסיחות (מילה קבוצתית)': 'ש, ר, מ', 'העלמת אות כל (מילה קבוצתית)': '0' }),
       row(['מספר בלי ערך', 'מספר קבוצתי']),
       row(['מספר מחוץ לטווח', 'team_number', '', '', '5'], { 'טווח מ- (מספר קבוצתי)': '10', 'טווח עד (מספר קבוצתי)': '20' }),
       row(['מילה עם מסיח מהמילה', 'מילה קבוצתית'], { 'מילה (מילה קבוצתית)': 'גחלת', 'אותיות מסיחות (מילה קבוצתית)': 'ג' }),
@@ -142,7 +173,7 @@ async function bank() {
     check('import: team number – secret, unit, range, round length, points', n && n.type === 'team_number' && n.answer_value === 969 && n.unit === 'שנים'
       && n.range_min === 900 && n.range_max === 1000 && n.time_limit_sec === 120 && n.team_points === 150 && n.hit_bonus === 0, n);
     const w = all.find((q) => q.text === 'רמז מהקובץ');
-    check('import: team word – word, decoys (commas skipped), burn off, defaults 90s / 100 / 50', w && w.type === 'team_word' && w.word === 'גחלת'
+    check('import: team word – word, code, decoys (commas skipped), burn off, defaults 90s / 100 / 50', w && w.type === 'team_word' && w.word === 'גחלת' && w.code === '3175'
       && w.decoys === 'שרמ' && w.burn_sec === 0 && w.time_limit_sec === 90 && w.team_points === 100 && w.hit_bonus === 50, w);
     // תבנית ישנה (v2, בלי עמודות) – הפניה לתבנית החדשה
     const fd2 = new FormData();
@@ -388,6 +419,21 @@ async function numberRound(qn) {
 }
 
 // סבב מילה: לוח, העלמת אותיות, הקשות לא תקינות ופגיעה
+// סבב מילה עם קוד תשובה קבוע: הלוח לפי הקוד; המנחה רואה את הקוד, המסך – לא
+async function codeRound() {
+  const qc = (await api('POST', '/api/questions', WORD({ text: 'עם קוד', code: '3175' }))).data;
+  const gid = await newGame('קוד', [{ question_id: qc.id, chapter: 1 }], { team_who: 'all' });
+  await control(gid, 'start');
+  join(gid, 2);
+  await control(gid, 'chapter');
+  let s = await control(gid, 'next');         // מסך הקבוצות
+  check('code: host sees the code before the round opens, screen does not', s.team?.code === '3175' && screen(gid).team?.code == null, [s.team?.code, screen(gid).team?.code]);
+  s = await control(gid, 'next');
+  check('code round: board by the code (ג→3, ח→1, ל→7, ת→5)', s.stage === 'team' && s.team.ans.map((i) => i + 1).join('') === '3175'
+    && s.team.tiles[2] === 'ג' && s.team.tiles[0] === 'ח' && s.team.tiles[6] === 'ל' && s.team.tiles[4] === 'ת', s.team);
+  await control(gid, 'end');
+}
+
 async function wordRound(qw) {
   const gid = await newGame('מילה', [{ question_id: qw.id, chapter: 1 }], { team_who: 'all' });
   await api('PUT', `/api/games/${gid}`, { name: 'מילה', settings: { finalists: 2 } });
@@ -474,6 +520,7 @@ async function run() {
   await assignment(qn, qw);
   await numberRound(qn);
   await wordRound(qw);
+  await codeRound();
   await eliminations(qn);
   const gl = (await api('GET', '/api/games')).data;
   check('games list: team_count', gl.find((x) => x.name === 'מספר')?.team_count === 3, gl.map((x) => [x.name, x.team_count]));

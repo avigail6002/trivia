@@ -114,27 +114,36 @@ export function teamBandWord(team, heat) {
 // חום של ניחוש מספר (כמו בבום): 1 − |ניחוש − תשובה| ÷ תשובה, לא פחות מ-0
 export const teamNumberHeat = (guess, ans) => boomHeat(Number(guess), Number(ans));
 
-// ---------- מילה קבוצתית: אותיות ----------
+// ---------- מילה קבוצתית: אותיות (עברית או אנגלית – כמו בשרת, services/teams.js) ----------
 const FINAL_TO_BASE = { 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ' };
-export const baseLetter = (ch) => FINAL_TO_BASE[ch] || ch;
+// הצורה שעל המקש: סופית → רגילה, אנגלית → אות גדולה
+export const baseLetter = (ch) => FINAL_TO_BASE[ch] || String(ch).toUpperCase();
 const BASE_TO_FINAL = { 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' };
 // אותיות (בצורה הרגילה) → מילה לתצוגה: האות האחרונה בצורתה הסופית
 export const withFinal = (letters) => letters.map((l, i) => (i === letters.length - 1 && BASE_TO_FINAL[l]) || l).join('');
-const HEB = /^[א-ת]+$/;
-// המילה כפי שנכתבה (עם סופיות), בלי רווחים
-export const cleanWord = (w) => String(w || '').replace(/[\s‎‏]/g, '');
+const LETTERS = /^[א-תA-Za-z]+$/;
+const HEB_CH = /[א-ת]/;
+const LAT_CH = /[A-Za-z]/;
+// מילה באנגלית – נכתבת משמאל לימין
+export const isLatinWord = (w) => LAT_CH.test(String(w || ''));
+// המילה כפי שנכתבה (עם סופיות), בלי רווחים. באנגלית – באותיות גדולות
+export const cleanWord = (w) => String(w || '').replace(/[\s‎‏]/g, '').toUpperCase();
 // האותיות המסיחות: בלי רווחים / פסיקים, בצורה הרגילה (לא סופית), כל אות פעם אחת
 export const cleanDecoys = (d) => [...new Set([...String(d || '').replace(/[\s,،;.\-–‎‏]/g, '')].map(baseLetter))].join('');
+// קוד התשובה: רק הספרות (בלי רווחים / מקפים)
+export const cleanCode = (c) => String(c ?? '').replace(/[\s,.\-–_/|]+/g, '');
 // סדר קבוע של אותיות להשלמת הלוח בתצוגה המקדימה (השרת משלים בעצמו)
 const FILL_ORDER = 'שרלמנתקבדגהוזחטיכסעפצא';
+const FILL_ORDER_EN = 'ETAOINSRHLDCUMFPGWYBVK';
 // בעיה במילה / במסיחים (כמו הבדיקה בשרת), או '' אם תקין
 export function teamWordProblem(word, decoys) {
   const w = cleanWord(word);
   if (!w) return 'יש לכתוב את המילה';
-  if (!HEB.test(w)) return 'המילה – אותיות עבריות בלבד (בלי רווחים, ניקוד, מספרים או סימנים)';
+  if (!LETTERS.test(w)) return 'המילה – אותיות בלבד, בעברית או באנגלית (בלי רווחים, ניקוד, מספרים או סימנים)';
+  if (HEB_CH.test(w) && LAT_CH.test(w)) return 'המילה – כולה בעברית או כולה באנגלית';
   if (w.length < TEAM_Q.WORD_MIN || w.length > TEAM_Q.WORD_MAX) return `המילה – בין ${TEAM_Q.WORD_MIN} ל-${TEAM_Q.WORD_MAX} אותיות`;
   const raw = String(decoys || '').replace(/[\s,،;.\-–‎‏]/g, '');
-  if (raw && !HEB.test(raw)) return 'האותיות המסיחות – אותיות עבריות בלבד';
+  if (raw && !LETTERS.test(raw)) return 'האותיות המסיחות – אותיות בלבד (עברית או אנגלית)';
   const letters = new Set([...w].map(baseLetter));
   const bad = [...cleanDecoys(raw)].filter((ch) => letters.has(ch));
   if (bad.length) return `אות מסיחה לא יכולה להיות אות שבמילה: ${bad.join(', ')}`;
@@ -142,28 +151,62 @@ export function teamWordProblem(word, decoys) {
   if (cleanDecoys(raw).length > room) return `יש מקום ל-${room} אותיות מסיחות בלבד (9 מקשים פחות ${letters.size} האותיות השונות במילה)`;
   return '';
 }
-// לוח לדוגמה (9 אריחים): האותיות השונות של המילה + המסיחים + השלמה. seed – לסידור "אקראי" שחוזר על עצמו
-export function teamPreviewTiles(word, decoys, seed = 1) {
+// בעיה בקוד התשובה (כמו בשרת), או '' אם תקין / ריק. word – מילה תקינה
+export function teamCodeProblem(word, code) {
+  const c = cleanCode(code);
+  if (!c) return '';
+  const letters = [...cleanWord(word)].map(baseLetter);
+  if (!/^[1-9]+$/.test(c)) return 'קוד התשובה – ספרות 1 עד 9 בלבד';
+  if (c.length !== letters.length) return `קוד התשובה – ספרה לכל אות במילה: ${letters.length} ספרות (נכתבו ${c.length})`;
+  const digitOf = {};
+  const letterOf = {};
+  for (let i = 0; i < c.length; i++) {
+    const l = letters[i];
+    const d = c[i];
+    if (digitOf[l] && digitOf[l] !== d) return `האות ${l} חוזרת במילה – צריך להקיש אותה באותה ספרה בכל פעם (${digitOf[l]})`;
+    if (letterOf[d] && letterOf[d] !== l) return `הספרה ${d} כבר של האות ${letterOf[d]} – לכל אות אחרת ספרה אחרת`;
+    digitOf[l] = d;
+    letterOf[d] = l;
+  }
+  return '';
+}
+// לוח לדוגמה (9 אריחים): האותיות השונות של המילה + המסיחים + השלמה. seed – לסידור "אקראי" שחוזר על עצמו.
+// code – קוד התשובה (תקין): אותיות המילה על המקשים שלו, ורק שאר האותיות מעורבבות (כמו במשחק)
+export function teamPreviewTiles(word, decoys, seed = 1, code = '') {
   const letters = [...cleanWord(word)].map(baseLetter);
   const uniq = [...new Set(letters)];
   const dec = [...cleanDecoys(decoys)].filter((ch) => !uniq.includes(ch)).slice(0, Math.max(0, TEAM_Q.TILES - uniq.length));
-  const fill = [...FILL_ORDER].filter((ch) => !uniq.includes(ch) && !dec.includes(ch)).slice(0, Math.max(0, TEAM_Q.TILES - uniq.length - dec.length));
-  const tiles = [
-    ...uniq.map((l) => ({ l, kind: 'word' })),
-    ...dec.map((l) => ({ l, kind: 'decoy' })),
-    ...fill.map((l) => ({ l, kind: 'auto' })),
-  ];
-  // ערבוב דטרמיניסטי לפי seed
-  let s = (Math.abs(Math.round(seed)) % 2147483646) + 1;
-  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-  for (let i = tiles.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [tiles[i], tiles[j]] = [tiles[j], tiles[i]]; }
+  const order = isLatinWord(letters.join('')) ? FILL_ORDER_EN : FILL_ORDER;
+  const fill = [...order].filter((ch) => !uniq.includes(ch) && !dec.includes(ch)).slice(0, Math.max(0, TEAM_Q.TILES - uniq.length - dec.length));
+  const others = [...dec.map((l) => ({ l, kind: 'decoy' })), ...fill.map((l) => ({ l, kind: 'auto' }))];
+  // ערבוב דטרמיניסטי לפי seed (mulberry32 – מתערבב טוב גם כש-seed קטן: 7, 8, 9...)
+  let a = Math.round(Number(seed) || 0) | 0;
+  const rnd = () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const shuffle = (arr) => {
+    const x = [...arr];
+    for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
+    return x;
+  };
+  const c = cleanCode(code);
+  let tiles;
+  if (c && !teamCodeProblem(word, c)) {
+    const rest = shuffle(others);
+    tiles = Array.from({ length: TEAM_Q.TILES }, () => null);
+    letters.forEach((l, i) => { tiles[Number(c[i]) - 1] = { l, kind: 'word' }; });
+    tiles = tiles.map((t) => t || rest.shift() || { l: '', kind: 'auto' });
+  } else tiles = shuffle([...uniq.map((l) => ({ l, kind: 'word' })), ...others]);
   return { tiles, keys: letters.map((l) => tiles.findIndex((t) => t.l === l) + 1) };
 }
 // קישור להדמיה "איך זה נראה" (גם לפני שהשאלה נשמרה)
 export function teamDemoUrl(q) {
   const t = typeOf(q?.type);
   const data = t === 'team_word'
-    ? { kind: 'word', word: cleanWord(q.word), clue: q.text || '', decoys: cleanDecoys(q.decoys) }
+    ? { kind: 'word', word: cleanWord(q.word), clue: q.text || '', decoys: cleanDecoys(q.decoys), code: teamCodeProblem(q.word, q.code) ? '' : cleanCode(q.code) }
     : {
       kind: 'number', q: q?.text || '', ans: Number(q?.answer_value) || 0,
       min: q?.range_min === '' || q?.range_min == null ? null : Number(q.range_min),

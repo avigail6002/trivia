@@ -11,9 +11,10 @@ const TEAM_TYPES = ['team_number', 'team_word'];
 
 // ---------- שאלות קבוצתיות ("אש נגד קרח") ----------
 // team_number: answer_value = המספר הסודי (שלם 0..BOOM_MAX), unit, range_min/range_max (טווח לרמז – שניהם או אף אחד)
-// team_word:   text = הרמז, word = המילה (2–6 אותיות עבריות, סופיות כפי שנכתבו), decoys = אותיות מסיחות, burn_sec
+// team_word:   text = הרמז, word = המילה (2–6 אותיות – כולה בעברית, סופיות כפי שנכתבו, או כולה באנגלית, באותיות גדולות),
+//              decoys = אותיות מסיחות, burn_sec, code = קוד התשובה (לא חובה – ראו services/teams.js)
 // שניהם: time_limit_sec = אורך הסבב, team_points = לכל מי שניחש בקבוצה המנצחת, hit_bonus = למי שפגע בדיוק.
-// בלי עמודות חדשות: options = [{range_min, range_max, word, decoys, burn_sec, team_points, hit_bonus}] (אובייקט אחד),
+// בלי עמודות חדשות: options = [{range_min, range_max, word, decoys, burn_sec, code, team_points, hit_bonus}] (אובייקט אחד),
 // answer_value = המספר הסודי, unit = היחידה. ב-API של סוג קבוצתי options = [] (לא חושפים את המילה דרך options), ואין מדיה
 const TEAM_SEC = 90;
 const TEAM_SEC_MIN = 30;
@@ -152,6 +153,7 @@ function toQuestion(row) {
     word: tw ? t.word : null,
     decoys: tw ? t.decoys : null,
     burn_sec: tw ? t.burn_sec : null,
+    code: tw ? t.code : null,
     team_points: team ? t.team_points : null,
     hit_bonus: team ? t.hit_bonus : null,
     media: team ? [] : parseMedia(row.media),
@@ -170,6 +172,7 @@ function teamOptions(json) {
     word: String(x.word ?? ''),
     decoys: String(x.decoys ?? ''),
     burn_sec: int(x.burn_sec) ?? TEAM_BURN,
+    code: String(x.code ?? ''),
     team_points: int(x.team_points) ?? TEAM_POINTS,
     hit_bonus: int(x.hit_bonus) ?? TEAM_BONUS,
   };
@@ -232,6 +235,7 @@ function validate(input = {}) {
     word: null,
     decoys: null,
     burn_sec: null,
+    code: null,
     team_points: null,
     hit_bonus: null,
     media: mines || team ? [] : parseMedia(input.media),   // בשדה מוקשים ובשאלות קבוצתיות אין מדיה
@@ -371,11 +375,13 @@ function validateTeam(input, q, errors) {
     return;
   }
   // מילה קבוצתית
-  const word = clean(input.word);
+  // באנגלית – אותיות גדולות (כמו על המקשים). עברית לא משתנה
+  const word = clean(input.word).toUpperCase();
   const chars = [...word];
   q.word = word;
   if (!word) errors.push('חסרה המילה');
-  else if (!chars.every(teams.isHebrew)) errors.push('המילה – אותיות עבריות בלבד (בלי רווחים, ניקוד או סימנים)');
+  else if (!chars.every(teams.isLetter)) errors.push('המילה – אותיות בלבד, בעברית או באנגלית (בלי רווחים, ניקוד, מספרים או סימנים)');
+  else if (chars.some(teams.isHebrew) && chars.some(teams.isLatin)) errors.push('המילה – כולה בעברית או כולה באנגלית');
   else if (chars.length < teams.WORD_MIN || chars.length > teams.WORD_MAX) {
     errors.push(`המילה חייבת להיות ${teams.WORD_MIN} עד ${teams.WORD_MAX} אותיות`);
   }
@@ -383,7 +389,7 @@ function validateTeam(input, q, errors) {
   const rawDecoys = (Array.isArray(input.decoys) ? input.decoys.join('') : String(input.decoys ?? '')).replace(/[\s,.;:/|\-–]+/g, '');
   const dchars = [...rawDecoys];
   const uniq = [...new Set(teams.lettersOf(word))];
-  if (!dchars.every(teams.isHebrew)) errors.push('האותיות המסיחות – אותיות עבריות בלבד');
+  if (!dchars.every(teams.isLetter)) errors.push('האותיות המסיחות – אותיות בלבד (עברית או אנגלית)');
   const decoys = [...new Set(teams.lettersOf(rawDecoys))];
   q.decoys = decoys.join('');
   const inWord = decoys.filter((l) => uniq.includes(l));
@@ -397,6 +403,11 @@ function validateTeam(input, q, errors) {
   if (!Number.isInteger(q.burn_sec) || (q.burn_sec !== 0 && (q.burn_sec < TEAM_BURN_MIN || q.burn_sec > TEAM_BURN_MAX))) {
     errors.push(`העלמת אות – 0 (כבוי) או בין ${TEAM_BURN_MIN} ל-${TEAM_BURN_MAX} שניות`);
   }
+  // קוד התשובה (לא חובה): נבדק רק כשהמילה תקינה
+  q.code = teams.cleanCode(input.code);
+  const wordOk = word && chars.every(teams.isLetter) && chars.length >= teams.WORD_MIN && chars.length <= teams.WORD_MAX;
+  const codeErr = wordOk ? teams.codeProblem(word, q.code) : '';
+  if (codeErr) errors.push(codeErr);
 }
 
 // ההגדרות של שאלה קבוצתית לעמודת options (אובייקט אחד במערך)
@@ -406,6 +417,7 @@ const teamJson = (q) => ({
   word: q.type === 'team_word' ? q.word ?? '' : null,
   decoys: q.type === 'team_word' ? q.decoys ?? '' : null,
   burn_sec: q.type === 'team_word' ? q.burn_sec ?? TEAM_BURN : null,
+  code: q.type === 'team_word' ? q.code ?? '' : null,
   team_points: q.team_points ?? TEAM_POINTS,
   hit_bonus: q.hit_bonus ?? TEAM_BONUS,
 });

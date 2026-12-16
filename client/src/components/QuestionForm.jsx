@@ -4,7 +4,7 @@ import {
   BANDS, bandOf, bandOfAcc, QTYPES, TYPE_ORDER, TYPE_GROUPS, SCALES, typeOf,
   numberAccuracy, pointsFor, fmt, fmtNum, isPrime, MINES, MINES_TURNS, minesDemoUrl,
   TEAM, TEAM_Q, TEAM_WORD_COLOR, isTeamKind, teamBandWord, teamNumberHeat, teamDemoUrl,
-  teamWordProblem, teamPreviewTiles, cleanWord, cleanDecoys, baseLetter,
+  teamWordProblem, teamCodeProblem, teamPreviewTiles, cleanWord, cleanDecoys, cleanCode, baseLetter, isLatinWord,
 } from '../admin/heat.js';
 import Modal from './Modal.jsx';
 import { HeatChip } from './HeatChip.jsx';
@@ -34,7 +34,7 @@ const EMPTY = {
   // שדה מוקשים: מאגר התשובות [{text, ok, why}], הנקודות לחלוקה, מספר המתמודדים וסדר התורות
   cells: [], pool: MINES.POOL, players: MINES.PLAYERS, turn_mode: 'order',
   // שאלות קבוצתיות: טווח לרמז (מספר), המילה והמסיחים (מילה), העלמת אות, נקודות לקבוצה ובונוס פגיעה
-  range_min: '', range_max: '', word: '', decoys: '', burn_sec: TEAM_Q.BURN, team_points: TEAM_Q.POINTS, hit_bonus: TEAM_Q.BONUS,
+  range_min: '', range_max: '', word: '', decoys: '', code: '', burn_sec: TEAM_Q.BURN, team_points: TEAM_Q.POINTS, hit_bonus: TEAM_Q.BONUS,
 };
 // זמן ברירת המחדל לכל סוג: בשדה מוקשים – לכל תור; בשאלה קבוצתית – אורך הסבב
 const DEF_TIME = { mines: MINES.TURN_SEC, team_number: TEAM_Q.SEC, team_word: TEAM_Q.SEC };
@@ -146,6 +146,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       range_max: question.range_max ?? '',
       word: question.word || '',
       decoys: question.decoys || '',
+      code: question.code || '',
       burn_sec: question.burn_sec ?? TEAM_Q.BURN,
       team_points: question.team_points ?? TEAM_Q.POINTS,
       hit_bonus: question.hit_bonus ?? TEAM_Q.BONUS,
@@ -327,6 +328,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     if (type === 'team_word') {
       body.word = cleanWord(form.word);
       body.decoys = cleanDecoys(form.decoys);
+      body.code = cleanCode(form.code);
       body.burn_sec = Number(form.burn_sec);
     }
     return body;
@@ -420,7 +422,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           {type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)'
             : type === 'team_word' ? 'הרמז (מוצג על המסך מעל הלוח)' : type === 'team_number' ? 'נוסח השאלה (מוצג על המסך)' : 'נוסח השאלה'}
         </label>
-        <textarea id="f_text" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} aria-invalid={invalid(error, 'f_text')} />
+        <textarea id="f_text" dir="auto" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} aria-invalid={invalid(error, 'f_text')} />
         <SaveError err={error} at="f_text" />
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
         {type === 'team_word' && <p className="hint">משפט קצר שמוביל למילה. המילה עצמה לא מוצגת – רק משבצות ריקות לפי מספר האותיות.</p>}
@@ -984,6 +986,8 @@ function teamIssue(form) {
     const msg = teamWordProblem(form.word, form.decoys);
     // הבעיה במילה עצמה, או רק באותיות המסיחות
     if (msg) return bad('word', msg, teamWordProblem(form.word, '') ? 'f_word' : 'f_decoys');
+    const codeMsg = teamCodeProblem(form.word, form.code);
+    if (codeMsg) return bad('code', codeMsg, 'f_code');
     const b = Number(form.burn_sec);
     if (!intIn(form.burn_sec, 0, TEAM_Q.BURN_MAX) || (b > 0 && b < TEAM_Q.BURN_MIN)) return bad('f_burn', `העלמת אות – 0 (כבוי) או בין ${TEAM_Q.BURN_MIN} ל-${TEAM_Q.BURN_MAX} שניות`);
   }
@@ -1157,7 +1161,12 @@ function TeamWordFields({ form, setForm, err }) {
   const repeated = [...new Set(letters.filter((l, i) => letters.indexOf(l) !== i))];
   const finals = [...w].filter((ch) => baseLetter(ch) !== ch);
   const room = Math.max(0, 9 - uniq);
-  const preview = wordOk ? teamPreviewTiles(w, problem ? '' : form.decoys, seed) : null;
+  // קוד התשובה: הבעיה בו (רק כשהמילה והמסיחים תקינים); קוד תקין – הלוח בתצוגה מסודר לפיו
+  const code = cleanCode(form.code);
+  const codeProblem = wordOk && !problem ? teamCodeProblem(w, code) : '';
+  const codeSaveErr = err?.at === 'code';
+  const fixed = Boolean(wordOk && !problem && code && !codeProblem);
+  const preview = wordOk ? teamPreviewTiles(w, problem ? '' : form.decoys, seed, fixed ? code : '') : null;
   const autoN = preview ? preview.tiles.filter((t) => t.kind === 'auto').length : 0;
   return (
     <fieldset className="options team-fields team-word-fields">
@@ -1170,23 +1179,35 @@ function TeamWordFields({ form, setForm, err }) {
           <div className="field">
             <label htmlFor="f_word">המילה</label>
             <input
-              type="text" id="f_word" className="team-word-input" maxLength={12} value={form.word} placeholder="למשל: גחלת"
+              type="text" id="f_word" dir="auto" className="team-word-input" maxLength={12} value={form.word} placeholder="למשל: גחלת · FIRE"
               aria-invalid={(Boolean(w) && !wordOk) || invalid(err, 'f_word')} onChange={(e) => setF({ word: e.target.value })}
             />
-            <p className="hint">אותיות עבריות בלבד, {TEAM_Q.WORD_MIN}–{TEAM_Q.WORD_MAX} אותיות.</p>
+            <p className="hint">{TEAM_Q.WORD_MIN}–{TEAM_Q.WORD_MAX} אותיות – בעברית או באנגלית (באנגלית המשבצות על המסך משמאל לימין).</p>
           </div>
           <div className="field">
             <label htmlFor="f_decoys">אותיות מסיחות (לא חובה)</label>
             <input
-              type="text" id="f_decoys" value={form.decoys} maxLength={20} onChange={(e) => setF({ decoys: e.target.value })}
+              type="text" id="f_decoys" dir="auto" value={form.decoys} maxLength={20} onChange={(e) => setF({ decoys: e.target.value })}
               aria-invalid={invalid(err, 'f_decoys')}
-              placeholder={wordOk ? `עד ${room} אותיות, למשל: שרמקנ` : 'למשל: שרמקנ'}
+              placeholder={`${wordOk ? `עד ${room} אותיות, ` : ''}למשל: ${isLatinWord(w) ? 'XQZ' : 'שרמקנ'}`}
             />
             <p className="hint">אותיות נוספות ללוח, כדי לבלבל. מה שחסר עד 9 – המערכת תשלים. אסור אות שנמצאת במילה.</p>
           </div>
           {/* הבעיה מוצגת כבר בזמן ההקלדה; מילה ריקה – רק אחרי ניסיון שמירה. data-save-err – אליה גוללים */}
           {(w || saveErr) && problem && (
             <p key={saveErr ? err.seq : 'live'} className="field-error" role="alert" data-save-err={saveErr || undefined}>⚠ {problem}</p>
+          )}
+          <div className="field">
+            <label htmlFor="f_code">קוד התשובה (לא חובה)</label>
+            <input
+              type="text" id="f_code" dir="ltr" inputMode="numeric" className="team-code-input" maxLength={12} value={form.code}
+              onChange={(e) => setF({ code: e.target.value })} aria-invalid={Boolean(codeProblem) || invalid(err, 'f_code')}
+              placeholder={preview ? `למשל: ${preview.keys.join('')}` : 'למשל: 3175'}
+            />
+            <p className="hint">הספרות שמקישים למילה הנכונה – ספרה 1–9 לכל אות, לפי הסדר (אות שחוזרת – אותה ספרה). האותיות של המילה יעמדו על המקשים האלה בכל משחק. ריק – הסידור אקראי בכל משחק.</p>
+          </div>
+          {(codeProblem || (codeSaveErr && err.msg)) && (
+            <p key={codeSaveErr ? err.seq : 'live-code'} className="field-error" role="alert" data-save-err={codeSaveErr || undefined}>⚠ {codeProblem || err.msg}</p>
           )}
           {wordOk && repeated.length > 0 && (
             <p className="soft-info">ℹ האות {repeated.join(', ')} חוזרת במילה – זה מותר: מקישים את אותה ספרה פעמיים.</p>
@@ -1206,11 +1227,26 @@ function TeamWordFields({ form, setForm, err }) {
           </div>
           {preview ? (
             <>
-              <p className="tk-code">כאן מקישים: <b dir="ltr">{preview.keys.join(' ')}</b></p>
-              <p className="hint tk-note">
-                לדוגמה – במשחק הסידור אקראי.{' '}
-                <button type="button" className="link-btn" onClick={() => setSeed((s) => s + 1)}>🔀 סידור אחר</button>
-              </p>
+              <p className="tk-code">כאן מקישים: <b dir="ltr">{preview.keys.join(' ')}</b>{fixed && <span className="tk-fixed"> 📌 קבוע</span>}</p>
+              {fixed ? (
+                <p className="hint tk-note">
+                  האותיות של המילה תמיד על המקשים האלה. שאר האותיות – בסדר אקראי בכל משחק.{' '}
+                  <button type="button" className="link-btn" onClick={() => setSeed((s) => s + 1)}>🔀 סידור אחר לשאר</button>
+                  {' · '}
+                  <button type="button" className="link-btn" onClick={() => setF({ code: '' })}>✕ בלי קוד (הכול אקראי)</button>
+                </p>
+              ) : (
+                <p className="hint tk-note">
+                  {code ? 'הקוד לא תקין – הלוח כאן בלי הקוד. ' : 'לדוגמה – במשחק הסידור אקראי. '}
+                  <button type="button" className="link-btn" onClick={() => setSeed((s) => s + 1)}>🔀 סידור אחר</button>
+                  {!problem && (
+                    <>
+                      {' · '}
+                      <button type="button" className="link-btn" onClick={() => setF({ code: preview.keys.join('') })} title="הקוד של הסידור הזה נכתב בשדה 'קוד התשובה', ואותיות המילה יישארו על המקשים האלה בכל משחק">📌 לקבוע את הסידור הזה</button>
+                    </>
+                  )}
+                </p>
+              )}
               <p className="tk-legend">
                 <span className="tk-sw is-word" /> מהמילה
                 {' '}<span className="tk-sw is-decoy" /> מסיחים שלכם
