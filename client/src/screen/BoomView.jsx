@@ -244,7 +244,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
                 {squads ? 'פגע/ה בבום' : boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}
                 {squads && winner.squad && <> לקבוצת ה{winner.squad.name} {winner.squad.logo}</>}
               </span>
-              {boom.final === false && state.stage === 'boom_end' && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
+              {boom.final === false && state.stage === 'boom_end' && state.next_item?.same_chapter && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
             </div>
           )}
         </div>

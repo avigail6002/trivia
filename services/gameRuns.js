@@ -39,7 +39,7 @@ function report(id) {
     settings: G.settingsOf(g),
     items: G.items(g.id).map((i) => ({ index: i.index, chapter: i.chapter, question_id: i.question_id, question: i.question })),
     chapters, standings, answers, players,
-    team_rounds: tr.team_rounds, team_score: tr.team_score,
+    team_rounds: tr.team_rounds, team_score: tr.team_score, team_totals: tr.team_totals,
   };
 }
 

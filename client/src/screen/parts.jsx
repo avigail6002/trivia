@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
-import { FIRE_Y, TIMED, bandOf, isLatinWord, nameVariants, shortName, wordLetters } from './heat.js';
+import { FIRE_Y, TIMED, bandOf, heatColor, isLatinWord, nameVariants, shortName, wordLetters } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
@@ -384,6 +384,28 @@ export function LetterPad({ tiles, used = null, className = '' }) {
           <small>{i + 1}</small><b>{t}</b>
         </span>
       ))}
+    </div>
+  );
+}
+
+// ---------- שאלת מילה (ניחוש אישי): בלי לגלות אילו אותיות נכונות – רק כמה חם / קר ----------
+// ניחוש מילה בצבע החום שלו (pct = אחוז הדמיון)
+export function HeatWord({ text, pct, className = '' }) {
+  const ls = wordLetters(text);
+  const b = bandOf(pct);
+  return (
+    <span className={`sx-hw is-${b?.key || 'frozen'} ${className}`} style={{ '--c': heatColor(pct) }} dir={isLatinWord(ls) ? 'ltr' : 'rtl'}>
+      {ls.length ? ls.join('') : text}
+    </span>
+  );
+}
+
+// המילה הנכונה – באש: האותיות נדלקות אחת אחרי השנייה ומהבהבות כמו להבה
+export function FireWord({ word, latin, className = '' }) {
+  const ls = wordLetters(word);
+  return (
+    <div className={`sx-fireword ${ls.length > 6 ? 'is-long' : ls.length > 4 ? 'is-mid' : ''} ${className}`} dir={(latin ?? isLatinWord(ls)) ? 'ltr' : 'rtl'}>
+      {ls.map((c, i) => <span key={i} style={{ '--i': i }}><b>{c}</b></span>)}
     </div>
   );
 }

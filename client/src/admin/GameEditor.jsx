@@ -17,7 +17,8 @@ import JoinCode from '../components/JoinCode.jsx';
 
 let seq = 0;
 const newKey = () => `k${++seq}`;
-const newChapter = (patch = {}) => ({ key: `c${++seq}`, title: '', elim: true, ...patch });
+// team – פרק קבוצתי (רק במשחק עם קבוצות): בלי הדחות, ניקוד לפי ממוצע הקבוצה, ובבום – N מכל קבוצה (docs/SPEC-modes.md §9)
+const newChapter = (patch = {}) => ({ key: `c${++seq}`, title: '', elim: true, team: false, ...patch });
 
 // "הסוג בפועל" של פריט: שאלת מספר / מילה לפי האופן שלה במשחק (בום → boom, ניחוש קבוצתי → team_*) – docs/SPEC-modes.md §3.
 // כך כל הלוגיקה של הפרקים (בום סוגר פרק, שחקני גמר, שאלה קבוצתית לא מדיחה) עובדת כרגיל
@@ -31,10 +32,18 @@ const clampFin = (v, def = DEFAULT_SETTINGS.finalists, max = 10) => {
 // שדה מוקשים: כמה מתמודדים לכל היותר (בבום רגיל – 10)
 const finMaxOf = (q) => (typeOf(q?.type) === 'mines' ? MINES.MAX_PLAYERS : 10);
 
-// שאלת מספר / מילה חדשה במשחק – ניחוש אישי (ברירת המחדל)
-function makeItem(q, ch) {
-  return { key: newKey(), question_id: q.id, question: q, played: false, ch, mode: modeOf(q.type, null) };
+// שאלת מספר / מילה חדשה במשחק – ניחוש אישי (ברירת המחדל); בפרק קבוצתי – ניחוש קבוצתי (סבב אש נגד קרח)
+function makeItem(q, ch, teamCh = false) {
+  const mode = modeOf(q.type, null);
+  return { key: newKey(), question_id: q.id, question: q, played: false, ch, mode: mode && teamCh ? 'team' : mode };
 }
+
+// סוג המשחק (כרטיסים בראש ההגדרות)
+const GAME_KINDS = [
+  { k: 'solo', icon: '👤', label: 'אישי', desc: 'כל אחד לעצמו', tip: 'כל אחד משחק לעצמו – פרקים עם הדחות או בלי, ובסוף כל פרק בום.' },
+  { k: 'fire', icon: '🔥❄', label: 'אש נגד קרח', desc: 'כל הפרקים קבוצתיים', tip: 'האולם מתחלק לשתי קבוצות: כל שאלה היא סבב לפי ממוצע הקבוצה, בלי הדחות, ולבום עולים נציגים מכל קבוצה. מנצחת הקבוצה עם יותר נקודות.' },
+  { k: 'mixed', icon: '🔀', label: 'משולב', desc: 'פרקים אישיים + קבוצתיים', tip: 'גם וגם: לכל פרק בוחרים אם הוא אישי או קבוצתי. בסוף – שחקן מנצח וגם קבוצה מנצחת.' },
+];
 
 // איך נבחרים שחקני הבום (דו־קרב באמצע פרק עם הדחות, או כל בום בפרק בלי הדחות)
 const DRAW_OPTIONS = [
@@ -178,12 +187,13 @@ export default function GameEditor() {
       const qOf = (qid) => (g.items || []).find((it) => it.question_id === qid)?.question;
       const defIn = (qid) => (typeOf(qOf(qid)?.type) === 'mines' ? clampFin(qOf(qid).players, clampFin(s.finalists), MINES.MAX_PLAYERS) : clampFin(s.finalists));
       setBoomFin(Object.fromEntries(Object.entries(s.boom_finalists || {})
-        .map(([k, v]) => [Number(k), Number(v)]).filter(([k, v]) => v !== defIn(k))));
+        .map(([k, v]) => [Number(k), v === 'all' ? 'all' : Number(v)]).filter(([k, v]) => v !== defIn(k))));
       setBoomDraw(Object.fromEntries(Object.entries(s.boom_draw || {}).map(([k, v]) => [Number(k), { ...v }])));
       // אותם מפתחות לפי הסדר – כדי שפרקים מצומצמים יישארו מצומצמים אחרי שמירה
       const prevKeys = chaptersRef.current.map((c) => c.key);
       const chs = (g.chapters || []).map((c, i) => newChapter({
         ...(prevKeys[i] ? { key: prevKeys[i] } : {}), number: Number(c.number), title: c.title || '', elim: c.with_elim !== false,
+        team: Boolean(s.teams) && (s.team_chapters || []).map(Number).includes(Number(c.number)),
       }));
       if (!chs.length) chs.push(newChapter({ number: 1 }));
       const keyOf = (n) => (chs.find((c) => c.number === n) || chs[chs.length - 1]).key;
@@ -211,9 +221,12 @@ export default function GameEditor() {
       const its = items.filter((it) => it.ch === c.key);
       const keep = its.length > 0 || i >= firstEmptyTail;
       if (keep) n += 1;
-      return { ...c, index: i, number: keep ? n : null, items: its, ...chapterStatus(its, c.elim) };
+      // פרק קבוצתי – תמיד בלי הדחות (וכך כל בום בו נבחר בהגרלה, N מכל קבוצה)
+      const team = Boolean(c.team && settings.teams);
+      const elim = c.elim && !team;
+      return { ...c, index: i, number: keep ? n : null, items: its, ...chapterStatus(its, elim), elim, team, teamOnly: team || chapterStatus(its, elim).teamOnly };
     });
-  }, [chapters, items]);
+  }, [chapters, items, settings.teams]);
   const lastBoomOf = (g) => (g.lastBoom >= 0 ? g.items[g.lastBoom] : null);
   // הבום האחרון בפרק עם הדחות – אליו מגיעים לפי ההדחות (אין בו הגרלה)
   const isDecider = (g, it) => g.elim && lastBoomOf(g)?.key === it.key;
@@ -222,7 +235,7 @@ export default function GameEditor() {
   const finDef = clampFin(settings.finalists);
   const qOfId = (qid) => items.find((i) => i.question_id === qid)?.question;
   const defOf = (qid) => (typeOf(qOfId(qid)?.type) === 'mines' ? clampFin(qOfId(qid).players, finDef, MINES.MAX_PLAYERS) : finDef);
-  const finOf = (qid) => (boomFin[qid] == null || boomFin[qid] === '' ? defOf(qid) : clampFin(boomFin[qid], defOf(qid), finMaxOf(qOfId(qid))));
+  const finOf = (qid) => (boomFin[qid] === 'all' ? 'all' : boomFin[qid] == null || boomFin[qid] === '' ? defOf(qid) : clampFin(boomFin[qid], defOf(qid), finMaxOf(qOfId(qid))));
   const body = useMemo(() => ({
     name: name.trim(),
     settings: {
@@ -242,6 +255,7 @@ export default function GameEditor() {
       boom_finalists: Object.fromEntries(items.filter((i) => isBoomKind(qtype(i)) && finOf(i.question_id) !== defOf(i.question_id))
         .map((i) => [i.question_id, finOf(i.question_id)])),
       no_elim: groups.filter((g) => g.number != null && !g.elim).map((g) => g.number),
+      team_chapters: settings.teams ? groups.filter((g) => g.number != null && g.team).map((g) => g.number) : [],
       boom_draw: Object.fromEntries(groups.flatMap((g) => g.items.filter((i) => isBoomKind(qtype(i)) && !isDecider(g, i)
         && boomDraw[i.question_id]?.from && (boomDraw[i.question_id].from !== 'elim' || !g.elim)))
         .map((i) => {
@@ -335,7 +349,15 @@ export default function GameEditor() {
 
   // הדלקה / כיבוי של "משחק עם קבוצות". בכיבוי – ניחושים קבוצתיים עוברים לניחוש אישי (אם לא שוחקו)
   const setTeams = async (on) => {
-    if (on) { setSettings((st) => ({ ...st, teams: true })); return; }
+    // הדלקה: אם עוד אין פרק קבוצתי – כל הפרקים נהיים קבוצתיים (משחק אש נגד קרח). למשחק משולב מסמנים חלק מהפרקים כאישיים
+    if (on) {
+      setSettings((st) => ({ ...st, teams: true }));
+      if (!chapters.some((c) => c.team)) {
+        setChapters((cs) => cs.map((c) => ({ ...c, elim: false, team: true })));
+        toast('כל הפרקים סומנו כפרקים קבוצתיים 🔥❄. למשחק משולב – סמנו בכותרת של פרק "עם הדחות" או "בלי הדחות" והוא יהיה אישי');
+      }
+      return;
+    }
     const teamItems = items.filter((i) => modeOf(i.question?.type, i.mode) === 'team');
     if (teamItems.some((i) => i.played)) { toast('במשחק כבר שוחק ניחוש קבוצתי – אי אפשר לכבות את הקבוצות', 'error'); return; }
     if (teamItems.length) {
@@ -351,6 +373,26 @@ export default function GameEditor() {
     setSettings((st) => ({ ...st, teams: false }));
   };
 
+  // סוג המשחק בכרטיסים: solo – בלי קבוצות · fire – כל הפרקים קבוצתיים · mixed – חלק אישיים וחלק קבוצתיים
+  const gameKind = !settings.teams ? 'solo' : chapters.length > 0 && chapters.every((c) => c.team) ? 'fire' : 'mixed';
+  const setGameKind = async (kind) => {
+    if (kind === gameKind) return;
+    if (kind === 'solo') return setTeams(false);
+    setSettings((st) => ({ ...st, teams: true }));
+    if (kind === 'fire') {
+      setChapters((cs) => cs.map((c) => ({ ...c, elim: false, team: true })));
+      return;
+    }
+    // משולב: אם כל הפרקים קבוצתיים – הראשון נהיה אישי; אם אף אחד – האחרון נהיה קבוצתי (ועם פרק אחד – נוסף פרק קבוצתי)
+    setChapters((cs) => {
+      if (cs.every((c) => c.team)) return cs.map((c, i) => (i === 0 ? { ...c, elim: true, team: false } : c));
+      if (cs.some((c) => c.team)) return cs;
+      if (cs.length === 1) return [...cs, newChapter({ elim: false, team: true })];
+      return cs.map((c, i) => (i === cs.length - 1 ? { ...c, elim: false, team: true } : c));
+    });
+    toast('משחק משולב: בכותרת של כל פרק בחרו אם הוא אישי או 🔥❄ קבוצתי');
+  };
+
   const removeItem = (key) => {
     if (selItem?.key === key) setSelQid(null);
     setItems((list) => list.filter((i) => i.key !== key));
@@ -364,7 +406,7 @@ export default function GameEditor() {
   // הוספת שאלות לפרק chKey, במקום index בתוכו (ריק = סוף הפרק). ברירת המחדל: סוף הפרק האחרון
   const addQuestions = (qs, chKey = chapters[chapters.length - 1].key, chs = chapters, index = null) => {
     if (!qs.length) return null;
-    const added = qs.map((q) => makeItem(q, chKey));
+    const added = qs.map((q) => makeItem(q, chKey, Boolean(settings.teams && chs.find((c) => c.key === chKey)?.team)));
     const chIts = items.filter((i) => i.ch === chKey);
     const at = index != null && index < chIts.length ? items.indexOf(chIts[index]) : items.length;
     if (!commit([...items.slice(0, at), ...added, ...items.slice(at)], chs)) {
@@ -401,7 +443,7 @@ export default function GameEditor() {
   // ---------- פרקים ----------
   const setChapter = (key, patch) => setChapters((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const addChapter = () => {
-    setChapters((cs) => [...cs, newChapter()]);
+    setChapters((cs) => [...cs, newChapter(cs.length && cs[cs.length - 1].team ? { elim: false, team: true } : {})]);
     setSelQid(null); // כדי ששאלות מהמאגר ייכנסו לפרק החדש ולא אחרי שאלה מסומנת
     toast('נוסף פרק חדש בסוף – שאלות שמוסיפים מהמאגר נכנסות אליו');
   };
@@ -412,7 +454,7 @@ export default function GameEditor() {
     const its = items.filter((i) => i.ch === it.ch);
     const from = its.findIndex((i) => i.key === key);
     if (from <= 0) return;
-    const nc = newChapter({ elim: chapters[ci].elim });
+    const nc = newChapter({ elim: chapters[ci].elim, team: Boolean(chapters[ci].team) });
     const chs = [...chapters.slice(0, ci + 1), nc, ...chapters.slice(ci + 1)];
     const moving = new Set(its.slice(from).map((i) => i.key));
     if (!commit(items.map((i) => (moving.has(i.key) ? { ...i, ch: nc.key } : i)), chs)) toast('אי אפשר לפצל לפני שאלה ששוחקה', 'error');
@@ -805,15 +847,20 @@ export default function GameEditor() {
               </div>
             </div>
 
-            {/* משחק עם קבוצות: מאפשר לשבץ שאלת מספר / מילה כניחוש קבוצתי. הגדרות הקבוצות – רק כשהוא דולק */}
-            <label className={`choice auto-choice ${settings.teams ? 'on' : ''}`}>
-              <input type="checkbox" checked={Boolean(settings.teams)} onChange={(e) => setTeams(e.target.checked)} />
-              <b>🔥❄ משחק עם קבוצות (אש נגד קרח)</b>
-              <small>
-                האולם מתחלק לשתי קבוצות, ואפשר לשבץ שאלת מספר או מילה באופן <b>ניחוש קבוצתי</b>: כל שחקן מנחש פעם אחת, וציון הקבוצה הוא הממוצע של חבריה.
-                ניחוש קבוצתי לא מדיח ולא נספר בניקוד הפרק – רק בטבלת הערב.
-              </small>
-            </label>
+            {/* סוג המשחק: אישי · אש נגד קרח · משולב (docs/SPEC-modes.md §9). אש נגד קרח ומשולב = settings.teams + פרקים קבוצתיים */}
+            <div className="field">
+              <label>🎮 סוג המשחק</label>
+              <div className="choice-cards game-kind-cards" role="radiogroup" aria-label="סוג המשחק">
+                {GAME_KINDS.map((k) => (
+                  <label key={k.k} className={`choice ${gameKind === k.k ? 'on' : ''}`} title={k.tip}>
+                    <input type="radio" name="game_kind" checked={gameKind === k.k} onChange={() => setGameKind(k.k)} />
+                    <b>{k.icon} {k.label}</b>
+                    <small>{k.desc}</small>
+                  </label>
+                ))}
+              </div>
+              <p className="hint">{GAME_KINDS.find((k) => k.k === gameKind)?.tip}{gameKind === 'mixed' ? ' בכותרת של כל פרק: 🎯 / 🎲 – אישי, 🔥❄ – קבוצתי.' : ''}</p>
+            </div>
             {hasTeams && (
               <div className="team-settings">
                 <h3>🔥 קבוצות (אש נגד קרח) ❄</h3>
@@ -956,14 +1003,19 @@ export default function GameEditor() {
                       onChange={(e) => setChapter(g.key, { title: e.target.value })}
                     />
                     <div className="seg small chapter-mode" role="radiogroup" aria-label={`הדחות בפרק ${g.index + 1}`}>
-                      <button type="button" role="radio" aria-checked={g.elim} className={g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: true })}
+                      <button type="button" role="radio" aria-checked={g.elim} className={g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: true, team: false })}
                         title="בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק">🎯 עם הדחות</button>
-                      <button type="button" role="radio" aria-checked={!g.elim} className={!g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: false })}
+                      <button type="button" role="radio" aria-checked={!g.elim && !g.team} className={!g.elim && !g.team ? 'on' : ''} onClick={() => setChapter(g.key, { elim: false, team: false })}
                         title="כולם עונים על כל השאלות; לכל בום מוגרלים שחקנים לפי ההגדרה שלו. המנצח בפרק – לפי הניקוד בפרק">🎲 בלי הדחות</button>
+                      {settings.teams && (
+                        <button type="button" role="radio" aria-checked={g.team} className={g.team ? 'on' : ''} onClick={() => setChapter(g.key, { elim: false, team: true })}
+                          title="מכאן משחקים בקבוצות: כל שאלה היא סבב אש נגד קרח (ממוצע הנקודות של כל קבוצה), בלי הדחות. לבום / לשדה המוקשים עולים נציגים מכל קבוצה">🔥❄ קבוצתי</button>
+                      )}
                     </div>
                     {chItems.length > 0 && (
                       <span className={`chapter-status ${g.ok ? 'ok' : 'warn'}`}>
-                        {g.teamOnly ? <>🔥❄ פרק קבוצתי · {g.teams === 1 ? 'ניחוש אחד' : `${g.teams} ניחושים`}</>
+                        {g.team ? <>🔥❄ פרק קבוצתי · {chItems.length === 1 ? 'סבב אחד' : `${chItems.length} סבבים`}</>
+                          : g.teamOnly ? <>🔥❄ פרק קבוצתי · {g.teams === 1 ? 'ניחוש אחד' : `${g.teams} ניחושים`}</>
                           : g.elim
                           ? <>{g.elimQs} שאלות הדחה{g.booms ? ` + ${g.booms === 1 ? 'בום' : `${g.booms} בומים`}` : ''}</>
                           : <>{g.questions} שאלות{g.booms ? ` · ${g.booms === 1 ? 'בום' : `${g.booms} בומים`} בהגרלה 🎲` : ''}</>}
@@ -995,12 +1047,15 @@ export default function GameEditor() {
                   )}
                   {!isCol && <>
                   <p className="hint chapter-explain">
-                    {g.teamOnly
+                    {g.team
+                      ? <>🔥❄ <b>פרק קבוצתי</b>: כל שאלה היא סבב אש נגד קרח – ציון הקבוצה = ממוצע הנקודות של חבריה (מי שלא ענה = 0), והגבוה מנצח בסבב. אין הדחות.
+                        כל מי שענה מקבל בטבלת הערב את ציון הקבוצה שלו (לא את הנקודות האישיות). לבום / לשדה המוקשים עולים נציגים מכל קבוצה; המנצח מקבל בונוס אישי והסבב נזקף לקבוצה.</>
+                      : g.teamOnly
                       ? <>🔥❄ <b>פרק קבוצתי</b>: רק ניחושים קבוצתיים – אין הדחות ואין מנצח בפרק. במסך סוף הפרק מוצגת תוצאת הקבוצות.</>
                       : g.elim
                       ? (last ? <>ההדחות מצמצמות את השחקנים עד ש-<b>{finOf(last.question_id)}</b> מגיעים לבום האחרון, והוא מכריע את המנצח בפרק.</> : 'אין בפרק שאלת בום – לא יהיו הדחות, והמנצח בפרק לפי הניקוד.')
                       : <>אין הדחות: כולם עונים על כל השאלות. בכל בום – דו־קרב בין שחקנים מוגרלים, והזוכה מקבל בונוס. <b>המנצח בפרק – לפי הניקוד בפרק</b> (כולל בונוסי הבום).</>}
-                    {!g.teamOnly && g.teams > 0 && <> הניחושים הקבוצתיים 🔥❄ לא מדיחים ולא נספרים בניקוד הפרק – רק בטבלת הערב.</>}
+                    {!g.teamOnly && !g.team && g.teams > 0 && <> הניחושים הקבוצתיים 🔥❄ לא מדיחים ולא נספרים בניקוד הפרק – רק בטבלת הערב.</>}
                   </p>
                   {g.warnings.length > 0 && (
                     <ul className="chapter-warn">{g.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
@@ -1023,7 +1078,7 @@ export default function GameEditor() {
                         : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elimQs}` : `שאלה ${qNo}`;
                       const fin = finOf(it.question_id);
                       const def = defOf(it.question_id);
-                      const finOwn = boomFin[it.question_id] != null && fin !== def; // שונה מברירת המחדל (של המשחק / של השאלה)
+                      const finOwn = boomFin[it.question_id] != null && fin !== def && fin !== 'all'; // שונה מברירת המחדל (של המשחק / של השאלה)
                       return (
                         <ItemRow
                           key={it.key} it={it} n={counter} role={role}
@@ -1049,13 +1104,25 @@ export default function GameEditor() {
                           {isOpen && <ModePick it={it} teams={Boolean(settings.teams)} onChange={(m) => setMode(it.key, m)} />}
                           {isB && (
                             <div className="boom-settings">
-                              <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : 'כמה שחקנים משתתפים בדו־קרב'}>
-                                {isM ? '💣' : '💥'} {decider ? (isM ? 'לשדה עולים' : 'לבום מגיעים') : 'בדו־קרב'}
-                                <input
-                                  type="number" min="1" max={finMaxOf(it.question)} value={boomFin[it.question_id] ?? def}
-                                  onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
-                                />
-                                שחקנים
+                              <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : g.team ? 'כמה שחקנים עולים מכל קבוצה' : 'כמה שחקנים משתתפים בדו־קרב'}>
+                                {isM ? '💣' : '💥'} {decider ? (isM ? 'לשדה עולים' : 'לבום מגיעים') : g.team ? 'מכל קבוצה עולים' : 'בדו־קרב'}
+                                {fin === 'all' ? <b>כל השחקנים</b> : (
+                                  <input
+                                    type="number" min="1" max={finMaxOf(it.question)} value={boomFin[it.question_id] ?? def}
+                                    onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
+                                  />
+                                )}
+                                {fin === 'all' ? '' : 'שחקנים'}
+                                {isM && (
+                                  <span className="seg small" role="radiogroup" aria-label="מי משחק בשדה המוקשים" style={{ marginInlineStart: 6 }}>
+                                    <button type="button" role="radio" aria-checked={fin !== 'all'} className={fin !== 'all' ? 'on' : ''}
+                                      title="רק מספר השחקנים שנקבע (נציגים / מוגרלים)"
+                                      onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}>🎯 נציגים</button>
+                                    <button type="button" role="radio" aria-checked={fin === 'all'} className={fin === 'all' ? 'on' : ''}
+                                      title="כל השחקנים משחקים בתורות – מתאים למשחק קטן"
+                                      onClick={(e) => { e.preventDefault(); setBoomFin((m) => ({ ...m, [it.question_id]: 'all' })); }}>👥 כולם</button>
+                                  </span>
+                                )}
                                 {finOwn && (
                                   <button
                                     type="button" className="fin-reset" title={`חזרה לברירת המחדל ${isM ? 'של השאלה' : 'של המשחק'} (${def})`}
@@ -1063,9 +1130,9 @@ export default function GameEditor() {
                                   >↺ {def}</button>
                                 )}
                               </label>
-                              {!decider && (
+                              {!decider && fin !== 'all' && (
                                 <BoomPick
-                                  d={boomDraw[it.question_id]} n={fin} players={allPlayers} mid={g.elim}
+                                  d={boomDraw[it.question_id]} n={fin} players={allPlayers} mid={g.elim} perTeam={g.team}
                                   onChange={(next) => setBoomDraw((m) => ({ ...m, [it.question_id]: next }))}
                                 />
                               )}
@@ -1206,7 +1273,8 @@ export default function GameEditor() {
 
 // בחירת אופן ההגעה לבום: הדחות (רגיל) או הגרלה – מכולם / מהמובילים / מרשימת שמות
 // mid=true: דו־קרב באמצע פרק עם הדחות – ברירת המחדל: המובילים בפרק. אחרת (פרק בלי הדחות) – תמיד הגרלה, ברירת המחדל: מכולם
-function BoomPick({ d, n, players, onChange, mid = false }) {
+// perTeam – בפרק קבוצתי: ההגרלה נעשית בכל קבוצה בנפרד (n מכל קבוצה)
+function BoomPick({ d, n, players, onChange, mid = false, perTeam = false }) {
   const from = d?.from && (mid || d.from !== 'elim') ? d.from : mid ? 'elim' : 'all';
   const top = d?.top ?? 5;
   const ids = new Set((d?.ids || []).map(Number));
@@ -1225,7 +1293,9 @@ function BoomPick({ d, n, players, onChange, mid = false }) {
     : from === 'top' ? `בפתיחת הבום המערכת מגרילה ${n} מבין ${top} המובילים בטבלת הערב${among}.`
     : from === 'chapter_top' ? `בפתיחת הבום המערכת מגרילה ${n} מבין ${top} שצברו הכי הרבה נקודות בפרק הזה${among}.`
     : `בפתיחת הבום המערכת מגרילה ${n} מבין ${ids.size} השחקנים שסימנתם${among} (מי שלא הצטרף למשחק – לא ייכלל).`;
-  const after = ' הזוכה מקבל את בונוס הבום, וכל השאר ממשיכים לשחק.';
+  const after = perTeam
+    ? ` ההגרלה נעשית בכל קבוצה בנפרד – ${n} מהאש ו-${n} מהקרח ("המובילים" – המובילים בקבוצה). הזוכה מקבל בונוס אישי, והסבב נזקף לקבוצה שלו.`
+    : ' הזוכה מקבל את בונוס הבום, וכל השאר ממשיכים לשחק.';
   return (
     <div className="boom-pick">
       <label>

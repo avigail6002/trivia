@@ -448,6 +448,34 @@ export function roundRules(kind, { min, max, length, burnSec, single } = {}) {
   return out;
 }
 
+// המנצחת בערב הקבוצתי: לפי הנקודות (מהשרת – teams.winner); משחק ישן בלי השדה – לפי הסבבים
+export const teamWinner = (teams) => (teams?.winner !== undefined ? teams.winner
+  : !teams?.score ? null : teams.score.fire > teams.score.ice ? 'fire' : teams.score.ice > teams.score.fire ? 'ice' : null);
+const fmtPts = (n) => Math.round(Number(n) || 0).toLocaleString('he-IL');
+
+// סבבים + נקודות, ומשפט עידוד כשהקבוצה שלקחה יותר סבבים אינה זו שצברה יותר נקודות
+export function FiTotals({ teams, done = true }) {
+  if (!teams) return null;
+  const pts = teams.points;
+  const hasPts = pts && (pts.fire || pts.ice);
+  const win = teamWinner(teams);
+  const rl = teams.rounds_lead;
+  return (
+    <div className="fi-totals">
+      <div className="fi-totals-row">
+        {hasPts && <span className="fi-totals-pts"><small>נקודות</small><b className="is-fire">🔥 {fmtPts(pts.fire)}</b><i>:</i><b className="is-ice">{fmtPts(pts.ice)} ❄</b></span>}
+        <span className="fi-totals-rounds"><small>סבבים</small><b className="is-fire">{teams.score?.fire ?? 0}</b><i>:</i><b className="is-ice">{teams.score?.ice ?? 0}</b></span>
+      </div>
+      {hasPts && rl && win && rl !== win && (
+        <p className="fi-totals-cheer">
+          {TEAM[rl].ic} כל הכבוד ל{TEAM[rl].name} – לקחה יותר סבבים! אבל {TEAM[win].ic} {TEAM[win].name} צברה יותר נקודות,
+          ולכן היא {done ? 'המנצחת בפועל' : 'מובילה בפועל'}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function FiScore({ score }) {
   return (
     <div className="fi-score">
@@ -489,7 +517,8 @@ export function FiResult({ team, kicker, answer, person, extra, score }) {
 }
 
 // ---- הניצחון בערב הקבוצתי: הקבוצה וחבריה (team=null – תיקו) ----
-export function FiFinal({ team, kicker, score, members = [], hint }) {
+// teams – כשיש: סבבים + נקודות (FiTotals) במקום מאזן הסבבים בלבד
+export function FiFinal({ team, kicker, score, members = [], hint, teams = null }) {
   const n = members.length;
   const size = n > 24 ? 'is-many' : n > 10 ? 'is-some' : '';
   return (
@@ -498,7 +527,7 @@ export function FiFinal({ team, kicker, score, members = [], hint }) {
       {team === 'ice' && <div className="fi-frostwall" aria-hidden />}
       <div className="sx-intro-kicker">{kicker}</div>
       <h2 className="fi-result-title">{team ? <>{TEAM[team].ic} {TEAM[team].name} ניצחה!</> : <>🔥 תיקו! ❄</>}</h2>
-      <FiScore score={score} />
+      {teams ? <FiTotals teams={teams} /> : <FiScore score={score} />}
       {team && n > 0 && (
         <div className={`fi-final-row ${size}`}>
           {members.map((p, k) => (
@@ -509,8 +538,29 @@ export function FiFinal({ team, kicker, score, members = [], hint }) {
           ))}
         </div>
       )}
-      {!team && <p className="fi-final-tie">שתי הקבוצות לקחו אותו מספר סבבים</p>}
+      {!team && <p className="fi-final-tie">{teams?.points ? 'שתי הקבוצות סיימו באותו ניקוד ובאותו מספר סבבים' : 'שתי הקבוצות לקחו אותו מספר סבבים'}</p>}
       {hint && <p className="fi-final-hint">{hint}</p>}
+    </div>
+  );
+}
+
+// ---- פרק קבוצתי (docs/SPEC-modes.md §9): רצועה קטנה מעל שאלה רגילה – תוצאת הקבוצות, ובחשיפה – הממוצע של כל קבוצה בשאלה ----
+export function TeamChapterStrip({ state }) {
+  const teams = state.teams;
+  if (!teams) return null;
+  const pts = teams.points;
+  const round = state.stage === 'revealed' ? (teams.rounds || []).find((r) => r.index === state.index) : null;
+  return (
+    <div className={`fi-chstrip ${round ? `is-${round.team || 'tie'}` : ''}`} role="status">
+      <span className="fi-chstrip-k">🔥❄ פרק קבוצתי</span>
+      <FiScore score={teams.score} />
+      {pts && (pts.fire || pts.ice) ? <span className="fi-chstrip-p">נקודות: <b className="is-fire">{fmtPts(pts.fire)}</b> : <b className="is-ice">{fmtPts(pts.ice)}</b></span> : null}
+      {round && round.avg && (
+        <span className="fi-chstrip-r">
+          ממוצע בשאלה: <b className="is-fire">🔥 {round.avg.fire}</b> · <b className="is-ice">❄ {round.avg.ice}</b>
+          {' → '}{round.team ? <b>{TEAM[round.team].ic} {TEAM[round.team].name} לוקחת את הסבב</b> : <b>תיקו</b>}
+        </span>
+      )}
     </div>
   );
 }

@@ -101,7 +101,7 @@ export const SOLO_SCENARIOS = {
 // ===== הדמיה: שאלה אחת – שלושה אופנים (docs/SPEC-modes.md) – ציבורית (דף "השאלות המיוחדות" וכפתור "איך זה נראה" בעורך) =====
 // /screen/demo-modes?q=number|word&mode=boom|individual|team – אותה שאלת מספר / מילה בכל אחד מהאופנים, במסך החי:
 //   boom – שאלת הסיום של הפרק (‎&fail=1 – בום מילה שאף אחד לא מפצח · ‎&teams=1 – משחק עם קבוצות: תג אש/קרח על שחקני הגמר)
-//   individual – ניחוש אחד לכל שחקן, ניקוד לפי הקרבה (במילה: הלוח → החשיפה עם סימון לכל אות)
+//   individual – ניחוש אחד לכל שחקן, ניקוד לפי הקרבה (במילה: הלוח → החשיפה: המילה באש, הניחושים רק לפי החום)
 //   team – אש נגד קרח: ניחוש אחד לכל שחקן → האחוז האישי וממוצע כל קבוצה (מי שלא ניחש – 0), הממוצע הגבוה מנצח (‎&per=2..20)
 // ‎#q=<JSON> – השאלה מהעורך: {"kind":"number","q":"…","ans":969,"min":1,"max":1000,"unit":"…"} · {"kind":"word","word":"…","clue":"…","decoys":"…","code":"…"}
 // הניקוד – כמו בשרת: מילה – shared/wordScore.mjs, מספר – numberAccuracy, נקודות – 85% דיוק + 15% מהירות.
@@ -201,7 +201,7 @@ function buildIndividual(cfg, Q) {
     S('show', word ? 'השאלה ולוח האותיות' : 'הצגת השאלה', 4, { stage: 'show', pre: { sec: 4, next: 'open' } }),
     S('open', word ? 'מקישים – ספרה לכל אות' : 'מקישים מספר', T_SEC, { stage: 'open' }),
     S('closed', 'נסגרה', 2.5, { stage: 'closed' }),
-    S('revealed', word ? 'החשיפה – המילה וסימון לכל אות' : 'החשיפה – לפי הקרבה', 14, { stage: 'revealed' }),
+    S('revealed', word ? 'החשיפה – המילה באש, הניחושים לפי החום' : 'החשיפה – לפי הקרבה', 14, { stage: 'revealed' }),
     S('board', 'טבלת הערב', 6, { stage: 'revealed', lb: true }),
   ];
   return { kind: 'individual', cfg, Q, board, players, resp, got, eliminated, ranking, steps };

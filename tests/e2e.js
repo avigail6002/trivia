@@ -250,7 +250,7 @@ async function run(seeded) {
   const tplText = await tpl.text();
   const tplLines = tplText.trim().split('\r\n');
   // docs/SPEC-modes.md: שאלת מילה במקום הסוגים הקבוצתיים (האופן הקבוצתי נקבע במשחק)
-  check('CSV template: 28 columns, all 6 types', tplLines[0].split(',').length === 28 && ['אמריקאית', 'שאלת מספר', 'שאלת מילה', 'סקר', 'בום', 'שדה מוקשים']
+  check('CSV template: 31 columns, all 6 types', tplLines[0].split(',').length === 31 && ['אמריקאית', 'שאלת מספר', 'שאלת מילה', 'סקר', 'בום', 'שדה מוקשים']
 
     .every((t) => tplLines.some((l) => l.split(',')[1] === `"${t}"`)), tplLines[0]);
   const csv = 'שאלה;סוג;קטגוריה;זמן מענה;ערך;יחידה;סולם;גבול טעות;שואלים על;ראשוני;תשובה 1;אחוז 1;תשובה 2;אחוז 2;תשובה 3;אחוז 3\n'

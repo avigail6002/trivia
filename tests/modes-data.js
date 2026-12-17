@@ -260,7 +260,7 @@ async function api() {
   check('bulk time on number / word: applied, nothing skipped', r.status === 200 && r.data.changed === 2 && r.data.skipped_boom === 0
     && list.find((x) => x.id === w.id).time_limit_sec === 40 && list.find((x) => x.id === n.id).time_limit_sec === 40, r.data);
 
-  // ייבוא מקובץ: התבנית החדשה (28 עמודות) והישנה של השאלות הקבוצתיות (31) – העמודות של הטווח והמילה באותו מקום
+  // ייבוא מקובץ: התבנית החדשה (31 עמודות) והישנה של השאלות הקבוצתיות (31) – העמודות של הטווח והמילה באותו מקום
   const line = (cells) => cells.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
   const rowOf = (fixed, extra = {}, len = 28) => {
     const out = [...fixed, ...Array(len - fixed.length).fill('')];
@@ -268,7 +268,7 @@ async function api() {
     return out;
   };
   const header = (await (await fetch(BASE + '/api/questions/template.csv', { headers: { cookie: A.cookie } })).text()).replace(/^\uFEFF/, '').split('\r\n')[0];
-  check('template.csv header: 28 columns', header.split(',').length === 28, header);
+  check('template.csv header: 31 columns', header.split(',').length === 31, header);
   const csv = [
     header,
     line(rowOf(['ייבוא מילה', 'שאלת מילה', 'ייבוא', '30'], { 25: 'שלום', 26: '', 27: 'בג' })),

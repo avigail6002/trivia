@@ -78,14 +78,15 @@
   font-family: var(--head); font-weight: 900; font-size: calc(var(--sq) * .66); line-height: 1;
 }
 .wb-word-sq span.is-q {
-  background: rgba(8,12,26,.82); border: .2rem dashed rgba(255,210,122,.65); color: rgba(255,210,122,.6);
+  background: linear-gradient(180deg, rgba(40,22,18,.92), rgba(12,10,22,.94)); color: rgba(255,210,122,.7);
+  box-shadow: inset 0 0 0 .14rem rgba(255,170,90,.45), inset 0 -.4rem 1rem rgba(255,90,10,.18), 0 .4rem 1.2rem rgba(0,0,0,.45);
   animation: wb-q-breathe 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * -.3s);
 }
 .wb-word-sq span.is-on {
   background: linear-gradient(180deg, #FFF1B8, #F2C14E); color: #1B2A41; box-shadow: 0 0 2.4rem rgba(255,190,80,.85);
   animation: wb-flip .7s cubic-bezier(.3,.7,.4,1.4) both; animation-delay: calc(var(--i) * 140ms);
 }
-@keyframes wb-q-breathe { 50% { border-color: rgba(255,138,31,.95); box-shadow: 0 0 1.2rem rgba(255,138,31,.45); } }
+@keyframes wb-q-breathe { 50% { color: #FFD27A; box-shadow: inset 0 0 0 .14rem rgba(255,170,90,.8), inset 0 -.4rem 1.2rem rgba(255,90,10,.35), 0 0 1.6rem rgba(255,138,31,.45); } }
 @keyframes wb-flip { from { rotate: y 90deg; opacity: 0; } }
 .wb-word-keys { font-size: 1.8rem; font-weight: 800; color: #FFE3A3; padding: 0 1rem; border-radius: 1rem; background: rgba(8,12,26,.7); animation: sx-fade-up .6s .8s both; }
 
@@ -112,9 +113,16 @@
 }
 .wb-pl-name { margin-top: calc(var(--av) * .14); }
 .wb-pl.is-up .wb-pl-name { margin-top: 0; margin-bottom: calc(var(--av) * .14); }
-.wb-ring-t { transition: opacity .5s; }
-.wb-stage.is-final .wb-ring-t { opacity: 0; }
-.wb-stage.is-crowd .wb-ring-t { display: none; }
+/* מקרא החום: קפוא → רותח, מעל הטבעות */
+.wb-legend {
+  position: absolute; z-index: 2; translate: -50% -50%; pointer-events: none; display: flex; gap: .3rem; padding: .3rem;
+  border-radius: 2rem; background: rgba(8,12,26,.72); box-shadow: 0 0 0 .1rem rgba(255,255,255,.1); transition: opacity .5s;
+}
+.wb-legend span {
+  padding: .05rem 1rem; border-radius: 1.6rem; font-size: 1.5rem; font-weight: 800; line-height: 1.35; white-space: nowrap;
+  color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.wb-stage.is-hit .wb-legend, .wb-stage.is-fail .wb-legend { opacity: 0; }
 .wb-stage.is-crowd .wb-pl-name { font-size: 1.45rem; }
 .wb-stage.is-crowd .wb-pl-tag b { font-size: 1.6rem; }
 .wb-pl-tag {
@@ -197,10 +205,11 @@
 .wb-pl.is-up .wb-near { top: auto; bottom: -42%; }
 @keyframes wb-near { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.15; } 22% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 /* המילה שניחש – בתגית, בפיד ובכותרת */
-.wb-pl-w { font-size: max(1.5rem, calc(var(--av) * .24)); }
-.wb-stage.is-crowd .wb-pl-w { font-size: 1.25rem; }
+.wb-pl-tag b.wb-pl-w { font-size: max(1.7rem, calc(var(--av) * .3)); letter-spacing: .08em; }
+.wb-stage.is-crowd .wb-pl-tag b.wb-pl-w { font-size: 1.4rem; }
 .wb-feed-w { flex: none; font-size: 1.5rem; }
-.wb-hit-sub .sx-wm { font-size: 2.2rem; vertical-align: middle; }
+.wb-hit-sub .sx-hw { font-size: 2.6rem; vertical-align: middle; }
+.wb-feed-w.sx-hw { font-size: 1.9rem; }
 /* אף אחד לא פיצח: כפור על כל המסך והמילה בקרח */
 .wb-frost-flash { position: absolute; inset: 0; background: radial-gradient(70% 70% at 38% 50%, rgba(240,252,255,.9), rgba(140,215,255,.45) 45%, rgba(30,100,255,0) 80%); animation: sx-flash-soft .9s ease-out forwards; }
 .wb-fail::before {

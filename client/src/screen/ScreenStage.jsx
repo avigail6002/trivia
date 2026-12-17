@@ -13,7 +13,7 @@ import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
 import TeamView, { teamLead } from './TeamView.jsx';
-import { isTeamType } from './fireice.jsx';
+import { isTeamType, TeamChapterStrip } from './fireice.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import { SquadBadge } from './SquadBadge.jsx';
 import DrawShow from './DrawShow.jsx';
@@ -157,6 +157,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
+        {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}
         {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
         {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}

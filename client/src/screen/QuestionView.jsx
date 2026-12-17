@@ -1,8 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
-import { FIRE_LABEL_W, FIRE_Y, fmt, hash01, heatColor, isFire, isLatinWord, keysOf, placeByHeight, shortName, unit01, wordFromKeys } from './heat.js';
-import { FireLine, GalleryStrip, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordMarks, WordSlots } from './parts.jsx';
+import { FIRE_LABEL_W, FIRE_Y, bandOf, fmt, hash01, heatColor, isFire, isLatinWord, keysOf, placeByHeight, shortName, unit01, wordFromKeys } from './heat.js';
+import { FireLine, FireWord, GalleryStrip, HeatWord, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordSlots } from './parts.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
@@ -256,9 +256,9 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
           : fire
             ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>
             : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{r.percent ?? Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
-        // שאלת מילה: מעל התגית – המילה שניחש, עם הסימון לכל אות
+        // שאלת מילה: מעל התגית – המילה שניחש, בצבע החום שלה (בלי לגלות אילו אותיות נכונות)
         const guess = word && r ? r.text || (r.value != null ? wordFromKeys(r.value, q.board?.tiles) : '') : '';
-        if (guess) tag = <><WordMarks text={guess} marks={r.marks} className="sx-ft-word" />{tag}</>;
+        if (guess) tag = <><HeatWord text={guess} pct={r.percent ?? Math.round((acc ?? 0) * 100)} className="sx-ft-word" />{tag}</>;
       } else {
         tag = <span key="cs" className={`sx-ft-tag is-score ${fire ? 'is-fire-score' : ''}`} style={{ '--d': `${pt.tagDelay}ms` }}>{fire && <i className="sx-ft-fire" aria-label="אש">🔥</i>}<b>{fmt(scoreOf(p.id))}</b>{r && !(inField && field.crowd) && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
       }
@@ -399,7 +399,7 @@ function WordAnswer({ q, state }) {
       const text = r.text || (r.value != null ? wordFromKeys(r.value, tiles) : '');
       if (!text) continue;
       const pct = r.percent ?? Math.round((unit01(r.accuracy) ?? 0) * 100);
-      const g = m.get(text) || { text, marks: r.marks, pct, n: 0 };
+      const g = m.get(text) || { text, pct, n: 0 };
       g.n += 1;
       m.set(text, g);
     }
@@ -410,17 +410,19 @@ function WordAnswer({ q, state }) {
     <>
       <div className="sx-truth sx-truth-word">
         <small>המילה</small>
-        <WordSlots word={q.word || ''} n={q.board?.length} latin={q.board?.latin} />
+        <FireWord word={q.word || ''} latin={q.board?.latin} />
         {keys && <span className="sx-truth-keys">מקישים <bdi dir="ltr">{keys.map((k) => k + 1).join(' ')}</bdi></span>}
       </div>
       {shown.length > 0 && (
         <div className="sx-wguess">
           <div className="sx-wguess-h">הניחושים</div>
           {shown.map((g, i) => (
-            <div key={g.text} className="sx-wguess-row" style={{ '--c': heatColor(g.pct), '--i': i }}>
-              <WordMarks text={g.text} marks={g.marks} />
+            <div key={g.text} className="sx-wguess-row" style={{ '--c': heatColor(g.pct), '--p': g.pct / 100, '--i': i }}>
+              <HeatWord text={g.text} pct={g.pct} />
               {g.n > 1 && <span className="sx-wguess-n" dir="ltr">×{g.n}</span>}
+              <span className="sx-wguess-bar" aria-hidden><i /></span>
               <b>{g.pct}%</b>
+              <small className="sx-wguess-band">{bandOf(g.pct)?.name}</small>
             </div>
           ))}
           {groups.length > shown.length && <div className="sx-wguess-more">ועוד {groups.length - shown.length} ניחושים שונים</div>}

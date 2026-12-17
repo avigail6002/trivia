@@ -83,7 +83,9 @@ const FIXED = ['שאלה', 'סוג (לבחור מהרשימה)', 'קטגוריה
 // בתבנית של השאלות הקבוצתיות (31 עמודות) היו אחרי "אותיות מסיחות" עוד 3 עמודות (העלמת אות, נקודות לקבוצה, בונוס פגיעה) –
 // הן כבר לא בשימוש, ומתעלמים מהן; כל השאר באותו מקום
 const EXTRA = ['נכונות (מוקשים)', 'מוקשים (מוקשים)', 'מתמודדים (מוקשים)', 'סדר תורות (מוקשים)', 'נקודות לשורדים (מוקשים)',
-  'טווח מ- (שאלת מספר)', 'טווח עד (שאלת מספר)', 'מילה (שאלת מילה)', 'קוד התשובה (שאלת מילה)', 'אותיות מסיחות (שאלת מילה)'];
+  'טווח מ- (שאלת מספר)', 'טווח עד (שאלת מספר)', 'מילה (שאלת מילה)', 'קוד התשובה (שאלת מילה)', 'אותיות מסיחות (שאלת מילה)',
+  // נוספו במקום שלוש העמודות הקבוצתיות הישנות – לכן נקראות רק כשהכותרת שלהן במקומה (splitHeader)
+  'רמת קושי (1-3)', 'זמן הצגת השאלה', 'זמן הצגת האפשרויות'];
 const TEMPLATE_HEADER = [...FIXED];
 for (let n = 1; n <= Q.MAX_OPTIONS; n++) TEMPLATE_HEADER.push(`תשובה ${n}`, `אחוז ${n}`);
 const EXTRA_AT = TEMPLATE_HEADER.length;   // העמודה הראשונה של EXTRA
@@ -93,10 +95,12 @@ const C = {
   safe: col('נכונות (מוקשים)'), mines: col('מוקשים (מוקשים)'), players: col('מתמודדים (מוקשים)'), turns: col('סדר תורות (מוקשים)'),
   pool: col('נקודות לשורדים (מוקשים)'), rangeMin: col('טווח מ- (שאלת מספר)'), rangeMax: col('טווח עד (שאלת מספר)'),
   word: col('מילה (שאלת מילה)'), code: col('קוד התשובה (שאלת מילה)'), decoys: col('אותיות מסיחות (שאלת מילה)'),
+  difficulty: col('רמת קושי (1-3)'), showSec: col('זמן הצגת השאלה'), optionsSec: col('זמן הצגת האפשרויות'),
 };
 // השמות בעמודת הסוג (כמו בטופס) – גם ברשימה הנפתחת של התבנית
 const TYPE_NAMES = ['אמריקאית', 'שאלת מספר', 'שאלת מילה', 'סקר', 'בום', 'שדה מוקשים'];
 const TURN_NAMES = ['לפי הסדר', 'הגרלה בכל תור'];
+const TYPE_LABEL = { choice: 'אמריקאית', number: 'שאלת מספר', word: 'שאלת מילה', poll: 'סקר', boom: 'בום', mines: 'שדה מוקשים' };
 
 // רשימת שאלות עם חיפוש וסינון
 // העתקים שמורים של שאלות ששוחקו (history_of – services/questions.js, keepPlayed) לא מוצגים במאגר
@@ -189,13 +193,12 @@ router.get('/template.csv', (req, res) => {
   res.send('﻿' + [TEMPLATE_HEADER, ...EXAMPLES].map(toLine).join('\r\n') + '\r\n');
 });
 
-// תבנית אקסל: אותן עמודות ואותן דוגמאות, עם רשימות נפתחות
-router.get('/template.xlsx', (req, res) => {
-  const cell = (v) => (/^\d+$/.test(v) ? Number(v) : v);
+// גיליון בתבנית הייבוא: הכותרות, רשימות נפתחות והסברים. rows – שורות הנתונים (בלי הכותרות)
+function questionsSheet(rows) {
   const LIST_TIP = 'מפרידים בפסיק. תשובה שיש בה פסיק – מפרידים את כל הרשימה בנקודה-פסיק (;)';
-  sheet.sendXlsx(res, 'trivia-template.xlsx', sheet.writeXlsx({ sheets: [{
+  return sheet.writeXlsx({ sheets: [{
     name: 'שאלות',
-    rows: [TEMPLATE_HEADER, ...EXAMPLES.map((row) => row.map(cell))],
+    rows: [TEMPLATE_HEADER, ...rows],
     widths: TEMPLATE_HEADER.map((h, i) => (i === 0 ? 52 : i === 1 ? 16 : i === C.safe || i === C.mines ? 44
       : i >= FIXED.length && h.startsWith('תשובה') ? 18 : Math.max(11, Math.ceil(h.length * 1.1)))),
     validations: [
@@ -210,8 +213,78 @@ router.get('/template.xlsx', (req, res) => {
       { col: C.code, title: 'קוד התשובה (לא חובה)', prompt: 'הספרות שמקישים למילה הנכונה – ספרה 1–9 לכל אות, לפי הסדר. אות שחוזרת – אותה ספרה. ריק = סידור אקראי בכל משחק' },
       { col: C.rangeMin, title: 'טווח לרמז (לא חובה)', prompt: 'שאלת מספר: טווח שבו נמצאת התשובה – ממלאים את שני הערכים, או משאירים את שניהם ריקים' },
       { col: C.decoys, title: 'אותיות מסיחות', prompt: 'אותיות שאינן במילה, שיופיעו גם הן על הלוח. ריק – המערכת משלימה לבד' },
+      { col: C.difficulty, list: [1, 2, 3], title: 'רמת קושי', prompt: '1 = קלה, 2 = בינונית, 3 = קשה. ריק = 2' },
+      { col: C.showSec, title: 'זמן הצגת השאלה (לא חובה)', prompt: 'שניות (0–120) שבהן מוצגת השאלה לפני שמתחילים לענות. ריק = לפי המשחק' },
+      { col: C.optionsSec, title: 'זמן הצגת האפשרויות (לא חובה)', prompt: 'אמריקאית / סקר: שניות (0–120) שבהן מוצגות התשובות לפני המענה. ריק = לפי המשחק' },
     ],
-  }] }));
+  }] });
+}
+
+// תבנית אקסל: אותן עמודות ואותן דוגמאות, עם רשימות נפתחות
+router.get('/template.xlsx', (req, res) => {
+  const cell = (v) => (/^\d+$/.test(v) ? Number(v) : v);
+  sheet.sendXlsx(res, 'trivia-template.xlsx', questionsSheet(EXAMPLES.map((row) => row.map(cell))));
+});
+
+// רשימת תשובות לתא אחד (שדה מוקשים) – כך ש-splitList יפרק אותה בחזרה בדיוק
+const joinList = (items) => (items.some((s) => /[,;\n]/.test(s)) ? items.join('\n') : items.join(', '));
+
+// שאלה מהמאגר → שורה בתבנית הייבוא (ההפך של rowToInput). מספרים נכתבים כמספרים
+function questionRow(q) {
+  const row = Array(TEMPLATE_HEADER.length).fill('');
+  const num = (v) => (v == null || v === '' ? '' : Number(v));
+  row[0] = q.text;
+  row[1] = TYPE_LABEL[q.type] || q.type;
+  row[2] = q.category || '';
+  row[3] = num(q.time_limit_sec);
+  if (q.type === 'choice' || q.type === 'poll') {
+    q.options.forEach((o, n) => {
+      row[FIXED.length + n * 2] = o.text;
+      if (q.type === 'choice') row[FIXED.length + 1 + n * 2] = num(o.percent);
+    });
+    if (q.type === 'poll') row[8] = num(q.ask_option);
+  }
+  if (q.type === 'number') {
+    row[4] = num(q.answer_value);
+    row[5] = q.unit || '';
+    row[6] = q.scale || 'percent';
+    row[7] = num(q.tolerance);
+    row[C.rangeMin] = num(q.range_min);
+    row[C.rangeMax] = num(q.range_max);
+  }
+  if (q.type === 'boom') {
+    row[4] = num(q.target);
+    row[9] = q.target_prime ? 'כן' : 'לא';   // במפורש – ריק פירושו "לפי המילה ראשוני בנוסח"
+  }
+  if (q.type === 'mines') {
+    // מוקש בלי הסבר שהטקסט שלו נגמר בסוגריים – עם "()" ריקים, כדי שהסוגריים שלו לא ייקראו כהסבר
+    const mine = (o) => (o.why ? `${o.text} (${o.why})` : /\)$/.test(o.text) ? `${o.text} ()` : o.text);
+    row[C.safe] = joinList(q.options.filter((o) => o.ok).map((o) => o.text));
+    row[C.mines] = joinList(q.options.filter((o) => !o.ok).map(mine));
+    row[C.players] = num(q.players);
+    row[C.turns] = q.turn_mode === 'random' ? TURN_NAMES[1] : TURN_NAMES[0];
+    row[C.pool] = num(q.pool);
+  }
+  if (q.type === 'word') {
+    row[C.word] = q.word || '';
+    row[C.code] = q.code || '';
+    row[C.decoys] = q.decoys || '';
+  }
+  row[C.difficulty] = num(q.difficulty);
+  row[C.showSec] = num(q.show_sec);
+  row[C.optionsSec] = q.type === 'choice' || q.type === 'poll' ? num(q.options_sec) : '';
+  return row;
+}
+
+// ייצוא המאגר לאקסל – בדיוק בתבנית הייבוא, כך שאפשר לייבא את הקובץ כמו שהוא למאגר אחר.
+// קובצי מדיה (תמונה / וידאו / אודיו) לא עוברים – הם שמורים בשרת
+router.get('/export.xlsx', (req, res) => {
+  const owner = scopeOwner(req);
+  const rows = owner != null
+    ? db.prepare('SELECT * FROM questions WHERE history_of IS NULL AND owner_id = ? ORDER BY id').all(owner)
+    : db.prepare('SELECT * FROM questions WHERE history_of IS NULL ORDER BY id').all();
+  const day = new Date().toISOString().slice(0, 10);
+  sheet.sendXlsx(res, `trivia-questions-${day}.xlsx`, questionsSheet(rows.map((r) => questionRow(Q.toQuestion(r)))));
 });
 
 router.post('/', (req, res) => {
@@ -285,6 +358,15 @@ function parseType(v) {
   return s; // יידחה בבדיקת התקינות
 }
 
+// סולם בשאלת מספר: גם בשמות שבטופס (אחוזים / יחסי / ליניארי). ריק = percent (בבדיקת התקינות)
+function parseScale(v) {
+  const s = clean(v).toLowerCase().replace(/[\s\-–_"'()]/g, '');
+  if (['אחוז', 'אחוזים', 'אחוזקרבה', '%'].includes(s)) return 'percent';
+  if (['יחסי', 'לוגריתמי', 'לוג', 'logarithmic'].includes(s)) return 'log';
+  if (['ליניארי', 'לינארי', 'קווי'].includes(s)) return 'linear';
+  return s; // percent / log / linear, או ערך שיידחה בבדיקת התקינות
+}
+
 // סדר התורות בשדה מוקשים: "לפי הסדר" (order) או "הגרלה בכל תור" (random). ריק = לפי הסדר
 function parseTurns(v) {
   const s = clean(v).toLowerCase().replace(/[\s\-–_"']/g, '');
@@ -320,7 +402,8 @@ function mineCell(s) {
 }
 
 // שורה בקובץ → קלט לשאלה. legacy = תבנית v2 (שאלה, סוג, קטגוריה, זמן, ואז זוגות תשובה/אחוז)
-function rowToInput(row, legacy) {
+// meta – בקובץ יש את העמודות "רמת קושי" ו"זמן הצגת…" (בתבנית הקבוצתית הישנה היו במקומן עמודות אחרות)
+function rowToInput(row, legacy, meta = true) {
   const optStart = legacy ? 4 : FIXED.length;
   const options = [];
   for (let n = 0; n < (legacy ? 6 : Q.MAX_OPTIONS); n++) {
@@ -333,7 +416,7 @@ function rowToInput(row, legacy) {
     if (input.type === 'boom') input.target = value;
     else input.answer_value = value;
     input.unit = row[5];
-    input.scale = clean(row[6]).toLowerCase();
+    input.scale = parseScale(row[6]);
     input.tolerance = row[7];
     input.ask_option = row[8];
     input.target_prime = row[9];
@@ -355,6 +438,12 @@ function rowToInput(row, legacy) {
       input.code = row[C.code];
       input.decoys = row[C.decoys];
     }
+    // שורה בסוג קבוצתי ישן – מהתבנית הישנה, שבה היו כאן העלמת אות / נקודות לקבוצה / בונוס פגיעה
+    if (meta && !Q.TEAM_TYPES.includes(input.type)) {
+      input.difficulty = row[C.difficulty];
+      input.show_sec = row[C.showSec];
+      input.options_sec = row[C.optionsSec];
+    }
   }
   return input;
 }
@@ -373,9 +462,12 @@ const isHeaderWord = (c) => {
 function splitHeader(rows) {
   const cells = rows.length ? rows[0].cells : [];
   const header = isHeaderWord(cells[0]) || cells.filter(isHeaderWord).length > 1 || Q.validate(rowToInput(cells, false)).errors.length > 0;
-  if (!header) return { data: rows, legacy: false };
+  if (!header) return { data: rows, legacy: false, meta: true };
   const known = clean(cells[0]) === 'שאלה' || cells.filter((c) => /אחוז|תשובה \d/.test(c)).length > 1;
-  return { data: rows.slice(1), legacy: known && !cells.some((c) => /יחידה/.test(c)) };
+  // רמת קושי / זמני הצגה – רק כשהכותרת שלהן במקומה (או שאין שם כותרת / היא נהרסה). בתבנית הקבוצתית הישנה – "העלמת אות" וכו'
+  const head = clean(cells[C.difficulty]);
+  const meta = head === '' || /קושי/.test(head) || /^\?+$/.test(head);
+  return { data: rows.slice(1), legacy: known && !cells.some((c) => /יחידה/.test(c)), meta };
 }
 
 router.post('/import', sheetUpload, (req, res) => {
@@ -386,7 +478,7 @@ router.post('/import', sheetUpload, (req, res) => {
     if (!err.status) console.error(err);
     return res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
   }
-  const { data, legacy } = splitHeader(rows);
+  const { data, legacy, meta } = splitHeader(rows);
 
   // כפולה = אותו נוסח באותה קטגוריה. אותו נוסח בקטגוריה אחרת (משפחה אחרת) – נוסף (docs/SPEC-duplicates.md).
   // כל שורה שדולגה – ב-skipped, עם הסיבה: זהה לגמרי / אותו נוסח וקטגוריה עם תוכן אחר / כבר הופיעה בקובץ
@@ -397,7 +489,7 @@ router.post('/import', sheetUpload, (req, res) => {
   db.exec('BEGIN');
   try {
     for (const { line, cells } of data) {
-      const input = rowToInput(cells, legacy);
+      const input = rowToInput(cells, legacy, meta);
       // בתבנית הישנה (v2) אין עמודות לשדה מוקשים ולשאלת מילה
       if (legacy && (input.type === 'mines' || Q.legacyType(input.type).type === 'word')) {
         result.errors.push({ line, message: 'בקובץ הזה אין עמודות לשדה מוקשים ולשאלת מילה – הורידו את התבנית החדשה' });

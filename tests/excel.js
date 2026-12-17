@@ -127,7 +127,7 @@ async function questions(admin, anon) {
 
   r = await admin.get('/api/questions/template.xlsx');
   const rows = r.status === 200 ? readRows(r.buffer) : [];
-  check('questions template.xlsx: 28 columns, an example of each of the 6 types', /spreadsheetml/.test(r.headers.get('content-type')) && /\.xlsx"/.test(r.headers.get('content-disposition')) && rows[0]?.cells.length === 28 && rows.length === 9, rows[0]);
+  check('questions template.xlsx: 31 columns, an example of each of the 6 types', /spreadsheetml/.test(r.headers.get('content-type')) && /\.xlsx"/.test(r.headers.get('content-disposition')) && rows[0]?.cells.length === 31 && rows.length === 9, rows[0]);
   r = await imp(r.buffer, 'template.xlsx');
   check('questions template.xlsx is imported back without errors', r.data.inserted === 8 && r.data.errors.length === 0, r.data);
   r = await imp(trickyXlsx(), 'tricky.xlsx');
@@ -160,6 +160,68 @@ async function questions(admin, anon) {
   check('file over 5MB → 400', r.status === 400 && /5MB/.test(r.data.error), r);
   check('no file → 400', (await admin.post('/api/questions/import')).status === 400);
   check('anonymous → 401', (await anon.upload('/api/questions/import', good)).status === 401 && (await anon.get('/api/questions/template.xlsx')).status === 401);
+}
+
+// ייצוא המאגר לאקסל וייבוא שלו למאגר אחר: כל סוג, כל שדה – בדיוק אותה שאלה
+async function exportImport(A, B, anon) {
+  const mines = (safe, bad) => [...safe.map((text) => ({ text, ok: 1 })), ...bad.map(([text, why]) => ({ text, ok: 0, why }))];
+  const QS = [
+    { text: 'אמריקאית מלאה', type: 'choice', category: 'כללי', difficulty: 3, time_limit_sec: 20, show_sec: 4, options_sec: 6,
+      options: [{ text: '8', percent: 100 }, { text: 'שמונה, בערך', percent: 57 }, { text: '=1+1', percent: 0 }] },
+    { text: 'סקר', type: 'poll', category: 'סקרים', time_limit_sec: 15, ask_option: 2, options: [{ text: 'חמין' }, { text: 'קוגל' }, { text: 'דגים' }] },
+    { text: 'מספר באחוזים', type: 'number', category: 'תנ"ך', time_limit_sec: 15, answer_value: 5845, unit: 'פסוקים', scale: 'percent', tolerance: 25 },
+    { text: 'מספר ליניארי עם טווח', type: 'number', category: 'תנ"ך', time_limit_sec: 240, answer_value: 969, unit: 'שנים', scale: 'linear', tolerance: 50, range_min: 900, range_max: 1000 },
+    { text: 'מספר יחסי', type: 'number', answer_value: 7900000000, unit: '', scale: 'log', tolerance: 2.5, difficulty: 1 },
+    { text: 'מספר אפס', type: 'number', answer_value: 0, scale: 'linear', tolerance: 3 },
+    { text: 'מספר שבר', type: 'number', answer_value: 9.8, scale: 'percent', tolerance: 0.5 },
+    { text: 'בום עם מספר', type: 'boom', target: 1234, target_prime: 0 },
+    { text: 'בום ראשוני בלי מספר – אבל לא ראשוני', type: 'boom', target: null, target_prime: 0 },
+    { text: 'בום ראשוני', type: 'boom', target: null, target_prime: 1 },
+    { text: 'מוקשים עם פסיקים וסוגריים', type: 'mines', time_limit_sec: 12, players: 6, turn_mode: 'random', pool: 300,
+      options: mines(['ראובן', 'שמעון, השני', 'לוי (הכהן)', 'יהודה', 'יששכר', 'זבולון', 'דן'], [['אפרים', 'בנו של יוסף'], ['מנשה (הבכור)', ''], ['עשו', '']]) },
+    { text: 'מוקשים פשוטים', type: 'mines', options: mines(['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח'], [['ט', 'אות']]) },
+    { text: 'נשארת לוחשת אחרי שהאש כבתה', type: 'word', category: 'כללי', time_limit_sec: 30, word: 'גחלת', code: '3175', decoys: 'שרמ' },
+    { text: 'English word', type: 'word', word: 'fire', decoys: '' },
+  ];
+  for (const q of QS) {
+    const r = await A.post('/api/questions', q);
+    if (r.status !== 201) check(`create «${q.text}»`, false, r.data);
+  }
+  const strip = ({ id, created_at, same_text, twins, twin_of, ...q }) => q;
+  const before = (await A.get('/api/questions')).data.items.map(strip);
+
+  let r = await A.get('/api/questions/export.xlsx');
+  check('export.xlsx: an xlsx download named by date', r.status === 200 && /spreadsheetml/.test(r.headers.get('content-type')) && /trivia-questions-\d{4}-\d\d-\d\d\.xlsx/.test(r.headers.get('content-disposition')), r.status);
+  const rows = readRows(r.buffer);
+  const tpl = readRows((await A.get('/api/questions/template.xlsx')).buffer);
+  check('export: the template header, one row per question', JSON.stringify(rows[0].cells) === JSON.stringify(tpl[0].cells) && rows.length === QS.length + 1, rows.length);
+  check('export: only the account\'s own questions', !rows.some((x) => /ייבוא/.test(x.cells[0])), rows.map((x) => x.cells[0]));
+  check('anonymous → 401', (await anon.get('/api/questions/export.xlsx')).status === 401);
+
+  r = await B.upload('/api/questions/import', r.buffer, 'export.xlsx');
+  check('the export is imported into another bank without errors', r.data.inserted === QS.length && r.data.errors.length === 0, r.data);
+  const after = (await B.get('/api/questions')).data.items.map(strip);
+  const diff = before.map((q, i) => [q, after[i]]).filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b));
+  check('every field of every question survives export → import', after.length === before.length && diff.length === 0, diff);
+  r = await B.upload('/api/questions/import', (await A.get('/api/questions/export.xlsx')).buffer, 'export.xlsx');
+  check('importing the same export again → all skipped as identical', r.data.inserted === 0 && r.data.duplicates === QS.length && r.data.skipped.every((x) => /זהה לגמרי/.test(x.reason)), r.data);
+
+  // תבנית השאלות הקבוצתיות הישנה (31 עמודות): במקום רמת הקושי וזמני ההצגה היו העלמת אות / נקודות לקבוצה / בונוס – מתעלמים
+  const oldHead = [...tpl[0].cells.slice(0, 28), 'העלמת אות כל (מילה קבוצתית)', 'נקודות לקבוצה (קבוצתית)', 'בונוס פגיעה (קבוצתית)'];
+  const oldRow = (cells, extra) => { const row = Array(31).fill(''); cells.forEach((v, i) => { row[i] = v; }); Object.entries(extra).forEach(([i, v]) => { row[i] = v; }); return row; };
+  r = await B.upload('/api/questions/import', xlsx([oldHead,
+    oldRow(['מספר קבוצתי ישן', 'מספר קבוצתי', 'ישן', 90, 969, 'שנים'], { 23: 900, 24: 1000, 29: 100, 30: 50 }),
+    oldRow(['מילה קבוצתית ישנה', 'מילה קבוצתית', 'ישן', 90], { 25: 'גחלת', 26: '3175', 27: 'שרמ', 28: 13, 29: 100, 30: 50 }),
+  ]), 'old-team.xlsx');
+  check('old team template: imported, its old last columns are ignored', r.data.inserted === 2 && r.data.errors.length === 0, r.data);
+  const old = (await B.get('/api/questions?category=' + encodeURIComponent('ישן'))).data.items;
+  check('old team template: number + word with default difficulty', old.length === 2 && old.every((q) => q.difficulty === 2 && q.show_sec === null)
+    && old[0].type === 'number' && old[0].range_max === 1000 && old[0].time_limit_sec === 90 && old[1].type === 'word' && old[1].code === '3175', old);
+
+  // סולם בשמות שבטופס
+  r = await B.upload('/api/questions/import', xlsx([tpl[0].cells, ['סולם בעברית', 'שאלת מספר', 'עברית', 15, 100, '', 'יחסי', 4], ['סולם ליניארי בעברית', 'שאלת מספר', 'עברית', 15, 100, '', 'ליניארי', 10]]), 'he.xlsx');
+  const he = (await B.get('/api/questions?category=' + encodeURIComponent('עברית'))).data.items;
+  check('scale by its Hebrew name (יחסי / ליניארי)', r.data.inserted === 2 && he.map((q) => q.scale).join() === 'log,linear', r.data);
 }
 
 async function parseFile(A, anon) {
@@ -332,6 +394,7 @@ async function hostPick(admin, A, B) {
     await A.post('/api/signup', { name: 'א', email: 'a@test.local', password: 'password1', accept: true });
     await B.post('/api/signup', { name: 'ב', email: 'b@test.local', password: 'password2', accept: true });
     await questions(admin, anon);
+    await exportImport(A, B, anon);
     await parseFile(A, anon);
     await addPlayers(admin, A, B);
     await hostPick(admin, A, B);

@@ -2084,6 +2084,12 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 }
 .team-settings h3 { margin: 0 0 4px; font-family: var(--font-head); color: var(--navy); }
 .team-mode-cards { grid-template-columns: repeat(3, 1fr); }
+/* סוג המשחק: שלושה כרטיסים קטנים בשורה אחת */
+.game-kind-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.game-kind-cards .choice { padding: 7px 10px; padding-inline-start: 32px; }
+.game-kind-cards .choice input { top: 10px; inset-inline-start: 10px; }
+.game-kind-cards .choice b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game-kind-cards .choice small { font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
 .team-settings-note { margin: 4px 0 0; }
 
 /* לוח המנחה */

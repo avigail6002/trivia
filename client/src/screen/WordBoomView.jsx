@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { bandOf, fmt, guessWord, heatColor, isLatinWord, keysOf, nameVariants, unit01, wordLetters } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
-import { QuestionText, TopBar, WordMarks } from './parts.jsx';
+import { HeatWord, QuestionText, TopBar } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
@@ -100,8 +100,12 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
   const s0 = Math.min(0.5, Math.max(dense ? 0.44 : 0.3, (wordW / 2 + 2.4 * rem) / RX));
   const sOf = (h) => s0 + (1 - h) * (1 - s0);
   const ang = (i) => -Math.PI / 2 + ((i + 0.5) * 2 * Math.PI) / n;
+  // מרווח מהמילה לפי הזווית: גם השחקן הכי חם לא מכסה את המשבצות
+  const hw = wordW / 2 + avPx / 2 + 0.8 * rem;
+  const hh = (sq * 0.56 + 2.8) * rem + avPx / 2;
+  const sMinOf = (i) => Math.min(0.75, Math.max(s0, Math.min(hw / (RX * Math.abs(Math.cos(ang(i))) || 1e-6), hh / (RY * Math.abs(Math.sin(ang(i))) || 1e-6))));
   const posOf = (i, h) => {
-    const s = h == null ? 1.1 : sOf(h);
+    const s = h == null ? 1.1 : Math.max(sOf(h), sMinOf(i));
     return { x: cx + RX * s * Math.cos(ang(i)), y: cy + RY * s * Math.sin(ang(i)) };
   };
 
@@ -183,12 +187,10 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
         })}
         <ellipse cx={cx} cy={cy} rx={RX * s0} ry={RY * s0} fill="url(#wbCore)" stroke="#FFE27A" strokeOpacity=".8" strokeWidth={rem * 0.2} />
       </svg>
-      {RINGS.map((r, j) => {
-        const hiS = j === RINGS.length - 1 ? 1.04 : sOf(RINGS[j].lo);
-        const loS = j === 0 ? s0 : sOf(RINGS[j - 1].lo);
-        const s = (hiS + loS) / 2;
-        return <span key={r.name} className="wb-ring-t" style={{ left: cx, top: cy - RY * s, '--c': r.c }}>{r.name}</span>;
-      })}
+      {/* מקרא החום – מעל הטבעות, במקום תוויות שנדחסות סביב המילה */}
+      <div className="wb-legend" style={{ left: cx, top: Math.max(y0 + 1.4 * rem, cy - RY * 1.04 - 2.2 * rem) }} aria-hidden>
+        {[...RINGS].reverse().map((r) => <span key={r.name} style={{ '--c': r.c }}>{r.name}</span>)}
+      </div>
 
       {/* המילה הסודית */}
       <div className={`wb-word ${failed && shown ? 'is-ice' : ''}`} style={{ left: cx, top: champ ? WORD_UP_Y * rem : cy, '--sq': `${sq}rem` }}>
@@ -225,10 +227,10 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
                   {isChamp && <span className="sx-champ-crown">👑</span>}
                 </span>
                 {!isChamp && <FitText className="wb-pl-name" min={0.6} variants={nameVariants(p.name).slice(-2)} />}
-                {!isChamp && (last
+                {!isChamp && !(decided && !isWin && hitPhase >= 2) && (last
                   ? (
                     <span className="wb-pl-tag" style={{ '--c': color }}>
-                      <WordMarks text={txt} marks={last.marks} className="wb-pl-w" />
+                      <b className="wb-pl-w">{txt}</b>
                       {n <= 6 && (
                         <small>
                           {lastExact ? 'פגיעה!' : isOut && !decided ? 'נגמר הזמן' : `${bandOf(h * 100)?.name} · ${pctOf(last)}%`}
@@ -274,7 +276,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
                   <div key={`${g.player_id}:${g.seq}`} className="sx-feed-row" style={{ '--c': isExact(g) ? '#FFD23F' : b?.color }}>
                     <span className="sx-feed-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
                     <FitText className="sx-feed-name" min={0.6} variants={nameVariants(p.name)} />
-                    <WordMarks text={textOf(g)} marks={g.marks} className="wb-feed-w" />
+                    <HeatWord text={textOf(g)} pct={isExact(g) ? 100 : pctOf(g)} className="wb-feed-w" />
                     <span className="sx-feed-band">{isExact(g) ? 'פגיעה' : `${pctOf(g)}%`}</span>
                     {g.trend && <span className={`sx-feed-tr ${g.trend === 'warmer' ? 'is-warm' : g.trend === 'colder' ? 'is-cold' : 'is-same'}`}>{ARROW[g.trend]}</span>}
                   </div>
@@ -297,7 +299,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
               {word && <div className="sx-hit-num">{word}</div>}
               {closest && (
                 <div className="sx-hit-sub wb-hit-sub">
-                  הניחוש הקרוב של {winner?.name}: <WordMarks text={textOf(closest)} marks={closest.marks} />
+                  הניחוש הקרוב של {winner?.name}: <HeatWord text={textOf(closest)} pct={pctOf(closest)} />
                 </div>
               )}
             </div>

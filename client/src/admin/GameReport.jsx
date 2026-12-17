@@ -244,7 +244,7 @@ export default function GameReport() {
       {tab === 'questions' && (
         <QuestionsTab {...{ players, items, answers, settings, view, curQid, setQid, rounds: teamRounds }} />
       )}
-      {tab === 'teams' && hasTeams && <TeamsTab {...{ players, items, rounds: teamRounds, score: data.team_score, view, setQid, setTab }} />}
+      {tab === 'teams' && hasTeams && <TeamsTab {...{ players, items, rounds: teamRounds, score: data.team_score, totals: data.team_totals, view, setQid, setTab }} />}
       {tab === 'presses' && <PressesTab key={runId} gameId={game.id} runId={runId} view={view} players={players} />}
       {tab === 'clean' && !run && <CleanTab game={game} reload={load} toast={toast} confirm={confirm} isAdmin={isAdmin} keepDays={data.press_log_days || 90} />}
     </div>
@@ -479,6 +479,17 @@ const pair = (o) => `🔥 ${o?.fire ?? 0} · ❄ ${o?.ice ?? 0}`;
 function TeamRoundLine({ round: r, q }) {
   if (!r) return <p className="hint team-round-line">הסבב עוד לא הוכרע.</p>;
   const t = TEAM[r.team];
+  // פרק קבוצתי (docs/SPEC-modes.md §9): שאלה רגילה – לפי הממוצעים; בום / שדה מוקשים – לקבוצה של המנצח
+  if (r.kind === 'question' || r.kind === 'boom' || r.kind === 'mines') {
+    return (
+      <p className={`team-round-line is-${r.team || 'none'}`}>
+        {t ? <b>{t.icon} {t.name} לקחה את הסבב</b> : <b>תיקו – אין מנצחת</b>}
+        {r.kind === 'question'
+          ? <> · ממוצע: {pair(r.avg)} · ענו: {pair(r.guesses)} · בקבוצה: {pair(r.players)}</>
+          : <> · {r.kind === 'mines' ? `שורדים בשדה המוקשים: ${r.winners ?? 0}` : r.name ? `💥 ${r.name} ניצח/ה בבום` : 'אף אחד לא ניצח בבום'}</>}
+      </p>
+    );
+  }
   return (
     <p className={`team-round-line is-${r.team || 'none'}`}>
       {t ? <b>{t.icon} {t.name} לקחה את הסבב</b> : <b>אף אחד לא ניחש – אין מנצחת</b>}
@@ -491,10 +502,11 @@ function TeamRoundLine({ round: r, q }) {
 }
 
 // לשונית הקבוצות: התוצאה, כל הסבבים, וחברי כל קבוצה עם הנקודות הקבוצתיות
-function TeamsTab({ players, items, rounds, score, view, setQid, setTab }) {
+function TeamsTab({ players, items, rounds, score, totals = null, view, setQid, setTab }) {
   const f = score?.fire ?? rounds.filter((r) => r.team === 'fire').length;
   const i = score?.ice ?? rounds.filter((r) => r.team === 'ice').length;
-  const total = items.filter((it) => isTeamKind(itKind(it))).length;
+  // גם כל פריט בפרק קבוצתי הוא סבב (docs/SPEC-modes.md §9)
+  const total = Math.max(items.filter((it) => isTeamKind(itKind(it))).length, rounds.length);
   const open = (qid) => { setQid(qid); setTab('questions'); };
   return (
     <div className="report-teams">
@@ -502,7 +514,14 @@ function TeamsTab({ players, items, rounds, score, view, setQid, setTab }) {
         <span className="is-fire">🔥 {TEAM.fire.name} <b>{f}</b></span>
         <span className="trh-colon">:</span>
         <span className="is-ice"><b>{i}</b> {TEAM.ice.name} ❄</span>
-        <small>{rounds.length} מתוך {total} שאלות קבוצתיות הוכרעו · הנקודות הקבוצתיות נכנסות לטבלת הערב בלבד</small>
+        {totals?.points && (totals.points.fire || totals.points.ice) ? (
+          <small>
+            נקודות: 🔥 <b>{fmt(totals.points.fire)}</b> : <b>{fmt(totals.points.ice)}</b> ❄
+            {totals.winner ? ` · המנצחת (לפי הנקודות): ${TEAM[totals.winner].name}` : ' · שוויון'}
+            {totals.rounds_lead && totals.winner && totals.rounds_lead !== totals.winner ? ` · ${TEAM[totals.rounds_lead].name} לקחה יותר סבבים` : ''}
+          </small>
+        ) : null}
+        <small>{rounds.length} מתוך {total} סבבים הוכרעו · הנקודות הקבוצתיות נכנסות לטבלת הערב לכל מי שענה</small>
       </div>
       <div className="card">
         <h2>הסבבים</h2>

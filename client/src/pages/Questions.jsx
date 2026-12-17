@@ -209,6 +209,7 @@ export default function Questions() {
         </div>
         <div className="actions">
           <a className="btn btn-ghost" href="/api/questions/template.xlsx">הורדת תבנית לאקסל</a>
+          <a className="btn btn-ghost" href="/api/questions/export.xlsx" download title="כל השאלות במאגר, בתבנית הייבוא – אפשר לייבא את הקובץ כמו שהוא למאגר אחר">ייצוא לאקסל</a>
           <button className="btn btn-outline" onClick={() => setImportOpen(true)}>ייבוא מקובץ</button>
           <button className="btn btn-primary" onClick={() => setEditing({})}>+ שאלה חדשה</button>
         </div>

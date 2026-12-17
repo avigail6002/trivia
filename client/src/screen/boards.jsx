@@ -10,7 +10,7 @@ import { Logo, Token } from './parts.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import { SquadBadge } from './SquadBadge.jsx';
 import { TeamChapterEnd } from './TeamView.jsx';
-import { CONFETTI } from './fireice.jsx';
+import { CONFETTI, teamWinner } from './fireice.jsx';
 
 // דירוג הערב: נקודות הערב, ובשוויון ניצחונות בפרקים. אם השרת שלח rank – הוא קובע.
 export function eveningOrder(players) {
@@ -131,8 +131,7 @@ export function ChapterEnd({ state }) {
   const mines = state.question?.type === 'mines' ? state.mines : null;
   // פרק של שאלות קבוצתיות בלבד (אין מנצח אישי): חגיגת הקבוצה המובילה – מאזן אש מול קרח – ואז טבלת הערב
   const teamOnly = !winner && !!chapter?.team_only && !!state.teams;
-  const sc = state.teams?.score || {};
-  const teamWin = !teamOnly ? null : (sc.fire || 0) > (sc.ice || 0) ? 'fire' : (sc.ice || 0) > (sc.fire || 0) ? 'ice' : null;
+  const teamWin = !teamOnly ? null : teamWinner(state.teams);   // לפי הנקודות (שוויון – לפי הסבבים)
   const colors = teamWin ? CONFETTI[teamWin] : undefined;
   const [board, setBoard] = useState(!winner && !teamOnly);
   useEffect(() => {

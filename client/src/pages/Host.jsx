@@ -546,7 +546,7 @@ export default function Host() {
 
           {/* ---------- מכאן ולמטה: פרטי השאלה, ההצבעות והתשובות ---------- */}
           {chapter && game.status === 'live' && phase !== 'chapter_end' && (
-            <Funnel chapter={chapter} counts={counts} finalists={finalists} stage={state.stage} qType={qType} teamNos={teamNos} />
+            <Funnel chapter={chapter} counts={counts} finalists={finalists} stage={state.stage} qType={qType} teamNos={teamNos} teams={state.teams} index={state.index} />
           )}
 
           {/* ---------- תוכן מרכזי ---------- */}
@@ -722,7 +722,7 @@ function Tool({ icon, label, note, k, on, tone, title, disabled, onClick }) {
 }
 
 // ---------- משפך: כמה נשארו ----------
-function Funnel({ chapter, counts, finalists, stage, qType, teamNos = [] }) {
+function Funnel({ chapter, counts, finalists, stage, qType, teamNos = [], teams = null, index = null }) {
   const active = counts.active ?? 0;
   const r = chapter.elim_left ?? 0;
   const draw = chapter.elim === false ? (chapter.draw || 'all') : null;   // פרק בלי הדחות – שחקני כל בום מוגרלים
@@ -731,6 +731,24 @@ function Funnel({ chapter, counts, finalists, stage, qType, teamNos = [] }) {
   const boomNos = new Set(chapter.boom_nos || []);
   const minesNos = new Set(chapter.mines_nos || []);   // מתוך הבומים – שדה מוקשים
   const teamSet = new Set(teamNos);                    // שאלות קבוצתיות
+  // פרק קבוצתי (docs/SPEC-modes.md §9): כל שאלה – סבב לפי ממוצע הקבוצה, בלי הדחות; בבום – נציגים מכל קבוצה
+  if (chapter.team) {
+    const f = teams?.score?.fire ?? 0;
+    const i = teams?.score?.ice ?? 0;
+    const round = (teams?.rounds || []).find((x) => x.index === index);
+    return (
+      <div className="funnel card">
+        <div className="funnel-text">
+          <span>🔥❄ <b>פרק קבוצתי</b> – כל שאלה היא סבב: ממוצע הנקודות של כל קבוצה, בלי הדחות. בטבלת הערב כל מי שענה מקבל את ציון הקבוצה</span>
+          <span>·</span>
+          <span className="tsb-row">סבבים <span className="is-fire">🔥 <b>{f}</b></span> : <span className="is-ice"><b>{i}</b> ❄</span></span>
+          {teams?.points && <span className="tsb-row">· נקודות <span className="is-fire">🔥 <b>{fmt(teams.points.fire)}</b></span> : <span className="is-ice"><b>{fmt(teams.points.ice)}</b> ❄</span></span>}
+          {isBoomKind(qType) && <span className="funnel-quota is-team">💥 עולים נציגים מכל קבוצה (בהגרלה) · המנצח – בונוס אישי והסבב לקבוצה שלו</span>}
+          {round && round.avg && <span className="funnel-quota is-team">בשאלה הזו: 🔥 {round.avg.fire} · ❄ {round.avg.ice} → {round.team === 'fire' ? '🔥 האש ניצחה' : round.team === 'ice' ? '❄ הקרח ניצח' : 'תיקו'}</span>}
+        </div>
+      </div>
+    );
+  }
   if (chapter.team_only) {
     return (
       <div className="funnel card">
@@ -1832,14 +1850,20 @@ function ChapterEnd({ state, byId }) {
 }
 
 // תוצאת הסבבים של הקבוצות (סוף פרק קבוצתי / סוף הערב)
+// המנצחת – לפי הנקודות (teams.winner מהשרת; שוויון – לפי הסבבים). מציג גם את הסבבים, ומשפט עידוד אם הם הלכו לקבוצה האחרת
 function TeamScore({ teams, note }) {
   const f = teams?.score?.fire ?? 0;
   const i = teams?.score?.ice ?? 0;
-  const lead = f === i ? null : f > i ? 'fire' : 'ice';
+  const pts = teams?.points;
+  const hasPts = Boolean(pts && (pts.fire || pts.ice));
+  const lead = teams?.winner !== undefined ? teams.winner : f === i ? null : f > i ? 'fire' : 'ice';
+  const rl = teams?.rounds_lead;
   return (
     <div className="team-score-box">
-      <span className="tsb-row"><span className="is-fire">🔥 {TEAM.fire.short} <b>{f}</b></span><span>:</span><span className="is-ice"><b>{i}</b> {TEAM.ice.short} ❄</span></span>
-      <small>{lead ? `${TEAM[lead].name} ${note ? 'מובילה' : 'ניצחה'} בשאלות הקבוצתיות` : 'שוויון בין הקבוצות'}{note ? ` · ${note}` : ''}</small>
+      {hasPts && <span className="tsb-row"><span className="is-fire">🔥 {TEAM.fire.short} <b>{fmt(pts.fire)}</b></span><span>:</span><span className="is-ice"><b>{fmt(pts.ice)}</b> {TEAM.ice.short} ❄</span><small> נקודות</small></span>}
+      <span className={hasPts ? 'tsb-sub' : 'tsb-row'}><span className="is-fire">🔥 <b>{f}</b></span><span>:</span><span className="is-ice"><b>{i}</b> ❄</span><small> סבבים</small></span>
+      <small>{lead ? `${TEAM[lead].name} ${note ? 'מובילה' : 'ניצחה'}${hasPts ? ' בנקודות' : ' בשאלות הקבוצתיות'}` : 'שוויון בין הקבוצות'}{note ? ` · ${note}` : ''}</small>
+      {hasPts && rl && lead && rl !== lead && <small>{TEAM[rl].name} לקחה יותר סבבים – אבל המנצחת בפועל היא מי שצברה יותר נקודות</small>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ const MODES = [
   { href: '/screen/demo-modes?q=number&mode=individual', icon: '👤🔢', t: 'מספר · ניחוש אישי', d: 'ניחוש אחד לכל אחד – נקודות לפי הקרבה' },
   { href: '/screen/demo-modes?q=number&mode=team', icon: '🔥🔢', t: 'מספר · ניחוש קבוצתי', d: 'אש נגד קרח: ניחוש אחד לכל אחד, ממוצע הקבוצה מנצח' },
   { href: '/screen/demo-modes?q=word&mode=boom', icon: '💥🔤', t: 'מילה · בום', d: '"המטרה": מתחממים אל המילה, סימון לכל אות' },
-  { href: '/screen/demo-modes?q=word&mode=individual', icon: '👤🔤', t: 'מילה · ניחוש אישי', d: 'הלוח של 9 האותיות → החשיפה עם סימון לכל אות' },
+  { href: '/screen/demo-modes?q=word&mode=individual', icon: '👤🔤', t: 'מילה · ניחוש אישי', d: 'הלוח של 9 האותיות → המילה נדלקת באש, והניחושים רק לפי החום' },
   { href: '/screen/demo-modes?q=word&mode=team', icon: '🔥🔤', t: 'מילה · ניחוש קבוצתי', d: 'אחוז לכל אחד וממוצע לכל קבוצה' },
 ];
 const MODE_VARIANTS = [

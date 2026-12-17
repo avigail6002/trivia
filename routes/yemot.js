@@ -345,6 +345,12 @@ function feedback(st, g, ch, list, item, out) {
   } else {
     out.push(t('לא נקלטה תשובה לשאלה זו'));
   }
+  // פרק קבוצתי (docs/SPEC-modes.md סעיף 9): הנקודות הולכות לקבוצה – מודיעים מי ניצחה בשאלה. אין הדחות, אז בלי "שרדת"
+  const tr = game.isTeamChapter(game.settingsOf(g), item.chapter) ? game.teamRoundOf(g, item.index) : null;
+  if (tr) {
+    out.push(t(tr.team === 'fire' ? 'קבוצת האש ניצחה בשאלה' : tr.team === 'ice' ? 'קבוצת הקרח ניצחה בשאלה' : 'תיקו בין הקבוצות'));
+    return;
+  }
   if (elimHere) {
     out.push(...elimWords(g));
   } else if (status === 'active') {

@@ -6,7 +6,7 @@ import { useOnce, usePreClock } from './hooks.js';
 import { GoFlash, KeyHint, PreDock, PreRing, PreTicker, hasPreTimer } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
-  AvgBar, CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard, isLatinText,
+  AvgBar, CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, FiTotals, teamWinner, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard, isLatinText,
   bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, singleCaption, targetFor, teamLayout, tilePos,
 } from './fireice.jsx';
 import { WordMarks } from './parts.jsx';
@@ -458,9 +458,9 @@ export default function TeamView({ state, serverNow, overlay = false }) {
           : <TeamResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} />)}
         {phase === 'final' && (
           <FiFinal
-            team={teams.score.fire > teams.score.ice ? 'fire' : teams.score.ice > teams.score.fire ? 'ice' : null}
+            team={teamWinner(teams)} teams={teams}
             kicker={`הערב הקבוצתי · אחרי ${total} ${total === 1 ? 'סבב' : 'סבבים'}`} score={teams.score}
-            members={state.players.filter((p) => p.team === (teams.score.fire > teams.score.ice ? 'fire' : 'ice')).sort(byId)}
+            members={state.players.filter((p) => p.team === teamWinner(teams)).sort(byId)}
           />
         )}
       </div>
@@ -649,7 +649,7 @@ function TeamResult({ t, res, kind, roundNo, P, score }) {
 export function TeamChapterEnd({ state }) {
   const teams = state.teams || EMPTY_TEAMS;
   const { score } = teams;
-  const lead = score.fire > score.ice ? 'fire' : score.ice > score.fire ? 'ice' : null;
+  const lead = teamWinner(teams);   // לפי הנקודות (שוויון – לפי הסבבים)
   const done = teams.total > 0 && teams.played >= teams.total;
   const rounds = [...(teams.rounds || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   const P = (pid) => state.players.find((p) => String(p.id) === String(pid)) || null;
@@ -662,7 +662,7 @@ export function TeamChapterEnd({ state }) {
       <h2 className="fi-result-title">
         {lead ? <>{TEAM[lead].ic} {TEAM[lead].name} {done ? 'ניצחה בערב הקבוצתי!' : 'מובילה!'}</> : <>🔥 תיקו בין הקבוצות ❄</>}
       </h2>
-      <FiScore score={score} />
+      <FiTotals teams={teams} done={done} />
       {rounds.length > 0 && (
         <div className="fi-chend-rounds">
           {rounds.map((r, i) => {

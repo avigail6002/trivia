@@ -510,3 +510,28 @@
 @media (prefers-reduced-motion: reduce) {
   .fi-avgbar i, .fi-sres-col, .fi-sres-row { animation: none !important; }
 }
+
+/* פרק קבוצתי: רצועת התוצאה מעל שאלה רגילה (fireice.jsx – TeamChapterStrip) */
+.fi-chstrip {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 14px; padding: 6px 18px; border-radius: 999px;
+  background: rgba(10, 14, 28, .72); color: #fff; font-size: clamp(14px, 1.5vw, 22px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); backdrop-filter: blur(6px);
+}
+.fi-chstrip .fi-score { font-size: 1em; margin: 0; }
+.fi-chstrip-k { opacity: .8; font-weight: 600; }
+.fi-chstrip .is-fire { color: #ffb36b; }
+.fi-chstrip .is-ice { color: #8fd3ff; }
+.fi-chstrip.is-fire { box-shadow: 0 0 0 2px #ff7a2f, 0 6px 24px rgba(255, 122, 47, .45); }
+.fi-chstrip.is-ice { box-shadow: 0 0 0 2px #4cb8ff, 0 6px 24px rgba(76, 184, 255, .45); }
+
+/* סבבים + נקודות בסיום (fireice.jsx – FiTotals) */
+.fi-totals { display: flex; flex-direction: column; align-items: center; gap: .4em; margin: .4em 0; }
+.fi-totals-row { display: flex; gap: 1.6em; align-items: baseline; flex-wrap: wrap; justify-content: center; }
+.fi-totals-row > span { display: inline-flex; gap: .35em; align-items: baseline; }
+.fi-totals-pts { font-size: clamp(26px, 3.6vw, 56px); font-weight: 800; }
+.fi-totals-rounds { font-size: clamp(18px, 2vw, 32px); opacity: .85; }
+.fi-totals small { font-size: .5em; opacity: .7; font-weight: 600; }
+.fi-totals .is-fire { color: #ffb36b; } .fi-totals .is-ice { color: #8fd3ff; }
+.fi-totals-cheer { max-width: 60ch; text-align: center; font-size: clamp(16px, 1.6vw, 26px); margin: 0; opacity: .95; }
+.fi-chstrip-p { opacity: .85; }
