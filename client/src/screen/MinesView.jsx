@@ -3,6 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import { QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
+import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
 import '../styles/mines.css';
 
 // ===== "שדה מוקשים" במשחק החי (סוג של שאלת בום) =====
@@ -267,6 +268,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
               <div key={pid} className={cls} style={{ '--d': `${i * 50}ms` }}>
                 <div className="mn-tok-av">
                   <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
+                  <SquadBadge squad={p.squad} mini />
                   {active && left != null && (
                     <>
                       <svg className={`sx-cd ${leftSec <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden>
@@ -306,6 +308,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
             </div>
           </div>
         )}
+        {started && state.squads && <SquadSurvivors m={m} P={P} list={state.squads.list} />}
         {started && (
           <div className="mn-log">
             <div className="mn-log-h">נחשפו <span>· {m.deck_left} עוד במאגר</span></div>
@@ -332,6 +335,24 @@ export default function MinesView({ state, serverNow, finale = false }) {
       {ph === 'board' && <QuestionCard m={m} q={state.question} mode={mode} tot={tot} />}
       {ph === 'order' && <OrderDraw m={m} P={P} T={T} />}
       {ph === 'result' && m.result && <Result result={m.result} points={m.points} final={m.final} P={P} />}
+    </div>
+  );
+}
+
+// ---- משחק קבוצות: כמה שורדים נשארו לכל קבוצה ----
+function SquadSurvivors({ m, P, list }) {
+  const rows = list.map((s) => {
+    const ids = m.players.filter((pid) => P(pid).squad?.key === s.key);
+    return { s, n: ids.length, alive: ids.filter((pid) => m.alive.includes(pid)).length };
+  }).filter((r) => r.n > 0);
+  return (
+    <div className="sq-mines-board">
+      {rows.map(({ s, n, alive }) => (
+        <span key={s.key} className={alive ? '' : 'is-dead'} style={{ '--sq': s.color }}>
+          <SquadLogo squad={s} />
+          {n > 1 ? <>{alive}/{n}</> : alive ? '🔥' : '❄'}
+        </span>
+      ))}
     </div>
   );
 }
@@ -390,7 +411,7 @@ function OrderDraw({ m, P, T }) {
           {m.players.map((pid, i) => (
             <div key={pid} className="mn-order-p" style={{ '--d': `${T.orderPad + i * T.orderStep}ms` }}>
               <span className="mn-order-n">{i + 1}</span>
-              <Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} />
+              <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} /><SquadBadge squad={P(pid).squad} mini /></span>
               <b>{firstName(P(pid))}</b>
             </div>
           ))}
@@ -426,9 +447,10 @@ function Result({ result, points, final, P }) {
         {survivors.map((pid, i) => (
           <div key={pid} className="mn-result-p" style={{ '--d': `${0.3 + i * 0.15}s` }}>
             {(n === 1 || final) && <span className="mn-crown">👑</span>}
-            <Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} />
+            <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /></span>
             <b>{P(pid).name}</b>
             <span className="mn-result-pts" dir="ltr">+{pts(share)}</span>
+            {P(pid).squad && <small className="sq-mres-team">לקבוצת ה{P(pid).squad.name} {P(pid).squad.logo}</small>}
           </div>
         ))}
       </div>

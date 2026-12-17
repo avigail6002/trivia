@@ -8,6 +8,7 @@ import { FireLine, GalleryStrip, QuestionText, TopBar } from './parts.jsx';
 import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
+import { SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 
 const GRACE = 3000; // השרת מוסיף 3 שניות חסד לדדליין (SPEC §14.5) – הטבעת מציגה את 10 השניות של הטלפון
 const TREND = { warmer: { t: 'התחמם', a: '▲', c: 'is-warm' }, colder: { t: 'התקרר', a: '▼', c: 'is-cold' }, same: { t: 'אותו דבר', a: '●', c: 'is-same' } };
@@ -48,18 +49,24 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   byPlayer.forEach((_, id) => ids.add(id));
   boom.out.forEach((id) => ids.add(id));
   if (winnerId != null) ids.add(winnerId);
-  const finalists = [...ids].map((id) => pmap.get(id)).filter(Boolean).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  // משחק קבוצות: לפי הסדר של שחקני הגמר (מקובצים לפי קבוצה); אחרת – לפי id
+  const fOrder = state.squads ? new Map((boom.finalists || []).map((id, i) => [id, i])) : null;
+  const finalists = [...ids].map((id) => pmap.get(id)).filter(Boolean).sort((a, b) => (fOrder
+    ? (fOrder.get(a.id) ?? 999) - (fOrder.get(b.id) ?? 999)
+    : String(a.id).localeCompare(String(b.id))));
   // יצאו על זמן: ברשימת out, או שחקן גמר שכבר לא פעיל (לפני שיש מנצח)
   const outSet = new Set(boom.out);
   if (!hit) finalists.forEach((p) => { if (p.status !== 'active') outSet.add(p.id); });
   const exact = hit && target != null && boom.guesses.some((g) => g.player_id === winnerId && Number(g.value) === Number(target));
 
-  const gal = useGallery(state, ids);
+  const squads = !!state.squads;   // משחק קבוצות: בלי יציע, ולוח הקבוצות בפאנל
+  const galAll = useGallery(state, ids);
+  const gal = squads ? { show: false, list: [] } : galAll;
   const { rem, w: W, h: H } = vp;
   const top = TOP * rem;
   const galW = gal.show ? GAL_W * rem : 0;
   const n = finalists.length;
-  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : n <= 8 ? 6.4 : 5.2;
+  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : n <= 8 ? 6.4 : n <= 10 ? 5.2 : n <= 12 ? 4.4 : 3.5;
   const avPx = av * rem;
   const x0 = galW + (3 + FIRE_LABEL_W) * rem + avPx / 2, x1 = W - PANEL_W * rem - 3 * rem - avPx / 2;
   // הניחושים הקודמים: ליד השחקן (במספרים) רק כשיש רווח בין השחקנים. כשצפוף – רק הניחוש הכי קרוב, בתגית שלו
@@ -157,6 +164,9 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   if (gal.show) galleryItems(gal.list, vp, top).forEach((g) => items.push({ ...g, badge: null, tag: null }));
 
   const feed = [...boom.guesses].sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (b.seq ?? 0) - (a.seq ?? 0)).slice(0, 7);
+  // משחק קבוצות: לוח "הקבוצות בגמר" במקום רשימת הניחושים
+  const sqRows = squads ? boomBoardRows(state, boom.guesses, finalists.map((p) => p.id), winnerId) : null;
+  if (sqRows) sqRows.forEach((r) => { r.out = outSet; r.dead = !hit && r.players.every((p) => outSet.has(p.id)); });
   const winner = winnerId != null ? pmap.get(winnerId) : null;
   // ניצחון בלי פגיעה (השאר הודחו / המנחה סגרה): הניחוש הקרוב ביותר של המנצח
   const closest = hit && !exact && target != null
@@ -179,6 +189,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
             ))}
           </div>
         </div>
+        {sqRows ? <SquadBoomBoard rows={sqRows} /> : (
         <div className="sx-feed">
           {feed.map((g) => {
             const p = pmap.get(g.player_id);
@@ -197,6 +208,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
           })}
           {!feed.length && <div className="sx-feed-empty">ממתינים לניחוש הראשון…</div>}
         </div>
+        )}
       </aside>
 
       <Field items={items}>
@@ -226,7 +238,10 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
           {hitPhase >= 3 && winner && (
             <div className="sx-hit-name" style={{ left: `${(galW + W - PANEL_W * rem) / 2}px` }}>
               <b>{winner.name}</b>
-              <span>{boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}</span>
+              <span>
+                {squads ? 'פגע/ה בבום' : boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}
+                {squads && winner.squad && <> לקבוצת ה{winner.squad.name} {winner.squad.logo}</>}
+              </span>
               {boom.final === false && state.stage === 'boom_end' && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
             </div>
           )}

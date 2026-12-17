@@ -106,7 +106,7 @@ export function useCountUp(to, dur = 1300) {
     let raf;
     const t0 = performance.now();
     const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur);
+      const k = Math.min(1, Math.max(0, (t - t0) / dur));   // זמן הפריים יכול להיות מעט לפני t0 – בלי ערכים שליליים
       const e = 1 - Math.pow(1 - k, 3);
       const x = Math.round(from + (to - from) * e);
       cur.current = x;

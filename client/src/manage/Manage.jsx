@@ -24,6 +24,8 @@ const GROUPS = [
       { to: '/admin/manage/ideas', label: 'רשימות רעיונות' },
       { to: '/admin/manage/flow', label: 'מהלך הצגת השאלות' },
       { to: '/admin/manage/legal', label: 'מסמכים משפטיים' },
+      // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)
+      { href: '/screen/demos', label: 'הדמיות מסך ↗' },
     ],
   },
   {
@@ -42,7 +44,7 @@ const GROUPS = [
 ];
 
 // הדף שייך לקבוצה אם הכתובת שלו היא הדף או דף פנימי שלו (customers/12 שייך ל"לקוחות")
-const inPage = (pathname, p) => (p.end ? pathname.replace(/\/$/, '') === p.to : pathname === p.to || pathname.startsWith(`${p.to}/`));
+const inPage = (pathname, p) => (!p.to ? false : p.end ? pathname.replace(/\/$/, '') === p.to : pathname === p.to || pathname.startsWith(`${p.to}/`));
 
 const Count = ({ n }) => (n > 0 ? <span className="nav-count" aria-label={`${n} ממתינות למענה`}>{n}</span> : null);
 
@@ -66,12 +68,14 @@ export default function Manage() {
         </div>
         {active.pages.length > 1 && (
           <div className="mnav-pages" key={active.key} role="group" aria-label={active.label}>
-            {active.pages.map((p) => (
+            {active.pages.map((p) => (p.href ? (
+              <a key={p.href} href={p.href} target="_blank" rel="noreferrer" className="mnav-page">{p.label}</a>
+            ) : (
               <NavLink key={p.to} to={p.to} end={p.end} className="mnav-page">
                 {p.label}
                 {p.badge && <Count n={waiting} />}
               </NavLink>
-            ))}
+            )))}
           </div>
         )}
       </nav>

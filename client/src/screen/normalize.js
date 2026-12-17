@@ -52,6 +52,7 @@ export function normalizeSnapshot(s) {
   let boom = null;
   if (s.boom) {
     boom = {
+      ...s.boom,   // שדות נוספים עוברים כמו שהם (בום מילה: kind, length, tiles, removed, next_burn_at, word, ans)
       guesses: arr(s.boom.guesses).filter((g) => g && g.player_id != null),
       deadlines: s.boom.deadlines && typeof s.boom.deadlines === 'object' ? s.boom.deadlines : {},
       out: arr(s.boom.out),

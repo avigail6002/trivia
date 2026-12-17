@@ -8,6 +8,7 @@ import { sound } from './sound.js';
 import { fmt } from './heat.js';
 import { Logo, Token } from './parts.jsx';
 import { TeamBadge } from './teamBadge.jsx';
+import { SquadBadge } from './SquadBadge.jsx';
 import { TeamChapterEnd } from './TeamView.jsx';
 import { CONFETTI } from './fireice.jsx';
 
@@ -103,7 +104,7 @@ export function EveningBoard({ players, title = 'טבלת הערב', sub, highli
               <li key={p.id} className="sx-lb-row" data-flip={`lb:${p.id}`} data-flip-enter="pop" data-flip-delay={i * 80}>
                 <div className={`sx-lb-in ${rank <= 3 ? `is-r${rank}` : ''} ${p.id === highlight ? 'is-hl' : ''}`}>
                   <span className="sx-lb-rank">{rank}</span>
-                  <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
+                  <span className="sx-lb-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
                   <FitText className="sx-lb-name" min={0.55}>{p.name}{p.id === highlight && <em className="sx-lb-tag">👑 ניצח/ה בפרק</em>}</FitText>
                   <span className="sx-lb-wins">{wins > 0 ? (wins <= 4 ? '👑'.repeat(wins) : `👑 ×${wins}`) : <i>—</i>}</span>
                   <span className="sx-lb-score"><CountUp to={p.evening_score ?? 0} /></span>
@@ -162,7 +163,7 @@ export function ChapterEnd({ state }) {
           <div className={`sx-champ-many ${winners.length > 4 ? 'is-small' : ''}`}>
             {winners.map((p, i) => (
               <div key={p.id} className="sx-champ-one" style={{ '--d': `${0.4 + i * 0.15}s` }}>
-                <span className="sx-champ-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
+                <span className="sx-champ-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
                 <FitText as="b" className="sx-champ-mname" min={0.6}>{p.name}</FitText>
               </div>
             ))}
@@ -181,10 +182,11 @@ export function ChapterEnd({ state }) {
       <div className="sx-champ-in">
         <div className="sx-champ-kicker">מנצח/ת פרק {chapter?.number ?? ''}</div>
         <div className="sx-champ-crown2">👑</div>
-        <span className="sx-champ-av"><Avatar avatar={winner.avatar || {}} name={winner.name} className="sx-av" size={48} /><TeamBadge team={winner.team} mini /></span>
+        <span className="sx-champ-av"><Avatar avatar={winner.avatar || {}} name={winner.name} className="sx-av" size={48} /><TeamBadge team={winner.team} mini /><SquadBadge squad={winner.squad} mini /></span>
         <h1 className="sx-champ-name">{winner.name}</h1>
         <div className="sx-champ-chips">
           {target != null && <span>המספר הסודי <b dir="ltr">{target}</b></span>}
+          {state.boom?.kind === 'word' && state.boom.word && <span>המילה <b>{state.boom.word}</b></span>}
           {mines
             ? (mines.result && <span>💣 שרד/ה בשדה המוקשים <b dir="ltr">+{fmt(mines.result.share)}</b></span>)
             : <span>בונוס בום <b dir="ltr">+{fmt(state.boom?.bonus ?? state.game.settings?.boom_bonus ?? 500)}</b></span>}
@@ -223,7 +225,7 @@ export function Podium({ state }) {
           <div key={p.id} className={`sx-pod-col sx-pod-${place(p)}`}>
             <div className="sx-pod-who">
               {place(p) === 1 && <div className="sx-pod-crown">👑</div>}
-              <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
+              <span className="sx-pod-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
               <FitText as="div" className="sx-pod-name" min={0.5}>{p.name}</FitText>
               <div className="sx-pod-score">{fmt(p.evening_score)} נק׳{wins(p)}</div>
             </div>
@@ -236,7 +238,7 @@ export function Podium({ state }) {
           {top.slice(3, 9).map((p, i) => (
             <div key={p.id} className="sx-pod-chip" style={{ '--i': i }}>
               <b>{p.rank ?? i + 4}</b>
-              <span className="sx-pod-chip-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /></span>
+              <span className="sx-pod-chip-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
               <span>{p.name}</span>
               <em>{fmt(p.evening_score)}</em>
             </div>

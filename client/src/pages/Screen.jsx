@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
+import { RequireAdmin } from '../auth.jsx';
 import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
 import ScreenRemote from '../screen/ScreenRemote.jsx';
@@ -8,6 +9,9 @@ import Logo7Boom from '../components/Logo7Boom.jsx';
 import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
 import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
 import { TEAM_SCENARIOS } from '../screen/demoTeams.jsx';
+import { SQUAD_SCENARIOS } from '../screen/demoSquads.jsx';
+import { SOLO_SCENARIOS } from '../screen/demoSolo.jsx';
+import DemoHub from '../screen/DemoHub.jsx';
 import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
@@ -15,7 +19,11 @@ import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
 
 // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
-const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS };
+// /screen/demo-squads – משחק קבוצות (2–12 קבוצות) · /screen/demo-solo – משחק יחידים עם שאלת סיום לבחירה · /screen/demos – כל ההדמיות
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS };
+// הדמיות התפיסה החדשה (יחידים / קבוצות מרובות) – כרגע למנהלת בלבד. הקישור: ניהול מערכת ← תוכן והגדרות ← הדמיות מסך.
+// לא מחובר/ת – לדף הכניסה (ומשם חזרה לכאן); לקוח – לאזור האישי
+const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
 const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
 // /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
 const Reel = lazy(() => import('../screen/Reel.jsx'));
@@ -24,6 +32,9 @@ const Reel = lazy(() => import('../screen/Reel.jsx'));
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.
 export default function Screen() {
   const { id } = useParams();
+  if (ADMIN_DEMOS.has(id)) {
+    return <RequireAdmin>{id === 'demos' ? <DemoHub /> : <DemoScreen key={id} scenario={SCENARIOS[id]} />}</RequireAdmin>;
+  }
   if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
   if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
   if (id === 'demo-fireice' || id === 'demo-fireice-word') {
