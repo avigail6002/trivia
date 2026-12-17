@@ -39,6 +39,8 @@ const EMPTY = {
 // זמן ברירת המחדל לכל סוג: בשדה מוקשים – לכל תור; בשאלה קבוצתית – אורך הסבב
 const DEF_TIME = { mines: MINES.TURN_SEC, team_number: TEAM_Q.SEC, team_word: TEAM_Q.SEC };
 const defTime = (t) => DEF_TIME[t] ?? EMPTY.time_limit_sec;
+// מה הזמן אומר בכל סוג: זמן מענה (רגילות), זמן לכל תור (מוקשים), אורך הסבב (קבוצתיות). בבום הוא לא בשימוש
+const timeKind = (t) => (t === 'mines' ? 'turn' : isTeamKind(t) ? 'round' : t === 'boom' ? 'none' : 'answer');
 
 const PLACEHOLDER = {
   choice: 'למשל: כמה ספרים יש בתנ״ך?',
@@ -403,9 +405,15 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                   key={t} type="button" role="radio" aria-checked={type === t}
                   className={`${type === t ? 'on' : ''} ts-${t}`}
                   onClick={() => setForm((f) => {
-                    // בשדה מוקשים הזמן הוא לכל תור, ובשאלה קבוצתית – אורך הסבב. מעבר בין הסוגים מחליף רק ערך ברירת מחדל שלא שונה
-                    const time = isBlank(f.time_limit_sec) || Number(f.time_limit_sec) === defTime(f.type) ? defTime(t) : f.time_limit_sec;
-                    return { ...f, type: t, time_limit_sec: time, cells: f.cells?.length ? f.cells : blankCells() };
+                    // מעבר לסוג שבו הזמן אומר משהו אחר (למשל מבום לשאלה קבוצתית – אורך הסבב) – ברירת המחדל של הסוג החדש.
+                    // בין סוגים שהזמן בהם זהה (אמריקאית ↔ מספרית, מספר ↔ מילה קבוצתית) – הערך נשמר
+                    const time = isBlank(f.time_limit_sec) || timeKind(f.type) !== timeKind(t) ? defTime(t) : f.time_limit_sec;
+                    // מבום למספר קבוצתי: המספר הסודי שנקבע בבום הוא גם המספר הסודי של הסבב (אם עוד לא מולא)
+                    const carry = f.type === 'boom' && t === 'team_number' && !f.target_random && !isBlank(f.target) && isBlank(f.answer_value);
+                    return {
+                      ...f, type: t, time_limit_sec: time, cells: f.cells?.length ? f.cells : blankCells(),
+                      ...(carry ? { answer_value: f.target } : {}),
+                    };
                   })}
                 >
                   <span className="ts-icon">{QTYPES[t].icon}</span>

@@ -1343,6 +1343,16 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .draft-type { font-size: 1.2rem; }
 .draft-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .draft-text small { color: var(--muted); font-size: .78rem; }
+/* כפילויות במאגר (docs/SPEC-duplicates.md): תג ליד הנוסח, תצוגת נוסח אחד, הודעת האיחוד */
+.dup-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; padding: 1px 9px; border-radius: 99px; font: inherit; font-size: .74rem; font-weight: 600; line-height: 1.6; border: 1px solid #D9C9F0; background: #F5F0FC; color: #5B3E8C; vertical-align: middle; white-space: nowrap; }
+button.dup-chip { cursor: pointer; }
+button.dup-chip:hover { background: #EBE2F9; border-color: #B9A2E0; }
+.dup-chip.is-twin { background: var(--gold-pale); border-color: var(--gold-soft); color: var(--navy); }
+.dup-view { justify-content: space-between; }
+.dup-view-t { min-width: 0; overflow-wrap: anywhere; }
+.dup-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; border-inline-start: 4px solid #8E6CC9; }
+.dup-card > div { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; }
+.dup-card small { color: var(--muted); font-size: .8rem; }
 .cat-pick { display: flex; gap: 6px; align-items: center; }
 .cat-pick input { flex: 1; min-width: 0; }
 

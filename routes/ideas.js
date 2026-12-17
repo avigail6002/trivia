@@ -17,10 +17,10 @@ router.get('/games', (req, res) => {
   })));
 });
 
-// "קבלת המשחק": משחק חדש בחשבון, עם עותק של השאלות במאגר
+// "קבלת המשחק": משחק חדש בחשבון. שאלה זהה לגמרי שכבר במאגר – בשימוש; אחרת – עותק. { id, added, reused }
 router.post('/games/:id/take', (req, res) => {
   try {
-    res.status(201).json({ id: ideas.gameFromPack(req.params.id, req.account.id) });
+    res.status(201).json(ideas.gameFromPack(req.params.id, req.account.id));
   } catch (err) {
     if (!err.status) console.error(err);
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });

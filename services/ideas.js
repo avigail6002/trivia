@@ -3,6 +3,7 @@
 // (השאלות מועתקות למאגר שלו), ואז יכול לערוך אותו כמו כל משחק
 const { db } = require('../db');
 const Q = require('./questions');
+const dups = require('./duplicates');
 
 const KINDS = ['list', 'game'];
 const parseObj = (text) => {
@@ -125,10 +126,11 @@ function copyFromBank(packId, questionIds) {
   return added;
 }
 
-// "הוספה למאגר שלי": מעתיק שאלות מרשימות פעילות למאגר של החשבון. שאלה שכבר קיימת אצלו (אותו נוסח) – מדלגים
+// "הוספה למאגר שלי": מעתיק שאלות מרשימות פעילות למאגר של החשבון. שאלה שכבר קיימת אצלו (אותו נוסח באותה קטגוריה) – מדלגים.
+// אותו נוסח בקטגוריה אחרת – נוסף (docs/SPEC-duplicates.md)
 function copyToBank(questionIds, ownerId) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const exists = db.prepare('SELECT 1 FROM questions WHERE owner_id = ? AND text = ?');
+  const exists = db.prepare(`SELECT 1 FROM questions WHERE owner_id = ? AND text = ? AND COALESCE(category, '') = ? AND history_of IS NULL`);
   const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ? AND p.active = 1 AND p.kind = 'list'`);
   const out = { copied: 0, skipped: 0, ids: [] };
   db.exec('BEGIN');
@@ -137,7 +139,7 @@ function copyToBank(questionIds, ownerId) {
       const row = src.get(id);
       if (!row) { out.skipped++; continue; }
       const { q, errors } = Q.validate(Q.toQuestion(row));
-      if (errors.length || exists.get(ownerId, q.text)) { out.skipped++; continue; }
+      if (errors.length || exists.get(ownerId, q.text, q.category || '')) { out.skipped++; continue; }
       out.ids.push(Q.insertQuestion(q, ownerId));
       out.copied++;
     }
@@ -184,8 +186,8 @@ function packFromGame(gameId) {
   });
 }
 
-// הלקוח: "קבלת המשחק" – משחק חדש בחשבון שלו, עם עותק של כל השאלות במאגר שלו (תמיד עותק חדש,
-// כדי שעריכה של המשחק לא תשנה שאלות שכבר יש לו). מחזיר את מזהה המשחק החדש
+// הלקוח: "קבלת המשחק" – משחק חדש בחשבון שלו. שאלה שכבר יש במאגר שלו שאלה זהה לה לגמרי – המשחק משתמש בה;
+// אחרת נוסף עותק למאגר (docs/SPEC-duplicates.md). מחזיר { id: המשחק החדש, added, reused }
 function gameFromPack(packId, ownerId) {
   const pack = getPack(packId);
   if (!pack || !pack.active || pack.kind !== 'game') {
@@ -201,19 +203,26 @@ function gameFromPack(packId, ownerId) {
   }
   const game = require('./game');
   return inTx(() => {
+    const used = new Set();   // שאלה יכולה להופיע רק פעם אחת במשחק – שתי שאלות זהות במשחק המוכן: השנייה עותק
+    let reused = 0;
     const items = list.map((it) => {
       const { q, errors } = Q.validate(it);
       if (errors.length) throw Object.assign(new Error(`שאלה לא תקינה במשחק המוכן: ${it.text}`), { status: 400 });
-      return { question_id: Q.insertQuestion(q, ownerId), chapter: it.chapter };
+      const twin = dups.findTwin(q, ownerId, used);
+      if (twin) reused++;
+      const id = twin ?? Q.insertQuestion(q, ownerId);
+      used.add(id);
+      return { question_id: id, chapter: it.chapter };
     });
     // מספרי הפרקים נשמרים רק אם לכל הפריטים יש פרק (אחרת – לפי הבומים)
     const explicit = items.every((x) => Number.isInteger(x.chapter) && x.chapter >= 1);
-    return game.saveGame(null, {
+    const id = game.saveGame(null, {
       name: pack.title,
       settings: pack.settings,
       chapters: Object.entries(pack.chapter_titles).map(([number, title]) => ({ number: Number(number), title })),
       items: items.map((x) => ({ question_id: x.question_id, chapter: explicit ? x.chapter : null })),
     }, { ownerId, checkOwner: true });
+    return { id, added: items.length - reused, reused };
   });
 }
 

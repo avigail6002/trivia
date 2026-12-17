@@ -69,7 +69,9 @@ const SCHEMA = {
     options_sec    INTEGER,                             -- כמה שניות האפשרויות מוצגות לפני המענה (NULL = כנ"ל)
     media          TEXT    NOT NULL DEFAULT '',         -- JSON [{file, kind: image|video|audio, mode: before|with|after, sec, caption}] – עד אחד לכל mode; ריק = אין
     owner_id       INTEGER,                             -- החשבון שהשאלה שייכת למאגר שלו
-    created_at    TEXT    DEFAULT (il_now())
+    created_at    TEXT    DEFAULT (il_now()),
+    history_of     INTEGER                              -- העתק שמור: השאלה כפי ששוחקה, לפני ששינו לה במאגר את הסוג (המזהה של השאלה במאגר).
+                                                        -- המשחקים ששיחקו אותה מפנים אליו (services/questions.js – keepPlayed). לא מוצג במאגר. NULL = שאלה במאגר
   )`,
   players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

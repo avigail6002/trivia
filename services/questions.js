@@ -456,6 +456,77 @@ function updateQuestion(id, q) {
     .run(...values(q), id).changes;
 }
 
+// ---------- שינוי סוג של שאלה שכבר שוחקה ----------
+// המאגר כללי – כל שאלה אפשר לשנות בכל זמן. אבל משחק שכבר שיחק את השאלה (יש לה בו תשובות, או שהמשחק כבר עבר אותה)
+// צריך להמשיך לראות אותה כפי ששוחקה: אחרת הדוח, התשובות והסבב השמור שלו לא מתאימים לסוג החדש.
+// לכן לפני שינוי סוג / מספר תשובות נוצר העתק שמור של הגרסה הישנה (history_of = השאלה במאגר; לא מוצג במאגר),
+// והמשחקים האלה – הפריט, התשובות והמצב השמור של הסבב (שדה מוקשים / קבוצתי) – עוברים אליו.
+// השאלה במאגר נשארת עם אותו מזהה, ומשחקים שעוד לא הגיעו אליה מקבלים את הגרסה החדשה. באיפוס משחק לטיוטה
+// הוא חוזר לגרסה שבמאגר (releasePlayed). שאלה שמוצגת עכשיו במשחק פעיל – לא (שגיאה עם status 409).
+// נקרא בתוך טרנזקציה. מחזיר את מספר המשחקים שעברו להעתק
+class QuestionError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+const parseJson = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+
+// המשחקים שהשאלה משובצת בהם, עם המקום שלה במשחק (idx – כמו index של items() ב-services/game.js)
+const gamesOf = (id) => db.prepare(`SELECT g.id, g.name, g.status, g.current_q_index,
+    (SELECT COUNT(*) FROM game_questions x WHERE x.game_id = g.id AND x.position < gq.position) AS idx
+  FROM game_questions gq JOIN games g ON g.id = gq.game_id WHERE gq.question_id = ?`).all(id);
+// משחק פעיל שהשאלה מוצגת בו ברגע זה (הפריט הנוכחי) – אז לא מחליפים אותה בשאלה אחרת. null = אין
+const liveNow = (id) => gamesOf(id).find((g) => g.status === 'live' && g.idx === g.current_q_index) || null;
+
+// העברת ההפניות מהשאלה from לשאלה to: כל התשובות, הפריט במשחקים (gameIds; ברירת מחדל – בכל המשחקים),
+// ומזהה השאלה שבמצב השמור של הסבבים (תוצאות קבוצתיות, לוח שדה המוקשים) של המשחקים האלה. נקרא בתוך טרנזקציה
+function moveRefs(from, to, gameIds = null) {
+  const ids = gameIds ?? db.prepare('SELECT game_id FROM game_questions WHERE question_id = ?').all(from).map((r) => r.game_id);
+  db.prepare('UPDATE answers SET question_id = ? WHERE question_id = ?').run(to, from);
+  const setItem = db.prepare('UPDATE game_questions SET question_id = ? WHERE game_id = ? AND question_id = ?');
+  const setTeams = db.prepare('UPDATE games SET team_state = ? WHERE id = ?');
+  const setMines = db.prepare('UPDATE chapters SET mines = ? WHERE id = ?');
+  for (const gid of ids) {
+    setItem.run(to, gid, from);
+    const ts = parseJson(db.prepare('SELECT team_state FROM games WHERE id = ?').get(gid)?.team_state);
+    if (ts) {
+      let changed = false;
+      for (const r of [ts.cur, ...Object.values(ts.rounds || {})]) if (r && r.qid === from) { r.qid = to; changed = true; }
+      if (changed) setTeams.run(JSON.stringify(ts), gid);
+    }
+    for (const c of db.prepare('SELECT id, mines FROM chapters WHERE game_id = ? AND mines IS NOT NULL').all(gid)) {
+      const st = parseJson(c.mines);
+      if (st && st.qid === from) setMines.run(JSON.stringify({ ...st, qid: to }), c.id);
+    }
+  }
+}
+
+function keepPlayed(id) {
+  const games = gamesOf(id).filter((g) => (g.status !== 'draft' && g.idx <= g.current_q_index)
+    || db.prepare('SELECT 1 FROM answers WHERE game_id = ? AND question_id = ? LIMIT 1').get(g.id, id));
+  const now = games.find((g) => g.status === 'live' && g.idx === g.current_q_index);
+  if (now) throw new QuestionError(`השאלה מוצגת עכשיו במשחק "${now.name}". אפשר לשנות לה את הסוג אחרי שהמשחק יעבור לשאלה הבאה`, 409);
+  const answered = db.prepare('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1').get(id);
+  if (!games.length && !answered) return 0;
+
+  // ההעתק: כל העמודות כמו שהן (גם הבעלים וזמן היצירה). העתק של העתק – מצביע לשאלה שבמאגר
+  const cols = db.prepare('PRAGMA table_info(questions)').all().map((c) => c.name).filter((c) => c !== 'id' && c !== 'history_of');
+  const copy = Number(db.prepare(`INSERT INTO questions (${cols.join(', ')}, history_of)
+    SELECT ${cols.join(', ')}, COALESCE(history_of, id) FROM questions WHERE id = ?`).run(id).lastInsertRowid);
+  // התשובות שייכות לגרסה ששוחקה – כולן עוברות; הפריט – רק במשחקים ששיחקו אותה
+  moveRefs(id, copy, games.map((g) => g.id));
+  return games.length;
+}
+
+// משחק שאופס לטיוטה: שאלות שהוחלפו בו בהעתק שמור (keepPlayed) חוזרות לגרסה שבמאגר – אם היא עדיין שם.
+// נקרא בתוך הטרנזקציה של האיפוס, אחרי שהתוצאות נשמרו בריצה הקודמת ונמחקו
+function releasePlayed(gameId) {
+  const rows = db.prepare(`SELECT gq.question_id AS copy, c.history_of AS orig FROM game_questions gq
+    JOIN questions c ON c.id = gq.question_id JOIN questions o ON o.id = c.history_of
+    WHERE gq.game_id = ? AND o.history_of IS NULL`).all(gameId);
+  const has = db.prepare('SELECT 1 FROM game_questions WHERE game_id = ? AND question_id = ?');
+  const set = db.prepare('UPDATE game_questions SET question_id = ? WHERE game_id = ? AND question_id = ?');
+  for (const r of rows) if (!has.get(gameId, r.orig)) set.run(r.orig, gameId, r.copy);
+}
+
 // ---------- עריכה מרוכזת (מאגר השאלות ורשימות הרעיונות) ----------
 // set: { time_limit_sec?, difficulty?, category?, media_sec? } – רק השדות שנשלחו משתנים (category: '' = הסרה)
 // מחזיר { set: השדות לשינוי, error }
@@ -532,4 +603,5 @@ function bulkUpdate(ids, input, { load, save }) {
 module.exports = {
   TYPES, TEAM_TYPES, TEAM_SEC, TEAM_POINTS, TEAM_BONUS, TEAM_BURN, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
   toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, bulkUpdate,
+  QuestionError, keepPlayed, releasePlayed, moveRefs, liveNow,
 };

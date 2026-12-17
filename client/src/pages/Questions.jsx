@@ -118,6 +118,9 @@ export default function Questions() {
   const [editing, setEditing] = useState(null); // null = סגור, {} = חדשה, שאלה = עריכה
   const [importOpen, setImportOpen] = useState(false);
   const [sel, setSel] = useState(() => new Set()); // שאלות מסומנות לעריכה מרוכזת
+  // כפילויות (docs/SPEC-duplicates.md): sameText – מוצגות רק השאלות בנוסח הזה; repeats – רק נוסחים שחוזרים
+  const [sameText, setSameText] = useState(null);
+  const [repeats, setRepeats] = useState(false);
   const drafts = useDrafts();
 
   // חיפוש עם השהיה קצרה כדי לא לפנות לשרת בכל הקשה
@@ -128,13 +131,13 @@ export default function Questions() {
 
   const reload = useCallback(async () => {
     const [list, cats] = await Promise.all([
-      api('/api/questions?' + new URLSearchParams(filters)),
+      api('/api/questions?' + new URLSearchParams(sameText ? { text: sameText } : filters)),
       api('/api/questions/categories'),
     ]);
     setData(list);
     setCategories(cats);
     setLoaded(true);
-  }, [filters]);
+  }, [filters, sameText]);
 
   useEffect(() => { reload().catch((e) => toast(e.message, 'error')); }, [reload, toast]);
 
@@ -163,9 +166,40 @@ export default function Questions() {
 
   const toggleSel = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
+  // כל השאלות בנוסח הזה (מהתג "⧉ N פעמים")
+  const openSame = (text) => {
+    setSameText(text);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // איחוד עותקים זהים לגמרי: בתצוגת נוסח אחד – רק שלו; אחרת – כל המאגר
+  const mergeTwins = async (extra) => {
+    const ok = await confirm({
+      title: 'לאחד את העותקים הזהים?',
+      text: `${extra === 1 ? 'עותק אחד יעבור' : `${extra} עותקים יעברו`} לארכיון, ומכל שאלה תישאר אחת – הוותיקה. `
+        + 'משחקים שהשתמשו בעותקים יעברו אליה, בלי שום שינוי בתוכן או בתוצאות. אפשר לשחזר מהארכיון.',
+      ok: 'איחוד',
+    });
+    if (!ok) return;
+    try {
+      const r = await api('/api/questions/merge', { method: 'POST', body: sameText ? { ids: data.items.map((q) => q.id) } : {} });
+      const busy = r.busy.length ? ` · ${r.busy.length} לא אוחדו: ${[...new Set(r.busy.map((b) => b.reason))].join(', ')}` : '';
+      toast(`${r.merged === 1 ? 'אוחד עותק אחד' : `אוחדו ${r.merged} עותקים`}${busy}`, r.busy.length ? 'error' : undefined);
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
   const { total } = data;
-  // סינון קטגוריות (בחירה מרובה) ורמת קושי בצד הלקוח (השרת מסנן לפי טקסט וסוג)
-  const items = data.items.filter((q) => catMatch(catSel, q) && (!difficulty || String(q.difficulty) === difficulty));
+  const dupSum = data.dups || { texts: 0, extra: 0 };
+  // סינון קטגוריות (בחירה מרובה) ורמת קושי בצד הלקוח (השרת מסנן לפי טקסט וסוג).
+  // נוסח אחד – כל השאלות בו, בלי סינון. "חוזרות" – רק נוסחים שחוזרים, מקובצים לפי הנוסח
+  let items = sameText ? data.items
+    : data.items.filter((q) => catMatch(catSel, q) && (!difficulty || String(q.difficulty) === difficulty) && (!repeats || q.same_text > 1));
+  if (repeats && !sameText) items = [...items].sort((a, b) => a.text.localeCompare(b.text, 'he') || a.id - b.id);
+  // עותקים מיותרים בתצוגה (בנוסח אחד) / בכל המאגר
+  const extra = sameText ? data.items.filter((q) => q.twin_of).length : dupSum.extra;
   const shownIds = items.map((q) => q.id);
   const allShownSel = shownIds.length > 0 && shownIds.every((id) => sel.has(id));
   const toggleAllShown = () => setSel((cur) => {
@@ -175,6 +209,7 @@ export default function Questions() {
   });
   const selected = data.items.filter((q) => sel.has(q.id));
   const countText = !loaded ? 'טוען…'
+    : sameText ? `${items.length} שאלות בנוסח הזה · ${total} במאגר`
     : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
     : `${total} שאלות במאגר`;
 
@@ -192,6 +227,12 @@ export default function Questions() {
         </div>
       </div>
 
+      {sameText ? (
+        <div className="card toolbar dup-view">
+          <span className="dup-view-t">⧉ כל השאלות בנוסח: <b>«{sameText}»</b></span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setSameText(null)}>✕ חזרה לכל המאגר</button>
+        </div>
+      ) : (
       <div className="card toolbar">
         <input
           type="search" placeholder="חיפוש בשאלות ובתשובות…"
@@ -212,7 +253,24 @@ export default function Questions() {
           <option value="">כל רמות הקושי</option>
           {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        {(dupSum.texts > 0 || repeats) && (
+          <button
+            type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}
+            title="רק שאלות שהנוסח שלהן מופיע במאגר יותר מפעם אחת, מקובצות לפי הנוסח"
+          >⧉ חוזרות<b>{dupSum.texts}</b></button>
+        )}
       </div>
+      )}
+
+      {loaded && extra > 0 && (
+        <div className="card dup-card">
+          <div>
+            <b>⧉ {extra === 1 ? 'עותק אחד מיותר' : `${extra} עותקים מיותרים`} של שאלות זהות לגמרי{sameText ? ' בנוסח הזה' : ' במאגר'}</b>
+            <small>אותו נוסח, אותן תשובות, אותה קטגוריה ואותן הגדרות – כנראה ממשחק מוכן שהתקבל יותר מפעם אחת.</small>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => mergeTwins(extra)}>איחוד העותקים</button>
+        </div>
+      )}
 
       {drafts.length > 0 && (
         <div className="card drafts-card">
@@ -267,7 +325,19 @@ export default function Questions() {
                 <td className="num" title={`מזהה פנימי: ${q.id}`}>{i + 1}</td>
                 <td><TypeBadge type={q.type} /></td>
                 <td>
-                  <div className="q-text">{q.text}</div>
+                  <div className="q-text">
+                    {q.text}
+                    {q.same_text > 1 && !sameText && (
+                      <button type="button" className="dup-chip" onClick={() => openSame(q.text)} title={`יש במאגר ${q.same_text} שאלות בנוסח הזה – לחיצה מציגה את כולן`}>
+                        ⧉ {q.same_text} פעמים
+                      </button>
+                    )}
+                    {q.twins > 0 && (
+                      <span className="dup-chip is-twin" title="אותו נוסח, אותן תשובות, אותה קטגוריה ואותן הגדרות">
+                        {q.twin_of ? 'עותק זהה' : q.twins === 1 ? 'יש לה עותק זהה' : `יש לה ${q.twins} עותקים זהים`}
+                      </span>
+                    )}
+                  </div>
                   <OptionChips question={q} />
                 </td>
                 <td>{q.category && <span className="badge badge-cat">{q.category}</span>}</td>

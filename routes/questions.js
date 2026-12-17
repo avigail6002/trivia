@@ -10,6 +10,7 @@ const multer = require('multer');
 const { db, MEDIA_DIR } = require('../db');
 const Q = require('../services/questions');
 const archive = require('../services/archive');
+const dups = require('../services/duplicates');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const { isAdmin } = require('../middleware/auth');
@@ -97,8 +98,9 @@ const TYPE_NAMES = ['אמריקאית', 'מספרית', 'סקר', 'בום', 'ש�
 const TURN_NAMES = ['לפי הסדר', 'הגרלה בכל תור'];
 
 // רשימת שאלות עם חיפוש וסינון
+// העתקים שמורים של שאלות ששוחקו (history_of – services/questions.js, keepPlayed) לא מוצגים במאגר
 router.get('/', (req, res) => {
-  const where = [];
+  const where = ['history_of IS NULL'];
   const params = [];
   const owner = scopeOwner(req);
   if (owner != null) { where.push('owner_id = ?'); params.push(owner); }
@@ -110,11 +112,29 @@ router.get('/', (req, res) => {
   if (clean(req.query.category)) { where.push('category = ?'); params.push(clean(req.query.category)); }
   if (clean(req.query.type)) { where.push('type = ?'); params.push(clean(req.query.type)); }
   if (clean(req.query.difficulty)) { where.push('difficulty = ?'); params.push(Number(req.query.difficulty)); }
-  const sql = `SELECT * FROM questions ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id`;
+  // נוסח מדויק – "כל השאלות בנוסח הזה" (מהתג של הכפילויות)
+  if (clean(req.query.text)) { where.push('text = ?'); params.push(clean(req.query.text)); }
+  const sql = `SELECT * FROM questions WHERE ${where.join(' AND ')} ORDER BY id`;
   const { total } = owner != null
-    ? db.prepare('SELECT COUNT(*) AS total FROM questions WHERE owner_id = ?').get(owner)
-    : db.prepare('SELECT COUNT(*) AS total FROM questions').get();
-  res.json({ total, items: db.prepare(sql).all(...params).map(Q.toQuestion) });
+    ? db.prepare('SELECT COUNT(*) AS total FROM questions WHERE history_of IS NULL AND owner_id = ?').get(owner)
+    : db.prepare('SELECT COUNT(*) AS total FROM questions WHERE history_of IS NULL').get();
+  // כפילויות (docs/SPEC-duplicates.md): same_text – כמה שאלות בנוסח הזה במאגר, twins – כמה זהות לה לגמרי,
+  // twin_of – בעותק מיותר: השאלה שתישאר באיחוד
+  const dup = dups.info(owner);
+  const items = db.prepare(sql).all(...params).map((row) => {
+    const d = dup.byId.get(row.id);
+    return { ...Q.toQuestion(row), same_text: d ? d.same : 1, twins: d ? d.twins : 0, twin_of: d ? d.twin_of : null };
+  });
+  res.json({ total, items, dups: { texts: dup.texts, extra: dup.extra } });
+});
+
+// איחוד עותקים זהים לגמרי: { ids } – רק השאלות האלה; בלי ids – כל המאגר. העותקים עוברים לארכיון
+router.post('/merge', (req, res) => {
+  const owner = scopeOwner(req);
+  if (owner == null) return res.status(400).json({ error: 'בוחרים מאגר של חשבון אחד' });
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((id) => Number.isInteger(id) && canEdit(req, id)) : null;
+  const r = dups.merge({ ownerId: owner, ids, by: req.account, reason: isAdmin(req) && owner !== req.account.id ? 'admin' : 'customer' });
+  res.json(r);
 });
 
 // זמני ברירת המחדל של הצגת השאלה והאפשרויות (לטופס השאלה ולעורך המשחק)
@@ -126,8 +146,8 @@ router.get('/timing', (req, res) => {
 router.get('/categories', (req, res) => {
   const owner = scopeOwner(req);
   const rows = owner != null
-    ? db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' AND owner_id = ? ORDER BY category`).all(owner)
-    : db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' ORDER BY category`).all();
+    ? db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' AND history_of IS NULL AND owner_id = ? ORDER BY category`).all(owner)
+    : db.prepare(`SELECT DISTINCT category FROM questions WHERE category <> '' AND history_of IS NULL ORDER BY category`).all();
   res.json(rows.map((r) => r.category));
 });
 
@@ -221,12 +241,17 @@ router.put('/:id', (req, res) => {
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
   const old = Q.getQuestion(id);
   if (!old) return res.status(404).json({ error: 'השאלה לא נמצאה' });
-  // שאלה שכבר נענתה: אי אפשר לשנות סוג או מספר תשובות (זה ישבש תוצאות של משחקים קודמים)
-  const { used } = db.prepare('SELECT COUNT(*) AS used FROM answers WHERE question_id = ?').get(id);
-  if (used && (old.type !== q.type || old.options.length !== q.options.length)) {
-    return res.status(409).json({ error: 'השאלה כבר נענתה במשחק, ולכן אי אפשר לשנות את הסוג או את מספר התשובות' });
+  // המאגר כללי – כל שינוי מותר. שינוי סוג / מספר תשובות של שאלה ששוחקה: המשחקים ששיחקו אותה
+  // נשארים עם הגרסה ששוחקה (העתק שמור – services/questions.js, keepPlayed), והשאלה במאגר משתנה
+  try {
+    archive.tx(() => {
+      if (old.type !== q.type || old.options.length !== q.options.length) Q.keepPlayed(id);
+      Q.updateQuestion(id, q);
+    });
+  } catch (err) {
+    if (err instanceof Q.QuestionError) return res.status(err.status).json({ error: err.message });
+    throw err;
   }
-  Q.updateQuestion(id, q);
   res.json(Q.getQuestion(id));
 });
 
@@ -358,8 +383,11 @@ router.post('/import', sheetUpload, (req, res) => {
   }
   const { data, legacy } = splitHeader(rows);
 
-  const exists = db.prepare('SELECT 1 FROM questions WHERE text = ? AND owner_id = ?');
-  const result = { inserted: 0, duplicates: 0, errors: [] };
+  // כפולה = אותו נוסח באותה קטגוריה. אותו נוסח בקטגוריה אחרת (משפחה אחרת) – נוסף (docs/SPEC-duplicates.md).
+  // כל שורה שדולגה – ב-skipped, עם הסיבה: זהה לגמרי / אותו נוסח וקטגוריה עם תוכן אחר / כבר הופיעה בקובץ
+  const existing = db.prepare(`SELECT * FROM questions WHERE text = ? AND COALESCE(category, '') = ? AND owner_id = ? AND history_of IS NULL`);
+  const result = { inserted: 0, duplicates: 0, skipped: [], errors: [] };
+  const fromFile = new Map();   // נוסח + קטגוריה → השורה בקובץ שממנה השאלה נוספה עכשיו
 
   db.exec('BEGIN');
   try {
@@ -376,8 +404,19 @@ router.post('/import', sheetUpload, (req, res) => {
       }
       const { q, errors } = Q.validate(input);
       if (errors.length) { result.errors.push({ line, message: errors.join(' · ') }); continue; }
-      if (exists.get(q.text, req.account.id)) { result.duplicates++; continue; }
+      const key = `${q.text}\u0000${q.category || ''}`;
+      const same = existing.all(q.text, q.category || '', req.account.id);
+      if (same.length) {
+        const cat = q.category ? `בקטגוריה "${q.category}"` : 'בלי קטגוריה';
+        const reason = fromFile.has(key) ? `כבר הופיעה בקובץ בשורה ${fromFile.get(key)} (אותו נוסח, ${cat})`
+          : same.some((r) => dups.keyOfRow(r) === dups.keyOf(q)) ? `כבר במאגר – זהה לגמרי (${cat})`
+            : `כבר יש במאגר שאלה בנוסח הזה ${cat}, עם תשובות או הגדרות אחרות. כדי להוסיף גם אותה – תנו לה קטגוריה אחרת (למשל שם המשפחה)`;
+        result.skipped.push({ line, text: q.text, reason });
+        result.duplicates++;
+        continue;
+      }
       Q.insertQuestion(q, req.account.id);
+      fromFile.set(key, line);
       result.inserted++;
     }
     db.exec('COMMIT');

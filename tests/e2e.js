@@ -254,11 +254,13 @@ async function run(seeded) {
     + 'מה הצבע האהוב עליכם?;סקר;סקרים;;;;;;2;;כחול;;ירוק;;אדום;\n'
     + 'בום מהקובץ;בום;;;7919;;;;;כן;;;;;;\n'
     + 'כמה שנים הלכו בני ישראל במדבר?;;;;;;;;;;40;100;39;80;;\n'
-    + 'שאלה שבורה;מספרית;;;;;;;;;;;;;;\n';
+    + 'שאלה שבורה;מספרית;;;;;;;;;;;;;;\n'
+    + 'כמה ימים יש בשבוע?;;כללי;15;;;;;;;7;100;6;70;;\n';
   const fd = new FormData();
   fd.append('file', new Blob([csv], { type: 'text/csv' }), 'q.csv');
   const imp = await api('POST', '/api/questions/import', fd);
-  check('CSV import (all types, duplicate, error)', imp.data.inserted === 4 && imp.data.duplicates === 1 && imp.data.errors.length === 1 && imp.data.errors[0].line === 7, imp.data);
+  // כפולה = אותו נוסח באותה קטגוריה (השורה האחרונה). "כמה שנים הלכו" כבר במאגר בקטגוריה תנ"ך – כאן בלי קטגוריה, אז נוספת
+  check('CSV import (all types, duplicate, error)', imp.data.inserted === 5 && imp.data.duplicates === 1 && imp.data.errors.length === 1 && imp.data.errors[0].line === 7, imp.data);
   const imported = (await api('GET', '/api/questions?q=' + encodeURIComponent('דקות יש ביממה'))).data.items[0];
   const impPoll = (await api('GET', '/api/questions?q=' + encodeURIComponent('הצבע האהוב'))).data.items[0];
   const impBoom = (await api('GET', '/api/questions?q=' + encodeURIComponent('בום מהקובץ'))).data.items[0];

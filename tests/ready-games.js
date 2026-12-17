@@ -107,6 +107,7 @@ async function run() {
   // קבלת המשחק
   r = await A.post(`/api/ideas/games/${pack.id}/take`);
   check('הלקוח קיבל משחק', r.status === 201 && r.data.id, r.data);
+  check('קבלה ראשונה: כל השאלות נוספו', r.data.added === 5 && r.data.reused === 0, r.data);
   const gid = r.data.id;
   const d = await A.get(`/api/games/${gid}`);
   check('המשחק שייך ללקוח', d.status === 200 && d.data.owner_id !== undefined, d.data);
@@ -124,9 +125,25 @@ async function run() {
   r = await A.put(`/api/games/${gid}`, { name: 'הערב שלי', items: d.data.items.slice(0, 3).map((i) => ({ question_id: i.question_id, chapter: 1 })) });
   check('הלקוח עורך את המשחק', r.status === 200 && r.data.name === 'הערב שלי' && r.data.items.length === 3, r.data);
 
-  // קבלה שנייה – משחק נוסף ונפרד
+  // קבלה שנייה – משחק נוסף ונפרד, בלי כפילויות במאגר: השאלות הזהות כבר שם (docs/SPEC-duplicates.md)
   r = await A.post(`/api/ideas/games/${pack.id}/take`);
   check('קבלה שנייה יוצרת משחק נפרד', r.status === 201 && r.data.id !== gid, r.data);
+  check('קבלה שנייה: כל השאלות כבר היו במאגר', r.data.added === 0 && r.data.reused === 5, r.data);
+  const bank2 = (await A.get('/api/questions')).data;
+  check('המאגר לא גדל', bank2.items.length === 5 && bank2.dups.extra === 0, bank2.items.length);
+  const d2 = await A.get(`/api/games/${r.data.id}`);
+  check('המשחק השני משתמש באותן שאלות, לפי הסדר', d2.data.items.map((i) => i.question_id).join() === d.data.items.map((i) => i.question_id).join(), d2.data.items);
+
+  // שאלה ששונתה במאגר – בקבלה הבאה נוסף עותק של הגרסה שבמשחק המוכן (רק היא)
+  const changed = d.data.items[0].question;
+  await A.api('PUT', `/api/questions/${changed.id}`, { ...changed, category: 'משפחה אחרת' });
+  r = await A.post(`/api/ideas/games/${pack.id}/take`);
+  check('קבלה שלישית: רק השאלה ששונתה נוספה', r.data.added === 1 && r.data.reused === 4, r.data);
+
+  // המנהלת מקבלת את המשחק המוכן שלה – השאלות כבר במאגר שלה
+  const before = (await admin.get('/api/questions')).data.total;
+  r = await admin.post(`/api/ideas/games/${pack.id}/take`);
+  check('המנהלת: קבלה בלי כפילויות', r.status === 201 && r.data.reused === 5 && (await admin.get('/api/questions')).data.total === before, r.data);
 }
 
 startServer()

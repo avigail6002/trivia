@@ -1441,6 +1441,8 @@ function reset(id, by = null) {
   tx(() => {
     require('./gameRuns').save(id, 'reset', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
+    // שאלה ששינו לה את הסוג במאגר אחרי שהמשחק שיחק אותה (העתק שמור): הטיוטה חוזרת לגרסה שבמאגר
+    require('./questions').releasePlayed(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
     // אייקונים שהשחקנים בחרו במסך הבחירה מתאפסים (תמונות שהועלו ואייקונים שהוגדרו ידנית – לא)

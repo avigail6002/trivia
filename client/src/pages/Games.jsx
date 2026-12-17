@@ -39,8 +39,10 @@ export default function Games() {
   const take = async (p) => {
     setTaking(p.id);
     try {
-      await api(`/api/ideas/games/${p.id}/take`, { method: 'POST' });
-      toast(`המשחק "${p.title}" נוסף למשחקים שלך – אפשר להפעיל אותו או לערוך אותו`);
+      const r = await api(`/api/ideas/games/${p.id}/take`, { method: 'POST' });
+      // שאלות שכבר היו במאגר (זהות לגמרי) לא נוספות שוב – המשחק משתמש בהן
+      const had = r.reused ? ` · ${r.reused === 1 ? 'שאלה אחת כבר הייתה' : `${r.reused} שאלות כבר היו`} במאגר שלך, והמשחק משתמש ${r.reused === 1 ? 'בה' : 'בהן'}` : '';
+      toast(`המשחק "${p.title}" נוסף למשחקים שלך – אפשר להפעיל אותו או לערוך אותו${had}`);
       await reload();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {

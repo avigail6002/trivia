@@ -92,6 +92,14 @@ export default function ImportDialog({ open, onClose, onImported }) {
             נוספו {result.inserted} שאלות
             {result.duplicates > 0 && ` · ${result.duplicates} כבר היו במאגר ודולגו`}
           </div>
+          {result.skipped?.length > 0 && (
+            <div className="alert alert-info">
+              <b>{result.skipped.length === 1 ? 'שאלה אחת לא נוספה' : `${result.skipped.length} שאלות לא נוספו`} – כבר יש במאגר שאלה באותו נוסח ובאותה קטגוריה:</b>
+              <ul className="import-errors">
+                {result.skipped.map((x) => <li key={x.line}>שורה {x.line} · «{x.text}» – {x.reason}</li>)}
+              </ul>
+            </div>
+          )}
           {result.errors.length > 0 && (
             <div className="alert alert-error">
               <b>{result.errors.length} שורות לא נקלטו:</b>
