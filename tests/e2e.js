@@ -80,7 +80,10 @@ async function unitScoring() {
   check('unit: the more accurate answer always scores more, however slow', accOk);
   // ...ובמסך: מי שהניקוד שלו גבוה יותר לעולם לא מוצג נמוך יותר, גם בצפיפות
   // (קובץ של הלקוח הוא ESM בתוך פרויקט CommonJS – נטען דרך data URL)
-  const src = fs.readFileSync(path.join(ROOT, 'client/src/screen/heat.js')).toString('base64');
+  // ייבוא יחסי (shared/wordScore.mjs) לא עובד מתוך data URL – מחליפים לכתובת file:// מלאה
+  const heatDir = path.join(ROOT, 'client/src/screen');
+  const src = Buffer.from(fs.readFileSync(path.join(heatDir, 'heat.js'), 'utf8')
+    .replace(/from '(\.[^']+)'/g, (_, rel) => `from '${require('url').pathToFileURL(path.join(heatDir, rel)).href}'`)).toString('base64');
   const { placeByHeight } = await import(`data:text/javascript;base64,${src}`);
   let placeOk = true;
   for (let k = 0; k < 2000 && placeOk; k++) {

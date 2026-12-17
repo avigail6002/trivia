@@ -42,6 +42,10 @@ const defTime = (t) => DEF_TIME[t] ?? EMPTY.time_limit_sec;
 // מה הזמן אומר בכל סוג: זמן מענה (רגילות), זמן לכל תור (מוקשים). בבום הוא לא בשימוש
 const timeKind = (t) => (t === 'mines' ? 'turn' : t === 'boom' ? 'none' : 'answer');
 
+// כיוון שדה הנוסח: מימין לשמאל, אלא אם האות הראשונה באנגלית.
+// (dir="auto" הופך שדה ריק, או נוסח שמתחיל במספר / במירכאות, לשמאל-לימין)
+const textDir = (s) => (/^[^\p{L}]*[A-Za-z]/u.test(String(s || '')) ? 'ltr' : 'rtl');
+
 const PLACEHOLDER = {
   choice: 'למשל: כמה ספרים יש בתנ״ך?',
   number: 'למשל: כמה תושבים יש בירושלים? (במאות אלפים)',
@@ -421,7 +425,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           {type === 'boom' ? 'סיפור המסגרת (מה מוצג ונאמר לשחקנים)' : type === 'mines' ? 'השאלה (מוצגת מעל הלוח)'
             : isWord ? 'הרמז / השאלה (מוצג על המסך מעל הלוח)' : 'נוסח השאלה'}
         </label>
-        <textarea id="f_text" dir="auto" autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} aria-invalid={invalid(error, 'f_text')} />
+        <textarea id="f_text" dir={textDir(form.text)} autoFocus value={form.text} onChange={set('text')} placeholder={PLACEHOLDER[type]} aria-invalid={invalid(error, 'f_text')} />
         <SaveError err={error} at="f_text" />
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
         {isWord && <p className="hint">משפט קצר שמוביל למילה. המילה עצמה לא מוצגת – רק משבצות ריקות לפי מספר האותיות.</p>}
