@@ -7,7 +7,8 @@ import { SCENARIOS } from './demo.js';
 import { normalizeSnapshot } from './normalize.js';
 import { useLeft } from './hooks.js';
 import { sound } from './sound.js';
-import { REEL_SHOTS } from './reelShots.js';
+import { REEL_SHOTS, TOUR_SHOTS } from './reelShots.js';
+import { TOUR } from './tour.js';
 import { boomHeat } from '../admin/heat.js';
 import '../styles/reel.css';
 
@@ -16,8 +17,11 @@ import '../styles/reel.css';
 // מנתוני ההדגמה (demo50) או מ-snapshot שנבנה כאן בצורת השרת. אין שרת.
 // דף הבית מטמיע את הדף ב-iframe – כך המסך מתאים את עצמו לגודל המסגרת (כל המידות ב-rem).
 // שדה מוקשים ואש נגד קרח – העתק של הרכיבים מהענף new-questions (אותו קוד בדיוק), עד שיעלו למשחק עצמו.
-// שליטה מהדף המטמיע (postMessage מאותו אתר, { type: 'reel', ... }): toggle – השהיה / המשך, go: i – קפיצה לשוט,
-// hidden – המסגרת לא בתצוגה (עוצרים), sound – צלילים כן / לא. הדף מדווח בחזרה: { type: 'reel-state', ready, paused, i, n, sound }.
+// שליטה מהדף המטמיע (postMessage מאותו אתר, { type: 'reel', ... }): toggle – השהיה / המשך, go: i – קפיצה לשוט (או goId: 'mines'),
+// hidden – המסגרת לא בתצוגה (עוצרים), sound – צלילים כן / לא. הדף מדווח בחזרה: { type: 'reel-state', ready, paused, i, id, beat, n, sound }.
+// שני סטים: ברירת המחדל – ההבזקים של דף הבית; ?set=tour – הקטעים הארוכים של דף "השאלות המיוחדות" (screen/tour.js),
+// עם beat – איזה שלב בקטע על המסך עכשיו (לפי tour.js). ?only=boom,mines – רק הקטעים האלה (בסדר של הסט).
+// לבדיקה / צילום: ?shot=mines (או מספר) &t=12000 – מתחילים מהקטע הזה, 12 שניות לתוכו.
 // צלילים: הדפדפן מפעיל שמע רק אחרי לחיצה – לכן הדף המטמיע קורא ל-window.reelSound ישירות בתוך הלחיצה (אותו אתר),
 // ו-postMessage רק כגיבוי. ההדמיה מתחילה שקטה, ולא משנה את העדפת הצלילים השמורה של מסך ההקרנה.
 
@@ -302,8 +306,28 @@ const BEHAVIOR = {
   },
 };
 const STAGE_REEL = { music: false };
-const SHOTS = REEL_SHOTS.map((s) => ({ ...s, ...BEHAVIOR[s.id] }));
-const START_REDUCED = SHOTS.findIndex((s) => s.id === 'poll');
+const SETS = {
+  home: REEL_SHOTS.map((s) => ({ ...s, ...BEHAVIOR[s.id] })),
+  tour: TOUR_SHOTS.map((s) => ({ ...s, ...TOUR[s.id] })),
+};
+
+// הפרמטרים בכתובת: איזה סט, אילו קטעים, ומאיפה להתחיל
+function readParams() {
+  let q;
+  try { q = new URLSearchParams(window.location.search); } catch { q = new URLSearchParams(); }
+  const set = q.get('set') === 'tour' ? 'tour' : 'home';
+  const only = (q.get('only') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const all = SETS[set];
+  const shots = only.length ? all.filter((s) => only.includes(s.id)) : all;
+  const list = shots.length ? shots : all;
+  const want = q.get('shot');
+  const byId = list.findIndex((s) => s.id === want);
+  const first = byId >= 0 ? byId : Number.isInteger(Number(want)) && list[Number(want)] ? Number(want) : null;
+  const t = Math.max(0, Number(q.get('t')) || 0);
+  // פחות תנועה: בדף הבית – מתוצאות הסקר (מסך רגוע); בקטעים הארוכים – מההתחלה
+  const reducedStart = Math.max(0, list.findIndex((s) => s.id === 'poll'));
+  return { set, shots: list, first, t, reducedStart };
+}
 
 // הדפדפן ביקש פחות תנועה: בלי הבזקים ובלי מעברים אוטומטיים – מתחילים מתוצאות הסקר ועוצרים כשהמסך נרגע
 const reducedMotion = () => {
@@ -319,8 +343,10 @@ const tell = (msg) => {
 export default function Reel() {
   const reduced = useMemo(reducedMotion, []);
   const inFrame = useMemo(embedded, []);
+  const params = useMemo(readParams, []);
+  const SHOTS = params.shots;
   // i – השוט, start – מתי התחיל (שעון ההדמיה), n – מונה מעברים (מפתח לציור מחדש)
-  const [cur, setCur] = useState(() => ({ i: reduced ? START_REDUCED : 0, start: Date.now(), n: 0 }));
+  const [cur, setCur] = useState(() => ({ i: params.first ?? (reduced ? params.reducedStart : 0), start: Date.now() - params.t, n: 0 }));
   const [paused, setPaused] = useState(false);
   const [hidden, setHidden] = useState(false);
   const frozenAt = useRef(null);
@@ -388,7 +414,7 @@ export default function Reel() {
       setCur((c) => ({ i: (c.i + 1) % SHOTS.length, start: Date.now(), n: c.n + 1 }));
     }, Math.max(0, cur.start + shot.dur - Date.now()));
     return () => { clearInterval(t); clearTimeout(next); };
-  }, [paused, asleep, cur, shot.dur, reduced]);
+  }, [paused, asleep, cur, shot.dur, reduced, SHOTS.length]);
   // פחות תנועה: אחרי שהמסך נרגע – עוצרים (אפשר להמשיך בכפתור שבדף הבית)
   useEffect(() => {
     if (!reduced) return undefined;
@@ -402,14 +428,22 @@ export default function Reel() {
       if (e.origin !== window.location.origin || e.data?.type !== 'reel') return;
       const d = e.data;
       if (Number.isInteger(d.go) && SHOTS[d.go]) { go(d.go); return; }
+      if (typeof d.goId === 'string') {
+        const i = SHOTS.findIndex((s) => s.id === d.goId);
+        if (i >= 0) { go(i); return; }
+      }
       if (d.toggle) control({ paused: !ctl.current.paused });
       if (typeof d.hidden === 'boolean') control({ hidden: d.hidden });
       if (typeof d.sound === 'boolean') setSound(d.sound);
     };
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
-  }, [control, go, setSound]);
-  useEffect(() => { if (inFrame) tell({ ready: true, paused, i: cur.i, n: cur.n, sound: soundOn }); }, [inFrame, paused, cur.i, cur.n, soundOn]);
+  }, [control, go, setSound, SHOTS]);
+  // השלב בקטע (בקטעים הארוכים): האחרון שהזמן שלו כבר הגיע
+  const beat = shot.beats ? Math.max(0, shot.beats.filter((b) => now() - cur.start >= b).length - 1) : 0;
+  useEffect(() => {
+    if (inFrame) tell({ ready: true, paused, i: cur.i, id: shot.id, beat, n: cur.n, sound: soundOn });
+  }, [inFrame, paused, cur.i, shot.id, beat, cur.n, soundOn]);
 
   // צלילי הפתיחה של השוט (רק כשהוא מתחיל – לא כשמפעילים צלילים באמצע)
   const audibleRef = useRef(audible);

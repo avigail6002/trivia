@@ -3,17 +3,17 @@ import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
-import BoomShowcase from './BoomShowcase.jsx';
 import ReelShowcase from './ReelShowcase.jsx';
+import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
 import PublicContact from './PublicContact.jsx';
 import SiteHeader, { useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
 
 // האתר הציבורי של 7-בום, מפוצל לדפים – כך שלכל נושא יש בגוגל כתובת, כותרת ותיאור משלו:
-//   /              – פתיחה (עם הדמיית המסך – ReelShowcase), "למה 7-בום", קישורים לדפים, וסיום
+//   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
 //   /how-it-works  – איך זה עובד
-//   /boom          – שאלת הבום
+//   /boom          – השאלות המיוחדות: בום, שדה מוקשים, אש נגד קרח, ניחוש מילה – עם הדגמה מהמסך לכל אחת (LandingQuestions)
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
 //   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
@@ -81,13 +81,13 @@ function featureGrid(n) {
 }
 
 // חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך הכניסה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
-function TransferCta({ product, label }) {
+function TransferCta({ c, product, label }) {
   const to = `/admin/account?request=${product.id}`;
   return (
     <>
-      <p className="ln-transfer-note">🏦 תשלום בהעברה בנקאית</p>
+      <p className="ln-transfer-note">{c.t('pricing.transfer', 'note')}</p>
       <details className="ln-transfer">
-        <summary>איך זה עובד?</summary>
+        <summary>{c.t('pricing.transfer', 'how')}</summary>
         <ol>
           {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
         </ol>
@@ -117,7 +117,7 @@ function Hero({ c }) {
           )}
         </div>
         {c.show('hero.login') && <p className="ln-hero-login">{c.t('hero.login')} <Link to="/login">{c.t('hero.login', 'link')}</Link></p>}
-        {c.show('hero.reel') && <ReelShowcase title={c.t('hero.reel')} />}
+        {c.show('hero.reel') && <ReelShowcase title={c.t('hero.reel')} text={(field) => c.t('hero.reel', field)} />}
       </div>
     </section>
   );
@@ -191,42 +191,7 @@ function How({ c }) {
   );
 }
 
-function Boom({ c }) {
-  const points = c.items('boom');
-  return (
-    <section className="ln-section ln-boom" id="boom" aria-labelledby="boom-title">
-      <div className="ln-wrap ln-boom-in">
-        <div className="ln-boom-text">
-          <h1 id="boom-title" className="ln-h2 ln-page-title">{c.t('boom.title')}</h1>
-          {c.show('boom.lead') && <p className="ln-lead">{c.t('boom.lead')}</p>}
-          {points.length > 0 && (
-            <ol className="ln-boom-points">
-              {points.map((key) => (
-                <li key={key}>
-                  <h2>{c.t(key, 'title')}</h2>
-                  <p>{c.t(key, 'text')}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-        {c.show('boom.demo') && (
-          <BoomShowcase names={[c.t('boom.demo', 'p1'), c.t('boom.demo', 'p2')]} caption={c.t('boom.demo', 'caption')} />
-        )}
-      </div>
-    </section>
-  );
-}
-
 // סמל "משתתפים" בכרטיס המחיר
-// מעטפה – בכפתור "צרו קשר" שבשורת המוסדות
-const MailIcon = () => (
-  <svg className="ln-org-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <rect x="3" y="5" width="18" height="14" rx="3" />
-    <path d="m4.5 7.5 7.5 5.5 7.5-5.5" />
-  </svg>
-);
-
 const PeopleIcon = () => (
   <svg className="ln-price-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <circle cx="9" cy="8" r="3.4" />
@@ -285,14 +250,16 @@ function Pricing({ c, trial }) {
 
           {state.status === 'ready' && state.products.map((p) => (
             <article key={p.id} className={`ln-price-card ln-price-${p.kind}`}>
-              {p.max_players ? <PriceHead players={`עד ${p.max_players} משתתפים`} name={p.name} /> : <h2 className="ln-price-head">{p.name}</h2>}
+              {p.max_players
+                ? <PriceHead players={c.t('pricing.cta', 'players').replaceAll('{players}', String(p.max_players))} name={p.name} />
+                : <h2 className="ln-price-head">{p.name}</h2>}
               <p className="ln-price">
                 <span className="ln-price-num">{formatPrice(p.price_agorot)}</span> ₪
                 {validityText(p) && <span className="ln-price-per"> {validityText(p)}</span>}
               </p>
               {p.description && <p className="ln-price-desc">{p.description}</p>}
               {p.coupon_only
-                ? <TransferCta product={p} label={c.t('pricing.cta')} />
+                ? <TransferCta c={c} product={p} label={c.t('pricing.cta')} />
                 : <Link to={`/admin/account?buy=${p.id}`} className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
             </article>
           ))}
@@ -360,7 +327,7 @@ function Final({ c }) {
   );
 }
 
-const PAGE_BODY = { how: How, boom: Boom, pricing: Pricing, faq: Faq, contact: PublicContact };
+const PAGE_BODY = { how: How, boom: Questions, pricing: Pricing, faq: Faq, contact: PublicContact };
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 export default function Landing({ page = null }) {
@@ -395,6 +362,7 @@ export default function Landing({ page = null }) {
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} /> : (<>
           <Hero c={c} />
+          <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />
         </>)}
@@ -406,16 +374,16 @@ export default function Landing({ page = null }) {
           <Logo7Boom height={36} title="7-בום" />
           {pages.length > 0 && (
             <nav className="ln-footer-nav" aria-label="דפי האתר">
-              <Link to="/">דף הבית</Link>
+              <Link to="/">{c.t('footer.links', 'home')}</Link>
               {pages.map((p) => <Link key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</Link>)}
             </nav>
           )}
           <nav className="ln-footer-nav" aria-label="מסמכים">
-            <Link to="/terms">תנאי שימוש</Link>
-            <Link to="/privacy">מדיניות פרטיות</Link>
+            <Link to="/terms">{c.t('footer.links', 'terms')}</Link>
+            <Link to="/privacy">{c.t('footer.links', 'privacy')}</Link>
             {/* <Link to="/accessibility">הצהרת נגישות</Link> */}
           </nav>
-          <p className="ln-copy">© {new Date().getFullYear()} 7-בום. כל הזכויות שמורות.</p>
+          {c.show('footer.copy') && <p className="ln-copy">{c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear()))}</p>}
         </div>
       </footer>
     </div>

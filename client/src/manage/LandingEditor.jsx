@@ -29,7 +29,8 @@ function SectionWhere({ s }) {
   if (s.page) return <a className="le-where" href={`${s.page}?preview`} target="_blank" rel="noreferrer">דף נפרד: {s.page} ↗</a>;
   if (s.on === '/') return <span className="le-where">בדף הבית</span>;
   if (s.on === '*') return <span className="le-where">בסוף כל הדפים</span>;
-  if (s.on === 'auth') return <a className="le-where" href="/signup?preview" target="_blank" rel="noreferrer">בדפי הכניסה וההרשמה ↗</a>;
+  if (s.on === 'auth') return <a className="le-where" href={`${s.preview || '/signup'}?preview`} target="_blank" rel="noreferrer">בדפי הכניסה וההרשמה ↗</a>;
+  if (s.on === 'soon') return <span className="le-where">רק כשהאתר במצב "בקרוב"</span>;
   return null;
 }
 
@@ -84,7 +85,8 @@ export default function LandingEditor() {
         <div>
           <h1>דף הנחיתה</h1>
           <p className="subtitle">
-            הטקסטים והאזורים של דף הבית ושל הדפים הנפרדים (איך זה עובד, שאלת הבום, מחירים, שאלות נפוצות). {changedCount ? `${changedCount} שינויים מברירת המחדל` : 'הכול בברירת המחדל'}
+            הטקסטים והאזורים של דף הבית, של הדפים הנפרדים (איך זה עובד, השאלות המיוחדות, מחירים, שאלות נפוצות, צור קשר),
+            של התפריט והתחתית, של דפי הכניסה וההרשמה ושל דף "בקרוב". {changedCount ? `${changedCount} שינויים מברירת המחדל` : 'הכול בברירת המחדל'}
             {' · '}<code>{'{trial}'}</code> = מספר המשתתפים בניסיון ({trial || 'כבוי'})
           </p>
         </div>

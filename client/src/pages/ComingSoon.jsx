@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
+import { makeContent } from './landingContent.js';
 import '../styles/landing.css';
 
 // מצב "בקרוב" (SITE_MODE=soon בשרת): הציבור רואה דף המתנה וההרשמה סגורה.
@@ -27,23 +28,29 @@ export function SoonGate({ children }) {
   return children;
 }
 
+// הטקסטים נערכים בניהול ← דף הנחיתה ← דף "בקרוב" (soon.page). התוכן עוד בדרך (רק כשלא הגיע בתוך הדף) – הלוגו בלבד
 export default function ComingSoon({ contact = '' }) {
+  const data = usePublicData('landing', '/api/public/landing');
+  const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
+  const ready = data !== undefined;
+  const t = (field) => (ready ? c.t('soon.page', field) : '');
+  const tab = t('tab');
   useEffect(() => {
+    if (!tab) return undefined;
     const prev = document.title;
-    document.title = '7-בום | טריוויה משפחתית חיה שכולם משחקים מכל טלפון – גם כשר. בונים משחק בכמה דקות, מקרינים על המסך, והשמחה מתפוצצת!';
+    document.title = tab;
     return () => { document.title = prev; };
-  }, []);
+  }, [tab]);
   return (
     <div className="ln-root ln-soon" dir="rtl" lang="he">
       <main className="ln-soon-in">
         <Logo7Boom height={170} animated title="7-בום" />
-        <h1 className="ln-soon-title">בקרוב!</h1>
-        <p className="ln-soon-text">
-          משחק טריוויה חי לשמחות ולמפגשים משפחתיים – כל אחד משחק מכל טלפון, גם כשר.
-          <br />אנחנו מסיימים את ההכנות האחרונות.
-        </p>
-        {contact && <p className="ln-soon-text">ליצירת קשר: <a href={`mailto:${contact}`}>{contact}</a></p>}
-        <Link to="/login" className="ln-soon-login">כניסה</Link>
+        {ready && (<>
+          <h1 className="ln-soon-title">{t('title')}</h1>
+          {t('text').trim() && <p className="ln-soon-text ln-soon-lines">{t('text')}</p>}
+          {contact && <p className="ln-soon-text">{t('contact')} <a href={`mailto:${contact}`}>{contact}</a></p>}
+          <Link to="/login" className="ln-soon-login">{t('login')}</Link>
+        </>)}
       </main>
     </div>
   );

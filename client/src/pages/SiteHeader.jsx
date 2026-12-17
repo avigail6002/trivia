@@ -40,13 +40,13 @@ export default function SiteHeader() {
             {links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
           </nav>
         )}
-        {/* מצב הכניסה עוד לא ידוע (קורה רק כשהוא לא הגיע בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
+        {/* מצב הכניסה או התוכן עוד לא ידועים (קורה רק כשהם לא הגיעו בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
         <div className="ln-nav ln-nav-account">
-          {!authReady ? null : account ? (
-            <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">לאזור שלי</Link>
+          {!authReady || !ready ? null : account ? (
+            <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.account')}</Link>
           ) : (<>
-            <NavLink to="/login" className="ln-nav-login">כניסה</NavLink>
-            {!closed && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">הרשמה</NavLink>}
+            <NavLink to="/login" className="ln-nav-login">{c.t('nav.login')}</NavLink>
+            {!closed && c.show('nav.signup') && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.signup')}</NavLink>}
           </>)}
         </div>
       </div>

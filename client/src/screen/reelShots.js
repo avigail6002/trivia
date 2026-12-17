@@ -10,3 +10,12 @@ export const REEL_SHOTS = [
   { id: 'word', icon: '🔤', label: 'ניחוש מילה', dur: 3900 },
   { id: 'boom', icon: '👑', label: 'פגיעה בבום', dur: 5100 },
 ];
+
+// ההדמיה הארוכה של דף "השאלות המיוחדות" (/screen/reel?set=tour): קטע שלם לכל סוג שאלה, מההתחלה ועד ההכרעה.
+// הזמנים שבתוך כל קטע – ב-screen/tour.js (dur כאן חייב להתאים להם). id – גם המפתח של כרטיס ההסבר בדף (boom.<id>)
+export const TOUR_SHOTS = [
+  { id: 'boom', icon: '💥', label: 'שאלת הבום', dur: 28500 },
+  { id: 'mines', icon: '💣', label: 'שדה מוקשים', dur: 26600 },
+  { id: 'teams', icon: '🔥', label: 'אש נגד קרח', dur: 26700 },
+  { id: 'word', icon: '🔤', label: 'ניחוש מילה', dur: 24100 },
+];

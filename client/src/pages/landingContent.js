@@ -18,6 +18,9 @@ export const defaultSectionShown = (id) => !SECTION_BY_ID.get(id)?.hidden;
 export const defaultTone = (key) => BLOCKS.get(key)?.tone || null;
 export const toneInfo = (id) => TONES.find((t) => t.id === id) || null;
 
+// הטקסט שאחרי קישור ("טקסט <קישור> אחרי"): רווח לפניו, חוץ מכשהוא מתחיל בסימן פיסוק (", והפנייה…")
+export const glue = (after) => (!after || /^[\s,.;:!?)]/.test(after) ? after : ` ${after}`);
+
 export function makeContent(overrides, trialPlayers = 0) {
   const o = { sections: {}, blocks: {}, text: {}, tones: {}, ...(overrides || {}) };
   const fill = (s) => String(s).replaceAll('{trial}', String(trialPlayers));

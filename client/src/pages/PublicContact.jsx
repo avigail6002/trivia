@@ -3,18 +3,15 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FilePicker, TOPICS, fileDropHandlers, messagePayload } from '../components/TicketThread.jsx';
+import { glue } from './landingContent.js';
 
 // "צור קשר" באתר הציבורי (‎/contact) – בלי להתחבר: שם ומייל (חובה), טלפון (רשות), תחום, הודעה וקבצים.
 // ?topic=org (מהשורה "למוסדות – צרו קשר" בדף המחירים) בוחר מראש את התחום.
-// הטקסטים של הדף נערכים בניהול ← דף הנחיתה ← "צור קשר". ההגנות על הטופס ועל הקבצים – בשרת (routes/contact.js).
+// הטקסטים של הדף נערכים בניהול ← דף הנחיתה ← "צור קשר": הכותרת, הפתיחה, הכפתורים, הטקסט האפור בתיבת ההודעה
+// (לפי התחום – contact.hints), השורה "יש לכם חשבון" וההודעה אחרי השליחה. שמות השדות והתחומים – קבועים.
+// ההגנות על הטופס ועל הקבצים – בשרת (routes/contact.js).
 // מי שמחובר/ת עובר/ת לטופס הפנייה שבאזור האישי (שם נשמרת כל ההתכתבות), חוץ מצפייה מהעורך (?preview)
 
-const PLACEHOLDER = {
-  general: 'במה נוכל לעזור?',
-  tech: 'מה קרה? באיזה דף או שלב במשחק? אם אפשר – צרפו צילום מסך',
-  billing: 'שאלה על החבילות, על תשלום או על קבלה',
-  org: 'ספרו לנו על המוסד או הקבוצה: כמה משתתפים בערך, כמה משחקים, ומתי',
-};
 const EMPTY = { name: '', email: '', phone: '', body: '', website: '' };
 
 // "{email}" בטקסט אחרי השליחה → המייל, בכיוון שמאל-לימין
@@ -93,8 +90,8 @@ export default function PublicContact({ c }) {
             <h2>{c.t('contact.done', 'title')}</h2>
             <p>{withEmail(c.t('contact.done', 'text'), sentTo)}</p>
             <div className="ln-cta">
-              <Link to="/" className="ln-btn ln-btn-primary">לדף הבית</Link>
-              <button type="button" className="ln-btn ln-btn-ghost" onClick={again}>פנייה נוספת</button>
+              <Link to="/" className="ln-btn ln-btn-primary">{c.t('contact.done', 'home')}</Link>
+              <button type="button" className="ln-btn ln-btn-ghost" onClick={again}>{c.t('contact.done', 'again')}</button>
             </div>
           </div>
         ) : (
@@ -124,10 +121,10 @@ export default function PublicContact({ c }) {
             </div>
             <div className="ln-field">
               <label htmlFor="cf-body">ההודעה <span className="ln-req" aria-hidden="true">*</span></label>
-              <textarea id="cf-body" rows={6} required maxLength={5000} value={form.body} onChange={set('body')} placeholder={PLACEHOLDER[current] || ''} />
+              <textarea id="cf-body" rows={6} required maxLength={5000} value={form.body} onChange={set('body')} placeholder={c.t('contact.hints', current)} />
             </div>
             <div className="ln-field">
-              <FilePicker value={files} onChange={changeFiles} onError={setError} label="📎 צירוף קובץ או צילום מסך" {...limits} />
+              <FilePicker value={files} onChange={changeFiles} onError={setError} label={c.t('contact.form', 'files')} {...limits} />
               <p className="ln-hint">
                 עד {limits.maxFiles} קבצים: תמונות (JPG, PNG, WEBP, GIF) או PDF, עד {Math.round(limits.maxSize / 1024 / 1024)}MB לכל קובץ.
               </p>
@@ -139,10 +136,13 @@ export default function PublicContact({ c }) {
             </div>
 
             <p className="ln-req-note"><span className="ln-req" aria-hidden="true">*</span> שדה חובה</p>
-            <button type="submit" className="ln-btn ln-btn-primary ln-btn-lg" disabled={busy || !cfg}>{busy ? 'שולח…' : 'שליחת הפנייה'}</button>
-            <p className="ln-hint ln-contact-privacy">
-              יש לכם חשבון? <Link to="/login" state={{ from: `/admin/contact/new?topic=${current}` }}>היכנסו</Link>, והפנייה וכל המענים יישמרו באזור האישי.
-            </p>
+            <button type="submit" className="ln-btn ln-btn-primary ln-btn-lg" disabled={busy || !cfg}>{busy ? 'שולח…' : c.t('contact.form', 'send')}</button>
+            {c.show('contact.account') && (
+              <p className="ln-hint ln-contact-privacy">
+                {c.t('contact.account')} <Link to="/login" state={{ from: `/admin/contact/new?topic=${current}` }}>{c.t('contact.account', 'link')}</Link>
+                {glue(c.t('contact.account', 'after'))}
+              </p>
+            )}
           </form>
         )}
       </div>
