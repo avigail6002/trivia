@@ -81,7 +81,7 @@ function checkCommon(db) {
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM pragma_foreign_key_check').get().n, 0);
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
   assert.ok(!cols('game_players').includes('frozen_until_pos'), 'עמודות ההקפאה הוסרו');
-  assert.ok(!cols('game_questions').includes('mode'), 'מצב פריט (knockout) הוסר');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM game_questions WHERE mode IS NOT NULL').get().n, 0, 'מצב פריט ישן (knockout) אופס');
   assert.ok(!cols('games').includes('reveal_mode') && !cols('games').includes('freeze_below'), 'הגדרות v2 הוסרו');
   assert.ok(cols('answers').includes('seq') && cols('answers').includes('accuracy'));
 }

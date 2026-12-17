@@ -6,6 +6,7 @@
 //
 // v3 (docs/SPEC-v3.md סעיף 12): סוגי שאלות choice|number|poll|boom, הגדרות משחק ב-JSON, פרקים
 // (chapters) ומצב שחקן בפרק (chapter_players). מנגנון ההקפאה והשאלה המפילה של v2 הוסרו.
+// v4 (docs/SPEC-modes.md): סוג word, אופן לכל פריט במשחק (game_questions.mode), והמרת השאלות הקבוצתיות (migrateModes)
 //
 // זמנים: שעון ישראל, דרך הפונקציה il_now() שנרשמת בכל חיבור (tz.js) – לא לפי השעון של השרת
 const tz = require('./tz');
@@ -53,13 +54,14 @@ const SCHEMA = {
   questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     text           TEXT    NOT NULL,
-    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | poll | boom | mines | team_number | team_word
-    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, במספרית/בום [], בשדה מוקשים [{text, ok, why}], בשאלה קבוצתית [{range_min, range_max, word, decoys, burn_sec, team_points, hit_bonus}]
+    type           TEXT    NOT NULL DEFAULT 'choice',   -- choice | number | word | poll | boom | mines (team_number / team_word ישנים – מומרים ל-number / word, migrateModes)
+    options        TEXT    NOT NULL DEFAULT '[]',       -- JSON [{text, percent}], בסקר percent=null, בבום [], בשדה מוקשים [{text, ok, why}],
+                                                        -- במספר [] או [{range_min, range_max}] (טווח לרמז), במילה [{word, decoys, code}] (אולי עם שדות ישנים – לא מוחקים)
     category       TEXT    DEFAULT '',
     difficulty     INTEGER DEFAULT 2,
     time_limit_sec INTEGER DEFAULT 15,
-    answer_value   REAL,                                -- מספרית: ערך האמת · מספר קבוצתי: המספר הסודי
-    unit           TEXT    NOT NULL DEFAULT '',         -- מספרית / מספר קבוצתי: יחידה ("במיליונים")
+    answer_value   REAL,                                -- מספר: ערך האמת (באופן בום – המספר הסודי) · מילה: NULL
+    unit           TEXT    NOT NULL DEFAULT '',         -- מספר: יחידה ("במיליונים")
     scale          TEXT    NOT NULL DEFAULT 'percent',  -- מספרית: percent | log | linear
     tolerance      REAL,                                -- percent: T (ברירת מחדל 100), log: K (10), linear: טווח
     ask_option     INTEGER NOT NULL DEFAULT 1,          -- סקר: על איזו תשובה שואלים "כמה אחוז בחרו" · שדה מוקשים: מספר המתמודדים
@@ -90,7 +92,7 @@ const SCHEMA = {
     current_q_index INTEGER NOT NULL DEFAULT -1,
     q_state         TEXT NOT NULL DEFAULT 'idle',       -- השלב (stage), ראו SPEC-v3 סעיף 14.2
     q_opened_at     INTEGER,                            -- פתיחת השלב המתוזמן הנוכחי (מילישניות)
-    settings        TEXT NOT NULL DEFAULT '{}',         -- JSON {eliminated_mode, exact_bonus, boom_bonus, boom_guess_sec, finalists}
+    settings        TEXT NOT NULL DEFAULT '{}',         -- JSON {eliminated_mode, exact_bonus, boom_bonus, boom_guess_sec, finalists, teams}
     chapter_titles  TEXT NOT NULL DEFAULT '{}',         -- JSON {"1": "כותרת"}
     chapter_no      INTEGER NOT NULL DEFAULT 0,         -- הפרק הנוכחי (0 = עוד לא נפתח פרק)
     owner_id        INTEGER,                            -- החשבון שיצר את המשחק
@@ -107,6 +109,7 @@ const SCHEMA = {
     question_id  INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
     position     INTEGER NOT NULL,                      -- 1..n
     chapter      INTEGER NOT NULL DEFAULT 1,            -- נגזר מהסדר: כל שאלת בום סוגרת פרק
+    mode         TEXT,                                  -- שאלת מספר / מילה: boom | individual | team (NULL = ברירת המחדל – individual). docs/SPEC-modes.md
     PRIMARY KEY (game_id, question_id)
   )`,
   game_players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -323,6 +326,7 @@ const SCHEMA = {
     media          TEXT    NOT NULL DEFAULT '',
     sort           INTEGER NOT NULL DEFAULT 0,
     chapter        INTEGER,                             -- משחק מוכן: מספר הפרק של הפריט (NULL = לפי הבומים)
+    mode           TEXT,                                -- משחק מוכן: האופן של שאלת מספר / מילה (כמו game_questions.mode)
     created_at     TEXT    DEFAULT (il_now())
   )`,
   // ---------- פניות (צור קשר) ----------
@@ -496,7 +500,7 @@ function rebuild(table) {
 
   if (table === 'questions') {
     // v2: scored → choice (האפשרויות והאחוזים נשמרים)
-    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','poll','boom','mines','team_number','team_word')`);
+    db.exec(`UPDATE ${tmp} SET type = 'choice' WHERE type IS NULL OR type NOT IN ('choice','number','word','poll','boom','mines','team_number','team_word')`);
   }
   if (table === 'games' && !oldCols.includes('settings')) {
     const set = db.prepare(`UPDATE ${tmp} SET settings = ? WHERE id = ?`);
@@ -504,6 +508,12 @@ function rebuild(table) {
     // משחק פעיל במבנה הישן: אין לו פרקים במבנה החדש – חוזר ללובי (התשובות נשמרות)
     db.exec(`UPDATE ${tmp} SET current_q_index = -1, q_state = 'idle', q_opened_at = NULL, chapter_no = 0
       WHERE status = 'live'`);
+  }
+  // game_questions.mode: ב-v2 הייתה עמודה בשם הזה (normal / boom / poll) – ערך שאינו אופן של v4, או אופן בפריט שאינו
+  // שאלת מספר / מילה, מתאפס (= ברירת המחדל)
+  if (table === 'game_questions') {
+    db.exec(`UPDATE ${tmp} SET mode = NULL WHERE mode IS NOT NULL AND (mode NOT IN ('boom', 'individual', 'team')
+      OR question_id NOT IN (SELECT id FROM questions WHERE type IN ('number', 'word', 'team_number', 'team_word')))`);
   }
   // touched_at חדש: משחקים קיימים – לפי זמן היצירה (ולא "עכשיו"), כדי שמשחקים נטושים ישנים יזוהו מיד
   if (table === 'games' && !oldCols.includes('touched_at')) db.exec(`UPDATE ${tmp} SET touched_at = created_at`);
@@ -572,6 +582,47 @@ function migrate() {
 let backedUp = false;
 migrate();
 fixStoredTimes();
+migrateModes();
+
+// v4 (docs/SPEC-modes.md סעיף 1): השאלות הקבוצתיות הפכו לאופן של שאלת מספר / מילה.
+// team_number → number, team_word → word (רק הסוג; ה-JSON שב-options נשאר כמו שהוא), כל הפריטים שלהן במשחקים → mode = 'team',
+// ובמשחקים שיש בהם פריט כזה – settings.teams = true. כך גם ברשימות הרעיונות / במשחקים המוכנים (idea_questions, idea_packs).
+// אידמפוטנטי: כשאין שאלות בסוגים הישנים – לא קורה כלום. נקרא גם אחרי שחזור מהארכיון (services/archive.js),
+// ואז בתוך הטרנזקציה של השחזור. מחזיר כמה שאלות הומרו
+function migrateModes() {
+  const OLD = `('team_number', 'team_word')`;
+  const has = (t) => db.prepare(`SELECT 1 FROM ${t} WHERE type IN ${OLD} LIMIT 1`).get();
+  if (!has('questions') && !has('idea_questions')) return 0;
+  const own = !db.isTransaction;
+  if (own && !backedUp) { backup(); backedUp = true; }
+  if (own) db.exec('BEGIN IMMEDIATE');
+  try {
+    const withTeams = (table, ids) => {
+      const get = db.prepare(`SELECT settings FROM ${table} WHERE id = ?`);
+      const set = db.prepare(`UPDATE ${table} SET settings = ? WHERE id = ?`);
+      for (const id of ids) {
+        let s = {};
+        try { s = JSON.parse(get.get(id)?.settings || '{}'); } catch { s = {}; }
+        if (!s || typeof s !== 'object' || Array.isArray(s)) s = {};
+        if (s.teams !== true) set.run(JSON.stringify({ ...s, teams: true }), id);
+      }
+    };
+    withTeams('games', db.prepare(`SELECT DISTINCT gq.game_id AS id FROM game_questions gq JOIN questions q ON q.id = gq.question_id
+      WHERE q.type IN ${OLD}`).all().map((r) => r.id));
+    withTeams('idea_packs', db.prepare(`SELECT DISTINCT pack_id AS id FROM idea_questions WHERE type IN ${OLD}`).all().map((r) => r.id));
+    db.exec(`UPDATE game_questions SET mode = 'team' WHERE question_id IN (SELECT id FROM questions WHERE type IN ${OLD})`);
+    db.exec(`UPDATE idea_questions SET mode = 'team' WHERE type IN ${OLD}`);
+    const conv = `type = CASE type WHEN 'team_number' THEN 'number' ELSE 'word' END`;
+    const n = db.prepare(`UPDATE questions SET ${conv} WHERE type IN ${OLD}`).run().changes
+      + db.prepare(`UPDATE idea_questions SET ${conv} WHERE type IN ${OLD}`).run().changes;
+    if (own) db.exec('COMMIT');
+    if (own) console.log(`שאלות קבוצתיות הומרו לשאלות מספר / מילה באופן קבוצתי (${n})`);
+    return n;
+  } catch (err) {
+    if (own) db.exec('ROLLBACK');
+    throw err;
+  }
+}
 
 // המרה חד-פעמית של זמנים שכבר נשמרו: עד המעבר ל-il_now() הזמנים נשמרו לפי שעון השרת.
 // שרת בשעון UTC (Railway) – כל הזמנים שנשמרו מוזזים לשעון ישראל (לפי שעון החורף/הקיץ של כל תאריך).
@@ -659,4 +710,4 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get())
   upsert.run('trial_players', String(n > 0 ? n : 5));
 }
 
-module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR };
+module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR, migrateModes };

@@ -10,6 +10,22 @@ const SOLO = [
   { href: '/screen/demo-solo?boom=mines', icon: '💣', t: 'שדה מוקשים', d: 'תשובה נכונה – ממשיכים, מוקש – קופאים' },
 ];
 
+// שאלה אחת – שלושה אופנים (docs/SPEC-modes.md): אותה שאלת מספר / מילה כבום, כניחוש אישי או כניחוש קבוצתי (ציבורי)
+const MODES = [
+  { href: '/screen/demo-modes?q=number&mode=boom', icon: '💥🔢', t: 'מספר · בום', d: 'שחקני הגמר מנחשים שוב ושוב – חם/קר לעומת הניחוש הקודם' },
+  { href: '/screen/demo-modes?q=number&mode=individual', icon: '👤🔢', t: 'מספר · ניחוש אישי', d: 'ניחוש אחד לכל אחד – נקודות לפי הקרבה' },
+  { href: '/screen/demo-modes?q=number&mode=team', icon: '🔥🔢', t: 'מספר · ניחוש קבוצתי', d: 'אש נגד קרח: ניחוש אחד לכל אחד, ממוצע הקבוצה מנצח' },
+  { href: '/screen/demo-modes?q=word&mode=boom', icon: '💥🔤', t: 'מילה · בום', d: '"המטרה": מתחממים אל המילה, סימון לכל אות' },
+  { href: '/screen/demo-modes?q=word&mode=individual', icon: '👤🔤', t: 'מילה · ניחוש אישי', d: 'הלוח של 9 האותיות → החשיפה עם סימון לכל אות' },
+  { href: '/screen/demo-modes?q=word&mode=team', icon: '🔥🔤', t: 'מילה · ניחוש קבוצתי', d: 'אחוז לכל אחד וממוצע לכל קבוצה' },
+];
+const MODE_VARIANTS = [
+  { q: 'q=word&mode=boom&fail=1', t: 'בום מילה – אף אחד לא מפצח' },
+  { q: 'q=number&mode=boom&teams=1', t: 'בום מספר במשחק עם קבוצות (תג אש/קרח)' },
+  { q: 'q=word&mode=boom&teams=1', t: 'בום מילה במשחק עם קבוצות' },
+  { q: 'q=number&mode=team&per=20', t: 'ניחוש קבוצתי – 20 בכל קבוצה' },
+];
+
 const SIZES = [
   { teams: 2, per: 3, t: 'מעט', d: '2 קבוצות × 3 שחקנים' },
   { teams: 4, per: 8, t: 'ערב רגיל', d: '4 קבוצות × 8 שחקנים' },
@@ -39,6 +55,27 @@ export default function DemoHub() {
         <h1>הדמיות מסך ההקרנה</h1>
         <p>בכל הדמיה: רווח / חיצים – מעבר בין השלבים · P – ריצה עצמית · F – מסך מלא · H – כל הקיצורים</p>
       </header>
+
+      <section className="dh-sec">
+        <h2>🎯 שאלה אחת – שלושה אופנים</h2>
+        <p className="dh-sub">
+          שאלת מספר או מילה נשמרת פעם אחת במאגר, ובכל משחק בוחרים לה אופן: 💥 בום (סיום פרק) · 👤 ניחוש אישי · 🔥 ניחוש קבוצתי.
+          במילה מקישים ספרה לכל אות לפי הלוח; הניקוד לפי הקרבה (אות במקום – נקודה, במקום אחר – חצי). ההדמיות האלה ציבוריות.
+        </p>
+        <div className="dh-grid">
+          {MODES.map((c) => (
+            <a key={c.href} className="dh-card" href={c.href}>
+              <span className="dh-ic">{c.icon}</span>
+              <b>{c.t}</b>
+              <small>{c.d}</small>
+            </a>
+          ))}
+        </div>
+        <h3>עוד וריאציות</h3>
+        <div className="dh-list">
+          {MODE_VARIANTS.map((v) => <a key={v.q} href={`/screen/demo-modes?${v.q}`}>{v.t}</a>)}
+        </div>
+      </section>
 
       <section className="dh-sec">
         <h2>👤 משחק יחידים</h2>
@@ -82,8 +119,9 @@ export default function DemoHub() {
       <section className="dh-sec">
         <h2>🔥 עוד הדמיות</h2>
         <div className="dh-list">
-          <a href="/screen/demo-teams">אש נגד קרח (במסך החי)</a>
-          <a href="/screen/demo-fireice">אש נגד קרח – רעיון</a>
+          <a href="/screen/demo-teams">אש נגד קרח – ערב שלם (במסך החי)</a>
+          <a href="/screen/demo-fireice">אש נגד קרח – ניחוש קבוצתי</a>
+          <a href="/screen/demo-fireice-race">אש נגד קרח – הרעיון הראשון (מירוץ, החוק הישן)</a>
           <a href="/screen/demo-mines">שדה מוקשים – רעיון</a>
           <a href="/screen/demo50">50 שחקנים</a>
           <a href="/screen/reel">ההדמיה המהירה של דף הבית</a>

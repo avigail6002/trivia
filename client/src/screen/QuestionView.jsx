@@ -1,8 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
-import { FIRE_LABEL_W, FIRE_Y, fmt, hash01, heatColor, isFire, placeByHeight, shortName, unit01 } from './heat.js';
-import { FireLine, GalleryStrip, OptionCard, QuestionText, TimedMedia, TopBar } from './parts.jsx';
+import { FIRE_LABEL_W, FIRE_Y, fmt, hash01, heatColor, isFire, isLatinWord, keysOf, placeByHeight, shortName, unit01, wordFromKeys } from './heat.js';
+import { FireLine, GalleryStrip, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordMarks, WordSlots } from './parts.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
@@ -150,6 +150,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const { question: q, stage, chapter } = state;
   const type = q.type;
   const poll = type === 'poll';
+  const word = type === 'word';
   const revealed = stage === 'revealed';
   const pre = PRE_STAGES.includes(stage); // show / options / est_show: השאלה מוצגת, אבל עוד לא מקישים
   const estStage = stage === 'est_open' || stage === 'est_closed' || stage === 'est_show';
@@ -254,7 +255,10 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
         tag = !r ? null
           : fire
             ? <span className="sx-ft-tag is-fire" style={{ '--d': '200ms' }}>🔥 <b>אש</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>
-            : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
+            : <span className="sx-ft-tag" style={{ '--c': heatColor((acc ?? 0) * 100), '--d': '200ms' }}><b>{r.percent ?? Math.round((acc ?? 0) * 100)}%</b>{r.points != null && <small>+{fmt(r.points)}</small>}<RespTime ms={r.ms} fast={r.ms === fastestMs} /></span>;
+        // שאלת מילה: מעל התגית – המילה שניחש, עם הסימון לכל אות
+        const guess = word && r ? r.text || (r.value != null ? wordFromKeys(r.value, q.board?.tiles) : '') : '';
+        if (guess) tag = <><WordMarks text={guess} marks={r.marks} className="sx-ft-word" />{tag}</>;
       } else {
         tag = <span key="cs" className={`sx-ft-tag is-score ${fire ? 'is-fire-score' : ''}`} style={{ '--d': `${pt.tagDelay}ms` }}>{fire && <i className="sx-ft-fire" aria-label="אש">🔥</i>}<b>{fmt(scoreOf(p.id))}</b>{r && !(inField && field.crowd) && <RespTime ms={r.ms} fast={r.ms === fastestMs} />}</span>;
       }
@@ -343,6 +347,8 @@ function trayLabel(type, stage, all) {
 // גוף כרטיס השאלה לפי השלב
 function OpenBody({ q, stage }) {
   const pre = PRE_STAGES.includes(stage);
+  // שאלת מילה (וגם בום מילה בשלב ההצגה): משבצות המילה ולוח 9 האותיות
+  if (q.type === 'word' || q.board?.tiles?.length) return <WordOpen q={q} stage={stage} />;
   if (q.type === 'number') {
     return (
       <div className="sx-numhint">
@@ -366,7 +372,66 @@ function OpenBody({ q, stage }) {
   );
 }
 
+// שאלת מילה – בזמן המענה: הרמז (בכרטיס), משבצות ריקות ולוח האותיות. מקישים בדיוק n ספרות
+function WordOpen({ q, stage }) {
+  const b = q.board || {};
+  const n = b.length || 0;
+  return (
+    <div className="sx-wordq">
+      <div className="sx-wordq-side">
+        <WordSlots n={n} latin={b.latin ?? isLatinWord(b.tiles)} label={`המילה · ${n} אותיות`} />
+        <KeyHint stage={stage} what={<>{n} ספרות – לפי סדר האותיות</>} />
+      </div>
+      <LetterPad tiles={b.tiles} />
+    </div>
+  );
+}
+
+// שאלת מילה – בחשיפה: המילה מתהפכת במשבצות, ואיך מקישים אותה; מתחת – הניחושים (מקובצים לפי המילה), עם סימון לכל אות
+const WORD_GROUPS = 5;
+function WordAnswer({ q, state }) {
+  const tiles = q.board?.tiles;
+  const keys = keysOf(q.word, tiles);
+  const groups = useMemo(() => {
+    const m = new Map();
+    for (const r of state.responses) {
+      if (r.kind !== 'answer') continue;
+      const text = r.text || (r.value != null ? wordFromKeys(r.value, tiles) : '');
+      if (!text) continue;
+      const pct = r.percent ?? Math.round((unit01(r.accuracy) ?? 0) * 100);
+      const g = m.get(text) || { text, marks: r.marks, pct, n: 0 };
+      g.n += 1;
+      m.set(text, g);
+    }
+    return [...m.values()].sort((a, b) => b.pct - a.pct || b.n - a.n);
+  }, [state.responses, tiles]);
+  const shown = groups.slice(0, WORD_GROUPS);
+  return (
+    <>
+      <div className="sx-truth sx-truth-word">
+        <small>המילה</small>
+        <WordSlots word={q.word || ''} n={q.board?.length} latin={q.board?.latin} />
+        {keys && <span className="sx-truth-keys">מקישים <bdi dir="ltr">{keys.map((k) => k + 1).join(' ')}</bdi></span>}
+      </div>
+      {shown.length > 0 && (
+        <div className="sx-wguess">
+          <div className="sx-wguess-h">הניחושים</div>
+          {shown.map((g, i) => (
+            <div key={g.text} className="sx-wguess-row" style={{ '--c': heatColor(g.pct), '--i': i }}>
+              <WordMarks text={g.text} marks={g.marks} />
+              {g.n > 1 && <span className="sx-wguess-n" dir="ltr">×{g.n}</span>}
+              <b>{g.pct}%</b>
+            </div>
+          ))}
+          {groups.length > shown.length && <div className="sx-wguess-more">ועוד {groups.length - shown.length} ניחושים שונים</div>}
+        </div>
+      )}
+    </>
+  );
+}
+
 function AnswerBlock({ q, state }) {
+  if (q.type === 'word') return <WordAnswer q={q} state={state} />;
   if (q.type === 'number') {
     return (
       <div className="sx-truth">

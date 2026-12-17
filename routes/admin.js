@@ -668,9 +668,11 @@ router.post('/ideas/:id/questions', handle((req, res) => {
     res.status(201);
     return { added: added.length, questions: added.map(ideas.getIdea) };
   }
-  const { q, errors } = Q.validate(body.question || body);
+  const input = body.question || body;
+  const { q, errors } = Q.validate(input);
   if (errors.length) throw bad(errors.join(' · '));
-  const id = ideas.insertIdea(pack.id, q);
+  // שאלת מספר / מילה במשחק מוכן: האופן שלה (mode), וסוג קבוצתי ישן – באופן team
+  const id = ideas.insertIdea(pack.id, q, null, null, input.mode ?? body.mode ?? Q.legacyType(input.type).mode);
   log(req, 'idea_question_create', `idea_pack:${pack.id}`, { id, text: q.text });
   res.status(201);
   return ideas.getIdea(id);

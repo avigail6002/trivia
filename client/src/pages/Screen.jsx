@@ -10,7 +10,7 @@ import { SCENARIOS as BASE_SCENARIOS, useDemo } from '../screen/demo.js';
 import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
 import { TEAM_SCENARIOS } from '../screen/demoTeams.jsx';
 import { SQUAD_SCENARIOS } from '../screen/demoSquads.jsx';
-import { SOLO_SCENARIOS } from '../screen/demoSolo.jsx';
+import { MODE_SCENARIOS, SOLO_SCENARIOS } from '../screen/demoSolo.jsx';
 import DemoHub from '../screen/DemoHub.jsx';
 import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
@@ -20,11 +20,14 @@ import '../styles/screen.css';
 
 // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
 // /screen/demo-squads – משחק קבוצות (2–12 קבוצות) · /screen/demo-solo – משחק יחידים עם שאלת סיום לבחירה · /screen/demos – כל ההדמיות
-const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS };
+// /screen/demo-modes?q=number|word&mode=boom|individual|team – שאלה אחת, שלושה אופנים (ציבורי: דף "השאלות המיוחדות" ו"איך זה נראה" בעורך)
+// /screen/demo-fireice(-word) – ניחוש קבוצתי (ניחוש אחד לשחקן, ממוצע הקבוצה) – אותה הדמיה, גם עם ‎#q= מהניהול
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS, ...MODE_SCENARIOS };
 // הדמיות התפיסה החדשה (יחידים / קבוצות מרובות) – כרגע למנהלת בלבד. הקישור: ניהול מערכת ← תוכן והגדרות ← הדמיות מסך.
 // לא מחובר/ת – לדף הכניסה (ומשם חזרה לכאן); לקוח – לאזור האישי
 const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
-const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));   // הדמיית רעיון: "אש נגד קרח" (עצמאית, בלי שרת)
+// הרעיון הראשון של "אש נגד קרח" (מירוץ: מנחשים שוב ושוב, פגיעה מנצחת) – עצמאית, בלי שרת. החוק בפועל – demo-fireice
+const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));
 // /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
 const Reel = lazy(() => import('../screen/Reel.jsx'));
 
@@ -37,8 +40,8 @@ export default function Screen() {
   }
   if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
   if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
-  if (id === 'demo-fireice' || id === 'demo-fireice-word') {
-    return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-word' ? 'word' : 'full'} /></Suspense>;
+  if (id === 'demo-fireice-race' || id === 'demo-fireice-race-word') {
+    return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-race-word' ? 'word' : 'full'} /></Suspense>;
   }
   return SCENARIOS[id] ? <DemoScreen key={id} scenario={SCENARIOS[id]} /> : <LiveScreen id={id} />;
 }

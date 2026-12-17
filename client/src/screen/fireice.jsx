@@ -197,7 +197,9 @@ export function FiTopBar({ roundNo, total, typeLabel, chip = 'אש נגד קרח
 }
 
 // ---- ראש העמודה של כל קבוצה: שם, מה מחפשים, והניחוש הכי קרוב שלה (או שורת מידע, למשל כמה שחקנים) ----
-export function TeamPanel({ team, best = 0, n, info }) {
+// ניחוש קבוצתי (single – ניחוש אחד לשחקן): בזמן הסבב – progress: { n, of } ("ענו X מתוך Y", בלי חום);
+// בסיום – avg: { avg, max } – ממוצע הנקודות של הקבוצה, על פס מהקרח אל האש
+export function TeamPanel({ team, best = 0, n, info, progress, avg }) {
   const word = best > 0 ? bandWord(team, best) : null;
   return (
     <div className={`fi-team is-${team}`}>
@@ -205,9 +207,25 @@ export function TeamPanel({ team, best = 0, n, info }) {
         <span aria-hidden>{TEAM[team].ic}</span>
         <b>{TEAM[team].name}</b>
         {n != null && <i className="fi-team-n" key={n}>{n}</i>}
-        <em>{TEAM[team].seek}</em>
+        <em>{progress || avg ? 'ניחוש אחד לכל שחקן' : TEAM[team].seek}</em>
       </div>
-      {info != null ? (
+      {avg ? (
+        <>
+          <div className="fi-team-best">
+            <span>ממוצע הקבוצה</span>
+            <b key={avg.avg}><bdi>{Math.round(Number(avg.avg) || 0).toLocaleString('en-US')}</bdi></b>
+          </div>
+          <AvgBar avg={avg.avg} max={avg.max} />
+        </>
+      ) : progress ? (
+        <>
+          <div className="fi-team-best">
+            <span>ענו</span>
+            <b><bdi key={progress.n} className="sx-bump">{progress.n}</bdi> <small>מתוך {progress.of}</small></b>
+          </div>
+          <div className="fi-team-bar"><i style={{ width: `${progress.of ? Math.min(100, (progress.n / progress.of) * 100) : 0}%` }} /></div>
+        </>
+      ) : info != null ? (
         <div className="fi-team-best is-info"><span>{info}</span></div>
       ) : (
         <>
@@ -224,10 +242,17 @@ export function TeamPanel({ team, best = 0, n, info }) {
   );
 }
 
+// ממוצע הקבוצה על פס "מהקרח אל האש" (0 – קפוא בשמאל, max – בוער בימין)
+export function AvgBar({ avg, max = 1000, big = false }) {
+  const p = clamp((Number(avg) || 0) / Math.max(1, Number(max) || 1000), 0, 1);
+  return <div className={`fi-avgbar${big ? ' is-big' : ''}`} aria-hidden><i style={{ '--p': `${(p * 100).toFixed(1)}%` }} /></div>;
+}
+
 // ---- שחקן בעמודת הקבוצה: אייקון, שם, ומה שהוא שמע בטלפון בניחוש האחרון ----
 // last: { heat, trend, exact, at } · burst – הניחוש עכשיו נכנס · guess – הניחוש עצמו (רק בהדמיה) ·
 // waiting – "ממתין…" · tier: big / mid / dense (בצפוף: בלי שם ותגית; pop – בועה קצרה עם השם בזמן ניחוש)
-export function FiPlayer({ p, team, pos, w, tier = 'big', last, burst, guess, waiting, star, lost, cls = '', style, pop }) {
+// note – תגית מוכנה במקום מילת החום (ניחוש קבוצתי: "✓ ניחש" בזמן הסבב, האחוז והנקודות בסיום)
+export function FiPlayer({ p, team, pos, w, tier = 'big', last, burst, guess, waiting, star, lost, cls = '', style, pop, note }) {
   const word = last ? (last.exact ? 'פגיעה!' : bandWord(team, last.heat)) : null;
   const color = last ? (last.exact ? HIT_COLOR : WORD_COLOR[word]) : null;
   const arrow = last && !last.exact ? tempArrow(team, last.trend) : null;
@@ -245,7 +270,7 @@ export function FiPlayer({ p, team, pos, w, tier = 'big', last, burst, guess, wa
         {!named && arrow && <span key={`a${last.at}`} className={`fi-pl-arrow ${arrow.c}`} aria-hidden>{arrow.a}</span>}
       </span>
       {named && <FitText className="sx-ft-name" min={0.7} variants={nameVariants(p.name)} fitKey={w} />}
-      {named && (last ? (
+      {named && (note != null ? note : last ? (
         <span key={`t${last.at}`} className={`sx-ft-tag fi-tag${last.exact ? ' is-fire' : ''}`} style={{ '--c': color }}>
           <b>{word}</b>
           {arrow && <small className={arrow.c}>{arrow.a}</small>}
@@ -271,11 +296,18 @@ export function FiCaption({ tone, big, live, children }) {
     </div>
   );
 }
-// "מקישים עכשיו": מספר – בטווח (אם יש) ואחריו סולמית; מילה – כמה ספרות לפי סדר האותיות
-export function keysHint(kind, { min, max, length } = {}) {
-  if (kind === 'word') return <>{length} ספרות – לפי סדר האותיות</>;
-  if (min != null && max != null) return <>מספר בין {min} ל-{max} ואחריו <b>#</b></>;
-  return <>מספר ואחריו <b>#</b></>;
+// "מקישים עכשיו": מספר – בטווח (אם יש) ואחריו סולמית; מילה – כמה ספרות לפי סדר האותיות. single – ניחוש אחד לשחקן
+export function keysHint(kind, { min, max, length, single } = {}) {
+  const once = single ? <> · <b className="fi-once">ניחוש אחד</b></> : null;
+  if (kind === 'word') return <>{length} ספרות – לפי סדר האותיות{once}</>;
+  if (min != null && max != null) return <>מספר בין {min} ל-{max} ואחריו <b>#</b>{once}</>;
+  return <>מספר ואחריו <b>#</b>{once}</>;
+}
+// ניחוש קבוצתי: מי לקחה את הסבב (לפי הממוצע)
+export function singleCaption(res) {
+  const end = res.timeout ? '⏱ נגמר הזמן · ' : '✓ כולם ניחשו · ';
+  if (!res.team) return <>{end}🔥 <b>תיקו</b> – אותו ממוצע ❄</>;
+  return <>{end}{TEAM[res.team].ic} <b>{TEAM[res.team].name}</b> – הממוצע הגבוה יותר!</>;
 }
 // הסבב הוכרע: פגיעה / נגמר הזמן
 export function hitCaption(res, name) {
@@ -301,7 +333,7 @@ export function NumberCenter({ digits, answer, unit, feed }) {
           ))}
         </div>
       </div>
-      <div className="fi-feed">
+      {feed && <div className="fi-feed">
         {feed.map((e) => {
           const word = e.exact ? 'פגיעה!' : bandWord(e.team, e.heat);
           const arrow = e.exact ? null : tempArrow(e.team, e.trend);
@@ -318,7 +350,7 @@ export function NumberCenter({ digits, answer, unit, feed }) {
           );
         })}
         {!feed.length && <div className="sx-feed-empty">ממתינים לניחוש הראשון…</div>}
-      </div>
+      </div>}
     </>
   );
 }
@@ -388,7 +420,19 @@ export function RoundCard({ kicker, qid, text, rules, footer }) {
   );
 }
 // השורות של כרטיס הסבב
-export function roundRules(kind, { min, max, length, burnSec } = {}) {
+export function roundRules(kind, { min, max, length, burnSec, single } = {}) {
+  // ניחוש קבוצתי: כל שחקן מנחש פעם אחת, ציון הקבוצה = ממוצע הנקודות של חבריה
+  if (single) {
+    return [
+      kind === 'number'
+        ? (min != null && max != null
+          ? <>כל שחקן מקיש <b>פעם אחת</b> מספר בין <b>{min}</b> ל-<b>{max}</b> ואחריו סולמית</>
+          : <>כל שחקן מקיש <b>פעם אחת</b> מספר ואחריו סולמית</>)
+        : <>לכל מקש <b>אות אחת</b> · כל שחקן מקיש <b>פעם אחת</b> {length} ספרות לפי סדר האותיות</>,
+      <>ציון הקבוצה = <b>ממוצע הנקודות</b> של כל חבריה (מי שלא ניחש – 0)</>,
+      <>הקבוצה עם <b>הממוצע הגבוה</b> לוקחת את הסבב</>,
+    ];
+  }
   const out = kind === 'number'
     ? [
       min != null && max != null

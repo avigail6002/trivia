@@ -212,11 +212,13 @@ router.post('/:id/players/reset-points', handle((req) => {
 // ---------- יומן ותוצאות: כל ההקשות והניקוד של המשחק (קריאה בלבד) ----------
 const yemotLog = () => require('./yemot');
 // press_log_days – כמה ימים נשמר יומן ההקשות של ימות (לטקסט בלשונית הניקוי)
-router.get('/:id/report', handle((req) => ({ ...runs.report(gameId(req)), press_log_days: yemotLog().KEEP_DAYS })));
+// שאלת מילה: לכל הקשה גם הניחוש כמילה (game.reportWords); לכל פריט – האופן
+router.get('/:id/report', handle((req) => ({ ...game.reportWords(runs.report(gameId(req))), press_log_days: yemotLog().KEEP_DAYS })));
 
 // ---------- ריצות קודמות: התוצאות שנשמרו באיפוס / בהתחלה מחדש (services/gameRuns.js) ----------
 router.get('/:id/runs', handle((req) => { game.mustGame(gameId(req)); return runs.list(gameId(req)); }));
-router.get('/:id/runs/:runId', handle((req) => ({ ...runs.get(gameId(req), req.params.runId), press_log_days: yemotLog().KEEP_DAYS })));
+router.get('/:id/runs/:runId', handle((req) => ({ ...game.reportWords(runs.get(gameId(req), req.params.runId)), press_log_days: yemotLog().KEEP_DAYS })));
+
 // מחיקת ריצה – לארכיון (המנהלת יכולה לשחזר או למחוק לצמיתות משם)
 router.delete('/:id/runs/:runId', handle((req) => {
   const g = game.mustGame(gameId(req));

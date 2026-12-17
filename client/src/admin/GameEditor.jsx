@@ -6,7 +6,8 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import {
-  DEFAULT_SETTINGS, ELIM_PER_CHAPTER, GAME_TYPES, MINES, QTYPES, STATUS, TEAM_MODES, TEAM_Q, TEAM_WHO, fmtNum, hottestFirst, isBoomKind, isTeamKind, typeOf,
+  DEFAULT_SETTINGS, ELIM_PER_CHAPTER, GAME_TYPES, MINES, MODES, MODE_ORDER, QTYPES, STATUS, TEAM_MODES, TEAM_WHO,
+  baseType, boomReady, fmtNum, hottestFirst, isBoomKind, isOpenKind, isTeamKind, kindOf, modeOf, teamDemoUrl, typeOf,
 } from './heat.js';
 import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
@@ -18,7 +19,9 @@ let seq = 0;
 const newKey = () => `k${++seq}`;
 const newChapter = (patch = {}) => ({ key: `c${++seq}`, title: '', elim: true, ...patch });
 
-const qtype = (it) => typeOf(it.question?.type);
+// "הסוג בפועל" של פריט: שאלת מספר / מילה לפי האופן שלה במשחק (בום → boom, ניחוש קבוצתי → team_*) – docs/SPEC-modes.md §3.
+// כך כל הלוגיקה של הפרקים (בום סוגר פרק, שחקני גמר, שאלה קבוצתית לא מדיחה) עובדת כרגיל
+const qtype = (it) => kindOf(it.question?.type, it.mode);
 
 // כמה שחקנים בבום: מספר שלם 1–10 (בשדה מוקשים – עד 12), אחרת def
 const clampFin = (v, def = DEFAULT_SETTINGS.finalists, max = 10) => {
@@ -28,8 +31,9 @@ const clampFin = (v, def = DEFAULT_SETTINGS.finalists, max = 10) => {
 // שדה מוקשים: כמה מתמודדים לכל היותר (בבום רגיל – 10)
 const finMaxOf = (q) => (typeOf(q?.type) === 'mines' ? MINES.MAX_PLAYERS : 10);
 
+// שאלת מספר / מילה חדשה במשחק – ניחוש אישי (ברירת המחדל)
 function makeItem(q, ch) {
-  return { key: newKey(), question_id: q.id, question: q, played: false, ch };
+  return { key: newKey(), question_id: q.id, question: q, played: false, ch, mode: modeOf(q.type, null) };
 }
 
 // איך נבחרים שחקני הבום (דו־קרב באמצע פרק עם הדחות, או כל בום בפרק בלי הדחות)
@@ -66,7 +70,7 @@ const normText = (t) => String(t || '').replace(/[\u200e\u200f]/g, '').replace(/
 // מה שונה בין שתי שאלות באותו נוסח (תוכן והגדרות)
 const DIFF_FIELDS = [
   ['ניסוח', (q) => String(q.text || '').replace(/\s+/g, ' ').trim()],
-  ['סוג', (q) => typeOf(q.type)],
+  ['סוג', (q) => baseType(q.type)],
   ['אפשרויות', (q) => (q.options || []).map((o) => String(o.text || '').trim())],
   ['אחוזים', (q) => (q.options || []).map((o) => o.percent ?? null)],
   ['תשובה', (q) => [q.answer_value ?? null, q.unit || '']],
@@ -74,8 +78,7 @@ const DIFF_FIELDS = [
   ['שואלים על', (q) => q.ask_option ?? null],
   ['יעד הבום', (q) => [q.target ?? null, Boolean(q.target_prime)]],
   ['טווח לרמז', (q) => [q.range_min ?? null, q.range_max ?? null]],
-  ['המילה', (q) => [q.word || '', q.decoys || '']],
-  ['נקודות הסבב', (q) => [q.team_points ?? null, q.hit_bonus ?? null, q.burn_sec ?? null]],
+  ['המילה', (q) => [q.word || '', q.decoys || '', q.code || '']],
   ['זמן מענה', (q) => q.time_limit_sec ?? null],
   ['זמני הצגה', (q) => [q.show_sec ?? null, q.options_sec ?? null]],
   ['מדיה', (q) => (q.media || []).map((m) => [m.file, m.mode, m.sec || 0, m.caption || ''])],
@@ -88,7 +91,7 @@ function questionDiff(a, b) {
 
 // תקציר קצר של התשובה, לשורת פריט ולמאגר
 function answerHint(q) {
-  const t = typeOf(q?.type);
+  const t = baseType(q?.type);
   if (t === 'number') return q.answer_value != null ? `✓ ${fmtNum(q.answer_value)}${q.unit ? ` ${q.unit}` : ''}` : '';
   if (t === 'boom') return `${q.target != null ? `יעד ${q.target}` : 'הגרלה'}${q.target_prime ? ' · ראשוני' : ''}`;
   if (t === 'poll') return `${q.options?.length || 0} תשובות · שואלים על ${q.ask_option || 1}`;
@@ -96,8 +99,7 @@ function answerHint(q) {
     const safe = (q.options || []).filter((c) => c.ok).length;
     return `🔥 ${safe} · ❄ ${(q.options?.length || 0) - safe} · ${q.players || MINES.PLAYERS} מתמודדים`;
   }
-  if (t === 'team_number') return `✓ ${fmtNum(q.answer_value)}${q.unit ? ` ${q.unit}` : ''} · סבב ${q.time_limit_sec ?? TEAM_Q.SEC} שנ׳`;
-  if (t === 'team_word') return `🔤 ${q.word || '—'} · סבב ${q.time_limit_sec ?? TEAM_Q.SEC} שנ׳`;
+  if (t === 'word') return `🔤 ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
   return '';
 }
 
@@ -111,7 +113,7 @@ export default function GameEditor() {
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
-  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, show_sec: '', options_sec: '', team_mode: 'auto', team_who: 'all' });
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, show_sec: '', options_sec: '', teams: false, team_mode: 'auto', team_who: 'all' });
   const [timing, setTiming] = useState(null); // ברירות המחדל של המערכת לזמני ההצגה
   const [chapters, setChapters] = useState(() => [newChapter()]); // [{key, title, elim}] לפי הסדר
   const chaptersRef = useRef(chapters);
@@ -166,6 +168,8 @@ export default function GameEditor() {
         autoplay: Boolean(s.autoplay),
         show_sec: s.show_sec ?? '',
         options_sec: s.options_sec ?? '',
+        // משחק עם קבוצות (אש נגד קרח). משחק ישן בלי ההגדרה – דולקת אם יש בו ניחוש קבוצתי
+        teams: Boolean(s.teams) || (g.items || []).some((it) => modeOf(it.question?.type ?? it.type, it.mode) === 'team'),
         team_mode: TEAM_MODES[s.team_mode] ? s.team_mode : 'auto',
         team_who: TEAM_WHO[s.team_who] ? s.team_who : 'all',
       });
@@ -186,6 +190,7 @@ export default function GameEditor() {
       setChapters(chs.map(({ number, ...c }) => c));
       setItems((g.items || []).map((it) => ({
         key: newKey(), question_id: it.question_id, question: it.question, played: Boolean(it.played), ch: keyOf(Number(it.chapter)),
+        mode: modeOf(it.question?.type ?? it.type, it.mode),
       })));
     }
     setBaseline(null);
@@ -229,7 +234,8 @@ export default function GameEditor() {
       autoplay: Boolean(settings.autoplay),
       show_sec: settings.show_sec === '' || settings.show_sec == null ? null : Number(settings.show_sec),
       options_sec: settings.options_sec === '' || settings.options_sec == null ? null : Number(settings.options_sec),
-      // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
+      // משחק עם קבוצות: אופן החלוקה לקבוצות ומי משחק
+      teams: Boolean(settings.teams),
       team_mode: TEAM_MODES[settings.team_mode] ? settings.team_mode : 'auto',
       team_who: TEAM_WHO[settings.team_who] ? settings.team_who : 'all',
       stops: items.map((i) => i.question_id).filter((qid) => stops.has(qid)),
@@ -246,7 +252,7 @@ export default function GameEditor() {
         })),
     },
     chapters: groups.filter((g) => g.number != null).map((g) => ({ number: g.number, title: (g.title || '').trim() })),
-    items: groups.flatMap((g) => g.items.map((it) => ({ question_id: it.question_id, chapter: g.number }))),
+    items: groups.flatMap((g) => g.items.map((it) => ({ question_id: it.question_id, chapter: g.number, mode: modeOf(it.question?.type, it.mode) }))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [name, settings, groups, items, stops, boomFin, boomDraw]);
 
@@ -323,6 +329,27 @@ export default function GameEditor() {
 
   const selItem = selQid == null ? null : items.find((i) => i.question_id === selQid) || null;
   const toggleSel = (qid) => setSelQid((cur) => (cur === qid ? null : qid));
+
+  // אופן של שאלת מספר / מילה במשחק: בום / ניחוש אישי / ניחוש קבוצתי
+  const setMode = (key, mode) => setItems((list) => list.map((i) => (i.key === key && !i.played ? { ...i, mode } : i)));
+
+  // הדלקה / כיבוי של "משחק עם קבוצות". בכיבוי – ניחושים קבוצתיים עוברים לניחוש אישי (אם לא שוחקו)
+  const setTeams = async (on) => {
+    if (on) { setSettings((st) => ({ ...st, teams: true })); return; }
+    const teamItems = items.filter((i) => modeOf(i.question?.type, i.mode) === 'team');
+    if (teamItems.some((i) => i.played)) { toast('במשחק כבר שוחק ניחוש קבוצתי – אי אפשר לכבות את הקבוצות', 'error'); return; }
+    if (teamItems.length) {
+      const ok = await confirm({
+        title: 'כיבוי הקבוצות',
+        text: `${teamItems.length === 1 ? 'שאלה אחת במשחק משובצת' : `${teamItems.length} שאלות במשחק משובצות`} כניחוש קבוצתי. בלי קבוצות ${teamItems.length === 1 ? 'היא תעבור' : 'הן יעברו'} לניחוש אישי.`,
+        ok: 'כיבוי ומעבר לניחוש אישי', tone: 'warn',
+      });
+      if (!ok) return;
+      const keys = new Set(teamItems.map((i) => i.key));
+      setItems((list) => list.map((i) => (keys.has(i.key) ? { ...i, mode: 'individual' } : i)));
+    }
+    setSettings((st) => ({ ...st, teams: false }));
+  };
 
   const removeItem = (key) => {
     if (selItem?.key === key) setSelQid(null);
@@ -464,8 +491,8 @@ export default function GameEditor() {
   const editQuestion = (q) => { if (q?.id) setFormQ(q); };
 
 
-  // יש במשחק שאלות קבוצתיות – מציגים את הגדרות הקבוצות
-  const hasTeams = items.some((i) => isTeamKind(qtype(i)));
+  // משחק עם קבוצות – מציגים את הגדרות הקבוצות
+  const hasTeams = Boolean(settings.teams);
 
   // ---------- איפוס להגדרות מומלצות ----------
   const resetRecommended = async () => {
@@ -487,7 +514,7 @@ export default function GameEditor() {
       [<>⏱ <b>שעון ניחוש בבום</b> – 10 שניות</>, Number(settings.boom_guess_sec) === 10],
       [<>▶ <b>ריצה ידנית</b> – המנחה מתקדם בלחיצה (הריצה האוטומטית כבויה)</>, !settings.autoplay],
       [<>✋ <b>ביטול כל העצירות</b> שסומנו לפני שאלות</>, stops.size === 0],
-      ...(hasTeams ? [[<>🔥❄ <b>קבוצות: חלוקה אוטומטית</b>, וכל השחקנים משחקים בשאלות הקבוצתיות</>, settings.team_mode === 'auto' && settings.team_who === 'all']] : []),
+      ...(hasTeams ? [[<>🔥❄ <b>קבוצות: חלוקה אוטומטית</b>, וכל השחקנים משחקים בניחושים הקבוצתיים</>, settings.team_mode === 'auto' && settings.team_who === 'all']] : []),
       [<>⏱ <b>זמן מענה אחיד – {RECOMMENDED_TIME} שניות</b> לכל שאלות המשחק</>, timeQs.length === 0,
         timeQs.length ? `${timeQs.length} שאלות ישתנו – גם במאגר, ונשמר מיד` : ''],
     ];
@@ -542,8 +569,16 @@ export default function GameEditor() {
       if (s[k] !== null && s[k] !== undefined && !(s[k] >= 0 && s[k] <= 120)) return `${l} צריך להיות בין 0 ל-120 שניות (או ריק)`;
     }
     if (Object.values(s.boom_draw).some((d) => d.from === 'list' && !d.ids.length)) return 'בהגרלה מרשימת שמות צריך לסמן לפחות שחקן אחד';
+    // כמו הבדיקות בשרת (docs/SPEC-modes.md §1)
+    const teamBad = flowItemsOf().find((it) => modeOf(it.question?.type, it.mode) === 'team');
+    if (teamBad && !s.teams) return `ניחוש קבוצתי זמין רק במשחק עם קבוצות – הדליקו "משחק עם קבוצות" או שנו את האופן של שאלה ${teamBad.no}`;
+    const noBoom = flowItemsOf().find((it) => modeOf(it.question?.type, it.mode) === 'boom' && !boomReady(it.question));
+    if (noBoom) return `בום על שאלת מספר – התשובה חייבת להיות מספר שלם (0 עד 999,999,999). שאלה ${noBoom.no}: שנו את האופן או ערכו את התשובה`;
     return '';
   };
+
+  // הפריטים לפי סדר הערב, עם המספר שלהם (להודעות)
+  const flowItemsOf = () => groups.flatMap((g) => g.items).map((it, i) => ({ ...it, no: i + 1 }));
 
   const save = async () => {
     const msg = validate();
@@ -618,7 +653,7 @@ export default function GameEditor() {
   const cats = [...new Set(pool.map((q) => q.category).filter(Boolean))].sort();
   const s = poolSearch.trim();
   const available = pool.filter((q) => !inGame.has(q.id)
-    && (!poolType || typeOf(q.type) === poolType)
+    && (!poolType || baseType(q.type) === poolType)
     && catMatch(poolCat, q)
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && isBoomKind(q.type)).length;
@@ -673,7 +708,7 @@ export default function GameEditor() {
         <div className="card flow-card">
           <div className="flow-card-head">
             <b>רצף הערב</b>
-            <span className="flow-legend">{GAME_TYPES.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')} · כל פרק – עם הדחות או בלי</span>
+            <span className="flow-legend">{GAME_TYPES.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')}{settings.teams ? ` · ${MODES.team.icon} ${MODES.team.label}` : ''} · כל פרק – עם הדחות או בלי</span>
           </div>
           <FlowStrip
             items={flowItems} chapters={flowChapters}
@@ -770,12 +805,20 @@ export default function GameEditor() {
               </div>
             </div>
 
-            {/* קבוצות: רק כשיש במשחק שאלות קבוצתיות */}
+            {/* משחק עם קבוצות: מאפשר לשבץ שאלת מספר / מילה כניחוש קבוצתי. הגדרות הקבוצות – רק כשהוא דולק */}
+            <label className={`choice auto-choice ${settings.teams ? 'on' : ''}`}>
+              <input type="checkbox" checked={Boolean(settings.teams)} onChange={(e) => setTeams(e.target.checked)} />
+              <b>🔥❄ משחק עם קבוצות (אש נגד קרח)</b>
+              <small>
+                האולם מתחלק לשתי קבוצות, ואפשר לשבץ שאלת מספר או מילה באופן <b>ניחוש קבוצתי</b>: כל שחקן מנחש פעם אחת, וציון הקבוצה הוא הממוצע של חבריה.
+                ניחוש קבוצתי לא מדיח ולא נספר בניקוד הפרק – רק בטבלת הערב.
+              </small>
+            </label>
             {hasTeams && (
               <div className="team-settings">
                 <h3>🔥 קבוצות (אש נגד קרח) ❄</h3>
                 <p className="hint">
-                  במשחק יש שאלות קבוצתיות: האולם מתחלק לשתי קבוצות, וכל שאלה קבוצתית היא סבב אחד. בלוח המנחה רואים את הקבוצות ואפשר להעביר שחקנים, להגריל ולשנות את ההגדרות גם באמצע הערב.
+                  האולם מתחלק לשתי קבוצות, וכל ניחוש קבוצתי הוא סבב אחד. בלוח המנחה רואים את הקבוצות ואפשר להעביר שחקנים, להגריל ולשנות את ההגדרות גם באמצע הערב.
                 </p>
                 <p className="hint">
                   👥 במסך, בכל קבוצה: עד 8 – אייקונים גדולים עם שם; 9–20 – קטנים עם שם; 21–60 – רשת צפופה בלי שמות (השם קופץ כשמנחשים).
@@ -794,7 +837,7 @@ export default function GameEditor() {
                   </div>
                 </div>
                 <div className="field">
-                  <label>מי משחק בשאלות הקבוצתיות?</label>
+                  <label>מי משחק בניחושים הקבוצתיים?</label>
                   <div className="choice-cards">
                     {Object.entries(TEAM_WHO).map(([k, m]) => (
                       <label key={k} className={`choice ${settings.team_who === k ? 'on' : ''}`}>
@@ -806,8 +849,9 @@ export default function GameEditor() {
                   </div>
                 </div>
                 <p className="hint team-settings-note">
-                  השאלות הקבוצתיות לא מדיחות ולא נספרות בניקוד הפרק – הנקודות (לקבוצה המנצחת ולפוגע) נכנסות לטבלת הערב בלבד, והן נקבעות בכל שאלה.
-                  מומלץ: פרק נפרד של שאלות קבוצתיות (למשל פרק פתיחה או הפסקה בין פרקים), או לפני הבום של הפרק.
+                  הניחושים הקבוצתיים לא מדיחים ולא נספרים בניקוד הפרק – ציון הקבוצה נכנס לטבלת הערב בלבד, לכל מי שניחש בה.
+                  מומלץ: פרק נפרד של ניחושים קבוצתיים (למשל פרק פתיחה או הפסקה בין פרקים), או לפני הבום של הפרק.
+                  {!items.some((i) => modeOf(i.question?.type, i.mode) === 'team') && <> עוד אין במשחק ניחוש קבוצתי – בחרו "🔥 קבוצתי" ליד שאלת מספר או מילה ברשימה.</>}
                 </p>
               </div>
             )}
@@ -919,7 +963,7 @@ export default function GameEditor() {
                     </div>
                     {chItems.length > 0 && (
                       <span className={`chapter-status ${g.ok ? 'ok' : 'warn'}`}>
-                        {g.teamOnly ? <>🔥❄ פרק קבוצתי · {g.teams === 1 ? 'שאלה אחת' : `${g.teams} שאלות`}</>
+                        {g.teamOnly ? <>🔥❄ פרק קבוצתי · {g.teams === 1 ? 'ניחוש אחד' : `${g.teams} ניחושים`}</>
                           : g.elim
                           ? <>{g.elimQs} שאלות הדחה{g.booms ? ` + ${g.booms === 1 ? 'בום' : `${g.booms} בומים`}` : ''}</>
                           : <>{g.questions} שאלות{g.booms ? ` · ${g.booms === 1 ? 'בום' : `${g.booms} בומים`} בהגרלה 🎲` : ''}</>}
@@ -952,11 +996,11 @@ export default function GameEditor() {
                   {!isCol && <>
                   <p className="hint chapter-explain">
                     {g.teamOnly
-                      ? <>🔥❄ <b>פרק קבוצתי</b>: רק שאלות קבוצתיות – אין הדחות ואין מנצח בפרק. במסך סוף הפרק מוצגת תוצאת הקבוצות.</>
+                      ? <>🔥❄ <b>פרק קבוצתי</b>: רק ניחושים קבוצתיים – אין הדחות ואין מנצח בפרק. במסך סוף הפרק מוצגת תוצאת הקבוצות.</>
                       : g.elim
                       ? (last ? <>ההדחות מצמצמות את השחקנים עד ש-<b>{finOf(last.question_id)}</b> מגיעים לבום האחרון, והוא מכריע את המנצח בפרק.</> : 'אין בפרק שאלת בום – לא יהיו הדחות, והמנצח בפרק לפי הניקוד.')
                       : <>אין הדחות: כולם עונים על כל השאלות. בכל בום – דו־קרב בין שחקנים מוגרלים, והזוכה מקבל בונוס. <b>המנצח בפרק – לפי הניקוד בפרק</b> (כולל בונוסי הבום).</>}
-                    {!g.teamOnly && g.teams > 0 && <> השאלות הקבוצתיות 🔥❄ לא מדיחות ולא נספרות בניקוד הפרק – רק בטבלת הערב.</>}
+                    {!g.teamOnly && g.teams > 0 && <> הניחושים הקבוצתיים 🔥❄ לא מדיחים ולא נספרים בניקוד הפרק – רק בטבלת הערב.</>}
                   </p>
                   {g.warnings.length > 0 && (
                     <ul className="chapter-warn">{g.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
@@ -966,13 +1010,14 @@ export default function GameEditor() {
                       counter += 1;
                       const isB = isBoomKind(qtype(it));
                       const isM = qtype(it) === 'mines';   // שדה מוקשים – סוג של בום
-                      const isT = isTeamKind(qtype(it));   // שאלה קבוצתית – לא שאלת הדחה ולא בום
+                      const isT = isTeamKind(qtype(it));   // ניחוש קבוצתי – לא שאלת הדחה ולא בום
+                      const isOpen = isOpenKind(it.question?.type);   // שאלת מספר / מילה – בוחרים לה אופן
                       if (!isB && !isT) qNo += 1;
                       const decider = isB && isDecider(g, it);
                       const beforeLast = last && k < g.lastBoom;
-                      const kindWord = isM ? 'שדה מוקשים' : 'בום';
+                      const kindWord = isM ? 'שדה מוקשים' : isOpen ? `בום ${baseType(it.question?.type) === 'word' ? 'מילה' : 'מספר'}` : 'בום';
                       const role = isT
-                        ? (k > g.lastBoom && g.lastBoom >= 0 && g.elim ? 'שאלה קבוצתית · ⚠ אחרי הבום האחרון' : 'שאלה קבוצתית · 🔥 אש נגד קרח ❄ · לא מדיחה')
+                        ? (k > g.lastBoom && g.lastBoom >= 0 && g.elim ? 'ניחוש קבוצתי · ⚠ אחרי הבום האחרון' : 'ניחוש קבוצתי · 🔥 אש נגד קרח ❄ · לא מדיח')
                         : isB
                         ? (decider ? (g.endsWithBoom ? `${kindWord} · מכריע את המנצח בפרק` : `${kindWord} · ⚠ יש אחריו שאלות – ראו אזהרה`) : g.elim ? `${kindWord} · דו־קרב בונוס (הפרק ממשיך)` : `${kindWord} · דו־קרב בין מוגרלים`)
                         : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elimQs}` : `שאלה ${qNo}`;
@@ -1001,6 +1046,7 @@ export default function GameEditor() {
                           onStop={() => toggleStop(it.question_id)}
                           onEdit={() => editQuestion(it.question)}
                         >
+                          {isOpen && <ModePick it={it} teams={Boolean(settings.teams)} onChange={(m) => setMode(it.key, m)} />}
                           {isB && (
                             <div className="boom-settings">
                               <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : 'כמה שחקנים משתתפים בדו־קרב'}>
@@ -1068,7 +1114,7 @@ export default function GameEditor() {
           <div className="pool-filters">
             <div className="seg small">
               {[['', 'הכול'], ...GAME_TYPES.map((t) => [t, QTYPES[t].icon])].map(([v, l]) => (
-                <button key={v} type="button" title={v ? QTYPES[v].label : 'הכול'} className={poolType === v ? 'on' : ''} onClick={() => setPoolType(v)}>{l}</button>
+                <button key={v} type="button" title={v ? `${QTYPES[v].label}${isOpenKind(v) ? ' – במשחק: בום / ניחוש אישי / ניחוש קבוצתי' : ''}` : 'הכול'} className={poolType === v ? 'on' : ''} onClick={() => setPoolType(v)}>{l}</button>
               ))}
             </div>
             {cats.length > 0 && (
@@ -1077,7 +1123,7 @@ export default function GameEditor() {
           </div>
           <ul className="pool-list">
             {available.map((q) => {
-              const t = typeOf(q.type);
+              const t = baseType(q.type);
               const hot = t === 'choice' ? hottestFirst(q.options)[0] : null;
               const hint = answerHint(q);
               const dup = dupOf(q);
@@ -1101,7 +1147,7 @@ export default function GameEditor() {
                   <div className="pool-body">
                     <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>
                     <div className="pool-meta">
-                      <TypeBadge type={q.type} />
+                      <TypeBadge type={t} />
                       {q.category && <span className="badge badge-cat">{q.category}</span>}
                       {hot && <HeatChip percent={hot.percent ?? 0} text={hot.text} showName={false} />}
                       {hint && <span className="badge">{hint}</span>}
@@ -1215,11 +1261,48 @@ function BoomPick({ d, n, players, onChange, mid = false }) {
   );
 }
 
+// אופן של שאלת מספר / מילה במשחק: 💥 בום (סיום פרק) / 👤 ניחוש אישי / 🔥 ניחוש קבוצתי.
+// קבוצתי – רק במשחק עם קבוצות; בום על שאלת מספר – רק כשהתשובה מספר שלם (חייבים לפגוע בה בדיוק)
+function ModePick({ it, teams, onChange }) {
+  const q = it.question || {};
+  const cur = modeOf(q.type, it.mode);
+  const canBoom = boomReady(q);
+  const whyOff = (m) => {
+    if (it.played) return 'השאלה שוחקה – האופן נעול';
+    if (m === 'team' && !teams) return 'ניחוש קבוצתי זמין רק במשחק עם קבוצות – הדליקו "משחק עם קבוצות (אש נגד קרח)" בהגדרות המשחק';
+    if (m === 'boom' && !canBoom) return 'בום על שאלת מספר – התשובה חייבת להיות מספר שלם (0 עד 999,999,999). ערכו את התשובה כדי לאפשר';
+    return '';
+  };
+  return (
+    <div className="item-mode" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', padding: '6px 12px 8px', borderTop: '1px dashed var(--line)' }}>
+      <small className="sub-note">אופן במשחק:</small>
+      <span className="seg small" role="radiogroup" aria-label="אופן השאלה במשחק">
+        {MODE_ORDER.map((m) => {
+          const why = whyOff(m);
+          const off = Boolean(why) && cur !== m;
+          return (
+            <button
+              key={m} type="button" role="radio" aria-checked={cur === m} className={cur === m ? 'on' : ''}
+              disabled={off || it.played} title={why || `${MODES[m].label} – ${MODES[m].desc}`}
+              style={off ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+              onClick={() => { if (cur !== m) onChange(m); }}
+            >{MODES[m].icon} {MODES[m].short}</button>
+          );
+        })}
+      </span>
+      {cur && <a className="btn btn-ghost btn-sm" href={teamDemoUrl(q).replace('/screen/demo-fireice#', `/screen/demo-modes?mode=${cur}#`)} target="_blank" rel="noopener noreferrer" title={`הדמיה של השאלה על מסך ההקרנה – ${MODES[cur].label} (בחלון חדש)`}>▶ איך זה נראה</a>}
+      {cur === 'boom' && !canBoom && <small className="field-error" role="alert">⚠ בום על שאלת מספר – התשובה חייבת להיות מספר שלם (0 עד 999,999,999)</small>}
+      {cur !== 'boom' && !canBoom && <small className="sub-note">💥 בום – רק כשהתשובה מספר שלם</small>}
+      {cur !== 'team' && !teams && <small className="sub-note">🔥 קבוצתי – רק במשחק עם קבוצות</small>}
+    </div>
+  );
+}
+
 // drop: 'before' / 'after' – קו שמראה איפה תיכנס שאלה שנגררת מהמאגר.
 // selected: השאלה המסומנת – לחיצה על השורה (לא על הטקסט או הכפתורים) מסמנת / מבטלת
 function ItemRow({ it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
   const q = it.question || {};
-  const t = typeOf(q.type);
+  const t = qtype(it);   // הסוג בפועל – שאלת מספר / מילה באופן בום נראית כמו בום
   const locked = it.played;
   const hint = answerHint(q);
   const selTitle = selected ? 'ביטול הסימון' : 'סימון – שאלות שמוסיפים מהמאגר ייכנסו אחרי השאלה הזו';
@@ -1241,7 +1324,7 @@ function ItemRow({ it, n, role, dragging, flash, drop, selected, onSelect, onDra
         <div className="item-text">
           <div className="pick-text is-editable" title="לחיצה לעריכת השאלה" onClick={onEdit}>{q.text || `שאלה ${it.question_id}`}</div>
           <div className="item-meta">
-            <TypeBadge type={q.type} />
+            <TypeBadge type={baseType(q.type)} />
             <span className={`role-label ${isBoomKind(t) ? 'boom' : ''} ${isTeamKind(t) ? 'team' : ''}`}>{role}</span>
             {hint && <small className="sub-note">{hint}</small>}
             {locked && <small className="sub-note">שוחקה – נעולה</small>}

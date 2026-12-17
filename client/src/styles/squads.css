@@ -136,9 +136,9 @@
 .wb-panel .sx-qtext { flex: none; }
 .wb-pad-h { flex: none; display: flex; flex-direction: column; gap: .3rem; font-size: 1.6rem; font-weight: 700; color: #FFD9B0; line-height: 1.2; }
 .wb-pad-h b { align-self: flex-start; padding: .05rem .9rem; border-radius: 1rem; background: rgba(255,90,10,.22); color: #FFB37A; font-size: 1.7rem; animation: sx-bump .5s cubic-bezier(.3,.7,.4,1.6); }
-.wb-pad { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; direction: rtl; }
+.wb-pad { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; direction: ltr; }   /* 1 למעלה משמאל – כמו בטלפון */
 .wb-tile {
-  position: relative; height: 5.2rem; border-radius: 1.1rem; display: grid; place-items: center; overflow: hidden;
+  direction: rtl; position: relative; height: 5.2rem; border-radius: 1.1rem; display: grid; place-items: center; overflow: hidden;
   background: rgba(255,255,255,.08); border: .14rem solid rgba(255,210,122,.35); transition: opacity .6s, background .6s, border-color .6s;
 }
 .wb-tile b { font-family: var(--head); font-size: 3.2rem; font-weight: 900; color: #fff; line-height: 1; }
@@ -160,6 +160,57 @@
 .wb-stage.is-dense .wb-tile { height: 4rem; }
 .wb-stage.is-dense .wb-tile b { font-size: 2.6rem; }
 .wb-stage.is-dense .wb-pad { gap: .45rem; }
+
+/* ---- מהקרח אל האש: מראה האייקון לפי הניחוש האחרון (קפוא → קר → פושר → חם → רותח → פגיעה) ---- */
+.wb-pl-av::before { content: ''; position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .8s; }
+.wb-pl.is-t-frozen .wb-pl-av::before, .wb-pl.is-t-cold .wb-pl-av::before {
+  inset: -5%; z-index: 1; opacity: 1;
+  background: radial-gradient(circle at 30% 24%, rgba(240,250,255,.6), rgba(170,220,250,.2) 40%, transparent 62%),
+    radial-gradient(circle at 72% 78%, rgba(200,235,255,.35), transparent 45%);
+  box-shadow: inset 0 0 calc(var(--av) * .2) rgba(200,235,255,.75);
+}
+.wb-pl.is-t-cold .wb-pl-av::before { opacity: .5; }
+.wb-pl.is-t-frozen .sx-av { filter: saturate(.5) brightness(.9); transition: filter .8s; }
+.wb-pl.is-t-hot .wb-pl-av::before, .wb-pl.is-t-boil .wb-pl-av::before, .wb-pl.is-t-fire .wb-pl-av::before {
+  inset: -26%; z-index: -1; opacity: 1; background: radial-gradient(circle, rgba(255,138,31,.55), transparent 68%);
+  animation: wb-heat 1.8s ease-in-out infinite alternate;
+}
+.wb-pl.is-t-boil .wb-pl-av::before { inset: -34%; background: radial-gradient(circle, rgba(255,210,122,.7), rgba(255,90,10,.55) 40%, transparent 70%); animation-duration: .6s; }
+.wb-pl.is-t-fire .wb-pl-av::before { inset: -40%; background: radial-gradient(circle, rgba(255,246,208,.85), rgba(255,190,60,.6) 40%, transparent 70%); }
+@keyframes wb-heat { from { scale: .92; opacity: .75; } to { scale: 1.08; opacity: 1; } }
+.wb-pl.is-t-frozen .wb-pl-tag, .wb-pl.is-t-cold .wb-pl-tag { background: color-mix(in srgb, var(--c) 22%, rgba(6,16,34,.92)); }
+.wb-pl.is-out .wb-pl-in { opacity: .72; }
+.wb-pl.is-out .wb-pl-tag small { color: #CDEFFF; }
+/* ניחוש חדש: התחמם – גל חום שמתרחב ועולה; התקרר – טבעת כפור שמתכווצת */
+.wb-fx { position: absolute; inset: -8%; z-index: 2; border-radius: 50%; pointer-events: none; }
+.wb-fx.is-warmer { border: .25rem solid #FFB347; box-shadow: 0 0 1.6rem rgba(255,138,31,.9); animation: wb-fx-warm .9s ease-out forwards; }
+.wb-fx.is-colder { border: .25rem solid #BFE6FF; box-shadow: 0 0 1.6rem rgba(143,208,245,.9), inset 0 0 1.4rem rgba(191,230,255,.6); animation: wb-fx-cold 1s ease-out forwards; }
+@keyframes wb-fx-warm { from { scale: 1; opacity: 1; translate: 0 0; } to { scale: 1.9; opacity: 0; translate: 0 -1.4rem; } }
+@keyframes wb-fx-cold { from { scale: 1.9; opacity: 0; } 40% { opacity: 1; } to { scale: 1; opacity: 0; } }
+/* כמעט! (90%+ בלי פגיעה) */
+.wb-near {
+  position: absolute; left: 50%; top: -42%; translate: -50% 0; z-index: 5; padding: 0 .8rem; border-radius: 1rem; white-space: nowrap;
+  font-family: var(--head); font-weight: 900; font-size: max(1.5rem, calc(var(--av) * .24)); line-height: 1.3; color: #FFF1C9;
+  background: linear-gradient(180deg, #FF8A1F, #C8360A); box-shadow: 0 0 1.4rem rgba(255,90,10,.85);
+  animation: wb-near 2.6s cubic-bezier(.3,.7,.4,1.5) forwards;
+}
+.wb-pl.is-up .wb-near { top: auto; bottom: -42%; }
+@keyframes wb-near { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.15; } 22% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* המילה שניחש – בתגית, בפיד ובכותרת */
+.wb-pl-w { font-size: max(1.5rem, calc(var(--av) * .24)); }
+.wb-stage.is-crowd .wb-pl-w { font-size: 1.25rem; }
+.wb-feed-w { flex: none; font-size: 1.5rem; }
+.wb-hit-sub .sx-wm { font-size: 2.2rem; vertical-align: middle; }
+/* אף אחד לא פיצח: כפור על כל המסך והמילה בקרח */
+.wb-frost-flash { position: absolute; inset: 0; background: radial-gradient(70% 70% at 38% 50%, rgba(240,252,255,.9), rgba(140,215,255,.45) 45%, rgba(30,100,255,0) 80%); animation: sx-flash-soft .9s ease-out forwards; }
+.wb-fail::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 38% 50%, transparent 40%, rgba(120,190,240,.2) 72%, rgba(200,235,255,.34));
+  animation: sx-fade-in-full 1.2s .5s both;
+}
+.wb-hit-head.is-fail .sx-hit-kicker { color: #DDF6FF; text-shadow: 0 0 2rem rgba(62,197,255,.9); }
+.wb-hit-head.is-fail .sx-hit-sub { color: #CDEFFF; }
+.wb-word.is-ice .wb-word-sq span.is-on { background: linear-gradient(180deg, #F0FBFF, #8FD0F5); color: #0B2A4A; box-shadow: 0 0 2.4rem rgba(143,208,245,.8); }
 
 /* ==========================================================================
    מסכי משחק הקבוצות

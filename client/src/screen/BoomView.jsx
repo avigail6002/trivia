@@ -142,7 +142,9 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
     let px = x, py = y, k = 1;
     if (isWinner && hitPhase >= 3) { px = (galW + W - PANEL_W * rem) / 2; py = H * 0.6; k = 13 / av; }
     const champ = isWinner && hitPhase >= 3; // בזום: השם והבונוס מוצגים בגדול מתחת
-    items.push({ p, x: px, y: py, av, k, cls, z: isWinner ? 6 : 4, dur: champ ? 1300 : 900, extra, tag: champ ? null : tag, name: !champ, nw: slot - 0.4 });
+    // משחק עם קבוצות (אש נגד קרח): תג הקבוצה על כל שחקן גמר (boom.teams)
+    const team = boom.teams?.[p.id] ?? p.team ?? null;
+    items.push({ p: team !== (p.team ?? null) ? { ...p, team } : p, x: px, y: py, av, k, cls, z: isWinner ? 6 : 4, dur: champ ? 1300 : 900, extra, tag: champ ? null : tag, name: !champ, nw: slot - 0.4 });
 
     if (last && prev && !hit) {
       const y0 = yOf(unit01(prev.heat) ?? 0);

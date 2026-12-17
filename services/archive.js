@@ -8,7 +8,7 @@
 // קבצים (תמונות שחקנים, קבצים מצורפים לפניות, אסמכתאות) נמחקים מהדיסק רק במחיקה לצמיתות.
 const fs = require('node:fs');
 const path = require('node:path');
-const { db, AVATAR_DIR, TICKET_DIR, RECEIPT_DIR } = require('../db');
+const { db, AVATAR_DIR, TICKET_DIR, RECEIPT_DIR, migrateModes } = require('../db');
 
 class ArchiveError extends Error {
   constructor(message, status = 400) {
@@ -162,7 +162,7 @@ function insertRows(snap) {
 }
 
 // ---------- הכנסה לארכיון ----------
-const QTYPES = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'בום', mines: 'שדה מוקשים', team_number: 'מספר קבוצתי', team_word: 'מילה קבוצתית' };
+const QTYPES = { choice: 'אמריקאית', number: 'שאלת מספר', word: 'שאלת מילה', poll: 'סקר', boom: 'בום', mines: 'שדה מוקשים' };
 const accountOf = (id) => (id ? db.prepare('SELECT id, name, email FROM accounts WHERE id = ?').get(Number(id)) : null);
 
 // מה מוצג ברשימה: כותרת, פרט משני, הלקוח, מונים, קבצים בדיסק
@@ -349,6 +349,8 @@ function restoreOne(e) {
   checkRestorable(e, row);
   if (row.google_sub && db.prepare('SELECT 1 FROM accounts WHERE google_sub = ?').get(row.google_sub)) row.google_sub = null;
   const skipped = insertRows(snap);
+  // עותק מלפני שאלת המספר / המילה באופנים (docs/SPEC-modes.md): שאלות קבוצתיות שחזרו מומרות כמו בהפעלת השרת
+  migrateModes();
   if (e.kind === 'game') {
     const game = require('./game');
     game.claimCode(game.getGame(e.ref_id));   // הקוד של המשחק אולי כבר ניתן למשחק אחר – מקבל קוד חדש

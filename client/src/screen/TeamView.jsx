@@ -6,9 +6,12 @@ import { useOnce, usePreClock } from './hooks.js';
 import { GoFlash, KeyHint, PreDock, PreRing, PreTicker, hasPreTimer } from './PreView.jsx';
 import { FireIceFX } from './fireiceFx.js';
 import {
-  CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard, isLatinText,
-  bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, targetFor, teamLayout, tilePos,
+  AvgBar, CONFETTI, FiCaption, FiFinal, FiPlayer, FiResult, FiScore, FiTopBar, NumberCenter, RoundCard, TEAM, TeamBadge, TeamPanel, WordBoard, isLatinText,
+  bandLevel, bandToast, burnToast, clamp, hitCaption, keysHint, roundRules, shotFrom, singleCaption, targetFor, teamLayout, tilePos,
 } from './fireice.jsx';
+import { WordMarks } from './parts.jsx';
+import { guessWord, heatColor, keysOf, nameVariants } from './heat.js';
+import FitText from '../components/FitText.jsx';
 
 // ===== "אש נגד קרח" במשחק החי (שאלות קבוצתיות: team_number / team_word) =====
 // כל המצב מגיע מהשרת (state.team, state.teams, players[i].team – ראו docs/SPEC-teams.md חלק ב'),
@@ -55,8 +58,22 @@ export function teamPhase(state, now) {
 export function teamLead(state) {
   const t = state.team;
   if (!t || !['team', 'team_end'].includes(state.stage)) return 0;
+  // ניחוש קבוצתי (ניחוש אחד לשחקן): בזמן הסבב בלי חום; בסיום – לפי הממוצעים
+  if (t.single) {
+    const r = t.result?.teams;
+    if (!r) return 0;
+    const f = Number(r.fire?.avg) || 0;
+    const i = Number(r.ice?.avg) || 0;
+    return clamp(((f - i) / Math.max(1, f, i)) * 1.5, -1, 1);
+  }
   return clamp((heatOf(t.best?.fire) - heatOf(t.best?.ice)) * 3, -1, 1);
 }
+
+// ניחוש קבוצתי: מי כבר ניחש (בזמן הסבב השרת שולח רק את הכמויות – ולפעמים גם מי)
+const answeredIds = (t) => new Set([...Object.keys(t?.last || {}), ...(t?.log || []).map((e) => String(e.pid))]);
+// התוצאה של שחקן בסיום: { heat, pts, text, marks }
+const lastOf = (t, pid) => t?.last?.[pid] ?? t?.last?.[String(pid)] ?? null;
+const fmtPts = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
 
 // שעון שרת שמתעדכן כל 100ms (בהקפאה serverNow עומד – והכול עומד איתו)
 function useServerTick(serverNow, ms = 100) {
@@ -74,6 +91,9 @@ export default function TeamView({ state, serverNow, overlay = false }) {
   const now = useServerTick(serverNow);
   const phase = overlay || !t ? 'teams' : teamPhase(state, now);
   const kind = t?.kind === 'word' ? 'word' : 'number';
+  // ניחוש קבוצתי (docs/SPEC-modes.md §6): ניחוש אחד לשחקן, ציון הקבוצה = ממוצע. בזמן הסבב – בלי חום, רק כמה ענו
+  const single = !!t?.single;
+  const board = state.question?.board || null;   // לוח האותיות (גם מ-question.board)
   const idx = t?.index ?? state.index;
   const res = t?.result || null;
   const inRound = phase !== 'teams' && !!t;
@@ -118,7 +138,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
   const canvasRef = useRef(null);
   const fxRef = useRef(null);
   const live = useRef({});
-  live.current = { phase, paused: !!state.paused, close: Math.max(bestFire, bestIce), endAt: t?.end_at ?? 0, serverNow };
+  live.current = { phase, paused: !!state.paused, close: single ? 0 : Math.max(bestFire, bestIce), endAt: t?.end_at ?? 0, serverNow };
   useEffect(() => {
     const fx = new FireIceFX(canvasRef.current);
     fxRef.current = fx;
@@ -171,7 +191,11 @@ export default function TeamView({ state, serverNow, overlay = false }) {
       if (phase === 'card') { sound.play('whoosh'); later(250, () => sound.play('open')); }
       if (phase === 'play' && was === 'card') { sound.play('go'); setGoKey(`${idx}`); later(2000, () => setGoKey(null)); }
       if (phase === 'hit' && res) {
-        if (res.timeout || !res.team) {
+        // ניחוש קבוצתי: החשיפה – מי לקחה לפי הממוצע
+        if (single) {
+          sound.play('reveal');
+          if (res.team) { fx?.winFx(res.team); later(300, () => sound.play(res.team === 'fire' ? 'ignite' : 'freeze')); }
+        } else if (res.timeout || !res.team) {
           sound.play('timeup');
           if (res.team) { fx?.winFx(res.team); later(200, () => sound.play(res.team === 'fire' ? 'ignite' : 'freeze')); }
         }
@@ -196,21 +220,32 @@ export default function TeamView({ state, serverNow, overlay = false }) {
         const team = e.team || at?.team;
         if (!team) continue;
         const from = at ? shotFrom(team, at.pos) : { x: team === 'fire' ? 104 : 16, y: 40 };
-        if (e.exact) S.exactShot = true;
+        if (e.exact && !single) S.exactShot = true;
+        // ניחוש קבוצתי: בלי חום בזמן הסבב – כל ניחוש יורה באותה עוצמה
         fx.shoot({
-          team, from, heat: Number(e.heat) || 0, exact: !!e.exact,
-          onLand: e.exact ? () => {
+          team, from, heat: single ? 0.35 : Number(e.heat) || 0, exact: !single && !!e.exact,
+          onLand: e.exact && !single ? () => {
             fx.winFx(team);
             sound.play('boom');
             sound.play(team === 'fire' ? 'ignite' : 'freeze');
             if (team === 'ice') later(250, () => sound.play('shatter'));
           } : undefined,
         });
-        if (e.exact) sound.play('swoosh');
+        if (e.exact && !single) sound.play('swoosh');
       }
     }
+    // ניחוש קבוצתי בלי רשימת ניחושים: יריה מהצד של הקבוצה על כל תשובה חדשה (לפי הכמויות)
+    const ans = single ? { fire: Number(t?.answered?.fire) || 0, ice: Number(t?.answered?.ice) || 0 } : null;
+    if (ans && sameItem && S.ans && fx && phase === 'play' && !log.length) {
+      for (const team of ['fire', 'ice']) {
+        for (let k = 0; k < Math.min(6, ans[team] - S.ans[team]); k++) {
+          fx.shoot({ team, from: { x: team === 'fire' ? 104 : 16, y: 34 + k * 4 }, heat: 0.35, exact: false });
+        }
+      }
+    }
+    S.ans = ans;
     // פגיעה שלא ראינו את היריה שלה (נכנסנו באמצע) – לפחות הפיצוץ
-    if (changed && phase === 'hit' && res && !res.timeout && res.team && !S.exactShot) {
+    if (changed && phase === 'hit' && res && !single && !res.timeout && res.team && !S.exactShot) {
       fx?.winFx(res.team);
       sound.play('boom');
     }
@@ -268,13 +303,30 @@ export default function TeamView({ state, serverNow, overlay = false }) {
     for (const e of t.log) if (now - (e.at ?? 0) < POP_MS) pops.add(String(e.pid));
   }
   const joinStep = Math.min(0.22, 2.6 / Math.max(1, nAll));
+  // ניחוש קבוצתי: בזמן הסבב – רק "✓ ניחש"; אחרי ההכרעה – האחוז והנקודות של כל שחקן
+  const answered = single ? answeredIds(t) : null;
+  const singleNote = (p) => {
+    if (!single || !inRound) return undefined;
+    if (decided) {
+      const r = lastOf(t, p.id);
+      if (!r) return <span className="sx-ft-tag is-none fi-tag">לא ניחש</span>;
+      const h = Number(r.heat) || 0;
+      return (
+        <span className="sx-ft-tag fi-tag fi-tag-res" style={{ '--c': heatColor(h * 100) }}>
+          <b dir="ltr">{Math.floor(h * 100)}%</b><small dir="ltr">+{fmtPts(r.pts)}</small>
+        </span>
+      );
+    }
+    if (playing && answered.has(String(p.id))) return <span className="sx-ft-tag fi-tag fi-tag-done">✓ ניחש</span>;
+    return undefined;
+  };
   const players = [];
   for (const team of ['fire', 'ice']) {
     roster[team].forEach((p) => {
       const key = String(p.id);
       const { pos } = posMap.get(key);
       const o = order.get(key) ?? 0;
-      const last = inRound ? t.last[p.id] || null : null;
+      const last = inRound && !single ? t.last[p.id] || null : null;
       const style = { '--jd': `${(0.3 + o * joinStep).toFixed(2)}s` };
       let cls = '';
       if (drawAnim) {
@@ -292,7 +344,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
           key={drawAnim ? `${key}:d${drawnAt}` : key} p={p} team={team} pos={pos} w={lay.w} tier={lay.tier} cls={cls} style={style}
           last={last} burst={!!last && now - (last.at ?? 0) < 900} waiting={playing}
           star={decided && res.pid != null && String(res.pid) === key} lost={decided && !!res.team && res.team !== team}
-          pop={pops.has(key)}
+          pop={pops.has(key)} note={singleNote(p)}
         />,
       );
     });
@@ -310,13 +362,30 @@ export default function TeamView({ state, serverNow, overlay = false }) {
   const clock = usePreClock(state.pre, serverNow);
   let ring = null;
   if (playing) ring = { live: true, sec, frac };
+  else if ((phase === 'hit' || phase === 'result') && res && single) ring = { done: true, icon: res.timeout ? '⏱' : '✓', label: res.timeout ? 'הזמן נגמר' : 'כולם ניחשו' };
   else if ((phase === 'hit' || phase === 'result') && res) ring = { done: true, icon: res.timeout ? '⏱' : '✦', label: res.timeout ? 'הזמן נגמר' : 'פגיעה!' };
   else if (phase === 'final') ring = { done: true, icon: '🏆', label: 'הערב הקבוצתי' };
   else if (phase === 'card') ring = { idle: Math.round(span / 1000) };
   else if (phase === 'teams' && state.pre && !overlay && state.stage === 'teams') ring = { node: <PreRing clock={clock} /> };
-  const typeLabel = phase === 'teams' ? 'חלוקה לקבוצות' : kind === 'word' ? 'מילה קבוצתית' : 'מספר קבוצתי';
-  const count = t && (playing || phase === 'hit') ? { n: t.guessed ?? Object.keys(t.last).length, of: Math.max(t.players.length, roster.fire.length + roster.ice.length) } : null;
+  const typeLabel = phase === 'teams' ? 'חלוקה לקבוצות' : single ? (kind === 'word' ? 'מילה · ניחוש קבוצתי' : 'מספר · ניחוש קבוצתי') : kind === 'word' ? 'מילה קבוצתית' : 'מספר קבוצתי';
+  // ניחוש קבוצתי: כמה ענו בכל קבוצה (answered / sizes מהשרת; אם חסר – לפי העמודות)
+  const sizeOf = (team) => Number(t?.sizes?.[team] ?? roster[team].length) || 0;
+  const answeredIn = (team) => Number(t?.answered?.[team] ?? roster[team].filter((p) => answered?.has(String(p.id))).length) || 0;
+  const count = !t || !(playing || phase === 'hit') ? null
+    : single ? { n: answeredIn('fire') + answeredIn('ice'), of: sizeOf('fire') + sizeOf('ice') }
+      : { n: t.guessed ?? Object.keys(t.last).length, of: Math.max(t.players.length, roster.fire.length + roster.ice.length) };
+  // בסיום: ממוצע כל קבוצה (result.teams) – הפס מהקרח אל האש, באותו קנה מידה לשתיהן
+  const rt = single && decided ? res.teams || null : null;
+  const avgMax = rt ? Math.max(1000, Number(rt.fire?.avg) || 0, Number(rt.ice?.avg) || 0) : 1000;
+  const panelOf = (team) => {
+    if (!single || !inRound || phase === 'card') return null;
+    if (rt) return { avg: { avg: rt[team]?.avg ?? 0, max: avgMax } };
+    if (playing) return { progress: { n: answeredIn(team), of: sizeOf(team) } };
+    return null;
+  };
 
+  const tilesOf = t?.tiles || board?.tiles || null;
+  const ansOf = t?.ans || keysOf(t?.word, tilesOf);
   const q = state.question;
   const qText = q?.text || '';
   const qLen = qText.length;
@@ -344,8 +413,8 @@ export default function TeamView({ state, serverNow, overlay = false }) {
           </>
         ) : (
           <>
-            <TeamPanel team="fire" best={showCenter ? bestFire : 0} n={lay.tier !== 'big' ? roster.fire.length : null} />
-            <TeamPanel team="ice" best={showCenter ? bestIce : 0} n={lay.tier !== 'big' ? roster.ice.length : null} />
+            <TeamPanel team="fire" best={showCenter && !single ? bestFire : 0} n={lay.tier !== 'big' ? roster.fire.length : null} {...panelOf('fire')} />
+            <TeamPanel team="ice" best={showCenter && !single ? bestIce : 0} n={lay.tier !== 'big' ? roster.ice.length : null} {...panelOf('ice')} />
           </>
         )}
 
@@ -357,33 +426,36 @@ export default function TeamView({ state, serverNow, overlay = false }) {
               <h1 className="sx-qtext" dir="auto">{qText}</h1>
             </div>
             {phase === 'hit' && res ? (
-              <FiCaption key="hit" big tone={res.team || undefined}>{hitCaption(res, P(res.pid)?.name)}</FiCaption>
+              <FiCaption key="hit" big tone={res.team || undefined}>{single ? singleCaption(res) : hitCaption(res, P(res.pid)?.name)}</FiCaption>
             ) : playing ? (
-              tst ? <FiCaption key={`t${tst.at}`} tone={tst.team}>{tst.text}</FiCaption> : (
+              tst && !single ? <FiCaption key={`t${tst.at}`} tone={tst.team}>{tst.text}</FiCaption> : (
                 <FiCaption key="keys" live>
-                  מקישים עכשיו:{' '}{keysHint(kind, { min: t.range?.min, max: t.range?.max, length: t.length })}
+                  מקישים עכשיו:{' '}{keysHint(kind, { min: t.range?.min, max: t.range?.max, length: t.length || board?.length, single })}
                 </FiCaption>
               )
             ) : null}
             {kind === 'number' ? (
               <NumberCenter
                 key={`n${idx}`} digits={t.digits || 1} answer={decided ? t.answer ?? null : null} unit={t.unit}
-                feed={[...t.log].slice(-4).reverse().map((e) => ({ ...e, key: `${e.pid}:${e.seq}`, team: e.team || P(e.pid)?.team || 'fire', p: P(e.pid) }))}
+                // ניחוש קבוצתי: בלי פיד חום בזמן הסבב (בסיום – התוצאות על השחקנים ובמסך התוצאה)
+                feed={single ? null : [...t.log].slice(-4).reverse().map((e) => ({ ...e, key: `${e.pid}:${e.seq}`, team: e.team || P(e.pid)?.team || 'fire', p: P(e.pid) }))}
               />
             ) : (
               <WordBoard
-                key={`b${idx}`} tiles={t.tiles} removed={t.removed} length={t.length || [...(t.word || '')].length}
-                letters={t.word ? [...t.word] : null} ans={t.ans} done={decided} reveal={!!(t.word && t.ans)} delay={res?.timeout ? 0.3 : 0.9}
+                key={`b${idx}`} tiles={tilesOf} removed={t.removed} length={t.length || board?.length || [...(t.word || '')].length}
+                letters={t.word ? [...t.word] : null} ans={ansOf} done={decided} reveal={!!(t.word && ansOf)} delay={res?.timeout || single ? 0.3 : 0.9}
               />
             )}
           </>
         )}
 
         {phase === 'teams' && <SplitCenter teams={teams} overlay={overlay} drawing={drawing} drawEnd={(drawLen - drawOff) / 1000} waiting={roster.none} />}
-        {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} />}
+        {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} single={single} length={t.length || board?.length} />}
         {/* הטיימר של כרטיס הסבב – אותה גלולה בתחתית כמו בשאר השאלות (טבעת + אזהרה + "עוד רגע – מקישים!") */}
         {phase === 'card' && t && hasPreTimer(state) && <PreDock key={`pre${idx}`} state={state} serverNow={serverNow} />}
-        {phase === 'result' && res && <TeamResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} />}
+        {phase === 'result' && res && (single
+          ? <SingleResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} roster={roster} tiles={tilesOf} avgMax={avgMax} />
+          : <TeamResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} />)}
         {phase === 'final' && (
           <FiFinal
             team={teams.score.fire > teams.score.ice ? 'fire' : teams.score.ice > teams.score.fire ? 'ice' : null}
@@ -461,15 +533,87 @@ function SplitCenter({ teams, overlay, drawing, drawEnd, waiting }) {
 }
 
 // ---- כרטיס הסבב (שלב show): השאלה / הרמז + איך מקישים. הטיימר – בגלולה שבתחתית (PreDock), כמו בשאר המשחק ----
-function TeamRoundCard({ t, q, kind, roundNo }) {
+function TeamRoundCard({ t, q, kind, roundNo, single = false, length }) {
   const num = kind === 'number';
+  const L = length ?? t.length;
+  const what = single ? 'ניחוש קבוצתי' : num ? 'מספר קבוצתי' : 'מילה קבוצתית';
   return (
     <RoundCard
-      kicker={<>סבב {roundNo} · {num ? `מספר קבוצתי${t.unit ? ` · ${t.unit}` : ''}` : `מילה קבוצתית · ${t.length} אותיות`}</>}
+      kicker={<>סבב {roundNo} · {num ? `${what}${t.unit ? ` · ${t.unit}` : ''}` : `${what} · ${L} אותיות`}</>}
       qid={`c${t.index}`} text={q?.text || ''}
-      rules={roundRules(kind, { min: t.range?.min, max: t.range?.max, length: t.length, burnSec: t.burn_sec })}
-      footer={<KeyHint stage="show" className="fi-wait" what={keysHint(kind, { min: t.range?.min, max: t.range?.max, length: t.length })} />}
+      rules={roundRules(kind, { min: t.range?.min, max: t.range?.max, length: L, burnSec: t.burn_sec, single })}
+      footer={<KeyHint stage="show" className="fi-wait" what={keysHint(kind, { min: t.range?.min, max: t.range?.max, length: L, single })} />}
     />
+  );
+}
+
+// ---- ניחוש קבוצתי – תוצאת הסבב: התשובה, ממוצע כל קבוצה על פס מהקרח אל האש, והתוצאות של חברי הקבוצה ----
+const SINGLE_ROWS = 5;
+function SingleResult({ t, res, kind, roundNo, P, score, roster, tiles, avgMax }) {
+  const num = kind === 'number';
+  const chars = num ? (t.answer != null ? String(t.answer).split('') : null) : (t.word ? [...t.word] : null);
+  const rt = res.teams || {};
+  const col = (team) => {
+    const info = rt[team] || {};
+    const ids = new Set(roster[team].map((p) => String(p.id)));
+    Object.entries(t.last || {}).forEach(([pid, l]) => { if ((l?.team ?? P(pid)?.team) === team) ids.add(String(pid)); });
+    const rows = [...ids].map((pid) => ({ pid, p: P(pid), r: lastOf(t, pid) })).filter((x) => x.p)
+      .sort((a, b) => (Number(b.r?.pts) || 0) - (Number(a.r?.pts) || 0) || (Number(b.r?.heat) || 0) - (Number(a.r?.heat) || 0));
+    const size = Number(info.size ?? rows.length) || 0;
+    const guessed = Number(info.guessed ?? rows.filter((x) => x.r).length) || 0;
+    return { team, avg: Number(info.avg) || 0, size, guessed, rows };
+  };
+  const cols = [col('fire'), col('ice')];
+  return (
+    <div className={`fi-result fi-sres is-${res.team || 'none'}`}>
+      <div className="fi-rays" aria-hidden />
+      {res.team === 'ice' && <div className="fi-frostwall" aria-hidden />}
+      <div className="sx-intro-kicker">סבב {roundNo} · ניחוש קבוצתי · {res.timeout ? '⏱ נגמר הזמן' : '✓ כולם ניחשו'}</div>
+      <h2 className="fi-result-title">{res.team ? <>{TEAM[res.team].ic} {TEAM[res.team].name} לוקחת את הסבב!</> : <>🔥 תיקו – אותו ממוצע ❄</>}</h2>
+      {chars && (
+        <div className="fi-answer">
+          <small>{num ? `התשובה${t.unit ? ` (${t.unit})` : ''}` : 'המילה'}</small>
+          <div className={`sx-secret-d${chars.length > 6 ? ' is-long' : ''}`} dir={num || isLatinText(chars) ? 'ltr' : 'rtl'}>
+            {chars.map((d, i) => <span key={i} className="is-on" style={{ '--i': i }}>{d}</span>)}
+          </div>
+        </div>
+      )}
+      <div className="fi-sres-cols">
+        {cols.map((c) => (
+          <div key={c.team} className={`fi-sres-col is-${c.team}${res.team === c.team ? ' is-win' : ''}`}>
+            <div className="fi-sres-h">
+              <b>{TEAM[c.team].ic} {TEAM[c.team].name}</b>
+              <span>ממוצע <bdi className="fi-sres-avg">{fmtPts(c.avg)}</bdi></span>
+            </div>
+            <AvgBar avg={c.avg} max={avgMax} big />
+            <div className="fi-sres-sub">ניחשו {c.guessed} מתוך {c.size} · מי שלא ניחש = 0</div>
+            <div className="fi-sres-rows">
+              {c.rows.slice(0, SINGLE_ROWS).map(({ pid, p, r }, i) => {
+                const h = Number(r?.heat) || 0;
+                const txt = r ? (num ? r.text ?? r.value : guessWord(r, tiles)) : null;
+                return (
+                  <div key={pid} className={`fi-sres-row${r ? '' : ' is-none'}`} style={{ '--c': r ? heatColor(h * 100) : 'rgba(255,255,255,.25)', '--i': i }}>
+                    <span className="fi-sres-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} /></span>
+                    <FitText className="fi-sres-name" min={0.6} variants={nameVariants(p.name)} />
+                    {r ? (
+                      <>
+                        {num
+                          ? <span className="fi-sres-g" dir="ltr">{txt != null && txt !== '' ? Number.isFinite(Number(txt)) ? Number(txt).toLocaleString('en-US') : txt : '—'}</span>
+                          : <WordMarks text={txt} marks={r.marks} className="fi-sres-w" />}
+                        <span className="fi-sres-pct" dir="ltr">{Math.floor(h * 100)}%</span>
+                        <b className="fi-sres-pts" dir="ltr">+{fmtPts(r.pts)}</b>
+                      </>
+                    ) : <span className="fi-sres-g is-none">לא ניחש</span>}
+                  </div>
+                );
+              })}
+              {c.rows.length > SINGLE_ROWS && <div className="fi-sres-more">ועוד {c.rows.length - SINGLE_ROWS} בקבוצה</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <FiScore score={score} />
+    </div>
   );
 }
 
@@ -528,7 +672,7 @@ export function TeamChapterEnd({ state }) {
                 <small>סבב {i + 1}</small>
                 <b>{r.team ? TEAM[r.team].ic : '—'}</b>
                 {p && <span className="fi-chend-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} /><TeamBadge team={p.team} mini /></span>}
-                <em>{!r.team ? 'בלי הכרעה' : r.timeout ? 'הכי קרוב' : 'פגיעה'}</em>
+                <em>{!r.team ? (r.single ? 'תיקו' : 'בלי הכרעה') : r.single ? 'ממוצע' : r.timeout ? 'הכי קרוב' : 'פגיעה'}</em>
               </span>
             );
           })}

@@ -22,27 +22,37 @@ export const bandOfAcc = (acc) => bandOf((Number(acc) || 0) * 100);
 // ---------- סוגי שאלות (§2) ----------
 export const QTYPES = {
   choice: { label: 'אמריקאית', icon: '🎯', desc: '2–4 תשובות, לכל תשובה אחוז קרבה' },
-  number: { label: 'מספרית', icon: '🔢', desc: 'מקישים מספר וסולמית · הדיוק לפי המרחק מהאמת' },
+  number: { label: 'שאלת מספר', icon: '🔢', desc: 'מקישים מספר וסולמית · הדיוק לפי המרחק מהאמת' },
+  word: { label: 'שאלת מילה', icon: '🔤', desc: 'רמז + 9 אותיות על מקשי הטלפון · מקישים את המילה' },
   poll: { label: 'סקר', icon: '📊', desc: 'מצביעים, ואז מעריכים כמה אחוז בחרו בתשובה מסוימת' },
   boom: { label: 'בום', icon: '💥', desc: 'מספר סודי (4 ספרות או יותר) · מסיים את הפרק' },
   mines: { label: 'שדה מוקשים', icon: '💣', desc: 'מאגר של נכונות ומוקשים · 9 על הלוח, כמו מקשי הטלפון' },
-  // שאלות קבוצתיות – "אש נגד קרח" (docs/SPEC-teams.md)
-  team_number: { label: 'מספר קבוצתי', icon: '🔥', desc: 'כולם מנחשים מספר שוב ושוב · הקבוצה הקרובה לוקחת את הסבב', team: true },
-  team_word: { label: 'מילה קבוצתית', icon: '🔤', desc: 'רמז + 9 אותיות על מקשי הטלפון · מקישים את המילה', team: true },
+  // "סוג בפועל" במשחק (docs/SPEC-modes.md §3): שאלת מספר / מילה באופן "ניחוש קבוצתי" – סבב אש נגד קרח
+  team_number: { label: 'מספר – ניחוש קבוצתי', icon: '🔥', desc: 'שאלת מספר באופן ניחוש קבוצתי · אש נגד קרח', team: true },
+  team_word: { label: 'מילה – ניחוש קבוצתי', icon: '🔥', desc: 'שאלת מילה באופן ניחוש קבוצתי · אש נגד קרח', team: true },
 };
-// הסוגים "הרגילים" (ארבעת הסוגים הראשונים – בלי "שדה מוקשים" ובלי שאלות קבוצתיות)
+// הסוגים "הרגילים" (בלי "שדה מוקשים" ובלי שאלת מילה)
 export const TYPE_ORDER = ['choice', 'number', 'poll', 'boom'];
-// השאלות הקבוצתיות: סבב אחד של אש נגד קרח. לא שאלת הדחה ולא בום – נספרות רק בטבלת הערב
+// "סוג בפועל" של ניחוש קבוצתי (סבב אחד של אש נגד קרח). לא שאלת הדחה ולא בום – נספרות רק בטבלת הערב
 export const TEAM_TYPES = ['team_number', 'team_word'];
-// הסוגים שאפשר לשבץ במשחק: גם "שדה מוקשים" (סוג של שאלת בום) והשאלות הקבוצתיות
-export const GAME_TYPES = [...TYPE_ORDER, 'mines', ...TEAM_TYPES];
+// שאלות מספר / מילה: שאלה אחת במאגר, ובכל משחק בוחרים לה אופן (בום / ניחוש אישי / ניחוש קבוצתי)
+export const OPEN_TYPES = ['number', 'word'];
+// הסוגים שאפשר לשבץ במשחק: גם "שדה מוקשים" (סוג של שאלת בום) ושאלת מילה
+export const GAME_TYPES = ['choice', 'number', 'word', 'poll', 'boom', 'mines'];
 // הסוגים במאגר השאלות, ברשימות הרעיונות, בסינון לפי סוג ובייבוא מקובץ – כל הסוגים
 export const BANK_TYPES = GAME_TYPES;
-// קבוצות הסוגים בבורר של טופס השאלה: הרגילים, ואחריהם – בנפרד – השאלות הקבוצתיות
+// קבוצות הסוגים בבורר של טופס השאלה: הרגילים, ואחריהם – בנפרד – שאלות המספר והמילה (שלושה אופנים במשחק)
 export const TYPE_GROUPS = [
-  { key: 'main', types: [...TYPE_ORDER, 'mines'] },
-  { key: 'team', title: 'שאלות קבוצתיות', sub: 'מומלצות למשחק בקבוצות · לא חובה', types: TEAM_TYPES },
+  { key: 'main', types: ['choice', 'poll', 'boom', 'mines'] },
+  { key: 'open', title: 'שאלת מספר · שאלת מילה', sub: 'שאלה אחת – שלושה אופנים: במשחק בוחרים לה בום (סיום פרק) / ניחוש אישי / ניחוש קבוצתי', types: OPEN_TYPES },
 ];
+// אופן השאלה במשחק (game_questions.mode) – רק לשאלות מספר / מילה
+export const MODES = {
+  boom: { label: 'בום (סיום פרק)', short: 'בום', icon: '💥', desc: 'שחקני הגמר מנחשים בתורות, עם חום – כמו שאלת בום. מסיים את הפרק' },
+  individual: { label: 'ניחוש אישי', short: 'אישי', icon: '👤', desc: 'כל שחקן מנחש פעם אחת – שאלת הדחה רגילה' },
+  team: { label: 'ניחוש קבוצתי', short: 'קבוצתי', icon: '🔥', desc: 'סבב אש נגד קרח – ניחוש אחד לכל שחקן, ציון הקבוצה = הממוצע' },
+};
+export const MODE_ORDER = ['boom', 'individual', 'team'];
 
 // ---------- שדה מוקשים ----------
 // מאגר של 9–60 תשובות (נכונות + מוקשים). על הלוח 9 בכל רגע (מקשים 1–9); כל תשובה שנחשפת מתחלפת באחרת מהמאגר,
@@ -74,8 +84,40 @@ export const typeOf = (t) => (t === 'scored' || !t ? 'choice' : t);
 export const isBoom = (q) => typeOf(q?.type) === 'boom';
 // שאלה "מסוג בום": בום, או שדה מוקשים (משחקים בה שחקני הגמר, באותו מקום בפרק)
 export const isBoomKind = (t) => { const x = typeOf(t); return x === 'boom' || x === 'mines'; };
-// שאלה קבוצתית (מספר קבוצתי / מילה קבוצתית)
+// "סוג בפועל" של ניחוש קבוצתי (team_number / team_word – במשחק, או סוג ישן לפני ההגירה)
 export const isTeamKind = (t) => TEAM_TYPES.includes(typeOf(t));
+// הסוג במאגר: סוגים ישנים team_number / team_word → number / word
+const LEGACY_BASE = { team_number: 'number', team_word: 'word' };
+export const baseType = (t) => { const x = typeOf(t); return LEGACY_BASE[x] || x; };
+// ספירת השאלות לפי סוג – סוגים ישנים (team_number / team_word) נספרים כשאלת מספר / מילה
+export const typeCounts = (counts) => Object.entries(counts || {}).reduce((acc, [t, n]) => {
+  const k = baseType(t);
+  acc[k] = (acc[k] || 0) + Number(n || 0);
+  return acc;
+}, {});
+// שאלת מספר / מילה (יש לה אופן במשחק)
+export const isOpenKind = (t) => OPEN_TYPES.includes(baseType(t));
+// האופן בפועל (כמו modeOf בשרת): מספר / מילה – הערך אם תקין, אחרת ניחוש אישי (סוג ישן קבוצתי – ניחוש קבוצתי). אחר – null
+export const modeOf = (type, mode) => {
+  if (!isOpenKind(type)) return null;
+  if (MODES[mode]) return mode;
+  return isTeamKind(type) ? 'team' : 'individual';
+};
+// "הסוג בפועל" לפי האופן (docs/SPEC-modes.md §3) – כך כל הבדיקות (isBoomKind, isTeamKind, חלוקה לפרקים) עובדות כרגיל
+export const kindOf = (type, mode) => {
+  const b = baseType(type);
+  const m = modeOf(type, mode);
+  if (m === 'boom') return 'boom';
+  if (m === 'team') return b === 'word' ? 'team_word' : 'team_number';
+  return b;
+};
+// שאלת מספר שאפשר לשבץ כבום: תשובה שלמה 0..999,999,999 (חייבים לפגוע בה בדיוק בהקשה)
+export const boomReady = (q) => {
+  if (baseType(q?.type) !== 'number') return true;
+  const v = q?.answer_value;
+  const n = Number(v);
+  return v !== '' && v != null && Number.isInteger(n) && n >= 0 && n <= 999999999;
+};
 
 // ---------- שאלות קבוצתיות: אש נגד קרח ----------
 // האש בימין המסך, הקרח בשמאל. כל שאלה קבוצתית = סבב אחד; פגיעה מדויקת לוקחת את הסבב, ובסוף הזמן – הקבוצה הקרובה
@@ -204,8 +246,8 @@ export function teamPreviewTiles(word, decoys, seed = 1, code = '') {
 }
 // קישור להדמיה "איך זה נראה" (גם לפני שהשאלה נשמרה)
 export function teamDemoUrl(q) {
-  const t = typeOf(q?.type);
-  const data = t === 'team_word'
+  const t = baseType(q?.type);
+  const data = t === 'word'
     ? { kind: 'word', word: cleanWord(q.word), clue: q.text || '', decoys: cleanDecoys(q.decoys), code: teamCodeProblem(q.word, q.code) ? '' : cleanCode(q.code) }
     : {
       kind: 'number', q: q?.text || '', ans: Number(q?.answer_value) || 0,

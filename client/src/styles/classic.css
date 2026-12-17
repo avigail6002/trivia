@@ -959,6 +959,20 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .keypad button.send:not(:disabled) { background: var(--success); }
 .ph-help { color: #999; font-size: .72rem; text-align: center; margin: -6px 0 10px; }
 .ph-help kbd { margin-inline-start: 2px; }
+/* שאלת מילה בסימולטור: הודעות כפילות/שגיאה, תצוגת המילה, אותיות על המקשים */
+.ph-warn { color: #FFB4A8; font-weight: 700; }
+.ph-warn::before { content: '⚠ '; }
+.ph-word { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.ph-word span { width: 26px; height: 30px; display: grid; place-items: center; border-radius: 6px; border: 1px solid #2E5A44; color: #3F6B55; font: 900 1.05rem var(--font-head); }
+.ph-word span.is-on { color: #FFE4A8; border-color: var(--gold-soft); background: #1D3528; }
+.ph-word span.is-bad { color: #FF8A7A; border-color: #8A3F36; }
+.keypad button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.keypad button .ph-key-l { font-size: .78rem; font-weight: 700; color: var(--gold-soft); margin-top: 2px; }
+/* דף המנחה: סוג המשחק של השאלה + לוח האותיות */
+.badge-mode { color: var(--navy); border-color: var(--gold-soft); background: var(--gold-pale); }
+.badge-mode.is-boom { color: var(--burgundy); border-color: #DDB7BC; background: #F6E6E8; }
+.badge-mode.is-team { color: #0F4C75; border-color: #B8E3FA; background: #EEF7FD; }
+.host-wtiles { margin: 6px 0 10px; margin-inline-start: 0; }
 
 /* ============================================================
    מדריך

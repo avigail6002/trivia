@@ -9,14 +9,14 @@ import { removeDraft, useDrafts } from '../components/drafts.js';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import BulkBar from '../components/BulkBar.jsx';
 import {
-  BANK_TYPES, DIFFICULTY, MINES, MINES_TURNS, QTYPES, SCALES, TEAM_Q, fmtNum, hottestFirst, isTeamKind, minesDemoUrl, teamDemoUrl, typeOf,
+  BANK_TYPES, DIFFICULTY, MINES, MINES_TURNS, QTYPES, SCALES, baseType, fmtNum, hottestFirst, minesDemoUrl, teamDemoUrl, typeOf,
 } from '../admin/heat.js';
 
 export { DIFFICULTY };
 
 // תקציר התשובה לפי סוג השאלה
 export function OptionChips({ question }) {
-  const type = typeOf(question.type);
+  const type = baseType(question.type);
   const options = question.options || [];
   if (type === 'poll') {
     const ask = Number(question.ask_option) || 1;
@@ -38,6 +38,9 @@ export function OptionChips({ question }) {
       <div className="opt-chips">
         <span className="answer-chip">✓ {fmtNum(question.answer_value)}{question.unit ? ` ${question.unit}` : ''}</span>
         <span className="poll-chip">סולם {sc.label} · {tolText}</span>
+        {question.range_min != null && question.range_max != null && (
+          <span className="team-chip is-meta">רמז: בין {fmtNum(question.range_min)} ל-{fmtNum(question.range_max)}</span>
+        )}
       </div>
     );
   }
@@ -56,33 +59,17 @@ export function OptionChips({ question }) {
       </div>
     );
   }
-  if (type === 'team_number' || type === 'team_word') {
-    // שאלה קבוצתית: התשובה (מספר + טווח / מילה + מסיחים), אורך הסבב והנקודות
-    const pts = question.team_points ?? TEAM_Q.POINTS;
-    const bonus = question.hit_bonus ?? TEAM_Q.BONUS;
-    const burn = question.burn_sec ?? TEAM_Q.BURN;
+  if (type === 'word') {
+    // שאלת מילה: המילה, קוד התשובה (אם נקבע) והמסיחים
     return (
       <div className="opt-chips">
-        {type === 'team_number' ? (
-          <>
-            <span className="answer-chip">✓ {fmtNum(question.answer_value)}{question.unit ? ` ${question.unit}` : ''}</span>
-            {question.range_min != null && question.range_max != null && (
-              <span className="team-chip is-meta">רמז: בין {fmtNum(question.range_min)} ל-{fmtNum(question.range_max)}</span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="answer-chip" dir="auto">🔤 {question.word || '—'}</span>
-            {question.code && (
-              <span className="team-chip is-meta" title="קוד התשובה קבוע: אותיות המילה תמיד על המקשים האלה">📌 מקישים <b dir="ltr">{question.code}</b></span>
-            )}
-            <span className="team-chip is-meta" title="אותיות נוספות ללוח. מה שחסר עד 9 – המערכת משלימה">
-              מסיחים: {question.decoys ? [...question.decoys].join(' ') : 'המערכת תשלים'}
-            </span>
-            <span className="team-chip is-meta">{Number(burn) > 0 ? `העלמת אות כל ${burn} שנ׳` : 'בלי העלמת אותיות'}</span>
-          </>
+        <span className="answer-chip" dir="auto">🔤 {question.word || '—'}</span>
+        {question.code && (
+          <span className="team-chip is-meta" title="קוד התשובה קבוע: אותיות המילה תמיד על המקשים האלה">📌 מקישים <b dir="ltr">{question.code}</b></span>
         )}
-        <span className="team-chip is-fire">🏆 {fmtNum(pts)} לקבוצה{Number(bonus) > 0 ? ` · 🎯 +${fmtNum(bonus)}` : ''}</span>
+        <span className="team-chip is-meta" title="אותיות נוספות ללוח. מה שחסר עד 9 – המערכת משלימה">
+          מסיחים: {question.decoys ? [...question.decoys].join(' ') : 'המערכת תשלים'}
+        </span>
       </div>
     );
   }
@@ -242,8 +229,8 @@ export default function Questions() {
           {[['', 'הכול'], ...BANK_TYPES.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
             <button
               key={v} type="button" role="radio" aria-checked={filters.type === v}
-              className={`${filters.type === v ? 'on' : ''} ${isTeamKind(v) && v ? 'seg-team' : ''}`}
-              title={isTeamKind(v) && v ? 'שאלה קבוצתית – אש נגד קרח' : undefined}
+              className={filters.type === v ? 'on' : ''}
+              title={v === 'number' || v === 'word' ? 'שאלה אחת – במשחק בוחרים לה בום / ניחוש אישי / ניחוש קבוצתי' : undefined}
               onClick={() => setFilters({ ...filters, type: v })}
             >{l}</button>
           ))}
@@ -277,7 +264,7 @@ export default function Questions() {
           <h2>📝 טיוטות ({drafts.length}) <small>· שמורות במחשב הזה בלבד, ולא נכנסות למאגר ולמשחקים עד שמשלימים ושומרים</small></h2>
           <ul className="drafts-list">
             {drafts.map((d) => {
-              const t = typeOf(d.form?.type);
+              const t = baseType(d.form?.type);
               return (
                 <li key={d.did}>
                   <span className="draft-type">{QTYPES[t]?.icon}</span>
@@ -323,7 +310,7 @@ export default function Questions() {
                   <input type="checkbox" checked={sel.has(q.id)} onChange={() => toggleSel(q.id)} aria-label={`סימון שאלה ${i + 1}`} />
                 </td>
                 <td className="num" title={`מזהה פנימי: ${q.id}`}>{i + 1}</td>
-                <td><TypeBadge type={q.type} /></td>
+                <td><TypeBadge type={baseType(q.type)} /></td>
                 <td>
                   <div className="q-text">
                     {q.text}
@@ -342,16 +329,15 @@ export default function Questions() {
                 </td>
                 <td>{q.category && <span className="badge badge-cat">{q.category}</span>}</td>
                 <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }} title={typeOf(q.type) === 'mines' ? 'זמן לכל תור' : isTeamKind(q.type) ? 'אורך הסבב' : undefined}>
-                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור`
-                    : isTeamKind(q.type) ? `${q.time_limit_sec}״ לסבב` : `${q.time_limit_sec}״`}
+                <td className="num" style={{ whiteSpace: 'nowrap' }} title={typeOf(q.type) === 'mines' ? 'זמן לכל תור' : undefined}>
+                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור` : `${q.time_limit_sec}״`}
                 </td>
                 <td className="row-actions">
                   {typeOf(q.type) === 'mines' && (
                     <a className="btn btn-ghost btn-sm" href={minesDemoUrl(q)} target="_blank" rel="noopener noreferrer" title="הדמיה של השאלה על מסך ההקרנה (בחלון חדש)">▶ הדמיה</a>
                   )}
-                  {isTeamKind(q.type) && (
-                    <a className="btn btn-ghost btn-sm" href={teamDemoUrl(q)} target="_blank" rel="noopener noreferrer" title="הדמיה של הסבב על מסך ההקרנה (בחלון חדש)">▶ איך זה נראה</a>
+                  {baseType(q.type) === 'word' && (
+                    <a className="btn btn-ghost btn-sm" href={teamDemoUrl(q)} target="_blank" rel="noopener noreferrer" title="הדמיה של ניחוש קבוצתי בשאלה הזו על מסך ההקרנה (בחלון חדש)">▶ איך זה נראה</a>
                   )}
                   <button className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button className="btn btn-danger btn-sm" onClick={() => handleDelete(q)}>מחיקה</button>

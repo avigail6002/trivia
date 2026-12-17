@@ -4,6 +4,7 @@ import { QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
+import { TeamBadge } from './teamBadge.jsx';
 import '../styles/mines.css';
 
 // ===== "שדה מוקשים" במשחק החי (סוג של שאלת בום) =====
@@ -80,7 +81,12 @@ export default function MinesView({ state, serverNow, finale = false }) {
   const ph = m ? (finale && m.result ? 'result' : minesPhase(m, now)) : 'pre';
   const T = { ...DEF_TIMING, ...(m?.timing || {}) };
   const pmap = new Map(state.players.map((p) => [p.id, p]));
-  const P = (pid) => pmap.get(pid) || { id: pid, name: '', avatar: {} };
+  // משחק עם קבוצות (אש נגד קרח): הקבוצה של כל מתמודד – mines.teams (ואם אין – players[i].team)
+  const P = (pid) => {
+    const p = pmap.get(pid) || { id: pid, name: '', avatar: {} };
+    const team = m?.teams?.[pid] ?? p.team ?? null;
+    return team === (p.team ?? null) ? p : { ...p, team };
+  };
 
   // ---- צלילים ואפקטים: פעם אחת לכל אירוע (לפי השלב ומספר החשיפות) ----
   const evKey = m ? `${state.chapter?.number}:${state.index}:${ph}:${m.log.length}` : null;
@@ -268,7 +274,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
               <div key={pid} className={cls} style={{ '--d': `${i * 50}ms` }}>
                 <div className="mn-tok-av">
                   <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
-                  <SquadBadge squad={p.squad} mini />
+                  <SquadBadge squad={p.squad} mini /><TeamBadge team={p.team} mini />
                   {active && left != null && (
                     <>
                       <svg className={`sx-cd ${leftSec <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden>
@@ -411,7 +417,7 @@ function OrderDraw({ m, P, T }) {
           {m.players.map((pid, i) => (
             <div key={pid} className="mn-order-p" style={{ '--d': `${T.orderPad + i * T.orderStep}ms` }}>
               <span className="mn-order-n">{i + 1}</span>
-              <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} /><SquadBadge squad={P(pid).squad} mini /></span>
+              <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} /><SquadBadge squad={P(pid).squad} mini /><TeamBadge team={P(pid).team} mini /></span>
               <b>{firstName(P(pid))}</b>
             </div>
           ))}
@@ -447,7 +453,7 @@ function Result({ result, points, final, P }) {
         {survivors.map((pid, i) => (
           <div key={pid} className="mn-result-p" style={{ '--d': `${0.3 + i * 0.15}s` }}>
             {(n === 1 || final) && <span className="mn-crown">👑</span>}
-            <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /></span>
+            <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /><TeamBadge team={P(pid).team} /></span>
             <b>{P(pid).name}</b>
             <span className="mn-result-pts" dir="ltr">+{pts(share)}</span>
             {P(pid).squad && <small className="sq-mres-team">לקבוצת ה{P(pid).squad.name} {P(pid).squad.logo}</small>}

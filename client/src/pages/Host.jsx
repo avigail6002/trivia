@@ -11,7 +11,7 @@ import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { HeatChip, TypeBadge } from '../components/HeatChip.jsx';
 import { useGameState } from '../live.js';
 import {
-  MINES_TURNS, QTYPES, STATUS, TEAM, TEAM_KEYS, TEAM_MODES, TEAM_WHO, TEAM_WORD_COLOR, bandOfAcc, elimQuota, fmt, fmtNum,
+  MINES_TURNS, MODES, QTYPES, STATUS, TEAM, TEAM_KEYS, TEAM_MODES, TEAM_WHO, TEAM_WORD_COLOR, bandOfAcc, elimQuota, fmt, fmtNum,
   isBoomKind, isTeamKind, teamBandWord, typeOf, withFinal,
 } from '../admin/heat.js';
 import ICONS from '../../../shared/icons.json';
@@ -383,7 +383,7 @@ export default function Host() {
         </div>
         <div className="actions">
           <a className="btn btn-gold btn-sm" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
-          {showPhoneSim && game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
+          {showPhoneSim && game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}&g=${id}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
           <Link className="btn btn-ghost btn-sm" to={`/admin/games/${id}/edit`}>עריכת המשחק</Link>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)}>⌨ מקלדת <kbd>H</kbd></button>
           <Link className="btn btn-ghost btn-sm" to="/admin/guide" target="_blank">מדריך ?</Link>
@@ -777,17 +777,20 @@ function QuestionPanel({ state, byId }) {
     <div className="host-question">
       <div className="hq-meta">
         <TypeBadge type={q.type} />
+        <ModeBadge q={q} />
         {q.category && <span className="badge badge-cat">{q.category}</span>}
         {type === 'number' && q.unit && <span className="badge">יחידה: {q.unit}</span>}
       </div>
       <h2>{q.text}</h2>
       {(q.media_list?.length ? q.media_list : q.media ? [q.media] : []).map((m) => <HostMedia key={m.mode} media={m} />)}
 
-      {type === 'boom' && (
+      {type === 'boom' && q.base === 'word' && <WordTruth q={q} note="שחקני הגמר ינחשו את המילה שוב ושוב, בתורות." />}
+      {type === 'boom' && q.base !== 'word' && (
         <div className="truth-line">
           🎯 היעד: <b>{q.target != null ? q.target : 'יוגרל ברגע הפתיחה'}</b> · שחקני הגמר ינחשו את המספר שוב ושוב.
         </div>
       )}
+      {type === 'word' && <WordTruth q={q} revealed={revealed} />}
       {type === 'mines' && q.mines_info && (
         <div className="truth-line">
           💣 <b>{q.mines_info.players}</b> מתמודדים · {q.mines_info.sec} שניות לכל תור · 🏆 <b>{fmt(q.mines_info.points)}</b> נק׳ לשורדים
@@ -812,6 +815,61 @@ function QuestionPanel({ state, byId }) {
       </>}
     </div>
   );
+}
+
+// האופן של שאלת מספר / מילה במשחק (docs/SPEC-modes.md §8): בום (סיום פרק) / ניחוש אישי / ניחוש קבוצתי
+function ModeBadge({ q }) {
+  const m = q?.mode ? MODES[q.mode] : null;
+  if (!m) return null;
+  return <span className={`badge badge-mode is-${q.mode}`} title={m.desc}>{m.icon} {m.label}</span>;
+}
+
+// שאלת מילה – רק אצל המנחה: המילה, מה מקישים, ולוח 9 האותיות (האותיות של המילה מודגשות)
+// q.word / q.code – מהשרת למנחה בלבד; q.board = { tiles, length, latin }
+function WordTruth({ q, revealed = false, note = null }) {
+  const tiles = q.board?.tiles;
+  const keys = wordKeys(q.word, tiles) || (q.code ? String(q.code) : null);
+  return (
+    <>
+      <div className="truth-line">
+        🔤 המילה: <b dir="auto">{q.word || '—'}</b>
+        {keys && <> · מקישים <b dir="ltr">{[...String(keys)].join(' ')}</b></>}
+        {q.board?.length ? <> · {q.board.length} אותיות</> : null}
+        {!revealed && <small> (רק אתם רואים)</small>}
+        {note && <> · {note}</>}
+      </div>
+      {Array.isArray(tiles) && <WordTruthTiles tiles={tiles} keys={q.word ? keys : null} />}
+    </>
+  );
+}
+// לוח 9 האותיות אצל המנחה: 1 למעלה משמאל (כמו בטלפון); keys – רצף המקשים של המילה (מודגשים)
+function WordTruthTiles({ tiles, keys }) {
+  const inWord = new Set([...String(keys || '')].map((d) => Number(d) - 1));
+  return (
+    <div className="tr-tiles host-wtiles" dir="ltr" aria-label="הלוח: 9 האותיות על המקשים">
+      {tiles.map((l, i) => (
+        <span key={i} className={`tk-tile ${inWord.has(i) ? 'is-word' : 'is-decoy'}`} title={inWord.has(i) ? 'אות מהמילה' : 'אות מסיחה'}>
+          <span className="tk-key">{i + 1}</span><b>{l}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+// מה מקישים: לכל אות במילה – המקש שלה בלוח (אות סופית = האות הרגילה שעל המקש)
+const FINAL_BASE = { 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': 'כ' };
+const baseOfLetter = (c) => FINAL_BASE[c] || String(c).toUpperCase();
+function wordKeys(word, tiles) {
+  if (!word || !Array.isArray(tiles)) return null;
+  const base = tiles.map(baseOfLetter);
+  const ks = [...String(word)].filter((c) => /[א-תA-Za-z]/.test(c)).map((c) => base.indexOf(baseOfLetter(c)) + 1);
+  return ks.length && ks.every((k) => k > 0) ? ks.join('') : null;
+}
+// ניחוש מילה להצגה: text מהשרת, ואם הגיע רק רצף מקשים – האותיות שעל המקשים
+function wordGuessText(r, tiles) {
+  if (r?.text) return r.text;
+  const s = String(r?.value ?? '');
+  if (/^[1-9]+$/.test(s) && Array.isArray(tiles)) return withFinal([...s].map((d) => tiles[Number(d) - 1] || '?'));
+  return s || '—';
 }
 
 function HostMedia({ media }) {
@@ -1057,6 +1115,8 @@ function answerText(r, q) {
     return o ? `${r.digit}. ${o.text}` : String(r.digit ?? '—');
   }
   if (r.kind === 'estimate') return r.value != null ? `${fmtNum(r.value)}%` : '—';
+  // שאלת מילה: המילה שניחש (ולא רצף המקשים)
+  if (type === 'word') return r.text || r.value != null ? <bdi>{wordGuessText(r, q.board?.tiles)}</bdi> : '—';
   if (r.value != null) return `${fmtNum(r.value)}${q.unit ? ` ${q.unit}` : ''}`;
   if (r.digit != null) return String(r.digit);
   return '—';
@@ -1163,6 +1223,11 @@ function BoomPanel({ state, byId, now }) {
   ]);
   const finalists = [...ids].map((pid) => byId[pid]).filter(Boolean);
   const target = b.target ?? q?.target;
+  // בום מילה (boom.kind = 'word'): היעד הוא המילה; כל ניחוש – מילה (text) ולא מספר
+  const isWord = b.kind === 'word' || q?.base === 'word';
+  const tiles = b.board?.tiles || b.tiles || q?.board?.tiles;
+  const gText = (g) => (isWord ? wordGuessText(g, tiles) : g.value);
+  const word = b.word || q?.word || null;
   return (
     <div className="boom-panel">
       <div className="boom-top">
@@ -1170,10 +1235,20 @@ function BoomPanel({ state, byId, now }) {
         <span className={`badge ${b.final ? 'badge-boom-final' : 'badge-boom-duel'}`}>
           {b.final ? 'מכריע את המנצח בפרק' : `דו־קרב בונוס · ${b.drawn ? 'שחקנים מוגרלים' : 'המובילים בפרק'}`}
         </span>
-        <div className="boom-target">
-          🎯 היעד: <b>{target != null ? target : 'יוגרל בפתיחה'}</b> <small>(רק אתם רואים)</small>
-        </div>
+        <ModeBadge q={q} />
+        {isWord ? (
+          <div className="boom-target">
+            🔤 המילה: <b dir="auto">{word || '—'}</b>
+            {wordKeys(word, tiles) && <> · מקישים <b dir="ltr">{[...wordKeys(word, tiles)].join(' ')}</b></>}
+            {' '}<small>(רק אתם רואים)</small>
+          </div>
+        ) : (
+          <div className="boom-target">
+            🎯 היעד: <b>{target != null ? target : 'יוגרל בפתיחה'}</b> <small>(רק אתם רואים)</small>
+          </div>
+        )}
       </div>
+      {isWord && Array.isArray(tiles) && <WordTruthTiles tiles={tiles} keys={wordKeys(word, tiles)} />}
       <div className="boom-cards">
         {finalists.map((p) => {
           const mine = guesses.filter((g) => g.player_id === p.id).sort((a, c) => (c.seq ?? 0) - (a.seq ?? 0));
@@ -1198,7 +1273,7 @@ function BoomPanel({ state, byId, now }) {
               </div>
               {last ? (
                 <div className="bc-last">
-                  <span className="bc-value">{last.value}</span>
+                  <span className="bc-value" dir="auto">{gText(last)}</span>
                   <span className="heat-chip" style={{ background: band.color, color: band.ink }}>{band.name} {Math.round(last.heat * 100)}%</span>
                   {tr && <span className={`trend ${tr.c}`}>{tr.i} {tr.t}</span>}
                 </div>
@@ -1207,7 +1282,7 @@ function BoomPanel({ state, byId, now }) {
                 <ol className="bc-guesses">
                   {mine.slice(1, 12).map((g) => {
                     const gb = bandOfAcc(g.heat);
-                    return <li key={g.seq} style={{ '--c': gb.color }} title={`${gb.name} ${Math.round(g.heat * 100)}%`}>{g.value}</li>;
+                    return <li key={g.seq} style={{ '--c': gb.color }} title={`${gb.name} ${Math.round(g.heat * 100)}%`}>{gText(g)}</li>;
                   })}
                 </ol>
               )}
@@ -1389,13 +1464,21 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
   const bi = best.ice?.heat ?? -1;
   const lead = bf === bi ? null : bf > bi ? 'fire' : 'ice';
   const winName = res?.pid != null ? byId[res.pid]?.name : null;
+  // ניחוש קבוצתי (docs/SPEC-modes.md §6): ניחוש אחד לכל שחקן, ציון הקבוצה = ממוצע הנקודות של חבריה
+  const single = Boolean(tm?.single);
+  const avgOf = (t) => res?.teams?.[t]?.avg;
+  const answeredOf = (t) => tm?.answered?.[t] ?? guessedIn(t);
+  const sizeOf = (t) => tm?.sizes?.[t] ?? members(t).length;
+  // הלוח: מהסבב החי, ואם אין – מהשאלה (question.board)
+  const tmT = tm && !Array.isArray(tm.tiles) && Array.isArray(q?.board?.tiles) ? { ...tm, tiles: q.board.tiles } : tm;
   // מה מקישים: מהלוח החי, ולפני שהסבב נפתח – מקוד התשובה הקבוע של השאלה (אם יש)
-  const keys = kind === 'word' && Array.isArray(tm?.ans) ? tm.ans.map((i) => i + 1).join('') : kind === 'word' && tm?.code ? tm.code : null;
+  const keys = kind === 'word' && Array.isArray(tm?.ans) ? tm.ans.map((i) => i + 1).join('')
+    : kind === 'word' ? wordKeys(word, tmT?.tiles) || tm?.code || q?.code || null : null;
   return (
     <div className="boom-panel team-live">
       <div className="boom-top">
         <h2>{QTYPES[typeOf(q?.type)]?.icon || '🔥'} {q?.text || (kind === 'word' ? 'מילה קבוצתית' : 'מספר קבוצתי')}</h2>
-        <span className="badge badge-team">🔥 אש נגד קרח ❄ · לא מדיחה</span>
+        <span className="badge badge-team">{single ? '🔥 ניחוש קבוצתי ❄ · ניחוש אחד לכל שחקן · לא מדיחה' : '🔥 אש נגד קרח ❄ · לא מדיחה'}</span>
         <div className="boom-target">
           {kind === 'word'
             ? <>🎯 המילה: <b dir="auto">{word || '—'}</b>{keys && <> · מקישים <b dir="ltr">{keys}</b></>}</>
@@ -1406,14 +1489,16 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
 
       <p className="tr-meta">
         <span>⏱ <b>{sec}</b> שניות לסבב</span>
-        <span>🏆 <b>{fmt(points)}</b> נק׳ לכל מי שניחש בקבוצה המנצחת</span>
-        {bonus > 0 && <span>🎯 +<b>{fmt(bonus)}</b> למי שפוגע</span>}
+        {single
+          ? <span>🏆 ציון הקבוצה = <b>ממוצע הנקודות</b> של חבריה (מי שלא ניחש = 0) · הממוצע הגבוה לוקח</span>
+          : <span>🏆 <b>{fmt(points)}</b> נק׳ לכל מי שניחש בקבוצה המנצחת</span>}
+        {bonus > 0 && !single && <span>🎯 +<b>{fmt(bonus)}</b> למי שפוגע</span>}
         {kind === 'number' && range && <span>↔ בין {fmtNum(range.min)} ל-{fmtNum(range.max)}</span>}
         {kind === 'word' && <span>🔤 {tm?.length ?? [...word].length} אותיות{burn > 0 ? ` · אות מסיחה נעלמת כל ${burn} שניות` : ''}</span>}
       </p>
 
-      {kind === 'word' && (Array.isArray(tm?.tiles)
-        ? <TeamTiles tm={tm} />
+      {kind === 'word' && (Array.isArray(tmT?.tiles)
+        ? <TeamTiles tm={Array.isArray(tmT.ans) || !keys ? tmT : { ...tmT, ans: [...String(keys)].map((d) => Number(d) - 1) }} />
         : <p className="hint">הלוח (9 אותיות מעורבבות על המקשים) נבנה ברגע שהסבב נפתח.</p>)}
 
       {running && (
@@ -1422,7 +1507,9 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
             <b>{left ?? '—'}</b><small>שניות נשארו</small>
           </span>
           <span className="tr-count">
-            <b>{fmt(tm?.guesses ?? 0)}</b> ניחושים · <b>{tm?.guessed ?? 0}</b>/{inRound.length} שחקנים ניחשו
+            {single
+              ? <>ענו: 🔥 <b>{answeredOf('fire')}</b>/{sizeOf('fire')} · ❄ <b>{answeredOf('ice')}</b>/{sizeOf('ice')}</>
+              : <><b>{fmt(tm?.guesses ?? 0)}</b> ניחושים · <b>{tm?.guessed ?? 0}</b>/{inRound.length} שחקנים ניחשו</>}
             {burnIn != null && <small> · אות נעלמת בעוד {burnIn} שנ׳</small>}
           </span>
           <span className="tr-btns">
@@ -1431,7 +1518,7 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
             </button>
             <button
               type="button" className="btn btn-primary" disabled={busy}
-              onClick={(e) => { e.currentTarget.blur(); act('reveal', undefined, 'לסיים את הסבב עכשיו? הקבוצה שהניחוש שלה הכי קרוב – מנצחת.'); }}
+              onClick={(e) => { e.currentTarget.blur(); act('reveal', undefined, single ? 'לסיים את הסבב עכשיו? מי שלא ניחש מקבל 0, והקבוצה עם הממוצע הגבוה – מנצחת.' : 'לסיים את הסבב עכשיו? הקבוצה שהניחוש שלה הכי קרוב – מנצחת.'); }}
             >🏁 סיום הסבב והכרעה</button>
           </span>
         </div>
@@ -1448,9 +1535,14 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
                   <b>{TEAM[t].icon} {TEAM[t].name}</b>
                   {running && lead === t && <span className="tr-lead">מובילה</span>}
                   {win && <span className="tr-lead">🏆 לקחה את הסבב</span>}
-                  <small>{guessedIn(t)}/{members(t).length} ניחשו</small>
+                  <small>{answeredOf(t)}/{sizeOf(t)} ניחשו</small>
                 </div>
-                {b ? (
+                {single && ended && avgOf(t) != null ? (
+                  <div className="tr-best">
+                    <b className="tr-pct">ממוצע {fmt(avgOf(t))}</b>
+                    <small>ציון הקבוצה – נכנס לטבלת הערב לכל מי שניחש</small>
+                  </div>
+                ) : b ? (
                   <div className="tr-best">
                     <span className="tr-best-v" dir="auto">{teamGuessText(tm, guessVal(b))}</span>
                     <BandChip team={t} heat={b.heat} />
@@ -1482,7 +1574,17 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
         </ol>
       )}
 
-      {ended && res && (
+      {ended && res && single && (
+        <div className={`tr-result is-${res.team || 'none'}`}>
+          {res.team
+            ? <b>{TEAM[res.team].icon} {TEAM[res.team].name} לקחה את הסבב – הממוצע הגבוה יותר!</b>
+            : <b>🔥 תיקו ❄ – לשתי הקבוצות אותו ממוצע (אין קבוצה מנצחת בסבב)</b>}
+          <span>ממוצע: 🔥 <b>{fmt(avgOf('fire') ?? 0)}</b> · ❄ <b>{fmt(avgOf('ice') ?? 0)}</b>{res.timeout ? ' · ⏱ נגמר הזמן' : ' · כולם ניחשו'}</span>
+          <span className="tr-score">תוצאת הסבבים: 🔥 <b>{score.fire ?? 0}</b> : <b>{score.ice ?? 0}</b> ❄</span>
+          {tm?.final && <small>זו הייתה השאלה הקבוצתית האחרונה – המסך מציג עכשיו את ניצחון הקבוצה.</small>}
+        </div>
+      )}
+      {ended && res && !single && (
         <div className={`tr-result is-${res.team || 'none'}`}>
           {res.team ? (
             <>
@@ -1501,7 +1603,14 @@ function TeamRoundPanel({ state, byId, now, busy, act }) {
       )}
 
       <p className="hint" style={{ marginTop: 10 }}>
-        {running
+        {single
+          ? (running
+            ? <>הסבב רץ לבד: כל שחקן מנחש בטלפון <b>פעם אחת</b>{kind === 'word' ? ' (מקיש את מספרי המקשים של האותיות)' : ''}. הסבב נגמר כשכולם ניחשו או בסוף הזמן;
+              מנצחת הקבוצה עם ממוצע הנקודות הגבוה (מי שלא ניחש = 0). המסך לא מראה חום עד הסוף – רק כמה ענו.</>
+            : ended ? <>בלחיצה הבאה – הפריט הבא במשחק. כל מי שניחש מקבל בטבלת הערב את ציון הקבוצה שלו; השאלה לא מדיחה.</>
+              : <>בפתיחת הסבב כל השחקנים{state.teams?.who === 'active' ? ' הפעילים בפרק' : ''} מנחשים בטלפון פעם אחת{kind === 'word' ? ' (מקישים את מספרי המקשים של האותיות)' : ''}.
+                את הקבוצות אפשר לסדר בלוח "קבוצות" למטה – עד שהסבב נפתח.</>)
+          : running
           ? <>הסבב רץ לבד: כל שחקן מנחש בטלפון שוב ושוב ושומע {kind === 'word' ? 'כמה קרוב הוא למילה' : 'כמה קרוב הוא למספר'} – באש מחפשים חום, בקרח מחפשים קור.
             פגיעה מדויקת מסיימת מיד; אחרת, בסוף הזמן מנצחת הקבוצה עם הניחוש הכי קרוב.</>
           : ended ? <>בלחיצה הבאה – הפריט הבא במשחק. השאלה הקבוצתית לא מדיחה, והנקודות נכנסות רק לטבלת הערב.</>

@@ -7,7 +7,16 @@ import Avatar from '../components/Avatar.jsx';
 import { fmtDateTime } from '../components/format.js';
 import { useAuth } from '../auth.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
-import { STATUS, TEAM, TEAM_KEYS, bandOfAcc, fmt, fmtNum, isTeamKind, pct, pointsFor, speedOf, typeOf } from './heat.js';
+import {
+  MODES, STATUS, TEAM, TEAM_KEYS, bandOfAcc, baseType, fmt, fmtNum, isOpenKind, isTeamKind, kindOf, modeOf, pct, pointsFor, speedOf, typeOf,
+} from './heat.js';
+
+// שאלת מספר / מילה: האופן שלה במשחק (בום / ניחוש אישי / ניחוש קבוצתי), ו"הסוג בפועל" לפיו – docs/SPEC-modes.md §3
+const itMode = (it) => modeOf(it?.question?.type, it?.mode ?? it?.question?.mode);
+const itKind = (it) => kindOf(it?.question?.type, it?.mode ?? it?.question?.mode);
+// שאלת מילה (בכל אופן): הניחוש נשמר כספרות; השרת שולח גם text – המילה שהוקשה
+const isWordQ = (q) => baseType(q?.type) === 'word' || q?.base === 'word';
+const wordText = (a) => (a.text ? String(a.text) : `מקשים ${a.value}`);
 
 // יומן ותוצאות של משחק: כל ההקשות של כל השחקנים, הסבר מלא לניקוד, היסטוריה וניקוי יומנים.
 // קריאה בלבד – הניקוד מוצג בדיוק כפי שנשמר בזמן המשחק.
@@ -34,12 +43,14 @@ function pressedText(a, q) {
     return `מקש ${a.digit}${c ? ` · ${c.text} ${c.ok ? '🔥' : '❄'}` : ''}`;
   }
   if (a.kind === 'bonus' && typeOf(q?.type) === 'mines') return `שרד/ה · מצא/ה ${fmtNum(a.value)} נכונות`;
-  // שאלה קבוצתית: ניחוש מספר, או מספרי המקשים שהוקשו (במילה)
+  // שאלה קבוצתית: ניחוש מספר, או המילה שהוקשה (במילה)
   if (a.kind === 'team') { const t = TEAM[TEAM_OF_VALUE[a.value]]; return t ? `${t.icon} ${t.name} ניצחה` : 'הקבוצה ניצחה'; }
   if (a.kind === 'tguess' || a.kind === 'thit') {
-    const v = typeOf(q?.type) === 'team_word' ? `מקשים ${a.value}` : `${fmtNum(a.value)}${q?.unit ? ` ${q.unit}` : ''}`;
+    const v = isWordQ(q) ? wordText(a) : `${fmtNum(a.value)}${q?.unit ? ` ${q.unit}` : ''}`;
     return a.kind === 'thit' ? `🎯 ${v}` : v;
   }
+  // שאלת מילה (ניחוש אישי / בום): המילה שהוקשה, או הספרות אם אין טקסט
+  if (isWordQ(q) && a.digit == null && a.value != null && a.kind !== 'bonus') return wordText(a);
   if (!q) return a.digit != null ? `הקיש ${a.digit}` : fmtNum(a.value);
   if (a.digit != null) {
     const o = q.options?.[a.digit - 1];
@@ -67,9 +78,10 @@ function explain(a, q, settings, pollActual) {
     return a.points ? `${base} · ${fmt(a.points)} נק׳ ערב (כל ניחוש של שחקן גמר שלא ניצח)` : base;
   }
   const acc = Number(a.accuracy) || 0;
-  const t = typeOf(q?.type);
+  const t = baseType(q?.type);
   const why = t === 'choice' ? 'אחוז החום של התשובה שנבחרה'
     : t === 'number' ? `קרבה לערך האמת ${fmtNum(q?.answer_value)}${q?.unit ? ` ${q.unit}` : ''}`
+    : t === 'word' ? `דמיון למילה ${q?.word || ''}`.trim()
     : t === 'poll' ? `קרבה לאחוז המצביעים בפועל${pollActual != null ? ` (${Math.round(pollActual)}%)` : ''}`
     : '';
   const pre = a.kind === 'gallery' ? 'מהיציע – נקודות ערב בלבד, לא נספר בפרק. ' : '';
@@ -176,7 +188,7 @@ export default function GameReport() {
   const curPid = pid ?? players[0]?.id ?? null;
   const curQid = qid ?? items[0]?.question_id ?? null;
   const teamRounds = Array.isArray(data.team_rounds) ? data.team_rounds : [];
-  const hasTeams = teamRounds.length > 0 || items.some((i) => isTeamKind(i.question?.type));
+  const hasTeams = teamRounds.length > 0 || items.some((i) => isTeamKind(itKind(i)));
   const run = data.run || null;   // ריצה שמורה (לא הריצה הנוכחית)
 
   return (
@@ -314,7 +326,7 @@ function PlayersTab({ players, chapters, items, answers, settings, standings, vi
                         </tr>
                       );
                     }
-                    if (isTeamKind(it.question.type)) return <TeamRows key={it.question_id} rows={rows} it={it} no={no} settings={settings} />;
+                    if (isTeamKind(itKind(it))) return <TeamRows key={it.question_id} rows={rows} it={it} no={no} settings={settings} />;
                     return rows.map((a, k) => (
                       <AnswerRow key={a.id} a={a} q={it.question} first={k === 0} span={rows.length} no={no} it={it}
                         settings={settings} pollActual={view.pollActual.get(it.question_id)} />
@@ -338,6 +350,8 @@ function TeamRows({ rows, it, no, settings }) {
   const span = rest.length + (guesses.length ? 1 : 0);
   const q = it.question;
   const b = best?.accuracy != null ? bandOfAcc(best.accuracy) : null;
+  // ניחוש קבוצתי (ניחוש אחד לשחקן): לניחוש יש נקודות – הן נכנסות לממוצע של הקבוצה
+  const scored = guesses.some((a) => Number(a.points) > 0);
   return (
     <>
       {guesses.length > 0 && (
@@ -346,12 +360,14 @@ function TeamRows({ rows, it, no, settings }) {
           <td rowSpan={span}><QText it={it} /></td>
           <td>
             <small className="rt-kind">{guesses.length === 1 ? 'ניחוש אחד' : `${guesses.length} ניחושים`}</small>{' '}
-            <b dir="auto">הכי קרוב: {pressedText(best, q)}</b>
+            <b dir="auto">{guesses.length === 1 ? pressedText(best, q) : `הכי קרוב: ${pressedText(best, q)}`}</b>
           </td>
           <td className="num">{sec(best.ms)}</td>
           <td>{b ? <span className="heat-chip" style={{ background: b.color, color: b.ink }}>{pct(best.accuracy)}</span> : '—'}</td>
-          <td className="num"><b>—</b></td>
-          <td className="rt-explain">ניחושים בסבב – בלי נקודות. הנקודות הולכות לכל מי שניחש בקבוצה המנצחת. כל הניחושים – בלשונית "לפי שאלה".</td>
+          <td className="num"><b>{scored ? fmt(best.points) : '—'}</b></td>
+          <td className="rt-explain">{scored
+            ? 'ניחוש קבוצתי – הנקודות נכנסות לממוצע של הקבוצה, וכל מי שניחש בקבוצה מקבל את ציון הקבוצה לטבלת הערב (לא לניקוד הפרק).'
+            : 'ניחושים בסבב – בלי נקודות. הנקודות הולכות לכל מי שניחש בקבוצה המנצחת. כל הניחושים – בלשונית "לפי שאלה".'}</td>
         </tr>
       )}
       {rest.map((a, k) => (
@@ -362,9 +378,11 @@ function TeamRows({ rows, it, no, settings }) {
 }
 
 function QText({ it }) {
+  const m = isOpenKind(it.question?.type) ? MODES[itMode(it)] : null;
   return (
     <div className="rt-q">
-      <TypeBadge type={it.question.type} />
+      <TypeBadge type={baseType(it.question.type)} />
+      {m && <span className="badge" title={m.desc}>{m.icon} {m.label}</span>}
       <span>{it.question.text}</span>
     </div>
   );
@@ -395,7 +413,8 @@ function QuestionsTab({ players, items, answers, settings, view, curQid, setQid,
     .sort((a, b) => (b.points - a.points) || a.player_id - b.player_id || a.seq - b.seq);
   const answered = new Set(rows.map((a) => a.player_id));
   const silent = players.filter((p) => !answered.has(p.id));
-  const t = typeOf(q.type);
+  const t = baseType(q.type);
+  const isT = isTeamKind(itKind(it));   // ניחוש קבוצתי (אש נגד קרח)
   return (
     <div className="report-grid">
       <aside className="card report-side">
@@ -417,16 +436,16 @@ function QuestionsTab({ players, items, answers, settings, view, curQid, setQid,
           <QText it={it} />
           <p className="hint report-key">
             {t === 'choice' && <>תשובות: {q.options.map((o, i) => `${i + 1}. ${o.text} (${o.percent ?? 0}%)`).join(' · ')}</>}
-            {t === 'number' && <>ערך האמת: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b></>}
+            {t === 'number' && <>ערך האמת: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b>{q.range_min != null && q.range_max != null ? ` · רמז: בין ${fmtNum(q.range_min)} ל-${fmtNum(q.range_max)}` : ''}</>}
+            {t === 'word' && <>המילה: <b dir="auto">{q.word}</b>{q.code ? ` · מקישים ${q.code}` : ''}{q.decoys ? ` · אותיות מסיחות: ${[...q.decoys].join(' ')}` : ''}</>}
             {t === 'poll' && <>שואלים על תשובה {q.ask_option || 1}: {q.options[(q.ask_option || 1) - 1]?.text}{view.pollActual.has(curQid) ? ` · הצביעו בפועל ${Math.round(view.pollActual.get(curQid))}%` : ''}</>}
             {t === 'boom' && <>המספר הסודי בפרק: <b>{q.target ?? 'הוגרל בפתיחת הבום'}</b></>}
             {t === 'mines' && <>במאגר: 🔥 {q.options.filter((c) => c.ok).length} נכונות · ❄ {q.options.filter((c) => !c.ok).length} מוקשים · {fmt(q.pool)} נק׳ לשורדים</>}
-            {t === 'team_number' && <>המספר הסודי: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b>{q.range_min != null && q.range_max != null ? ` · בין ${fmtNum(q.range_min)} ל-${fmtNum(q.range_max)}` : ''}</>}
-            {t === 'team_word' && <>המילה: <b>{q.word}</b>{q.decoys ? ` · אותיות מסיחות: ${[...q.decoys].join(' ')}` : ''}{q.burn_sec ? ` · אות נעלמת כל ${q.burn_sec} שנ׳` : ''}</>}
-            {isTeamKind(t) ? <>{' '}· סבב של {q.time_limit_sec} שנ׳ · {fmt(q.team_points ?? 100)} נק׳ לקבוצה המנצחת · בונוס פגיעה {fmt(q.hit_bonus ?? 50)}</>
+            {isT ? <>{' '}· ניחוש קבוצתי – ניחוש אחד לכל שחקן, {q.time_limit_sec} שנ׳</>
+              : itMode(it) === 'boom' ? <>{' '}· באופן בום – שחקני הגמר מנחשים בתורות</>
               : t === 'mines' ? <>{' '}· {q.time_limit_sec} שנ׳ לכל תור</> : <>{' '}· זמן מענה {q.time_limit_sec} שנ׳ · בונוס פגיעה {fmt(settings.exact_bonus)}</>}
           </p>
-          {isTeamKind(t) && <TeamRoundLine round={(rounds || []).find((r) => r.question_id === curQid)} q={q} />}
+          {isT && <TeamRoundLine round={(rounds || []).find((r) => r.question_id === curQid)} q={q} />}
         </div>
         <div className="card">
           <table className="table report-table">
@@ -453,7 +472,7 @@ function QuestionsTab({ players, items, answers, settings, view, curQid, setQid,
 // ---------- שאלות קבוצתיות (אש נגד קרח) ----------
 // מספר או מילה לתצוגה (value בסבב: המספר, או המילה שהוקשה)
 const roundValue = (r, q) => (r.value === '' || r.value == null ? '—'
-  : typeOf(r.type || q?.type) === 'team_word' ? String(r.value) : `${fmtNum(r.value)}${q?.unit ? ` ${q.unit}` : ''}`);
+  : isWordQ(q) || typeOf(r.type) === 'team_word' ? String(r.text || r.value) : `${fmtNum(r.value)}${q?.unit ? ` ${q.unit}` : ''}`);
 const pair = (o) => `🔥 ${o?.fire ?? 0} · ❄ ${o?.ice ?? 0}`;
 
 // תוצאת הסבב בשורה אחת (לשונית "לפי שאלה")
@@ -475,7 +494,7 @@ function TeamRoundLine({ round: r, q }) {
 function TeamsTab({ players, items, rounds, score, view, setQid, setTab }) {
   const f = score?.fire ?? rounds.filter((r) => r.team === 'fire').length;
   const i = score?.ice ?? rounds.filter((r) => r.team === 'ice').length;
-  const total = items.filter((it) => isTeamKind(it.question?.type)).length;
+  const total = items.filter((it) => isTeamKind(itKind(it))).length;
   const open = (qid) => { setQid(qid); setTab('questions'); };
   return (
     <div className="report-teams">

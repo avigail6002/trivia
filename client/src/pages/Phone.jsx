@@ -26,6 +26,18 @@ function parseResponse(text) {
   return out;
 }
 const stripType = (m) => m.replace(/^[a-z]-/, '');
+// הודעות שגיאה / כפילות מהשרת (ניחוש כפול, הקשה לא תקינה, אורך שגוי) – מודגשות ביומן
+const WARN = /כבר|אינה תקינה|לא תקין|לא נקלט|נסה שוב|נסו שוב|בדיוק|שגוי|הסתיים/;
+
+// שאלת מילה (docs/SPEC-modes.md §4): הלוח מהמסך (?g=<מספר המשחק>, למי שמחובר כבעל המשחק) –
+// question.board / boom.board, ובסבב קבוצתי ישן team.tiles. מוחזר { tiles, length, latin } או null
+function boardOf(s) {
+  const b = s?.question?.board || s?.boom?.board
+    || (Array.isArray(s?.boom?.tiles) ? { tiles: s.boom.tiles, length: s.boom.length } : null)
+    || (Array.isArray(s?.team?.tiles) ? { tiles: s.team.tiles, length: s.team.length } : null);
+  return b && Array.isArray(b.tiles) && b.length ? b : null;
+}
+const FINALS = { 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' };
 
 export default function Phone() {
   const [params] = useSearchParams();
@@ -40,9 +52,21 @@ export default function Phone() {
   const timer = useRef();
   const logEnd = useRef();
   const code = params.get('code');
+  const gameId = params.get('g');
+  const [board, setBoard] = useState(null);
 
   useEffect(() => logEnd.current?.scrollIntoView({ block: 'nearest' }), [log]);
   useEffect(() => () => clearInterval(timer.current), []);
+  // בכל בקשת הקשה – הלוח של השאלה הנוכחית (אם זו שאלת מילה)
+  useEffect(() => {
+    if (!read || !gameId) { setBoard(null); return undefined; }
+    let off = false;
+    fetch(`/api/screen/${encodeURIComponent(gameId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => { if (!off) setBoard(boardOf(s)); })
+      .catch(() => { if (!off) setBoard(null); });
+    return () => { off = true; };
+  }, [read, gameId]);
 
   const send = async (id, extra = {}) => {
     const q = new URLSearchParams({
@@ -57,7 +81,7 @@ export default function Phone() {
   const handle = (text) => {
     const r = parseResponse(text);
     const lines = [...r.say, ...(r.read ? r.read.messages : [])].filter(Boolean);
-    setLog((l) => [...l, ...lines.map((t) => ({ who: 'sys', t })), { who: 'raw', t: text }]);
+    setLog((l) => [...l, ...lines.map((t) => ({ who: WARN.test(t) ? 'warn' : 'sys', t })), { who: 'raw', t: text }]);
     clearInterval(timer.current);
     if (r.hangup || !r.read) {
       setRead(null);
@@ -114,6 +138,16 @@ export default function Phone() {
   const pressHash = () => { if (canSend) submit(read, typed); };
   const pressStar = () => { if (read) setTyped(''); };
   const multi = Boolean(read && read.max > 1);
+  // שאלת מילה: הלוח (9 אותיות) ידוע וההקשה היא בדיוק N ספרות – כל ספרה = אות
+  const tiles = board?.tiles?.length === 9 ? board.tiles : null;
+  const wordMode = Boolean(tiles && read && !read.digits && read.min === read.max && read.max === (board.length || read.max) && read.max > 1);
+  const wordPreview = wordMode ? Array.from({ length: read.max }, (_, i) => {
+    const d = typed[i];
+    if (!d) return '';
+    const t = d >= '1' && d <= '9' ? tiles[Number(d) - 1] : null;
+    if (!t) return '?';
+    return i === read.max - 1 && !board.latin ? FINALS[t] || t : t;
+  }) : null;
 
   const hangup = async () => {
     clearInterval(timer.current);
@@ -155,9 +189,15 @@ export default function Phone() {
               <span className={`ph-left ${left <= 3 ? 'urgent' : ''}`}>{left}״</span>
               <span>
                 {read.digits ? `מותר: ${read.digits.join(' ')}`
+                  : wordMode ? `הקישו בדיוק ${read.max} ספרות (1–9) – לפי סדר האותיות`
                   : read.min === read.max ? `${read.max} ספרות` : `${read.min}–${read.max} ספרות, ואז #`}
               </span>
             </div>
+            {wordPreview && (
+              <div className="ph-word" dir={board.latin ? 'ltr' : 'rtl'}>
+                {wordPreview.map((ch, i) => <span key={i} className={ch === '?' ? 'is-bad' : ch ? 'is-on' : ''}>{ch || '·'}</span>)}
+              </div>
+            )}
             <div className="ph-typed" dir="ltr">
               {typed || <span className="ph-ph">{multi ? '_'.repeat(Math.min(read.max, 9)) : '_'}</span>}
             </div>
@@ -173,7 +213,7 @@ export default function Phone() {
                 className={`${read?.digits?.includes(d) ? 'hot' : ''} ${d === '#' && canSend && multi ? 'send' : ''}`}
                 title={d === '#' ? 'סיום ההקשה' : d === '*' ? 'מחיקה' : undefined}
                 onClick={onClick}
-              >{d}</button>
+              >{d}{wordMode && d >= '1' && d <= '9' && <span className="ph-key-l">{tiles[Number(d) - 1]}</span>}</button>
             );
           })}
         </div>

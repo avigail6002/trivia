@@ -1,7 +1,16 @@
 import { Fragment } from 'react';
-import { ELIM_PER_CHAPTER, QTYPES, isBoomKind, isTeamKind, typeOf } from './heat.js';
+import { ELIM_PER_CHAPTER, MODES, QTYPES, baseType, isBoomKind, isOpenKind, isTeamKind, kindOf, modeOf } from './heat.js';
 
-const qtype = (it) => typeOf(it?.question?.type ?? it?.type);
+// "הסוג בפועל" של פריט: שאלת מספר / מילה לפי האופן שלה במשחק (בום / ניחוש אישי / ניחוש קבוצתי) – docs/SPEC-modes.md §3
+const rawType = (it) => it?.question?.type ?? it?.type;
+const rawMode = (it) => it?.mode ?? it?.question?.mode;
+const qtype = (it) => kindOf(rawType(it), rawMode(it));
+// שם הפריט לתצוגה: בשאלת מספר / מילה – גם האופן
+const itemLabel = (it) => {
+  const t = rawType(it);
+  if (!isOpenKind(t)) return QTYPES[qtype(it)]?.label || '';
+  return `${QTYPES[baseType(t)].label} · ${MODES[modeOf(t, rawMode(it))].label}`;
+};
 
 // חלוקה לפרקים: לפי השדה chapter של כל פריט (פרקים מפורשים מהעורך).
 // פריטים בלי chapter (משחק ישן) – כל שאלת בום סוגרת פרק, והשאלה שאחריה פותחת פרק חדש
@@ -48,7 +57,7 @@ export function chapterStatus(items = [], elim = true) {
     else if (elimQs < ELIM_PER_CHAPTER) warnings.push(`יש רק ${elimQs} שאלות הדחה לפני הבום האחרון (מומלץ ${ELIM_PER_CHAPTER}) – ההדחות יהיו חדות יותר בכל שאלה.`);
     else if (elimQs > ELIM_PER_CHAPTER) warnings.push(`יש ${elimQs} שאלות הדחה (מומלץ ${ELIM_PER_CHAPTER}) – הפרק יהיה ארוך יותר.`);
     if (teamsAfter) {
-      warnings.push(`${teamsAfter === 1 ? 'שאלה קבוצתית נמצאת' : `${teamsAfter} שאלות קבוצתיות נמצאות`} אחרי הבום האחרון – הבום כבר לא יכריע את הפרק (הוא יהפוך לדו־קרב בונוס). מומלץ להזיז ${teamsAfter === 1 ? 'אותה' : 'אותן'} לפני הבום, או לפרק נפרד.`);
+      warnings.push(`${teamsAfter === 1 ? 'ניחוש קבוצתי נמצא' : `${teamsAfter} ניחושים קבוצתיים נמצאים`} אחרי הבום האחרון – הבום כבר לא יכריע את הפרק (הוא יהפוך לדו־קרב בונוס). מומלץ להזיז ${teamsAfter === 1 ? 'אותו' : 'אותם'} לפני הבום, או לפרק נפרד.`);
     }
     if (after.length > teamsAfter) warnings.push('אחרי הבום האחרון יש עוד שאלות: בהן כבר אין הדחות, והמנצח בפרק ייקבע לפי הניקוד בפרק.');
   }
@@ -64,7 +73,7 @@ export function modeSummary(items = []) {
   const parts = [];
   if (groups.length > 1 || booms) parts.push(groups.length === 1 ? 'פרק אחד' : `${groups.length} פרקים`);
   parts.push(items.length === 1 ? 'שאלה אחת' : `${items.length} שאלות`);
-  if (teams) parts.push(teams === 1 ? '🔥❄ שאלה קבוצתית אחת' : `🔥❄ ${teams} קבוצתיות`);
+  if (teams) parts.push(teams === 1 ? '🔥❄ ניחוש קבוצתי אחד' : `🔥❄ ${teams} ניחושים קבוצתיים`);
   if (!booms) parts.push('בלי בום');
   return parts.join(' · ');
 }
@@ -82,7 +91,7 @@ export function FlowStrip({ items = [], chapters = [], current = -1, compact = f
         const m = QTYPES[t];
         const newChapter = i === 0 || withCh[i - 1].c !== c;
         if (newChapter) k = 0;
-        const iconOnly = isBoomKind(t) || isTeamKind(t);   // בום / שדה מוקשים / שאלה קבוצתית – אייקון במקום מספר
+        const iconOnly = isBoomKind(t) || isTeamKind(t);   // בום / שדה מוקשים / ניחוש קבוצתי – אייקון במקום מספר
         if (!iconOnly) k += 1;
         const chTitle = titles[String(c)];
         return (
@@ -95,7 +104,7 @@ export function FlowStrip({ items = [], chapters = [], current = -1, compact = f
             <button
               type="button"
               className={`flow-dot type-${t} ${isTeamKind(t) ? 'is-team' : ''} ${it.played ? 'played' : ''} ${i === current ? 'current' : ''}`}
-              title={`${i + 1}. ${m.label}${it.question?.text ? ' – ' + it.question.text : ''}`}
+              title={`${i + 1}. ${itemLabel(it)}${it.question?.text ? ' – ' + it.question.text : ''}`}
               onClick={onPick ? () => onPick(i, it) : undefined}
               tabIndex={onPick ? 0 : -1}
             >

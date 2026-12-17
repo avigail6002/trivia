@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
-import { bandOf, fmt, heatColor, nameVariants, unit01 } from './heat.js';
+import { bandOf, fmt, guessWord, heatColor, isLatinWord, keysOf, nameVariants, unit01, wordLetters } from './heat.js';
 import { useNow, usePhase } from './hooks.js';
-import { QuestionText, TopBar } from './parts.jsx';
+import { QuestionText, TopBar, WordMarks } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
+import { TeamBadge } from './teamBadge.jsx';
 import '../styles/squads.css';
 
-// ===== בום מילה – "המטרה" =====
+// ===== בום מילה – "המטרה": מהקרח אל האש =====
 // באמצע: משבצות המילה הסודית, וסביבן טבעות חום (רותח בפנים → קפוא בחוץ).
-// כל שחקן גמר יושב על זווית קבועה משלו, ועם כל ניחוש מחליק פנימה (מתחמם) או החוצה (מתקרר).
-// בצד: הרמז, לוח 3×3 של האותיות (אות לכל מקש), וכל כמה שניות אות מיותרת נעלמת.
-// state.boom = { kind:'word', finalists, guesses:[{player_id, seq, value (האותיות), keys, heat, trend, at}], deadlines, winner_id,
-//               length, tiles:[9], removed:{tile: at}, next_burn_at, word/ans (רק אחרי הפגיעה), bonus }
+// כל שחקן גמר יושב על זווית קבועה משלו, ועם כל ניחוש מחליק פנימה (מתחמם) או החוצה (מתקרר) – לעומת הניחוש הקודם שלו.
+// רחוק = קפוא (כפור על האייקון), קרוב = בוער; "כמעט!" – פעימה חזקה. בתגית – המילה שניחש, עם סימון לכל אות.
+// בצד: הרמז ולוח 3×3 של האותיות (אות לכל מקש).
+// state.boom (docs/SPEC-modes.md §7) = { kind:'word', finalists, out, deadlines, winner_id, guess_sec, bonus, teams?,
+//   board:{ tiles:[9], length, latin }, guesses:[{ player_id, seq, text, marks, heat, trend, at }], word (רק בסיום) }
+// ההדמיות שולחות את הצורה הישנה: tiles / length / removed / next_burn_at / ans, ו-value = המילה – גם היא נתמכת.
 
 const GRACE = 3000;
 // הפגיעה: המילה עולה למעלה, והמנצח/ת בזום מתחתיה (rem מראש המסך)
 const WORD_UP_Y = 21;
 const CHAMP_Y = 37;
+// ההכרעה: 0 – פגיעה / כפור, 1 – המילה נחשפת, 2 – השאר קופאים, 3 – נופלים והמנצח/ת בזום
 const HIT = [700, 1500, 2600];
 const ARROW = { warmer: '▲', colder: '▼', same: '●' };
 const TREND = { warmer: 'התחמם', colder: 'התקרר', same: 'אותו דבר' };
@@ -29,20 +33,33 @@ const RINGS = [
   { lo: 0.15, name: 'קר', c: '#4FB3E8' }, { lo: 0, name: 'קפוא', c: '#2F6FD6' },
 ];
 
+const heatOf = (g) => unit01(g?.heat) ?? 0;
+const isExact = (g) => !!g && (g.percent === 100 || heatOf(g) >= 0.9999);
+// האחוז שמוצג: 100 רק בפגיעה מדויקת
+const pctOf = (g) => (isExact(g) ? 100 : g?.percent ?? Math.min(99, Math.round(heatOf(g) * 100)));
+// "הטמפרטורה" של שחקן לפי הניחוש האחרון: קפוא → קר → פושר → חם → רותח (כמעט) → אש (פגיעה)
+const tempOf = (h, exact) => (exact ? 'fire' : h >= 0.9 ? 'boil' : h >= 0.7 ? 'hot' : h >= 0.4 ? 'warm' : h >= 0.15 ? 'cold' : 'frozen');
+
 export default function WordBoomView({ state, left, serverNow, vp }) {
   const { question: q } = state;
-  const boom = state.boom || { guesses: [], finalists: [] };
+  const boom = state.boom || { guesses: [], finalists: [], out: [] };
   const winnerId = boom.winner_id ?? null;
   const hit = winnerId != null;
-  const hitPhase = usePhase(hit ? `whit:${winnerId}` : 'live', hit ? HIT : []);
   const tick = useNow(250, !hit);
   const now = serverNow ? serverNow() : tick;
   const guessSec = boom.guess_sec || state.game.settings?.boom_guess_sec || 10;
-  const L = boom.length || 0;
   const squads = !!state.squads;
+
+  // הלוח: מהשרת (board) או מההדמיה (tiles / length)
+  const tiles = boom.board?.tiles || boom.tiles || [];
+  const word = boom.word || null;
+  const L = boom.board?.length ?? boom.length ?? wordLetters(word).length ?? 0;
+  const latin = boom.board?.latin ?? isLatinWord(tiles);
+  const textOf = (g) => guessWord(g, tiles);
 
   const pmap = useMemo(() => new Map(state.players.map((p) => [p.id, p])), [state.players]);
   const finalists = (boom.finalists || []).map((id) => pmap.get(id)).filter(Boolean);
+  const teamOf = (p) => boom.teams?.[p.id] ?? p.team ?? null;
   const byPlayer = useMemo(() => {
     const m = new Map();
     [...boom.guesses].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || (a.at ?? 0) - (b.at ?? 0)).forEach((g) => {
@@ -51,6 +68,17 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
     });
     return m;
   }, [boom.guesses]);
+
+  // יצאו על זמן: ברשימת out, או שחקן גמר שכבר לא פעיל (לפני ההכרעה)
+  const outSet = new Set(boom.out || []);
+  if (!hit) finalists.forEach((p) => { if (p.status && p.status !== 'active') outSet.add(p.id); });
+  // אף אחד לא פיצח: הבום נגמר בלי מנצח, או שכולם יצאו על זמן
+  const failed = !hit && (state.stage === 'boom_end' || (finalists.length > 0 && finalists.every((p) => outSet.has(p.id))));
+  const decided = hit || failed;
+  const hitPhase = usePhase(decided ? `whit:${winnerId ?? 'none'}` : 'live', decided ? HIT : []);
+  const winList = hit ? byPlayer.get(winnerId) || [] : [];
+  const exact = hit && (winList.some(isExact) || !winList.length);
+  const closest = hit && !exact ? winList.reduce((b, g) => (!b || heatOf(g) >= heatOf(b) ? g : b), null) : null;
 
   // ---- הגאומטריה (px) ----
   const { rem, w: W, h: H } = vp;
@@ -77,32 +105,36 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
     return { x: cx + RX * s * Math.cos(ang(i)), y: cy + RY * s * Math.sin(ang(i)) };
   };
 
-  useWordCues(boom, winnerId, hitPhase, cx / W, cy / H);
+  useWordCues(boom, winnerId, failed, hitPhase, cx / W, cy / H);
 
   const winner = hit ? pmap.get(winnerId) : null;
-  const tiles = boom.tiles || [];
   const removed = boom.removed || {};
-  const ansSet = new Set(hit && hitPhase >= 1 ? boom.ans || [] : []);
-  const wordLetters = hit && boom.word ? [...boom.word] : null;
+  const ans = boom.ans || keysOf(word, tiles) || [];
+  const ansSet = new Set(decided && hitPhase >= 1 ? ans : []);
+  const shown = decided && hitPhase >= 1 && word ? wordLetters(word) : null;
   const burnLeft = boom.next_burn_at ? Math.max(0, Math.ceil((boom.next_burn_at - now) / 1000)) : null;
+  const champ = hit && hitPhase >= 3;
 
   const players = finalists.map((p, i) => {
     const list = byPlayer.get(p.id) || [];
     const last = list[list.length - 1];
-    const h = last ? unit01(last.heat) ?? 0 : null;
+    const h = last ? heatOf(last) : null;
     const isWin = p.id === winnerId;
+    const isOut = outSet.has(p.id);
+    const lastExact = isExact(last);
     let { x, y } = posOf(i, isWin && hit ? 1 : h);
     let k = 1;
-    if (isWin && hitPhase >= 3) { x = cx; y = CHAMP_Y * rem; k = Math.min(2, 9 / av); }
+    if (isWin && champ) { x = cx; y = CHAMP_Y * rem; k = Math.min(2, 9 / av); }
     // בחצי העליון – התגית מעל האייקון (החוצה, הרחק מהמילה)
-    const up = Math.sin(ang(i)) < -0.25 && !(isWin && hitPhase >= 3);
-    const color = h == null ? 'rgba(255,255,255,.4)' : heatColor(h * 100);
-    const cls = ['wb-pl', up ? 'is-up' : '', h == null ? 'is-wait' : '', isWin && hitPhase >= 3 ? 'is-champ' : '',
-      hit && !isWin && hitPhase >= 2 ? 'is-iced' : '', hit && !isWin && hitPhase >= 3 ? 'is-fall' : ''].join(' ');
+    const up = Math.sin(ang(i)) < -0.25 && !(isWin && champ);
+    const color = h == null ? 'rgba(255,255,255,.4)' : lastExact ? '#FFD23F' : heatColor(h * 100);
+    const iced = (isOut && !decided) || (decided && !isWin && hitPhase >= 2);
+    const cls = ['wb-pl', up ? 'is-up' : '', h == null ? 'is-wait' : `is-t-${tempOf(h, lastExact)}`, isWin && champ ? 'is-champ' : '',
+      iced ? 'is-iced' : '', isOut && !decided ? 'is-out' : '', hit && !isWin && hitPhase >= 3 ? 'is-fall' : ''].join(' ');
     // שעון אישי
     let ring = null;
     const dl = boom.deadlines?.[p.id];
-    if (!hit && dl != null) {
+    if (!decided && !isOut && dl != null) {
       const remain = Number(dl) - GRACE - now;
       const frac = Math.max(0, Math.min(1, remain / (guessSec * 1000)));
       const secs = Math.max(0, Math.min(guessSec, Math.ceil(remain / 1000)));
@@ -116,20 +148,20 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
         </>
       );
     }
-    const ghosts = hit ? [] : list.slice(-4, -1).map((g, j, arr) => {
-      const gp = posOf(i, unit01(g.heat) ?? 0);
-      return <i key={`${p.id}:${g.seq}`} className="wb-ghost" style={{ left: gp.x, top: gp.y, '--c': heatColor((unit01(g.heat) ?? 0) * 100), opacity: 0.25 + (0.45 * (j + 1)) / arr.length }} />;
+    const ghosts = decided ? [] : list.slice(-4, -1).map((g, j, arr) => {
+      const gp = posOf(i, heatOf(g));
+      return <i key={`${p.id}:${g.seq}`} className="wb-ghost" style={{ left: gp.x, top: gp.y, '--c': heatColor(heatOf(g) * 100), opacity: 0.25 + (0.45 * (j + 1)) / arr.length }} />;
     });
-    return { p, i, x, y, k, color, cls, last, h, ring, ghosts, isWin };
+    return { p, x, y, k, color, cls, last, h, lastExact, ring, ghosts, isWin, isOut };
   });
 
-  const feed = [...boom.guesses].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 5);
+  const feed = [...boom.guesses].sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (b.seq ?? 0) - (a.seq ?? 0)).slice(0, 5);
   const rows = squads ? boomBoardRows(state, boom.guesses, boom.finalists || [], winnerId) : null;
   const sqRows = rows?.length || 0;
   const wsq = winner?.squad || null;
 
   return (
-    <div className={`sx-q3 wb-stage ${hit ? 'is-hit' : ''} ${hit && hitPhase >= 3 ? 'is-final' : ''} ${dense || sqRows > 5 ? 'is-dense' : ''} ${dense ? 'is-crowd' : ''}`} style={{ '--av': `${av}rem` }}>
+    <div className={`sx-q3 wb-stage ${hit ? 'is-hit' : ''} ${failed ? 'is-fail' : ''} ${champ ? 'is-final' : ''} ${dense || sqRows > 5 ? 'is-dense' : ''} ${dense ? 'is-crowd' : ''}`} style={{ '--av': `${av}rem` }}>
       <TopBar state={state} left={left} serverNow={serverNow} phase={0} />
 
       {/* הטבעות */}
@@ -159,42 +191,53 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
       })}
 
       {/* המילה הסודית */}
-      <div className="wb-word" style={{ left: cx, top: hit && hitPhase >= 3 ? WORD_UP_Y * rem : cy, '--sq': `${sq}rem` }}>
-        <small>{wordLetters && hitPhase >= 1 ? 'המילה' : `המילה הסודית · ${L} אותיות`}</small>
-        <div className="wb-word-sq" dir="rtl">
+      <div className={`wb-word ${failed && shown ? 'is-ice' : ''}`} style={{ left: cx, top: champ ? WORD_UP_Y * rem : cy, '--sq': `${sq}rem` }}>
+        <small>{shown ? 'המילה' : `המילה הסודית · ${L} אותיות`}</small>
+        <div className="wb-word-sq" dir={latin ? 'ltr' : 'rtl'}>
           {Array.from({ length: L }, (_, i) => {
-            const ch = wordLetters && hitPhase >= 1 ? wordLetters[i] : null;
+            const ch = shown ? shown[i] : null;
             return <span key={`${i}:${ch || '?'}`} className={ch ? 'is-on' : 'is-q'} style={{ '--i': i }}>{ch || '?'}</span>;
           })}
         </div>
-        {wordLetters && hitPhase >= 1 && boom.ans && <span className="wb-word-keys" dir="rtl">מקישים <bdi dir="ltr">{boom.ans.map((a) => a + 1).join(' ')}</bdi></span>}
+        {shown && ans.length > 0 && <span className="wb-word-keys" dir="rtl">מקישים <bdi dir="ltr">{ans.map((a) => a + 1).join(' ')}</bdi></span>}
       </div>
 
       {/* השחקנים */}
       <div className="wb-field" aria-hidden>
         {players.map((x) => x.ghosts)}
-        {players.map(({ p, x, y, k, color, cls, last, h, ring, isWin }) => {
+        {players.map(({ p, x, y, k, color, cls, last, h, lastExact, ring, isWin, isOut }) => {
           const tr = last?.trend;
+          const isChamp = isWin && champ;
+          const txt = last ? textOf(last) : '';
+          const near = !decided && h != null && h >= 0.9 && !lastExact;
           return (
             <div key={p.id} className={cls} style={{ transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`, '--c': color, zIndex: isWin ? 8 : 4 }}>
               <div className="wb-pl-in" style={{ scale: String(k) }}>
                 <span className="wb-pl-av">
                   <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
+                  <TeamBadge team={teamOf(p)} mini={av < 5.5} />
                   <SquadBadge squad={p.squad} mini={av < 5.5} />
                   {ring}
                   {last && <span key={`b${last.seq}`} className="sx-burst" style={{ '--c': color }} />}
-                  {tr && !hit && <span className={`wb-pl-tr is-${tr}`}>{ARROW[tr]}</span>}
-                  {isWin && hitPhase >= 3 && <span className="sx-champ-crown">👑</span>}
+                  {last && tr && !decided && tr !== 'same' && <span key={`f${last.seq}`} className={`wb-fx is-${tr}`} />}
+                  {near && <span key={`n${last.seq}`} className="wb-near">כמעט!</span>}
+                  {tr && !decided && <span className={`wb-pl-tr is-${tr}`}>{ARROW[tr]}</span>}
+                  {isChamp && <span className="sx-champ-crown">👑</span>}
                 </span>
-                {!(isWin && hitPhase >= 3) && <FitText className="wb-pl-name" min={0.6} variants={nameVariants(p.name).slice(-2)} />}
-                {!(isWin && hitPhase >= 3) && (last
+                {!isChamp && <FitText className="wb-pl-name" min={0.6} variants={nameVariants(p.name).slice(-2)} />}
+                {!isChamp && (last
                   ? (
                     <span className="wb-pl-tag" style={{ '--c': color }}>
-                      <b dir="rtl">{last.value}</b>
-                      {n <= 6 && <small>{h >= 1 ? 'פגיעה!' : bandOf(h * 100)?.name}{tr && n <= 4 ? ` · ${TREND[tr]}` : ''}</small>}
+                      <WordMarks text={txt} marks={last.marks} className="wb-pl-w" />
+                      {n <= 6 && (
+                        <small>
+                          {lastExact ? 'פגיעה!' : isOut && !decided ? 'נגמר הזמן' : `${bandOf(h * 100)?.name} · ${pctOf(last)}%`}
+                          {tr && n <= 4 && !lastExact && !isOut ? ` · ${TREND[tr]}` : ''}
+                        </small>
+                      )}
                     </span>
                   )
-                  : <span className="wb-pl-tag is-none">ממתין…</span>)}
+                  : <span className="wb-pl-tag is-none">{isOut ? 'נגמר הזמן' : 'ממתין…'}</span>)}
               </div>
             </div>
           );
@@ -205,10 +248,10 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
       <aside className="sx-panel sx-panel-boom wb-panel">
         <QuestionText q={q} small />
         <div className="wb-pad-h">
-          <span>מקישים את מספרי האותיות לפי הסדר</span>
-          {burnLeft != null && !hit && <b key={boom.next_burn_at}>🔥 אות נעלמת בעוד {burnLeft}</b>}
+          <span>מקישים את מספרי האותיות לפי הסדר · {L} ספרות</span>
+          {burnLeft != null && !decided && <b key={boom.next_burn_at}>🔥 אות נעלמת בעוד {burnLeft}</b>}
         </div>
-        <div className="wb-pad">
+        <div className="wb-pad" dir="ltr">
           {tiles.map((t, k) => {
             const gone = removed[k] != null;
             return (
@@ -226,13 +269,13 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
               {feed.map((g) => {
                 const p = pmap.get(g.player_id);
                 if (!p) return null;
-                const b = bandOf((unit01(g.heat) ?? 0) * 100);
+                const b = bandOf(heatOf(g) * 100);
                 return (
-                  <div key={`${g.player_id}:${g.seq}`} className="sx-feed-row" style={{ '--c': b?.color }}>
+                  <div key={`${g.player_id}:${g.seq}`} className="sx-feed-row" style={{ '--c': isExact(g) ? '#FFD23F' : b?.color }}>
                     <span className="sx-feed-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} /></span>
                     <FitText className="sx-feed-name" min={0.6} variants={nameVariants(p.name)} />
-                    <b>{g.value}</b>
-                    <span className="sx-feed-band">{b?.name}</span>
+                    <WordMarks text={textOf(g)} marks={g.marks} className="wb-feed-w" />
+                    <span className="sx-feed-band">{isExact(g) ? 'פגיעה' : `${pctOf(g)}%`}</span>
                     {g.trend && <span className={`sx-feed-tr ${g.trend === 'warmer' ? 'is-warm' : g.trend === 'colder' ? 'is-cold' : 'is-same'}`}>{ARROW[g.trend]}</span>}
                   </div>
                 );
@@ -241,26 +284,43 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
             </div>
           )}
         {sqRows > 0 && sqRows <= 3 && feed.length > 0 && (
-          <div className="wb-last">ניחוש אחרון: <b>{feed[0].value}</b> · {pmap.get(feed[0].player_id)?.name}</div>
+          <div className="wb-last">ניחוש אחרון: <b>{textOf(feed[0])}</b> · {pmap.get(feed[0].player_id)?.name}</div>
         )}
       </aside>
 
       {hit && (
-        <div className={`sx-hit ${hitPhase >= 3 ? 'is-zoom' : ''}`}>
+        <div className={`sx-hit ${champ ? 'is-zoom' : ''}`}>
           <div className="sx-hit-flash" />
           {hitPhase >= 1 && hitPhase < 3 && (
-            <div className="sx-hit-head wb-hit-head">
-              <div className="sx-hit-kicker">💥 פגיעה! 💥</div>
-              <div className="sx-hit-num">{boom.word}</div>
+            <div className={`sx-hit-head wb-hit-head ${exact ? '' : 'is-miss'}`}>
+              <div className="sx-hit-kicker">{exact ? '💥 פגיעה! 💥' : '💥 הבום הוכרע – בלי פגיעה מדויקת 💥'}</div>
+              {word && <div className="sx-hit-num">{word}</div>}
+              {closest && (
+                <div className="sx-hit-sub wb-hit-sub">
+                  הניחוש הקרוב של {winner?.name}: <WordMarks text={textOf(closest)} marks={closest.marks} />
+                </div>
+              )}
             </div>
           )}
-          {hitPhase >= 3 && winner && (
+          {champ && winner && (
             <div className="sx-hit-name wb-hit-name" style={{ left: `${cx}px`, top: `${(CHAMP_Y + 5.6) * rem}px` }}>
               <b>{winner.name}</b>
               <span>
-                ניחש/ה את המילה · ‎+{fmt(boom.bonus ?? 500)}
+                {exact ? 'ניחש/ה את המילה' : boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? 500)}
                 {wsq && <> לקבוצת ה{wsq.name} {wsq.logo}</>}
               </span>
+              {boom.final === false && state.stage === 'boom_end' && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
+            </div>
+          )}
+        </div>
+      )}
+      {failed && (
+        <div className="sx-hit wb-fail">
+          <div className="wb-frost-flash" />
+          {hitPhase >= 1 && (
+            <div className="sx-hit-head wb-hit-head is-fail">
+              <div className="sx-hit-kicker">❄ אף אחד לא פיצח את המילה ❄</div>
+              <div className="sx-hit-sub">{finalists.length && finalists.every((p) => outSet.has(p.id)) ? 'כל שחקני הגמר יצאו על זמן' : 'הבום נגמר בלי מנצח'}</div>
             </div>
           )}
         </div>
@@ -269,33 +329,48 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
   );
 }
 
-// צלילים: ניחוש חדש (התחמם / התקרר), אות שנעלמה, פגיעה
-function useWordCues(boom, winnerId, hitPhase, fx, fy) {
+// צלילים: ניחוש חדש (התחמם / התקרר / כמעט), יציאה על זמן, אות שנעלמה (בהדמיה), פגיעה / כפור
+function useWordCues(boom, winnerId, failed, hitPhase, fx, fy) {
   const seen = useRef(null);
   const burns = useRef(null);
+  const outSeen = useRef(null);
+  const decided = winnerId != null || failed;
   useEffect(() => {
     const keys = new Set(boom.guesses.map((g) => `${g.player_id}:${g.seq}`));
-    if (seen.current && winnerId == null) {
+    if (seen.current && !decided) {
       const fresh = boom.guesses.filter((g) => !seen.current.has(`${g.player_id}:${g.seq}`));
       const last = fresh[fresh.length - 1];
       if (last) {
         sound.play(last.trend === 'warmer' ? 'warmer' : last.trend === 'colder' ? 'colder' : 'blip');
-        if (Number(last.heat) >= 0.9) setTimeout(() => sound.play('heartbeatHard'), 250);
+        if (heatOf(last) >= 0.9) setTimeout(() => sound.play('heartbeatHard'), 250);
       }
     }
     seen.current = keys;
-  }, [boom.guesses, winnerId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boom.guesses, decided]);
+  const outs = boom.out || [];
+  useEffect(() => {
+    if (outSeen.current && outs.some((id) => !outSeen.current.has(id)) && !decided) sound.play('freeze');
+    outSeen.current = new Set(outs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outs.length, decided]);
   const nBurn = Object.keys(boom.removed || {}).length;
   useEffect(() => {
-    if (burns.current != null && nBurn > burns.current && winnerId == null) sound.play('vanish');
+    if (burns.current != null && nBurn > burns.current && !decided) sound.play('vanish');
     burns.current = nBurn;
-  }, [nBurn, winnerId]);
+  }, [nBurn, decided]);
   useEffect(() => {
-    if (winnerId == null) return;
+    if (!decided) return;
+    if (failed) {
+      if (hitPhase === 0) sound.play('timeup');
+      if (hitPhase === 1) sound.play('freeze');
+      if (hitPhase === 2) sound.play('shatter');
+      return;
+    }
     if (hitPhase === 0) sound.play('boom');
     if (hitPhase === 1) { sound.play('reveal'); confetti({ x: fx, y: fy, count: 200, spread: 120, power: 22 }); }
     if (hitPhase === 2) sound.play('freeze');
     if (hitPhase === 3) { sound.play('fanfare'); confetti({ rain: true, count: 180 }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [winnerId, hitPhase]);
+  }, [winnerId, failed, hitPhase]);
 }

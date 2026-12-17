@@ -1,5 +1,5 @@
 import { boomHeat } from '../admin/heat.js';
-import { lettersOf, withFinal, wordHeat } from './squads.js';
+import { normalizeLetters, withFinal, wordSimilarity, wordTrend } from '../../../shared/wordScore.mjs';
 
 // ===== סימולציות של שאלת סיום הפרק (בום מספר / בום מילה / שדה מוקשים) – להדמיות =====
 // כל סימולציה נבנית פעם אחת (דטרמיניסטית לפי seed), והמצב בכל רגע נגזר מהזמן –
@@ -82,80 +82,106 @@ export function numberBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
     player_id: g.player_id, seq: g.seq, value: g.value, heat: g.heat, trend: g.trend, at: startAt + g.at,
   }));
   return {
-    finalists: sim.finalists, guess_sec: GUESS_SEC, guesses, deadlines: hit ? {} : deadlinesOf(sim.finalists, guesses, startAt),
+    kind: 'number', finalists: sim.finalists, guess_sec: GUESS_SEC, guesses, deadlines: hit ? {} : deadlinesOf(sim.finalists, guesses, startAt),
     out: [], winner_id: hit ? sim.winner : null, target: hit ? sim.target : null, bonus,
   };
 }
 
-// ---------- בום מילה ----------
-// 9 אותיות על הלוח (אות לכל מקש). כל burnEvery נעלמת אות מיותרת אחת
+// ---------- לוח האותיות (כמו teams.buildTiles: האותיות השונות של המילה + מסיחים, 9 מקשים) ----------
 const ALEF_BET = 'שרלמנתקבדגהוזחטיכסעפצא';
-export function simWordBoom({ finalists, winner, word, decoys = '', seed, hitAt, burnEvery = 15000 }) {
-  const R = mulberry32(seed);
-  const letters = lettersOf(word);
+const ABC = 'ETAOINSRHLDCUMFPGWYBVK';
+// code (לא חובה) – קוד התשובה מהעורך: ספרה לכל אות, האותיות של המילה על המקשים האלה
+export function wordBoard(word, decoys = '', R = Math.random, code = '') {
+  const letters = normalizeLetters(word);
   const uniq = [...new Set(letters)];
-  const own = [...new Set(lettersOf(decoys))].filter((l) => !uniq.includes(l));
-  const fill = [...ALEF_BET].filter((l) => !uniq.includes(l) && !own.includes(l));
-  const extra = [...own, ...shuffleR(fill, R)].slice(0, 9 - uniq.length);
-  const tiles = shuffleR([...uniq, ...extra], R);
-  const ans = letters.map((l) => tiles.indexOf(l));
-  const decoyIdx = tiles.map((_, i) => i).filter((i) => !uniq.includes(tiles[i]));
-  // העלמת אותיות
-  const burns = [];
-  const gone = new Set();
-  for (let t = burnEvery; t < hitAt; t += burnEvery) {
-    const left = decoyIdx.filter((i) => !gone.has(i));
-    if (left.length <= 1) break;
-    const tile = left[Math.floor(R() * left.length)];
-    gone.add(tile);
-    burns.push({ tile, at: t });
-  }
-  const goneAt = (t) => new Set(burns.filter((b) => b.at <= t).map((b) => b.tile));
+  const latin = /[A-Z]/.test(letters.join(''));
+  const own = [...new Set(normalizeLetters(decoys))].filter((l) => !uniq.includes(l) && /[A-Z]/.test(l) === latin);
+  const fill = [...(latin ? ABC : ALEF_BET)].filter((l) => !uniq.includes(l) && !own.includes(l));
+  const extra = [...own, ...shuffleR(fill, R)].slice(0, Math.max(0, 9 - uniq.length));
+  let tiles;
+  const c = String(code || '');
+  const digitOf = new Map();
+  const okCode = /^[1-9]+$/.test(c) && c.length === letters.length && letters.every((l, i) => {
+    if (!digitOf.has(l)) digitOf.set(l, c[i]);
+    return digitOf.get(l) === c[i];
+  }) && new Set(digitOf.values()).size === digitOf.size;
+  if (okCode) {
+    tiles = Array.from({ length: 9 }, () => null);
+    letters.forEach((l, i) => { tiles[Number(c[i]) - 1] = l; });
+    const rest = shuffleR(extra, R);
+    tiles = tiles.map((t) => t ?? rest.shift() ?? '');
+  } else tiles = shuffleR([...uniq, ...extra], R);
+  return { tiles, ans: letters.map((l) => tiles.indexOf(l)), length: letters.length, latin };
+}
+// ניחוש (אינדקסים בלוח) → מה שהשרת שולח: ספרות, המילה, סימון לכל אות ודמיון (shared/wordScore.mjs)
+export function scoreKeys(keys, board, word) {
+  const text = withFinal(keys.map((i) => board.tiles[i]));
+  const s = wordSimilarity(text, word);
+  return { digits: keys.map((i) => i + 1).join(''), text, marks: s.marks, score: s.score, percent: s.percent, exact: s.exact };
+}
+// ניחוש אקראי של שחקן: כל אות נכונה בהסתברות p (שאר האותיות – מקש אקראי)
+export function guessKeys(board, p, R) {
+  return board.ans.map((a) => (R() < p ? a : Math.floor(R() * 9)));
+}
+
+// ---------- בום מילה (docs/SPEC-modes.md §5, §7) ----------
+// כל שחקן גמר מנחש שוב ושוב; החום = הדמיון למילה, המגמה – לעומת הניחוש הקודם שלו (warmer / colder / same).
+// fail – אף אחד לא מפצח: כל אחד מפסיק לנחש בשלב מסוים ויוצא על זמן; בסוף המילה נחשפת.
+export function simWordBoom({ finalists, winner, word, decoys = '', code = '', seed, hitAt, fail = false }) {
+  const R = mulberry32(seed);
+  const board = wordBoard(word, decoys, R, code);
   const list = [];
-  finalists.forEach((pid) => {
+  const stopOf = new Map();
+  const outAt = {};
+  finalists.forEach((pid, i) => {
     const skill = pid === winner ? 1 : 0.65 + R() * 0.35;
+    const stop = fail ? hitAt * (0.55 + 0.4 * ((i + 1) / finalists.length)) : hitAt - 600;
+    stopOf.set(pid, stop);
     let t = 1700 + R() * 2600;
-    while (t < hitAt - 600) {
-      const off = goneAt(t);
-      const avail = tiles.map((_, i) => i).filter((i) => !off.has(i));
+    let last = null;
+    while (t < stop) {
       const p = Math.min(0.8, 0.12 + 0.72 * (t / hitAt) * skill);
-      const g = ans.map((a) => (R() < p ? a : avail[Math.floor(R() * avail.length)]));
-      if (g.every((v, i) => v === ans[i])) {
+      let g = guessKeys(board, p, R);
+      if (g.every((v, k) => v === board.ans[k])) {
         const j = Math.floor(R() * g.length);
-        const wrong = avail.filter((v) => v !== ans[j]);
-        g[j] = wrong[Math.floor(R() * wrong.length)] ?? g[j];
+        g = g.map((v, k) => (k === j ? (v + 1 + Math.floor(R() * 8)) % 9 : v));
       }
       list.push({ player_id: pid, keys: g, at: Math.round(t) });
+      last = t;
       t += 3800 + R() * 3000;
     }
+    if (fail) outAt[pid] = Math.round((last ?? 2200) + PLAYBACK_MS + GUESS_SEC * 1000 + GRACE_MS);
   });
-  list.push({ player_id: winner, keys: [...ans], at: hitAt, exact: true });
+  if (!fail) list.push({ player_id: winner, keys: [...board.ans], at: hitAt, exact: true });
   list.sort((a, b) => a.at - b.at);
   const seq = {};
+  const prev = {};
   list.forEach((g) => {
     seq[g.player_id] = (seq[g.player_id] || 0) + 1;
     g.seq = seq[g.player_id];
-    g.heat = g.exact ? 1 : wordHeat(g.keys, ans);
-    g.value = withFinal(g.keys.map((i) => tiles[i]));
+    Object.assign(g, scoreKeys(g.keys, board, word));
+    g.heat = g.score;
+    g.trend = wordTrend(prev[g.player_id], g.score);
+    prev[g.player_id] = g.score;
   });
-  trendsOf(list, (g) => 1 - g.heat);
-  return { kind: 'word', finalists, winner, word, tiles, ans, burns, hitAt, guesses: list, length: letters.length };
+  const endAt = fail ? Math.max(...Object.values(outAt)) : hitAt;
+  return { kind: 'word', finalists, winner: fail ? null : winner, word: withFinal(normalizeLetters(word)), board, hitAt: endAt, fail, outAt, guesses: list };
 }
 
 export function wordBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
   const el = now - startAt;
-  const hit = el >= sim.hitAt;
+  const end = el >= sim.hitAt;
   const guesses = sim.guesses.filter((g) => g.at <= el).map((g) => ({
-    player_id: g.player_id, seq: g.seq, value: g.value, keys: g.keys.map((i) => i + 1).join(''), heat: g.heat, trend: g.trend, at: startAt + g.at,
+    player_id: g.player_id, seq: g.seq, value: g.digits, text: g.text, marks: g.marks, heat: g.heat, trend: g.trend, at: startAt + g.at,
   }));
-  const removed = {};
-  sim.burns.filter((b) => b.at <= el).forEach((b) => { removed[b.tile] = startAt + b.at; });
-  const next = hit ? null : sim.burns.find((b) => b.at > el);
+  const out = sim.fail ? sim.finalists.filter((id) => sim.outAt[id] <= el) : [];
+  const live = sim.finalists.filter((id) => !out.includes(id));
   return {
-    kind: 'word', finalists: sim.finalists, guess_sec: GUESS_SEC, guesses, deadlines: hit ? {} : deadlinesOf(sim.finalists, guesses, startAt),
-    out: [], winner_id: hit ? sim.winner : null, bonus,
-    length: sim.length, tiles: sim.tiles, removed, next_burn_at: next ? startAt + next.at : null,
-    word: hit ? sim.word : null, ans: hit ? sim.ans : null, target: null,
+    kind: 'word', finalists: sim.finalists, guess_sec: GUESS_SEC, guesses,
+    deadlines: end ? {} : deadlinesOf(live, guesses, startAt),
+    out, winner_id: end && !sim.fail ? sim.winner : null, bonus, target: null,
+    board: { tiles: sim.board.tiles, length: sim.board.length, latin: sim.board.latin },
+    word: end ? sim.word : null,
   };
 }
 

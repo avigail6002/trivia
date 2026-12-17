@@ -1,6 +1,7 @@
 // ניהול מאגר השאלות: רשימה, הוספה, עריכה, מחיקה וייבוא מאקסל / CSV
-// סוגים (SPEC-v3 סעיף 14.1): choice (אמריקאית מדורגת), number (מספרית), poll (סקר + הערכה), boom (בום),
-// mines (שדה מוקשים), team_number / team_word (שאלות קבוצתיות – docs/SPEC-teams.md). כולם גם בייבוא מקובץ
+// סוגים (SPEC-v3 סעיף 14.1, docs/SPEC-modes.md): choice (אמריקאית מדורגת), number (שאלת מספר), word (שאלת מילה),
+// poll (סקר + הערכה), boom (בום), mines (שדה מוקשים). כולם גם בייבוא מקובץ. סוג קבוצתי ישן (team_number / team_word,
+// גם "מספר קבוצתי" / "מילה קבוצתית" בקובץ) מתקבל ומומר ל-number / word (services/questions.js – validate)
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -74,14 +75,15 @@ router.post('/media', (req, res) => {
 const { clean } = Q;
 
 // עמודות הקובץ (אקסל / CSV): שאלה, סוג, קטגוריה, זמן מענה, ערך אמת/מספר סודי, יחידה, סולם, גבול טעות,
-// שואלים על תשובה (סקר), ראשוני (בום), זוגות תשובה/אחוז עד 4, ובסוף – העמודות של שדה מוקשים ושל השאלות הקבוצתיות.
-// בשדה מוקשים "זמן מענה" = הזמן לכל תור; בשאלה קבוצתית – אורך הסבב. במספר קבוצתי "ערך אמת" = המספר הסודי, ו"יחידה" – היחידה שלו
+// שואלים על תשובה (סקר), ראשוני (בום), זוגות תשובה/אחוז עד 4, ובסוף – העמודות של שדה מוקשים, הטווח של שאלת מספר
+// והעמודות של שאלת מילה. בשדה מוקשים "זמן מענה" = הזמן לכל תור
 const FIXED = ['שאלה', 'סוג (לבחור מהרשימה)', 'קטגוריה', 'זמן מענה',
   'ערך אמת / מספר סודי', 'יחידה', 'סולם (percent/log/linear)', 'גבול טעות', 'שואלים על תשובה (סקר)', 'ראשוני (בום)'];
-// העמודות החדשות נוספו בסוף, כדי שקבצים שמולאו בתבנית הקודמת (18 עמודות) ימשיכו להיקלט כמו שהם
+// העמודות החדשות נוספו בסוף, כדי שקבצים שמולאו בתבנית הקודמת (18 עמודות) ימשיכו להיקלט כמו שהם.
+// בתבנית של השאלות הקבוצתיות (31 עמודות) היו אחרי "אותיות מסיחות" עוד 3 עמודות (העלמת אות, נקודות לקבוצה, בונוס פגיעה) –
+// הן כבר לא בשימוש, ומתעלמים מהן; כל השאר באותו מקום
 const EXTRA = ['נכונות (מוקשים)', 'מוקשים (מוקשים)', 'מתמודדים (מוקשים)', 'סדר תורות (מוקשים)', 'נקודות לשורדים (מוקשים)',
-  'טווח מ- (מספר קבוצתי)', 'טווח עד (מספר קבוצתי)', 'מילה (מילה קבוצתית)', 'קוד התשובה (מילה קבוצתית)', 'אותיות מסיחות (מילה קבוצתית)', 'העלמת אות כל (מילה קבוצתית)',
-  'נקודות לקבוצה (קבוצתית)', 'בונוס פגיעה (קבוצתית)'];
+  'טווח מ- (שאלת מספר)', 'טווח עד (שאלת מספר)', 'מילה (שאלת מילה)', 'קוד התשובה (שאלת מילה)', 'אותיות מסיחות (שאלת מילה)'];
 const TEMPLATE_HEADER = [...FIXED];
 for (let n = 1; n <= Q.MAX_OPTIONS; n++) TEMPLATE_HEADER.push(`תשובה ${n}`, `אחוז ${n}`);
 const EXTRA_AT = TEMPLATE_HEADER.length;   // העמודה הראשונה של EXTRA
@@ -89,12 +91,11 @@ TEMPLATE_HEADER.push(...EXTRA);
 const col = (name) => EXTRA_AT + EXTRA.indexOf(name);
 const C = {
   safe: col('נכונות (מוקשים)'), mines: col('מוקשים (מוקשים)'), players: col('מתמודדים (מוקשים)'), turns: col('סדר תורות (מוקשים)'),
-  pool: col('נקודות לשורדים (מוקשים)'), rangeMin: col('טווח מ- (מספר קבוצתי)'), rangeMax: col('טווח עד (מספר קבוצתי)'),
-  word: col('מילה (מילה קבוצתית)'), code: col('קוד התשובה (מילה קבוצתית)'), decoys: col('אותיות מסיחות (מילה קבוצתית)'), burn: col('העלמת אות כל (מילה קבוצתית)'),
-  teamPoints: col('נקודות לקבוצה (קבוצתית)'), hitBonus: col('בונוס פגיעה (קבוצתית)'),
+  pool: col('נקודות לשורדים (מוקשים)'), rangeMin: col('טווח מ- (שאלת מספר)'), rangeMax: col('טווח עד (שאלת מספר)'),
+  word: col('מילה (שאלת מילה)'), code: col('קוד התשובה (שאלת מילה)'), decoys: col('אותיות מסיחות (שאלת מילה)'),
 };
 // השמות בעמודת הסוג (כמו בטופס) – גם ברשימה הנפתחת של התבנית
-const TYPE_NAMES = ['אמריקאית', 'מספרית', 'סקר', 'בום', 'שדה מוקשים', 'מספר קבוצתי', 'מילה קבוצתית'];
+const TYPE_NAMES = ['אמריקאית', 'שאלת מספר', 'שאלת מילה', 'סקר', 'בום', 'שדה מוקשים'];
 const TURN_NAMES = ['לפי הסדר', 'הגרלה בכל תור'];
 
 // רשימת שאלות עם חיפוש וסינון
@@ -110,7 +111,7 @@ router.get('/', (req, res) => {
     params.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
   if (clean(req.query.category)) { where.push('category = ?'); params.push(clean(req.query.category)); }
-  if (clean(req.query.type)) { where.push('type = ?'); params.push(clean(req.query.type)); }
+  if (clean(req.query.type)) { where.push('type = ?'); params.push(Q.legacyType(req.query.type).type); }
   if (clean(req.query.difficulty)) { where.push('difficulty = ?'); params.push(Number(req.query.difficulty)); }
   // נוסח מדויק – "כל השאלות בנוסח הזה" (מהתג של הכפילויות)
   if (clean(req.query.text)) { where.push('text = ?'); params.push(clean(req.query.text)); }
@@ -162,8 +163,8 @@ const padExtra = (arr, extra) => {
 const EXAMPLES = [
   pad(['כמה שנים הלכו בני ישראל במדבר?', 'אמריקאית', 'תנ"ך', '15', '', '', '', '', '', '',
     '40', '100', '39', '80', '50', '40', '20', '10']),
-  pad(['כמה פסוקים יש בתורה?', 'מספרית', 'תנ"ך', '15', '5845', 'פסוקים', 'percent', '100']),
-  pad(['מה גובה הר החרמון?', 'מספרית', 'גאוגרפיה', '15', '2814', 'מטרים', 'linear', '1000']),
+  pad(['כמה פסוקים יש בתורה?', 'שאלת מספר', 'תנ"ך', '15', '5845', 'פסוקים', 'percent', '100']),
+  pad(['מה גובה הר החרמון?', 'שאלת מספר', 'גאוגרפיה', '15', '2814', 'מטרים', 'linear', '1000']),
   pad(['איזה מאכל שבת הכי טעים?', 'סקר', 'סקרים', '15', '', '', '', '', '1', '',
     'חמין', '', 'קוגל', '', 'דגים', '', 'סלטים', '']),
   pad(['המערכת בחרה מספר ראשוני בן ארבע ספרות – מצאו אותו', 'בום', 'בום', '', '', '', '', '', '', 'כן']),
@@ -172,11 +173,11 @@ const EXAMPLES = [
     mines: 'אפרים (בנו של יוסף), מנשה (בנו של יוסף), עשו (אחיו של יעקב)',
     players: '4', turns: 'לפי הסדר', pool: '200',
   }),
-  padExtra(['כמה שנים חי מתושלח?', 'מספר קבוצתי', 'תנ"ך', '90', '969', 'שנים'], {
-    rangeMin: '900', rangeMax: '1000', teamPoints: '100', hitBonus: '50',
+  padExtra(['כמה שנים חי מתושלח?', 'שאלת מספר', 'תנ"ך', '30', '969', 'שנים', 'linear', '50'], {
+    rangeMin: '900', rangeMax: '1000',
   }),
-  padExtra(['נשארת לוחשת אחרי שהאש כבתה', 'מילה קבוצתית', 'כללי', '90'], {
-    word: 'גחלת', code: '3175', decoys: 'שרמ', burn: '13', teamPoints: '100', hitBonus: '50',
+  padExtra(['נשארת לוחשת אחרי שהאש כבתה', 'שאלת מילה', 'כללי', '30'], {
+    word: 'גחלת', code: '3175', decoys: 'שרמ',
   }),
 ];
 
@@ -207,8 +208,8 @@ router.get('/template.xlsx', (req, res) => {
       { col: C.players, list: Array.from({ length: 11 }, (_, n) => n + 2) },
       { col: C.turns, list: TURN_NAMES },
       { col: C.code, title: 'קוד התשובה (לא חובה)', prompt: 'הספרות שמקישים למילה הנכונה – ספרה 1–9 לכל אות, לפי הסדר. אות שחוזרת – אותה ספרה. ריק = סידור אקראי בכל משחק' },
+      { col: C.rangeMin, title: 'טווח לרמז (לא חובה)', prompt: 'שאלת מספר: טווח שבו נמצאת התשובה – ממלאים את שני הערכים, או משאירים את שניהם ריקים' },
       { col: C.decoys, title: 'אותיות מסיחות', prompt: 'אותיות שאינן במילה, שיופיעו גם הן על הלוח. ריק – המערכת משלימה לבד' },
-      { col: C.burn, title: 'העלמת אות', prompt: 'כל כמה שניות נעלמת אות מסיחה (5–60). 0 = בלי העלמה. ריק = 13' },
     ],
   }] }));
 });
@@ -243,9 +244,11 @@ router.put('/:id', (req, res) => {
   if (!old) return res.status(404).json({ error: 'השאלה לא נמצאה' });
   // המאגר כללי – כל שינוי מותר. שינוי סוג / מספר תשובות של שאלה ששוחקה: המשחקים ששיחקו אותה
   // נשארים עם הגרסה ששוחקה (העתק שמור – services/questions.js, keepPlayed), והשאלה במאגר משתנה
+  // בשאלת מילה גם שינוי של המילה / המסיחים / הקוד: הלוח משתנה, וההקשות ששמורות במשחקים מתפרשות לפי הלוח
+  const board = (x) => `${x.word}\u0000${x.decoys}\u0000${x.code}`;
   try {
     archive.tx(() => {
-      if (old.type !== q.type || old.options.length !== q.options.length) Q.keepPlayed(id);
+      if (old.type !== q.type || old.options.length !== q.options.length || (q.type === 'word' && board(old) !== board(q))) Q.keepPlayed(id);
       Q.updateQuestion(id, q);
     });
   } catch (err) {
@@ -272,7 +275,8 @@ router.delete('/:id', (req, res) => {
 function parseType(v) {
   const s = clean(v).toLowerCase().replace(/[\s\-–_"']/g, '');
   if (['', 'אמריקאית', 'אמריקאי', 'choice', 'scored', 'חםקר', 'חםוקר', 'רגיל', 'רגילה'].includes(s)) return 'choice';
-  if (['מספרית', 'מספר', 'מספרי', 'number', 'numeric'].includes(s)) return 'number';
+  if (['שאלתמספר', 'מספרית', 'מספר', 'מספרי', 'number', 'numeric'].includes(s)) return 'number';
+  if (['שאלתמילה', 'מילה', 'word'].includes(s)) return 'word';
   if (['סקר', 'poll'].includes(s)) return 'poll';
   if (['בום', 'boom'].includes(s)) return 'boom';
   if (['שדהמוקשים', 'מוקשים', 'mines'].includes(s)) return 'mines';
@@ -340,15 +344,16 @@ function rowToInput(row, legacy) {
       input.turn_mode = parseTurns(row[C.turns]);
       input.pool = row[C.pool];
     }
-    if (Q.TEAM_TYPES.includes(input.type)) {
+    // שאלת מספר / מילה (גם סוג קבוצתי ישן – מומר בבדיקת התקינות)
+    const base = Q.legacyType(input.type).type;
+    if (base === 'number') {
       input.range_min = row[C.rangeMin];
       input.range_max = row[C.rangeMax];
+    }
+    if (base === 'word') {
       input.word = row[C.word];
       input.code = row[C.code];
       input.decoys = row[C.decoys];
-      input.burn_sec = row[C.burn];
-      input.team_points = row[C.teamPoints];
-      input.hit_bonus = row[C.hitBonus];
     }
   }
   return input;
@@ -393,9 +398,9 @@ router.post('/import', sheetUpload, (req, res) => {
   try {
     for (const { line, cells } of data) {
       const input = rowToInput(cells, legacy);
-      // בתבנית הישנה (v2) אין עמודות לשדה מוקשים ולשאלות קבוצתיות
-      if (legacy && (input.type === 'mines' || Q.TEAM_TYPES.includes(input.type))) {
-        result.errors.push({ line, message: 'בקובץ הזה אין עמודות לשדה מוקשים ולשאלות קבוצתיות – הורידו את התבנית החדשה' });
+      // בתבנית הישנה (v2) אין עמודות לשדה מוקשים ולשאלת מילה
+      if (legacy && (input.type === 'mines' || Q.legacyType(input.type).type === 'word')) {
+        result.errors.push({ line, message: 'בקובץ הזה אין עמודות לשדה מוקשים ולשאלת מילה – הורידו את התבנית החדשה' });
         continue;
       }
       if (input.type === 'mines' && !input.options.length) {

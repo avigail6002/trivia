@@ -6,19 +6,24 @@ import { useToast } from '../components/Toast.jsx';
 
 const TYPES = [
   { id: 'choice', label: 'שאלה אמריקאית' },
-  { id: 'number', label: 'שאלה מספרית' },
+  { id: 'number', label: 'שאלת מספר – ניחוש אישי' },
+  // שאלת מילה – מוצגת רק אם השרת מכיר אותה
+  { id: 'word', label: '🔤 שאלת מילה – ניחוש אישי', opt: true },
   { id: 'poll', label: 'סקר' },
-  { id: 'boom', label: 'בום' },
+  { id: 'boom', label: 'בום (גם שאלת מספר באופן בום)' },
+  { id: 'word_boom', label: '🔤 בום מילה (שאלת מילה באופן בום)', opt: true },
   { id: 'mines', label: 'שדה מוקשים' },
-  // שאלות קבוצתיות (אש נגד קרח) – מוצגות רק אם השרת מכיר אותן
-  { id: 'team_number', label: '🔥 מספר קבוצתי', team: true },
-  { id: 'team_word', label: '🔤 מילה קבוצתית', team: true },
+  // ניחוש קבוצתי (אש נגד קרח) של שאלת מספר / מילה – מוצג רק אם השרת מכיר אותו
+  { id: 'team_number', label: '🔥 שאלת מספר – ניחוש קבוצתי', team: true, opt: true },
+  { id: 'team_word', label: '🔥 שאלת מילה – ניחוש קבוצתי', team: true, opt: true },
 ];
 // מה המשתנים בטקסט ההסבר אומרים, לפי הסוג
 const VARS = {
   mines: ['מספר המתמודדים', 'שניות לכל תור'],
-  team_number: [null, 'אורך הסבב בשניות'],
-  team_word: ['מספר האותיות במילה', 'אורך הסבב בשניות'],
+  word: ['מספר האותיות במילה', null],
+  word_boom: ['מספר האותיות במילה', 'שניות לכל ניחוש'],
+  team_number: [null, 'שניות לסבב'],
+  team_word: ['מספר האותיות במילה', 'שניות לסבב'],
 };
 
 const toForm = (r) => ({
@@ -49,7 +54,7 @@ export default function QuestionFlow() {
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   const setIntro = (id, patch) => setForm((f) => ({ ...f, intro: { ...f.intro, [id]: { ...f.intro[id], ...patch } } }));
   const defaultsForm = toForm(meta.defaults || {});
-  const shown = TYPES.filter((t) => !t.team || meta.intro?.[t.id] || meta.defaults?.intro?.[t.id]);
+  const shown = TYPES.filter((t) => !t.opt || meta.intro?.[t.id] || meta.defaults?.intro?.[t.id]);
 
   const save = async (e) => {
     e?.preventDefault();
@@ -98,8 +103,8 @@ export default function QuestionFlow() {
         <p dir="rtl" style={{ fontWeight: 600 }}>בבום: הסבר ← כרטיס "בום!" ← השאלה עם טיימר ← מסך הניחושים</p>
         {shown.some((t) => t.team) && (
           <>
-            <p dir="rtl" style={{ fontWeight: 600 }}>בשאלה קבוצתית: הסבר ← מסך הקבוצות ← השאלה (או הרמז) ← הסבב ← התוצאה</p>
-            <p className="hint">מסך הקבוצות מוצג לפני השאלה הקבוצתית הראשונה במשחק (כשמגרילים לפני כל שאלה קבוצתית – לפני כל אחת). אורך הסבב נקבע בשאלה עצמה.</p>
+            <p dir="rtl" style={{ fontWeight: 600 }}>בניחוש קבוצתי: הסבר ← מסך הקבוצות ← השאלה (או הרמז) ← הסבב ← התוצאה</p>
+            <p className="hint">מסך הקבוצות מוצג לפני הניחוש הקבוצתי הראשון במשחק (כשמגרילים לפני כל ניחוש קבוצתי – לפני כל אחד). כל שחקן מנחש פעם אחת, בזמן המענה שנקבע בשאלה.</p>
           </>
         )}
       </section>
@@ -134,7 +139,7 @@ export default function QuestionFlow() {
         const vars = VARS[id] || ['מספר האפשרויות', 'שניות לניחוש בבום'];
         return (
           <section key={id} className="card le-section">
-            {team && !shown[k - 1]?.team && <p className="qf-group">🔥❄ שאלות קבוצתיות · אש נגד קרח</p>}
+            {team && !shown[k - 1]?.team && <p className="qf-group">🔥❄ ניחוש קבוצתי · אש נגד קרח</p>}
             <header className="le-section-head">
               <h2>{label}</h2>
               <div className="le-head-actions">

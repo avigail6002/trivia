@@ -1,31 +1,36 @@
 // מודל השאלה: המרה משורה במסד לאובייקט API, ובדיקת תקינות של שאלה חדשה/מעודכנת
-// סוגים (SPEC-v3 סעיף 2, 14.1): choice | number | poll | boom | mines | team_number | team_word
+// סוגים (SPEC-v3 סעיף 2, 14.1; docs/SPEC-modes.md סעיף 1): choice | number | word | poll | boom | mines
 // mines ("שדה מוקשים") – סוג של שאלת בום (services/game.js, services/mines.js)
-// team_number / team_word ("אש נגד קרח", docs/SPEC-teams.md) – שאלות קבוצתיות (services/game.js, services/teams.js)
+// number / word – שאלת מספר / שאלת מילה. האופן (בום / אישי / קבוצתי) נקבע לכל משחק בנפרד (game_questions.mode)
 const { db } = require('../db');
 const { isPrime } = require('./scoring');
 const teams = require('./teams');
 
-const TYPES = ['choice', 'number', 'poll', 'boom', 'mines', 'team_number', 'team_word'];
+const TYPES = ['choice', 'number', 'word', 'poll', 'boom', 'mines'];
+// הסוגים הקבוצתיים הישנים: במאגר כבר אין כאלה (db.js – migrateModes), וקלט ישן (ייבוא, רשימות רעיונות, API) מומר – legacyType.
+// services/game.js משתמש בשמות האלה כ"סוג בפועל" של פריט באופן team (SPEC-modes סעיף 3)
 const TEAM_TYPES = ['team_number', 'team_word'];
+const LEGACY_TYPES = Object.freeze({ team_number: 'number', team_word: 'word' });
+// האופנים של שאלת מספר / מילה במשחק (SPEC-modes סעיף 1)
+const MODES = ['boom', 'individual', 'team'];
 
-// ---------- שאלות קבוצתיות ("אש נגד קרח") ----------
-// team_number: answer_value = המספר הסודי (שלם 0..BOOM_MAX), unit, range_min/range_max (טווח לרמז – שניהם או אף אחד)
-// team_word:   text = הרמז, word = המילה (2–6 אותיות – כולה בעברית, סופיות כפי שנכתבו, או כולה באנגלית, באותיות גדולות),
-//              decoys = אותיות מסיחות, burn_sec, code = קוד התשובה (לא חובה – ראו services/teams.js)
-// שניהם: time_limit_sec = אורך הסבב, team_points = לכל מי שניחש בקבוצה המנצחת, hit_bonus = למי שפגע בדיוק.
-// בלי עמודות חדשות: options = [{range_min, range_max, word, decoys, burn_sec, code, team_points, hit_bonus}] (אובייקט אחד),
-// answer_value = המספר הסודי, unit = היחידה. ב-API של סוג קבוצתי options = [] (לא חושפים את המילה דרך options), ואין מדיה
-const TEAM_SEC = 90;
-const TEAM_SEC_MIN = 30;
-const TEAM_SEC_MAX = 300;
-const TEAM_POINTS = 100;
-const TEAM_BONUS = 50;
-const TEAM_POINTS_MAX = 10000;
-const TEAM_BURN = 13;
-const TEAM_BURN_MIN = 5;
-const TEAM_BURN_MAX = 60;
-const TEAM_UNIT_MAX = 30;
+// סוג מהקלט → { type: הסוג במאגר, mode: 'team' לסוג קבוצתי ישן (team_number / team_word), אחרת null }
+function legacyType(type) {
+  const t = clean(type);
+  return LEGACY_TYPES[t] ? { type: LEGACY_TYPES[t], mode: 'team' } : { type: t, mode: null };
+}
+// האופן בפועל: number / word → הערך אם תקין, אחרת individual. כל סוג אחר → null
+const modeOf = (type, mode) => (type === 'number' || type === 'word' ? (MODES.includes(mode) ? mode : 'individual') : null);
+
+// ---------- שאלת מספר / שאלת מילה ----------
+// number: answer_value = ערך האמת, unit, scale, tolerance. range_min / range_max – טווח לרמז (לא חובה: שניהם או אף אחד),
+//         נשמר ב-options = [{range_min, range_max}] (בלי טווח – [])
+// word:   text = השאלה / הרמז, word = המילה (2–6 אותיות – כולה בעברית, סופיות כפי שנכתבו, או כולה באנגלית, באותיות גדולות),
+//         decoys = אותיות מסיחות, code = קוד התשובה (לא חובה – ראו services/teams.js). options = [{word, decoys, code}], answer_value = NULL
+// ב-API תמיד options = [] (לא חושפים את המילה דרך options), והשדות בנפרד. שדות ישנים ב-options (team_points, hit_bonus, burn_sec
+// של השאלות הקבוצתיות) לא בשימוש, ולא נמחקים בעדכון (valuesFor)
+const TEAM_SEC = 90;          // קלט ישן (סוג קבוצתי) בלי זמן – אורך הסבב שהיה ברירת המחדל
+const NUMWORD_SEC_MAX = 300;  // מספר / מילה: עד 5 דקות (באופן קבוצתי – אורך הסבב)
 
 // ---------- שדה מוקשים ----------
 // options: מאגר התשובות [{text, ok: 1|0, why}] – 9 עד 60. ok=0 – מוקש; why – הסבר קצר שמוצג כשעולים עליו.
@@ -52,7 +57,7 @@ const SCALES = ['percent', 'log', 'linear'];
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 4;   // בטלפון מקישים 1–4
 
-const clean = (v) => String(v ?? '').trim();
+function clean(v) { return String(v ?? '').trim(); }
 const blank = (v) => v === null || v === undefined || clean(v) === '';
 
 function parseOptions(json) {
@@ -113,22 +118,23 @@ const mediaJson = (list) => (list && list.length
   ? JSON.stringify(list.map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0, ...(m.caption ? { caption: m.caption } : {}) })))
   : '');
 
-// שורה מטבלת questions → Question לפי SPEC
+// שורה מטבלת questions → Question לפי SPEC. שורה בסוג קבוצתי ישן (למשל מהארכיון) – כמו הסוג החדש
 function toQuestion(row) {
   if (!row) return null;
-  const type = TYPES.includes(row.type) ? row.type : 'choice';
+  const lt = legacyType(row.type).type;
+  const type = TYPES.includes(lt) ? lt : 'choice';
   const hasOptions = type === 'choice' || type === 'poll';
   const mines = type === 'mines';
-  const team = TEAM_TYPES.includes(type);
-  const tw = type === 'team_word';
-  const t = team ? teamOptions(row.options) : null;
+  const num = type === 'number';
+  const wd = type === 'word';
+  const t = num || wd ? extraOptions(row.options) : null;
   return {
     id: row.id,
     text: row.text,
     type,
     category: row.category || '',
     difficulty: row.difficulty ?? 2,
-    time_limit_sec: row.time_limit_sec ?? (team ? TEAM_SEC : DEFAULT_TIME),
+    time_limit_sec: row.time_limit_sec ?? DEFAULT_TIME,
     show_sec: row.show_sec ?? null,         // זמן הצגת השאלה / האפשרויות לפני המענה (null = לפי המשחק)
     options_sec: hasOptions ? row.options_sec ?? null : null,
     options: hasOptions ? parseOptions(row.options).map((o) => ({
@@ -140,41 +146,39 @@ function toQuestion(row) {
     pool: mines ? row.target ?? MINES_POOL : null,
     players: mines ? (row.ask_option >= MINES_PLAYERS_MIN ? row.ask_option : MINES_PLAYERS) : null,
     turn_mode: mines ? (row.target_prime ? 'random' : 'order') : null,
-    answer_value: type === 'number' || type === 'team_number' ? numOrNull(row.answer_value) : null,
-    unit: type === 'number' || type === 'team_number' ? row.unit || '' : '',
-    scale: type === 'number' ? row.scale || 'percent' : null,
-    tolerance: type === 'number' ? numOrNull(row.tolerance) : null,
+    answer_value: num ? numOrNull(row.answer_value) : null,
+    unit: num ? row.unit || '' : '',
+    scale: num ? row.scale || 'percent' : null,
+    tolerance: num ? numOrNull(row.tolerance) : null,
     ask_option: type === 'poll' ? row.ask_option || 1 : null,
     target: type === 'boom' ? numOrNull(row.target) : null,
     target_prime: type === 'boom' ? (row.target_prime ? 1 : 0) : 0,
-    // שאלות קבוצתיות (בשאר הסוגים – null)
-    range_min: type === 'team_number' ? t.range_min : null,
-    range_max: type === 'team_number' ? t.range_max : null,
-    word: tw ? t.word : null,
-    decoys: tw ? t.decoys : null,
-    burn_sec: tw ? t.burn_sec : null,
-    code: tw ? t.code : null,
-    team_points: team ? t.team_points : null,
-    hit_bonus: team ? t.hit_bonus : null,
-    media: team ? [] : parseMedia(row.media),
+    // שאלת מספר: טווח לרמז · שאלת מילה: המילה, המסיחים, קוד התשובה ומספר האותיות (בשאר הסוגים – null)
+    range_min: num ? t.range_min : null,
+    range_max: num ? t.range_max : null,
+    word: wd ? t.word : null,
+    decoys: wd ? t.decoys : null,
+    code: wd ? t.code : null,
+    length: wd ? teams.lettersOf(t.word).length : null,
+    media: parseMedia(row.media),
     created_at: row.created_at,
   };
 }
 
-// ההגדרות של שאלה קבוצתית מעמודת options (אובייקט אחד במערך) – עם ברירות המחדל
-function teamOptions(json) {
+// שאלת מספר / מילה: השדות שלה מעמודת options (אובייקט אחד במערך, או מערך ריק)
+function extraOptions(json) {
   const o = parseOptions(json)[0];
-  const x = o && typeof o === 'object' ? o : {};
+  const x = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
   const int = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const min = int(x.range_min);
+  const max = int(x.range_max);
+  const range = min !== null && max !== null;
   return {
-    range_min: int(x.range_min),
-    range_max: int(x.range_max),
+    range_min: range ? min : null,
+    range_max: range ? max : null,
     word: String(x.word ?? ''),
     decoys: String(x.decoys ?? ''),
-    burn_sec: int(x.burn_sec) ?? TEAM_BURN,
     code: String(x.code ?? ''),
-    team_points: int(x.team_points) ?? TEAM_POINTS,
-    hit_bonus: int(x.hit_bonus) ?? TEAM_BONUS,
   };
 }
 
@@ -201,19 +205,22 @@ function parseBool(v) {
 }
 
 // בודק שאלה ומחזיר אותה מנורמלת יחד עם רשימת שגיאות (ריקה אם הכול תקין)
+// סוג קבוצתי ישן (team_number / team_word) מתקבל ומומר ל-number / word (האופן הקבוצתי – legacyType, כשמוסיפים למשחק)
 function validate(input = {}) {
   let type = clean(input.type) === '' ? 'choice' : clean(input.type);
   if (type === 'scored') type = 'choice';
+  const legacy = Boolean(LEGACY_TYPES[type]);
+  if (legacy) type = LEGACY_TYPES[type];
   const rawOptions = Array.isArray(input.options) ? input.options : [];
   const hasOptions = type === 'choice' || type === 'poll';
   const mines = type === 'mines';
-  const team = TEAM_TYPES.includes(type);
+  const numWord = type === 'number' || type === 'word';
   const q = {
     text: clean(input.text),
     type,
     category: clean(input.category),
     difficulty: blank(input.difficulty) ? 2 : Number(input.difficulty),
-    time_limit_sec: blank(input.time_limit_sec) ? (mines ? MINES_TURN : team ? TEAM_SEC : DEFAULT_TIME) : Number(input.time_limit_sec),
+    time_limit_sec: blank(input.time_limit_sec) ? (mines ? MINES_TURN : legacy ? TEAM_SEC : DEFAULT_TIME) : Number(input.time_limit_sec),
     show_sec: blank(input.show_sec) ? null : Number(input.show_sec),
     options_sec: blank(input.options_sec) || !hasOptions ? null : Number(input.options_sec),
     options: hasOptions ? rawOptions
@@ -234,20 +241,18 @@ function validate(input = {}) {
     range_max: null,
     word: null,
     decoys: null,
-    burn_sec: null,
     code: null,
-    team_points: null,
-    hit_bonus: null,
-    media: mines || team ? [] : parseMedia(input.media),   // בשדה מוקשים ובשאלות קבוצתיות אין מדיה
+    length: null,
+    media: mines ? [] : parseMedia(input.media),   // בשדה מוקשים אין מדיה
   };
   const errors = [];
   {
     const given = (Array.isArray(input.media) ? input.media : input.media ? [input.media] : [])
       .filter((m) => m && typeof m === 'object' && m.file);
-    if (!mines && !team && given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
+    if (!mines && given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
   }
-  if (!q.text) errors.push(type === 'team_word' ? 'חסר הרמז' : 'חסר נוסח השאלה');
-  if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, מספרית, סקר, בום, שדה מוקשים, מספר קבוצתי או מילה קבוצתית');
+  if (!q.text) errors.push(type === 'word' ? 'חסר נוסח השאלה (הרמז)' : 'חסר נוסח השאלה');
+  if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, שאלת מספר, שאלת מילה, סקר, בום או שדה מוקשים');
 
   if (hasOptions && (q.options.length < MIN_OPTIONS || q.options.length > MAX_OPTIONS)) {
     errors.push(`לשאלה צריכות להיות בין ${MIN_OPTIONS} ל-${MAX_OPTIONS} תשובות`);
@@ -280,7 +285,9 @@ function validate(input = {}) {
     } else if (q.scale === 'linear') {
       if (!(q.tolerance > 0)) errors.push('בסולם ליניארי חובה להגדיר טווח גדול מ-0');
     }
+    validateRange(input, q, errors);
   }
+  if (q.type === 'word') validateWord(input, q, errors);
   if (q.type === 'poll') {
     q.ask_option = blank(input.ask_option) ? 1 : Number(input.ask_option);
     if (!Number.isInteger(q.ask_option) || q.ask_option < 1 || q.ask_option > Math.max(q.options.length, 1)) {
@@ -325,15 +332,14 @@ function validate(input = {}) {
     q.turn_mode = blank(input.turn_mode) ? 'order' : clean(input.turn_mode);
     if (!MINES_TURN_MODES.includes(q.turn_mode)) errors.push('סדר התורות חייב להיות order (לפי הסדר) או random (הגרלה בכל תור)');
   }
-  if (team) validateTeam(input, q, errors);
   if (![1, 2, 3].includes(q.difficulty)) errors.push('רמת הקושי חייבת להיות 1, 2 או 3');
   if (mines) {
     if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < MINES_TURN_MIN || q.time_limit_sec > MINES_TURN_MAX) {
       errors.push(`הזמן לכל תור חייב להיות בין ${MINES_TURN_MIN} ל-${MINES_TURN_MAX} שניות`);
     }
-  } else if (team) {
-    if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < TEAM_SEC_MIN || q.time_limit_sec > TEAM_SEC_MAX) {
-      errors.push(`אורך הסבב חייב להיות בין ${TEAM_SEC_MIN} ל-${TEAM_SEC_MAX} שניות`);
+  } else if (numWord) {
+    if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < 5 || q.time_limit_sec > NUMWORD_SEC_MAX) {
+      errors.push(`זמן המענה חייב להיות בין 5 ל-${NUMWORD_SEC_MAX} שניות`);
     }
   } else if (!Number.isInteger(q.time_limit_sec) || q.time_limit_sec < 5 || q.time_limit_sec > 120) {
     errors.push('זמן המענה חייב להיות בין 5 ל-120 שניות');
@@ -344,37 +350,24 @@ function validate(input = {}) {
   return { q, errors };
 }
 
-// שאלה קבוצתית: הנקודות, ובכל סוג – השדות שלו (ראו למעלה). ממלא את q ומוסיף שגיאות
-function validateTeam(input, q, errors) {
-  const intIn = (v, d, min, max, msg) => {
-    const n = parseNumber(v);
-    const x = n === null ? d : n;
-    if (!Number.isInteger(x) || x < min || x > max) errors.push(msg);
-    return x;
-  };
-  q.team_points = intIn(input.team_points, TEAM_POINTS, 0, TEAM_POINTS_MAX, 'הנקודות לקבוצה המנצחת חייבות להיות מספר שלם בין 0 ל-10,000');
-  q.hit_bonus = intIn(input.hit_bonus, TEAM_BONUS, 0, TEAM_POINTS_MAX, 'בונוס הפגיעה חייב להיות מספר שלם בין 0 ל-10,000');
-  if (q.type === 'team_number') {
-    q.answer_value = parseNumber(input.answer_value);
-    q.unit = clean(input.unit);
-    if (q.answer_value === null) errors.push('חסר המספר הסודי');
-    else if (!Number.isInteger(q.answer_value) || q.answer_value < 0 || q.answer_value > BOOM_MAX) {
-      errors.push('המספר הסודי חייב להיות מספר שלם בין 0 ל-999,999,999');
-    }
-    if (q.unit.length > TEAM_UNIT_MAX) errors.push(`היחידה – עד ${TEAM_UNIT_MAX} תווים`);
-    const min = parseNumber(input.range_min);
-    const max = parseNumber(input.range_max);
-    if ((min === null) !== (max === null)) errors.push('בטווח לרמז צריך למלא את שני הערכים (או להשאיר את שניהם ריקים)');
-    else if (min !== null) {
-      q.range_min = min;
-      q.range_max = max;
-      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max > BOOM_MAX) errors.push('הטווח לרמז – מספרים שלמים בין 0 ל-999,999,999');
-      else if (min >= max) errors.push('בטווח לרמז הערך הראשון חייב להיות קטן מהשני');
-      else if (Number.isInteger(q.answer_value) && (q.answer_value < min || q.answer_value > max)) errors.push('המספר הסודי חייב להיות בתוך הטווח שברמז');
-    }
+// שאלת מספר: הטווח לרמז (לא חובה) – שני מספרים שלמים, הראשון קטן מהשני, וערך האמת בתוכו. ממלא את q ומוסיף שגיאות
+function validateRange(input, q, errors) {
+  const min = parseNumber(input.range_min);
+  const max = parseNumber(input.range_max);
+  if ((min === null) !== (max === null)) {
+    errors.push('בטווח לרמז צריך למלא את שני הערכים (או להשאיר את שניהם ריקים)');
     return;
   }
-  // מילה קבוצתית
+  if (min === null) return;
+  q.range_min = min;
+  q.range_max = max;
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) errors.push('הטווח לרמז – מספרים שלמים');
+  else if (min >= max) errors.push('בטווח לרמז הערך הראשון חייב להיות קטן מהשני');
+  else if (Number.isFinite(q.answer_value) && (q.answer_value < min || q.answer_value > max)) errors.push('ערך האמת חייב להיות בתוך הטווח שברמז');
+}
+
+// שאלת מילה: המילה, האותיות המסיחות וקוד התשובה (ראו למעלה). ממלא את q ומוסיף שגיאות
+function validateWord(input, q, errors) {
   // באנגלית – אותיות גדולות (כמו על המקשים). עברית לא משתנה
   const word = clean(input.word).toUpperCase();
   const chars = [...word];
@@ -398,45 +391,51 @@ function validateTeam(input, q, errors) {
   if (decoys.length - inWord.length > room) {
     errors.push(`יותר מדי אותיות מסיחות – יש מקום ל-${room} (${teams.TILES} אריחים פחות ${uniq.length} האותיות השונות שבמילה)`);
   }
-  const burn = parseNumber(input.burn_sec);
-  q.burn_sec = burn === null ? TEAM_BURN : burn;
-  if (!Number.isInteger(q.burn_sec) || (q.burn_sec !== 0 && (q.burn_sec < TEAM_BURN_MIN || q.burn_sec > TEAM_BURN_MAX))) {
-    errors.push(`העלמת אות – 0 (כבוי) או בין ${TEAM_BURN_MIN} ל-${TEAM_BURN_MAX} שניות`);
-  }
   // קוד התשובה (לא חובה): נבדק רק כשהמילה תקינה
   q.code = teams.cleanCode(input.code);
   const wordOk = word && chars.every(teams.isLetter) && chars.length >= teams.WORD_MIN && chars.length <= teams.WORD_MAX;
   const codeErr = wordOk ? teams.codeProblem(word, q.code) : '';
   if (codeErr) errors.push(codeErr);
+  q.length = teams.lettersOf(word).length;
 }
 
-// ההגדרות של שאלה קבוצתית לעמודת options (אובייקט אחד במערך)
-const teamJson = (q) => ({
-  range_min: q.type === 'team_number' ? q.range_min ?? null : null,
-  range_max: q.type === 'team_number' ? q.range_max ?? null : null,
-  word: q.type === 'team_word' ? q.word ?? '' : null,
-  decoys: q.type === 'team_word' ? q.decoys ?? '' : null,
-  burn_sec: q.type === 'team_word' ? q.burn_sec ?? TEAM_BURN : null,
-  code: q.type === 'team_word' ? q.code ?? '' : null,
-  team_points: q.team_points ?? TEAM_POINTS,
-  hit_bonus: q.hit_bonus ?? TEAM_BONUS,
-});
+// עמודת options של שאלת מספר / מילה: מילה – [{word, decoys, code}]; מספר – [{range_min, range_max}], או [] בלי טווח
+function extraJson(q) {
+  if (q.type === 'word') return [{ word: q.word ?? '', decoys: q.decoys ?? '', code: q.code ?? '' }];
+  return q.range_min != null && q.range_max != null ? [{ range_min: q.range_min, range_max: q.range_max }] : [];
+}
 
 const COLUMNS = ['text', 'type', 'options', 'category', 'difficulty', 'time_limit_sec',
   'answer_value', 'unit', 'scale', 'tolerance', 'ask_option', 'target', 'target_prime', 'media',
   'show_sec', 'options_sec'];
 // בשדה מוקשים: ask_option = מספר המתמודדים, target = הנקודות לחלוקה, target_prime = הגרלה בכל תור (ראו למעלה).
-// בשאלה קבוצתית: options = [ההגדרות שלה], answer_value = המספר הסודי, unit = היחידה
+// בשאלת מספר / מילה: options = השדות שלה (extraJson); בשאלת מילה answer_value = NULL ואין יחידה
 const values = (q) => {
   const mines = q.type === 'mines';
-  const team = TEAM_TYPES.includes(q.type);
-  return [q.text, q.type, JSON.stringify(team ? [teamJson(q)] : q.options), q.category, q.difficulty, q.time_limit_sec,
-    q.type === 'team_word' ? null : q.answer_value, q.type === 'team_word' ? '' : q.unit, q.scale || 'percent', q.tolerance,
+  const numWord = q.type === 'number' || q.type === 'word';
+  const wd = q.type === 'word';
+  return [q.text, q.type, JSON.stringify(numWord ? extraJson(q) : q.options), q.category, q.difficulty, q.time_limit_sec,
+    wd ? null : q.answer_value, wd ? '' : q.unit, q.scale || 'percent', q.tolerance,
     mines ? q.players ?? MINES_PLAYERS : q.ask_option || 1,
     mines ? q.pool ?? MINES_POOL : q.target,
     mines ? (q.turn_mode === 'random' ? 1 : 0) : q.target_prime ? 1 : 0,
     mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null];
 };
+
+// הערכים לעדכון של שורה קיימת (table: questions / idea_questions). בשאלת מספר / מילה שנשארת באותו סוג –
+// שדות ישנים שב-options (למשל team_points, hit_bonus, burn_sec מהשאלה הקבוצתית) נשמרים, ורק השדות של הסוג מתעדכנים
+const OWN_KEYS = ['range_min', 'range_max', 'word', 'decoys', 'code'];
+function valuesFor(table, id, q) {
+  const vals = values(q);
+  if (q.type !== 'number' && q.type !== 'word') return vals;
+  const row = db.prepare(`SELECT type, options FROM ${table === 'idea_questions' ? 'idea_questions' : 'questions'} WHERE id = ?`).get(Number(id));
+  const old = row && legacyType(row.type).type === q.type ? parseOptions(row.options)[0] : null;
+  if (!old || typeof old !== 'object' || Array.isArray(old)) return vals;
+  const extra = Object.fromEntries(Object.entries(old).filter(([k]) => !OWN_KEYS.includes(k)));
+  if (!Object.keys(extra).length) return vals;
+  vals[2] = JSON.stringify([{ ...extra, ...(extraJson(q)[0] || {}) }]);
+  return vals;
+}
 
 // ownerId: החשבון שהשאלה נכנסת למאגר שלו (NULL – משויך למנהלת בהפעלה הבאה של השרת)
 function insertQuestion(q, ownerId = null) {
@@ -453,7 +452,7 @@ const ownerOf = (id) => {
 
 function updateQuestion(id, q) {
   return db.prepare(`UPDATE questions SET ${COLUMNS.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
-    .run(...values(q), id).changes;
+    .run(...valuesFor('questions', id, q), id).changes;
 }
 
 // ---------- שינוי סוג של שאלה שכבר שוחקה ----------
@@ -558,21 +557,20 @@ function parseBulk(input = {}) {
   return { set, error: errors.join(' · ') };
 }
 
-// השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל), לא על שדה מוקשים (שם הזמן הוא לכל תור)
-// ולא על שאלות קבוצתיות (שם הזמן הוא אורך הסבב) – כולן נספרות ב-skipped_boom (והקבוצתיות גם ב-skipped_team); media_sec – רק לתמונות
+// השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל) ולא על שדה מוקשים (שם הזמן הוא לכל תור) –
+// שתיהן נספרות ב-skipped_boom. שאלת מספר / מילה מקבלת את זמן המענה (בכל האופנים); media_sec – רק לתמונות
 function applyBulk(q, set) {
   const next = { ...q };
-  const skippedTeam = set.time_limit_sec !== undefined && TEAM_TYPES.includes(q.type);
-  const skippedBoom = set.time_limit_sec !== undefined && (q.type === 'boom' || q.type === 'mines' || skippedTeam);
+  const skippedBoom = set.time_limit_sec !== undefined && (q.type === 'boom' || q.type === 'mines');
   if (set.time_limit_sec !== undefined && !skippedBoom) next.time_limit_sec = set.time_limit_sec;
   if (set.difficulty !== undefined) next.difficulty = set.difficulty;
   if (set.category !== undefined) next.category = set.category;
   if (set.media_sec !== undefined) next.media = (q.media || []).map((m) => (m.kind === 'image' ? { ...m, sec: set.media_sec } : m));
-  return { next, skippedBoom, skippedTeam };
+  return { next, skippedBoom };
 }
 
 // עדכון מרוכז בטרנזקציה אחת (הכול או כלום).
-// load(id) – השאלה, או null אם אסור / לא קיימת (מדלגים); save(id, q) – שמירה. מחזיר { changed, skipped_boom, skipped_team }
+// load(id) – השאלה, או null אם אסור / לא קיימת (מדלגים); save(id, q) – שמירה. מחזיר { changed, skipped_boom }
 function bulkUpdate(ids, input, { load, save }) {
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!list.length) throw Object.assign(new Error('לא נבחרו שאלות'), { status: 400 });
@@ -580,15 +578,13 @@ function bulkUpdate(ids, input, { load, save }) {
   if (error) throw Object.assign(new Error(error), { status: 400 });
   let changed = 0;
   let skippedBoom = 0;
-  let skippedTeam = 0;
   db.exec('BEGIN');
   try {
     for (const id of list) {
       const q = load(id);
       if (!q) continue;
-      const { next, skippedBoom: skipped, skippedTeam: skippedT } = applyBulk(q, set);
+      const { next, skippedBoom: skipped } = applyBulk(q, set);
       if (skipped) skippedBoom++;
-      if (skippedT) skippedTeam++;
       save(id, next);
       changed++;
     }
@@ -597,11 +593,11 @@ function bulkUpdate(ids, input, { load, save }) {
     db.exec('ROLLBACK');
     throw err;
   }
-  return { changed, skipped_boom: skippedBoom, skipped_team: skippedTeam };
+  return { changed, skipped_boom: skippedBoom };
 }
 
 module.exports = {
-  TYPES, TEAM_TYPES, TEAM_SEC, TEAM_POINTS, TEAM_BONUS, TEAM_BURN, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
-  toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, bulkUpdate,
+  TYPES, TEAM_TYPES, LEGACY_TYPES, MODES, TEAM_SEC, NUMWORD_SEC_MAX, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
+  legacyType, modeOf, toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, valuesFor, bulkUpdate,
   QuestionError, keepPlayed, releasePlayed, moveRefs, liveNow,
 };

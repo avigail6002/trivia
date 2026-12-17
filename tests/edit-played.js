@@ -62,7 +62,7 @@ async function startServer() {
 }
 
 const choice = (text) => ({ text, type: 'choice', options: [{ text: 'ירושלים', percent: 100 }, { text: 'חיפה', percent: 0 }] });
-// בלי זמן: אורך הסבב – ברירת המחדל (90)
+// סוג קבוצתי ישן – נשמר כשאלת מספר (docs/SPEC-modes.md). בלי זמן: אורך הסבב שהיה ברירת המחדל (90)
 const teamNumber = (text) => ({ text, type: 'team_number', answer_value: 969, unit: 'שנים' });
 
 async function run() {
@@ -97,11 +97,11 @@ async function run() {
   // ---------- המשחק הסתיים: שינוי סוג מותר ----------
   await A.post(`/api/games/${g1.id}/end`);
   r = await A.put(`/api/questions/${q1.id}`, teamNumber('כמה שנים חי מתושלח?'));
-  check('answered question → team number: allowed', r.status === 200 && r.data.id === q1.id && r.data.type === 'team_number' && r.data.time_limit_sec === 90, r);
+  check('answered question → number (legacy team_number input): allowed', r.status === 200 && r.data.id === q1.id && r.data.type === 'number' && r.data.time_limit_sec === 90, r);
 
   const bank = (await A.get('/api/questions')).data;
   check('the bank: same id, new type, no hidden copy', bank.total === 2 && bank.items.length === 2
-    && bank.items.find((q) => q.id === q1.id)?.type === 'team_number' && bank.items.every((q) => [q1.id, q2.id].includes(q.id)), bank);
+    && bank.items.find((q) => q.id === q1.id)?.type === 'number' && bank.items.every((q) => [q1.id, q2.id].includes(q.id)), bank);
   check('the admin "all banks" view hides the copy too', (await admin.get('/api/questions?owner=all')).data.items.every((q) => q.text !== 'מהי הבירה?'));
 
   rep = (await A.get(`/api/games/${g1.id}/report`)).data;
@@ -111,7 +111,7 @@ async function run() {
   check('the other question of that game is untouched', rep.items[1].question_id === q2.id, rep.items);
 
   let d = (await A.get(`/api/games/${draft.id}`)).data;
-  check('a draft gets the new version', d.items[0].question_id === q1.id && d.items[0].question.type === 'team_number', d.items);
+  check('a draft gets the new version', d.items[0].question_id === q1.id && d.items[0].question.type === 'number', d.items);
 
   r = await A.put(`/api/questions/${q1.id}`, teamNumber('כמה שנים חי מתושלח? (ערוך)'));
   check('editing again works (nothing played the new version)', r.status === 200, r);
@@ -121,7 +121,7 @@ async function run() {
   r = await A.post(`/api/games/${g1.id}/reset`);
   check('reset', r.status === 200, r);
   d = (await A.get(`/api/games/${g1.id}`)).data;
-  check('after reset the game uses the bank version', d.status === 'draft' && d.items[0].question_id === q1.id && d.items[0].question.type === 'team_number', d.items);
+  check('after reset the game uses the bank version', d.status === 'draft' && d.items[0].question_id === q1.id && d.items[0].question.type === 'number', d.items);
   const runs = (await A.get(`/api/games/${g1.id}/runs`)).data;
   const saved = (await A.get(`/api/games/${g1.id}/runs/${runs[0]?.id}`)).data;
   check('the saved run still shows the played version', runs.length === 1 && saved.items[0].question.type === 'choice' && saved.answers.length === 1, saved.items);

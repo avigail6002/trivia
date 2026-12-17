@@ -50,10 +50,13 @@ export const BOOM_Q = {
 const INTRO_MS = 3400;   // כרטיס "בום!" בכניסה לגמר
 const HIT_LEAD = 1200;   // בשלב "הפגיעה": כמה זמן לפני הפגיעה הוא מתחיל
 // kind – number | word | mines · finalists – ids לפי הסדר · winner – מי פוגע (במוקשים: מי אמור לשרוד)
+// opt: q – שאלה אחרת ({ text, target } / { text, word, decoys, code }) · fail – אף אחד לא מפצח (בום מילה)
+//      teams – { [pid]: 'fire' | 'ice' } במשחק עם קבוצות (תג הקבוצה על שחקני הגמר)
 // מחזיר: משכי השלבים, מי מקבל את הבונוס, ו-at(hit, stepAt, now) – החלק של ה-snapshot ברגע now
-export function makeBoom(kind, finalists, winner, seed, bonus = 500) {
+export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
   const n = finalists.length;
   const qid = 905;
+  const teams = opt.teams || null;
   if (kind === 'mines') {
     const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: 1000 });
     const share = Math.round(sim.points / Math.max(1, sim.survivors.length));
@@ -63,25 +66,31 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500) {
       at(hit, stepAt, now) {
         const boardAt = hit ? stepAt + 1500 - sim.endAt : stepAt + INTRO_MS;
         return {
-          stage: 'boom', opened_at: boardAt, mines: minesAt(sim, boardAt, now),
+          stage: 'boom', opened_at: boardAt, mines: { ...minesAt(sim, boardAt, now), ...(teams ? { teams } : {}) },
           question: { id: qid, number: 5, type: 'mines', text: BOOM_Q.mines.text, category: 'הגמר', options: [] },
         };
       },
     };
   }
   const word = kind === 'word';
+  const Q = { ...BOOM_Q[kind], ...(opt.q || {}) };
+  const fail = word && !!opt.fail;
   const sim = word
-    ? simWordBoom({ finalists, winner, word: BOOM_Q.word.word, decoys: BOOM_Q.word.decoys, seed: seed + 7, hitAt: 40000 + n * 600 })
-    : simNumberBoom({ finalists, winner, target: BOOM_Q.number.target, seed: seed + 7, hitAt: 26000 + n * 700 });
+    ? simWordBoom({ finalists, winner, word: Q.word, decoys: Q.decoys, code: Q.code, seed: seed + 7, hitAt: 40000 + n * 600, fail })
+    : simNumberBoom({ finalists, winner, target: Q.target, seed: seed + 7, hitAt: 26000 + n * 700 });
+  const board = word ? { tiles: sim.board.tiles, length: sim.board.length, latin: sim.board.latin } : null;
+  const question = { id: qid, number: 5, type: 'boom', base: kind, mode: 'boom', text: Q.text, category: 'הגמר', options: [], unit: Q.unit ?? null, ...(board ? { board } : {}) };
   return {
-    kind, sim, liveDur: (INTRO_MS + sim.hitAt - HIT_LEAD) / 1000, hitDur: 9.5,
-    gains: new Map([[winner, bonus]]), winners: [winner], share: bonus,
+    kind, sim, fail, board, liveDur: (INTRO_MS + sim.hitAt - HIT_LEAD) / 1000, hitDur: 9.5,
+    gains: new Map(fail ? [] : [[winner, bonus]]), winners: fail ? [] : [winner], share: bonus,
+    question,
     at(hit, stepAt, now) {
       const startAt = hit ? stepAt + HIT_LEAD - sim.hitAt : stepAt + INTRO_MS;
       const boom = word ? wordBoomAt(sim, startAt, now, { bonus }) : numberBoomAt(sim, startAt, now, { bonus });
       return {
-        stage: 'boom', opened_at: startAt, boom: { ...boom, drawn: false }, boom_digits: word ? undefined : String(BOOM_Q.number.target).length,
-        question: { id: qid, number: 5, type: 'boom', text: BOOM_Q[kind].text, category: 'הגמר', options: [] },
+        stage: 'boom', opened_at: startAt, boom: { ...boom, drawn: false, ...(teams ? { teams } : {}) },
+        boom_digits: word ? undefined : String(Q.target).length,
+        question,
       };
     },
   };

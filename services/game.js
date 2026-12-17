@@ -14,13 +14,18 @@
 //   שאלה קבוצתית ("אש נגד קרח", team_number / team_word – docs/SPEC-teams.md):
 //                              intro? → teams? (מסך הקבוצות) → show? → team (הסבב החי, טיימר בשרת) → team_end (התוצאה)
 //                              לא שאלת הדחה ולא בום: לא נספרת בהדחות ולא בניקוד הפרק – רק בטבלת הערב. החוקים – services/teams.js
+//                              ניחוש אחד לשחקן (single); ציון הקבוצה = ממוצע הנקודות של חבריה, וכל מי שניחש מקבל אותו
+// שאלת מספר / מילה – אופן לכל משחק (game_questions.mode, docs/SPEC-modes.md): boom | individual | team.
+//   items() מחזיר "סוג בפועל" (question.type): number+boom / word+boom → boom, number+team → team_number,
+//   word+team → team_word, אחרת number / word. question.base = הסוג הגלובלי, question.mode = האופן.
+//   מילה: question.board = לוח 9 האותיות (teams.boardFor, דטרמיניסטי לפי "<משחק>:<שאלה>") – בשרת בלבד
 // הפרקים נקבעים בעורך (game_questions.chapter). אפשר כמה בומים בפרק, ופרק בלי בום.
 // לכל פרק: עם הדחות (לקראת הבום האחרון בפרק) או בלי הדחות (שחקני כל בום מוגרלים). ראו docs/SPEC-v3.md סעיפים 5–7, 14
 const crypto = require('node:crypto');
 const { db } = require('../db');
 const tz = require('../tz');
 const scoring = require('./scoring');
-const { toQuestion, BOOM_MAX, TEAM_TYPES } = require('./questions');
+const { toQuestion, BOOM_MAX } = require('./questions');
 const mines = require('./mines');
 const teams = require('./teams');
 const { avatarOf } = require('./players');
@@ -62,7 +67,13 @@ const DEFAULT_SETTINGS = Object.freeze({
   options_sec: null, // זמן הצגת האפשרויות לפני המענה (כנ"ל)
   team_mode: 'auto', // שאלות קבוצתיות: auto | manual | draw (ראו TEAM_MODES)
   team_who: 'all',   // שאלות קבוצתיות: all | active
+  teams: false,      // משחק עם קבוצות (אש נגד קרח) – רק אז מותר אופן team
 });
+// אופני שאלת מספר / מילה (docs/SPEC-modes.md): בום · ניחוש אישי · ניחוש קבוצתי
+const MODES = ['boom', 'individual', 'team'];
+const MODE_BASES = ['number', 'word'];
+const TEAM_TYPES = ['team_number', 'team_word'];                       // הסוג בפועל של פריט קבוצתי
+const LEGACY_TEAM = Object.freeze({ team_number: 'number', team_word: 'word' });   // סוג ישן במאגר → number / word באופן team
 const RESPONSE_KINDS = ['answer', 'vote', 'estimate', 'gallery'];
 
 let io = null;
@@ -202,19 +213,47 @@ function chapterNumbers(list) {
   });
 }
 
-// כל פריטי המשחק לפי הסדר, עם השאלה המלאה והפרק
+// הסוג הגלובלי והאופן של פריט: number / word – האופן השמור אם תקין, אחרת individual; סוג ישן team_number /
+// team_word – number / word באופן team (אם לא נשמר אחר); כל סוג אחר – בלי אופן
+function baseMode(type, mode) {
+  const base = LEGACY_TEAM[type] || type;
+  if (!MODE_BASES.includes(base)) return { base, mode: null };
+  return { base, mode: MODES.includes(mode) ? mode : LEGACY_TEAM[type] ? 'team' : 'individual' };
+}
+// "הסוג בפועל" במנוע (docs/SPEC-modes.md סעיף 3)
+const effectiveType = (base, mode) => (mode === 'boom' ? 'boom'
+  : mode === 'team' ? (base === 'word' ? 'team_word' : 'team_number') : base);
+
+// השאלה כפי שהמנוע מריץ אותה במשחק הזה: הסוג בפועל + base / mode, ובמילה – הלוח (בשרת בלבד: כולל התשובה)
+function modeQuestion(gameId, q, base, mode) {
+  const out = { ...q, type: effectiveType(base, mode), base, mode };
+  if (base === 'word') out.board = teams.boardFor(q.word, q.decoys, q.code, `${gameId}:${q.id}`);
+  if (mode === 'boom') {
+    out.target = base === 'number' ? q.answer_value : null;   // בום מספר: היעד = התשובה. בום מילה – לפי הלוח
+    out.target_prime = 0;
+  }
+  return out;
+}
+
+// כל פריטי המשחק לפי הסדר, עם השאלה המלאה, האופן והפרק
 function items(gameId) {
   const rows = db.prepare(`
-    SELECT gq.position, gq.question_id, gq.chapter AS gq_chapter, q.*
+    SELECT gq.position, gq.question_id, gq.chapter AS gq_chapter, gq.mode AS gq_mode, q.*
     FROM game_questions gq JOIN questions q ON q.id = gq.question_id
     WHERE gq.game_id = ? ORDER BY gq.position`).all(gameId);
-  const chapters = chapterNumbers(rows.map((r) => ({ type: r.type, chapter: r.gq_chapter })));
+  const qs = rows.map((r) => {
+    const q = toQuestion({ ...r, id: r.question_id });
+    const { base, mode } = baseMode(LEGACY_TEAM[r.type] ? r.type : q.type, r.gq_mode);
+    return modeQuestion(gameId, q, base, mode);
+  });
+  const chapters = chapterNumbers(rows.map((r, i) => ({ type: qs[i].type, chapter: r.gq_chapter })));
   return rows.map((r, i) => ({
     index: i,
     position: r.position,
     question_id: r.question_id,
     chapter: chapters[i],
-    question: toQuestion({ ...r, id: r.question_id }),
+    mode: qs[i].mode,
+    question: qs[i],
   }));
 }
 
@@ -235,6 +274,19 @@ const isMines = (item) => Boolean(item && item.question.type === 'mines');
 const isNumberBoom = (item) => isBoom(item) && !isMines(item);
 // שאלה קבוצתית ("אש נגד קרח"): לא בום ולא שאלת הדחה
 const isTeam = (item) => Boolean(item && TEAM_TYPES.includes(item.question.type));
+// שאלת מילה (בכל אופן) / בום מילה
+const isWord = (item) => Boolean(item && item.question.base === 'word' && item.question.board);
+const isWordBoom = (item) => isNumberBoom(item) && isWord(item);
+// כמה ספרות מקישים במילה (אורך המילה)
+const wordLen = (q) => (q && q.board ? q.board.letters.length : 0);
+// הלוח למסך ולטלפון – בלי התשובה
+const boardOut = (q) => (q && q.board ? { tiles: q.board.tiles, length: q.board.letters.length, latin: Boolean(q.board.latin) } : null);
+// ניחוש מילה שנשמר (הספרות כמספר) → { text, marks, percent } לתצוגה, או null
+function wordView(q, value) {
+  if (!q || !q.board || value == null) return null;
+  const w = scoring.wordScore(q.board, String(Math.trunc(Number(value))));
+  return w ? { text: w.text, marks: w.marks, percent: w.percent } : null;
+}
 
 // המדיה של הפריט לפי מועד: before | with | after (אפשר כמה יחד). בבום – כל מדיה מוצגת לפני הבום
 function mediaFor(item, slot) {
@@ -259,10 +311,12 @@ const STEP_RANK = { idle: 0, intro: 1, teams: 1.5, media: 2, show: 3, options: 4
 const teamsStageOf = (s, list, item) => isTeam(item) && (s.team_mode === 'draw' || list.find(isTeam)?.index === item.index);
 
 // מסך ההסבר של הפריט – רק אם זו הפעם הראשונה במשחק של סוג השאלה הזה, והמנהלת לא כיבתה אותו. אחרת null
+// מפתח מסך ההסבר: הסוג בפועל; בום על שאלת מילה – word_boom (סוג בפני עצמו)
+const introKey = (item) => (isWordBoom(item) ? 'word_boom' : item.question.type);
 function introOf(list, item) {
   if (!item) return null;
-  const { type } = item.question;
-  if (list.some((i) => i.index < item.index && i.question.type === type)) return null;
+  const type = introKey(item);
+  if (list.some((i) => i.index < item.index && introKey(i) === type)) return null;
   const x = questionFlow.get().intro[type];
   return x && x.on && (x.title || x.text) ? x : null;
 }
@@ -611,8 +665,8 @@ function snapshot(id, { host = false } = {}) {
   const titles = chapterTitles(g);
   const rows = playerRows(g, list, ch);
   const no = itemNo(list, item);
-  // שאלות קבוצתיות: הקבוצה של כל שחקן (רק כשיש במשחק פריטים קבוצתיים) והמצב השמור
-  const hasTeams = list.some(isTeam);
+  // משחק עם קבוצות (הגדרה, או פריטים קבוצתיים): הקבוצה של כל שחקן והמצב השמור
+  const hasTeams = Boolean(s.teams) || list.some(isTeam);
   const tmap = hasTeams ? teamMap(id) : null;
   const ts = hasTeams ? teamStateOf(g) : null;
 
@@ -686,10 +740,11 @@ function snapshot(id, { host = false } = {}) {
     if (x) {
       // {n}: מספר האפשרויות (בשדה מוקשים – מספר המתמודדים, במילה קבוצתית – מספר האותיות)
       // {sec}: שניות לניחוש בבום / לכל תור בשדה מוקשים / אורך הסבב בשאלה קבוצתית
-      const n = isMines(item) ? finalistsOf(s, item) : q.type === 'team_word' ? teams.lettersOf(q.word).length : q.options.length;
-      const sec = isMines(item) || isTeam(item) ? q.time_limit_sec : s.boom_guess_sec;
+      const n = isMines(item) ? finalistsOf(s, item) : isWord(item) ? wordLen(q) : q.options.length;
+      const sec = isNumberBoom(item) ? s.boom_guess_sec : q.time_limit_sec;
       const fill = (text) => text.replaceAll('{n}', String(n)).replaceAll('{sec}', String(sec));
-      intro = { type: q.type, title: fill(x.title), text: fill(x.text) };
+      intro = { type: q.type, key: introKey(item), title: fill(x.title), text: fill(x.text) };
+
     }
   }
   // במסך: בזמן מסך ההסבר ומסך הקבוצות – בלי נוסח השאלה
@@ -697,10 +752,16 @@ function snapshot(id, { host = false } = {}) {
   const hideOptions = hideText || (!host && stage === 'show' && stepAfter(stage, s, list, item) === 'options');
 
   const showQuestion = q && (host || stage !== 'idle');
+  // מילה: התשובה גלויה למנחה, ובמסך – רק אחרי ההכרעה (חשיפה / סוף הבום / סוף הסבב)
+  const wordShown = host || revealed || boomDone || (isTeam(item) && Boolean(teamCurOf(ts, item)?.result));
   const question = showQuestion ? {
     id: q.id,
     number: no,
     type: q.type,
+    base: q.base,
+    mode: q.mode ?? null,
+    board: isWord(item) && !hideText ? boardOut(q) : null,
+    word: isWord(item) && wordShown ? teams.withFinal(q.board.letters) : null,
     text: hideText ? '' : q.text,
     category: hideText ? '' : q.category,
     unit: q.unit || '',
@@ -729,16 +790,22 @@ function snapshot(id, { host = false } = {}) {
   let responses = [];
   if (item && !isBoom(item) && !isTeam(item)) {
     const hide = !host && !revealed;
-    responses = answersOf(id, item.question_id).filter((a) => RESPONSE_KINDS.includes(a.kind)).map((a) => ({
-      player_id: a.player_id,
-      kind: a.kind,
-      digit: hide ? null : a.digit,
-      value: hide ? null : a.value,
-      accuracy: hide ? null : a.accuracy,
-      points: hide ? null : a.points,
-      correct: hide ? null : Boolean(a.correct),
-      ms: a.ms,
-    }));
+    responses = answersOf(id, item.question_id).filter((a) => RESPONSE_KINDS.includes(a.kind)).map((a) => {
+      const r = {
+        player_id: a.player_id,
+        kind: a.kind,
+        digit: hide ? null : a.digit,
+        value: hide ? null : a.value,
+        accuracy: hide ? null : a.accuracy,
+        points: hide ? null : a.points,
+        correct: hide ? null : Boolean(a.correct),
+        ms: a.ms,
+      };
+      // מילה: הניחוש כמילה, סימון לכל אות ואחוז הדמיון
+      const w = !hide && isWord(item) ? wordView(q, a.value) : null;
+      if (w) Object.assign(r, w);
+      return r;
+    });
   }
 
   const relevantKind = !q || isBoom(item) || isTeam(item) ? null
@@ -764,15 +831,20 @@ function snapshot(id, { host = false } = {}) {
   const minesView = isMines(item) && ch && (stage === 'boom' || boomDone) ? minesSnap(g, ch, item, s, list, rows, { host, no, stage }) : null;
   if (isNumberBoom(item) && ch && (stage === 'boom' || boomDone)) {
     const target = ch.boom_target;
+    const word = isWord(item);
     const boomWinner = boomWinnerOf(g, item, ch, s, list);
     const last = new Map();
     const guesses = guessesOf(id, item.question_id).map((a) => {
       const prev = last.get(a.player_id);
-      last.set(a.player_id, a.value);
-      return {
+      last.set(a.player_id, a);
+      const out = {
         player_id: a.player_id, seq: a.seq, value: a.value, heat: a.accuracy,
-        trend: scoring.boomTrend(prev ?? null, a.value, target), at: (g.q_opened_at || 0) + a.ms,
+        // מגמה ביחס לניחוש הקודם של אותו שחקן: במספר – לפי המרחק, במילה – לפי הדמיון
+        trend: word ? scoring.trend(prev ? prev.accuracy : null, a.accuracy) : scoring.boomTrend(prev ? prev.value : null, a.value, target),
+        at: (g.q_opened_at || 0) + a.ms,
       };
+      if (word) Object.assign(out, wordView(q, a.value) || {});
+      return out;
     });
     // שחקני הבום: הפעילים, ומי שיצא בבום עצמו (לא מי שלא עלה בהגרלה / לא מהמובילים)
     const inBoom = (r) => r.status === 'active'
@@ -795,8 +867,16 @@ function snapshot(id, { host = false } = {}) {
       // המועמדים בהגרלה (לסצנת ההגרלה במסך) – רק בתחילת הבום, לפני הניחוש הראשון
       pool: pick.mode === 'draw' && stage === 'boom' && !guesses.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
       final: isFinalBoom(list, item) && chapterElim(s, list, item.chapter),   // הבום מכריע את הפרק (אחרת – דו־קרב בונוס)
+      kind: word ? 'word' : 'number',
+      // בום מילה: לוח האותיות, והמילה – למנחה / בסיום
+      board: word ? boardOut(q) : null,
+      word: word && (host || boomDone) ? teams.withFinal(q.board.letters) : null,
+      // משחק עם קבוצות: הקבוצה של כל שחקן גמר
+      teams: tmap ? Object.fromEntries(finalists.map((r) => [r.id, tmap.get(r.id) || null])) : null,
     };
   }
+  // שדה מוקשים במשחק עם קבוצות: הקבוצה של כל מתמודד
+  if (minesView) minesView.teams = tmap ? Object.fromEntries(minesView.players.map((pid) => [pid, tmap.get(pid) || null])) : null;
 
   const nextIt = item && ['revealed', 'idle', 'media_after', 'boom_end', 'team_end'].includes(stage)
     ? (stage === 'idle' ? item : list[index + 1] || null) : null;
@@ -825,6 +905,7 @@ function snapshot(id, { host = false } = {}) {
     team: isTeam(item) ? teamSnap(list, item, ts, host) : null,
     next_item: nextIt ? {
       index: nextIt.index, type: nextIt.question.type, chapter: nextIt.chapter,
+      base: nextIt.question.base, mode: nextIt.question.mode ?? null,
       text: host ? nextIt.question.text : null,
       same_chapter: !ch || nextIt.chapter === ch.number,
     } : null,
@@ -832,7 +913,7 @@ function snapshot(id, { host = false } = {}) {
     outline: host ? {
       titles,
       items: list.map((i) => ({
-        index: i.index, chapter: i.chapter, no: itemNo(list, i), type: i.question.type,
+        index: i.index, chapter: i.chapter, no: itemNo(list, i), type: i.question.type, base: i.question.base, mode: i.mode ?? null,
         text: String(i.question.text || '').slice(0, 80),
       })),
     } : undefined,
@@ -847,8 +928,9 @@ function snapshot(id, { host = false } = {}) {
       label: autoInfo.get(id)?.label ?? null,
       hold: autoInfo.get(id)?.hold ?? null,
     },
-    boom_digits: isNumberBoom(item) && ch && (stage === 'boom' || boomDone) && ch.boom_target != null
-      ? String(Math.abs(ch.boom_target)).length : null,
+    boom_digits: !isNumberBoom(item) || !ch || !(stage === 'boom' || boomDone) ? null
+      : isWord(item) ? wordLen(q) : ch.boom_target != null ? String(Math.abs(ch.boom_target)).length : null,
+
   };
 }
 
@@ -1732,7 +1814,8 @@ function setBoomPlayers(g, ch, list, item, picked, limit = null) {
 function openBoom(g, ch, item, s) {
   if (isMines(item)) return openMines(g, ch, item, s);
   const q = item.question;
-  const target = q.target != null ? q.target : scoring.drawTarget(Boolean(q.target_prime));
+  // בום מילה: אין מספר סודי (הניחושים נמדדים מול הלוח). בום משאלת מספר: היעד = התשובה (items)
+  const target = isWord(item) ? null : q.target != null ? q.target : scoring.drawTarget(Boolean(q.target_prime));
   const now = Date.now();
   const list = items(g.id);
   const pick = boomPickOf(s, list, item);
@@ -1762,13 +1845,15 @@ function boomContext(gameId) {
   return ctx;
 }
 
-const closestGuess = (gameId, questionId, target, playerIds) => {
+// הניחוש הקרוב ביותר מבין השחקנים: מספר – המרחק הקטן מהיעד; מילה – הדמיון הגבוה (accuracy). שוויון: המוקדם (id קטן)
+const closestGuess = (gameId, item, target, playerIds) => {
   const ids = new Set(playerIds);
+  const word = isWord(item);
   let best = null;
-  for (const a of guessesOf(gameId, questionId)) {
+  for (const a of guessesOf(gameId, item.question_id)) {
     if (!ids.has(a.player_id)) continue;
-    const d = Math.abs(a.value - target);
-    if (!best || d < best.d) best = { d, player_id: a.player_id };   // שוויון: המוקדם (id קטן) נשאר
+    const d = word ? -(a.accuracy || 0) : Math.abs(a.value - target);
+    if (!best || d < best.d - (word ? EPS : 0)) best = { d, player_id: a.player_id };
   }
   return best ? best.player_id : null;
 };
@@ -1791,8 +1876,8 @@ function resolveBoom(ctx, batch = []) {
   if (alive.length === 0) {
     const target = ctx.ch.boom_target;
     // כולם נפסלו באותו רגע: הניחוש הקרוב ביותר (מבין שנפסלו אחרונים, ואם לא ניחשו – מכל שחקני הגמר)
-    let winner = closestGuess(ctx.g.id, ctx.item.question_id, target, batch);
-    if (winner == null) winner = closestGuess(ctx.g.id, ctx.item.question_id, target, finalistIds(ctx));
+    let winner = closestGuess(ctx.g.id, ctx.item, target, batch);
+    if (winner == null) winner = closestGuess(ctx.g.id, ctx.item, target, finalistIds(ctx));
     if (winner == null) {
       // אף אחד לא הקיש: הניקוד המצטבר הגבוה בפרק
       const scores = chapterScores(ctx.g.id, ctx.list, ctx.ch.number);
@@ -1831,7 +1916,8 @@ function boomTick(gameId) {
   });
 }
 
-// ניחוש בבום. מחזיר status: ok | win | out | closed | invalid
+// ניחוש בבום. value: מספר; בבום מילה – הספרות (בדיוק אורך המילה, 1–9). מחזיר status: ok | win | out | closed | invalid
+// (+ seq, heat, trend; במילה גם text, marks, percent)
 function boomGuess(gameId, playerId, value) {
   if (paused.has(gameId)) return { status: 'closed' };
   const ctx = boomContext(gameId);
@@ -1840,14 +1926,17 @@ function boomGuess(gameId, playerId, value) {
   if (!cp || cp.status !== 'active') {
     return { status: cp && cp.eliminated_at === ctx.no ? 'out' : 'closed' };
   }
-  const v = Number(value);
+  // מילה: הספרות → אותיות הלוח; החום = הדמיון למילה
+  const w = isWord(ctx.item) ? scoring.wordScore(ctx.item.question.board, typeof value === 'number' ? value : String(value ?? '').trim()) : null;
+  if (isWord(ctx.item) && !w) return { status: 'invalid' };
+  const v = w ? Number(w.digits) : Number(value);
   if (!Number.isInteger(v) || v < 0 || v > BOOM_MAX) return { status: 'invalid' };
   const target = ctx.ch.boom_target;
   const prev = db.prepare(`SELECT * FROM answers WHERE game_id = ? AND question_id = ? AND player_id = ? AND kind = 'guess'
     ORDER BY seq DESC LIMIT 1`).get(gameId, ctx.item.question_id, playerId);
   const seq = prev ? prev.seq + 1 : 1;
-  const heat = scoring.boomHeat(v, target);
-  const hit = v === target;
+  const heat = w ? w.score : scoring.boomHeat(v, target);
+  const hit = w ? w.exact : v === target;
   const now = Date.now();
   return tx(() => {
     db.prepare(`INSERT INTO answers (game_id, question_id, player_id, kind, seq, value, accuracy, points, correct, ms)
@@ -1857,7 +1946,11 @@ function boomGuess(gameId, playerId, value) {
     db.prepare('UPDATE chapter_players SET boom_deadline = ? WHERE chapter_id = ? AND player_id = ?')
       .run(now + 2000 + ctx.s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ctx.ch.id, playerId);
     notify(gameId);
-    const result = { status: hit ? 'win' : 'ok', seq, heat, trend: scoring.boomTrend(prev ? prev.value : null, v, target) };
+    const result = {
+      status: hit ? 'win' : 'ok', seq, heat,
+      trend: w ? scoring.trend(prev ? prev.accuracy : null, heat) : scoring.boomTrend(prev ? prev.value : null, v, target),
+      ...(w ? { kind: 'word', text: w.text, marks: w.marks, percent: w.percent } : {}),
+    };
     if (hit) finishBoom(ctx, playerId);
     else resolveBoom(ctx);
     const g = getGame(gameId);
@@ -1883,9 +1976,10 @@ function boomShowLeft(gameId) {
   return someoneOut ? left : 0;
 }
 
-// כמה ספרות יש למספר הסודי בבום הנוכחי (לטלפון: ההקשה נשלחת אוטומטית באורך הזה)
+// כמה ספרות יש למספר הסודי בבום הנוכחי (לטלפון: ההקשה נשלחת אוטומטית באורך הזה). בום מילה – אורך המילה
 function boomDigits(gameId) {
   const ctx = boomContext(gameId);
+  if (ctx && isWord(ctx.item)) return wordLen(ctx.item.question);
   const t = ctx ? ctx.ch.boom_target : null;
   return t == null ? 4 : String(Math.abs(t)).length;
 }
@@ -1924,7 +2018,8 @@ function forceBoomEnd(id) {
   if (!ctx) throw new GameError('אין בום פעיל');
   if (isMines(ctx.item)) return finishMines(ctx);   // שדה מוקשים: מי שעדיין בשדה – שורד
   const ids = finalistIds(ctx);
-  let winner = closestGuess(id, ctx.item.question_id, ctx.ch.boom_target, ids);
+  let winner = closestGuess(id, ctx.item, ctx.ch.boom_target, ids);
+
   if (winner == null) {
     const scores = chapterScores(id, ctx.list, ctx.ch.number);
     winner = ids.slice().sort((a, b) => (scores.get(b) || 0) - (scores.get(a) || 0) || a - b)[0] ?? null;
@@ -2122,8 +2217,11 @@ function finishMines(ctx) {
 //   { v, rounds: {"<item index>": {qid, kind, team, pid, timeout, heat, value, at, guesses, players, winners}},
 //     cur: הסבב (services/teams.js) – נשאר גם אחרי ההכרעה (למסך התוצאה) עד שנפתח סבב אחר / מבוטל, drawn_at, show }
 // כל ניחוש נשמר כשורה ב-answers: kind = 'tguess' (seq = מספר הניחוש של השחקן, value = המספר / הספרות כמספר,
-// accuracy = החום, correct = פגיעה). בסוף: 'team' – נקודות הקבוצה המנצחת (value = 1 אש / 2 קרח) לכל מי שניחש בה,
-// ו-'thit' – בונוס הפגיעה. נספרים בטבלת הערב (כמו כל answers) ולא בניקוד הפרק (chapterScores)
+// accuracy = החום / הדיוק, correct = פגיעה, points = 0). בסוף: 'team' – נקודות לכל מי שניחש (value = 1 אש / 2 קרח),
+// ו-'thit' – בונוס הפגיעה (רק בסבב הישן). נספרים בטבלת הערב (כמו כל answers) ולא בניקוד הפרק (chapterScores).
+// ניחוש אחד לשחקן (cur.single – docs/SPEC-modes.md סעיף 6): ניחוש אחד לכל שחקן ברשימה (cur.roster). בסוף כל מי שניחש
+// מקבל שורת 'team' עם ציון הקבוצה שלו (ממוצע הנקודות של חבריה; accuracy = הדיוק האישי), והנקודות האישיות נשמרות
+// לדוח ב-rounds[index].scores. הסבב נגמר ALL_ANSWERED_MS אחרי שכולם ניחשו, או בסוף הזמן
 const TEAM_STATE0 = () => ({ v: 1, rounds: {}, cur: null, drawn_at: null, show: false });
 function teamStateOf(g) {
   const st = parseJson(g && g.team_state, null);
@@ -2144,8 +2242,11 @@ function teamOf(gameId, playerId) {
   const r = db.prepare('SELECT team FROM game_teams WHERE game_id = ? AND player_id = ?').get(gameId, playerId);
   return r ? r.team : null;
 }
+// יש במשחק פריט קבוצתי (אופן team, או סוג ישן team_number / team_word שלא נקבע לו אופן אחר)
 const hasTeamItems = (gameId) => Boolean(db.prepare(`SELECT 1 FROM game_questions gq JOIN questions q ON q.id = gq.question_id
-  WHERE gq.game_id = ? AND q.type IN (${TEAM_TYPES.map(() => '?').join(',')}) LIMIT 1`).get(gameId, ...TEAM_TYPES));
+  WHERE gq.game_id = ? AND (gq.mode = 'team' OR (gq.mode IS NULL AND q.type IN ('team_number', 'team_word'))) LIMIT 1`).get(gameId));
+// משחק עם קבוצות: ההגדרה דולקת, או שיש בו פריט קבוצתי (משחק ישן)
+const teamsOn = (g) => Boolean(g && (settingsOf(g).teams || hasTeamItems(g.id)));
 
 // קבוצה לשחקן (null = בלי קבוצה / "ממתין לשיבוץ"). by: auto | host | draw
 function setTeam(gameId, playerId, team, by, at = Date.now()) {
@@ -2211,7 +2312,8 @@ function dropTeamRounds(id, pred) {
   if (changed) saveTeamState(id, ts);
 }
 
-// פתיחת הסבב (שלב team): כולם משובצים, המשתתפים נקבעים, הלוח (במילה) מוגרל, והטיימר בשרת מתחיל
+// פתיחת הסבב (שלב team): כולם משובצים, המשתתפים (roster: שחקן → קבוצה) נקבעים, והטיימר בשרת מתחיל.
+// ניחוש אחד לשחקן; במילה – אותו לוח כמו בשאר המשחק (seedKey = "<משחק>:<שאלה>")
 function openTeam(g, ch, item, s) {
   const q = item.question;
   const now = Date.now();
@@ -2221,10 +2323,14 @@ function openTeam(g, ch, item, s) {
     const ts = teamStateOf(getGame(g.id));
     delete ts.rounds[item.index];
     ts.show = false;   // מסך הקבוצות שהמנחה הציגה – נסגר כשהסבב מתחיל
+    const tmap = teamMap(g.id);
+    const ids = teamPlayers(g, ch, s).filter((pid) => tmap.get(pid));
     ts.cur = teams.open({
       kind: q.type === 'team_word' ? 'word' : 'number', qid: item.question_id, idx: item.index,
-      seed: crypto.randomInt(2 ** 31 - 1), now, sec: q.time_limit_sec, players: teamPlayers(g, ch, s),
-      answer: q.answer_value, word: q.word, decoys: q.decoys, burn_sec: q.burn_sec, code: q.code, points: q.team_points, bonus: q.hit_bonus,
+      seed: crypto.randomInt(2 ** 31 - 1), now, sec: q.time_limit_sec, players: ids,
+      answer: q.answer_value, word: q.word, decoys: q.decoys, code: q.code,
+      single: true, roster: Object.fromEntries(ids.map((pid) => [pid, tmap.get(pid)])),
+      scale: q.scale, tolerance: q.tolerance, exact_bonus: s.exact_bonus, seedKey: `${g.id}:${item.question_id}`,
     });
     saveTeamState(g.id, ts);
     update(g.id, { current_q_index: item.index, q_state: 'team', q_opened_at: now });
@@ -2249,11 +2355,27 @@ function startTeamTicker(id) {
   }, BOOM_TICK_MS));
 }
 
-// טיימר השרת: העלמת אותיות (מילה) וסוף הזמן (עם זמן חסד לעיכוב של ימות)
+// ניחוש אחד לשחקן: כולם ניחשו (כל מי שברשימה, או כל מי שברשימה ומחובר בטלפון) – הרגע של הניחוש האחרון, אחרת null
+function teamAllInAt(gameId, cur) {
+  if (!cur.single) return null;
+  const ids = Object.keys(cur.roster || {});
+  const online = onlineOf(gameId);
+  const waiting = ids.filter((pid) => online.has(Number(pid)));
+  const done = teams.allIn(cur) || (waiting.length > 0 && waiting.every((pid) => cur.last[pid]));
+  if (!done) return null;
+  return Math.max(0, ...Object.values(cur.last).map((l) => l.at || 0));
+}
+
+// טיימר השרת: העלמת אותיות (מילה), סוף הזמן (עם זמן חסד לעיכוב של ימות), ובניחוש אחד – רגע אחרי שכולם ניחשו
 function teamTick(id) {
   const ctx = teamContext(id);
   if (!ctx) return stopBoomTicker(id);
   if (paused.has(id)) return;
+  const allAt = teamAllInAt(id, ctx.cur);
+  if (allAt != null && Date.now() >= allAt + ALL_ANSWERED_MS) {
+    allDone.set(id, stageKey({ ...ctx.g, q_state: 'team_end' }));   // במסך: "כולם ענו"
+    return finishTeam(ctx, teams.finish(ctx.cur, Date.now()));
+  }
   const r = teams.tick(ctx.cur, Date.now(), GRACE_MS);
   if (r.state === ctx.cur) return;
   if (r.ended) return finishTeam(ctx, r.state);
@@ -2265,6 +2387,7 @@ function teamTick(id) {
 // ההכרעה (state.result כבר נקבע – פגיעה / נגמר הזמן / המנחה סיימה): נקודות לכל מי שניחש בקבוצה המנצחת,
 // בונוס למי שפגע, תוצאת הסבב ב-rounds, ומעבר ל-team_end
 function finishTeam(ctx, state) {
+  if (state.single) return finishTeamSingle(ctx, state);
   const { g, ts } = ctx;
   const st = state;
   const res = st.result;
@@ -2294,7 +2417,39 @@ function finishTeam(ctx, state) {
   stopBoomTicker(g.id);
 }
 
-// המנחה: "סיום הסבב והכרעה" – הניחוש הכי קרוב מנצח
+// ניחוש אחד לשחקן: כל מי שניחש מקבל את ציון הקבוצה שלו (הממוצע) בטבלת הערב; הדיוק והנקודות האישיות – לדוח
+function finishTeamSingle(ctx, st) {
+  const { g, ts } = ctx;
+  const res = st.result;
+  const avgOf = (t) => (res.teams && res.teams[t] ? res.teams[t].avg || 0 : 0);
+  const guessed = Object.entries(st.last).map(([pid, l]) => [Number(pid), l]);
+  tx(() => {
+    db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id = ? AND kind IN ('team', 'thit')`).run(g.id, st.qid);
+    const ins = db.prepare(`INSERT INTO answers (game_id, question_id, player_id, kind, seq, value, accuracy, points, correct, ms)
+      VALUES (?, ?, ?, 'team', 0, ?, ?, ?, ?, ?)`);
+    for (const [pid, l] of guessed) {
+      ins.run(g.id, st.qid, pid, teamValue(l.team), l.heat ?? 0, avgOf(l.team), l.exact ? 1 : 0, Math.max(0, (l.at || st.start_at) - st.start_at));
+    }
+    ts.cur = st;
+    const per = (fn) => ({ fire: fn('fire'), ice: fn('ice') });
+    ts.rounds[st.idx] = {
+      qid: st.qid, kind: st.kind, single: true, team: res.team ?? null, pid: null, timeout: Boolean(res.timeout),
+      heat: res.heat ?? 0, value: '', at: res.at,
+      avg: per(avgOf),
+      guesses: per((t) => (res.teams && res.teams[t] ? res.teams[t].guessed : 0)),
+      players: per((t) => (res.teams && res.teams[t] ? res.teams[t].size : 0)),
+      winners: res.team ? guessed.filter(([, l]) => l.team === res.team).length : 0,
+      // לדוח: לכל מי שניחש – הקבוצה, הדיוק, הנקודות האישיות והניחוש
+      scores: Object.fromEntries(guessed.map(([pid, l]) => [pid, { team: l.team, acc: l.heat ?? 0, pts: l.pts ?? 0, text: l.text ?? '', exact: Boolean(l.exact) }])),
+    };
+    saveTeamState(g.id, ts);
+    update(g.id, { q_state: 'team_end' });
+  });
+  stopBoomTicker(g.id);
+}
+
+// המנחה: "סיום הסבב והכרעה" – הניחוש הכי קרוב מנצח (בניחוש אחד – לפי הממוצעים)
+
 function forceTeamEnd(id) {
   const ctx = teamContext(id);
   if (!ctx) throw new GameError('אין סבב קבוצתי פעיל');
@@ -2315,8 +2470,11 @@ function joinTeam(g, playerId, isNew) {
     const s = settingsOf(g);
     const ch = currentChapter(g);
     const cp = ch ? cpOf(ch.id, playerId) : null;
-    if (s.team_who !== 'active' || isNew || (cp && cp.status === 'active')) {
+    const team = teamOf(g.id, playerId);
+    if (team && (s.team_who !== 'active' || isNew || (cp && cp.status === 'active'))) {
       ctx.ts.cur = { ...ctx.cur, players: [...ctx.cur.players, playerId] };
+      if (ctx.cur.single) ctx.ts.cur.roster = { ...ctx.cur.roster, [playerId]: team };   // נספר בגודל הקבוצה
+
       saveTeamState(g.id, ctx.ts);
       changed = true;
     }
@@ -2430,6 +2588,7 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
   const rounds = Object.entries(ts.rounds).map(([k, r]) => ({
     index: Number(k), question_id: r.qid, type: list[Number(k)]?.question.type ?? null,
     team: r.team ?? null, pid: r.pid ?? null, timeout: Boolean(r.timeout),
+    single: Boolean(r.single), avg: r.avg ?? null,   // ניחוש אחד: ממוצע הנקודות של כל קבוצה
   })).sort((a, b) => a.index - b.index);
   const out = {
     mode: s.team_mode, who: s.team_who, counts,
@@ -2448,33 +2607,39 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
   return out;
 }
 
-// הפריט הקבוצתי הנוכחי (בכל שלב שלו). במסך: התשובה, המילה, מיקום האותיות והניחושים עצמם – רק אחרי ההכרעה
+// הפריט הקבוצתי הנוכחי (בכל שלב שלו). במסך: התשובה, המילה, מיקום האותיות והניחושים עצמם – רק אחרי ההכרעה.
+// ניחוש אחד לשחקן (single): בזמן הסבב המסך רואה רק מי ניחש (answered / sizes) – בלי חום ובלי טקסט;
+// בסיום – לכל שחקן heat (= הדיוק), pts, text (+ marks במילה), ו-result.teams (ממוצע, גודל, כמה ניחשו)
 function teamSnap(list, item, ts, host) {
   const q = item.question;
   const cur = teamCurOf(ts, item);
   const word = q.type === 'team_word';
   const done = Boolean(cur && cur.result);
   const open = host || done;
+  const single = cur ? Boolean(cur.single) : true;
   const val = (text) => (open ? { value: text } : {});
   const out = {
     kind: word ? 'word' : 'number',
+    single,
     question_id: item.question_id,
     index: item.index,
     sec: cur ? cur.sec : q.time_limit_sec,
-    points: cur ? cur.points : q.team_points,
-    bonus: cur ? cur.bonus : q.hit_bonus,
+    points: cur && !single ? cur.points : null,   // סבב ישן: נקודות קבוצה ובונוס פגיעה קבועים
+    bonus: cur && !single ? cur.bonus : null,
     final: isLastTeam(list, item),
     start_at: cur ? cur.start_at : null,
     end_at: cur ? cur.end_at : null,
   };
   if (word) {
+    const board = q.board || null;
     Object.assign(out, {
-      length: cur ? cur.ans.length : teams.lettersOf(q.word).length,
+      length: cur ? cur.ans.length : wordLen(q),
       tiles: cur ? cur.tiles : null,
-      burn_sec: cur ? cur.burn_sec : q.burn_sec,
-      removed: cur ? cur.removed : {},
-      next_burn_at: cur && !done ? cur.next_burn_at : null,
-      word: open ? (cur ? cur.word : q.word) : null,
+      latin: board ? Boolean(board.latin) : false,
+      burn_sec: cur ? cur.burn_sec || 0 : 0,
+      removed: cur ? cur.removed || {} : {},
+      next_burn_at: cur && !done ? cur.next_burn_at ?? null : null,
+      word: open ? (cur ? cur.word : board ? board.word : q.word) : null,
       ans: open && cur ? cur.ans : null,
       // קוד התשובה הקבוע של השאלה (אם יש) – רק למנחה, כדי לראות מה מקישים גם לפני שהסבב נפתח
       code: host && q.code ? q.code : null,
@@ -2489,34 +2654,50 @@ function teamSnap(list, item, ts, host) {
     });
   }
   const best = (b) => (b ? { heat: b.heat, pid: b.pid, at: b.at, ...val(b.text) } : null);
+  // ניחוש אחד, במסך בזמן הסבב: מי ניחש ומתי – בלי חום / טקסט
+  const hide = single && !open;
+  const lastOf = (l) => (hide ? { team: l.team, at: l.at, n: l.n } : {
+    heat: l.heat, trend: l.trend ?? null, exact: l.exact, at: l.at, team: l.team, n: l.n, ...val(l.text),
+    ...(single ? { pts: l.pts ?? 0, text: l.text ?? '' } : {}),
+    ...(single && l.marks ? { marks: l.marks } : {}),
+  });
   Object.assign(out, {
     players: cur ? cur.players : [],
-    last: cur ? Object.fromEntries(Object.entries(cur.last).map(([pid, l]) => [pid, {
-      heat: l.heat, trend: l.trend, exact: l.exact, at: l.at, team: l.team, n: l.n, ...val(l.text),
-    }])) : {},
-    log: cur ? cur.log.map((e) => ({ pid: e.pid, team: e.team, heat: e.heat, trend: e.trend, exact: e.exact, seq: e.seq, at: e.at, ...val(e.text) })) : [],
+    last: cur ? Object.fromEntries(Object.entries(cur.last).map(([pid, l]) => [pid, lastOf(l)])) : {},
+    log: cur ? cur.log.map((e) => (hide ? { pid: e.pid, team: e.team, seq: e.seq, at: e.at }
+      : { pid: e.pid, team: e.team, heat: e.heat, trend: e.trend, exact: e.exact, seq: e.seq, at: e.at, ...val(e.text) })) : [],
     guesses: cur ? cur.guesses : 0,
     guessed: cur ? Object.keys(cur.last).length : 0,
-    best: { fire: best(cur && cur.best.fire), ice: best(cur && cur.best.ice) },
+    best: hide ? { fire: null, ice: null } : { fire: best(cur && cur.best.fire), ice: best(cur && cur.best.ice) },
     result: done ? { ...cur.result } : null,
   });
+  if (single) {
+    const roster = cur ? cur.roster || {} : {};
+    const per = (fn) => ({ fire: fn('fire'), ice: fn('ice') });
+    out.sizes = per((t) => Object.values(roster).filter((x) => x === t).length);
+    out.answered = per((t) => Object.values(cur ? cur.last : {}).filter((l) => l.team === t).length);
+    out.roster = cur ? roster : {};
+  }
   return out;
 }
 
 // ----- הטלפון (routes/yemot.js) -----
 // מה הטלפון של השחקן צריך לעשות עכשיו: null – המשחק לא בסבב קבוצתי חי (כולל לפני שלב team ואחרי ההכרעה);
 // אחרת { role: play | watch, team, kind: number | word, digits (number: מספר הספרות של התשובה), length (word: אורך המילה),
-//   left_ms, question_id, round (מספר הפריט), paused, guesses (כמה ניחושים השחקן כבר שלח) }
+//   left_ms, question_id, round (מספר הפריט), paused, guesses (כמה ניחושים השחקן כבר שלח),
+//   single (ניחוש אחד לשחקן), done (single: כבר ניחש – אין עוד מה להקיש) }
 function teamPhone(gameId, playerId) {
   playerId = Number(playerId);
   const ctx = teamContext(gameId);
   if (!ctx) return null;
   const { cur } = ctx;
   const p = paused.get(gameId);
-  const team = teamOf(gameId, playerId);
+  const team = cur.single ? cur.roster?.[playerId] || teamOf(gameId, playerId) : teamOf(gameId, playerId);
   return {
     role: team && cur.players.includes(playerId) ? 'play' : 'watch',
     team,
+    single: Boolean(cur.single),
+    done: Boolean(cur.single && cur.last[playerId]),
     kind: cur.kind,
     digits: cur.kind === 'number' ? cur.digits : null,
     length: cur.kind === 'word' ? cur.ans.length : null,
@@ -2531,36 +2712,45 @@ function teamPhone(gameId, playerId) {
 // ניחוש מהטלפון. digits: number – מספר שלם 0..999999999; word – בדיוק אורך המילה ספרות 1–9 (אריח לכל אות).
 // מחזיר { status, heat, trend, exact, band, trend_word, team, seq }:
 //   ok – נקלט · win – פגיעה (הסבב הוכרע לקבוצה של השחקן) · invalid – הקשה לא תקינה (לא נקלט, אפשר לנסות שוב)
+//   duplicate – ניחוש אחד לשחקן, וכבר ניחש (שום דבר לא משתנה)
 //   closed – אין סבב חי (לפני / אחרי / מוקפא / נגמר הזמן) · watch – לא משתתף בסבב
+// הכול סינכרוני בטרנזקציה אחת (קריאת המצב, הבדיקה והשמירה) – שתי בקשות במקביל / טלפון שהתחבר מחדש לא ינחשו פעמיים
 // band – מילת החום של הקבוצה של השחקן (bandWord), trend_word – "התחממת" / "התקררת" / "אותו דבר" לפי הקבוצה
 function teamGuess(gameId, playerId, digits) {
   playerId = Number(playerId);
   if (paused.has(gameId)) return { status: 'closed' };
-  const ctx = teamContext(gameId);
-  if (!ctx) return { status: 'closed' };
-  const { cur } = ctx;
-  const team = teamOf(gameId, playerId);
-  if (!team || !cur.players.includes(playerId)) return { status: 'watch', team };
-  const now = Date.now();
-  if (now > cur.end_at + GRACE_MS) return { status: 'closed', team };
-  const p = teams.parseGuess(cur, digits);
-  if (!p) return { status: 'invalid', team };
-  const r = teams.guess(cur, { pid: playerId, team, g: p.g, now });
-  tx(() => {
-    db.prepare(`INSERT OR REPLACE INTO answers (game_id, question_id, player_id, kind, seq, value, accuracy, points, correct, ms)
+  return tx(() => {
+    const ctx = teamContext(gameId);
+    if (!ctx) return { status: 'closed' };
+    const { cur } = ctx;
+    // ניחוש אחד: רק מי שברשימת הסבב, בקבוצה שלו ברשימה
+    const team = cur.single ? cur.roster?.[playerId] || null : teamOf(gameId, playerId);
+    if (!team || !cur.players.includes(playerId)) return { status: 'watch', team: team || teamOf(gameId, playerId) };
+    const now = Date.now();
+    if (now > cur.end_at + GRACE_MS) return { status: 'closed', team };
+    if (cur.single && cur.last[playerId]) return { status: 'duplicate', team };
+    const p = teams.parseGuess(cur, digits);
+    if (!p) return { status: 'invalid', team };
+    const r = teams.guess(cur, { pid: playerId, team, g: p.g, now });
+    if (r.dup) return { status: 'duplicate', team };
+    const ins = db.prepare(`INSERT ${cur.single ? 'OR IGNORE' : 'OR REPLACE'} INTO answers
+        (game_id, question_id, player_id, kind, seq, value, accuracy, points, correct, ms)
       VALUES (?, ?, ?, 'tguess', ?, ?, ?, 0, ?, ?)`)
       .run(gameId, cur.qid, playerId, r.seq, p.v, r.heat, r.exact ? 1 : 0, Math.max(0, now - cur.start_at));
-    if (r.exact) finishTeam(ctx, r.state);
+    if (cur.single && !ins.changes) return { status: 'duplicate', team };
+    if (r.exact && !cur.single) finishTeam(ctx, r.state);   // ניחוש אחד: אין סיום מוקדם בפגיעה
     else {
       ctx.ts.cur = r.state;
       saveTeamState(gameId, ctx.ts);
     }
+    notify(gameId);
+    const out = {
+      status: r.exact && !cur.single ? 'win' : 'ok', heat: r.heat, trend: r.trend, exact: r.exact,
+      band: teams.bandWord(team, r.heat), trend_word: teams.trendWord(team, r.trend), team, seq: r.seq,
+    };
+    if (cur.single) Object.assign(out, { single: true, pts: r.pts, text: r.text, ...(r.marks ? { marks: r.marks } : {}) });
+    return out;
   });
-  notify(gameId);
-  return {
-    status: r.exact ? 'win' : 'ok', heat: r.heat, trend: r.trend, exact: r.exact,
-    band: teams.bandWord(team, r.heat), trend_word: teams.trendWord(team, r.trend), team, seq: r.seq,
-  };
 }
 
 // תוצאת הסבב לטלפון – אחרי ההכרעה, כל עוד הפריט הנוכחי הוא הפריט הקבוצתי (team_end, או סוף הפרק מיד אחריו). אחרת null.
@@ -2576,8 +2766,9 @@ function teamResult(gameId, playerId) {
     .all(gameId, cur.qid, playerId);
   const sum = (kind) => rows.filter((r) => r.kind === kind).reduce((a, r) => a + (r.points || 0), 0);
   return {
-    team: cur.result.team, mine: cur.last[playerId]?.team ?? teamOf(gameId, playerId),
+    team: cur.result.team, mine: cur.last[playerId]?.team ?? cur.roster?.[playerId] ?? teamOf(gameId, playerId),
     points: sum('team'), bonus: sum('thit'),
+    single: Boolean(cur.single), avg: cur.single && cur.result.teams ? { fire: cur.result.teams.fire.avg, ice: cur.result.teams.ice.avg } : null,
     timeout: Boolean(cur.result.timeout), hitter: cur.result.pid ?? null, question_id: cur.qid, round: cur.idx,
   };
 }
@@ -2597,7 +2788,10 @@ function teamReport(gameId) {
       text: it ? it.question.text : '', team: r.team ?? null, pid: r.pid ?? null, name: r.pid != null ? names.get(r.pid) || '' : '',
       timeout: Boolean(r.timeout), heat: r.heat ?? 0, value: r.value ?? '', at: r.at ?? null,
       guesses: r.guesses || { fire: 0, ice: 0 }, players: r.players || { fire: 0, ice: 0 }, winners: r.winners ?? 0,
+      // ניחוש אחד לשחקן: ממוצע כל קבוצה, ולכל מי שניחש – קבוצה, דיוק, נקודות אישיות והניחוש
+      single: Boolean(r.single), avg: r.avg ?? null, scores: r.scores ?? null,
     };
+
   }).sort((a, b) => a.index - b.index);
   const team_points = {};
   for (const r of db.prepare(`SELECT player_id, SUM(points) AS s FROM answers WHERE game_id = ? AND kind IN ('team', 'thit')
@@ -2608,6 +2802,28 @@ function teamReport(gameId) {
     teams: Object.fromEntries(teamMap(gameId)),
     team_points,
   };
+}
+
+// הדוח (routes/games.js – הריצה הנוכחית וריצות שמורות): לכל פריט האופן, ולכל הקשה של שאלת מילה – הניחוש כמילה.
+// rep – הדוח של services/gameRuns.js (items עם question, answers). משנה ומחזיר אותו
+const WORD_KINDS = ['answer', 'gallery', 'guess', 'tguess'];   // הקשות (value = הספרות)
+function reportWords(rep) {
+  if (!rep || !Array.isArray(rep.items)) return rep;
+  const byQ = new Map();
+  for (const it of rep.items) {
+    if (!it || !it.question) continue;
+    if (it.mode === undefined) it.mode = it.question.mode ?? null;
+    if (it.base === undefined) it.base = it.question.base ?? it.question.type;
+    byQ.set(it.question_id, it.question);
+  }
+  for (const a of rep.answers || []) {
+    const q = byQ.get(a.question_id);
+    if (!q || q.base !== 'word' || !WORD_KINDS.includes(a.kind) || a.text !== undefined) continue;
+    const w = wordView(q, a.value);
+
+    if (w) Object.assign(a, w);
+  }
+  return rep;
 }
 
 // ---------- עריכת משחק: פריטים, פרקים והגדרות ----------
@@ -2681,6 +2897,8 @@ function readSettings(body, current) {
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
     team_mode: String(pick('team_mode')),
     team_who: String(pick('team_who')),
+    // משחק עם קבוצות (אש נגד קרח) – רק בו מותר אופן "ניחוש קבוצתי"
+    teams: [true, 1, '1', 'true', 'on'].includes(pick('teams')),
   };
   if (!['out', 'gallery'].includes(out.eliminated_mode)) throw new GameError('מצב המודחים חייב להיות out או gallery');
   if (!TEAM_MODES.includes(out.team_mode)) throw new GameError('אופן החלוקה לקבוצות חייב להיות auto (אוטומטית), manual (המנחה מחלק) או draw (גורל)');
@@ -2703,7 +2921,9 @@ function readChapters(body, current) {
   return JSON.stringify(titles);
 }
 
-// ownerId: רק שאלות מהמאגר של בעל המשחק (null = ללא בדיקה, למנהלת)
+// ownerId: רק שאלות מהמאגר של בעל המשחק (null = ללא בדיקה, למנהלת).
+// לכל פריט: { question_id, chapter, mode } – mode (boom | individual | team) רק לשאלת מספר / מילה (חסר = individual;
+// שאלה מסוג ישן team_number / team_word – team). מחזיר גם type = הסוג בפועל (לחלוקה לפרקים: בום סוגר פרק)
 function readItems(body, ownerId = null) {
   let raw = Array.isArray(body.items) ? body.items : null;
   if (!raw && Array.isArray(body.question_ids)) raw = body.question_ids.map((qid) => ({ question_id: qid }));
@@ -2718,24 +2938,42 @@ function readItems(body, ownerId = null) {
     if (seen.has(qid)) throw new GameError('אותה שאלה יכולה להופיע רק פעם אחת במשחק');
     seen.add(qid);
     const chapter = Number(r && typeof r === 'object' ? r.chapter : null);
-    return { question_id: qid, type: question.type, chapter: Number.isInteger(chapter) && chapter >= 1 ? chapter : null };
+    const raw = r && typeof r === 'object' && r.mode != null && r.mode !== '' ? String(r.mode) : null;
+    if (raw != null && !MODES.includes(raw)) throw new GameError('האופן של שאלה חייב להיות boom (בום), individual (ניחוש אישי) או team (ניחוש קבוצתי)');
+    const { base, mode } = baseMode(LEGACY_TEAM[row.type] ? row.type : question.type, raw);
+    if (raw != null && !mode) throw new GameError(`בום / ניחוש אישי / ניחוש קבוצתי – רק בשאלת מספר או בשאלת מילה (שאלה ${qid})`);
+    if (base === 'number' && mode === 'boom') {
+      const v = question.answer_value;
+      if (!(Number.isInteger(v) && v >= 0 && v <= BOOM_MAX)) {
+        throw new GameError(`בום על שאלת מספר – התשובה חייבת להיות מספר שלם בין 0 ל-${BOOM_MAX.toLocaleString('en-US')} (בבום צריך לפגוע בה בדיוק בהקשה). שאלה ${qid}`);
+      }
+    }
+    return {
+      question_id: qid, type: effectiveType(base, mode), mode,
+      legacy_team: Boolean(LEGACY_TEAM[row.type]) && raw == null,   // סוג ישן שהגיע בלי אופן – משחק עם קבוצות
+
+      chapter: Number.isInteger(chapter) && chapter >= 1 ? chapter : null,
+    };
   });
 }
 
 // משחק ישן שחסרים בו מספרי פרקים: משלימים לפי הבומים (פעם אחת; מכאן המספרים השמורים הם הקובעים)
 function fillChapters(id) {
-  const rows = db.prepare(`SELECT gq.position, gq.chapter, q.type FROM game_questions gq JOIN questions q ON q.id = gq.question_id
+  const rows = db.prepare(`SELECT gq.position, gq.chapter, gq.mode, q.type FROM game_questions gq JOIN questions q ON q.id = gq.question_id
     WHERE gq.game_id = ? ORDER BY gq.position`).all(id);
   if (rows.every((r) => Number.isInteger(r.chapter) && r.chapter >= 1)) return;
   const set = db.prepare('UPDATE game_questions SET chapter = ? WHERE game_id = ? AND position = ?');
-  chaptersFor(rows.map((r) => r.type)).forEach((c, i) => set.run(c, id, rows[i].position));
+  // פריט באופן בום (כמו סוג בום / שדה מוקשים) סוגר פרק
+  chaptersFor(rows.map((r) => { const m = baseMode(r.type, r.mode); return effectiveType(m.base, m.mode); }))
+    .forEach((c, i) => set.run(c, id, rows[i].position));
 }
 
+// list: [{ question_id, type (הסוג בפועל), chapter, mode }]
 function writeItems(id, list) {
   db.prepare('DELETE FROM game_questions WHERE game_id = ?').run(id);
-  const insert = db.prepare('INSERT INTO game_questions (game_id, question_id, position, chapter) VALUES (?, ?, ?, ?)');
+  const insert = db.prepare('INSERT INTO game_questions (game_id, question_id, position, chapter, mode) VALUES (?, ?, ?, ?, ?)');
   const chapters = chapterNumbers(list);
-  list.forEach((it, i) => insert.run(id, it.question_id, i + 1, chapters[i]));
+  list.forEach((it, i) => insert.run(id, it.question_id, i + 1, chapters[i], it.mode ?? null));
 }
 
 // ---------- משחקים נטושים ----------
@@ -2815,9 +3053,17 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   const name = String(body.name || '').trim();
   if (!name) throw new GameError('חסר שם למשחק');
   const current = id ? mustGame(id) : null;
-  const settings = JSON.stringify(readSettings(body, current));
+  const set = readSettings(body, current);
   const titles = readChapters(body, current);
   const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null);
+  // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
+  if (newItems && newItems.some((it) => it.legacy_team) && (body.settings || {}).teams == null) set.teams = true;
+  // ניחוש קבוצתי – רק במשחק עם קבוצות (כולל פריטים קיימים כשרק ההגדרה משתנה)
+  const modes = newItems ? newItems.map((it) => it.mode) : current ? items(id).map((it) => it.mode) : [];
+  if (!set.teams && modes.includes('team')) {
+    throw new GameError('ניחוש קבוצתי זמין רק במשחק עם קבוצות. הדליקו "משחק עם קבוצות" בהגדרות המשחק, או בחרו אופן אחר לשאלה');
+  }
+  const settings = JSON.stringify(set);
 
   return tx(() => {
     let gid = id;
@@ -2842,7 +3088,8 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
         // מספרי הפרקים של מה ששוחק נשמרים; ההמשך – לפי העורך
         const rest = newItems.slice(played.length);
         const explicit = rest.every((it) => it.chapter != null) && newItems.slice(0, played.length).every((it) => it.chapter != null);
-        writeItems(gid, [...played.map((p, i) => ({ question_id: p.question_id, type: p.question.type,
+        // אופן הפריט ששוחק לא משתנה
+        writeItems(gid, [...played.map((p, i) => ({ question_id: p.question_id, type: p.question.type, mode: p.mode,
           chapter: explicit ? newItems[i].chapter : p.chapter })), ...rest.map((it) => (explicit ? it : { ...it, chapter: null }))]);
       } else {
         writeItems(gid, newItems);
@@ -2886,8 +3133,10 @@ function gameDetail(id) {
         recommended: withElim ? elimQs === 6 && hasBoom : true,   // המבנה המומלץ לפרק עם הדחות: 6 שאלות הדחה ובום
       };
     }),
+    // type – הסוג הגלובלי (number / word ...), mode – האופן בפועל (null בסוגים אחרים)
     items: list.map((it) => ({
       position: it.position, question_id: it.question_id, chapter: it.chapter,
+      type: it.question.base, mode: it.mode ?? null,
       question: it.question, played: isPlayed(g, it.index),
     })),
   };
@@ -2900,9 +3149,10 @@ function listGames(ownerId = null) {
       g.max_players, g.plan,
       (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
-        WHERE gq.game_id = g.id AND q.type IN ('boom', 'mines')) AS boom_count,
+        WHERE gq.game_id = g.id AND (q.type IN ('boom', 'mines') OR gq.mode = 'boom')) AS boom_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
-        WHERE gq.game_id = g.id AND q.type IN ('team_number', 'team_word')) AS team_count,
+        WHERE gq.game_id = g.id AND (gq.mode = 'team' OR (gq.mode IS NULL AND q.type IN ('team_number', 'team_word')))) AS team_count,
+
       (SELECT COUNT(*) FROM game_players   WHERE game_id = g.id) AS player_count,
       (SELECT COUNT(*) FROM game_invites i WHERE i.game_id = g.id
         AND NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = g.id AND player_id = i.player_id)) AS waiting_count
@@ -2986,7 +3236,7 @@ function joinGame(gameId, playerId) {
     }
   }
   // שאלות קבוצתיות: קבוצה למצטרף, ובסבב חי – משתתף מיד
-  if (g && g.status !== 'ended' && hasTeamItems(gameId) && joinTeam(g, playerId, r.changes > 0)) changed = true;
+  if (g && g.status !== 'ended' && teamsOn(g) && joinTeam(g, playerId, r.changes > 0)) changed = true;
   if (changed) notify(gameId);
   return { joined: r.changes > 0 };
 }
@@ -3006,7 +3256,8 @@ function playerStatus(g, playerId) {
   return { status: cp ? cp.status : ch.status === 'live' ? 'spectator' : 'active', cp, ch };
 }
 
-// קליטת תשובה: kind = answer (אמריקאית/מספרית) | vote | estimate. זמן התגובה מחושב בשרת.
+// קליטת תשובה: kind = answer (אמריקאית / מספרית / מילה) | vote | estimate. זמן התגובה מחושב בשרת.
+// מילה: value = הספרות שהוקשו (בדיוק אורך המילה, כל ספרה 1–9 – אות מהלוח); נשמר כמספר. תשובה אחת לשחקן (INSERT OR IGNORE).
 // שחקן ביציע: התשובה נשמרת כ-gallery (הצבעה בסקר נשארת vote).
 // מחזיר status: ok | duplicate | closed | eliminated | spectator | invalid
 function submit(gameId, playerId, questionId, kind, value) {
@@ -3015,7 +3266,7 @@ function submit(gameId, playerId, questionId, kind, value) {
   const item = currentItem(g);
   if (!item || item.question_id !== questionId) return { status: 'closed' };
   const q = item.question;
-  const stageOk = kind === 'answer' ? ['choice', 'number'].includes(q.type) && g.q_state === 'open'
+  const stageOk = kind === 'answer' ? ['choice', 'number', 'word'].includes(q.type) && g.q_state === 'open'
     : kind === 'vote' ? q.type === 'poll' && g.q_state === 'open'
     : kind === 'estimate' ? q.type === 'poll' && g.q_state === 'est_open'
     : false;
@@ -3028,7 +3279,10 @@ function submit(gameId, playerId, questionId, kind, value) {
   if (status === 'eliminated' || status === 'spectator') return { status };
   const stored = status === 'gallery' && kind !== 'vote' ? 'gallery' : kind;
 
-  const v = Number(value);
+  // מילה: הספרות → אותיות הלוח (לא תקין – לא נקלט, אפשר להקיש שוב)
+  const w = q.type === 'word' ? scoring.wordScore(q.board, typeof value === 'number' ? value : String(value ?? '').trim()) : null;
+  if (q.type === 'word' && !w) return { status: 'invalid' };
+  const v = w ? Number(w.digits) : Number(value);
   const isDigit = kind === 'vote' || (kind === 'answer' && q.type === 'choice');
   if (isDigit && (!Number.isInteger(v) || v < 1 || v > q.options.length)) return { status: 'invalid' };
   if (!isDigit && (!Number.isFinite(v) || v < 0)) return { status: 'invalid' };
@@ -3036,7 +3290,10 @@ function submit(gameId, playerId, questionId, kind, value) {
   const ms = Math.min(Math.max(elapsed, 0), limitMs);
   let acc = null;
   let pts = 0;
-  if (kind !== 'vote') {
+  if (w) {
+    acc = w.score;
+    pts = scoring.points(acc, ms, q.time_limit_sec, settingsOf(g).exact_bonus);
+  } else if (kind !== 'vote') {
     const pollPct = kind === 'estimate' ? pollResult(gameId, item).actual : undefined;
     acc = scoring.accuracy(q, v, pollPct);
     pts = scoring.points(acc, ms, q.time_limit_sec, settingsOf(g).exact_bonus);
@@ -3049,7 +3306,8 @@ function submit(gameId, playerId, questionId, kind, value) {
   if (!r.changes) return { status: 'duplicate' };
   notify(gameId);
   checkAllAnswered(gameId);
-  return { status: 'ok', kind: stored, accuracy: acc, points: pts };
+  return { status: 'ok', kind: stored, accuracy: acc, points: pts, ...(w ? { text: w.text, percent: w.percent } : {}) };
+
 }
 
 // מצב שחקן לטלפון
@@ -3083,7 +3341,10 @@ module.exports = {
   minesPress, minesTimeout, minesPrompted, minesPhone, isMines, chapterWinners,
   // שאלות קבוצתיות (docs/SPEC-teams.md): הטלפון (B7), פעולות המנחה (B6) והדוח
   isTeam, teamOf, teamPhone, teamGuess, teamResult, teamsMove, teamsShuffle, teamsShow, teamsMode, teamExtend, setTeamFor, teamReport,
-  hasTeamItems, TEAM_MODES, TEAM_WHO,
+  hasTeamItems, teamsOn, TEAM_MODES, TEAM_WHO,
+  // שאלת מספר / מילה באופנים (docs/SPEC-modes.md)
+  MODES, isWord, wordLen, wordView, reportWords,
+
   phoneView, answersDueMs, PRE_STAGES,
   saveGame, gameDetail, listGames,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,

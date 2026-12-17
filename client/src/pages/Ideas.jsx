@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { BANK_TYPES, QTYPES, fmtNum, typeOf } from '../admin/heat.js';
+import { BANK_TYPES, QTYPES, baseType, fmtNum, typeCounts } from '../admin/heat.js';
 import { TypeBadge } from '../components/HeatChip.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
@@ -62,7 +62,7 @@ export default function Ideas() {
             <div className="gc-meta">
               {p.category && <span className="badge badge-cat">{p.category}</span>}
               <span>{p.question_count || 0} שאלות</span>
-              {Object.entries(p.type_counts || {}).map(([t, n]) => <TypeBadge key={t} type={t} count={n} />)}
+              {Object.entries(typeCounts(p.type_counts)).map(([t, n]) => <TypeBadge key={t} type={t} count={n} />)}
             </div>
             {p.description && <p className="gc-summary">{p.description}</p>}
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpenId(p.id)}>לעיון ובחירת שאלות</button>
@@ -75,10 +75,10 @@ export default function Ideas() {
 }
 
 function questionSummary(q) {
-  const t = typeOf(q.type);
+  const t = baseType(q.type);
   if (t === 'choice' || t === 'poll') return (q.options || []).map((o) => o.text).join(' · ');
-  if (t === 'number' || t === 'team_number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
-  if (t === 'team_word') return `המילה: ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
+  if (t === 'number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
+  if (t === 'word') return `המילה: ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
   if (t === 'mines') {
     const safe = (q.options || []).filter((c) => c.ok).length;
     return `✓ ${safe} נכונות · 💣 ${(q.options || []).length - safe} מוקשים`;
@@ -161,7 +161,7 @@ function PackView({ id, type, onBack }) {
                   <div className="q-text">{q.text}</div>
                   {questionSummary(q) && <div className="sub-note">{questionSummary(q)}</div>}
                 </td>
-                <td><TypeBadge type={q.type} /></td>
+                <td><TypeBadge type={baseType(q.type)} /></td>
                 <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
               </tr>
             ))}

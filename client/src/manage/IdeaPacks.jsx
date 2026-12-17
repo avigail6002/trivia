@@ -8,7 +8,7 @@ import QuestionForm from '../components/QuestionForm.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
 import BulkBar from '../components/BulkBar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
-import { BANK_TYPES, DIFFICULTY, QTYPES, isTeamKind, typeOf } from '../admin/heat.js';
+import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeCounts, typeOf } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 
 const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
@@ -72,7 +72,7 @@ export default function IdeaPacks() {
                 <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
                 <td>{p.question_count || 0}</td>
                 <td className="type-counts">
-                  {BANK_TYPES.filter((t) => p.type_counts?.[t]).map((t) => <TypeBadge key={t} type={t} count={p.type_counts[t]} />)}
+                  {BANK_TYPES.filter((t) => typeCounts(p.type_counts)[t]).map((t) => <TypeBadge key={t} type={t} count={typeCounts(p.type_counts)[t]} />)}
                 </td>
                 <td>
                   <label className="switch">
@@ -240,12 +240,11 @@ export function IdeaPackDetail() {
                 </td>
                 <td className="num">{i + 1}</td>
                 <td className="q-text">{q.text}</td>
-                <td><TypeBadge type={q.type} /></td>
+                <td><TypeBadge type={baseType(q.type)} /></td>
                 <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
                 <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
                 <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור`
-                    : isTeamKind(q.type) ? `${q.time_limit_sec}״ לסבב` : `${q.time_limit_sec}״`}
+                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור` : `${q.time_limit_sec}״`}
                 </td>
                 <td className="row-actions">
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(q)}>עריכה</button>
@@ -333,7 +332,7 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
             <li key={x.id}>
               <label className="check-line">
                 <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
-                <span><TypeBadge type={x.type} short /> {x.text}{x.category && <> <span className="badge badge-cat">{x.category}</span></>}</span>
+                <span><TypeBadge type={baseType(x.type)} short /> {x.text}{x.category && <> <span className="badge badge-cat">{x.category}</span></>}</span>
               </label>
             </li>
           ))}

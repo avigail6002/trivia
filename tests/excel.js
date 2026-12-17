@@ -127,7 +127,7 @@ async function questions(admin, anon) {
 
   r = await admin.get('/api/questions/template.xlsx');
   const rows = r.status === 200 ? readRows(r.buffer) : [];
-  check('questions template.xlsx: 31 columns, an example of each of the 7 types', /spreadsheetml/.test(r.headers.get('content-type')) && /\.xlsx"/.test(r.headers.get('content-disposition')) && rows[0]?.cells.length === 31 && rows.length === 9, rows[0]);
+  check('questions template.xlsx: 28 columns, an example of each of the 6 types', /spreadsheetml/.test(r.headers.get('content-type')) && /\.xlsx"/.test(r.headers.get('content-disposition')) && rows[0]?.cells.length === 28 && rows.length === 9, rows[0]);
   r = await imp(r.buffer, 'template.xlsx');
   check('questions template.xlsx is imported back without errors', r.data.inserted === 8 && r.data.errors.length === 0, r.data);
   r = await imp(trickyXlsx(), 'tricky.xlsx');

@@ -1,3 +1,5 @@
+import { normalizeLetters, withFinal, wordSimilarity, wordTrend } from '../../../shared/wordScore.mjs';
+
 // מדרגות הטמפרטורה ועזרים משותפים למסך ההקרנה (v3)
 // 100% בדיוק = "אש" (רק עליו מסמנים V). 90–99 = רותח, בלי V
 export const BANDS = [
@@ -143,3 +145,32 @@ export function placeByHeight(items, box, sep, above = new Map()) {
 
 export const prefersReduced = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- שאלת מילה (docs/SPEC-modes.md §4, §5, §7) ----------
+// הנרמול והניקוד – shared/wordScore.mjs (אותו קוד כמו בשרת); כאן רק עזרי תצוגה.
+// אותיות סופיות: על המקשים – בצורתן הרגילה; במילה – האות האחרונה בצורתה הסופית. באנגלית – אותיות גדולות
+export { normalizeLetters, withFinal, wordSimilarity, wordTrend };
+const isLetterCh = (c) => /^[א-תA-Za-z]$/.test(c);
+// האותיות של מילה כפי שמוצגות (עם הסופית)
+export const wordLetters = (w) => [...String(w ?? '')].filter(isLetterCh);
+const baseLetter = (c) => normalizeLetters(c)[0] ?? '';
+// מילה / לוח באנגלית – משמאל לימין
+export const isLatinWord = (x) => /[A-Za-z]/.test(Array.isArray(x) ? x.join('') : String(x ?? ''));
+// המקשים (אינדקסים בלוח, 0–8) של המילה – null אם אות חסרה בלוח
+export function keysOf(word, tiles) {
+  if (!word || !Array.isArray(tiles) || !tiles.length) return null;
+  const base = tiles.map(baseLetter);
+  const keys = normalizeLetters(word).map((c) => base.indexOf(c));
+  return keys.length && keys.every((k) => k >= 0) ? keys : null;
+}
+// רצף ספרות (1–9) → המילה שעל המקשים (האות האחרונה – סופית)
+export function wordFromKeys(digits, tiles) {
+  return withFinal([...String(digits ?? '')].map((d) => tiles?.[Number(d) - 1] ?? '?'));
+}
+// הניחוש להצגה: text מהשרת; אחרת value (בהדמיה – כבר אותיות; מהשרת – ספרות המקשים)
+export function guessWord(g, tiles) {
+  if (g?.text) return g.text;
+  const v = g?.value;
+  if (v == null || v === '') return '';
+  return /^[1-9]+$/.test(String(v)) && Array.isArray(tiles) ? wordFromKeys(String(v), tiles) : String(v);
+}

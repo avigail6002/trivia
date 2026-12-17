@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { boomHeat } from '../admin/heat.js';
+import { boomHeat, numberAccuracy, pointsFor, speedOf } from '../admin/heat.js';
+import { guessKeys, scoreKeys, wordBoard } from './demoBooms.js';
 
 // ===== הדמיה: "אש נגד קרח" במסך החי – snapshots מדומים בצורת השרת (docs/SPEC-teams.md B5) =====
 // /screen/demo-teams – בלי שרת: לובי עם סימני הקבוצות → "מסך הקבוצות" של המנחה → פרק של שאלות קבוצתיות בלבד:
@@ -428,6 +429,113 @@ function PerPicker({ demo }) {
       ))}
     </div>
   );
+}
+
+// ===== ניחוש קבוצתי – ניחוש אחד לשחקן (docs/SPEC-modes.md §6) – גם להדמיית "שאלה אחת – שלושה אופנים" =====
+// כל שחקן מנחש פעם אחת: הדיוק (מספר – כמו בניחוש האישי; מילה – הדמיון) → נקודות (דיוק + מהירות).
+// ציון הקבוצה = ממוצע הנקודות של כל החברים בה (מי שלא ניחש – 0). המנצחת – הממוצע הגבוה; שוויון – תיקו.
+// def: { kind, qid, no, sec, ans (מספר) | word, decoys, code (מילה), board (לא חובה), guessBy (ms), skip: [pid] (לא מנחשים), final }
+const gauss = (R) => Math.sqrt(-2 * Math.log(R() + 1e-9)) * Math.cos(2 * Math.PI * R());
+export function simSingle(def, members, seed) {
+  const R = mulberry32(seed);
+  const word = def.kind === 'word';
+  const board = word ? def.board || wordBoard(def.word, def.decoys, R, def.code) : null;
+  const skip = new Set(def.skip || []);
+  const guesses = [];
+  [...members.fire, ...members.ice].forEach((p, i) => {
+    if (skip.has(p.id)) return;
+    const sk = 0.35 + R() * 0.6;
+    const at = Math.round(1800 + R() * Math.max(1000, (def.guessBy || 20000) - 1800));
+    if (word) guesses.push([p.id, i === 1 ? [...board.ans] : guessKeys(board, sk, R), at]);
+    else {
+      let g = i === 2 ? def.ans : Math.max(0, Math.round(def.ans * (1 + gauss(R) * (1.05 - sk) * 0.3)));
+      if (i !== 2 && g === def.ans) g += 1;
+      guesses.push([p.id, g, at]);
+    }
+  });
+  return singleFrom({ ...def, board }, members, guesses);
+}
+
+// אותו דבר מרשימת ניחושים קבועה: [[pid, ניחוש (מספר / אינדקסי המקשים), ms מתחילת הסבב]] – לקטעים המתוזמנים (tour.js)
+export function singleFrom(def, members, guesses) {
+  const word = def.kind === 'word';
+  const board = word ? def.board || wordBoard(def.word, def.decoys, mulberry32(7), def.code) : null;
+  const all = [...members.fire, ...members.ice];
+  const teamOf = new Map(all.map((p) => [p.id, members.fire.includes(p) ? 'fire' : 'ice']));
+  const evs = guesses.map(([pid, g, at]) => {
+    let acc; let text; let marks; let exact; let value;
+    if (word) {
+      const s = scoreKeys(g, board, def.word);
+      ({ text, marks, exact } = s);
+      acc = s.score;
+      value = Number(s.digits);
+    } else {
+      acc = numberAccuracy({ answer_value: def.ans, scale: 'percent' }, g) ?? 0;
+      exact = g === def.ans;
+      text = String(g);
+      value = g;
+    }
+    const pts = Math.round(pointsFor(acc, speedOf(at, def.sec), 200));
+    return { pid, team: teamOf.get(pid), at, acc, pts, text, marks, exact, value };
+  });
+  evs.sort((a, b) => a.at - b.at);
+  evs.forEach((e, i) => { e.seq = i + 1; });
+  const allIn = evs.length === all.length;
+  const endAt = allIn ? evs[evs.length - 1].at + (def.settle ?? 1500) : def.sec * 1000;
+  const teams = {};
+  ['fire', 'ice'].forEach((t) => {
+    const ids = members[t].map((p) => p.id);
+    const done = evs.filter((e) => e.team === t);
+    teams[t] = { avg: done.reduce((a, e) => a + e.pts, 0) / Math.max(1, ids.length), size: ids.length, guessed: done.length };
+  });
+  const d = teams.fire.avg - teams.ice.avg;
+  const team = Math.abs(d) < 1e-9 ? null : d > 0 ? 'fire' : 'ice';
+  const result = { single: true, teams, team, timeout: !allIn, at: endAt, pid: null, heat: Math.max(0, ...evs.map((e) => e.acc)), value: '' };
+  return { def, board, evs, endAt, result, teamOf };
+}
+
+// state.team של סבב "ניחוש אחד" בזמן el (ms מתחילת הסבב) – בדיוק כמו teamSnap בשרת (לא למנחה):
+// בזמן הסבב – רק מי ניחש (answered / sizes), בלי חום ובלי טקסט; בסיום – לכל שחקן heat, pts, text (+ marks) ו-result.teams
+export function singleAt(sim, members, startAt, el, { decided = false, before = false } = {}) {
+  const { def, board } = sim;
+  const word = def.kind === 'word';
+  const evs = before ? [] : sim.evs.filter((e) => decided || e.at <= el);
+  const last = {};
+  evs.forEach((e) => {
+    last[e.pid] = decided
+      ? { heat: e.acc, trend: null, exact: e.exact, at: startAt + e.at, team: e.team, n: 1, value: e.text, pts: e.pts, text: e.text, ...(e.marks ? { marks: e.marks } : {}) }
+      : { team: e.team, at: startAt + e.at, n: 1 };
+  });
+  const ids = [...members.fire, ...members.ice].map((p) => p.id);
+  const per = (fn) => ({ fire: fn('fire'), ice: fn('ice') });
+  const best = (t) => {
+    const b = evs.filter((e) => e.team === t).reduce((x, e) => (!x || e.acc > x.acc ? e : x), null);
+    return b ? { heat: b.acc, pid: b.pid, at: startAt + b.at, value: b.text } : null;
+  };
+  const out = {
+    kind: word ? 'word' : 'number', single: true, question_id: def.qid, index: def.no - 1, sec: def.sec, points: null, bonus: null, final: !!def.final,
+    start_at: before ? null : startAt, end_at: before ? null : startAt + def.sec * 1000,
+    players: ids, last,
+    log: evs.slice(-12).map((e) => (decided ? { pid: e.pid, team: e.team, heat: e.acc, trend: null, exact: e.exact, seq: e.seq, at: startAt + e.at, value: e.text }
+      : { pid: e.pid, team: e.team, seq: e.seq, at: startAt + e.at })),
+    guesses: evs.length, guessed: evs.length,
+    best: decided ? { fire: best('fire'), ice: best('ice') } : { fire: null, ice: null },
+    result: decided ? { ...sim.result, at: startAt + sim.result.at } : null,
+    sizes: per((t) => members[t].length),
+    answered: per((t) => evs.filter((e) => e.team === t).length),
+    roster: Object.fromEntries(ids.map((id) => [id, sim.teamOf.get(id)])),
+  };
+  if (word) {
+    Object.assign(out, {
+      length: board.length, tiles: before ? null : board.tiles, latin: board.latin, burn_sec: 0, removed: {}, next_burn_at: null,
+      word: decided ? def.word : null, ans: decided ? board.ans : null, code: null,
+    });
+  } else {
+    Object.assign(out, {
+      digits: String(Math.abs(Math.trunc(def.ans))).length, range: def.range || null, unit: def.unit || '', answer: decided ? def.ans : null,
+    });
+  }
+  return out;
 }
 
 export const TEAM_SCENARIOS = {

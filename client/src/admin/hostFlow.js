@@ -45,7 +45,9 @@ function preAction(state, now) {
   const nxt = pre?.next;
   // שאלה קבוצתית: כרטיס הסבב מוצג → פתיחת הסבב
   if (nxt === 'team' || (isTeamKind(state.question?.type) && stage === 'show')) {
-    return { action: 'next', label: 'פתיחת הסבב עכשיו', icon: '🔥', cls: 'team', hint: 'כרטיס הסבב מוצג – הסבב נפתח לבד בסוף הטיימר. כולם ינחשו שוב ושוב עד פגיעה או סוף הזמן' };
+    return { action: 'next', label: 'פתיחת הסבב עכשיו', icon: '🔥', cls: 'team', hint: state.team?.single
+      ? 'כרטיס הסבב מוצג – הסבב נפתח לבד בסוף הטיימר. כל שחקן ינחש פעם אחת; הממוצע הגבוה לוקח'
+      : 'כרטיס הסבב מוצג – הסבב נפתח לבד בסוף הטיימר. כולם ינחשו שוב ושוב עד פגיעה או סוף הזמן' };
   }
   if (nxt === 'options') return { action: 'next', label: 'הצגת האפשרויות עכשיו', icon: '▶' };
   // השלב האחרון לפני המענה
@@ -123,7 +125,11 @@ export function primaryFor(state, now = Date.now()) {
       return { action: null, label: 'הבום רץ – ממתינים לפגיעה', icon: '💥', disabled: true, cls: 'boom' };
     }
     case 'team': {
-      if (stage === 'team') return { action: null, label: 'הסבב רץ – כולם מנחשים', icon: '🔥', disabled: true, cls: 'team', hint: 'נגמר בפגיעה מדויקת או בסוף הזמן. אפשר להאריך (+30 שניות) או לסיים עכשיו' };
+      if (stage === 'team') {
+        return state.team?.single
+          ? { action: null, label: 'הסבב רץ – כל שחקן מנחש פעם אחת', icon: '🔥', disabled: true, cls: 'team', hint: 'נגמר כשכולם ניחשו או בסוף הזמן. אפשר להאריך (+30 שניות) או לסיים עכשיו' }
+          : { action: null, label: 'הסבב רץ – כולם מנחשים', icon: '🔥', disabled: true, cls: 'team', hint: 'נגמר בפגיעה מדויקת או בסוף הזמן. אפשר להאריך (+30 שניות) או לסיים עכשיו' };
+      }
       // team_end: התוצאה מוצגת – הבא
       const more = state.next_item ? state.next_item.same_chapter : Boolean(chapter && chapter.item_no < chapter.items);
       if (more) return { ...toNextAct(state.next_item), hint: 'התוצאה מוצגת על המסך' };
@@ -150,7 +156,9 @@ export function secondaryFor(state) {
     return { action: 'reveal', label: 'סגירת שדה המוקשים', confirm: 'לסגור את שדה המוקשים עכשיו? כל מי שעדיין בשדה – שורד ומתחלק בנקודות.' };
   }
   if (state.stage === 'team') {
-    return { action: 'reveal', label: 'סיום הסבב והכרעה', confirm: 'לסיים את הסבב עכשיו? מנצחת הקבוצה שהגיעה הכי קרוב (אם אף אחד לא ניחש – אין מנצחת).' };
+    return { action: 'reveal', label: 'סיום הסבב והכרעה', confirm: state.team?.single
+      ? 'לסיים את הסבב עכשיו? מי שלא ניחש מקבל 0, ומנצחת הקבוצה עם הממוצע הגבוה (שוויון – תיקו).'
+      : 'לסיים את הסבב עכשיו? מנצחת הקבוצה שהגיעה הכי קרוב (אם אף אחד לא ניחש – אין מנצחת).' };
   }
   if (state.stage === 'boom') {
     return { action: 'reveal', label: 'סגירת הבום והכרעה', confirm: 'לסגור את הבום עכשיו? המנצח: הניחוש הקרוב ביותר (ואם אין ניחושים – הניקוד הגבוה בפרק).' };

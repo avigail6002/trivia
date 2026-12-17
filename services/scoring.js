@@ -1,16 +1,20 @@
-// חישוב דיוק, ניקוד, חום בבום ומכסת הדחה – docs/SPEC-v3.md סעיפים 3, 4, 5, 6 ו-14.3
+// חישוב דיוק, ניקוד, חום בבום ומכסת הדחה – docs/SPEC-v3.md סעיפים 3, 4, 5, 6 ו-14.3, docs/SPEC-modes.md סעיף 5
 //
 // דיוק (0..1):
 //   choice           percent / 100
 //   number percent   max(0, 1 − |g − t| / (|t| × T/100))      T ברירת מחדל 100. t=0 → ליניארי עם טווח T
-//   number log       max(0, 1 − |ln(g / t)| / ln(K))          K ברירת מחדל 10. g≤0 או t≤0 → 0 (אלא אם g=t)
+//   number log       max(0, 1 − |ln(g / t)| / ln(K))          K ברירת מחדל 10. g, t באותו סימן (שניהם שליליים → |g|/|t|);
+//                                                             סימנים שונים או 0 → 0 (אלא אם g=t)
 //   number linear    max(0, 1 − |g − t| / range)
 //   poll (הערכה)     ליניארי, טווח 50, מול אחוז המצביעים בפועל ל-ask_option
+//   word             (h + 0.5·p) / max(n, m) – shared/wordScore.mjs. הניחוש = ספרות 1–9 על לוח 9 האותיות (decodeWord)
+//   boom (מספר)      max(0, 1 − |g − t| / |t|)                t=0 → טווח 9
 // ניקוד: 1000 × (85% × דיוק + 15% × מהירות) + (דיוק = 1 ? בונוס_פגיעה : 0) – נשמר ללא עיגול. דיוק 0 → 0 נקודות
 // מהירות (0..1): עד 2000ms → 1, אחר כך max(0, limit − ms) / (limit − 2000)
 // בחשיפה: accuracyFirst – מי שדייק יותר לעולם לא מקבל פחות ממי שדייק פחות וענה מהר יותר
 
 const { accuracyFirst } = require('../shared/accuracyFirst.mjs');
+const { normalizeLetters, withFinal, wordSimilarity, wordTrend } = require('../shared/wordScore.mjs');
 
 const FAST_MS = 2000;
 const MAX_POINTS = 1000;
@@ -61,7 +65,7 @@ function numberAccuracy(q, g) {
   const tol = toleranceOf(q);
   if (scale === 'log') {
     if (g === t) return 1;
-    if (g <= 0 || t <= 0) return 0;
+    if (!((g > 0 && t > 0) || (g < 0 && t < 0))) return 0;   // שניהם שליליים: g / t = |g| / |t|
     const k = tol > 1 ? tol : DEFAULT_TOLERANCE.log;
     return clamp01(1 - Math.abs(Math.log(g / t)) / Math.log(k));
   }
@@ -72,9 +76,33 @@ function numberAccuracy(q, g) {
   return clamp01(1 - Math.abs(g - t) / (Math.abs(t) * T / 100));
 }
 
+// שאלת מילה: board = { tiles: 9 אותיות (מקשים 1–9), letters: אותיות התשובה (בסיסיות) }.
+// digits – טקסט / מספר של בדיוק letters.length ספרות, כל ספרה 1–9 על אריח לא ריק. אחרת null.
+// מחזיר { digits, letters (של הניחוש), text (עם סופית) }
+function decodeWord(board, digits) {
+  if (!board || !Array.isArray(board.tiles) || !Array.isArray(board.letters) || !board.letters.length) return null;
+  const s = typeof digits === 'number' ? (Number.isSafeInteger(digits) && digits > 0 ? String(digits) : '')
+    : typeof digits === 'string' ? digits.trim() : '';
+  if (s.length !== board.letters.length || !/^[1-9]+$/.test(s)) return null;
+  const letters = [];
+  for (const d of s) {
+    const l = normalizeLetters(board.tiles[Number(d) - 1])[0];
+    if (!l) return null;
+    letters.push(l);
+  }
+  return { digits: s, letters, text: withFinal(letters) };
+}
+
+// הניקוד של הקשת מילה: { digits, letters, text, score, percent, exact, hits, nears, marks, n, m } או null אם ההקשה לא תקינה
+function wordScore(board, digits) {
+  const d = decodeWord(board, digits);
+  return d ? { ...d, ...wordSimilarity(d.letters, board.letters) } : null;
+}
+
 // accuracy(question, value, pollPercent?)
 //   choice: value = הספרה שהוקשה (1..n)
 //   number: value = המספר
+//   word:   value = הספרות שהוקשו (מול question.board)
 //   poll:   value = ההערכה (אחוז), pollPercent = אחוז המצביעים בפועל ל-ask_option
 //   boom:   value = הניחוש (החום מול question.target)
 function accuracy(q, value, pollPercent) {
@@ -89,6 +117,8 @@ function accuracy(q, value, pollPercent) {
       return numberAccuracy(q, v);
     case 'poll':
       return Number.isFinite(v) ? linear(v, Number(pollPercent) || 0, POLL_RANGE) : 0;
+    case 'word':
+      return q.board ? (wordScore(q.board, value)?.score ?? 0) : 0;
     case 'boom':
       return q.target == null ? 0 : boomHeat(v, q.target);
     default:
@@ -118,9 +148,9 @@ const isCorrect = (acc) => Number(acc) >= CORRECT_FROM;
 // כך הגובה במסך פרופורציוני: יעד 2700, ניחוש 400 ← כ-15% (שביעית). כל ניחוש קרוב יותר תמיד חם יותר
 function boomHeat(guess, target) {
   const g = Number(guess);
-  const t = Math.abs(Number(target));
+  const t = Number(target);
   if (!Number.isFinite(g) || !Number.isFinite(t)) return 0;
-  const span = t || 9;   // יעד 0: אין גודל להשוות אליו – הסקאלה של ספרה אחת
+  const span = Math.abs(t) || 9;   // יעד 0: אין גודל להשוות אליו – הסקאלה של ספרה אחת
   return clamp01(1 - Math.abs(g - t) / span);
 }
 
@@ -164,6 +194,6 @@ function drawTarget(prime = false, rnd = Math.random) {
 
 module.exports = {
   BANDS, band, bandOf, accuracy, speed, points, accuracyFirst, isCorrect, boomHeat, boomTrend, trend, elimQuota,
-  isPrime, drawTarget, toleranceOf,
+  isPrime, drawTarget, toleranceOf, decodeWord, wordScore, wordSimilarity, wordTrend, normalizeLetters,
   FAST_MS, MAX_POINTS, ACC_SHARE, SPEED_SHARE, CORRECT_FROM, POLL_RANGE, DEFAULT_EXACT_BONUS,
 };

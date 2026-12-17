@@ -16,14 +16,17 @@
 // שדה מוקשים: רק מי שבתור מתבקש להקיש – ספרה אחת 1–9 (המשבצת בלוח). ערך ריק (None) = לא הקיש בזמן – קופא.
 // שאלה קבוצתית ("אש נגד קרח", docs/SPEC-teams.md סעיף 8): כל משתתף מנחש שוב ושוב עד ההכרעה. מספר – max = מספר הספרות של התשובה
 // (פחות ספרות – מסיימים בסולמית); מילה – max = אורך המילה (ספרות 1–9, אריח לכל אות). ערך ריק (None) = לא הקיש בחלון – פשוט ממשיכים.
-// חלון ההקשה קצר (YEMOT_TEAM_SEC), כדי שהטלפון יפנה שוב לשרת וישמע בזמן שהסבב הוכרע. אחרי כל ניחוש – מילת החום של הקבוצה.
+// חלון ההקשה קצר (YEMOT_TEAM_SEC), כדי שהטלפון יפנה שוב לשרת וישמע בזמן שהסבב הוכרע.
+// ניחוש אחד לשחקן (docs/SPEC-modes.md סעיף 6): אחרי הניחוש הטלפון ממתין (ניחוש נוסף – "כבר ענית").
+// שאלת מילה (ניחוש אישי / בום / קבוצתי – docs/SPEC-modes.md סעיף 4): מקישים בדיוק N ספרות 1–9 (N = אורך המילה, ספרה = אות על הלוח).
+// הקשה באורך אחר / עם 0 – לא תקינה, והטלפון מבקש שוב. בניחוש אישי – משתנה wrd_<id>_<n>, חלון אחד עד סוף זמן השאלה.
 //
 // מצב שקט (YEMOT_QUIET, ברירת מחדל: פעיל): חוץ מהפתיח (קוד המשחק, הצטרפות, בחירת אייקון) אין הקראות.
 // במהלך המשחק הטלפון שותק, ואחרי הקשה שנקלטה מושמע צליל אישור (YEMOT_ACK_SOUND, ברירת מחדל f-ack =
 // הקובץ ack.wav בשלוחה). YEMOT_SILENCE = ההודעה ה"ריקה" בזמן המתנה (ברירת מחדל f-silence = silence.wav).
 // את שני הקבצים יש להעלות לשלוחה – ראו התיקייה yemot-sounds.
 //
-// לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>, team_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
+// לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, wrd_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>, team_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
 const { localDate } = require('../tz');
 const express = require('express');
 const fs = require('node:fs');
@@ -67,8 +70,11 @@ const MAX_CODE_ATTEMPTS = 4;
 // (ביומנים: המשך הקלדה רציף הגיע תוך פחות משנייה; הקלדה מחדש של כל המספר – אחרי 3.5 שניות ויותר)
 const PREFIX_JOIN_MS = Number(process.env.YEMOT_PREFIX_JOIN_MS) || 2000;
 const KINDS = {
-  answer: { prefix: 'ans' }, number: { prefix: 'num' }, vote: { prefix: 'vote' }, estimate: { prefix: 'est' },
+  answer: { prefix: 'ans' }, number: { prefix: 'num' }, word: { prefix: 'wrd' }, vote: { prefix: 'vote' }, estimate: { prefix: 'est' },
 };
+// שאלת מילה: ההוראה / ההקשה הלא תקינה
+const wordPrompt = (n) => `הקישו ${n} ספרות לפי סדר האותיות`;
+const wordInvalid = (n) => `הקישו ${n} ספרות 1 עד 9 לפי סדר האותיות`;
 
 // מצב כל שיחה פעילה, לפי ApiCallId
 const calls = new Map();
@@ -130,8 +136,8 @@ function parseParams(req) {
 }
 
 // שמות המשתנים: <סוג>_<מספר שאלה>_<מונה> / wait_<מונה> / icon_<מונה> / code_<מונה> / boom_<שאלה>_<מונה> / mine_<שאלה>_<מונה> / team_<שאלה>_<מונה>
-const VAR_RE = /^(ans|num|vote|est|wait|icon|code|boom|mine|team)_(?:(\d+)_)?(\d+)$/;
-const PREFIX_KIND = { ans: 'answer', num: 'number', vote: 'vote', est: 'estimate' };
+const VAR_RE = /^(ans|num|wrd|vote|est|wait|icon|code|boom|mine|team)_(?:(\d+)_)?(\d+)$/;
+const PREFIX_KIND = { ans: 'answer', num: 'number', wrd: 'word', vote: 'vote', est: 'estimate' };
 function ourVars(params) {
   const out = [];
   for (const k of params.keys()) {
@@ -277,13 +283,14 @@ function recoverExpect(st, v) {
   if (!kind || !st.gameId) return null;
   const item = game.items(st.gameId).find((i) => i.question_id === v.qid);
   if (!item) return null;
-  return { kind, name: v.name, qid: v.qid, n: item.question.options.length };
+  return { kind, name: v.name, qid: v.qid, n: kind === 'word' ? game.wordLen(item.question) : item.question.options.length };
 }
 
 function receipt(kind, r, shown) {
   if (r.status === 'ok') {
     return kind === 'vote' ? `קלטנו את הצבעתך לתשובה ${shown}`
       : kind === 'answer' ? `קלטנו את תשובה ${shown}`
+      : kind === 'word' ? 'קלטנו את התשובה'
       : `קלטנו את המספר ${shown}`;
   }
   return r.status === 'duplicate' ? 'כבר ענית על שאלה זו'
@@ -380,6 +387,10 @@ function questionIntro(item, no, kind) {
     if (READ_QUESTION) parts.push(t(q.text));
     if (q.unit) parts.push(t(`התשובה ב${q.unit.replace(/^ב/, '')}`));
     parts.push(t('הקישו את המספר וסיימו בסולמית'));
+  } else if (kind === 'word') {
+    parts.push(t(`שאלה ${no}`));
+    if (READ_QUESTION) parts.push(t(q.text));
+    parts.push(t(wordPrompt(game.wordLen(q))));
   } else {
     parts.push(t(`שאלה ${no}`));
     if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${o.text}`))); }
@@ -388,12 +399,12 @@ function questionIntro(item, no, kind) {
   return parts;
 }
 
-// איזו הקשה מצופה עכשיו בשלב הפתוח: answer | number | vote | estimate | null
+// איזו הקשה מצופה עכשיו בשלב הפתוח: answer | number | word | vote | estimate | null
 function openKind(g, q) {
   if (!q || g.status !== 'live') return null;
   if (g.q_state === 'est_open') return 'estimate';
   if (g.q_state !== 'open') return null;
-  return q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : q.type === 'choice' ? 'answer' : null;
+  return q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : q.type === 'word' ? 'word' : q.type === 'choice' ? 'answer' : null;
 }
 
 // מספר שהגיע מהטלפון: האם ייתכן שחלון ההקשה נגמר באמצע (בלי סולמית), כך שאולי חסרות בו ספרות.
@@ -423,7 +434,7 @@ function nextIsNumber(g, list, item) {
   if (g.status !== 'live') return false;
   if (item && item.question.type === 'poll' && ['open', 'closed', 'est_show'].includes(g.q_state)) return true;   // אחרי ההצבעה – ההערכה
   const next = item && ['idle', 'media', 'intro', 'show', 'options'].includes(g.q_state) ? item : list[g.current_q_index + 1];
-  return Boolean(next && next.question.type === 'number');
+  return Boolean(next && ['number', 'word'].includes(next.question.type));   // מילה – כמה ספרות ברצף
 }
 
 // מה שומע מי שהקיש כשאין שאלה פתוחה: מוקדם מדי – "לא נקלט נסה שוב". מי שלא יעזור לו לנסות שוב – תגובה אחרת
@@ -463,6 +474,17 @@ function earlyPress(st, g, digits, out, { whole = false, cut = false } = {}) {
     tell(kind, r, d);
     return;
   }
+  // שאלת מילה: נקלט רק אם הוקשו בדיוק N ספרות. אחרת – "נסו שוב" (הטלפון עובר מיד לשאלה הפתוחה)
+  if (kind === 'word') {
+    const n = game.wordLen(q);
+    if (digits.length !== n) { st.note = `early press "${digits}" on word question – not ${n} digits`; out.push(TRY_AGAIN); return; }
+    const r = game.submit(g.id, st.playerId, q.id, 'answer', digits);
+    st.note = `early submit word ${digits}: ${r.status}`;
+    if (r.status === 'invalid') out.push(QUIET ? NACK : t(wordInvalid(n)));
+    else tell('word', r);
+    return;
+  }
+
   // מי שהודח / צופה לא יכול לענות – אומרים לו, ולא שומרים ספרות
   const { status } = game.playerStatus(g, st.playerId);
   if (status === 'eliminated' || status === 'spectator') {
@@ -604,7 +626,9 @@ function teamIntro(st, g, item, status, out) {
 function teamWaitPress(st, g, value, out) {
   const tp = game.teamPhone(g.id, st.playerId);
   st.note = `press "${value}" while waiting – team round (${tp ? tp.role : 'closed'})`;
-  if (tp && tp.role === 'play') out.push(TRY_AGAIN);           // הטלפון עובר מיד לסבב – מקישים שוב
+  if (tp && tp.role === 'play' && tp.done) out.push(t(QUIET ? 'כבר ענית' : 'כבר ניחשת בסבב הזה'));   // ניחוש אחד לשחקן
+  else if (tp && tp.role === 'play') out.push(TRY_AGAIN);      // הטלפון עובר מיד לסבב – מקישים שוב
+
   else out.push(QUIET ? NACK : t(tp ? 'הפעם צופים בסבב' : 'ההקשה לא נקלטה'));
 }
 
@@ -633,7 +657,10 @@ function teamInput(st, g, expected, value, out) {
   }
   const r = game.teamGuess(g.id, st.playerId, digits);
   st.note = `team guess ${digits}${prefix ? ` (joined "${prefix}")` : ''}: ${r.status}`;
-  if (r.status === 'win') out.push(t(`פגעת! הסבב ל${TEAM_NAMES[r.team]}!`));
+  // ניחוש אחד לשחקן: אישור בלבד (החום נחשף בסוף הסבב); ניחוש נוסף – "כבר ענית"
+  if (r.status === 'duplicate') out.push(t(QUIET ? 'כבר ענית' : 'כבר ניחשת בסבב הזה'));
+  else if (r.status === 'ok' && r.single) out.push(QUIET ? ACK : t('הניחוש נקלט'));
+  else if (r.status === 'win') out.push(t(`פגעת! הסבב ל${TEAM_NAMES[r.team]}!`));
   // מילת החום של הקבוצה (באש מתקרבים = "רותח", בקרח = "קפוא"); במצב לא שקט – גם המגמה
   else if (r.status === 'ok') out.push(t(QUIET ? r.band : [r.band, r.trend_word].filter(Boolean).join(' ')));
   else if (r.status === 'invalid') {
@@ -653,6 +680,11 @@ function teamReply(st, g, ch, item, tp, out) {
     }
     return null;
   }
+  // ניחוש אחד לשחקן, וכבר ניחש – ממתין לסוף הסבב כמו כולם
+  if (tp.done) {
+    st.teamHeld = null;
+    return null;
+  }
   const word = tp.kind === 'word';
   const max = word ? tp.length : Math.min(9, tp.digits);
   const name = `team_${q.id}_${++st.seq}`;
@@ -669,7 +701,8 @@ function teamReply(st, g, ch, item, tp, out) {
     st.told.add(`team:${key}`);
     parts.push(t('סבב קבוצתי!'));
     if (READ_QUESTION) parts.push(t(q.text));
-    parts.push(t(word ? `הקישו ${max} ספרות לפי סדר האותיות` : 'הקישו מספר וסולמית'));
+    if (tp.single) parts.push(t('ניחוש אחד לכל שחקן'));
+    parts.push(t(word ? wordPrompt(max) : 'הקישו מספר וסולמית'));
   }
   if (!parts.length) parts.push(SILENCE);
   // חלון קצר (גם בלי הקשה הטלפון חוזר לשרת) – ולא אחרי סוף הסבב
@@ -685,8 +718,17 @@ function teamEndNews(st, g, ch, out) {
   const key = `teamend:${ch.id}:${r.round}`;
   if (st.told.has(key)) return;
   st.told.add(key);
-  if (r.timeout) out.push(t('נגמר הזמן'));
+  if (r.timeout && !r.single) out.push(t('נגמר הזמן'));
+  if (r.single) {
+    // ניחוש אחד: המנצחת לפי ממוצע הנקודות של הקבוצה
+    if (!r.team) out.push(t('תיקו בין הקבוצות'));
+    else out.push(t(`${TEAM_NAMES[r.team]} ניצחה בסבב`));
+    if (r.points > 0) out.push(t(`קיבלת ${round(r.points)} נקודות`));
+    else if (r.mine) out.push(t('נקודות מקבל רק מי שניחש בסבב'));
+    return;
+  }
   if (!r.team) { out.push(t('אף קבוצה לא ניחשה. אין מנצחת בסבב')); return; }
+
   // הפוגע כבר שמע "פגעת! הסבב לקבוצת…" – רק הנקודות
   if (r.timeout || r.hitter !== st.playerId) out.push(t(`${TEAM_NAMES[r.team]} ניצחה בסבב`));
   const pts = round(r.points) + round(r.bonus);
@@ -716,7 +758,8 @@ function handleInput(st, g, expected, value, out) {
       if (r.status === 'out' && !QUIET) out.push(t('הזמן עבר. הודחת'));
       return;
     }
-    const r = game.boomGuess(g.id, st.playerId, Number(String(value).replace(/\D/g, '')));
+    // מספר / בום מילה – הספרות כמו שהוקשו (במילה – בדיוק אורך המילה)
+    const r = game.boomGuess(g.id, st.playerId, String(value).replace(/\D/g, ''));
     st.note = `boom guess ${value}: ${r.status}`;
     if (QUIET) {
       out.push(r.status === 'win' || r.status === 'ok' ? ACK : r.status === 'out' ? t('הודחת') : NACK);
@@ -725,7 +768,7 @@ function handleInput(st, g, expected, value, out) {
     if (r.status === 'win') out.push(t(r.round ? 'פגעת! ניצחת בבום!' : 'פגעת! ניצחת בפרק!'));
     else if (r.status === 'ok') out.push(t([bandOf(r.heat).name, TREND_WORD[r.trend]].filter(Boolean).join(' ')));
     else if (r.status === 'out') out.push(t('הודחת'));
-    else if (r.status === 'invalid') out.push(t('יש להקיש מספר'));
+    else if (r.status === 'invalid') out.push(t(expected.word ? wordInvalid(expected.word) : 'יש להקיש מספר'));
     else out.push(t('הבום הסתיים'));
     return;
   }
@@ -761,6 +804,7 @@ function handleInput(st, g, expected, value, out) {
     return;
   }
   if (!KINDS[expected.kind]) return;
+  if (expected.kind === 'word') { wordInput(st, g, expected, value, out); return; }
   const isNum = expected.kind === 'number' || expected.kind === 'estimate';
   const typed = empty ? '' : String(value).replace(/\D/g, '');
   const curItem = game.currentItem(g);
@@ -811,6 +855,26 @@ function handleInput(st, g, expected, value, out) {
   const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
   st.note = `submit ${expected.kind} ${n}: ${r.status}${prefix ? ` (joined early "${prefix}")` : ''}`;
   out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
+}
+
+// שאלת מילה (ניחוש אישי): בדיוק N ספרות 1–9. לא תקין – "הקישו N ספרות..." והשאלה נשאלת שוב (שלב 6 ב-step)
+function wordInput(st, g, expected, value, out) {
+  const empty = value === undefined || value === null || value === '' || value === EMPTY;
+  const typed = empty ? '' : String(value).replace(/\D/g, '');
+  if (!typed) { st.note = 'word: empty (timeout / # only)'; return; }
+  const curItem = game.currentItem(g);
+  const curQ = curItem && curItem.question;
+  // הטלפון עוד בשאלה קודמת והמשחק כבר עבר הלאה – ההקשה שייכת למה שפתוח עכשיו
+  if (curQ && (curQ.id !== expected.qid || openKind(g, curQ) !== 'word')) {
+    earlyPress(st, g, typed, out, { whole: true });
+    st.note = `(asked for ${expected.name}) ${st.note}`;
+    return;
+  }
+  const n = expected.n || game.wordLen(curQ);
+  const r = game.submit(g.id, st.playerId, expected.qid, 'answer', typed);
+  st.note = `submit word ${typed}: ${r.status}`;
+  if (r.status === 'invalid') out.push(QUIET ? NACK : t(wordInvalid(n)));
+  else out.push(QUIET ? quietReceipt('word', r) : t(receipt('word', r, typed)));
 }
 
 // במצב שקט: בלי הקראות – צליל אישור כשנקלט, וצליל "לא נקלט" (ביפ-ביפ) כשלא (אחרת השחקן חושב שהכול בסדר)
@@ -967,18 +1031,19 @@ function step(st, value) {
       if (status === 'active') {
         const early = out.filter((m) => m === TRY_AGAIN);
         const parts = out.filter((m) => m !== TRY_AGAIN);
+        const wordN = game.isWord(item) ? game.wordLen(q) : 0;   // בום מילה: כמה ספרות מקישים
         if (QUIET) {
           if (!parts.length) parts.push(SILENCE);
         } else if (!st.told.has(`boom:${ch.id}:${item.index}`)) {
           st.told.add(`boom:${ch.id}:${item.index}`);
           parts.push(t('שאלת בום!'));
           if (READ_QUESTION) parts.push(t(q.text));
-          parts.push(t('הקישו מספר וסולמית'));
+          parts.push(t(wordN ? wordPrompt(wordN) : 'הקישו מספר וסולמית'));
         } else if (!parts.length) {
-          parts.push(t('הקישו מספר'));
+          parts.push(t(wordN ? wordPrompt(wordN) : 'הקישו מספר'));
         }
         const name = `boom_${q.id}_${++st.seq}`;   // מונה ייחודי לשיחה – גם אחרי אתחול שרת לא חוזר על שם ישן
-        st.expect = { kind: 'guess', name, qid: q.id };
+        st.expect = { kind: 'guess', name, qid: q.id, word: wordN || null };
         let sec = s.boom_guess_sec;
         if (st.boomKeep != null) { sec = Math.max(2, Math.ceil(st.boomKeep / 1000)); st.boomKeep = null; }
         else {
@@ -1003,9 +1068,9 @@ function step(st, value) {
     const canAnswer = status === 'active' || status === 'gallery';
     if (canAnswer && (g.q_state === 'open' || g.q_state === 'est_open')) {
       const kind = g.q_state === 'est_open' ? 'estimate'
-        : q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : 'answer';
+        : q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : q.type === 'word' ? 'word' : 'answer';
       const storedKinds = kind === 'vote' ? ['vote'] : status === 'gallery' ? ['gallery']
-        : [kind === 'number' ? 'answer' : kind];
+        : [kind === 'number' || kind === 'word' ? 'answer' : kind];
       const answered = storedKinds.some((k) => game.getAnswer(g.id, q.id, st.playerId, k));
       if (!answered) {
         const remaining = Math.ceil((g.q_opened_at + q.time_limit_sec * 1000 - Date.now()) / 1000);
@@ -1021,6 +1086,14 @@ function step(st, value) {
             // בלי הגבלת ספרות בימות – ספרה לא תקינה נבדקת בשרת והשאלה פשוט נשאלת שוב
             return say(out) + read(prompt, name, { sec, tries: 1 });
           }
+          // מילה: בדיוק N ספרות – ימות שולחת מיד כשהוקשו N (בלי סולמית); חלון אחד עד סוף זמן השאלה.
+          // פחות ספרות / 0 – לא תקין בשרת, והשאלה נשאלת שוב
+          if (kind === 'word') {
+            const n = game.wordLen(q);
+            st.expect = { kind, name, qid: q.id, n };
+            return say(out) + read(prompt, name, { max: n, min: 1, sec, blockZero: false, tries: 1 });
+          }
+
           // מספר שהגיע בלי סולמית: מחכים עוד רגע לספרות נוספות
           const held = st.held;
           if (held && held.qid === q.id && held.kind === kind) {

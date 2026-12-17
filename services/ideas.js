@@ -1,6 +1,8 @@
 // רשימות רעיונות לשאלות: המנהלת מכינה, הלקוחות מעתיקים למאגר שלהם (העתקה – לא שיתוף).
 // kind = 'game' – משחק מוכן: רצף שלם (פרקים, בומים, הגדרות). הלקוח מקבל בלחיצה אחת משחק חדש משלו
-// (השאלות מועתקות למאגר שלו), ואז יכול לערוך אותו כמו כל משחק
+// (השאלות מועתקות למאגר שלו), ואז יכול לערוך אותו כמו כל משחק.
+// שאלת מספר / מילה במשחק מוכן – עם האופן שלה במשחק (idea_questions.mode, כמו game_questions.mode – docs/SPEC-modes.md).
+// סוג קבוצתי ישן (team_number / team_word) – מומר ל-number / word באופן team (db.js – migrateModes; בקלט – Q.legacyType)
 const { db } = require('../db');
 const Q = require('./questions');
 const dups = require('./duplicates');
@@ -35,17 +37,23 @@ function listPacks({ activeOnly = true, category = '', type = '', kind = '' } = 
   if (activeOnly) where.push('p.active = 1');
   if (kind) { where.push('p.kind = ?'); params.push(String(kind)); }
   if (category) { where.push('p.category = ?'); params.push(String(category)); }
-  if (type) { where.push('EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND q.type = ?)'); params.push(String(type)); }
+  if (type) { where.push('EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND q.type = ?)'); params.push(Q.legacyType(type).type); }
   return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.sort, p.id`).all(...params).map(toPack);
 }
 
 const getPack = (id) => toPack(db.prepare(`${PACK_SQL} WHERE p.id = ?`).get(Number(id)));
 
-const toIdea = (r) => (r ? { ...Q.toQuestion(r), pack_id: r.pack_id, sort: r.sort, chapter: r.chapter ?? null } : null);
+// mode: האופן של שאלת מספר / מילה במשחק מוכן (null – ברירת המחדל / סוג אחר)
+const toIdea = (r) => {
+  if (!r) return null;
+  const q = Q.toQuestion(r);
+  const mode = r.mode ?? Q.legacyType(r.type).mode;
+  return { ...q, pack_id: r.pack_id, sort: r.sort, chapter: r.chapter ?? null, mode: q.type === 'number' || q.type === 'word' ? Q.MODES.includes(mode) ? mode : null : null };
+};
 
 function packQuestions(packId, type = '') {
   const rows = type
-    ? db.prepare('SELECT * FROM idea_questions WHERE pack_id = ? AND type = ? ORDER BY sort, id').all(Number(packId), String(type))
+    ? db.prepare('SELECT * FROM idea_questions WHERE pack_id = ? AND type = ? ORDER BY sort, id').all(Number(packId), Q.legacyType(type).type)
     : db.prepare('SELECT * FROM idea_questions WHERE pack_id = ? ORDER BY sort, id').all(Number(packId));
   return rows.map(toIdea);
 }
@@ -99,15 +107,20 @@ function nextSort(packId) {
   return (db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_questions WHERE pack_id = ?').get(Number(packId)).s || 0) + 1;
 }
 
-function insertIdea(packId, q, sort = null, chapter = null) {
-  const r = db.prepare(`INSERT INTO idea_questions (pack_id, ${Q.COLUMNS.join(',')}, sort, chapter)
-    VALUES (?, ${Q.COLUMNS.map(() => '?').join(',')}, ?, ?)`).run(Number(packId), ...Q.values(q), sort ?? nextSort(packId), chapter ?? null);
+// mode – רק בשאלת מספר / מילה (boom | individual | team), אחרת NULL
+function insertIdea(packId, q, sort = null, chapter = null, mode = null) {
+  const m = (q.type === 'number' || q.type === 'word') && Q.MODES.includes(mode) ? mode : null;
+  const r = db.prepare(`INSERT INTO idea_questions (pack_id, ${Q.COLUMNS.join(',')}, sort, chapter, mode)
+    VALUES (?, ${Q.COLUMNS.map(() => '?').join(',')}, ?, ?, ?)`).run(Number(packId), ...Q.values(q), sort ?? nextSort(packId), chapter ?? null, m);
   return Number(r.lastInsertRowid);
 }
 
+// עדכון הפריט (האופן שלו נשאר; שינוי לסוג שאינו מספר / מילה – האופן נמחק)
 function updateIdea(id, q) {
-  return db.prepare(`UPDATE idea_questions SET ${Q.COLUMNS.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
-    .run(...Q.values(q), Number(id)).changes;
+  const changes = db.prepare(`UPDATE idea_questions SET ${Q.COLUMNS.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
+    .run(...Q.valuesFor('idea_questions', id, q), Number(id)).changes;
+  if (q.type !== 'number' && q.type !== 'word') db.prepare('UPDATE idea_questions SET mode = NULL WHERE id = ?').run(Number(id));
+  return changes;
 }
 
 const deleteIdea = (id, by = null) => Boolean(require('./archive').move('idea_question', Number(id), { reason: 'admin', by }));
@@ -178,9 +191,11 @@ function packFromGame(gameId) {
       id = createPack({ title: g.name.slice(0, 120), description: '', category: '', active: 0, sort: 0, kind: 'game', chapter_titles: titles },
         { settings: detail.settings, sourceGameId: g.id }).id;
     }
+    // הפריט במשחק: question.type הוא "הסוג בפועל" (למשל boom / team_word – services/game.js), question.base – הסוג במאגר
     detail.items.forEach((it, i) => {
-      const { q } = Q.validate(it.question);
-      insertIdea(id, q, i + 1, it.chapter);
+      const lt = Q.legacyType(it.question.base || it.type || it.question.type);
+      const { q } = Q.validate({ ...it.question, type: lt.type });
+      insertIdea(id, q, i + 1, it.chapter, it.mode ?? it.question.mode ?? lt.mode);
     });
     return { pack: getPack(id), updated: Boolean(cur) };
   });
@@ -212,15 +227,17 @@ function gameFromPack(packId, ownerId) {
       if (twin) reused++;
       const id = twin ?? Q.insertQuestion(q, ownerId);
       used.add(id);
-      return { question_id: id, chapter: it.chapter };
+      return { question_id: id, chapter: it.chapter, mode: it.mode };
     });
     // מספרי הפרקים נשמרים רק אם לכל הפריטים יש פרק (אחרת – לפי הבומים)
     const explicit = items.every((x) => Number.isInteger(x.chapter) && x.chapter >= 1);
+    // פריט באופן קבוצתי – המשחק הוא משחק עם קבוצות (settings.teams)
+    const settings = items.some((x) => x.mode === 'team') ? { ...pack.settings, teams: true } : pack.settings;
     const id = game.saveGame(null, {
       name: pack.title,
-      settings: pack.settings,
+      settings,
       chapters: Object.entries(pack.chapter_titles).map(([number, title]) => ({ number: Number(number), title })),
-      items: items.map((x) => ({ question_id: x.question_id, chapter: explicit ? x.chapter : null })),
+      items: items.map((x) => ({ question_id: x.question_id, chapter: explicit ? x.chapter : null, mode: x.mode ?? null })),
     }, { ownerId, checkOwner: true });
     return { id, added: items.length - reused, reused };
   });

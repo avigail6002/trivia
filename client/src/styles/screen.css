@@ -1683,3 +1683,58 @@ html.sx-html, html.sx-html body { background: #07080F; }
   .sx-is-title { font-size: 7rem; }
   .sx-is-lines li { font-size: 3.6rem; padding: 1rem 2.2rem; }
 }
+
+/* ==========================================================================
+   שאלת מילה (docs/SPEC-modes.md): משבצות המילה, לוח 9 האותיות, הסימון לכל אות
+   ========================================================================== */
+.sx-secret-d.is-mid { gap: .5rem; }
+.sx-secret-d.is-mid span { width: 5rem; height: 6.4rem; font-size: 4.6rem; border-radius: 1rem; }
+
+/* בזמן המענה: המשבצות והוראת ההקשה – ולידן הלוח */
+.sx-wordq { display: flex; align-items: center; justify-content: center; gap: 4.4rem; animation: sx-card-in .6s .4s both; }
+.sx-wordq-side { display: flex; flex-direction: column; align-items: center; gap: 1.6rem; }
+.sx-wslots small { font-size: 1.8rem; }
+.sx-lpad { flex: none; display: grid; grid-template-columns: repeat(3, 7.2rem); grid-auto-rows: 5.8rem; gap: .8rem; }
+.sx-lpad-t {
+  position: relative; display: grid; place-items: center; border-radius: 1.2rem;
+  background: linear-gradient(180deg, rgba(22,26,44,.94), rgba(8,12,26,.94)); border: .15rem solid rgba(255,210,122,.38);
+  box-shadow: 0 .6rem 1.4rem rgba(0,0,0,.4), inset 0 .1rem 0 rgba(255,255,255,.08);
+  animation: sx-card-in .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.5s + var(--i) * 50ms);
+}
+.sx-lpad-t b { font-family: var(--head); font-weight: 900; font-size: 3.4rem; line-height: 1; color: #fff; }
+.sx-lpad-t small {
+  position: absolute; top: -.7rem; right: -.7rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--head); font-weight: 900; font-size: 1.45rem; line-height: 1; background: linear-gradient(180deg, #FFE3A3, var(--gold)); color: var(--navy);
+  box-shadow: 0 .15rem .4rem rgba(0,0,0,.45);
+}
+.sx-lpad-t.is-used { border-color: #FFE9A8; background: linear-gradient(180deg, #FFE9A8, #F2C14E); box-shadow: 0 0 1.4rem rgba(242,193,78,.6); }
+.sx-lpad-t.is-used b { color: var(--navy); }
+
+/* ניחוש מילה: אות = משבצת קטנה. פגיעה במקום – אש · במילה אבל לא במקום – חם · לא במילה – קרח */
+.sx-wm { display: inline-flex; gap: .14em; direction: inherit; }
+.sx-wm i {
+  min-width: 1.25em; height: 1.4em; padding: 0 .1em; border-radius: .28em; display: grid; place-items: center;
+  font-style: normal; font-family: var(--head); font-weight: 900; line-height: 1; color: #fff;
+  background: rgba(255,255,255,.12); border: .08em solid rgba(255,255,255,.22);
+}
+.sx-wm i.is-hit { color: #2A1200; background: linear-gradient(180deg, #FFE27A, #FF8A1F); border-color: #FFE9A8; box-shadow: 0 0 .5em rgba(255,138,31,.65); }
+.sx-wm i.is-near { color: #2A1A00; background: linear-gradient(180deg, #FFE9A8, #F2C14E); border-color: rgba(255,233,168,.8); }
+.sx-wm i.is-miss { color: #DDF1FF; background: linear-gradient(180deg, rgba(79,179,232,.42), rgba(47,111,214,.5)); border-color: rgba(191,230,255,.45); }
+.sx-ft-word { margin-top: .3rem; font-size: max(1rem, calc(var(--av) * .19)); animation: sx-pop .55s cubic-bezier(.3,.7,.4,1.5) .15s both; }
+
+/* בחשיפה – בלוח התשובה */
+.sx-truth-word { gap: .6rem; }
+.sx-truth-word .sx-wslots small { display: none; }
+.sx-truth-keys { font-size: 1.6rem !important; font-weight: 800; color: var(--gold-p) !important; }
+.sx-truth-keys bdi { font-family: var(--head); font-weight: 900; color: #FFE3A3; letter-spacing: .1em; }
+.sx-wguess { flex: none; display: flex; flex-direction: column; gap: .5rem; }
+.sx-wguess-h { font-size: 1.5rem; font-weight: 800; color: var(--gold-p); }
+.sx-wguess-row {
+  display: flex; align-items: center; gap: .8rem; padding: .35rem .8rem; border-radius: 1.1rem; font-size: 2rem;
+  background: rgba(255,255,255,.06); border-inline-start: .35rem solid var(--c);
+  animation: sx-feed-in .5s cubic-bezier(.2,.8,.2,1.2) both; animation-delay: calc(.9s + var(--i) * 120ms);
+}
+.sx-wguess-row .sx-wm { flex: 1; min-width: 0; }
+.sx-wguess-n { flex: none; font-size: 1.4rem; font-weight: 800; color: var(--gold-l); }
+.sx-wguess-row > b { flex: none; min-width: 4.6rem; text-align: center; font-family: var(--head); font-size: 2rem; color: var(--c); direction: ltr; }
+.sx-wguess-more { font-size: 1.4rem; color: var(--gold-l); opacity: .8; }

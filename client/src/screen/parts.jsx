@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from './iconSet.js';
-import { FIRE_Y, TIMED, bandOf, nameVariants, shortName } from './heat.js';
+import { FIRE_Y, TIMED, bandOf, isLatinWord, nameVariants, shortName, wordLetters } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
@@ -225,7 +225,7 @@ function Funnel({ state, phase }) {
   const sqBoom = boom && state.squads;
   const alive = sqBoom ? (state.mines?.players?.length || state.boom?.finalists?.length || info.alive) : info.alive;
   const noElim = state.chapter?.elim === false;
-  const what = state.question?.type === 'mines' ? 'שדה מוקשים' : state.boom?.kind === 'word' ? 'בום מילה' : 'שאלת הבום';
+  const what = state.question?.type === 'mines' ? 'שדה מוקשים' : isWordBoom(state) ? 'בום מילה' : 'שאלת הבום';
   let msg;
   if (sqBoom) msg = `${what} · הגמר של הקבוצות`;
   else if (boom) msg = state.chapter?.boom_final === false ? `${what} · דו־קרב בונוס` : `${what} · הגמר`;
@@ -306,9 +306,11 @@ function TimerRing({ state, left, serverNow }) {
   );
 }
 
-const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים', team_number: 'מספר קבוצתי', team_word: 'מילה קבוצתית' };
+const TYPE_NAME = { choice: 'אמריקאית', number: 'מספרית', word: 'שאלת מילה', poll: 'סקר', boom: 'שאלת בום', mines: 'שדה מוקשים', team_number: 'מספר קבוצתי', team_word: 'מילה קבוצתית' };
 // שאלות "מסוג בום" – הבום הרגיל ושדה מוקשים (משחקים בהן שחקני הגמר)
 export const isBoomType = (t) => t === 'boom' || t === 'mines';
+// בום מילה: לפי הבום החי, ובשלב ההצגה (לפני שיש בום) – לפי השאלה (question.base)
+export const isWordBoom = (state) => state.boom?.kind === 'word' || (state.question?.type === 'boom' && state.question?.base === 'word');
 // שאלות קבוצתיות ("אש נגד קרח") – לא שאלות הדחה, בלי מספר שאלה
 const isTeamQ = (t) => t === 'team_number' || t === 'team_word';
 
@@ -325,7 +327,7 @@ export function TopBar({ state, left, serverNow, phase }) {
           {boom || team ? <b className="sx-qnum-boom">{team ? '🔥' : q?.type === 'mines' ? '💣' : '💥'}</b> : <><b>{qNo ?? itemNo ?? q?.number ?? state.index + 1}</b><span>/ {elimQs ?? state.total}</span></>}
         </div>
         <div className="sx-chips">
-          {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{q.type === 'boom' && state.boom?.kind === 'word' ? 'בום מילה' : TYPE_NAME[q.type] || 'שאלה'}</span>}
+          {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{q.type === 'boom' && isWordBoom(state) ? 'בום מילה' : TYPE_NAME[q.type] || 'שאלה'}</span>}
           {q?.category && <FitText className="sx-chip" min={0.7}>{q.category}</FitText>}
         </div>
       </div>
@@ -350,6 +352,50 @@ export function QuestionText({ q, small, text: override }) {
         <Fragment key={i}>{i > 0 && ' '}<span style={{ '--i': i }}>{w}</span></Fragment>
       ))}
     </h1>
+  );
+}
+
+// ---------- שאלת מילה: משבצות המילה, לוח האותיות והסימון לכל אות ----------
+// משבצות המילה (כמו המספר הסודי בבום): n סימני שאלה, ובחשיפה – האותיות מתהפכות. מילה באנגלית – משמאל לימין
+export function WordSlots({ n, word, latin, label, className = '' }) {
+  const ls = word ? wordLetters(word) : null;
+  const len = ls?.length || n || 0;
+  const size = len > 6 ? 'is-long' : len > 4 ? 'is-mid' : '';
+  return (
+    <div className={`sx-secret sx-wslots ${className}`}>
+      {label && <small>{label}</small>}
+      <div className={`sx-secret-d ${size}`} dir={(latin ?? isLatinWord(ls || '')) ? 'ltr' : 'rtl'}>
+        {Array.from({ length: len }, (_, i) => (ls
+          ? <span key={`on${i}`} className="is-on" style={{ '--i': i }}>{ls[i] ?? ''}</span>
+          : <span key={`q${i}`} className="is-q" style={{ '--i': i }}>?</span>))}
+      </div>
+    </div>
+  );
+}
+
+// לוח 9 האותיות – כמו מקשי הטלפון (1 למעלה משמאל). used – אינדקסים של אותיות המילה (מודגשים בחשיפה)
+export function LetterPad({ tiles, used = null, className = '' }) {
+  if (!Array.isArray(tiles) || !tiles.length) return null;
+  const on = new Set(used || []);
+  return (
+    <div className={`sx-lpad ${className}`} dir="ltr">
+      {tiles.map((t, i) => (
+        <span key={i} className={`sx-lpad-t ${on.has(i) ? 'is-used' : ''}`} style={{ '--i': i }}>
+          <small>{i + 1}</small><b>{t}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ניחוש מילה עם סימון לכל אות: פגיעה במקום (אש) · יש במילה במקום אחר (חם) · אין במילה (קרח)
+export function WordMarks({ text, marks, className = '' }) {
+  const ls = wordLetters(text);
+  if (!ls.length) return text ? <b className={className}>{text}</b> : null;
+  return (
+    <span className={`sx-wm ${className}`} dir={isLatinWord(ls) ? 'ltr' : 'rtl'}>
+      {ls.map((c, i) => <i key={i} className={marks?.[i] ? `is-${marks[i]}` : ''} style={{ '--i': i }}>{c}</i>)}
+    </span>
   );
 }
 
@@ -486,9 +532,9 @@ export function IntroCard({ state, kind }) {
         <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
         <div className="sx-intro-in">
           <div className="sx-intro-kicker">{finalBoom ? 'הגמר' : 'דו־קרב בונוס'}</div>
-          <div className="sx-intro-mode sx-boomtxt">{state.boom?.kind === 'word' ? 'בום מילה!' : 'בום!'}</div>
+          <div className="sx-intro-mode sx-boomtxt">{isWordBoom(state) ? 'בום מילה!' : 'בום!'}</div>
           <p className="sx-intro-sub">
-            {n} שחקנים{by} · {state.boom?.kind === 'word' ? 'מצאו את המילה הסודית' : 'מצאו את המספר הסודי'} · מי שפוגע ראשון – {sqFin ? 'מביא את הבונוס לקבוצה' : finalBoom ? 'מנצח' : 'מקבל בונוס'}
+            {n} שחקנים{by} · {isWordBoom(state) ? 'מצאו את המילה הסודית' : 'מצאו את המספר הסודי'} · מי שפוגע ראשון – {sqFin ? 'מביא את הבונוס לקבוצה' : finalBoom ? 'מנצח' : 'מקבל בונוס'}
           </p>
         </div>
       </div>

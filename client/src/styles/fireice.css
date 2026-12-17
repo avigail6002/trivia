@@ -428,6 +428,8 @@
 .sx-tok-av, .sx-lb-av, .sx-pod-av, .sx-pod-chip-av, .sx-champ-av, .sx-intro-av > span, .fi-avwrap { position: relative; }
 .fi-avwrap { display: block; flex: none; width: var(--av); height: var(--av); }
 .fi-avwrap .sx-av { display: grid !important; }
+/* שחקני הגמר (בום / בום מילה / שדה מוקשים): הפינה העליונה תפוסה בשעון האישי ובמספר התור – התג למטה משמאל */
+.sx-ft.is-boom .fi-badge, .wb-pl-av .fi-badge, .mn-tok-av .fi-badge { top: auto; right: auto; bottom: -10%; left: -16%; z-index: 4; }
 
 /* ---------- מסך ההסבר של שאלה קבוצתית: גוון אש וקרח ---------- */
 .sx-introscene.is-team_number .sx-is-badge, .sx-introscene.is-team_word .sx-is-badge {
@@ -448,4 +450,63 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fi-pl, .fi-tile, .fi-slot, .fi-fly, .fi-rules li, .fi-title, .fi-result-p, .fi-final-p, .fi-flash, .fi-rays { animation: none !important; }
+}
+
+/* ==========================================================================
+   ניחוש קבוצתי (docs/SPEC-modes.md §6): ניחוש אחד לשחקן, ציון הקבוצה = ממוצע הנקודות
+   ========================================================================== */
+.fi-team-best b small { font-family: var(--body); font-size: 1.5rem; font-weight: 700; color: rgba(245,247,255,.7); }
+.fi-cap b.fi-once { color: #FFD27A; }
+.fi-tag-done { border-color: rgba(127,224,168,.8); color: #CFF5DE; }
+.fi-tag-res b { color: color-mix(in srgb, var(--c) 55%, #fff); }
+.fi-tag-res small { color: #FFE3A3; }
+/* פס הממוצע: מהקרח (שמאל) אל האש (ימין); החלק שמעבר לממוצע – כבוי */
+.fi-avgbar { position: relative; margin-top: .45rem; height: .9rem; border-radius: 1rem; overflow: hidden; direction: ltr; background: rgba(255,255,255,.1); }
+.fi-avgbar i {
+  position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg, #2F6FD6, #4FB3E8 25%, #F2C14E 55%, #FF8A1F 78%, #FF5A0A);
+  clip-path: inset(0 calc(100% - var(--p)) 0 0); transition: clip-path 1s cubic-bezier(.2,.8,.2,1);
+  animation: fi-avg-in 1.4s .5s cubic-bezier(.2,.8,.2,1) both;
+}
+.fi-avgbar.is-big { height: 1.6rem; margin-top: .6rem; box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.15); }
+@keyframes fi-avg-in { from { clip-path: inset(0 100% 0 0); } }
+
+/* מסך התוצאה: התשובה, ושתי עמודות – האש מימין, הקרח משמאל */
+.fi-sres { gap: .4rem; justify-content: flex-start; padding-top: 2.4rem; }
+.fi-sres .fi-result-title { font-size: 5.4rem; margin-bottom: .4rem; }
+.fi-sres .sx-intro-kicker { font-size: 2.4rem; }
+.fi-sres .fi-answer .sx-secret-d span { width: 5.2rem; height: 6.6rem; font-size: 4.8rem; }
+.fi-sres .fi-score { margin-top: 1.2rem; font-size: 4rem; }
+.fi-sres-cols { display: grid; grid-template-columns: repeat(2, 46rem); gap: 4rem; margin-top: 1.6rem; text-align: start; }
+.fi-sres-col {
+  --tc: #FF8A1F; --tl: #FFB347;
+  display: flex; flex-direction: column; padding: 1.2rem 1.6rem 1.4rem; border-radius: 1.8rem;
+  background: rgba(8,9,18,.78); box-shadow: 0 1rem 2.6rem rgba(0,0,0,.45), inset 0 -.25rem 0 var(--tc);
+  animation: sx-card-in .6s .5s cubic-bezier(.2,.8,.2,1) both;
+}
+.fi-sres-col.is-ice { --tc: #3EC5FF; --tl: #8FD8FF; animation-delay: .65s; }
+.fi-sres-col.is-win { box-shadow: 0 0 0 .22rem var(--tc), 0 0 3.6rem color-mix(in srgb, var(--tc) 45%, transparent), inset 0 -.25rem 0 var(--tc); }
+.fi-sres-h { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; white-space: nowrap; }
+.fi-sres-h b { font-family: var(--head); font-weight: 900; font-size: 2.6rem; color: var(--tl); }
+.fi-sres-h span { font-size: 1.8rem; font-weight: 700; color: rgba(245,247,255,.75); }
+.fi-sres-avg { font-family: var(--head); font-size: 3.4rem; font-weight: 900; color: #fff; }
+.fi-sres-sub { margin-top: .4rem; font-size: 1.5rem; font-weight: 700; color: rgba(245,247,255,.6); }
+.fi-sres-rows { display: flex; flex-direction: column; gap: .45rem; margin-top: .9rem; }
+.fi-sres-row {
+  --av: 2.8rem; display: flex; align-items: center; gap: .8rem; height: 3.4rem; padding: 0 .8rem; border-radius: 1.1rem;
+  background: rgba(255,255,255,.06); border-inline-start: .35rem solid var(--c); font-size: 1.8rem; font-weight: 700;
+  animation: sx-feed-in .5s cubic-bezier(.2,.8,.2,1.2) both; animation-delay: calc(1s + var(--i) * 90ms);
+}
+.fi-sres-row.is-none { opacity: .6; }
+.fi-sres-av { flex: none; width: var(--av); height: var(--av); display: block; }
+.fi-sres-av .sx-av { display: grid !important; }
+.fi-sres-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.fi-sres-g { flex: none; font-family: var(--head); font-weight: 900; font-size: 2rem; color: rgba(255,255,255,.85); }
+.fi-sres-g.is-none { font-family: var(--body); font-size: 1.5rem; font-weight: 700; color: rgba(255,255,255,.55); }
+.fi-sres-w { flex: none; font-size: 1.5rem; }
+.fi-sres-pct { flex: none; min-width: 4.2rem; text-align: center; font-size: 1.6rem; font-weight: 800; color: color-mix(in srgb, var(--c) 60%, #fff); }
+.fi-sres-pts { flex: none; min-width: 5.6rem; text-align: end; font-family: var(--head); font-size: 2rem; font-weight: 900; color: #FFE3A3; }
+.fi-sres-more { font-size: 1.5rem; font-weight: 700; color: rgba(245,247,255,.55); padding-inline-start: .8rem; }
+@media (prefers-reduced-motion: reduce) {
+  .fi-avgbar i, .fi-sres-col, .fi-sres-row { animation: none !important; }
 }

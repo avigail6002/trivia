@@ -1,7 +1,8 @@
-// בדיקת הטלפון (ימות המשיח) בשאלות הקבוצתיות "אש נגד קרח" – docs/SPEC-teams.md סעיף 8 ו-B7:
-// "אתם בקבוצת…", חלון ניחוש (מספר: עד מספר הספרות של התשובה / סולמית; מילה: בדיוק אורך המילה), מילת החום של הקבוצה
-// (הפוכה בקרח) והמגמה, פגיעה, ניחוש שנקטע בסוף החלון (מחכים לשאר הספרות), הקשה לא תקינה, הקשה בהמתנה, הכרעה של המנחה,
-// הודעת סוף הסבב והנקודות, שחזור שיחה אחרי אתחול, מצב שקט ומצב "גורל".
+// בדיקת הטלפון (ימות המשיח) בשאלות הקבוצתיות "אש נגד קרח" – שאלת מספר / מילה באופן team (docs/SPEC-modes.md סעיפים 6–7,
+// docs/SPEC-teams.md סעיף 8): "אתם בקבוצת…", חלון ניחוש (מספר: עד מספר הספרות של התשובה / סולמית; מילה: בדיוק אורך המילה),
+// ניחוש אחד לשחקן (אישור, ואז המתנה; ניחוש נוסף – "כבר ניחשת"), ניחוש שנקטע בסוף החלון (מחכים לשאר הספרות), הקשה לא תקינה,
+// הקשה בהמתנה, סיום כשכולם ניחשו / הכרעה של המנחה, הודעת סוף הסבב והנקודות (ממוצע הקבוצה), שחזור שיחה אחרי אתחול,
+// מצב שקט ומצב "גורל". וגם שאלת מילה בטלפון: ניחוש אישי (N ספרות, לא תקין → שוב) ובום מילה.
 // שני שרתים (רגיל ושקט), כל אחד עם מסד זמני משלו. הפעלה: node tests/yemot-teams.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,7 +19,7 @@ function server(port, quiet) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-yteams-'));
   const env = {
     ...process.env, PORT: String(port), PASSWORD_POLICY: 'test', QUESTION_FLOW: 'off', DB_FILE: path.join(tmp, 't.db'), ADMIN_PASSWORD: 'pw',
-    SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: quiet ? '1' : '0', BOOM_CARD_MS: '0', TEAMS_SHOW_SEC: '0', YEMOT_TEAM_SEC: String(TEAM_SEC),
+    SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: quiet ? '1' : '0', BOOM_CARD_MS: '0', TEAMS_SHOW_SEC: '0', YEMOT_TEAM_SEC: String(TEAM_SEC), ALL_ANSWERED_MS: '200',
   };
   const base = `http://127.0.0.1:${port}`;
   let cookie = '';
@@ -103,9 +104,17 @@ async function joinAll(S, gid, n, tag) {
   for (const ph of P) ph.id = s.players.find((p) => p.phone === ph.phone).id;
   return P;
 }
+
 const NACK = 'm-1006.m-1006';
-const NUM = (extra = {}) => ({ text: 'כמה שנים חי מתושלח?', type: 'team_number', answer_value: 969, unit: 'שנים', ...extra });
-const WORD = (extra = {}) => ({ text: 'נשארת לוחשת אחרי שהאש כבתה', type: 'team_word', word: 'גחלת', decoys: 'שרמ', ...extra });
+const ACK = 'm-1006';
+const NUM = (extra = {}) => ({ text: 'כמה שנים חי מתושלח?', type: 'number', answer_value: 969, unit: 'שנים', time_limit_sec: 90, ...extra });
+const WORD = (extra = {}) => ({ text: 'נשארת לוחשת אחרי שהאש כבתה', type: 'word', word: 'גחלת', decoys: 'שרמ', time_limit_sec: 90, ...extra });
+const T = (question_id, chapter = 1) => ({ question_id, chapter, mode: 'team' });
+const waiting = (ph) => Boolean(ph.lastVar && ph.lastVar.startsWith('wait_'));
+async function waitStage(S, gid, stage, ms = 4000) {
+  for (let t = 0; t < ms; t += 100) { if ((await S.host(gid)).stage === stage) return true; await sleep(100); }
+  return false;
+}
 
 // ---------- מצב רגיל (עם הקראות) ----------
 async function loud() {
@@ -114,8 +123,8 @@ async function loud() {
   try {
     const qn = await S.q(NUM());
     const qw = await S.q(WORD());
-    const qt = await S.q(NUM({ text: 'נגמר הזמן', answer_value: 500 }));
-    const gid = await S.game('טלפון קבוצות', [{ question_id: qn.id, chapter: 1 }, { question_id: qw.id, chapter: 1 }, { question_id: qt.id, chapter: 1 }]);
+    const qt = await S.q(NUM({ text: 'המנחה מכריעה', answer_value: 500 }));
+    const gid = await S.game('טלפון קבוצות', [T(qn.id), T(qw.id), T(qt.id)], { teams: true });
     await S.control(gid, 'start');
     const [p1, p2, p3, p4, p5] = await joinAll(S, gid, 5, '71');   // אש: 1, 3, 5 · קרח: 2, 4 (לסירוגין)
     const s0 = await S.host(gid);
@@ -127,34 +136,29 @@ async function loud() {
     let s = await S.control(gid, 'next');
     check('first team item: teams stage', s.stage === 'teams', s.stage);
     await p1.send();
-    check('teams stage: waiting, no team announcement yet (not during the draw screen)', p1.lastVar?.startsWith('wait_') && !p1.has('אתם בקבוצת'), p1.last);
+    check('teams stage: waiting, no team announcement yet', waiting(p1) && !p1.has('אתם בקבוצת'), p1.last);
     await p1.press('5');
-    check('press during the teams stage → "לא נקלט נסה שוב"', p1.has('לא נקלט נסה שוב') && p1.lastVar?.startsWith('wait_'), p1.last);
+    check('press during the teams stage → "לא נקלט נסה שוב"', p1.has('לא נקלט נסה שוב') && waiting(p1), p1.last);
     s = await S.control(gid, 'next');
-    check('round live', s.stage === 'team' && s.team.kind === 'number', s.stage);
+    check('round live (single)', s.stage === 'team' && s.team.kind === 'number' && s.team.single === true, s.stage);
     await p1.send();
-    check('round start: "אתם בקבוצת האש" + "סבב קבוצתי" + how to press, team_ read', p1.team && p1.has('אתם בקבוצת האש') && p1.has('סבב קבוצתי!')
-      && p1.has('הקישו מספר וסולמית'), p1.last);
+    check('round start: team + "סבב קבוצתי" + "ניחוש אחד" + how to press', p1.team && p1.has('אתם בקבוצת האש') && p1.has('סבב קבוצתי!')
+      && p1.has('ניחוש אחד לכל שחקן') && p1.has('הקישו מספר וסולמית'), p1.last);
     check('number read: max = answer digits (3), window ≤ YEMOT_TEAM_SEC, one try', p1.max === 3 && p1.sec === TEAM_SEC && p1.ops[10] === '1', p1.ops);
-    check('feedback inside the read (can type the next guess while it plays)', p1.prompt.includes('אתם בקבוצת האש') && p1.said === '', p1.last);
     await p2.send();
     check('ice player: "אתם בקבוצת הקרח"', p2.team && p2.has('אתם בקבוצת הקרח'), p2.last);
-    await p1.press('100');
-    check('fire far → "קפוא" (no trend on the first guess)', p1.team && p1.prompt === 't-קפוא', p1.last);
-    await p2.press('100');
-    check('ice far → "רותח" (inverted words)', p2.team && p2.prompt === 't-רותח', p2.last);
     await p1.press('900');
-    check('fire closer → "רותח התחממת"', p1.prompt === 't-רותח התחממת', p1.last);
-    await p2.press('900');
-    check('ice closer → "קפוא התקררת"', p2.prompt === 't-קפוא התקררת', p2.last);
-    await p1.press('950');
-    check('same team, no repeated intro / announcement', p1.team && !p1.has('אתם בקבוצת') && !p1.has('סבב קבוצתי'), p1.last);
-    await p1.timeout();
-    check('empty window (None) → a new guess window, silent', p1.team && p1.prompt === 'm-1292' && p1.said === '', p1.last);
+    check('guess taken: "הניחוש נקלט" (no heat word), then waiting', p1.has('הניחוש נקלט') && !p1.has('רותח') && waiting(p1), p1.last);
+    await p1.press('969');
+    check('second press while waiting → "כבר ניחשת", not counted', p1.has('כבר ניחשת בסבב הזה') && waiting(p1), p1.last);
+    await p1.send();
+    check('after the guess: no new guess window', waiting(p1), p1.last);
+    await p2.press('100');
+    check('ice guess taken', p2.has('הניחוש נקלט') && waiting(p2), p2.last);
     let h = await S.host(gid);
-    check('host: 5 guesses, 2 players guessed', h.team.guesses === 5 && h.team.guessed === 2, [h.team.guesses, h.team.guessed]);
+    check('host: one guess each (2 guesses, 2 players)', h.team.guesses === 2 && h.team.guessed === 2 && h.team.last[p1.id].text === '900', h.team);
 
-    // ניחוש שנקטע: "96" הגיע בסוף החלון (בלי סולמית) → מחכים לספרה נוספת → "9" → 969 = פגיעה
+    // ניחוש שנקטע: "96" הגיע בסוף החלון (בלי סולמית) → מחכים לספרה נוספת → "9" → 969
     await p3.send();
     await p3.timeout();
     check('p3: silent guess window', p3.team && p3.prompt === 'm-1292', p3.last);
@@ -164,19 +168,23 @@ async function loud() {
     h = await S.host(gid);
     check('held guess not submitted yet', !h.team.last[p3.id], h.team.last[p3.id]);
     await p3.press('9');
-    check('joined "96"+"9" = 969 → "פגעת! הסבב לקבוצת האש!"', p3.has('פגעת! הסבב לקבוצת האש!'), p3.last);
-    check('hitter: points incl. bonus (150), no repeated "ניצחה"', p3.has('קיבלת 150 נקודות') && !p3.has('ניצחה בסבב'), p3.last);
+    check('joined "96"+"9" = 969 → taken, no early win', p3.has('הניחוש נקלט') && !p3.has('פגעת'), p3.last);
     h = await S.host(gid);
-    check('round decided for fire by p3', h.stage === 'team_end' && h.team.result.team === 'fire' && h.team.result.pid === p3.id, h.team.result);
-    await p2.press('969');
-    check('guess after the end → "הסבב הסתיים" + "קבוצת האש ניצחה בסבב", back to waiting', p2.has('הסבב הסתיים') && p2.has('קבוצת האש ניצחה בסבב')
-      && !p2.has('קיבלת') && p2.lastVar?.startsWith('wait_'), p2.last);
-    await p1.press('None');
-    check('fire player who guessed: "קבוצת האש ניצחה בסבב" + "קיבלת 100 נקודות"', p1.has('קבוצת האש ניצחה בסבב') && p1.has('קיבלת 100 נקודות'), p1.last);
+    check('exact hit does not end the round', h.stage === 'team' && h.team.last[p3.id].text === '969', h.stage);
+    await p4.send();
+    await p4.press('200');
     await p5.send();
-    check('fire player who did not guess: no points, told why', p5.has('קבוצת האש ניצחה בסבב') && p5.has('נקודות מקבל רק מי שניחש'), p5.last);
-    await p5.send();
-    check('end news only once', !p5.has('ניצחה בסבב'), p5.last);
+    await p5.press('950');
+    check('everyone guessed → team_end', await waitStage(S, gid, 'team_end'));
+    h = await S.host(gid);
+    check('round decided for fire by averages', h.team.result.team === 'fire' && h.team.result.single === true && h.team.result.timeout === false, h.team.result);
+    await p2.send();
+    const iceAvg = Math.round(h.team.result.teams.ice.avg);
+    check('ice guesser: "קבוצת האש ניצחה בסבב" + team avg points', p2.has('קבוצת האש ניצחה בסבב') && p2.has(`קיבלת ${iceAvg} נקודות`), [p2.last, iceAvg]);
+    await p3.send();
+    check('fire guesser: fire avg points', p3.has('קבוצת האש ניצחה בסבב') && p3.has(`קיבלת ${Math.round(h.team.result.teams.fire.avg)} נקודות`), p3.last);
+    await p3.send();
+    check('end news only once', !p3.has('ניצחה בסבב'), p3.last);
 
     // --- סבב 2: מילה ---
     s = await S.until(gid, 'team');
@@ -187,32 +195,93 @@ async function loud() {
     check('word: max = word length (4), "הקישו 4 ספרות לפי סדר האותיות", no new team announcement', p1.team && p1.max === 4
       && p1.has('הקישו 4 ספרות לפי סדר האותיות') && !p1.has('אתם בקבוצת'), p1.last);
     await p1.press('12');
-    check('word: 2 digits (ended with #, early) → invalid, told how many', p1.has('הקישו 4 ספרות 1 עד 9') && p1.team, p1.last);
+    check('word: 2 digits → invalid, told how many, asked again', p1.has('הקישו 4 ספרות 1 עד 9') && p1.team, p1.last);
     const wrong = right.split('').reverse().join('') === right ? '9999' : right.split('').reverse().join('');
     await p1.press(wrong);
-    check('word: a wrong guess → a heat word', ['רותח', 'חם', 'פושר', 'קר', 'קפוא'].some((w) => p1.prompt.startsWith(`t-${w}`)), p1.last);
+    check('word: a guess → taken, waiting', p1.has('הניחוש נקלט') && waiting(p1), p1.last);
     // שחזור שיחה (השרת "שכח" אותה): שיחה חדשה של אותו טלפון עם ניחוש ממתין – נקלט כניחוש בסבב
     const rec = new Phone(S, p4.phone, 'L-recovered');
     rec.params[`team_${qw.id}_90`] = right;
     await rec.send();
-    check('recovered call: pending team_ value counts as a guess → hit for ice', rec.has('פגעת! הסבב לקבוצת הקרח!'), rec.last);
+    check('recovered call: pending team_ value counts as a guess', rec.has('הניחוש נקלט'), rec.last);
     h = await S.host(gid);
-    check('word round decided for ice by p4', h.team.result?.team === 'ice' && h.team.result.pid === p4.id, h.team.result);
+    check('word: p4 guessed the word', h.team.last[p4.id]?.text === 'גחלת' && h.team.last[p4.id].exact === true, h.team.last);
+    await S.control(gid, 'reveal');
 
-    // --- סבב 3: המנחה מכריעה (הכי קרוב) ---
+    // --- סבב 3: המנחה מכריעה (לפי הממוצעים) ---
     s = await S.until(gid, 'team');
     await p1.send();
     await p1.press('400');
     await p2.send();
-    await p2.press('450');
+    await p2.press('480');
     s = await S.control(gid, 'reveal');
-    check('host decides → team_end, ice closest', s.stage === 'team_end' && s.team.result.team === 'ice' && s.team.result.timeout === true, s.team.result);
-    await p2.press('None');
-    check('decided by the host: "נגמר הזמן" + "קבוצת הקרח ניצחה בסבב" + points', p2.has('נגמר הזמן') && p2.has('קבוצת הקרח ניצחה בסבב') && p2.has('קיבלת 100 נקודות'), p2.last);
+    check('host decides → team_end, ice (higher average)', s.stage === 'team_end' && s.team.result.team === 'ice' && s.team.result.timeout === true, s.team.result);
+    await p2.send();
+    check('decided by the host: "קבוצת הקרח ניצחה בסבב" + points', p2.has('קבוצת הקרח ניצחה בסבב') && p2.has('קיבלת'), p2.last);
+    await p5.send();
+    check('player who did not guess: no points, told why', p5.has('קבוצת הקרח ניצחה בסבב') && p5.has('נקודות מקבל רק מי שניחש'), p5.last);
     s = await S.control(gid, 'next');
-    await p1.press('None');
+    await p1.send();
     check('chapter end right after the last team item: team news once, then the chapter', s.stage === 'chapter_end' && p1.has('קבוצת הקרח ניצחה בסבב')
       && p1.has('בטבלת הערב'), [s.stage, p1.last]);
+    const logs = S.child.log;
+    check('server: no yemot errors', !logs.includes('yemot error'), logs.slice(-600));
+  } finally {
+    S.stop();
+  }
+}
+
+// ---------- שאלת מילה בטלפון: ניחוש אישי ובום מילה (מצב רגיל) ----------
+async function words() {
+  const S = server(3975, false);
+  await S.start();
+  try {
+    const qa = await S.q(WORD({ text: 'מילה אישית', time_limit_sec: 60 }));
+    const qb = await S.q(WORD({ text: 'בום מילה', word: 'מים', decoys: '', code: '121' }));
+    const gid = await S.game('מילים', [{ question_id: qa.id, chapter: 1, mode: 'individual' }, { question_id: qb.id, chapter: 1, mode: 'boom' }],
+      { finalists: 2 });
+    await S.control(gid, 'start');
+    const [a, b, c] = await joinAll(S, gid, 3, '75');
+    await S.control(gid, 'chapter');
+    let s = await S.until(gid, 'open');
+    check('word individual: open stage, question.board on the host', s.question.type === 'word' && s.question.board.length === 4, s.question);
+    await a.send();
+    check('word individual: wrd_ read, max 4, "הקישו 4 ספרות לפי סדר האותיות"', a.lastVar?.startsWith('wrd_') && a.max === 4
+      && a.has('הקישו 4 ספרות לפי סדר האותיות'), a.last);
+    await a.press('12');
+    check('word individual: 2 digits → invalid, asked again', a.has('הקישו 4 ספרות 1 עד 9') && a.lastVar?.startsWith('wrd_'), a.last);
+    await a.press('1230');
+    check('word individual: digit 0 → invalid, asked again', a.has('הקישו 4 ספרות 1 עד 9') && a.lastVar?.startsWith('wrd_'), a.last);
+    const h = await S.host(gid);
+    const board = h.question.board;
+    const key = [...'גחלת'].map((l) => board.tiles.indexOf(l) + 1).join('');
+    await a.press(key);
+    check('word individual: right digits → "קלטנו את התשובה", waiting', a.has('קלטנו את התשובה') && waiting(a), a.last);
+    await a.press(key);
+    check('word individual: again while waiting → "כבר ענית"', a.has('כבר ענית'), a.last);
+    await b.send();
+    await b.press(key.split('').reverse().join(''));
+    await c.send();
+    await S.control(gid, 'close');
+    s = await S.control(gid, 'reveal');
+    const ra = s.responses.find((r) => r.player_id === a.id);
+    check('reveal: responses carry text / marks / percent', ra && ra.text === 'גחלת' && ra.percent === 100 && ra.marks.every((m) => m === 'hit'), s.responses);
+    // בום מילה
+    s = await S.until(gid, 'boom');
+    check('word boom: boom.kind word, board, digits 3', s.boom.kind === 'word' && s.boom.board.length === 3 && s.boom_digits === 3 && s.boom.word === 'מים', s.boom);
+    const fin = s.boom.finalists;
+    const P = [a, b, c].filter((p) => fin.includes(p.id));
+    await P[0].send();
+    check('word boom: "שאלת בום!" + "הקישו 3 ספרות", max 3', P[0].has('שאלת בום!') && P[0].has('הקישו 3 ספרות לפי סדר האותיות') && P[0].max === 3, P[0].last);
+    await P[0].press('12');
+    check('word boom: wrong length → invalid', P[0].has('הקישו 3 ספרות 1 עד 9'), P[0].last);
+    await P[0].press('212');
+    check('word boom: a guess → heat word', ['רותח', 'חם', 'פושר', 'קר', 'קפוא'].some((w) => P[0].has(w)), P[0].last);
+    await P[0].press('121');
+    check('word boom: exact → "פגעת!"', P[0].has('פגעת!'), P[0].last);
+    const end = await S.host(gid);
+    check('word boom decided: winner, word shown', end.boom.winner_id === P[0].id && end.boom.word === 'מים' && end.boom.guesses.length === 2
+      && end.boom.guesses[1].text === 'מים' && end.boom.guesses[0].trend === null && end.boom.guesses[1].trend === 'warmer', end.boom);
     const logs = S.child.log;
     check('server: no yemot errors', !logs.includes('yemot error'), logs.slice(-600));
   } finally {
@@ -227,7 +296,7 @@ async function quiet() {
   try {
     const qn = await S.q(NUM());
     const qn2 = await S.q(NUM({ text: 'שני', answer_value: 300 }));
-    const gid = await S.game('שקט', [{ question_id: qn.id, chapter: 1 }, { question_id: qn2.id, chapter: 1 }], { team_mode: 'draw' });
+    const gid = await S.game('שקט', [T(qn.id), T(qn2.id)], { teams: true, team_mode: 'draw' });
     await S.control(gid, 'start');
     const P = await joinAll(S, gid, 4, '72');
     await S.control(gid, 'chapter');
@@ -238,16 +307,17 @@ async function quiet() {
     await fire.send();
     check('quiet: team announcement only (no instructions)', fire.team && fire.has('אתם בקבוצת האש') && !fire.has('סבב קבוצתי') && !fire.has('הקישו'), fire.last);
     await fire.press('100');
-    check('quiet: heat word only, no trend ("קפוא")', fire.prompt === 't-קפוא', fire.last);
+    check('quiet: guess → ACK only, then waiting', fire.has(ACK) && !fire.has(NACK) && !fire.has('קפוא') && waiting(fire), fire.last);
     await fire.press('900');
-    check('quiet: "רותח" without "התחממת"', fire.prompt === 't-רותח', fire.last);
+    check('quiet: second press → "כבר ענית"', fire.has('כבר ענית') && waiting(fire), fire.last);
     await ice.send();
     await ice.press('abc');
     check('quiet: invalid press (no digits) → silent new window', ice.team && ice.prompt === 'm-1292', ice.last);
     await ice.press('969');
-    check('quiet: a hit is still announced', ice.has('פגעת! הסבב לקבוצת הקרח!'), ice.last);
+    check('quiet: guess → ACK', ice.has(ACK) && waiting(ice), ice.last);
+    s = await S.control(gid, 'reveal');
     await fire.press('968');
-    check('quiet: guess after the end → NACK, no end news', fire.has(NACK) && !fire.has('ניצחה'), fire.last);
+    check('quiet: press after the end → NACK, no end news', fire.has(NACK) && !fire.has('ניצחה'), fire.last);
     s = await S.control(gid, 'next');
     check('draw mode: teams stage before every team item', s.stage === 'teams', s.stage);
     s = await S.until(gid, 'team');
@@ -256,9 +326,9 @@ async function quiet() {
       P.map((ph) => ph.last));
     await S.control(gid, 'pause');
     await P[0].press('300');
-    check('paused: guess not taken ("המשחק מוקפא"), waiting', P[0].has('המשחק מוקפא') && P[0].lastVar?.startsWith('wait_'), P[0].last);
+    check('paused: guess not taken ("המשחק מוקפא"), waiting', P[0].has('המשחק מוקפא') && waiting(P[0]), P[0].last);
     await P[0].press('300');
-    check('paused: a second press → NACK', P[0].has(NACK) && P[0].lastVar?.startsWith('wait_'), P[0].last);
+    check('paused: a second press → NACK', P[0].has(NACK) && waiting(P[0]), P[0].last);
     const h = await S.host(gid);
     check('paused: nothing recorded', !h.team.last[P[0].id], h.team.last);
     await S.control(gid, 'resume');
@@ -274,6 +344,7 @@ async function quiet() {
 (async () => {
   try {
     await loud();
+    await words();
     await quiet();
   } catch (err) {
     console.error(err);
