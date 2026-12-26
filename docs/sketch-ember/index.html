@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>7-בום, מקרח לאש</title>
+<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. כדור קרח אחד מלווה את כל הגלילה, מתחמם עם כל ניחוש עד שהוא הופך לאש ומתפוצץ בבום. עיצוב כהה, נקי וקלאסי. Hebrew trivia game landing page prototype, scroll story, WebGL sphere, ice to fire.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
+<link rel="preload" href="fonts/heebo-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<canvas id="ball" aria-hidden="true"></canvas>
+<p id="read" aria-hidden="true"></p>
+
+<header>
+  <div class="bar">
+    <a class="logo" href="#main" aria-label="7-בום, לראש הדף"><img src="img/logo.svg" alt="7-בום" width="78" height="44"></a>
+    <nav aria-label="ראשי"><a href="#how">איך זה עובד</a><a href="#kinds">השאלות המיוחדות</a><a href="#where">למי זה מתאים</a></nav>
+    <a class="btn small" href="#start">הרשמה</a>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <div class="copy">
+      <h1>כל ערב מתחיל קפוא</h1>
+      <p class="lead">7-בום הוא משחק טריוויה חי שמחמם את כל האולם. משחקים מכל טלפון, גם כשר.</p>
+      <p class="cta"><a class="btn" href="#start">התחילו בחינם</a><a class="link" href="#kinds">איך זה נראה</a></p>
+    </div>
+    <i class="spot" data-t="0" aria-hidden="true"></i>
+  </section>
+
+  <section class="scene" id="how">
+    <div class="copy">
+      <h2>ואז כולם מרימים טלפון</h2>
+      <p class="lead">שיחה רגילה, מכל מכשיר. מקישים את קוד המשחק, וכבר נמצאים בפנים.</p>
+    </div>
+    <i class="spot" data-t=".12" aria-hidden="true"></i>
+  </section>
+
+  <section class="scene flip">
+    <div class="copy">
+      <h2>שאלה אחת, ומשהו נדלק</h2>
+      <p class="lead">כולם רואים אותה על המסך, וכל אחד עונה במקשי הטלפון שלו. גם הדוד השקט מהשולחן האחרון.</p>
+    </div>
+    <i class="spot" data-t=".3" aria-hidden="true"></i>
+  </section>
+
+  <section class="heat" id="heat" aria-label="שאלת הבום: כמה שנים חי מתושלח? הניחושים מתחממים עד 969, ואז בום">
+    <div class="stage" aria-hidden="true">
+      <h2>כמה שנים חי מתושלח?</h2>
+      <i class="spot" data-hold data-t=".34"></i>
+      <p class="guess"><b id="num">120</b><span id="word">קפוא</span></p>
+      <p class="boom" id="boom">בום!</p>
+    </div>
+  </section>
+
+  <section class="screen">
+    <i class="spot" data-t="1" aria-hidden="true"></i>
+    <div class="copy">
+      <h2>עכשיו כל האולם בוער</h2>
+      <p class="lead">מי שקרוב לתשובה עולה אל האש. מי שרחוק, הקרח משיג אותו.</p>
+    </div>
+    <figure><img src="img/elimination.jpg" width="1600" height="900" alt="מסך המשחק: השחקנים מסודרים לפי הקרבה לתשובה, וקו הקרח עולה ומדיח את האחרונים"></figure>
+  </section>
+
+  <section class="kinds" id="kinds">
+    <h2>ארבע שאלות שיש רק כאן</h2>
+    <div class="pair">
+      <ol id="rows">
+        <li><i class="spot" data-t=".96" aria-hidden="true"></i><h3>שאלת הבום</h3><p>מספר סודי, ורמז אחד בלבד: כמה חם וכמה קר. הראשון שפוגע לוקח את הפרק.</p><img src="img/boom.jpg" width="1600" height="900" alt="מסך שאלת הבום: שחקני הגמר והניחושים שלהם" loading="lazy"></li>
+        <li><i class="spot" data-t=".96" aria-hidden="true"></i><h3>שדה מוקשים</h3><p>תשע תשובות על מקשי הטלפון. תשובה נכונה בוערת, ומי שעולה על מוקש קופא.</p><img src="img/mines.jpg" width="1600" height="900" alt="מסך שדה מוקשים: לוח של תשע תשובות" loading="lazy"></li>
+        <li><i class="spot" data-t=".96" aria-hidden="true"></i><h3>אש נגד קרח</h3><p>האולם מתחלק לשתי קבוצות, וכולם מנחשים יחד. גם מי שכבר הודח.</p><img src="img/teams.jpg" width="1600" height="900" alt="מסך אש נגד קרח: שתי קבוצות והמספר הסודי" loading="lazy"></li>
+        <li><i class="spot" data-t=".96" aria-hidden="true"></i><h3>ניחוש מילה</h3><p>רמז ותשע אותיות. מקישים את המילה לפי הסדר, ושומעים כמה התקרבתם.</p><img src="img/word.jpg" width="1600" height="900" alt="מסך ניחוש מילה: רמז ואותיות על המקשים" loading="lazy"></li>
+      </ol>
+      <div class="view" id="view" aria-hidden="true"><img src="img/boom.jpg" alt=""><img src="img/mines.jpg" alt=""><img src="img/teams.jpg" alt=""><img src="img/word.jpg" alt=""></div>
+    </div>
+  </section>
+
+  <section class="where" id="where">
+    <i class="spot" data-t="1" aria-hidden="true"></i>
+    <p id="lit">לזוגות, למשפחות, לקבוצות ולמוסדות. שבע ברכות, בר מצווה, מסיבת חנוכה או ערב לכל בית הספר. משניים ועד כמאה משתתפים, בלי אפליקציה ובלי אינטרנט. רק טלפון, מסך אחד, והרבה מאוד חום.</p>
+  </section>
+
+  <section class="end" id="start">
+    <div class="copy">
+      <h2>תדליקו את הערב הבא</h2>
+      <p class="lead">נרשמים בחינם, ובונים משחק בכמה דקות.</p>
+      <p class="cta"><a class="btn" href="#start">התחילו בחינם</a></p>
+    </div>
+    <i class="spot" data-t="1" data-rise aria-hidden="true"></i>
+  </section>
+</main>
+
+<footer><p>© 2026 7-בום</p><p>סקיצה לעיצוב. הכפתורים אינם פעילים.</p></footer>
+<script src="ember.js"></script>
+</body>
+</html>
