@@ -498,11 +498,13 @@ function moveRefs(from, to, gameIds = null) {
   }
 }
 
-function keepPlayed(id) {
+// גם במחיקה מהמאגר (routes/questions.js): המשחקים ששיחקו את השאלה עוברים להעתק השמור, והשאלה עצמה עוברת לארכיון.
+// action – מה מנסים לעשות, להודעת השגיאה כשהשאלה מוצגת עכשיו במשחק פעיל
+function keepPlayed(id, action = 'לשנות לה את הסוג') {
   const games = gamesOf(id).filter((g) => (g.status !== 'draft' && g.idx <= g.current_q_index)
     || db.prepare('SELECT 1 FROM answers WHERE game_id = ? AND question_id = ? LIMIT 1').get(g.id, id));
   const now = games.find((g) => g.status === 'live' && g.idx === g.current_q_index);
-  if (now) throw new QuestionError(`השאלה מוצגת עכשיו במשחק "${now.name}". אפשר לשנות לה את הסוג אחרי שהמשחק יעבור לשאלה הבאה`, 409);
+  if (now) throw new QuestionError(`השאלה מוצגת עכשיו במשחק "${now.name}". אפשר ${action} אחרי שהמשחק יעבור לשאלה הבאה`, 409);
   const answered = db.prepare('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1').get(id);
   if (!games.length && !answered) return 0;
 

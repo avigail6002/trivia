@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -77,7 +77,8 @@ export default function Layout() {
       <LockBanner />
       <main className="container">
         <div className="page-anim" key={pageKey}>
-          <Outlet context={{ badge }} />
+          {/* הדפים נטענים בקבצים נפרדים (App.jsx) – בזמן הטעינה הסרגל נשאר, ורק אזור התוכן ריק לרגע */}
+          <Suspense fallback={null}><Outlet context={{ badge }} /></Suspense>
         </div>
       </main>
     </UnlockProvider>

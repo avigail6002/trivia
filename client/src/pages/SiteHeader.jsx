@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Link, NavLink } from 'react-router';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
@@ -7,7 +7,9 @@ import { makeContent, PAGES } from './landingContent.js';
 import { previewOn } from './ComingSoon.jsx';
 import '../styles/landing.css';
 
-// התפריט העליון של האתר הציבורי – משותף לדף הנחיתה ולדפי הכניסה וההרשמה (Login.jsx)
+// התפריט העליון והתחתית של האתר הציבורי – משותפים לדף הנחיתה, לבלוג (Blog.jsx) ולדפי הכניסה וההרשמה (Login.jsx).
+// בטלפון ובחלון צר (עד 900px) הקישורים לדפים מתקפלים לתפריט "המבורגר": כפתור ☰ שפותח רשימה מתחת לסרגל.
+// הכפתור נגיש (aria-expanded / aria-controls), Escape ולחיצה מחוץ לתפריט סוגרים אותו, ומעבר דף סוגר אותו מעצמו
 
 // התוכן מהשרת – בדרך כלל כבר בתוך הדף (client/src/boot.js). ready=false רק כשהוא עוד בדרך:
 // אז לא מציגים טקסט בכלל, כדי שברירות המחדל לא יהבהבו לפני הטקסט הערוך.
@@ -27,17 +29,41 @@ export default function SiteHeader() {
   const cfg = usePublicData('config', '/api/public/config');
   // מצב "בקרוב": דפי האתר וההרשמה סגורים לציבור – רק הלוגו (והכניסה)
   const closed = cfg?.mode === 'soon' && !account && !previewOn();
-  const links = ready && !closed ? navPages(c) : [];
+  const links = ready && !closed
+    ? [...navPages(c).map((p) => ({ id: p.id, path: p.path })), ...(c.show('nav.blog') ? [{ id: 'blog', path: '/blog' }] : [])]
+    : [];
+
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const headerRef = useRef(null);
+  const buttonRef = useRef(null);
+  const { pathname } = useLocation();
+
+  // מעבר לדף אחר – התפריט נסגר
+  useEffect(() => { setOpen(false); }, [pathname]);
+  // התפריט פתוח: Escape סוגר (והפוקוס חוזר לכפתור), לחיצה מחוץ לסרגל סוגרת
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus(); } };
+    const onDown = (e) => { if (!headerRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [open]);
+
+  const loggedOut = authReady && ready && !account;
 
   return (
-    <header className="ln-header">
-      <div className="ln-wrap ln-header-in">
+    <header className="ln-header" ref={headerRef}>
+      <div className="ln-wrap ln-header-in ln-header-site">
         <Link to="/" className="ln-brand" aria-label="7-בום – דף הבית">
           <Logo7Boom height={48} animated title="7-בום" />
         </Link>
         {links.length > 0 && (
-          <nav className="ln-nav ln-nav-pages" aria-label="ניווט ראשי">
+          <nav id={menuId} className="ln-nav ln-nav-pages" aria-label="ניווט ראשי" data-open={open || undefined}>
             {links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
+            {/* בטלפון צר מאוד "כניסה" עוברת מהסרגל לתוך התפריט */}
+            {loggedOut && <NavLink to="/login" className="ln-menu-login">{c.t('nav.login')}</NavLink>}
           </nav>
         )}
         {/* מצב הכניסה או התוכן עוד לא ידועים (קורה רק כשהם לא הגיעו בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
@@ -49,7 +75,43 @@ export default function SiteHeader() {
             {!closed && c.show('nav.signup') && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.signup')}</NavLink>}
           </>)}
         </div>
+        {links.length > 0 && (
+          <button
+            ref={buttonRef}
+            type="button"
+            className="ln-burger"
+            aria-expanded={open}
+            aria-controls={menuId}
+            aria-label={open ? 'סגירת התפריט' : 'פתיחת התפריט'}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="ln-burger-bars" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </header>
+  );
+}
+
+// התחתית של האתר הציבורי: הדפים, הבלוג והמסמכים המשפטיים
+export function SiteFooter({ c }) {
+  const pages = PAGES.filter((p) => c.pageShown(p.id));
+  return (
+    <footer className="ln-footer">
+      <div className="ln-wrap ln-footer-in">
+        <Logo7Boom height={36} title="7-בום" />
+        <nav className="ln-footer-nav" aria-label="דפי האתר">
+          <Link to="/">{c.t('footer.links', 'home')}</Link>
+          {pages.map((p) => <Link key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</Link>)}
+          <Link to="/blog">{c.t('footer.links', 'blog')}</Link>
+        </nav>
+        <nav className="ln-footer-nav" aria-label="מסמכים">
+          <Link to="/terms">{c.t('footer.links', 'terms')}</Link>
+          <Link to="/privacy">{c.t('footer.links', 'privacy')}</Link>
+          <Link to="/accessibility">הצהרת נגישות</Link>
+        </nav>
+        {c.show('footer.copy') && <p className="ln-copy">{c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear()))}</p>}
+      </div>
+    </footer>
   );
 }

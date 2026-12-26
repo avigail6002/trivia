@@ -227,7 +227,7 @@ async function run() {
   // ---------- מסמכים משפטיים ----------
   r = await fetch(BASE + '/api/public/legal/terms').then((x) => x.json());
   check('legal: public default terms, draft, vars filled', r.title === 'תנאי שימוש' && r.draft === true
-    && r.intro.includes('[שם העוסק') && !/\{operator\}/.test(JSON.stringify(r)), r.intro);
+    && r.intro.includes('7בום') && !/\{operator\}/.test(JSON.stringify(r)), r.intro);
   check('legal: unknown doc → 404', (await fetch(BASE + '/api/public/legal/zzz')).status === 404);
   check('legal: admin-only', (await A2.api('PUT', '/api/admin/legal', { draft: false })).status === 403);
   r = await admin.get('/api/admin/legal');
@@ -244,7 +244,7 @@ async function run() {
     && r.sections.at(-1).p.length === 2 && JSON.stringify(r).includes('ירושלים') && /^\d\d\/\d\d\/\d{4}$/.test(r.updated), r);
   await admin.api('PUT', '/api/admin/legal', { docs: { terms: null }, vars: { operator: '', city: '' }, draft: true });
   r = (await admin.get('/api/admin/legal')).data;
-  check('legal: reset to defaults', !r.docs.terms.custom && r.vars.operator.startsWith('[') && r.draft === true, r.vars);
+  check('legal: reset to defaults', !r.docs.terms.custom && r.vars.operator === require('../shared/legal-content.json').vars.operator.text && r.draft === true, r.vars);
 
   // ---------- כרטיס לקוח: תשלום לכל משחק ופניות ----------
   const accs = (await admin.get('/api/admin/accounts?q=a2%40test.local')).data;

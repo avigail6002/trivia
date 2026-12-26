@@ -3,7 +3,7 @@
    כל הצבעים והגופנים מוגדרים כאן במשתנים: שינוי במקום אחד משנה את כל המערכת
    (מסך ההקרנה משתמש בקובץ screen.css נפרד)
    ============================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Assistant:wght@400;600;700&display=swap');
+/* הגופנים נטענים פעם אחת ב-client/index.html (בלי @import כאן – הוא חוסם את הצגת הדף בבקשה נוספת) */
 
 :root {
   --navy: #1B2A41;
@@ -1821,7 +1821,10 @@ a.code-chip { text-decoration: none; }
 .cust-stats .stat-small { font-size: 1.05rem; }
 .card-title, .card h2[id] { scroll-margin-top: 16px; }
 /* עורך המשחק: פרקים עם / בלי הדחות, הגדרות לכל בום */
-.chapter-mode { margin-inline-start: auto; }
+.chapter-head { flex-wrap: wrap; row-gap: 6px; }
+.chapter-head .ch-break { flex-basis: 100%; height: 0; }
+.chapter-mode { margin-inline-start: 34px; }
+.chapter-head .chapter-status { margin-inline-start: auto; }
 .chapter.is-noelim { border-inline-start: 4px solid #3EA6E0; }
 .chapter.is-elim { border-inline-start: 4px solid var(--gold); }
 .chapter-explain { margin: 4px 0 8px; }
@@ -2083,7 +2086,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
   background: linear-gradient(90deg, #EEF5FD, #FFFDF8 30%, #FFFDF8 70%, #FFF4EA);
 }
 .team-settings h3 { margin: 0 0 4px; font-family: var(--font-head); color: var(--navy); }
-.team-mode-cards { grid-template-columns: repeat(3, 1fr); }
+.team-mode-cards { grid-template-columns: repeat(2, 1fr); }
 /* סוג המשחק: שלושה כרטיסים קטנים בשורה אחת */
 .game-kind-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .game-kind-cards .choice { padding: 7px 10px; padding-inline-start: 32px; }
@@ -2584,3 +2587,35 @@ a.feed-text:hover { color: var(--navy); text-decoration: underline; text-decorat
   .kpi, .rv-bar, .live-dot { animation: none; }
   .todo-item:hover, a.kpi:hover, .todo-item:hover .todo-go { transform: none; }
 }
+.pick-all { margin: 4px 0 6px; padding: 6px 10px; background: var(--gold-pale); border-radius: 8px; }
+
+/* ===== ניהול הבלוג (manage/BlogEditor.jsx) ===== */
+.be-table td { vertical-align: middle; }
+.be-thumb { display: block; width: 96px; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 6px; border: 1px solid var(--line, #E4DCCB); }
+.be-thumb-none { display: grid; place-items: center; color: var(--muted); background: #F4F1EA; }
+.be-index { padding: 12px 16px; }
+.be-index summary { cursor: pointer; padding: 4px 0; }
+.be-index form { margin-top: 12px; }
+.be-editor { display: grid; gap: 16px; padding-bottom: 72px; }
+.be-card { padding: 18px 20px; }
+.be-card > h2 { font-size: 1.15rem; margin: 0 0 12px; }
+.be-over { color: var(--burgundy, #8B1E2D); font-weight: 700; }
+.be-slug { display: flex; align-items: stretch; }
+.be-slug span { display: grid; place-items: center; padding: 0 8px; background: #F4F1EA; border: 1px solid var(--line, #E4DCCB); border-inline-end: 0; border-radius: 8px 0 0 8px; color: var(--muted); font-family: monospace; }
+.be-slug input { flex: 1; border-radius: 0 8px 8px 0; font-family: monospace; }
+.be-section { border: 1px solid var(--line, #E4DCCB); border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; display: grid; gap: 10px; }
+.be-section legend { font-weight: 700; padding: 0 6px; color: var(--muted); }
+.be-row { display: flex; align-items: center; gap: 8px; }
+.be-row > input, .be-row > select { flex: 1; }
+.be-h { font-weight: 700; font-size: 1.05rem; }
+.be-block { display: grid; gap: 6px; padding: 10px; border-radius: 8px; background: #FBF9F4; border: 1px dashed var(--line, #E4DCCB); }
+.be-block .hint { margin: 0; }
+.be-tools { display: inline-flex; gap: 2px; flex: none; }
+.be-drop:hover { color: var(--burgundy, #8B1E2D); }
+.be-related { display: grid; gap: 6px; }
+.be-image { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
+.be-image-preview { width: min(360px, 100%); aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 10px; border: 1px solid var(--line, #E4DCCB); }
+.be-image-empty { display: grid; place-items: center; color: var(--muted); background: #F4F1EA; }
+.be-image-side { flex: 1; min-width: 220px; }
+.be-savebar.is-clean { opacity: .85; }
+.be-savebar .btn-outline { color: #fff; border-color: rgba(255, 255, 255, .6); background: transparent; }

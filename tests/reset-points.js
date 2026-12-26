@@ -109,6 +109,9 @@ async function run() {
   const winner = byName(h, 'ראובן');
   check('boom won: chapter_end, win + bonus in the evening score', h.stage === 'chapter_end' && winner.chapter_wins === 1 && winner.evening_score > 500, { stage: h.stage, winner });
   const pointsX2 = byName(h, 'שמעון').evening_score;
+  const totalOf = async (q, pid) => (await admin.get('/api/players' + q)).data.find((p) => p.id === pid)?.total_points;
+  const totals = [await totalOf(`?game=${gX.id}`, id1), await totalOf('', id1), await totalOf('?owner=all', id1)];
+  check('players page: the boom bonus is counted, same as the host board (one game / mine / all)', totals.every((t) => Math.abs(t - winner.evening_score) < 1e-6), { totals, evening: winner.evening_score });
   await p1.hangup(); await p2.hangup();
   await admin.post(`/api/games/${gX.id}/end`);
 
@@ -179,6 +182,24 @@ async function run() {
   pl = (await admin.get('/api/players?owner=all')).data;
   check('every game (all): everyone at 0', r.data.reset === 1 && pl.every((p) => p.total_points === 0), { r: r.data, pl });
   await z1.hangup(); await z2.hangup();
+
+  // ---------- שחקן שכל הנקודות שלו הן בונוס הבום ----------
+  const gB = (await admin.post('/api/games', { name: 'רק בום', question_ids: [boom.id] })).data;
+  await admin.post(`/api/games/${gB.id}/players`, { player_ids: [id1, id2] });
+  await admin.post(`/api/games/${gB.id}/start`);
+  const codeB = (await admin.get(`/api/games/${gB.id}`)).data.join_code;
+  const b1 = new Phone('0521111111', 'b1');
+  const b2 = new Phone('0522222222', 'b2');
+  await b1.join(codeB); await b2.join(codeB);
+  await admin.post(`/api/games/${gB.id}/chapter`);
+  await admin.post(`/api/games/${gB.id}/next`);
+  await untilStage(gB.id, 'boom');
+  await b1.send(); await b1.press('4321');
+  check('bonus only: players page shows the 500 bonus', await totalOf(`?game=${gB.id}`, id1) === 500 && await totalOf('', id1) === 500, await totalOf('', id1));
+  r = await resetEvery({ ids: [id1] });
+  check('bonus only: reset from the players page → 0', r.data.reset === 1 && await totalOf('', id1) === 0
+    && byName(await host(gB.id), 'ראובן').evening_score === 0, r);
+  await b1.hangup(); await b2.hangup();
 }
 
 (async () => {

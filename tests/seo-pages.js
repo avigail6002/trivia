@@ -30,7 +30,8 @@ class Client {
     const set = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
     if (set.length) this.cookie = set.map((c) => c.split(';')[0]).join('; ');
     const text = await res.text();
-    try { return { status: res.status, type: res.headers.get('content-type'), data: JSON.parse(text) }; } catch { return { status: res.status, type: res.headers.get('content-type'), data: text }; }
+    const robots = res.headers.get('x-robots-tag');
+    try { return { status: res.status, type: res.headers.get('content-type'), robots, data: JSON.parse(text) }; } catch { return { status: res.status, type: res.headers.get('content-type'), robots, data: text }; }
   }
   get(u) { return this.api('GET', u); }
 }
@@ -49,6 +50,9 @@ async function startServer() {
 }
 
 const LANDING = require('../shared/landing-content.json');
+const BLOG = require('../shared/blog-articles.json');
+const BLOG_URLS = ['http://app.test/blog', ...BLOG.articles.map((a) => `http://app.test/blog/${a.slug}`)];
+const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const def = (key, field) => LANDING.sections.flatMap((s) => s.blocks).find((b) => b.key === key).fields[field].text;
 // השאלות הנפוצות שמוצגות כברירת מחדל (לא מוסתרות ועם שאלה) – הבדיקה לא תלויה בנוסח שלהן
 const SHOWN_FAQ = LANDING.sections.find((s) => s.id === 'faq').blocks.filter((b) => b.fields.q?.text && !b.hidden).map((b) => b.key);
@@ -68,8 +72,14 @@ async function run() {
   // ---------- מפת האתר ו-robots ----------
   let r = await anon.get('/sitemap.xml');
   check('sitemap is xml', r.status === 200 && /xml/.test(r.type), r);
-  check('sitemap: home + shown pages, pricing hidden by default (PUBLIC_URL without trailing slash)',
-    JSON.stringify(locs(r.data)) === JSON.stringify(['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact']), locs(r.data));
+  check('sitemap: home + shown pages + blog, pricing hidden by default (PUBLIC_URL without trailing slash)',
+    sameSet(locs(r.data), ['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact', ...BLOG_URLS, 'http://app.test/terms', 'http://app.test/privacy', 'http://app.test/accessibility']), locs(r.data));
+  check('sitemap: blog articles have lastmod', /<loc>http:\/\/app\.test\/blog\/[^<]+<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod>/.test(r.data), r.data);
+
+  r = await anon.get('/llms.txt');
+  check('llms.txt lists the blog articles', r.status === 200 && /text\/plain/.test(r.type) && BLOG.articles.every((a) => r.data.includes(`http://app.test/blog/${a.slug}`)), r.data);
+  r = await anon.get('/blog/rss.xml');
+  check('blog rss feed', r.status === 200 && /rss/.test(r.type) && (String(r.data).match(/<item>/g) || []).length === BLOG.articles.length, r.data);
 
   await admin.api('PUT', '/api/admin/landing', { sections: { pricing: true, faq: false } });
   r = await anon.get('/sitemap.xml');
@@ -119,7 +129,36 @@ async function run() {
 
   r = await anon.get('/');
   check('home: home title + canonical /', tag(r.data, /<title>([^<]*)<\/title>/) === def('meta', 'title') && r.data.includes('<link rel="canonical" href="http://app.test/">'), tag(r.data, /<title>([^<]*)<\/title>/));
-  check('home: no FAQ structured data', !r.data.includes('application/ld+json'));
+  const homeLd = JSON.parse(tag(r.data, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || 'null');
+  check('home: Organization + WebSite structured data, no FAQ', homeLd?.['@graph']?.some((n) => n['@type'] === 'Organization') && !r.data.includes('FAQPage'), homeLd);
+
+  // ---------- הבלוג ----------
+  const art = BLOG.articles[0];
+  r = await anon.get(`/blog/${art.slug}`);
+  check('blog article: own title + canonical + og:type article', tag(r.data, /<title>([^<]*)<\/title>/) === art.metaTitle
+    && r.data.includes(`<link rel="canonical" href="http://app.test/blog/${art.slug}">`) && r.data.includes('<meta property="og:type" content="article">'), tag(r.data, /<title>([^<]*)<\/title>/));
+  const artLd = JSON.parse(tag(r.data, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || 'null');
+  const types = (artLd?.['@graph'] || []).map((n) => n['@type']);
+  check('blog article: BlogPosting + BreadcrumbList + FAQPage', ['BlogPosting', 'BreadcrumbList', 'FAQPage'].every((t) => types.includes(t)), types);
+  check('blog article: content pre-rendered in #root (for crawlers without JS)', r.data.includes(`<h1 class="ln-h1 ln-blog-title">${art.title}</h1>`) && r.data.includes(art.sections[0].h), r.data.slice(0, 300));
+  r = await anon.get('/blog');
+  check('blog index: lists all articles', r.status === 200 && BLOG.articles.every((a) => r.data.includes(`href="/blog/${a.slug}"`)));
+  // ---------- תוכן הדפים בתוך ה-HTML (לסורקים בלי JavaScript), 404 ו-noindex ----------
+  r = await anon.get('/');
+  check('home: hero h1 + features + blog links pre-rendered', r.data.includes(`<h1 class="ln-h1">${def('hero.title', 'text')}</h1>`) && r.data.includes('href="/blog/'), r.data.slice(0, 300));
+  r = await anon.get('/faq');
+  check('faq: questions and answers pre-rendered', r.data.includes(def(SHOWN_FAQ[0], 'q')) && r.data.includes('<h1 class="ln-h2 ln-page-title">'));
+  r = await anon.get('/no-such-page');
+  check('unknown page: 404 + X-Robots-Tag noindex', r.status === 404 && /noindex/.test(r.headers?.['x-robots-tag'] || r.robots || ''), r.status);
+  r = await anon.get('/admin/games');
+  check('admin: X-Robots-Tag noindex, nofollow', r.status === 200 && r.robots === 'noindex, nofollow', r.robots);
+  r = await anon.get('/login');
+  check('login: own title, noindex, no canonical', / – 7-בום<\/title>/.test(r.data) && r.data.includes('content="noindex, follow"') && !r.data.includes('rel="canonical"'), tag(r.data, /<title>([^<]*)<\/title>/));
+  r = await anon.get('/robots.txt');
+  check('robots: explicit AI crawler groups', ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'].every((b) => r.data.includes(`User-agent: ${b}`)), r.data);
+
+  r = await anon.get('/blog/no-such-article');
+  check('missing blog article: 404 + noindex', r.status === 404 && r.data.includes('noindex'), r.status);
 
   r = await anon.get('/how-it-works/');
   check('trailing slash → same canonical', r.data.includes('<link rel="canonical" href="http://app.test/how-it-works">') && tag(r.data, /<title>([^<]*)<\/title>/) === def('meta.how', 'title'));
@@ -136,7 +175,7 @@ async function run() {
 
   // דף מוסתר / לא ציבורי – בלי כותרת של דף
   r = await anon.get('/pricing');
-  check('hidden page (pricing): no page head injected', !r.data.includes('rel="canonical"'));
+  check('hidden page (pricing): no page head injected, 404', !r.data.includes('rel="canonical"') && r.status === 404, r.status);
   r = await anon.get('/admin/games');
   check('admin page: index.html head unchanged', !r.data.includes('rel="canonical"') && r.status === 200);
   r = await anon.get('/terms');

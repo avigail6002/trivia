@@ -4,6 +4,10 @@
 const landing = require('./landing');
 const products = require('./products');
 const { meOf } = require('./me');
+const blogStore = require('./blogStore');
+
+// הבלוג: הגדרות הדף + הכרטיסים של המאמרים שפורסמו (כמו GET /api/public/blog)
+const blogList = () => ({ index: blogStore.index(), posts: blogStore.list().map(blogStore.summaryOf) });
 
 // מצב האתר: SITE_MODE=soon – דף "בקרוב" לציבור וההרשמה סגורה
 const siteConfig = () => ({ mode: process.env.SITE_MODE === 'soon' ? 'soon' : 'live', contact: process.env.CONTACT_EMAIL || '' });
@@ -22,8 +26,13 @@ function bootData(pathname, session) {
   if (LANDING_PATHS.has(path)) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
-  } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/')) {
-    data.landing = landing.publicView();   // בשביל התפריט העליון בלבד – בלי המחירים
+    if (path === '/') data.blog = blogList();   // "מהבלוג" בדף הבית
+  } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/') || path === '/blog' || path.startsWith('/blog/')) {
+    data.landing = landing.publicView();   // בשביל התפריט העליון בלבד (דפי הכניסה והבלוג) – בלי המחירים
+    if (path === '/blog') data.blog = blogList();
+    const m = /^\/blog\/([a-z0-9-]+)$/.exec(path);
+    const post = m && blogStore.bySlug(m[1]);
+    if (post) data[`blog:${post.slug}`] = blogStore.publicPost(post);   // כמו GET /api/public/blog/<slug>
   }
   return data;
 }
@@ -35,4 +44,4 @@ function injectBoot(html, data) {
   return html.replace('</head>', () => `  <script type="application/json" id="boot-data">${json}</script>\n</head>`);
 }
 
-module.exports = { siteConfig, bootData, injectBoot };
+module.exports = { siteConfig, bootData, injectBoot, blogList };

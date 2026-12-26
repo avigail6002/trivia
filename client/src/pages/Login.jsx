@@ -112,7 +112,7 @@ export default function Login() {
       ]}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {/* <GoogleButton next={location.state?.from || '/admin'} /> */}
+      <GoogleButton next={location.state?.from || '/admin'} />
       <form className="ln-auth-fields" onSubmit={handleSubmit}>
         <div className="ln-field">
           <label htmlFor="email">מייל</label>
@@ -167,7 +167,7 @@ export function Signup() {
       foot={show('signup.login') && <LinkLine text={t('signup.login')} link={t('signup.login', 'link')} to="/login" state={location.state} />}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {/* <GoogleButton signup /> */}
+      <GoogleButton signup />
       <form className="ln-auth-fields" onSubmit={handleSubmit}>
         <div className="ln-field-row">
           <div className="ln-field">

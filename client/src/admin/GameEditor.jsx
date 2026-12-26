@@ -1002,6 +1002,15 @@ export default function GameEditor() {
                       type="text" className="chapter-title" value={g.title} placeholder="כותרת הפרק (לא חובה)"
                       onChange={(e) => setChapter(g.key, { title: e.target.value })}
                     />
+                    {chapters.length > 1 && (
+                      <span className="chapter-tools">
+                        <button type="button" className="icon-btn" title="הזזת הפרק למעלה" disabled={g.index === 0} onClick={() => moveChapterBy(g.key, -1)}>▲</button>
+                        <button type="button" className="icon-btn" title="הזזת הפרק למטה" disabled={g.index === chapters.length - 1} onClick={() => moveChapterBy(g.key, 1)}>▼</button>
+                        <button type="button" className="icon-btn danger" title="מחיקת הפרק (השאלות עוברות לפרק הסמוך)" onClick={() => removeChapter(g.key)}>✕</button>
+                      </span>
+                    )}
+                    {/* שורה שנייה: סוג הפרק והסטטוס – כדי שלכותרת יישאר מקום */}
+                    <span className="ch-break" aria-hidden />
                     <div className="seg small chapter-mode" role="radiogroup" aria-label={`הדחות בפרק ${g.index + 1}`}>
                       <button type="button" role="radio" aria-checked={g.elim} className={g.elim ? 'on' : ''} onClick={() => setChapter(g.key, { elim: true, team: false })}
                         title="בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק">🎯 עם הדחות</button>
@@ -1021,13 +1030,6 @@ export default function GameEditor() {
                           : <>{g.questions} שאלות{g.booms ? ` · ${g.booms === 1 ? 'בום' : `${g.booms} בומים`} בהגרלה 🎲` : ''}</>}
                         {!g.teamOnly && g.teams > 0 && <> · 🔥❄ {g.teams}</>}
                         {' '}{g.ok ? '✓' : '⚠'}
-                      </span>
-                    )}
-                    {chapters.length > 1 && (
-                      <span className="chapter-tools">
-                        <button type="button" className="icon-btn" title="הזזת הפרק למעלה" disabled={g.index === 0} onClick={() => moveChapterBy(g.key, -1)}>▲</button>
-                        <button type="button" className="icon-btn" title="הזזת הפרק למטה" disabled={g.index === chapters.length - 1} onClick={() => moveChapterBy(g.key, 1)}>▼</button>
-                        <button type="button" className="icon-btn danger" title="מחיקת הפרק (השאלות עוברות לפרק הסמוך)" onClick={() => removeChapter(g.key)}>✕</button>
                       </span>
                     )}
                   </div>

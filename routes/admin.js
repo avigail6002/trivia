@@ -6,7 +6,8 @@ const path = require('node:path');
 const express = require('express');
 const { localDate } = require('../tz');
 const multer = require('multer');
-const { db, RECEIPT_DIR, BRAND_DIR } = require('../db');
+const { db, RECEIPT_DIR, BRAND_DIR, BLOG_DIR } = require('../db');
+const blogStore = require('../services/blogStore');
 const { imageInfo } = require('../services/imageInfo');
 const authLog = require('../services/authLog');
 const accounts = require('../services/accounts');
@@ -321,6 +322,62 @@ router.put('/landing', handle((req) => {
 }));
 
 // ---------- מסמכים משפטיים ----------
+// ---------- הבלוג (services/blogStore.js) ----------
+router.get('/blog', handle(() => ({ index: blogStore.index(), posts: blogStore.list({ all: true }).map(blogStore.summaryOf) })));
+router.put('/blog/index', handle((req) => {
+  const before = blogStore.index();
+  const after = blogStore.saveIndex(req.body || {});
+  log(req, 'blog_index_update', 'blog', { before, after });
+  return after;
+}));
+router.get('/blog/:id', handle((req) => {
+  const p = blogStore.byId(req.params.id);
+  if (!p) throw nf('המאמר לא נמצא');
+  return p;
+}));
+router.post('/blog', handle((req) => {
+  const p = blogStore.create(req.body || {});
+  log(req, 'blog_create', `blog:${p.id}`, { slug: p.slug, title: p.title, status: p.status });
+  return p;
+}));
+router.put('/blog/:id', handle((req) => {
+  const { before, after } = blogStore.update(req.params.id, req.body || {});
+  log(req, 'blog_update', `blog:${after.id}`, { slug: after.slug, status: after.status, before_status: before.status, before_slug: before.slug });
+  return after;
+}));
+router.put('/blog/:id/status', handle((req) => {
+  const { before, after } = blogStore.setStatus(req.params.id, req.body?.status);
+  log(req, 'blog_status', `blog:${after.id}`, { slug: after.slug, from: before.status, to: after.status });
+  return after;
+}));
+// מחיקה: המאמר המלא נשמר ביומן הפעולות (אפשר לשחזר ממנו ידנית)
+router.delete('/blog/:id', handle((req) => {
+  const p = blogStore.remove(req.params.id);
+  log(req, 'blog_delete', `blog:${p.id}`, { post: p });
+  return { ok: true };
+}));
+// תמונת שער (multipart: image) – PNG / JPEG / GIF עד 4MB. מומלץ 1200×630 (היחס של תצוגת השיתוף בגוגל ובוואטסאפ)
+const blogImageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } }).single('image');
+router.post('/blog/:id/image', handle(async (req, res) => {
+  await new Promise((resolve, reject) => blogImageUpload(req, res, (err) => (err
+    ? reject(bad(err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 4MB)' : 'העלאת התמונה נכשלה')) : resolve())));
+  if (!req.file) throw bad('בחרו קובץ תמונה');
+  const info = imageInfo(req.file.buffer);
+  if (!info) throw bad('הקובץ צריך להיות תמונת JPG, PNG או GIF');
+  if (info.width < 200 || info.height < 100 || info.width > 6000 || info.height > 6000) throw bad('מידות התמונה אינן מתאימות (לפחות 200×100). מומלץ 1200×630');
+  const name = 'blog-' + crypto.createHash('sha256').update(req.file.buffer).digest('hex').slice(0, 20) + info.ext;
+  fs.writeFileSync(path.join(BLOG_DIR, name), req.file.buffer);
+  const { after } = blogStore.setImage(req.params.id, { url: `/blog-images/${name}`, width: info.width, height: info.height });
+  log(req, 'blog_image_upload', `blog:${after.id}`, { file: name, width: info.width, height: info.height });
+  return after;
+}));
+// הסרת התמונה הנוכחית (המאמר נשאר בלי תמונת שער)
+router.delete('/blog/:id/image', handle((req) => {
+  const { before, after } = blogStore.setImage(req.params.id, { url: null });
+  log(req, 'blog_image_remove', `blog:${after.id}`, { image: before.image });
+  return after;
+}));
+
 router.get('/legal', handle(() => legal.get()));
 
 router.put('/legal', handle((req) => {

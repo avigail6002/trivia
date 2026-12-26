@@ -100,9 +100,13 @@ async function run() {
   const fire = ids.filter((pid) => tm[pid] === 'fire');
   const ice = ids.filter((pid) => tm[pid] === 'ice');
   check('auto split 2 / 2', fire.length === 2 && ice.length === 2, tm);
+  const noTeams = (snap) => snap.players.every((p) => p.team === null);
+  check('mixed game, lobby: the screen shows no fire / ice badges (host does)', noTeams(game.snapshot(gid))
+    && !noTeams(game.snapshot(gid, { host: true })), game.snapshot(gid).players.map((p) => p.team));
   await control(gid, 'chapter');
   let s = await until(gid, 'open');
   check('chapter 1: not a team chapter, no teams screen', s.chapter.team === false && s.chapter.team_only === false, s.chapter);
+  check('chapter 1 (personal): the screen shows no team badges', noTeams(game.snapshot(gid)), game.snapshot(gid).players.map((p) => p.team));
   game.submit(gid, fire[0], q1.id, 'answer', 1);
   game.submit(gid, ice[0], q1.id, 'answer', 2);
   await control(gid, 'reveal');
@@ -114,8 +118,15 @@ async function run() {
 
   // ---------- פרק 2 – קבוצתי ----------
   s = await control(gid, 'chapter');
+  check('team chapter, before the teams screen: still hidden (surprise)', noTeams(game.snapshot(gid)), [s.stage, game.snapshot(gid).players.map((p) => p.team)]);
+  const before = Date.now();
   s = await control(gid, 'next');
   check('team chapter opens with the teams screen', s.stage === 'teams' && s.chapter.team === true && s.chapter.elim === false, [s.stage, s.chapter]);
+  {
+    const sc = game.snapshot(gid);
+    check('teams screen: badges revealed + split animation (keep, auto mode)', sc.players.every((p) => p.team === tm[p.id])
+      && sc.teams.drawn_at >= before && sc.teams.split_how === 'keep', [sc.players.map((p) => p.team), sc.teams.drawn_at, sc.teams.split_how]);
+  }
   s = await until(gid, 'open');
   // אש: שניים צודקים. קרח: אחד צודק ואחד לא ענה
   game.submit(gid, fire[0], q2.id, 'answer', 1);
@@ -175,11 +186,67 @@ async function run() {
   const rep = game.teamReport(gid);
   check('report: 3 rounds with kinds question / question / boom', rep.team_rounds.map((x) => x.kind).join() === 'question,question,boom', rep.team_rounds);
 
+  // ---------- איפוס נקודות: נקודות הקבוצות ----------
+  const totals = () => game.snapshot(gid).teams;
+  const before0 = totals();
+  let z = (await api('POST', `/api/games/${gid}/players/reset-points`, { player_ids: [fire[0]] })).data;
+  check('reset one player: team points stay', z.reset === 1 && z.teams === false && evening(gid)[fire[0]] === 0
+    && JSON.stringify(totals().points) === JSON.stringify(before0.points), { z, t: totals() });
+  const saved = db.prepare('SELECT team_state FROM games WHERE id = ?').get(gid).team_state;
+  const savedAnswers = db.prepare('SELECT id, points FROM answers WHERE game_id = ?').all(gid);
+  z = (await api('POST', `/api/games/${gid}/players/reset-points`, {})).data;
+  check('reset all: team points 0, won rounds stay (2:1)', z.teams === true && totals().points.fire === 0 && totals().points.ice === 0
+    && totals().score.ice === 2 && totals().score.fire === 1 && Object.values(evening(gid)).every((v) => v === 0), { z, t: totals() });
+  check('reset all: the report totals are 0 too', game.teamReport(gid).team_totals.points.fire === 0 && game.teamReport(gid).team_totals.points.ice === 0
+    && game.teamReport(gid).team_rounds.length === 3, game.teamReport(gid).team_totals);
+  z = (await api('POST', `/api/games/${gid}/players/reset-points`, {})).data;
+  check('reset all again: nothing left', z.reset === 0 && z.teams === false, z);
+  // מדף השחקנים נשלחת רשימה: כשלאף אחד לא נשארו נקודות – גם הקבוצות מתאפסות
+  db.prepare('UPDATE games SET team_state = ? WHERE id = ?').run(saved, gid);
+  for (const a of savedAnswers) db.prepare('UPDATE answers SET points = ? WHERE id = ?').run(a.points, a.id);
+  z = (await api('POST', '/api/players/reset-points', { ids })).data;
+  check('reset from the players page (everyone listed): team points 0', z.reset > 0 && totals().points.fire === 0 && totals().points.ice === 0, { z, t: totals() });
+
   // ---------- חזרה אחורה מבטלת את הסבבים ----------
   await control(gid, 'jump', { index: 1 });
   g = game.getGame(gid);
   check('jump back: team rounds from that item are dropped', !game.teamRoundOf(g, 1) && !game.teamRoundOf(g, 3)
     && !db.prepare(`SELECT 1 FROM answers WHERE game_id = ? AND kind = 'team'`).get(gid), game.teamReport(gid).team_rounds);
+
+  // ---------- הגרלה אחת לכל המשחק (draw_once): מגרילים בחלק הקבוצתי הראשון, ובפרק הקבוצתי הבא – אותן קבוצות ----------
+  r = await api('POST', '/api/games', { name: 'הגרלה אחת', settings: { teams: true, team_mode: 'draw_once', team_chapters: [1, 3], no_elim: [2] }, items: [
+    { question_id: q1.id, chapter: 1 }, { question_id: q2.id, chapter: 2 }, { question_id: qn.id, chapter: 3, mode: 'individual' }] });
+  check('draw_once saved', r.status === 200, r.data);
+  const g2 = r.data.id;
+  await control(g2, 'start');
+  const ids2 = join(g2, 8);
+  await control(g2, 'chapter');
+  s = await control(g2, 'next');
+  const draw1 = Object.fromEntries(ids2.map((pid) => [pid, game.teamOf(g2, pid)]));
+  const by1 = db.prepare(`SELECT COUNT(*) AS n FROM game_teams WHERE game_id = ? AND set_by = 'draw'`).get(g2).n;
+  const sn1 = game.snapshot(g2);
+  check('draw_once: first teams screen draws (4 / 4), split_how draw', s.stage === 'teams' && by1 === 8
+    && Object.values(draw1).filter((t) => t === 'fire').length === 4 && sn1.teams.split_how === 'draw' && sn1.teams.drawn_once === true,
+  { stage: s.stage, by1, draw1, teams: sn1.teams });
+  await until(g2, 'open');
+  await control(g2, 'reveal');
+  s = await control(g2, 'next');   // סוף פרק 1
+  await control(g2, 'chapter');
+  s = await until(g2, 'open');
+  check('draw_once: personal chapter 2 hides the badges', noTeams(game.snapshot(g2)), game.snapshot(g2).players.map((p) => p.team));
+  await control(g2, 'reveal');
+  s = await control(g2, 'next');
+  await control(g2, 'chapter');
+  s = await control(g2, 'next');
+  const draw2 = Object.fromEntries(ids2.map((pid) => [pid, game.teamOf(g2, pid)]));
+  const sn2 = game.snapshot(g2);
+  check('draw_once: second team chapter keeps the same teams (no new draw), shown again', s.stage === 'teams'
+    && JSON.stringify(draw2) === JSON.stringify(draw1) && sn2.teams.split_how === 'keep' && sn2.players.every((p) => p.team === draw1[p.id]),
+  { stage: s.stage, draw1, draw2, how: sn2.teams.split_how });
+
+  // ---------- "הצגת הקבוצות במסך" של המנחה: גלוי גם בפרק אישי, עם אנימציית החלוקה ----------
+  r = await api('POST', `/api/games/${g2}/teams/show`, { show: true });
+  check('teams/show: split animation starts', r.status === 200 && game.snapshot(g2).teams.split_how === 'keep' && game.snapshot(g2).teams.show === true, r.data);
 }
 
 (async () => {

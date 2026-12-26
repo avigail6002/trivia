@@ -45,6 +45,8 @@ export default defineConfig({
       '/brand-assets': 'http://localhost:3000',
       '/sitemap.xml': 'http://localhost:3000',
       '/robots.txt': 'http://localhost:3000',
+      '/llms.txt': 'http://localhost:3000',
+      '/blog/rss.xml': 'http://localhost:3000',
       '/socket.io': { target: 'http://localhost:3000', ws: true },
     },
   },

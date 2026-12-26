@@ -109,8 +109,20 @@ async function run() {
   check('the game is back with the same id and its results', (await A.get(`/api/games/${g1.id}`)).status === 200
     && (await A.get(`/api/games/${g1.id}/report`)).data.answers.length === 1 && !(await entryOf(admin, 'game', g1.id)));
 
-  // ---------- שאלה שלא נענתה: הלקוח מוחק → ארכיון; שאלה שנענתה – עדיין אסור ----------
-  check('an answered question still cannot be deleted', (await A.del(`/api/questions/${q1.id}`)).status === 409);
+  // ---------- שאלה שנענתה: נמחקת מהמאגר, והמשחק שעבר ממשיך עם העתק שמור שלה ----------
+  r = await A.del(`/api/questions/${q1.id}`);
+  check('an answered question can be deleted', r.status === 200, r);
+  check('…it is gone from the bank', !(await A.get('/api/questions')).data.items.some((q) => q.text === 'מה הבירה?'));
+  const rep1 = (await A.get(`/api/games/${g1.id}/report`)).data;
+  check('…and the played game keeps the question and its answer', rep1.answers.length === 1
+    && JSON.stringify(rep1).includes('מה הבירה?'), rep1);
+  e = await entryOf(admin, 'question', q1.id);
+  check('…the bank question is in the archive', e && e.title === 'מה הבירה?', e);
+  await admin.post('/api/admin/archive/restore', { ids: [e.id] });
+  check('restored → back in the bank, the game still has its answer', (await A.get('/api/questions')).data.items.some((q) => q.id === q1.id)
+    && (await A.get(`/api/games/${g1.id}/report`)).data.answers.length === 1);
+
+  // ---------- שאלה שלא נענתה: הלקוח מוחק → ארכיון ----------
   r = await A.del(`/api/questions/${q2.id}`);
   e = await entryOf(admin, 'question', q2.id);
   check('unused question → archive', r.status === 200 && e && e.title === 'שאלה שלא שובצה' && e.reason === 'customer', e);
@@ -160,14 +172,15 @@ async function run() {
   const sub = (await admin.get('/api/admin/products')).data[0];
   const grant = (await admin.post(`/api/admin/accounts/${accA.id}/grant`, { product_id: sub.id })).data.purchase;
   const gDraft = (await A.post('/api/games', { name: 'טיוטה', question_ids: [q2.id] })).data;
+  // q1 שוחקה ונמחקה פעם אחת מהמאגר – יש לה העתק שמור (לא מוצג במאגר), והוא עובר לארכיון עם הלקוח: 3 שאלות
   r = await admin.del(`/api/admin/accounts/${accA.id}`, { confirm: 'a@test.local' });
-  check('delete customer → everything archived', r.status === 200 && r.data.archive_id && r.data.games === 2 && r.data.questions === 2 && r.data.tickets === 1
+  check('delete customer → everything archived', r.status === 200 && r.data.archive_id && r.data.games === 2 && r.data.questions === 3 && r.data.tickets === 1
     && r.data.mails_archived >= 2, r.data);
   const accEntryId = r.data.archive_id;
   check('the customer can no longer log in', (await new Client().post('/api/login', { email: 'a@test.local', password: 'password1' })).status !== 200);
   r = await tab(admin, 'account');
   e = r.items.find((x) => x.id === accEntryId);
-  check('customer in the archive with counts', e && e.title === 'משפחת א' && e.info === 'a@test.local' && e.counts.games === 2 && e.counts.questions === 2
+  check('customer in the archive with counts', e && e.title === 'משפחת א' && e.info === 'a@test.local' && e.counts.games === 2 && e.counts.questions === 3
     && e.counts.tickets === 1 && e.counts.purchases === 1 && r.summary.account === 1, e);
   r = await tab(admin, 'game', `account=${accA.id}`);
   check('her games: in the archive, linked to her', r.total === 2 && r.items.every((x) => x.reason === 'account' && x.batch_id === accEntryId
@@ -176,7 +189,7 @@ async function run() {
   r = await admin.post('/api/admin/archive/restore', { ids: [gameEntry.id] });
   check('a game alone cannot be restored while its customer is archived', r.data.failed.length === 1 && r.data.failed[0].error.includes('לקוח'), r.data);
   r = await admin.get(`/api/admin/archive/${accEntryId}`);
-  check('customer entry: what was deleted with her, mails and payments', r.data.related.length === 5 && r.data.mails >= 2
+  check('customer entry: what was deleted with her, mails and payments', r.data.related.length === 6 && r.data.mails >= 2
     && r.data.payments.length === 1 && r.data.payments[0].id === grant.id && r.data.data.rows.accounts[0].email === 'a@test.local', r.data);
   const ticketEntry = r.data.related.find((x) => x.kind === 'ticket');
   r = await admin.get(`/api/admin/archive/${ticketEntry.id}`);
@@ -211,7 +224,7 @@ async function run() {
   check('purge needs an explicit confirm', (await admin.post('/api/admin/archive/purge', { tab: 'account', ids: [again] })).status === 400);
   check('purge needs a selection', (await admin.post('/api/admin/archive/purge', PURGE('account', []))).status === 400);
   r = await admin.post('/api/admin/archive/purge', PURGE('account', [again], { related: true }));
-  check('purge the customer with everything of hers', r.status === 200 && r.data.entries === 6 && r.data.mails >= 2, r.data);
+  check('purge the customer with everything of hers', r.status === 200 && r.data.entries === 7 && r.data.mails >= 2, r.data);
   r = await tab(admin, 'account');
   check('gone for good: customer, games, questions, ticket, mails', r.summary.account === 0 && r.summary.game === 0 && r.summary.question === 0
     && r.summary.ticket === 0 && r.summary.mail === 0, r.summary);

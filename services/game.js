@@ -54,7 +54,8 @@ const FINALISTS_MAX = 12;         // שחקני גמר לבום / לשדה מו�
 const TEAMS_SHOW_SEC = Number(process.env.TEAMS_SHOW_SEC ?? 10);
 const TEAM_EXTEND_MIN = 5;
 const TEAM_EXTEND_MAX = 300;
-const TEAM_MODES = ['auto', 'manual', 'draw'];   // חלוקה: אוטומטית בהצטרפות / המנחה מחלק / הגרלה לפני כל שאלה קבוצתית
+// חלוקה: אוטומטית בהצטרפות / המנחה מחלק / הגרלה לפני כל שאלה קבוצתית (בפרק קבוצתי – בכל פרק) / הגרלה אחת לכל המשחק
+const TEAM_MODES = ['auto', 'manual', 'draw', 'draw_once'];
 const TEAM_WHO = ['all', 'active'];              // מי משחק: כל השחקנים / רק מי שעדיין פעיל בפרק
 const TIMED = ['open', 'est_open'];
 const PRE_STAGES = ['intro', 'teams', 'show', 'options', 'est_show'];   // שלבי ההצגה שלפני המענה
@@ -65,7 +66,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   stops: [],         // question_id של שאלות שלפניהן הריצה האוטומטית עוצרת ומחכה למנחה
   show_sec: null,    // זמן הצגת השאלה לפני האפשרויות / המענה (null = ברירת המחדל מאזור הניהול)
   options_sec: null, // זמן הצגת האפשרויות לפני המענה (כנ"ל)
-  team_mode: 'auto', // שאלות קבוצתיות: auto | manual | draw (ראו TEAM_MODES)
+  team_mode: 'auto', // שאלות קבוצתיות: auto | manual | draw | draw_once (ראו TEAM_MODES)
   team_who: 'all',   // שאלות קבוצתיות: all | active
   teams: false,      // משחק עם קבוצות (אש נגד קרח) – רק אז מותר אופן team
   team_chapters: [], // פרקים קבוצתיים (מספרי פרקים, רק כש-teams דולק) – docs/SPEC-modes.md סעיף 9
@@ -699,8 +700,10 @@ function snapshot(id, { host = false } = {}) {
   const no = itemNo(list, item);
   // משחק עם קבוצות (הגדרה, או פריטים קבוצתיים): הקבוצה של כל שחקן והמצב השמור
   const hasTeams = Boolean(s.teams) || list.some(isTeam);
-  const tmap = hasTeams ? teamMap(id) : null;
   const ts = hasTeams ? teamStateOf(g) : null;
+  // במסך (לא למנחה) במשחק משולב – הקבוצות נחשפות רק בחלק הקבוצתי (teamsVisible)
+  const tall = hasTeams ? teamMap(id) : null;
+  const tmap = tall && (host || teamsVisible(s, list, item, stage, ts)) ? tall : null;
 
   const online = onlineOf(id);
   const players = rows.map((r) => {
@@ -936,7 +939,7 @@ function snapshot(id, { host = false } = {}) {
     boom,
     mines: minesView,
     // שאלות קבוצתיות (docs/SPEC-teams.md B5): הקבוצות ותוצאת הסבבים (כשיש במשחק פריטים קבוצתיים), והפריט הקבוצתי הנוכחי
-    teams: hasTeams ? teamsSnap(g, list, rows, tmap, ts, s, host) : null,
+    teams: hasTeams ? teamsSnap(g, list, rows, tall, ts, s, host) : null,
     team: isTeam(item) ? teamSnap(list, item, ts, host) : null,
     next_item: nextIt ? {
       index: nextIt.index, type: nextIt.question.type, chapter: nextIt.chapter,
@@ -1650,6 +1653,8 @@ function restart(id, by = null) {
 
 // איפוס נקודות של שחקנים במשחק (ids – רשימה; null = כל שחקני המשחק): הנקודות בתשובות ובונוס הבום של פרקים שניצחו מתאפסים.
 // התשובות, ההדחות והניצחונות בפרקים נשארים, והמשחק ממשיך מאותו מקום.
+// נקודות הקבוצות (אש / קרח) שייכות לכל הקבוצה: מתאפסות רק באיפוס של כל השחקנים, או כשלאף שחקן לא נשארו נקודות.
+// הסבבים שהקבוצות ניצחו נשארים (הסבב מסומן zeroed – teamTotals לא סופר את הנקודות שלו)
 // לא באמצע שאלה או בום: הניקוד שלהם עוד מחושב (levelScores בחשיפה, ניחושי הבום בסופו) ומשפיע על ההדחה
 const SCORING_STAGES = ['open', 'closed', 'est_show', 'est_open', 'est_closed', 'poll_result', 'boom', 'team'];
 function resetPoints(id, ids = null) {
@@ -1661,13 +1666,23 @@ function resetPoints(id, ids = null) {
   const wanted = ids == null ? null : new Set(ids.map(Number));
   const targets = wanted ? inGame.filter((p) => wanted.has(p)) : inGame;
   const players = [];   // מי שהיו לו נקודות ואופסו
+  let teams = false;    // נקודות הקבוצות אופסו
   tx(() => {
     const pts = db.prepare('UPDATE answers SET points = 0 WHERE game_id = ? AND player_id = ? AND points <> 0');
     const bonus = db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE game_id = ? AND winner_id = ? AND winner_bonus <> 0');
     for (const p of targets) if (pts.run(id, p).changes + bonus.run(id, p).changes > 0) players.push(p);
+    const left = () => db.prepare(`SELECT 1 FROM answers WHERE game_id = ? AND points <> 0
+      UNION ALL SELECT 1 FROM chapters WHERE game_id = ? AND winner_bonus <> 0 LIMIT 1`).get(id, id);
+    if (wanted && (!players.length || left())) return;
+    const ts = teamStateOf(getGame(id));
+    const before = teamTotals(Object.values(ts.rounds), settingsOf(g)).points;
+    if (!before.fire && !before.ice) return;
+    for (const r of Object.values(ts.rounds)) r.zeroed = true;
+    saveTeamState(id, ts);
+    teams = true;
   });
-  if (players.length) notify(id);
-  return { reset: players.length, players };
+  if (players.length || teams) notify(id);
+  return { reset: players.length, players, teams };
 }
 
 // חזרה אחורה: השאלה הנוכחית מסומנת כ"עוד לא נעשתה" (התשובות שלה וההדחות שבעקבותיה נמחקות).
@@ -2322,7 +2337,9 @@ function finishMines(ctx) {
 // ניחוש אחד לשחקן (cur.single – docs/SPEC-modes.md סעיף 6): ניחוש אחד לכל שחקן ברשימה (cur.roster). בסוף כל מי שניחש
 // מקבל שורת 'team' עם ציון הקבוצה שלו (ממוצע הנקודות של חבריה; accuracy = הדיוק האישי), והנקודות האישיות נשמרות
 // לדוח ב-rounds[index].scores. הסבב נגמר ALL_ANSWERED_MS אחרי שכולם ניחשו, או בסוף הזמן
-const TEAM_STATE0 = () => ({ v: 1, rounds: {}, cur: null, drawn_at: null, show: false });
+// drawn_at – מתי התחילה החלוקה האחרונה במסך (אנימציית "כולם במרכז → כל אחד לקבוצה שלו"); split_how – draw (הגרלה) | join | keep;
+// drawn_once – במצב "הגרלה אחת לכל המשחק": ההגרלה כבר הייתה
+const TEAM_STATE0 = () => ({ v: 1, rounds: {}, cur: null, drawn_at: null, split_how: null, drawn_once: false, show: false });
 function teamStateOf(g) {
   const st = parseJson(g && g.team_state, null);
   if (!st) return TEAM_STATE0();
@@ -2390,14 +2407,19 @@ function teamPlayers(g, ch, s) {
   return db.prepare('SELECT player_id FROM game_players WHERE game_id = ? ORDER BY player_id').all(g.id).map((r) => r.player_id);
 }
 
-// כניסה למסך הקבוצות: מי שעוד בלי קבוצה – משובץ. במצב "גורל" – הגרלה מחדש של קבוצות שוות (בין המשתתפים בסבב)
+// כניסה למסך הקבוצות: מי שעוד בלי קבוצה – משובץ. במצב "גורל" – הגרלה מחדש של קבוצות שוות (בין המשתתפים בסבב);
+// במצב "הגרלה אחת" – רק בפעם הראשונה במשחק. בכל מקרה המסך מציג את החלוקה מחדש (drawn_at)
 function prepareTeams(g, ch, s) {
   placeUnassigned(g.id);
-  if (s.team_mode !== 'draw') return;
   const now = Date.now();
-  splitEven(g.id, cryptoShuffle(teamPlayers(g, ch, s)), crypto.randomInt(2) ? 'fire' : 'ice', 'draw', now);
   const ts = teamStateOf(getGame(g.id));
+  const draw = s.team_mode === 'draw' || (s.team_mode === 'draw_once' && !ts.drawn_once);
+  if (draw) {
+    splitEven(g.id, cryptoShuffle(teamPlayers(g, ch, s)), crypto.randomInt(2) ? 'fire' : 'ice', 'draw', now);
+    ts.drawn_once = true;
+  }
   ts.drawn_at = now;
+  ts.split_how = draw ? 'draw' : 'keep';
   saveTeamState(g.id, ts);
 }
 
@@ -2616,14 +2638,21 @@ function teamsShuffle(id, how = 'random') {
   if (!ids.length) throw new GameError('אין עדיין שחקנים במשחק');
   const now = Date.now();
   tx(() => {
-    if (how === 'join') splitEven(id, ids, 'fire', 'auto', now);
-    else {
+    if (how === 'join') {
+      splitEven(id, ids, 'fire', 'auto', now);
+      const ts = teamStateOf(getGame(id));
+      ts.drawn_at = now;
+      ts.split_how = 'join';
+      saveTeamState(id, ts);
+    } else {
       // קודם מי שהצטרף (שוויון ביניהם), אחריהם הרשומים מראש – ממשיכים לסירוגין כך שגם הסך שווה
       const joined = new Set(db.prepare('SELECT player_id FROM game_players WHERE game_id = ?').all(id).map((r) => r.player_id));
       const order = [...cryptoShuffle(ids.filter((pid) => joined.has(pid))), ...cryptoShuffle(ids.filter((pid) => !joined.has(pid)))];
       splitEven(id, order, crypto.randomInt(2) ? 'fire' : 'ice', 'draw', now);
       const ts = teamStateOf(getGame(id));
       ts.drawn_at = now;
+      ts.split_how = 'draw';
+      ts.drawn_once = true;   // "הגרלה אחת לכל המשחק": המנחה כבר הגרילה – לא מגרילים שוב במסך הקבוצות
       saveTeamState(id, ts);
     }
   });
@@ -2635,6 +2664,7 @@ function teamsShuffle(id, how = 'random') {
 function teamsShow(id, show) {
   const g = mustGame(id);
   const ts = teamStateOf(g);
+  if (show && !ts.show) { ts.drawn_at = Date.now(); ts.split_how = 'keep'; }   // המסך מציג את החלוקה (כולם במרכז → לקבוצות)
   ts.show = Boolean(show);
   saveTeamState(id, ts);
   notify(id);
@@ -2645,7 +2675,7 @@ function teamsMode(id, { mode, who } = {}) {
   const g = mustGame(id);
   const cur = parseJson(g.settings, {});
   if (mode !== undefined && mode !== null) {
-    if (!TEAM_MODES.includes(mode)) throw new GameError('אופן החלוקה חייב להיות auto, manual או draw');
+    if (!TEAM_MODES.includes(mode)) throw new GameError('אופן החלוקה חייב להיות auto, manual, draw או draw_once');
     cur.team_mode = mode;
   }
   if (who !== undefined && who !== null) {
@@ -2689,6 +2719,7 @@ function teamTotals(rounds, s) {
   const score = { fire: rounds.filter((r) => r.team === 'fire').length, ice: rounds.filter((r) => r.team === 'ice').length };
   const points = { fire: 0, ice: 0 };
   for (const r of rounds) {
+    if (r.zeroed) continue;   // הנקודות אופסו (resetPoints); הניצחון בסבב נשאר
     if (r.avg) { points.fire += Number(r.avg.fire) || 0; points.ice += Number(r.avg.ice) || 0; }
     else if ((r.kind === 'boom' || r.kind === 'mines') && r.team in points) points[r.team] += Number(s.boom_bonus) || 0;
   }
@@ -2701,7 +2732,7 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
   const rounds = Object.entries(ts.rounds).map(([k, r]) => ({
     index: Number(k), question_id: r.qid, type: list[Number(k)]?.question.type ?? null,
     team: r.team ?? null, pid: r.pid ?? null, timeout: Boolean(r.timeout),
-    single: Boolean(r.single), avg: r.avg ?? null, kind: r.kind ?? null,   // ניחוש אחד: ממוצע הנקודות של כל קבוצה
+    single: Boolean(r.single), avg: r.avg ?? null, kind: r.kind ?? null, zeroed: Boolean(r.zeroed),   // ניחוש אחד: ממוצע הנקודות של כל קבוצה
   })).sort((a, b) => a.index - b.index);
   const out = {
     mode: s.team_mode, who: s.team_who, counts,
@@ -2711,6 +2742,8 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
     played: rounds.length,
     show: Boolean(ts.show),
     drawn_at: ts.drawn_at ?? null,
+    split_how: ts.split_how ?? (ts.drawn_at ? 'draw' : null),   // draw – הגרלה · join – לפי סדר ההצטרפות · keep – הצגת הקבוצות הקיימות
+    drawn_once: Boolean(ts.drawn_once),
   };
   if (host) {
     out.waiting = db.prepare(`SELECT p.* FROM game_invites i JOIN players p ON p.id = i.player_id
@@ -2718,6 +2751,17 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
       ORDER BY p.name`).all({ g: g.id }).map((p) => ({ id: p.id, name: p.name, avatar: avatarOf(p), team: tmap.get(p.id) || null }));
   }
   return out;
+}
+
+// משחק משולב (יש בו גם פריטים אישיים): במסך הקבוצה של כל שחקן נחשפת רק בחלק הקבוצתי – מסך הקבוצות של הפרק
+// (או של הפריט הקבוצתי) הוא ההפתעה; לפניו (בלובי, בפרקים האישיים, במסך ההסבר שלפניו) – בלי סימן אש / קרח.
+// במשחק שכולו קבוצתי, או כשהמנחה מציגה את הקבוצות (ts.show) – תמיד גלוי
+function teamsVisible(s, list, item, stage, ts) {
+  if (ts && ts.show) return true;
+  if (list.every((i) => teamScored(s, i))) return true;
+  if (!teamScored(s, item)) return false;
+  if (teamsStageOf(s, list, item) && (STEP_RANK[stage] ?? Infinity) < STEP_RANK.teams) return false;
+  return true;
 }
 
 // הפריט הקבוצתי הנוכחי (בכל שלב שלו). במסך: התשובה, המילה, מיקום האותיות והניחושים עצמם – רק אחרי ההכרעה.
@@ -2902,7 +2946,7 @@ function teamReport(gameId) {
       timeout: Boolean(r.timeout), heat: r.heat ?? 0, value: r.value ?? '', at: r.at ?? null,
       guesses: r.guesses || { fire: 0, ice: 0 }, players: r.players || { fire: 0, ice: 0 }, winners: r.winners ?? 0,
       // ניחוש אחד לשחקן: ממוצע כל קבוצה, ולכל מי שניחש – קבוצה, דיוק, נקודות אישיות והניחוש
-      single: Boolean(r.single), avg: r.avg ?? null, kind: r.kind ?? null, scores: r.scores ?? null,
+      single: Boolean(r.single), avg: r.avg ?? null, kind: r.kind ?? null, scores: r.scores ?? null, zeroed: Boolean(r.zeroed),
     };
 
   }).sort((a, b) => a.index - b.index);
@@ -3020,7 +3064,7 @@ function readSettings(body, current) {
   out.team_chapters = out.teams && Array.isArray(tc)
     ? [...new Set(tc.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b) : [];
   if (!['out', 'gallery'].includes(out.eliminated_mode)) throw new GameError('מצב המודחים חייב להיות out או gallery');
-  if (!TEAM_MODES.includes(out.team_mode)) throw new GameError('אופן החלוקה לקבוצות חייב להיות auto (אוטומטית), manual (המנחה מחלק) או draw (גורל)');
+  if (!TEAM_MODES.includes(out.team_mode)) throw new GameError('אופן החלוקה לקבוצות חייב להיות auto (אוטומטית), manual (המנחה מחלק), draw (גורל לפני כל שאלה) או draw_once (הגרלה אחת לכל המשחק)');
   if (!TEAM_WHO.includes(out.team_who)) throw new GameError('מי משחק בשאלות הקבוצתיות – all (כל השחקנים) או active (רק הפעילים בפרק)');
   if (!Number.isInteger(out.exact_bonus) || out.exact_bonus < 0 || out.exact_bonus > 100000) throw new GameError('בונוס הפגיעה חייב להיות מספר שלם חיובי');
   if (!Number.isInteger(out.boom_bonus) || out.boom_bonus < 0 || out.boom_bonus > 100000) throw new GameError('בונוס הבום חייב להיות מספר שלם חיובי');

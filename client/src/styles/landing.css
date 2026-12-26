@@ -2,7 +2,7 @@
    דף הנחיתה והמסמכים המשפטיים – קידומת ln-
    צבעי המשחק (חם וקר), Heebo לכותרות, Assistant לגוף, RTL
    ============================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@700;900&family=Assistant:wght@400;600;700&display=swap');
+/* הגופנים נטענים פעם אחת ב-client/index.html (בלי @import כאן – הוא חוסם את הצגת הדף בבקשה נוספת) */
 
 .ln-root {
   --ln-navy: #1B2A41;
@@ -73,10 +73,55 @@
 .ln-root .ln-nav a:hover { color: var(--ln-warm); }
 .ln-root .ln-nav a[aria-current='page'] { color: var(--ln-warm); text-decoration: underline; text-underline-offset: 6px; }
 .ln-root .ln-nav .ln-btn-primary { color: var(--ln-deep); }
-/* מסך בינוני וצר: הלוגו והכניסה בשורה הראשונה, הקישורים לדפים בשורה משלהם */
-@media (max-width: 900px) {
-  .ln-nav-pages { order: 3; flex-basis: 100%; justify-content: center; gap: .3rem 1.1rem; font-size: .97rem; padding-bottom: .2rem; }
+/* ---------- תפריט המבורגר (SiteHeader.jsx) ---------- */
+/* במחשב: הכפתור מוסתר, והקישור "כניסה" שבתוך התפריט לא מוצג (הוא כבר בצד) */
+.ln-burger, .ln-root .ln-nav .ln-menu-login { display: none; }
+.ln-burger {
+  flex: none; width: 44px; height: 44px; padding: 0; border-radius: 10px; cursor: pointer;
+  align-items: center; justify-content: center;
+  background: transparent; border: 1px solid rgba(255, 255, 255, .22); color: var(--ln-cream);
 }
+.ln-burger:hover { background: rgba(255, 255, 255, .08); }
+.ln-burger-bars, .ln-burger-bars::before, .ln-burger-bars::after {
+  display: block; width: 22px; height: 2.5px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.ln-burger-bars { position: relative; }
+.ln-burger-bars::before, .ln-burger-bars::after { content: ''; position: absolute; inset-inline-start: 0; }
+.ln-burger-bars::before { top: -7px; }
+.ln-burger-bars::after { top: 7px; }
+/* פתוח: שלושת הקווים הופכים ל-X */
+.ln-burger[aria-expanded='true'] .ln-burger-bars { background: transparent; }
+.ln-burger[aria-expanded='true'] .ln-burger-bars::before { transform: translateY(7px) rotate(45deg); }
+.ln-burger[aria-expanded='true'] .ln-burger-bars::after { transform: translateY(-7px) rotate(-45deg); }
+
+/* טלפון וחלון צר: לוגו | כניסה והרשמה | ☰ בשורה אחת, והקישורים לדפים נפתחים מתחת לסרגל */
+@media (max-width: 900px) {
+  .ln-header .ln-header-site { flex-wrap: nowrap; justify-content: flex-start; gap: .6rem; }
+  .ln-header-site .ln-nav-account { margin-inline-start: auto; flex-wrap: nowrap; }
+  .ln-burger { display: inline-flex; }
+  .ln-header-site .ln-nav-pages {
+    display: none; position: absolute; top: 100%; inset-inline: 0;
+    flex-direction: column; align-items: stretch; gap: 0;
+    padding: .4rem 1rem 1rem; max-height: calc(100dvh - 4rem); overflow-y: auto;
+    background: rgba(11, 19, 34, .98); border-bottom: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 0 18px 30px rgba(0, 0, 0, .35);
+  }
+  .ln-header-site .ln-nav-pages[data-open] { display: flex; animation: ln-menu-in .18s ease-out; }
+  .ln-root .ln-header-site .ln-nav-pages a {
+    display: block; padding: .85rem .4rem; font-size: 1.1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+  }
+  .ln-root .ln-header-site .ln-nav-pages a:last-child { border-bottom: 0; }
+  .ln-root .ln-header-site .ln-nav-pages a[aria-current='page'] { text-decoration: none; box-shadow: inset -4px 0 0 var(--ln-warm); padding-inline-start: .9rem; }
+}
+/* טלפון צר מאוד: "כניסה" עוברת לתוך התפריט, וההרשמה נשארת בסרגל */
+@media (max-width: 480px) {
+  .ln-header-site .ln-brand svg { height: 40px; width: auto; }
+  .ln-root .ln-header-site .ln-nav-account .ln-nav-login { display: none; }
+  .ln-root .ln-header-site .ln-nav .ln-menu-login { display: block; }
+}
+@keyframes ln-menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 /* ---------- כפתורים ---------- */
 .ln-btn {
@@ -678,6 +723,66 @@
 .ln-root .ln-footer-nav a { color: var(--ln-cream); }
 .ln-root .ln-footer-nav a:hover { color: var(--ln-warm); }
 .ln-copy { margin: 0; font-size: .9rem; }
+
+/* ---------- הבלוג (Blog.jsx, ובשרת – services/blog.js) ---------- */
+.ln-blog { max-width: 50rem; padding-block: 1.5rem 3.5rem; }
+.ln-crumbs ol { display: flex; flex-wrap: wrap; gap: .2rem; margin: 0 0 1.2rem; padding: 0; list-style: none; font-size: .92rem; color: var(--ln-muted); }
+.ln-crumbs li + li::before { content: '‹'; margin-inline: .35rem; color: var(--ln-gold); }
+.ln-blog-title { color: var(--ln-navy); font-size: clamp(1.8rem, 4.2vw, 2.6rem); }
+.ln-blog-meta { margin: .5rem 0 0; color: var(--ln-muted); font-size: .95rem; }
+.ln-blog-list { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.ln-blog-card, .ln-blog-list > li > article {
+  background: var(--ln-paper); border: 1px solid var(--ln-line); border-radius: var(--ln-radius);
+  padding: 1.2rem 1.4rem; box-shadow: var(--ln-shadow);
+}
+.ln-blog-list :is(h2, h3) { font-size: 1.3rem; }
+.ln-root .ln-blog-list :is(h2, h3) a { color: var(--ln-navy); text-decoration: none; }
+.ln-root .ln-blog-list :is(h2, h3) a:hover { text-decoration: underline; text-decoration-color: var(--ln-hot); }
+.ln-blog-list p { margin: .5rem 0 0; }
+.ln-blog-article header { margin-bottom: 1.4rem; }
+.ln-blog-article section { margin-top: 2.2rem; scroll-margin-top: 5rem; }
+.ln-blog-article h2 { font-size: clamp(1.35rem, 3vw, 1.65rem); color: var(--ln-navy); margin-bottom: .7rem; }
+.ln-blog-article h3 { font-size: 1.15rem; color: var(--ln-navy); margin: 1.2rem 0 .3rem; }
+.ln-blog-article p { margin: 0 0 .9rem; }
+.ln-blog-article :is(ul, ol) { margin: 0 0 1rem; padding-inline-start: 1.4rem; }
+.ln-blog-article li { margin-bottom: .45rem; }
+.ln-root .ln-blog-article a { color: var(--ln-navy); font-weight: 700; text-decoration-color: var(--ln-hot); text-underline-offset: 3px; }
+.ln-blog-summary {
+  padding: 1.1rem 1.3rem; border-radius: var(--ln-radius); background: var(--ln-paper);
+  border-inline-start: 5px solid var(--ln-hot); box-shadow: var(--ln-shadow);
+}
+.ln-blog-summary h2 { font-size: 1.1rem; margin-bottom: .35rem; }
+.ln-blog-summary p { margin: 0; font-size: 1.1rem; }
+.ln-blog-toc { margin-top: 1.4rem; padding: 1rem 1.3rem; border: 1px dashed var(--ln-line); border-radius: var(--ln-radius); }
+.ln-blog-toc h2 { font-size: 1.05rem; margin-bottom: .4rem; }
+.ln-blog-toc ol { margin: 0; }
+.ln-root .ln-blog-toc a { font-weight: 600; }
+.ln-blog-tip {
+  margin: 0 0 1rem; padding: .85rem 1.1rem; border-radius: 10px;
+  background: color-mix(in srgb, var(--ln-warm) 18%, var(--ln-paper)); border: 1px solid color-mix(in srgb, var(--ln-warm) 55%, transparent);
+}
+.ln-blog-table { overflow-x: auto; margin: 0 0 1rem; }
+.ln-blog-table table { width: 100%; border-collapse: collapse; background: var(--ln-paper); font-size: .98rem; }
+.ln-blog-table :is(th, td) { padding: .6rem .8rem; border: 1px solid var(--ln-line); text-align: start; vertical-align: top; }
+.ln-blog-table th { background: var(--ln-navy); color: var(--ln-cream); }
+.ln-blog-faq h3 { margin-top: 1.1rem; }
+.ln-blog-cta {
+  margin-top: 2.6rem; padding: 1.6rem; text-align: center; border-radius: var(--ln-radius);
+  background: var(--ln-deep); color: var(--ln-cream);
+}
+.ln-blog-cta h2 { font-size: 1.5rem; color: #fff; }
+.ln-blog-cta p { margin: .5rem 0 1rem; }
+.ln-root .ln-blog-cta .ln-btn-ghost { color: var(--ln-cream); }
+.ln-blog-related { margin-top: 2.6rem; }
+.ln-blog-cover { margin: 0 0 1.4rem; }
+.ln-blog-cover img { display: block; width: 100%; height: auto; border-radius: var(--ln-radius); box-shadow: var(--ln-shadow); }
+.ln-blog-thumb { display: block; width: calc(100% + 2.8rem); max-width: none; height: auto; aspect-ratio: 1200 / 630; object-fit: cover;
+  margin: -1.2rem -1.4rem .9rem; border-radius: var(--ln-radius) var(--ln-radius) 0 0; }
+.ln-blog-card { overflow: hidden; }
+@media (min-width: 700px) { .ln-blog .ln-blog-list:not(.ln-blog-related .ln-blog-list) { grid-template-columns: 1fr 1fr; } }
+.ln-blog-related .ln-blog-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.ln-blog-more { margin: 1.2rem 0 0; text-align: center; font-weight: 700; }
+.ln-blog-related > h2 { font-size: 1.4rem; color: var(--ln-navy); }
 
 /* ---------- מסמכים משפטיים ---------- */
 .ln-legal { max-width: 52rem; padding-block: 2.5rem 4rem; }

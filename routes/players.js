@@ -41,17 +41,20 @@ const GAMES_OF = `(SELECT game_id FROM game_players WHERE player_id = p.id UNION
 // שיחק אי פעם (יש תשובות שיימחקו אם השחקן יימחק)
 const HAS_RESULTS = 'EXISTS (SELECT 1 FROM answers WHERE player_id = p.id) AS has_results';
 
+// הנקודות של שחקן: התשובות + בונוס הבום של פרקים שניצח (chapters.winner_bonus) – כמו evening_score בלוח המנחה
 const PLAYER_SQL = `
   SELECT p.*, ${HAS_RESULTS},
     (SELECT COUNT(*) FROM ${GAMES_OF}) AS games_count,
-    COALESCE((SELECT SUM(points) FROM answers WHERE player_id = p.id), 0) AS total_points
+    COALESCE((SELECT SUM(points) FROM answers WHERE player_id = p.id), 0)
+      + COALESCE((SELECT SUM(winner_bonus) FROM chapters WHERE winner_id = p.id), 0) AS total_points
   FROM players p`;
 
 // השחקנים של חלק מהמשחקים, והסיכומים – רק מהמשחקים האלה. cond – תנאי על המשחק (g)
 const scopedSql = (cond, extra = '') => `
   SELECT p.*, ${HAS_RESULTS}, ${extra}
     (SELECT COUNT(*) FROM ${GAMES_OF} m JOIN games g ON g.id = m.game_id WHERE ${cond}) AS games_count,
-    COALESCE((SELECT SUM(a.points) FROM answers a JOIN games g ON g.id = a.game_id WHERE a.player_id = p.id AND ${cond}), 0) AS total_points
+    COALESCE((SELECT SUM(a.points) FROM answers a JOIN games g ON g.id = a.game_id WHERE a.player_id = p.id AND ${cond}), 0)
+      + COALESCE((SELECT SUM(c.winner_bonus) FROM chapters c JOIN games g ON g.id = c.game_id WHERE c.winner_id = p.id AND ${cond}), 0) AS total_points
   FROM players p
   WHERE EXISTS (SELECT 1 FROM ${GAMES_OF} m JOIN games g ON g.id = m.game_id WHERE ${cond})`;
 

@@ -6,7 +6,7 @@ const http = require('node:http');
 const express = require('express');
 const session = require('express-session');
 const { Server } = require('socket.io');
-const { db, AVATAR_DIR, MEDIA_DIR, BRAND_DIR } = require('./db');
+const { db, AVATAR_DIR, MEDIA_DIR, BRAND_DIR, BLOG_DIR } = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
@@ -86,8 +86,10 @@ app.use('/avatars', uploadsOnly, uploadStatic(AVATAR_DIR, { maxAge: '7d' }));
 app.use('/media', uploadsOnly, uploadStatic(MEDIA_DIR, { maxAge: '7d' }));
 // לוגו המיילים שהועלה בניהול (ציבורי – תוכנות הדואר טוענות אותו). שם הקובץ כולל את תוכנו, ולכן אפשר לשמור במטמון לתמיד
 app.use('/brand-assets', uploadsOnly, uploadStatic(BRAND_DIR, { maxAge: '365d', immutable: true }));
+// תמונות השער של מאמרי הבלוג שהועלו בניהול (ציבוריות). שם הקובץ כולל את תוכנו – מטמון לתמיד
+app.use('/blog-images', uploadsOnly, uploadStatic(BLOG_DIR, { maxAge: '365d', immutable: true }));
 // בהפעלה: קבצים בתיקיות ההעלאה שאינם מדיה אמיתית (HTML, SVG, סקריפטים, קבצים מוסווים) מועברים להסגר (לא נמחקים, לא מוגשים)
-require('./services/mediaQuarantine').sweep([MEDIA_DIR, AVATAR_DIR]);
+require('./services/mediaQuarantine').sweep([MEDIA_DIR, AVATAR_DIR, BLOG_DIR]);
 
 app.use('/api', require('./routes/auth'));
 // נתוני הפתיחה שנכנסים לתוך index.html (services/boot.js)
@@ -108,6 +110,16 @@ app.get('/api/public/legal/:doc', (req, res) => {
 });
 // "צור קשר" בלי להתחבר (הדף ‎/contact): טוקן לטופס ושליחת פנייה עם קבצים. ההגנות – בתוך routes/contact.js
 app.use('/api/public/contact', require('./routes/contact'));
+// הבלוג – ציבורי: הגדרות הדף ורשימת המאמרים שפורסמו, ומאמר אחד. ?preview=1 – גם טיוטה, למנהלת בלבד (תצוגה מקדימה מהניהול)
+const blogStore = require('./services/blogStore');
+app.get('/api/public/blog', (req, res) => res.json(boot.blogList()));
+app.get('/api/public/blog/:slug', (req, res) => {
+  const admin = req.query.preview === '1' && require('./middleware/auth').accountOf(req.session)?.role === 'admin';
+  const post = blogStore.bySlug(req.params.slug, { all: admin });
+  if (!post) return res.status(404).json({ error: 'המאמר לא נמצא' });
+  if (admin) res.set('Cache-Control', 'no-store');
+  res.json(blogStore.publicPost(post));
+});
 // מחירים לדף הנחיתה – ציבורי
 app.get('/api/public/products', (req, res) => {
   const products = require('./services/products');
@@ -160,6 +172,9 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'כתובת לא ק�
 const seo = require('./services/seo');
 app.get('/sitemap.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(seo.sitemap(seo.siteUrl(req))));
 app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(seo.robots(seo.siteUrl(req))));
+// מנועי AI: תקציר האתר (llms.txt), ופיד RSS של הבלוג
+app.get('/llms.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain; charset=utf-8').send(seo.llms(seo.siteUrl(req))));
+app.get('/blog/rss.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/rss+xml').send(seo.rss(seo.siteUrl(req))));
 
 // אתר הריאקט הבנוי (npm run build). כל כתובת אחרת מחזירה את index.html והריאקט מנתב בעצמו.
 // index.html לא מוגש כקובץ סטטי (index: false): השרת מכניס לתוכו את נתוני הפתיחה, כדי שהדף לא יהבהב.
@@ -178,7 +193,15 @@ app.get('/{*splat}', async (req, res) => {
   // הכותרת והתיאור של הדף (לגוגל ולשיתוף) – כבר בתוך ה-HTML. תקלה – הכותרת הכללית שב-index.html נשארת
   try { html = seo.injectHead(html, req.path, seo.siteUrl(req)); } catch (err) { console.error('seo head', err); }
   // הדף כולל את מצב הכניסה של המשתמש – לא נשמר במטמון בכלל (גם לא בדפדפן, למשל בחזרה אחורה אחרי יציאה)
-  res.set('Cache-Control', 'no-store').type('html').send(html);
+  // כתובת שאינה דף (או מאמר שלא קיים) – 404 אמיתי, ואזורים פרטיים / דפי כניסה – noindex (X-Robots-Tag),
+  // כדי שגוגל לא יאנדקס כתובות שגויות או את אזור הניהול. הדף עצמו עדיין מוגש – הריאקט מציג "לא נמצא" או מפנה
+  let page = { status: 200, robots: null };
+  let head = null;
+  try { head = seo.headFor(req.path, seo.siteUrl(req)); page = seo.pageStatus(req.path, head); } catch (err) { console.error('page status', err); }
+  // מאמר שהכתובת שלו שונתה – הפניה קבועה לכתובת החדשה (שומרת את הדירוג בגוגל)
+  if (head?.redirect) return res.redirect(301, head.redirect);
+  if (page.robots) res.set('X-Robots-Tag', page.robots);
+  res.status(page.status).set('Cache-Control', 'no-store').type('html').send(html);
 });
 
 // קובץ אייקון שלא נמצא וכד' – תשובה קצרה במקום דף שגיאה

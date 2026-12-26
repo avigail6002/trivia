@@ -6,7 +6,7 @@ import { PAGES } from './landingContent.js';
 import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
 import PublicContact from './PublicContact.jsx';
-import SiteHeader, { useLanding } from './SiteHeader.jsx';
+import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
 
@@ -50,7 +50,7 @@ function validityText(p) {
 const KIND_ORDER = { event: 0, subscription: 1 };
 
 // הכותרת, התיאור והכתובת הקנונית של הדף – במעבר בין דפים בתוך האתר (בטעינה הם כבר בתוך ה-HTML)
-function usePageMeta(title, description, path) {
+export function usePageMeta(title, description, path) {
   useEffect(() => {
     if (!title) return undefined;
     const desc = document.querySelector('meta[name="description"]');
@@ -163,6 +163,32 @@ function Explore({ c }) {
             </li>
           ))}
         </ul>
+      </div>
+    </section>
+  );
+}
+
+// מהבלוג: שלושת המאמרים החדשים (קישורים פנימיים מדף הבית; אותו בלוק גם בתוכן שהשרת מכניס לדף – services/prerender.js)
+function BlogTeaser({ c }) {
+  const data = usePublicData('blog', '/api/public/blog');
+  const latest = (data?.posts || []).slice(0, 3);
+  if (!c.show('nav.blog') || !latest.length) return null;
+  return (
+    <section className="ln-section" id="blog-teaser" aria-labelledby="blog-teaser-title">
+      <div className="ln-wrap">
+        <h2 id="blog-teaser-title" className="ln-h2">מהבלוג</h2>
+        <ul className="ln-explore">
+          {latest.map((a) => (
+            <li key={a.slug}>
+              <Link to={`/blog/${a.slug}`} className="ln-explore-card">
+                <h3>{a.title}</h3>
+                <p>{a.excerpt}</p>
+                <span className="ln-explore-go" aria-hidden="true">←</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="ln-blog-more"><Link to="/blog">לכל המאמרים בבלוג</Link></p>
       </div>
     </section>
   );
@@ -350,7 +376,6 @@ export default function Landing({ page = null }) {
   const moved = !page && hash && PAGES.find((p) => `#${p.id}` === hash && c.pageShown(p.id));
   if (moved) return <Navigate to={moved.path} replace />;
 
-  const pages = PAGES.filter((p) => c.pageShown(p.id));
   const Body = page ? PAGE_BODY[page] : null;
 
   return (
@@ -365,27 +390,12 @@ export default function Landing({ page = null }) {
           <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />
+          <BlogTeaser c={c} />
         </>)}
         {page !== 'contact' && <Final c={c} />}
       </main>
 
-      <footer className="ln-footer">
-        <div className="ln-wrap ln-footer-in">
-          <Logo7Boom height={36} title="7-בום" />
-          {pages.length > 0 && (
-            <nav className="ln-footer-nav" aria-label="דפי האתר">
-              <Link to="/">{c.t('footer.links', 'home')}</Link>
-              {pages.map((p) => <Link key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</Link>)}
-            </nav>
-          )}
-          <nav className="ln-footer-nav" aria-label="מסמכים">
-            <Link to="/terms">{c.t('footer.links', 'terms')}</Link>
-            <Link to="/privacy">{c.t('footer.links', 'privacy')}</Link>
-            {/* <Link to="/accessibility">הצהרת נגישות</Link> */}
-          </nav>
-          {c.show('footer.copy') && <p className="ln-copy">{c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear()))}</p>}
-        </div>
-      </footer>
+      <SiteFooter c={c} />
     </div>
   );
 }

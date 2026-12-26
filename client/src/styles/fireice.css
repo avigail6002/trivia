@@ -349,16 +349,31 @@
 @keyframes fi-pop-up { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1.05; } 18% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -.8rem; } }
 .fi-pl.fi-t-dense:has(.fi-pop) { z-index: 6; }
 
-/* ---------- הגרלת הקבוצות: ענן במרכז, ואז כל שחקן עף לעמודה שלו ---------- */
+/* ---------- החלוקה לקבוצות: כולם בענן במרכז, ואז כל שחקן עף לעמודה שלו ומקבל סימן + מסגרת בצבע הקבוצה ---------- */
 .fi-live .fi-pl.is-drawn {
   animation: fi-join .35s ease-out var(--jd) both, fi-draw-fly .7s cubic-bezier(.35,.1,.25,1) var(--fd) both;
 }
 @keyframes fi-draw-fly { from { left: var(--x0); top: var(--y0); scale: var(--k0, 1); } }
+/* בענן: מסגרת ניטרלית (זהב) שמסתירה את צבע הקבוצה; בהגרלה – מהבהבת אש / קרח */
 .fi-pl.is-drawing .fi-pl-av::before {
   content: ''; position: absolute; inset: -12%; z-index: 1; border-radius: 50%; pointer-events: none;
-  border: max(.2rem, calc(var(--av) * .07)) solid #FF8A1F; box-shadow: 0 0 1.4rem rgba(255,122,0,.7);
+  border: max(.2rem, calc(var(--av) * .07)) solid #F2C14E; box-shadow: 0 0 1.4rem rgba(242,193,78,.6), inset 0 0 1rem rgba(242,193,78,.35);
+  animation: fi-out .25s var(--fd) forwards;
+}
+.fi-pl.is-drawing.is-rand .fi-pl-av::before {
+  border-color: #FF8A1F; box-shadow: 0 0 1.4rem rgba(255,122,0,.7);
   animation: fi-flick .3s steps(1) 0s var(--fn) both, fi-out .25s var(--fd) forwards;
 }
+/* בנחיתה: מסגרת בצבע הקבוצה "ננעלת" על האייקון ונשארת עד סוף החלוקה */
+.fi-pl.is-drawn .fi-pl-av::after {
+  content: ''; position: absolute; inset: -9%; z-index: 1; border-radius: 50%; pointer-events: none;
+  border: max(.18rem, calc(var(--av) * .06)) solid var(--tc);
+  box-shadow: 0 0 1.6rem var(--tg), inset 0 0 .8rem var(--tg);
+  animation: fi-frame-in .55s cubic-bezier(.3,.7,.4,1.5) calc(var(--fd) + .55s) both, fi-out 1.2s ease-in calc(var(--fd) + 4.5s) forwards;
+}
+.fi-pl.is-fire { --tc: #FF8A1F; --tg: rgba(255,122,0,.7); }
+.fi-pl.is-ice { --tc: #4FB3E8; --tg: rgba(62,197,255,.7); }
+@keyframes fi-frame-in { from { opacity: 0; scale: 1.6; } 60% { opacity: 1; } }
 @keyframes fi-flick { 50% { border-color: #3EC5FF; box-shadow: 0 0 1.4rem rgba(62,197,255,.75); } }
 @keyframes fi-out { to { opacity: 0; } }
 .fi-pl.is-drawing .fi-badge { animation: fi-badge-in .5s cubic-bezier(.3,.7,.4,1.6) calc(var(--fd) + .6s) both; }

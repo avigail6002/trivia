@@ -334,13 +334,21 @@ router.put('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
   if (!canEdit(req, id)) return res.status(404).json({ error: 'השאלה לא נמצאה' });
-  // שאלה שכבר נענתה במשחק לא נמחקת, כדי לא לשנות ניקוד של משחקים קודמים
-  const { used } = db.prepare('SELECT COUNT(*) AS used FROM answers WHERE question_id = ?').get(id);
-  if (used) return res.status(409).json({ error: 'השאלה כבר נענתה במשחק ולכן אי אפשר למחוק אותה' });
-  // מחיקה = העברה לארכיון של המנהלת (services/archive.js) – משם אפשר לשחזר או למחוק לצמיתות
+  // מחיקה = העברה לארכיון של המנהלת (services/archive.js) – משם אפשר לשחזר או למחוק לצמיתות.
+  // שאלה ששוחקה כבר: המשחקים ששיחקו אותה (הפריט, התשובות, הניקוד והדוח) עוברים קודם להעתק שמור שלה
+  // (keepPlayed – לא מוצג במאגר), כך שהמחיקה מהמאגר לא משנה שום משחק קודם. משחקים שעוד לא הגיעו אליה – היא יוצאת מהם
   const q = db.prepare('SELECT owner_id FROM questions WHERE id = ?').get(id);
   const mine = q && q.owner_id === req.account.id;
-  const archiveId = archive.move('question', id, { reason: isAdmin(req) && !mine ? 'admin' : 'customer', by: req.account });
+  let archiveId;
+  try {
+    archiveId = archive.tx(() => {
+      Q.keepPlayed(id, 'למחוק אותה');
+      return archive.move('question', id, { reason: isAdmin(req) && !mine ? 'admin' : 'customer', by: req.account });
+    });
+  } catch (err) {
+    if (err instanceof Q.QuestionError) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
   if (!archiveId) return res.status(404).json({ error: 'השאלה לא נמצאה' });
   res.json({ ok: true });
 });

@@ -28,6 +28,8 @@ fs.mkdirSync(RECEIPT_DIR, { recursive: true });
 fs.mkdirSync(BRAND_DIR, { recursive: true });
 const TICKET_DIR = path.join(DATA_DIR, 'ticket-files');  // קבצים שצורפו לפניות (נגישים רק לבעל הפנייה ולמנהלת)
 fs.mkdirSync(TICKET_DIR, { recursive: true });
+const BLOG_DIR = path.join(DATA_DIR, 'blog-images');     // תמונות השער של מאמרי הבלוג שהמנהלת מעלה (ציבוריות: ‎/blog-images)
+fs.mkdirSync(BLOG_DIR, { recursive: true });
 
 const db = new DatabaseSync(DB_FILE);
 tz.registerSql(db);
@@ -446,6 +448,20 @@ const SCHEMA = {
     by_id      INTEGER,                                 -- מי ניקה
     at         TEXT DEFAULT (il_now())
   )`,
+  // ---------- הבלוג (services/blog.js): מאמר = שורה; התוכן עצמו (כותרות, פרקים, שאלות נפוצות...) ב-JSON ----------
+  blog_posts: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug       TEXT NOT NULL UNIQUE,                    -- הכתובת: ‎/blog/<slug>
+    status     TEXT NOT NULL DEFAULT 'draft',               -- draft | published (נבדק בקוד – services/blogStore.js, בלי אילוץ במסד – ראו migrate)
+    content    TEXT NOT NULL DEFAULT '{}',              -- JSON: title, metaTitle, description, excerpt, keywords, summary, sections, faq, related, image_alt, old_slugs
+    published  TEXT,                                    -- תאריך הפרסום YYYY-MM-DD (נקבע בפרסום הראשון, ניתן לעריכה)
+    updated    TEXT,                                    -- תאריך העדכון האחרון של התוכן YYYY-MM-DD
+    image      TEXT,                                    -- תמונת השער: ‎/blog-covers/... (המובנות) או ‎/blog-images/... (שהועלו). NULL = בלי תמונה
+    image_w    INTEGER,
+    image_h    INTEGER,
+    created_at TEXT DEFAULT (il_now()),
+    changed_at TEXT DEFAULT (il_now())
+  )`,
 };
 const TABLES = Object.keys(SCHEMA);
 
@@ -700,6 +716,18 @@ if (!db.prepare('SELECT 1 FROM products LIMIT 1').get()) {
   ins.run('event', 'אירוע גדול', 200, 18900, 3);
   ins.run('subscription', 'מנוי חודשי', 200, 3900, 4);
 }
+// הבלוג: המאמרים הראשונים (shared/blog-articles.json) נכנסים פעם אחת בלבד – גם אם המנהלת מחקה אחר כך את כולם, הם לא חוזרים
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_seeded'`).get()) {
+  const seed = require('./shared/blog-articles.json');
+  const ins = db.prepare(`INSERT OR IGNORE INTO blog_posts (slug, status, content, published, updated, image, image_w, image_h)
+    VALUES (?, 'published', ?, ?, ?, ?, 1200, 630)`);
+  // בסדר הפוך: כולם באותו תאריך, והרשימה מציגה את המספר הגבוה ראשון – כך הסדר באתר כמו בקובץ
+  for (const a of [...seed.articles].reverse()) {
+    const { slug, published, updated, ...content } = a;
+    ins.run(slug, JSON.stringify(content), published, updated || published, `/blog-covers/${slug}.jpg`);
+  }
+  db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_seeded', '1')`).run();
+}
 // משחק ניסיון: מתג (trial_enabled, כבוי כברירת מחדל) + מספר משתתפים (5).
 // מסד מלפני המתג: הניסיון נשאר מופעל אם המספר שנשמר היה גדול מ-0
 if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get()) {
@@ -710,4 +738,4 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get())
   upsert.run('trial_players', String(n > 0 ? n : 5));
 }
 
-module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR, migrateModes };
+module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR, BLOG_DIR, migrateModes };

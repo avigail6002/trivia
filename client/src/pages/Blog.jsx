@@ -1,0 +1,227 @@
+import { Fragment, useEffect } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { inline } from '../../../shared/blogMarkup.mjs';
+import { usePublicData } from '../boot.js';
+import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
+import { usePageMeta } from './Landing.jsx';
+import '../styles/landing.css';
+
+// הבלוג: ‎/blog – רשימת המאמרים, ‎/blog/:slug – מאמר.
+// המאמרים במסד ונערכים בניהול מערכת ← תוכן והגדרות ← בלוג (BlogEditor.jsx). הנתונים מגיעים בדרך כלל כבר בתוך הדף
+// (services/boot.js), ואחרת מ-GET /api/public/blog ו-‎/api/public/blog/<slug>. השרת מכניס את אותו מאמר גם ל-HTML
+// בשביל גוגל ומנועי ה-AI, יחד עם הנתונים המובנים (services/blog.js). בתוך טקסט: **מודגש** ו-[טקסט](/כתובת) – shared/blogMarkup.mjs.
+// ‎?preview=1 – תצוגה מקדימה של טיוטה (למנהלת המחוברת בלבד)
+
+const AUTHOR = 'צוות 7-בום';
+
+const dateHe = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
+
+function Rich({ text }) {
+  return inline(text).map((p, i) => {
+    if (p.t === 'b') return <strong key={i}>{p.v}</strong>;
+    if (p.t === 'a') return p.internal ? <Link key={i} to={p.href}>{p.v}</Link> : <a key={i} href={p.href} rel="noopener">{p.v}</a>;
+    return <Fragment key={i}>{p.v}</Fragment>;
+  });
+}
+
+function Block({ b }) {
+  if (b.p) return <p><Rich text={b.p} /></p>;
+  if (b.ul) return <ul>{b.ul.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul>;
+  if (b.ol) return <ol>{b.ol.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ol>;
+  if (b.tip) return <aside className="ln-blog-tip"><strong>טיפ:</strong> <Rich text={b.tip} /></aside>;
+  if (b.table) {
+    return (
+      <div className="ln-blog-table">
+        <table>
+          <thead><tr>{b.table.head.map((h, i) => <th key={i} scope="col"><Rich text={h} /></th>)}</tr></thead>
+          <tbody>{b.table.rows.map((r, i) => <tr key={i}>{r.map((cell, k) => <td key={k}><Rich text={cell} /></td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    );
+  }
+  return null;
+}
+
+function Crumbs({ items }) {
+  return (
+    <nav className="ln-crumbs" aria-label="פירורי לחם">
+      <ol>
+        {items.map((it, i) => (
+          <li key={i} aria-current={it.to ? undefined : 'page'}>{it.to ? <Link to={it.to}>{it.name}</Link> : it.name}</li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function Meta({ a }) {
+  return (
+    <p className="ln-blog-meta">
+      {AUTHOR}
+      {a.published && <> · <time dateTime={a.published}>{dateHe(a.published)}</time></>}
+      {a.updated && a.updated !== a.published && <> · עודכן <time dateTime={a.updated}>{dateHe(a.updated)}</time></>}
+      {' · '}{a.minutes} דקות קריאה
+    </p>
+  );
+}
+
+const Thumb = ({ a }) => (a.image
+  ? <img className="ln-blog-thumb" src={a.image} alt="" loading="lazy" width={a.image_w || undefined} height={a.image_h || undefined} />
+  : null);
+
+function BlogIndex({ data }) {
+  const idx = data.index;
+  usePageMeta(idx.metaTitle, idx.description, '/blog');
+  return (
+    <>
+      <Crumbs items={[{ name: 'דף הבית', to: '/' }, { name: 'בלוג' }]} />
+      <h1 className="ln-h1 ln-blog-title">{idx.title}</h1>
+      <p className="ln-lead">{idx.lead}</p>
+      {data.posts.length ? (
+        <ul className="ln-blog-list">
+          {data.posts.map((a) => (
+            <li key={a.slug}>
+              <article className="ln-blog-card">
+                <Thumb a={a} />
+                <h2><Link to={`/blog/${a.slug}`}>{a.title}</Link></h2>
+                <p>{a.excerpt}</p>
+                <p className="ln-blog-meta">{a.published && <><time dateTime={a.published}>{dateHe(a.published)}</time> · </>}{a.minutes} דקות קריאה</p>
+              </article>
+            </li>
+          ))}
+        </ul>
+      ) : <p>עוד אין מאמרים בבלוג.</p>}
+    </>
+  );
+}
+
+function BlogArticle({ a, all }) {
+  usePageMeta(a.metaTitle || a.title, a.description, `/blog/${a.slug}`);
+  const bySlug = new Map((all?.posts || []).map((p) => [p.slug, p]));
+  const related = (a.related || []).map((s) => bySlug.get(s)).filter(Boolean);
+  return (
+    <>
+      {a.status === 'draft' && <p className="ln-draft" role="note">תצוגה מקדימה של טיוטה – המאמר עוד לא מפורסם</p>}
+      <Crumbs items={[{ name: 'דף הבית', to: '/' }, { name: 'בלוג', to: '/blog' }, { name: a.title }]} />
+      <article className="ln-blog-article">
+        <header>
+          <h1 className="ln-h1 ln-blog-title">{a.title}</h1>
+          <Meta a={a} />
+        </header>
+
+        {a.image && (
+          <figure className="ln-blog-cover">
+            <img src={a.image} alt={a.image_alt || a.title} width={a.image_w || undefined} height={a.image_h || undefined} />
+          </figure>
+        )}
+
+        {a.summary && (
+          <div className="ln-blog-summary">
+            <h2>התשובה הקצרה</h2>
+            <p><Rich text={a.summary} /></p>
+          </div>
+        )}
+
+        {a.sections.length > 1 && (
+          <nav className="ln-blog-toc" aria-label="תוכן העניינים">
+            <h2>במאמר</h2>
+            <ol>
+              {a.sections.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.h}</a></li>)}
+              {a.faq?.length > 0 && <li><a href="#faq">שאלות נפוצות</a></li>}
+            </ol>
+          </nav>
+        )}
+
+        {a.sections.map((s) => (
+          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`}>
+            {s.h && <h2 id={`${s.id}-h`}>{s.h}</h2>}
+            {s.blocks.map((b, i) => <Block key={i} b={b} />)}
+          </section>
+        ))}
+
+        {a.faq?.length > 0 && (
+          <section id="faq" className="ln-blog-faq" aria-labelledby="faq-h">
+            <h2 id="faq-h">שאלות נפוצות</h2>
+            {a.faq.map((f, i) => (
+              <Fragment key={i}>
+                <h3><Rich text={f.q} /></h3>
+                <p><Rich text={f.a} /></p>
+              </Fragment>
+            ))}
+          </section>
+        )}
+      </article>
+
+      <aside className="ln-blog-cta" aria-labelledby="blog-cta-h">
+        <h2 id="blog-cta-h">רוצים לנסות במשחק הבא שלכם?</h2>
+        <p>נרשמים בחינם, בונים משחק בכמה דקות, וכל המשתתפים עונים מהטלפון – גם מטלפון כשר.</p>
+        <div className="ln-cta">
+          <Link to="/signup" className="ln-btn ln-btn-primary">להרשמה חינם</Link>
+          <Link to="/boom" className="ln-btn ln-btn-ghost">לצפייה בהדגמה</Link>
+        </div>
+      </aside>
+
+      {related.length > 0 && (
+        <aside className="ln-blog-related" aria-labelledby="related-h">
+          <h2 id="related-h">עוד מהבלוג</h2>
+          <ul className="ln-blog-list">
+            {related.map((r) => (
+              <li key={r.slug}>
+                <article className="ln-blog-card">
+                  <Thumb a={r} />
+                  <h3><Link to={`/blog/${r.slug}`}>{r.title}</Link></h3>
+                  <p>{r.excerpt}</p>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </>
+  );
+}
+
+function NotFound() {
+  usePageMeta('הדף לא נמצא – הבלוג של 7-בום', '', '/blog');
+  return (
+    <div className="ln-blog-missing">
+      <h1 className="ln-h1 ln-blog-title">המאמר לא נמצא</h1>
+      <p>ייתכן שהכתובת השתנתה. כל המאמרים נמצאים <Link to="/blog">בעמוד הבלוג</Link>.</p>
+    </div>
+  );
+}
+
+function ArticleRoute({ slug }) {
+  const [params] = useSearchParams();
+  const preview = params.get('preview') === '1';
+  // undefined – בטעינה; null – לא נמצא
+  const post = usePublicData(preview ? `blog-preview:${slug}` : `blog:${slug}`, `/api/public/blog/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`);
+  const all = usePublicData('blog', '/api/public/blog');
+  if (post === undefined) return null;
+  return post ? <BlogArticle key={post.slug} a={post} all={all} /> : <NotFound />;
+}
+
+function IndexRoute() {
+  const data = usePublicData('blog', '/api/public/blog');
+  if (data === undefined) return null;
+  return data ? <BlogIndex data={data} /> : <p>הבלוג לא נטען. נסו לרענן את הדף.</p>;
+}
+
+export default function Blog() {
+  const { slug } = useParams();
+  const { c, ready } = useLanding();
+
+  // מעבר בין מאמרים – מתחילת הדף (אלא אם הכתובת מפנה לפרק מסוים)
+  useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [slug]);
+
+  return (
+    <div className="ln-root" dir="rtl" lang="he">
+      <a href="#main" className="ln-skip">דלג לתוכן</a>
+      <SiteHeader />
+      <main id="main" tabIndex={-1} className="ln-wrap ln-blog">
+        {slug ? <ArticleRoute slug={slug} /> : <IndexRoute />}
+      </main>
+      {ready && <SiteFooter c={c} />}
+    </div>
+  );
+}

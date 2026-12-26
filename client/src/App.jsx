@@ -1,49 +1,67 @@
 import { Routes, Route, Navigate } from 'react-router';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
-import Layout from './components/Layout.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
 import Landing, { LANDING_PAGES } from './pages/Landing.jsx';
 import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
-import Account, { MockPay } from './pages/Account.jsx';
-import Ideas from './pages/Ideas.jsx';
-import Contact, { ContactNew, ContactTicket } from './pages/Contact.jsx';
-import Questions from './pages/Questions.jsx';
-import Players from './pages/Players.jsx';
-import Games from './pages/Games.jsx';
-import GameEditor from './admin/GameEditor.jsx';
-import GameReport from './admin/GameReport.jsx';
-import Guide from './admin/Guide.jsx';
-import Host from './pages/Host.jsx';
-import Screen from './pages/Screen.jsx';
+import Blog from './pages/Blog.jsx';
 import { lazy, Suspense } from 'react';
-// סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד, ובקובץ נפרד (לא בחבילה הראשית)
+
+// האתר הציבורי (נחיתה, בלוג, כניסה, מסמכים) – בחבילה הראשית. אזור הניהול ומסך ההקרנה – בקבצים נפרדים שנטענים
+// רק כשנכנסים אליהם, כך שמבקר בדף הנחיתה או בבלוג לא מוריד את כל המערכת (מהירות טעינה = גם קידום בגוגל)
+const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const Layout = lazy(() => import('./components/Layout.jsx'));
+const Account = lazy(() => import('./pages/Account.jsx'));
+const MockPay = named(() => import('./pages/Account.jsx'), 'MockPay');
+const Ideas = lazy(() => import('./pages/Ideas.jsx'));
+const Contact = lazy(() => import('./pages/Contact.jsx'));
+const ContactNew = named(() => import('./pages/Contact.jsx'), 'ContactNew');
+const ContactTicket = named(() => import('./pages/Contact.jsx'), 'ContactTicket');
+const Questions = lazy(() => import('./pages/Questions.jsx'));
+const Players = lazy(() => import('./pages/Players.jsx'));
+const Games = lazy(() => import('./pages/Games.jsx'));
+const GameEditor = lazy(() => import('./admin/GameEditor.jsx'));
+const GameReport = lazy(() => import('./admin/GameReport.jsx'));
+const Guide = lazy(() => import('./admin/Guide.jsx'));
+const Host = lazy(() => import('./pages/Host.jsx'));
+const Screen = lazy(() => import('./pages/Screen.jsx'));
+// סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד
 const Phone = lazy(() => import('./pages/Phone.jsx'));
 const PhoneGuard = import.meta.env.DEV ? RequireAuth : RequireAdmin;
-import Manage from './manage/Manage.jsx';
-import Dashboard from './manage/Dashboard.jsx';
-import Customers, { CustomerDetail } from './manage/Customers.jsx';
-import Products from './manage/Products.jsx';
-import Coupons from './manage/Coupons.jsx';
-import IdeaPacks, { IdeaPackDetail } from './manage/IdeaPacks.jsx';
-import Sales, { Audit } from './manage/Sales.jsx';
-import Tickets, { TicketDetail } from './manage/Tickets.jsx';
-import LandingEditor from './manage/LandingEditor.jsx';
-import LegalEditor from './manage/LegalEditor.jsx';
-import MailEditor from './manage/MailEditor.jsx';
-import MailLog from './manage/MailLog.jsx';
-import Archive from './manage/Archive.jsx';
-import QuestionFlow from './manage/QuestionFlow.jsx';
-import AllGames from './manage/AllGames.jsx';
-import AuthLog from './manage/AuthLog.jsx';
+const Manage = lazy(() => import('./manage/Manage.jsx'));
+const Dashboard = lazy(() => import('./manage/Dashboard.jsx'));
+const Customers = lazy(() => import('./manage/Customers.jsx'));
+const CustomerDetail = named(() => import('./manage/Customers.jsx'), 'CustomerDetail');
+const Products = lazy(() => import('./manage/Products.jsx'));
+const Coupons = lazy(() => import('./manage/Coupons.jsx'));
+const IdeaPacks = lazy(() => import('./manage/IdeaPacks.jsx'));
+const IdeaPackDetail = named(() => import('./manage/IdeaPacks.jsx'), 'IdeaPackDetail');
+const Sales = lazy(() => import('./manage/Sales.jsx'));
+const Audit = named(() => import('./manage/Sales.jsx'), 'Audit');
+const Tickets = lazy(() => import('./manage/Tickets.jsx'));
+const TicketDetail = named(() => import('./manage/Tickets.jsx'), 'TicketDetail');
+const LandingEditor = lazy(() => import('./manage/LandingEditor.jsx'));
+const LegalEditor = lazy(() => import('./manage/LegalEditor.jsx'));
+const BlogAdmin = lazy(() => import('./manage/BlogEditor.jsx'));
+const BlogPostEditor = named(() => import('./manage/BlogEditor.jsx'), 'BlogPostEditor');
+const MailEditor = lazy(() => import('./manage/MailEditor.jsx'));
+const MailLog = lazy(() => import('./manage/MailLog.jsx'));
+const Archive = lazy(() => import('./manage/Archive.jsx'));
+const QuestionFlow = lazy(() => import('./manage/QuestionFlow.jsx'));
+const AllGames = lazy(() => import('./manage/AllGames.jsx'));
+const AuthLog = lazy(() => import('./manage/AuthLog.jsx'));
 
 export default function App() {
   return (
     <AuthProvider>
+      <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
         {/* הדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq) – הכתובות ב-shared/landing-content.json */}
         {LANDING_PAGES.map((p) => <Route key={p.id} path={p.path} element={<SoonGate><Landing page={p.id} /></SoonGate>} />)}
+        {/* הבלוג: רשימת המאמרים ומאמר (shared/blog-articles.json) */}
+        <Route path="/blog" element={<SoonGate><Blog /></SoonGate>} />
+        <Route path="/blog/:slug" element={<SoonGate><Blog /></SoonGate>} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SoonGate><Signup /></SoonGate>} />
         <Route path="/forgot" element={<Forgot />} />
@@ -86,15 +104,18 @@ export default function App() {
             <Route path="mail-log" element={<MailLog />} />
             <Route path="archive" element={<Archive />} />
             <Route path="legal" element={<LegalEditor />} />
+            <Route path="blog" element={<BlogAdmin />} />
+            <Route path="blog/:id" element={<BlogPostEditor key="blog-post" />} />
             <Route path="sales" element={<Sales />} />
             <Route path="audit" element={<Audit />} />
           </Route>
         </Route>
         {/* מסך ההקרנה: עם מפתח המסך (?k=) או לבעל המשחק המחובר */}
         <Route path="/screen/:id" element={<Screen />} />
-        <Route path="/dev/phone" element={<PhoneGuard><Suspense fallback={null}><Phone /></Suspense></PhoneGuard>} />
+        <Route path="/dev/phone" element={<PhoneGuard><Phone /></PhoneGuard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </AuthProvider>
   );
 }

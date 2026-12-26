@@ -156,7 +156,7 @@ export default function Host() {
     if (busyRef.current) return;
     const ok = await confirm({
       title: 'לאפס את הנקודות של כל השחקנים?',
-      text: 'הניקוד של כל השחקנים במשחק – בפרק ובטבלת הערב – יחזור ל-0, כולל בונוסי הבום. התשובות, ההדחות והניצחונות בפרקים נשארים, והמשחק ממשיך מאותו מקום. אי אפשר לבטל.',
+      text: `הניקוד של כל השחקנים במשחק – בפרק ובטבלת הערב – יחזור ל-0, כולל בונוסי הבום${state?.teams ? ' ונקודות הקבוצות (הסבבים שהקבוצות ניצחו נשארים)' : ''}. התשובות, ההדחות והניצחונות בפרקים נשארים, והמשחק ממשיך מאותו מקום. אי אפשר לבטל.`,
       ok: 'איפוס נקודות', tone: 'danger',
     });
     if (!ok) return;
@@ -164,7 +164,7 @@ export default function Host() {
     setBusy(true);
     try {
       const r = await api(`/api/games/${id}/players/reset-points`, { method: 'POST', body: {} });
-      toast(r.reset ? `הנקודות אופסו (${r.reset} שחקנים)` : 'לא היו נקודות לאפס');
+      toast(r.reset ? `הנקודות אופסו (${r.reset} שחקנים)` : r.teams ? 'נקודות הקבוצות אופסו' : 'לא היו נקודות לאפס');
       reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -279,6 +279,7 @@ export default function Host() {
     .map((r) => r.player_id));
   const respondedLabel = respondKind === 'estimate' ? 'העריכו' : respondKind === 'vote' ? 'הצביעו' : 'ענו';
   const scoringNow = game.status === 'live' && SCORING.includes(state.stage);
+  const hasPoints = players.some((p) => p.evening_score) || Boolean(state.teams?.points?.fire || state.teams?.points?.ice);
   const match = playerMatcher(pq);
   const live = game.status === 'live';
 
@@ -525,7 +526,7 @@ export default function Host() {
                 onClick={() => act('restart', undefined, 'להתחיל את המשחק מההתחלה? המשחק יתחיל מאפס עם אותם שחקנים ואייקונים. התשובות והניקוד של הריצה הזו לא נמחקים – הם נשמרים ב"ריצות קודמות" ביומן ותוצאות.')}
               >⟲ התחלה מחדש</button>
               <button
-                type="button" className="btn btn-outline btn-sm" disabled={busy || scoringNow || !players.some((p) => p.evening_score)}
+                type="button" className="btn btn-outline btn-sm" disabled={busy || scoringNow || !hasPoints}
                 title={scoringNow ? 'אפשר לאפס אחרי החשיפה, או לפני שפותחים את השאלה הבאה' : 'הניקוד של כל השחקנים חוזר ל-0, והמשחק ממשיך מאותו מקום. לשחקן אחד – דרך ✎, לכמה שחקנים – "☑ בחירה" ברשימת השחקנים'}
                 onClick={resetAllPoints}
               >↺ איפוס נקודות</button>
@@ -1801,7 +1802,7 @@ function TeamsPanel({ state, players, waiting, busy, act }) {
 
           <p className="hint tp-foot">
             לחיצה על שחקן מעבירה אותו לקבוצה השנייה{people.some((p) => p.pre) ? ' · ⏳ נרשם מראש ועוד לא התקשר' : ''}.
-            {mode === 'draw' ? ' לפני כל שאלה קבוצתית המערכת מגרילה מחדש.' : ''} הנקודות הקבוצתיות נכנסות לטבלת הערב בלבד.
+            {mode === 'draw' ? ' לפני כל פרק / שאלה קבוצתית המערכת מגרילה מחדש.' : mode === 'draw_once' ? (t.drawn_once ? ' הקבוצות הוגרלו – הן נשארות עד סוף המשחק.' : ' בפעם הראשונה שמגיעים לחלק הקבוצתי המערכת תגריל את הקבוצות.') : ''} הנקודות הקבוצתיות נכנסות לטבלת הערב בלבד.
           </p>
         </>
       )}

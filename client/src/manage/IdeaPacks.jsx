@@ -297,6 +297,14 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
     if (n.has(qid)) n.delete(qid); else n.add(qid);
     return n;
   });
+  // בחירת הכול – השאלות שמוצגות עכשיו (אחרי החיפוש והסינון); לחיצה נוספת מבטלת את הבחירה שלהן
+  const allShown = shown.length > 0 && shown.every((x) => sel.has(x.id));
+  const someShown = shown.some((x) => sel.has(x.id));
+  const toggleAll = () => setSel((s) => {
+    const n = new Set(s);
+    for (const x of shown) if (allShown) n.delete(x.id); else n.add(x.id);
+    return n;
+  });
 
   const submit = async () => {
     if (!sel.size) return;
@@ -326,6 +334,15 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
         </select>
         <CategoryMulti categories={cats} value={catSel} onChange={setCatSel} />
       </div>
+      {items && shown.length > 0 && (
+        <label className="check-line pick-all">
+          <input
+            type="checkbox" checked={allShown} onChange={toggleAll}
+            ref={(el) => { if (el) el.indeterminate = someShown && !allShown; }}
+          />
+          <b>{allShown ? 'ביטול הבחירה' : 'בחירת הכול'} ({shown.length})</b>
+        </label>
+      )}
       {!items ? <p className="subtitle">טוען…</p> : (
         <ul className="pick-list">
           {shown.map((x) => (

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 
 // אזור הניהול של המערכת (מנהלת בלבד): תפריט בשתי רמות – קבוצות, ומתחת הדפים של הקבוצה הפתוחה.
@@ -21,6 +22,7 @@ const GROUPS = [
   {
     key: 'content', icon: '🎨', label: 'תוכן והגדרות', pages: [
       { to: '/admin/manage/landing', label: 'דף הנחיתה' },
+      { to: '/admin/manage/blog', label: 'בלוג' },
       { to: '/admin/manage/ideas', label: 'רשימות רעיונות' },
       { to: '/admin/manage/flow', label: 'מהלך הצגת השאלות' },
       { to: '/admin/manage/legal', label: 'מסמכים משפטיים' },
@@ -80,7 +82,7 @@ export default function Manage() {
         )}
       </nav>
       <div className="page-anim" key={pathname}>
-        <Outlet />
+        <Suspense fallback={null}><Outlet /></Suspense>
       </div>
     </div>
   );

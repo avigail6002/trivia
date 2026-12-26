@@ -187,7 +187,8 @@ export default function TeamView({ state, serverNow, overlay = false }) {
     const was = S.phase;
     const changed = was != null && (was !== phase || !sameItem);
     if (changed) {
-      if (phase === 'teams') sound.play(teams.mode === 'draw' && !overlay ? 'drum' : 'whoosh');
+      // חלוקה טרייה – הצליל שלה מנוגן למטה (לפי drawn_at)
+      if (phase === 'teams' && !drawAnim) sound.play('whoosh');
       if (phase === 'card') { sound.play('whoosh'); later(250, () => sound.play('open')); }
       if (phase === 'play' && was === 'card') { sound.play('go'); setGoKey(`${idx}`); later(2000, () => setGoKey(null)); }
       if (phase === 'hit' && res) {
@@ -278,8 +279,10 @@ export default function TeamView({ state, serverNow, overlay = false }) {
     S.phase = phase;
   });
 
-  // ---- הגרלת הקבוצות (מצב "גורל", או "הגרלה עכשיו" של המנחה): מתי היא התחילה ביחס לעכשיו – נקבע פעם אחת לכל הגרלה.
-  // הגרלה טרייה: כל שחקן נבנה מחדש (מפתח לפי ההגרלה) – מופיע בענן במרכז ועף לעמודה של הקבוצה שלו
+  // ---- החלוקה לקבוצות (מסך הקבוצות בתחילת החלק הקבוצתי, "הגרלה עכשיו" / "לפי סדר ההצטרפות" / "הצגת הקבוצות במסך"
+  // של המנחה): מתי היא התחילה ביחס לעכשיו – נקבע פעם אחת לכל חלוקה.
+  // חלוקה טרייה: כל שחקן נבנה מחדש (מפתח לפי החלוקה) – כולם בענן במרכז, ואז כל אחד עף לימין / לשמאל (צליל עדין בנחיתה),
+  // ומקבל את סימן הקבוצה ומסגרת בצבע שלה. split_how: draw – הגרלה (מסגרת מהבהבת אש / קרח בענן) · join / keep – חלוקה קיימת
   const drawnAt = teams.drawn_at ?? null;
   const drawOff = useOnce(`${drawnAt}`, () => (drawnAt != null ? serverNow() - drawnAt : Infinity));
   const nAll = roster.fire.length + roster.ice.length;
@@ -287,6 +290,22 @@ export default function TeamView({ state, serverNow, overlay = false }) {
   const drawLen = DRAW.cloud + nAll * drawStep + DRAW.fly + 600;
   const drawAnim = drawnAt != null && drawOff < DRAW.fresh;
   const drawing = phase === 'teams' && drawAnim && drawOff < drawLen;
+  const drawRandom = (teams.split_how ?? 'draw') === 'draw';
+  // צלילים: בתחילת החלוקה (תוף בהגרלה, "ווש" בחלוקה קיימת), ו"נחיתה" עדינה כשמישהו מגיע לעמודה שלו
+  const drawEl = drawnAt != null ? now - drawnAt : Infinity;
+  const landed = drawing ? clamp(Math.floor((drawEl - DRAW.cloud - DRAW.fly + 50) / drawStep) + 1, 0, nAll) : 0;
+  const drawSnd = useRef({ at: null, landed: 0 });
+  useEffect(() => {
+    const D = drawSnd.current;
+    if (!drawing) { D.landed = 0; return; }
+    if (D.at !== drawnAt) {
+      D.at = drawnAt;
+      D.landed = landed;
+      if (drawEl < 1500) sound.play(drawRandom ? 'drum' : 'whoosh');
+    }
+    if (landed > D.landed) sound.play('land');
+    D.landed = landed;
+  }, [drawing, drawnAt, landed, drawEl, drawRandom]);
 
   // ---- שחקנים ----
   const order = useMemo(() => {
@@ -333,7 +352,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
         // הערכים קבועים לכל ההגרלה – כדי שהאנימציות לא יתחילו מחדש
         const c = cloud.pos(o);
         const fd = DRAW.cloud + o * drawStep - drawOff;
-        cls = `is-drawn${drawing ? ' is-drawing' : ''}`;
+        cls = `is-drawn${drawing ? ' is-drawing' : ''}${drawRandom ? ' is-rand' : ''}`;
         Object.assign(style, {
           '--jd': `${((o * 0.012) - drawOff / 1000).toFixed(2)}s`, '--x0': `${c.x}rem`, '--y0': `${c.y}rem`, '--k0': (cloud.av / pos.av).toFixed(3),
           '--fd': `${(fd / 1000).toFixed(2)}s`, '--fn': Math.max(1, Math.round(Math.max(0, fd) / 300)),
@@ -341,7 +360,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
       }
       players.push(
         <FiPlayer
-          key={drawAnim ? `${key}:d${drawnAt}` : key} p={p} team={team} pos={pos} w={lay.w} tier={lay.tier} cls={cls} style={style}
+          key={drawnAt != null ? `${key}:d${drawnAt}` : key} p={p} team={team} pos={pos} w={lay.w} tier={lay.tier} cls={cls} style={style}
           last={last} burst={!!last && now - (last.at ?? 0) < 900} waiting={playing}
           star={decided && res.pid != null && String(res.pid) === key} lost={decided && !!res.team && res.team !== team}
           pop={pops.has(key)} note={singleNote(p)}
@@ -449,7 +468,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
           </>
         )}
 
-        {phase === 'teams' && <SplitCenter teams={teams} overlay={overlay} drawing={drawing} drawEnd={(drawLen - drawOff) / 1000} waiting={roster.none} />}
+        {phase === 'teams' && <SplitCenter teams={teams} overlay={overlay} drawing={drawing} random={drawRandom} drawEnd={(drawLen - drawOff) / 1000} waiting={roster.none} />}
         {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} single={single} length={t.length || board?.length} />}
         {/* הטיימר של כרטיס הסבב – אותה גלולה בתחתית כמו בשאר השאלות (טבעת + אזהרה + "עוד רגע – מקישים!") */}
         {phase === 'card' && t && hasPreTimer(state) && <PreDock key={`pre${idx}`} state={state} serverNow={serverNow} />}
@@ -500,13 +519,14 @@ function cloudLayout(n, avMax) {
 }
 
 // ---- "האולם מתחלק לשתי קבוצות" (או הגרלה): במרכז, בין העמודות ----
-function SplitCenter({ teams, overlay, drawing, drawEnd, waiting }) {
+function SplitCenter({ teams, overlay, drawing, random, drawEnd, waiting }) {
   const total = teams.total || 0;
-  const how = teams.mode === 'draw' ? ' – בהגרלה' : teams.mode === 'manual' ? ' – לפי המנחה' : ' – לסירוגין, לפי סדר ההצטרפות';
+  const how = teams.mode === 'draw' || teams.mode === 'draw_once' || (teams.split_how === 'draw') ? ' – בהגרלה'
+    : teams.mode === 'manual' ? ' – לפי המנחה' : ' – לסירוגין, לפי סדר ההצטרפות';
   return (
     <div className={`fi-intro fi-split${drawing ? ' is-draw' : ''}`} style={{ '--rd': `${Math.max(0, drawEnd).toFixed(2)}s` }}>
       <div className="fi-split-head">
-        <div className="sx-intro-kicker">{drawing ? '🎲 הגרלת הקבוצות' : overlay ? 'הקבוצות של הערב' : 'שאלה קבוצתית'}</div>
+        <div className="sx-intro-kicker">{drawing ? (random ? '🎲 הגרלת הקבוצות' : 'האולם מתחלק לשתי קבוצות') : overlay ? 'הקבוצות של הערב' : 'שאלה קבוצתית'}</div>
         <div className="fi-title">
           <span className="fi-t-fire">אש</span> <span className="fi-t-mid">נגד</span> <span className="fi-t-ice">קרח</span>
         </div>
