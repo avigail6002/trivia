@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>7-בום, מסך המשחק</title>
+<meta name="claude:search" content="סקיצה חיה למסך ההקרנה של משחק הטריוויה 7-בום. כל שחקן הוא כדור קטן שמתחמם או קופא לפי התשובה שלו, בין שמש למעלה לקרח שעולה מלמטה. שמונה רגעים מהמשחק, מתחלפים לבד או בלחיצה. Hebrew trivia game projector screen prototype, fire and ice, WebGL spheres.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070B14">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="screen" aria-label="מסך המשחק">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div id="stage">
+    <div id="names" aria-hidden="true"></div>
+    <div class="top" id="top"><img src="img/logo.svg" alt="7-בום" width="106" height="60"><span id="where"></span><span id="left"></span></div>
+
+    <section data-s="lobby"><div class="side"><h1>מתקשרים ונכנסים</h1><p class="tel" dir="ltr">077-2223344</p><p class="code">קוד המשחק <b>5050</b></p></div><p class="in" id="joined"><b>0</b>מחוברים</p></section>
+
+    <section data-s="ask"><h1 class="q">כמה שבטים היו לעם ישראל?</h1><ol class="opts"><li>10</li><li>12</li><li>7</li><li>13</li></ol><p class="in" id="clock"><b>15</b></p><p class="count" id="answered"></p></section>
+
+    <section data-s="reveal"><div class="col"><h2>כמה שבטים היו לעם ישראל?</h2><ol class="res" id="res"><li><i>1</i><b>10</b><span>קר</span></li><li><i>2</i><b>12</b><span>אש</span></li><li><i>3</i><b>7</b><span>קפוא</span></li><li><i>4</i><b>13</b><span>פושר</span></li></ol></div></section>
+
+    <section data-s="ice"><div class="col"><h2 id="icet">הקרח עולה</h2><p class="note" id="icep">מי שרחוק מהתשובה נשאר למטה.</p></div></section>
+
+    <section data-s="teams"><h1 class="q">כמה שנים חי מתושלח?</h1><p class="secret" id="tsec" dir="ltr"><b>?</b><b>?</b><b>?</b></p><div class="team fire"><h2>האש</h2><p id="tf"></p></div><div class="team cold"><h2>הקרח</h2><p id="ti"></p></div><p class="note mid" id="tn"></p></section>
+
+    <section data-s="mines"><div class="col"><h2>מי מבני יעקב הוא בן של לאה?</h2><p class="note" id="mn"></p></div><div id="board"></div></section>
+
+    <section data-s="boom"><h1 class="q">כמה פרקים יש בספר תהילים?</h1><p class="in" id="bg"><b></b><span></span></p></section>
+
+    <section data-s="win"><p class="bang" id="bang">בום!</p><div class="winner" id="winner"><p>150, פגיעה מדויקת</p><h1>נתן</h1><p>מנצח בפרק ולוקח 500 נקודות</p></div></section>
+  </div>
+</main>
+
+<div class="deck">
+  <div class="say"><h2 id="st"></h2><p id="sp" aria-live="polite"></p></div>
+  <nav id="tabs" aria-label="רגעים במשחק"></nav>
+  <div class="ctl"><button id="prev">הקודם</button><button id="play" class="main">השהיה</button><button id="next">הבא</button><button id="full">מסך מלא</button></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

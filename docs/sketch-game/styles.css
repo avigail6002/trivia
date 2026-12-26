@@ -1,0 +1,79 @@
+/* מסך המשחק של 7-בום. הבמה היא תמיד 1600×900 ומוקטנת לגודל המסך, כך שכל אולם רואה בדיוק אותו דבר */
+@font-face{font-family:Heebo;src:url(fonts/heebo-hebrew-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Heebo;src:url(fonts/heebo-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+:root{color-scheme:dark;--bg:#070B14;--ink:#F4F1EA;--dim:#AEB4C1;--line:rgba(244,241,234,.16);--out:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100svh;background:#03050A;color:var(--ink);font:400 17px/1.5 Heebo,Arial,sans-serif;display:grid;align-content:center;justify-items:center;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,p,ol{margin:0;padding:0}ol{list-style:none}
+b,i{font-style:normal}
+#screen{--w:min(100vw,calc((100svh - 150px)*16/9));position:relative;width:var(--w);aspect-ratio:16/9;background:var(--bg);overflow:hidden}
+#screen:fullscreen{--w:100vw;width:100vw;height:100vh;aspect-ratio:auto}
+#gl{position:absolute;inset:0;width:100%;height:100%}
+#stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;font-size:28px;line-height:1.35}
+#stage h1,#stage h2{font-weight:700;letter-spacing:-.03em;line-height:1.08;text-wrap:balance}
+section{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s .28s}
+section.on{opacity:1;visibility:visible;transition:opacity .5s ease .22s,visibility 0s}
+
+.top{position:absolute;z-index:3;inset:26px 56px auto;display:flex;align-items:center;gap:26px;font-size:24px;color:var(--ink);text-shadow:0 1px 10px rgba(3,6,14,.95),0 0 3px rgba(3,6,14,.8);transition:opacity .4s ease}
+.top img{display:block}
+.top span:last-child{margin-inline-start:auto;color:var(--ink);font-weight:600}
+.over .top{opacity:0}
+
+/* השמות נצמדים לכדורים */
+#names{position:absolute;inset:0;direction:ltr}
+#names span{position:absolute;left:0;top:0;font-size:21px;font-weight:500;line-height:1;white-space:nowrap;direction:rtl;text-shadow:0 1px 8px rgba(3,6,14,.95),0 0 2px rgba(3,6,14,.8);will-change:transform}
+#names span.big{font-size:32px;font-weight:600;text-align:center;line-height:1.25}
+#names span.big small{display:block;font-size:24px;font-weight:400;color:var(--dim)}
+
+/* המספר שבתוך הכדור הראשי; המיקום נקבע בקוד */
+.in{position:absolute;left:0;top:0;width:500px;margin-left:-250px;text-align:center;direction:rtl;font-size:28px;font-weight:600;line-height:1.1;text-shadow:0 1px 18px rgba(4,8,18,.85)}
+.in b{display:block;font-size:150px;font-weight:800;line-height:.95;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+
+.side{position:absolute;right:90px;top:260px;width:690px}
+.side h1{font-size:52px;color:var(--dim);font-weight:500!important}
+.tel{font-size:122px;font-weight:800;letter-spacing:-.045em;line-height:1.1;margin-top:26px!important;text-align:right;white-space:nowrap}
+.code{margin-top:26px!important;font-size:46px;color:var(--dim)}.code b{color:#FFB23E;font-weight:800;margin-inline-start:14px}
+
+.q{position:absolute;inset:112px 120px auto;text-align:center;font-size:76px}
+.opts{position:absolute;right:120px;top:300px;width:880px;display:grid;grid-template-columns:1fr 1fr;gap:24px 70px;counter-reset:o}
+.opts li{counter-increment:o;display:flex;align-items:baseline;gap:30px;padding:20px 0 22px;border-bottom:1px solid var(--line);font-size:92px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.opts li::before{content:counter(o);font-size:40px;font-weight:500;letter-spacing:0;color:#FFB23E;width:30px}
+.count{position:absolute;right:120px;top:610px;font-size:30px;color:var(--dim)}
+
+.col{position:absolute;right:70px;top:200px;width:380px}
+.col h2{font-size:50px}
+.res{margin-top:40px!important}
+.res li{display:grid;grid-template-columns:34px 1fr auto;align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid var(--line);font-size:30px;opacity:.55;transition:opacity .5s ease}
+.res li i{color:var(--dim);font-size:24px}.res li b{font-size:48px;font-weight:700;line-height:1}
+.res li.hit{opacity:1}.res li.hit b,.res li.hit span{color:#FFB23E;font-weight:700}
+.note{font-size:32px;color:var(--dim);margin-top:26px!important;line-height:1.4;text-wrap:pretty}
+.note b{color:var(--ink);font-weight:600}
+.mid{position:absolute;inset:auto 480px 110px;text-align:center;min-height:90px}
+
+.secret{position:absolute;left:0;right:0;top:330px;display:flex;justify-content:center;gap:28px;font-size:190px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.secret b{width:118px;text-align:center}
+.team{position:absolute;top:388px;width:300px;text-align:center;text-shadow:0 1px 18px rgba(4,8,18,.85)}
+.team h2{font-size:64px}.team p{margin-top:14px;font-size:30px;font-weight:500;min-height:84px}
+.team.fire{right:20px}.team.cold{left:20px}
+
+#board b{position:absolute;width:200px;margin:-30px 0 0 -100px;text-align:center;font-size:40px;font-weight:700;line-height:60px;text-shadow:0 1px 14px rgba(3,6,14,.95)}
+#board{direction:ltr}#board b{direction:rtl}
+#board small{position:absolute;left:0;right:0;top:-44px;font-size:22px;font-weight:500;line-height:1;color:var(--ink);opacity:.75}
+
+.bang{position:absolute;inset:0;display:grid;place-items:center;font-size:440px;font-weight:900;letter-spacing:-.06em;line-height:1;color:#160603}
+.winner{position:absolute;inset:100px 0 auto;text-align:center;font-size:36px;color:#E8DCCB}
+.winner h1{font-size:230px;font-weight:800!important;letter-spacing:-.05em!important;line-height:1.05!important;color:var(--ink)}
+
+.deck{width:min(100vw,1240px);min-height:150px;padding:14px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 28px;align-items:center}
+.say h2{font-size:19px;font-weight:700;line-height:1.3}.say p{color:var(--dim);font-size:16px;line-height:1.45}
+#tabs{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:0 22px}
+button{font:inherit;font-size:16px;color:var(--ink);background:none;border:0;min-height:44px;padding:0 14px;border-radius:99px;cursor:pointer;transition:transform .16s var(--out),background-color .2s ease,color .15s ease}
+button:active{transform:scale(.97)}
+.ctl{display:flex;flex-wrap:wrap;gap:4px}
+.ctl .main{background:#FFB23E;color:#160B02;font-weight:600;min-width:92px}
+#tabs button{padding:0;color:var(--dim);border-radius:0}
+#tabs button[aria-current]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:#FFB23E;text-decoration-thickness:2px;text-underline-offset:8px}
+@media(hover:hover) and (pointer:fine){button:hover{background:rgba(244,241,234,.1)}.ctl .main:hover{background:#FFC468}#tabs button:hover{background:none;color:var(--ink)}}
+:focus-visible{outline:2px solid #FFB23E;outline-offset:3px}
+@media(max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}#tabs{grid-row:auto}.say{min-height:76px}#screen{--w:100vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
