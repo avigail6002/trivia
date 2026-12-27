@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>7-בום, אש וקרח</title>
+<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. וילון הלהבות שתלוי בראש מסך המשחק מלווה את כל הגלילה: צד אחד בוער וצד אחד קפוא, והשחקנים עולים אל האש ככל שהתשובה קרובה. Hebrew trivia game landing page prototype, scroll story, curtain of fire and ice.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0a12">
+<link rel="preload" href="fonts/frank-ruhl-libre-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<canvas id="fire" aria-hidden="true"></canvas>
+<canvas id="men" aria-hidden="true"></canvas>
+<header>
+  <a class="logo" href="#main" aria-label="7-בום, לראש הדף"><img src="img/logo.svg" alt="7-בום" width="78" height="44"></a>
+  <nav aria-label="ראשי"><a href="#how">איך משחקים</a><a href="#boom">שאלת הבום</a><a href="#teams">אש נגד קרח</a><a href="#where">למי זה מתאים</a></nav>
+  <a class="btn small" href="#start">הרשמה</a>
+</header>
+<main id="main" tabindex="-1">
+  <section class="hero" data-s="hero"><div class="copy">
+    <h1>טריוויה שמתחממת עד הבום</h1>
+    <p class="lead">שאלה על המסך, תשובה מהטלפון, וכל הסלון במתח.</p>
+    <p class="cta"><a class="btn" href="#start">התחילו בחינם</a><a class="link" href="#how">איך משחקים</a></p>
+  </div></section>
+
+  <section class="pin side" id="how" data-s="ask"><div class="stage"><div class="copy">
+    <h2>כמה שנים חי מתושלח?</h2>
+    <p class="lead">כל אחד עונה מספר. מי שקרוב יותר לתשובה, עולה קרוב יותר לאש.</p>
+    <p class="note" id="n-ask">התשובה: 969 שנה.</p>
+  </div></div></section>
+
+  <section class="pin boom" id="boom" data-s="boom"><div class="stage">
+    <div class="copy" id="c-boom"><h2>שאלת הבום</h2><p class="lead">מספר סודי, וארבעה בגמר. הרמז היחיד הוא כמה חם.</p></div>
+    <div class="hit" id="hit"><b>בום!</b><p class="lead">יוסף מצא את המספר הסודי: 3816</p></div>
+  </div></section>
+
+  <section class="pin" id="teams" data-s="teams"><div class="stage"><div class="copy low">
+    <h2>אש נגד קרח</h2><p class="lead">שתי קבוצות מול אותה שאלה. קבוצת האש מחממת, קבוצת הקרח מקפיאה, ומי שמדייקת לוקחת את הסבב.</p>
+  </div></div></section>
+
+  <section class="pin side" id="mines" data-s="mines"><div class="stage">
+    <div class="copy"><h2>שדה מוקשים</h2><p class="lead">מה משבעת המינים? תשובה נכונה מאירה. מוקש אחד, וקפאתם.</p></div>
+    <div class="tiles" aria-hidden="true"><span>חיטה</span><span>שקד</span><span>גפן</span><span>תאנה</span><span>תפוז</span><span>רימון</span><span>זית</span><span>אגוז</span><span>תמר</span></div>
+  </div></section>
+
+  <section class="pin" id="word" data-s="word"><div class="stage">
+    <div class="letters" aria-hidden="true"><b>מ</b><b>ש</b><b>פ</b><b>ח</b><b>ה</b></div>
+    <div class="copy low"><h2>ניחוש מילה</h2><p class="lead">רמז: הכי כיף לשחק איתה. מקישים את האותיות לפי הסדר.</p></div>
+  </div></section>
+
+  <section class="pin" id="where" data-s="where"><div class="stage">
+    <div class="copy low"><h2>לזוג</h2><p class="lead">ערב נעים בסלון, ראש בראש.</p></div>
+    <div class="copy low"><h2>למשפחה</h2><p class="lead">שבע ברכות, בר מצווה, מסיבת חנוכה.</p></div>
+    <div class="copy low"><h2>לכיתה ולצוות</h2><p class="lead">כל אחד לעצמו, או בקבוצות.</p></div>
+    <div class="copy low"><h2>לאולם שלם</h2><p class="lead">עד 100 משתתפים, וכולם באותה שאלה.</p></div>
+  </div></section>
+
+  <section class="end" id="start" data-s="end"><div class="copy">
+    <h2>מי יגיע אצלכם לבום?</h2>
+    <p class="lead">נרשמים בחינם, ובונים משחק בכמה דקות.</p>
+    <p class="cta"><a class="btn" href="#start">התחילו בחינם</a></p>
+    <p class="also"><a class="link" href="#start">שאלות נפוצות</a><a class="link" href="#start">הבלוג</a><a class="link" href="#start">צור קשר</a></p>
+  </div></section>
+</main>
+<footer><p>© 2026 7-בום</p><p>סקיצה לעיצוב. הכפתורים והקישורים שבתחתית אינם פעילים, והשמות לדוגמה.</p></footer>
+<script src="curtain.js"></script>
+</body>
+</html>
