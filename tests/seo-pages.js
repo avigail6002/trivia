@@ -108,7 +108,7 @@ async function run() {
     check(`boot data for ${p} has landing (menu) but no products`, r.data.landing && !r.data.products, Object.keys(r.data || {}));
   }
   r = await anon.get('/api/boot?path=/terms');
-  check('boot data for /terms has no landing content', !r.data.landing && !r.data.products, Object.keys(r.data || {}));
+  check('boot data for /terms has landing (menu) + the document itself, no products', r.data.landing && r.data['legal:terms']?.sections.length > 0 && !r.data['legal:privacy'] && !r.data.products, Object.keys(r.data || {}));
 
   // ---------- ה-HTML של כל דף ----------
   r = await anon.get('/faq');

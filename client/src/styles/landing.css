@@ -73,10 +73,17 @@
 .ln-nav { display: flex; align-items: center; gap: clamp(.6rem, 2vw, 1.5rem); flex-wrap: wrap; }
 .ln-root .ln-nav a { color: var(--ln-cream); text-decoration: none; font-weight: 600; }
 .ln-root .ln-nav a:hover { color: var(--ln-warm); }
-.ln-root .ln-nav a[aria-current='page'] { color: var(--ln-warm); text-decoration: underline; text-underline-offset: 6px; }
+.ln-root .ln-nav a[aria-current='page'] { color: var(--ln-warm); }
 .ln-root .ln-nav .ln-btn-primary { color: var(--ln-deep); }
 /* האזור האישי והניהול: אותו תפריט, בלי הרקע והגובה של דף הנחיתה */
 .ln-root.ln-root-bare { display: contents; }
+/* התוכן שהשרת מכניס לסורקים (services/prerender.js, data-pre): עד שהאתר עולה רואים רק את הסרגל והרקע, כדי שהדף לא יתחלף מול העיניים.
+   אם האתר לא עלה תוך 6 שניות (רשת איטית מאוד או תקלה) – מציגים אותו */
+.ln-root[data-pre] :is(.ln-header, .ln-hero) > *, .ln-root[data-pre] main > :not(.ln-hero), .ln-root[data-pre] .ln-footer {
+  visibility: hidden; animation: ln-pre-show 0s 6s forwards;
+}
+.ln-root[data-pre] .ln-hero { min-height: 100vh; }
+@keyframes ln-pre-show { to { visibility: visible; } }
 .ln-header.is-static { position: relative; }
 /* גובה קבוע – זהה בכל הדפים, גם בזמן טעינה */
 .ln-header-site { min-height: 64px; }
@@ -156,7 +163,6 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
     border-bottom: 1px solid rgba(255, 255, 255, .08);
   }
   .ln-root .ln-header-site .ln-nav-pages > a:last-child { border-bottom: 0; }
-  .ln-root .ln-header-site .ln-nav-pages a[aria-current='page'] { text-decoration: none; box-shadow: inset -4px 0 0 var(--ln-warm); padding-inline-start: .9rem; }
 }
 /* טלפון צר מאוד: "כניסה" עוברת לתוך התפריט, וההרשמה נשארת בסרגל */
 @media (max-width: 480px) {
@@ -839,7 +845,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-blog-related > h2 { font-size: 1.4rem; color: var(--ln-navy); }
 
 /* ---------- מסמכים משפטיים ---------- */
-.ln-legal { max-width: 52rem; padding-block: 2.5rem 4rem; }
+.ln-legal { min-height: 70vh; max-width: 52rem; padding-block: 2.5rem 4rem; }
 .ln-draft {
   margin: 0 0 1.5rem; padding: .8rem 1.2rem; border-radius: 10px; font-weight: 700; text-align: center;
   background: #FFF1DE; color: #7A3A00; border: 2px dashed var(--ln-hot);
@@ -852,7 +858,6 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-legal-sec p { margin: 0 0 .6rem; }
 .ln-legal-sec ul { margin: 0; padding-inline-start: 1.4rem; }
 .ln-legal-sec li { margin-bottom: .35rem; }
-.ln-legal-back { margin-top: 3rem; font-weight: 700; }
 
 /* ---------- אנימציות ---------- */
 @keyframes ln-rise {

@@ -16,7 +16,7 @@ const EMPTY = {
 export default function Products() {
   const toast = useToast();
   const confirm = useConfirm();
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(null);   // null – עוד נטען
   const [editing, setEditing] = useState(null);
   const [trial, setTrial] = useState(null);        // { trial_enabled, trial_players } כפי שבטופס
   const [trialSaved, setTrialSaved] = useState(null);
@@ -162,7 +162,7 @@ export default function Products() {
             <tr><th>מיון</th><th>שם</th><th>סוג</th><th>מחיר</th><th>משתתפים</th><th>תוקף</th><th>פעיל</th><th /></tr>
           </thead>
           <tbody>
-            {items.map((p) => (
+            {(items || []).map((p) => (
               <tr key={p.id} className={p.active ? '' : 'row-muted'}>
                 <td className="num">{p.sort}</td>
                 <td>
@@ -188,7 +188,7 @@ export default function Products() {
             ))}
           </tbody>
         </table>
-        {!items.length && <div className="empty">אין חבילות</div>}
+        {!items?.length && <div className="empty">{items ? 'אין חבילות' : 'טוען…'}</div>}
       </div>
 
       <ProductForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />

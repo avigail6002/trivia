@@ -5,6 +5,7 @@ const landing = require('./landing');
 const products = require('./products');
 const { meOf } = require('./me');
 const blogStore = require('./blogStore');
+const legal = require('./legal');
 
 // הבלוג: הגדרות הדף + הכרטיסים של המאמרים שפורסמו (כמו GET /api/public/blog)
 const blogList = () => ({ index: blogStore.index(), posts: blogStore.list().map(blogStore.summaryOf) });
@@ -17,6 +18,9 @@ const LANDING_PATHS = new Set(['/', ...landing.PAGES.map((p) => p.path)]);
 // דפי הכניסה (client/src/pages/Login.jsx) – עם התפריט העליון של האתר, שבנוי מתוכן דף הנחיתה
 const AUTH_PATHS = new Set(['/login', '/signup', '/forgot']);
 
+// המסמכים המשפטיים – התפריט העליון והמסמך עצמו (client/src/pages/Legal.jsx)
+const LEGAL_PATHS = new Map(legal.DOCS.map((id) => [`/${id}`, id]));
+
 // כל מפתח = בדיוק התשובה של הכתובת המקבילה (/api/me, /api/public/config / landing / products),
 // כי כשאין נתוני פתיחה הלקוח טוען אותם משם. me – מצב הכניסה של החיבור, לכל דף.
 // דפי הנחיתה מקבלים גם את התוכן ואת המחירים (גם דף שאינו "מחירים" – כדי שמעבר אליו לא ימתין לטעינה)
@@ -27,6 +31,10 @@ function bootData(pathname, session) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
     if (path === '/') data.blog = blogList();   // "מהבלוג" בדף הבית
+  } else if (LEGAL_PATHS.has(path)) {
+    const id = LEGAL_PATHS.get(path);
+    data.landing = landing.publicView();
+    data[`legal:${id}`] = legal.publicDoc(id);   // כמו GET /api/public/legal/<id>
   } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/') || path === '/blog' || path.startsWith('/blog/')
     || path === '/admin' || path.startsWith('/admin/') || path === '/contact') {
     data.landing = landing.publicView();   // בשביל התפריט העליון בלבד (דפי הכניסה, הבלוג והאזור האישי) – בלי המחירים

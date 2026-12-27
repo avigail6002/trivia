@@ -117,7 +117,11 @@ function injectHead(html, pathname, base) {
   // התוכן של הדף עצמו בתוך #root (services/prerender.js) – גם סורק שלא מריץ JavaScript (חלק ממנועי ה-AI) קורא אותו
   // במצב "בקרוב" הדפים סגורים לציבור – בלי התוכן
   const body = head.noindex || boot.siteConfig().mode === 'soon' ? null : prerender.bodyHtml(head.path);
-  if (body) out = out.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
+  if (body) {
+    out = out.replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
+    // בלי JavaScript התוכן הזה הוא הדף, ולכן הוא מוצג
+    out = out.replace('</head>', () => '  <noscript><style>.ln-root[data-pre] * { visibility: visible !important; animation: none !important; }</style></noscript>\n</head>');
+  }
   return out;
 }
 

@@ -4,7 +4,7 @@ import Logo7Boom from '../components/Logo7Boom.jsx';
 import { AreaLinks } from '../components/areaNav.jsx';
 import UserMenu from '../components/UserMenu.jsx';
 import { useAuth } from '../auth.jsx';
-import { usePublicData } from '../boot.js';
+import { prefetchPublic, usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
 import { previewOn } from './ComingSoon.jsx';
 import '../styles/landing.css';
@@ -99,6 +99,12 @@ export default function SiteHeader({ area = false, badge = null, pinned = true }
   );
 }
 
+// קישור למסמך משפטי – התוכן נטען כבר כשעומדים על הקישור
+function LegalLink({ id, children }) {
+  const warm = () => prefetchPublic(`legal:${id}`, `/api/public/legal/${id}`);
+  return <Link to={`/${id}`} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}>{children}</Link>;
+}
+
 // התחתית של האתר הציבורי: הדפים, הבלוג והמסמכים המשפטיים
 export function SiteFooter({ c }) {
   const pages = PAGES.filter((p) => c.pageShown(p.id));
@@ -112,9 +118,9 @@ export function SiteFooter({ c }) {
           <Link to="/blog">{c.t('footer.links', 'blog')}</Link>
         </nav>
         <nav className="ln-footer-nav" aria-label="מסמכים">
-          <Link to="/terms">{c.t('footer.links', 'terms')}</Link>
-          <Link to="/privacy">{c.t('footer.links', 'privacy')}</Link>
-          <Link to="/accessibility">הצהרת נגישות</Link>
+          <LegalLink id="terms">{c.t('footer.links', 'terms')}</LegalLink>
+          <LegalLink id="privacy">{c.t('footer.links', 'privacy')}</LegalLink>
+          <LegalLink id="accessibility">הצהרת נגישות</LegalLink>
         </nav>
         {c.show('footer.copy') && <p className="ln-copy">{c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear()))}</p>}
       </div>

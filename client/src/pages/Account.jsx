@@ -109,7 +109,7 @@ export default function Account() {
               )}
             </article>
           ))}
-          {!products.length && <p className="subtitle">אין כרגע חבילות זמינות.</p>}
+          {billing && !products.length && <p className="subtitle">אין כרגע חבילות זמינות.</p>}
         </div>
       </section>
 

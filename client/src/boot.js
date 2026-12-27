@@ -20,6 +20,13 @@ try {
 export const bootValue = (key) => cache.get(key);
 export const takeFresh = (key) => fresh.delete(key);
 
+// טעינה מוקדמת למטמון (כשעומדים על קישור או נוגעים בו) – הדף שייפתח מוצג מיד עם התוכן המעודכן
+export function prefetchPublic(key, url) {
+  if (cache.has(key)) return;
+  fetch(url, { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && !cache.has(key)) cache.set(key, d); }).catch(() => {});
+}
+
 export function usePublicData(key, url) {
   const [value, setValue] = useState(() => cache.get(key));
   useEffect(() => {

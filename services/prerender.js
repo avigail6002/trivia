@@ -14,8 +14,9 @@ function shell(c, inner, mainClass = 'ln-wrap') {
   const nav = [...pages.filter((p) => c.show(`nav.${p.id}`)).map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`),
     c.show('nav.blog') ? `<a href="/blog">${esc(c.t('nav.blog'))}</a>` : ''].join('');
   const articles = blog.list().map((a) => `<a href="/blog/${esc(a.slug)}">${esc(a.title)}</a>`).join('');
-  return '<div class="ln-root" dir="rtl" lang="he">'
-    + `<header class="ln-header"><div class="ln-wrap ln-header-in"><a href="/" class="ln-brand">7-בום</a><nav class="ln-nav ln-nav-pages" aria-label="ניווט ראשי">${nav}</nav>`
+  // data-pre: המבקר לא רואה את הגרסה הפשוטה הזו לפני שהאתר עולה, רק את צבע הסרגל והרקע (landing.css)
+  return '<div class="ln-root" data-pre dir="rtl" lang="he">'
+    + `<header class="ln-header"><div class="ln-wrap ln-header-in ln-header-site"><a href="/" class="ln-brand">7-בום</a><nav class="ln-nav ln-nav-pages" aria-label="ניווט ראשי">${nav}</nav>`
     + `<div class="ln-nav ln-nav-account"><a href="/login">${esc(c.t('nav.login'))}</a><a href="/signup" class="ln-btn ln-btn-primary ln-btn-sm">${esc(c.t('nav.signup'))}</a></div></div></header>`
     + `<main id="main" class="${mainClass}">${inner}</main>`
     + '<footer class="ln-footer"><div class="ln-wrap ln-footer-in">'
