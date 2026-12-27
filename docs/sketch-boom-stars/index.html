@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>שאלת הבום, ארבעה כוכבים</title>
+<meta name="claude:search" content="סקיצה חיה לשאלת הבום במשחק הטריוויה 7-בום: ארבעה כוכבים כבויים עם שמות השחקנים עולים ויורדים לפי החום של כל ניחוש, ורק אחד נדלק ומתפוצץ. מתחת, שישה רעיונות לשאר סוגי השאלות. Hebrew trivia game projector screen, extinguished stars, fire and ice, WebGL explosion.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080a0e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section id="screen" aria-label="שאלת הבום, סיבוב לדוגמה">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div id="stage">
+      <div id="ask"><h1>מצאו את המספר הסודי</h1><p id="secret" dir="ltr" aria-label="המספר הסודי"><b>?</b><b>?</b><b>?</b></p></div>
+      <p id="open">ארבעה בגמר. רק אחד יתפוצץ.</p>
+      <div id="names"></div>
+      <p id="bang" aria-hidden="true">בום!</p>
+      <div id="win"><h2></h2><p>613, פגיעה בול. 500 נקודות.</p></div>
+    </div>
+    <p class="sr" id="say" aria-live="polite"></p>
+  </section>
+  <nav id="deck" aria-label="שליטה בהדגמה">
+    <button id="play" class="main">השהיה</button><button id="next">הניחוש הבא</button><button id="again">מהתחלה</button>
+    <span class="speed" role="group" aria-label="מהירות"><button data-v=".5">איטי</button><button data-v="1" aria-pressed="true">רגיל</button><button data-v="2">מהיר</button></span>
+    <button id="sound" aria-pressed="false">עם צלילים</button><button id="full">מסך מלא</button>
+  </nav>
+  <section id="ideas">
+    <header><h2>האור היחיד על המסך הוא השחקנים</h2><p>זה הכלל שמחבר את כל המשחק. האולם חשוך, ומה שמאיר אותו הוא תמיד התשובות שלהם. לכל סוג שאלה יש חפץ אמיתי אחד, גדול, שמבינים גם מהשורה האחרונה.</p></header>
+    <ol>
+      <li><h3>גפרורים בחושך</h3><small>שאלת מספר</small><p>כל ניחוש מדליק גפרור על קיר חשוך, במקום של המספר שלו. מי שרחוק, הגפרור שלו כבה מהר. מי שקרוב, ממשיך לבעור. בסוף נשאר גפרור אחד, והוא מאיר את התשובה שהייתה כתובה על הקיר כל הזמן.</p></li>
+      <li><h3>ארבע דלתות</h3><small>שאלה אמריקאית</small><p>כל תשובה היא דלת כבדה, והשמות נעמדים מולה. ואז שקט, ומתחת לדלתות מתחיל להסתנן אור: חלש, קצת יותר חזק. הנכונה נפתחת והאור שוטף את מי שעמד שם. האחרות מתכסות כפור.</p></li>
+      <li><h3>השמות על החלון</h3><small>הדחה</small><p>המסך הוא חלון ביום קר, והשמות כתובים על האדים כמו באצבע. הקור עולה מלמטה ומכסה שם אחרי שם. מי שנשאר, רואים דרך השם שלו את האש שבפנים.</p></li>
+      <li><h3>נר לכל תשובה</h3><small>סקר</small><p>כל קול הוא טיפת שעווה שנופלת על נר, והנר גדל. בלי מספרים עד הסוף. ואז מדליקים את כולם יחד, והאולם רואה מי הכי גבוה עוד לפני שמופיע האחוז.</p></li>
+      <li><h3>מוט הברזל</h3><small>אש נגד קרח</small><p>מוט ברזל אחד לרוחב כל המסך. קבוצת האש מלבנת אותו מצד ימין, קבוצת הקרח מקפיאה משמאל. במקום שהן נפגשות עולה קיטור, וכל ניחוש טוב דוחף אותו עוד קצת.</p></li>
+      <li><h3>האבוקה עוברת</h3><small>כניסה למשחק</small><p>האולם מתחיל בחושך מלא. הראשון שמתקשר מקבל אש, וממנו היא עוברת לבא אחריו. כל שם שמצטרף מאיר עוד פינה, וכשכולם בפנים רואים את כל האולם.</p></li>
+    </ol>
+  </section>
+</main>
+<script src="stars.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

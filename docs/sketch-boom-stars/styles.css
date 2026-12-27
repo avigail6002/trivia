@@ -1,0 +1,57 @@
+@font-face{font-family:Frank;src:url(fonts/frank-ruhl-libre-hebrew-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:Frank;src:url(fonts/frank-ruhl-libre-latin-wght-normal.woff2) format("woff2");font-weight:300 900;unicode-range:U+0020-024F,U+2000-206F}
+@font-face{font-family:Assistant;src:url(fonts/assistant-hebrew-wght-normal.woff2) format("woff2");font-weight:200 800;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:Assistant;src:url(fonts/assistant-latin-wght-normal.woff2) format("woff2");font-weight:200 800;unicode-range:U+0020-024F,U+2000-206F}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#080a0e;color:#f3eee6;font:400 17px/1.6 Assistant,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol{margin:0;padding:0}
+h1,h2,h3,#names,#bang,#secret{font-family:Frank,"Frank Ruehl",serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#screen{position:relative;height:calc(100vh - 68px);height:calc(100svh - 68px);min-height:340px;overflow:hidden;background:#07090d}
+#screen:fullscreen{height:100vh}
+#gl,#fx{position:absolute;inset:0;width:100%;height:100%}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;direction:rtl;text-shadow:0 2px 16px rgba(4,6,10,.85)}
+#stage>*{position:absolute}
+#ask{inset:36px 64px auto;display:flex;align-items:center;justify-content:space-between;gap:30px}
+#ask h1{font-size:62px;line-height:1.1;font-weight:700}
+#secret{display:flex;gap:22px;font-size:84px;line-height:1;font-weight:700;color:#f7c877}
+#secret b{min-width:.6em;text-align:center;font-weight:700;opacity:.55}
+#secret.hit b{opacity:1}
+#open{inset:auto 0;top:34%;text-align:center;font:500 58px/1.2 Frank,serif}
+#names{inset:0}
+#names div{position:absolute;left:0;top:0;width:360px;margin-left:-180px;text-align:center;line-height:1.05}
+#names b{display:block;font-size:72px;font-weight:800}
+#names p{font:700 44px/1.2 Assistant,Arial,sans-serif;white-space:nowrap;min-height:1.2em}
+#names p i{font-style:normal;margin-inline-start:.45em}
+#names small{display:block;font:600 25px/1.3 Assistant,Arial,sans-serif;color:#b9bfc8}
+#bang{left:0;right:0;top:50%;translate:0 -54%;text-align:center;font-size:430px;line-height:1;font-weight:900;color:#fff6df;text-shadow:0 0 70px rgba(120,24,0,.8),0 6px 30px rgba(80,14,0,.7);opacity:0}
+#win{left:0;right:0;text-align:center;opacity:0}
+#win h2{font-size:170px;line-height:1;font-weight:800}
+#win p{font-size:44px;line-height:1.3;font-weight:600;color:#f6d9ab}
+#deck{height:68px;display:flex;justify-content:center;align-items:center;gap:8px;padding:0 16px;background:#0d1015}
+#deck button{font:600 16px Assistant,Arial,sans-serif;color:#dfe3e8;background:transparent;border:0;border-radius:99px;min-height:44px;padding:0 18px;cursor:pointer}
+#deck button:hover{background:#1c212a}
+#deck .main{background:#f0a546;color:#231200;min-width:104px}
+#deck .main:hover{background:#ffb95f}
+#deck [aria-pressed=true]{background:#262d38;color:#fff}
+.speed{display:flex}
+:focus-visible{outline:3px solid #ffc879;outline-offset:2px}
+#ideas{max-width:1180px;margin:auto;padding:clamp(56px,8vw,110px) 24px clamp(64px,9vw,120px)}
+#ideas header{max-width:720px}
+#ideas header h2{font-size:clamp(32px,4.4vw,52px);line-height:1.12;font-weight:700;text-wrap:balance}
+#ideas header p{margin-top:18px;font-size:clamp(17px,1.6vw,20px);color:#c6ccd4}
+#ideas ol{list-style:none;margin-top:clamp(40px,5vw,72px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(36px,4vw,60px) clamp(32px,4vw,64px)}
+#ideas h3{font-size:30px;line-height:1.2;font-weight:700}
+#ideas small{display:block;font-size:16px;font-weight:600;color:#f0a546;margin:4px 0 10px}
+#ideas li p{color:#cfd4db;max-width:36em}
+#screen.tall #ask{flex-direction:column;inset:60px 30px auto;gap:14px;text-align:center}
+#screen.tall #ask h1{font-size:64px}
+#screen.tall #names div{width:200px;margin-left:-100px}
+#screen.tall #names b{font-size:54px}
+#screen.tall #names p{font-size:34px;white-space:normal;line-height:1.05}
+#screen.tall #names p i{display:block;margin:0}
+#screen.tall #names small{font-size:25px}
+#screen.tall #bang{font-size:310px}
+#screen.tall #open{font-size:52px}
+@media(max-width:720px){#deck{height:112px;flex-wrap:wrap;gap:2px;align-content:center;padding:0 6px}#deck button{padding:0 12px}#screen{height:calc(100svh - 112px)}#full{display:none}}
