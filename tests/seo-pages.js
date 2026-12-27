@@ -73,9 +73,19 @@ async function run() {
   let r = await anon.get('/sitemap.xml');
   check('sitemap is xml', r.status === 200 && /xml/.test(r.type), r);
   check('sitemap: home + shown pages + blog, pricing hidden by default (PUBLIC_URL without trailing slash)',
-    sameSet(locs(r.data), ['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact', ...BLOG_URLS, 'http://app.test/terms', 'http://app.test/privacy', 'http://app.test/accessibility']), locs(r.data));
+    sameSet(locs(r.data), ['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact', 'http://app.test/trivia', ...BLOG_URLS, 'http://app.test/terms', 'http://app.test/privacy', 'http://app.test/accessibility']), locs(r.data));
   check('sitemap: blog articles have lastmod', /<loc>http:\/\/app\.test\/blog\/[^<]+<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod>/.test(r.data), r.data);
 
+  // ---------- הטריוויה החינמית ----------
+  const FREE = require('../shared/trivia-free.json');
+  check('free trivia: 50+ questions, 4 different answers and an explanation each', FREE.questions.length >= 50 && new Set(FREE.questions.map((q) => q.q)).size === FREE.questions.length
+    && FREE.questions.every((q) => q.q && q.x && q.a.length === 4 && new Set(q.a).size === 4), FREE.questions.length);
+  check('free trivia: boom answers between 1 and 100', FREE.boom.length > 1 && FREE.boom.every((b) => b.q && b.x && Number.isInteger(b.n) && b.n >= 1 && b.n <= 100), FREE.boom);
+  if (fs.existsSync(path.join(ROOT, 'client/dist/index.html'))) {
+    r = await anon.get('/trivia');
+    check('free trivia page: open to everyone, indexed, own title and content', r.status === 200 && !r.robots && /<title>טריוויה אונליין בחינם/.test(r.data)
+      && /<link rel="canonical" href="http:\/\/app\.test\/trivia">/.test(r.data) && /איך משחקים\?/.test(r.data) && /VideoGame/.test(r.data), r.status);
+  }
   r = await anon.get('/llms.txt');
   check('llms.txt lists the blog articles', r.status === 200 && /text\/plain/.test(r.type) && BLOG.articles.every((a) => r.data.includes(`http://app.test/blog/${a.slug}`)), r.data);
   r = await anon.get('/blog/rss.xml');

@@ -12,6 +12,7 @@ import { lazy, Suspense } from 'react';
 // האתר הציבורי (נחיתה, בלוג, כניסה, מסמכים) – בחבילה הראשית. אזור הניהול ומסך ההקרנה – בקבצים נפרדים שנטענים
 // רק כשנכנסים אליהם, כך שמבקר בדף הנחיתה או בבלוג לא מוריד את כל המערכת (מהירות טעינה = גם קידום בגוגל)
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const Trivia = lazy(() => import('./pages/Trivia.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 const MockPay = named(() => import('./pages/Account.jsx'), 'MockPay');
 const Ideas = lazy(() => import('./pages/Ideas.jsx'));
@@ -64,6 +65,8 @@ export default function App() {
         {/* הבלוג: רשימת המאמרים ומאמר (shared/blog-articles.json) */}
         <Route path="/blog" element={<SoonGate><Blog /></SoonGate>} />
         <Route path="/blog/:slug" element={<SoonGate><Blog /></SoonGate>} />
+        {/* הטריוויה החינמית: שחקן אחד, בדפדפן, בלי הרשמה */}
+        <Route path="/trivia" element={<SoonGate><Trivia /></SoonGate>} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SoonGate><Signup /></SoonGate>} />
         <Route path="/forgot" element={<Forgot />} />

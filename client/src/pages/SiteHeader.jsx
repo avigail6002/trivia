@@ -115,6 +115,7 @@ export function SiteFooter({ c }) {
         <nav className="ln-footer-nav" aria-label="דפי האתר">
           <Link to="/">{c.t('footer.links', 'home')}</Link>
           {pages.map((p) => <Link key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</Link>)}
+          <Link to="/trivia">טריוויה בחינם</Link>
           <Link to="/blog">{c.t('footer.links', 'blog')}</Link>
         </nav>
         <nav className="ln-footer-nav" aria-label="מסמכים">

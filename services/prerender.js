@@ -5,6 +5,7 @@
 const landing = require('./landing');
 const legal = require('./legal');
 const blog = require('./blog');
+const TRIVIA = require('../shared/trivia-page.json');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility': 'accessibility' };
@@ -20,7 +21,7 @@ function shell(c, inner, mainClass = 'ln-wrap') {
     + `<div class="ln-nav ln-nav-account"><a href="/login">${esc(c.t('nav.login'))}</a><a href="/signup" class="ln-btn ln-btn-primary ln-btn-sm">${esc(c.t('nav.signup'))}</a></div></div></header>`
     + `<main id="main" class="${mainClass}">${inner}</main>`
     + '<footer class="ln-footer"><div class="ln-wrap ln-footer-in">'
-    + `<nav class="ln-footer-nav" aria-label="דפי האתר"><a href="/">${esc(c.t('footer.links', 'home'))}</a>${pages.map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`).join('')}<a href="/blog">${esc(c.t('footer.links', 'blog'))}</a></nav>`
+    + `<nav class="ln-footer-nav" aria-label="דפי האתר"><a href="/">${esc(c.t('footer.links', 'home'))}</a>${pages.map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`).join('')}<a href="/trivia">טריוויה בחינם</a><a href="/blog">${esc(c.t('footer.links', 'blog'))}</a></nav>`
     + `<nav class="ln-footer-nav" aria-label="מאמרים">${articles}</nav>`
     + `<nav class="ln-footer-nav" aria-label="מסמכים"><a href="/terms">${esc(c.t('footer.links', 'terms'))}</a><a href="/privacy">${esc(c.t('footer.links', 'privacy'))}</a><a href="/accessibility">הצהרת נגישות</a></nav>`
     + `${c.show('footer.copy') ? `<p class="ln-copy">${esc(c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear())))}</p>` : ''}`
@@ -95,6 +96,10 @@ function bodyHtml(path) {
     return inner ? shell(c, inner, 'ln-wrap ln-legal') : null;
   }
   if (path === '/') return shell(c, home(c), '');
+  if (path === TRIVIA.path) {
+    return shell(c, sec('trivia', `<h1 class="ln-h2 ln-page-title">${esc(TRIVIA.h1)}</h1>`, `<p class="ln-lead">${esc(TRIVIA.description)}</p>`
+      + TRIVIA.sections.map((s) => `<h2>${esc(s.h)}</h2><p>${esc(s.p)}${s.link ? ` <a href="${esc(s.link.to)}">${esc(s.link.text)}</a>` : ''}</p>`).join('')), '');
+  }
   const page = landing.PAGES.find((p) => p.path === path);
   if (!page || !c.pageShown(page.id) || !PAGE[page.id]) return null;
   return shell(c, PAGE[page.id](c), '');

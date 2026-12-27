@@ -9,6 +9,7 @@ const blog = require('./blog');
 const prerender = require('./prerender');
 const products = require('./products');
 const { isArea } = require('./sitePaths');
+const TRIVIA = require('../shared/trivia-page.json');
 
 const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility': 'accessibility' };
 // דפי הכניסה: כותרת משלהם, אבל לא לאינדקס (אין בהם תוכן לחיפוש) – הקישורים מהם כן נסרקים
@@ -39,6 +40,7 @@ function headFor(pathname, base = '') {
   if (path === '/blog' || path.startsWith('/blog/')) return boot.siteConfig().mode === 'soon' ? null : blog.headFor(path, base);
   const c = landing.content();
   if (AUTH_PAGES[path]) return { path, title: `${c.t(AUTH_PAGES[path], 'title')} – 7-בום`, description: c.t('meta', 'description'), noindex: true };
+  if (path === TRIVIA.path) return triviaHead(base);
   const page = landingPages(c).find((p) => p.path === path);
   if (page) {
     const key = page.id === 'home' ? 'meta' : `meta.${page.id}`;
@@ -74,6 +76,18 @@ function headFor(pathname, base = '') {
     if (doc) return { path, title: `${doc.title} – 7-בום`, description: clip(doc.intro, 150) };
   }
   return null;
+}
+
+// הטריוויה החינמית (‎/trivia): נתונים מובנים של משחק בדפדפן, בחינם
+function triviaHead(base) {
+  return {
+    path: TRIVIA.path, title: TRIVIA.title, description: TRIVIA.description,
+    jsonLd: {
+      '@context': 'https://schema.org', '@type': ['VideoGame', 'WebApplication'], name: 'טריוויה של 7-בום', url: base + TRIVIA.path, description: TRIVIA.description,
+      inLanguage: 'he-IL', applicationCategory: 'GameApplication', operatingSystem: 'Web', gamePlatform: 'Web browser', playMode: 'SinglePlayer', genre: 'טריוויה',
+      isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'ILS' }, publisher: { '@id': `${base}/#org` },
+    },
+  };
 }
 
 const clip = (s, n) => {
@@ -133,7 +147,7 @@ function injectHead(html, pathname, base) {
 // מפת האתר: הדפים הציבוריים שמוצגים. במצב "בקרוב" – רק דף הבית (שאר הדפים מציגים "בקרוב")
 function sitemap(base) {
   const soon = boot.siteConfig().mode === 'soon';
-  const pages = soon ? [{ path: '/' }] : [...landingPages(), ...blog.sitemapEntries(), { path: '/terms' }, { path: '/privacy' }, { path: '/accessibility' }];
+  const pages = soon ? [{ path: '/' }] : [...landingPages(), { path: TRIVIA.path }, ...blog.sitemapEntries(), { path: '/terms' }, { path: '/privacy' }, { path: '/accessibility' }];
   const urls = pages.map((p) => `  <url><loc>${esc(base + p.path)}</loc>${p.lastmod ? `<lastmod>${esc(p.lastmod)}</lastmod>` : ''}</url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -195,6 +209,7 @@ function llms(base) {
     '',
     `- [דף הבית](${base}/): ${c.t('meta', 'description')}`,
     ...pages.map((p) => `- [${c.t(`nav.${p.id}`)}](${base}${p.path}): ${c.t(`meta.${p.id}`, 'description')}`),
+    `- [טריוויה בחינם](${base}${TRIVIA.path}): ${TRIVIA.description}`,
     `- [בלוג](${base}/blog): ${blog.index().description}`,
     '',
     '## מאמרים',
