@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>7-בום, קרח ואש</title>
+<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. הספרה 7 קפואה בגוש קרח, מתלהטת עם הגלילה, הקרח נסדק ומתפוצץ. טלפון מקשים, עמודי קרח של תשובות, קוביות קרח לכל משתתף, ומשחק ניחוש. Hebrew trivia landing page prototype, ice and fire, scroll film.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9EDF1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400..800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<header class="bar" id="bar">
+  <a class="logo" href="#main" aria-label="7-בום, לראש הדף"><img src="img/logo.svg" alt="" width="70" height="40"></a>
+  <nav id="menu" aria-label="ראשי"><a href="#phone">איך זה עובד</a><a href="#special">השאלות המיוחדות</a><a href="#who">למי זה מתאים</a><a href="#peek">בלוג ושאלות</a></nav>
+  <div class="side"><a class="btn small" href="#end">התחילו בחינם</a><button type="button" class="burger" aria-expanded="false" aria-controls="menu">תפריט</button></div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="act" id="film" style="--len:5.4">
+    <div class="stage">
+      <canvas data-seq="film" aria-hidden="true"></canvas>
+      <div class="beat hero on" data-from="-1" data-to=".085">
+        <h1>שוברים את הקרח.</h1>
+        <p class="lead">משחק טריוויה חי. עונים מכל טלפון.</p>
+        <p class="cta"><a class="btn" href="#end">התחילו בחינם</a><a class="more" href="#play">נסו ניחוש אחד</a></p>
+      </div>
+      <p class="beat side-r" data-from=".15" data-to=".31">בהתחלה כולם <span class="ph">קצת קפואים.</span></p>
+      <p class="beat side-l" data-from=".37" data-to=".54">ואז מישהו <span class="ph">עונה ראשון.</span></p>
+      <p class="beat bang" data-from=".605" data-to=".70" aria-label="בום!">בום!</p>
+      <p class="beat after" data-from=".86" data-to="2">עכשיו יש אווירה.</p>
+    </div>
+  </section>
+
+  <section class="act" id="phone" style="--len:2.4">
+    <div class="stage">
+      <canvas data-seq="phone" aria-hidden="true"></canvas>
+      <div class="copy">
+        <h2>מרימים טלפון. <span class="ph">זהו.</span></h2>
+        <p class="lead">שיחה רגילה, גם מטלפון כשר. מקישים את קוד המשחק ונמצאים בפנים. בלי אפליקציה ובלי אינטרנט.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="act" id="answer" style="--len:2.4">
+    <div class="stage">
+      <canvas data-seq="bars" aria-hidden="true"></canvas>
+      <div class="top">
+        <h2>שאלה אחת. <span class="ph">כל האולם עונה.</span></h2>
+        <p class="lead">כמה נרות מדליקים בכל שמונת ימי החנוכה, בלי השמש?</p>
+      </div>
+      <div class="tags" id="tags"><p><b>8</b><span>11%</span></p><p><b>24</b><span>25%</span></p><p class="ok"><b>36</b><span>46%</span></p><p><b>44</b><span>18%</span></p></div>
+    </div>
+  </section>
+
+  <section class="light" id="special">
+    <h2 class="reveal">ארבע דרכים <span class="ph">להעלות את החום.</span></h2>
+    <div class="bento">
+      <article class="tile wide dark reveal" id="t-boom">
+        <div><h3>שאלת הבום</h3><p>מספר סודי ורמז אחד: חם או קר. מי שפוגע, בום.</p></div>
+        <p class="meter" aria-hidden="true"><small>כמה שנים חי מתושלח?</small><b id="mnum">120</b><i><em id="mbar"></em></i><span id="mword">קפוא</span></p>
+      </article>
+      <article class="tile reveal" id="t-mines">
+        <div><h3>שדה מוקשים</h3><p>תשע תשובות על תשעה מקשים. צעד אחד לא נכון, וקופאים.</p></div>
+        <div class="keys" aria-hidden="true" data-q="מה מארבעת המינים?"><span>תאנה</span><span data-n="1">אתרוג</span><span>גפן</span><span data-n="2">ערבה</span><span>זית</span><span data-n="3">הדס</span><span data-n="4">לולב</span><span>שקד</span><span data-x>רימון</span></div>
+      </article>
+      <article class="tile reveal" id="t-word">
+        <div><h3>ניחוש מילה</h3><p>רמז אחד ותשע אותיות. מקישים את המילה לפי הסדר.</p></div>
+        <div class="word" aria-hidden="true"><small>הכי כיף לשחק איתה</small><p><b>מ</b><b>ש</b><b>פ</b><b>ח</b><b>ה</b></p></div>
+      </article>
+      <article class="tile wide duel reveal" id="t-duel">
+        <div><h3>קרח נגד אש</h3><p>מתחלקים לשתי קבוצות. כל תשובה נכונה דוחפת את הקו לצד שלכם.</p></div>
+        <div class="field" aria-hidden="true"><b>קרח</b><b>אש</b></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="act" id="who" style="--len:4">
+    <div class="stage">
+      <canvas data-seq="crowd" aria-hidden="true"></canvas>
+      <div class="counts" id="counts">
+        <div class="on"><b>2</b><h2>לזוג</h2><p class="lead">ערב נעים בבית. שני טלפונים ומסך אחד.</p></div>
+        <div><b>8</b><h2>למשפחה</h2><p class="lead">שבע ברכות, בר מצווה או מסיבת חנוכה.</p></div>
+        <div><b>24</b><h2>לקבוצה</h2><p class="lead">גיבוש, כיתה או ערב צוות. קרח נגד אש.</p></div>
+        <div><b>100</b><h2>לאולם שלם</h2><p class="lead">בתי ספר, קהילות ומוסדות. במשחק אחד.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="act" id="play" style="--len:0">
+    <div class="stage">
+      <canvas data-seq="play" aria-hidden="true"></canvas>
+      <div class="copy">
+        <h2>עכשיו תורכם.</h2>
+        <div class="either"><p class="lead" id="ask">בחרנו מספר בין 1 ל-100. ככל שתתקרבו, הקרח ייסדק.</p>
+        <p class="lead win" id="win" hidden>ככה זה מרגיש עם כל המשפחה. <a class="more" href="#end">בנו משחק משלכם</a></p></div>
+        <p class="say" id="say" aria-live="polite"><b>?</b><span>מחכים לניחוש הראשון</span></p>
+        <div class="pad" id="pad" role="group" aria-label="לוח מקשים לניחוש"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="light" id="peek">
+    <h2 class="reveal">תציצו פנימה.</h2>
+    <div class="lists">
+      <div class="reveal"><h3>מהבלוג</h3><ul class="posts">
+        <li><a href="#peek"><b>טריוויה לשבע ברכות: המדריך המלא</b><span>איך משלבים את החתן, הכלה והאורחים</span></a></li>
+        <li><a href="#peek"><b>משחק לזוג: ערב טריוויה נעים בבית</b><span>שאלות שמגלות דברים חדשים</span></a></li>
+        <li><a href="#peek"><b>איך בונים משחק טריוויה משפחתי</b><span>מהרעיון ועד למסך</span></a></li>
+      </ul></div>
+      <div class="reveal"><h3>שואלים אותנו</h3>
+        <details name="faq"><summary>כמה משתתפים יכולים לשחק?</summary><p>מ-2 ועד 100 משתתפים במשחק אחד.</p></details>
+        <details name="faq"><summary>האם אפשר לכתוב שאלות משלנו?</summary><p>כן. כותבים שאלות משלכם ומשלבים אותן במשחק.</p></details>
+        <details name="faq"><summary>מה צריך כדי להציג את המשחק?</summary><p>מחשב שמחובר למסך או למקרן. המשתתפים צריכים רק טלפון.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="act" id="end" style="--len:0">
+    <div class="stage">
+      <canvas data-seq="end" aria-hidden="true"></canvas>
+      <div class="last">
+        <h2>הדף נגמר. <span class="ph">הערב רק מתחיל.</span></h2>
+        <p class="lead">נרשמים בחינם, ובונים משחק בכמה דקות.</p>
+        <p class="cta"><a class="btn hot" href="#end">התחילו בחינם</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><p>© 2026 7-בום</p><p>סקיצה לעיצוב. הקישורים וכפתורי ההרשמה אינם פעילים.</p></footer>
+<script src="frames.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
