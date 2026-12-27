@@ -28,7 +28,7 @@ export default function CategoryMulti({ categories, value, onChange, className =
   return (
     <div className={`cat-multi ${className}`} ref={box}>
       <button type="button" className={`cat-multi-btn ${all ? '' : 'is-on'}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span>{label}</span><span aria-hidden>▾</span>
+        <span>{label}</span><svg className="cat-caret" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#C4620A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
         <div className="cat-multi-pop" role="listbox" aria-multiselectable="true">

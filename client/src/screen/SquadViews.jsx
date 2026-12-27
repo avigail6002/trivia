@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { bandOf, hash01, heatColor, nameVariants } from './heat.js';
 import { CountUp, useNow, usePhase } from './hooks.js';
-import { OptionCard, QuestionText } from './parts.jsx';
+import { OptionCard, OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
@@ -69,6 +69,7 @@ function SquadTop({ state, sq, list, serverNow }) {
           <span className="sx-chip sq-chip">משחק קבוצות · {list.length} קבוצות</span>
           {k && <span className="sx-chip">{k.icon} {k.label}</span>}
         </div>
+        <OwnLogo className="is-top" />
       </div>
       <div className="sx-top-c">
         {answered != null

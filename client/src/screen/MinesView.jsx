@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import { QuestionText } from './parts.jsx';
+import { OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
@@ -183,6 +183,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
             <span className="sx-chip sx-chip-type is-mines">שדה מוקשים</span>
             <span className="sx-chip">{m.final ? 'הגמר' : 'דו־קרב בונוס'}</span>
           </div>
+          <OwnLogo className="is-top" />
         </div>
         <div className="sx-top-c">
           {started && (

@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
+import { AvatarPicker, Embers, LogoFile, OwnLogo, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
@@ -125,6 +125,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   // גוון הבום: שאלת הבום בשלב ההצגה, והסבר על בום
   const boomTint = (showScene === 'question' && isBoomType(state.question?.type)) || (showScene === 'intro' && isBoomType(state.intro?.type || state.question?.type));
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
+  // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
+  const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
@@ -145,6 +147,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   ].join(' ');
 
   return (
+    <LogoFile value={state.game?.settings?.logo || ''}>
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
@@ -176,6 +179,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {picker && <AvatarPicker players={state.players} />}
         {/* משחק קבוצות: המצטרפים מוצגים בכרטיסי הקבוצות – בלי בועות */}
         <JoinToasts players={state.players} lobby={scene === 'lobby' || !!state.squads} />
+        {!picker && <OwnLogo className={`is-corner ${bigLogo ? 'is-big' : ''} ${showScene === 'lobby' ? 'is-lobby' : ''}`} />}
         {state.paused && <PausedOverlay />}
         <InfoStrip state={state} />
         <SoundControls />
@@ -183,6 +187,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {demoBar}
       </div>
     </FlipProvider>
+    </LogoFile>
   );
 }
 

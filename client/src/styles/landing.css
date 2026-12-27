@@ -73,6 +73,18 @@
 .ln-root .ln-nav a:hover { color: var(--ln-warm); }
 .ln-root .ln-nav a[aria-current='page'] { color: var(--ln-warm); text-decoration: underline; text-underline-offset: 6px; }
 .ln-root .ln-nav .ln-btn-primary { color: var(--ln-deep); }
+/* האזור האישי והניהול: אותו תפריט, בלי הרקע והגובה של דף הנחיתה */
+.ln-root.ln-root-bare { display: contents; }
+.ln-header.is-static { position: relative; }
+/* גובה קבוע – זהה בכל הדפים, גם בזמן טעינה */
+.ln-header-site { min-height: 64px; }
+/* פס הגלילה לא מזיז את התפריט במעבר בין דף קצר לארוך */
+html:has(.ln-header) { scrollbar-gutter: stable; }
+.ln-nav-out, .ln-menu-area button {
+  font: 600 1rem/1.65 var(--ln-body); color: var(--ln-gold-l); background: none; border: 0; padding: 0; cursor: pointer;
+}
+.ln-nav-out:hover, .ln-menu-area button:hover { color: var(--ln-warm); }
+.ln-menu-area { display: none; }
 /* ---------- תפריט המבורגר (SiteHeader.jsx) ---------- */
 /* במחשב: הכפתור מוסתר, והקישור "כניסה" שבתוך התפריט לא מוצג (הוא כבר בצד) */
 .ln-burger, .ln-root .ln-nav .ln-menu-login { display: none; }
@@ -102,17 +114,22 @@
   .ln-burger { display: inline-flex; }
   .ln-header-site .ln-nav-pages {
     display: none; position: absolute; top: 100%; inset-inline: 0;
-    flex-direction: column; align-items: stretch; gap: 0;
+    flex-flow: column nowrap; align-items: stretch; gap: 0;
     padding: .4rem 1rem 1rem; max-height: calc(100dvh - 4rem); overflow-y: auto;
     background: rgba(11, 19, 34, .98); border-bottom: 1px solid rgba(255, 255, 255, .1);
     box-shadow: 0 18px 30px rgba(0, 0, 0, .35);
   }
+  .ln-header-site .ln-nav-pages > * { flex: none; }
   .ln-header-site .ln-nav-pages[data-open] { display: flex; animation: ln-menu-in .18s ease-out; }
   .ln-root .ln-header-site .ln-nav-pages a {
     display: block; padding: .85rem .4rem; font-size: 1.1rem;
     border-bottom: 1px solid rgba(255, 255, 255, .08);
   }
-  .ln-root .ln-header-site .ln-nav-pages a:last-child { border-bottom: 0; }
+  .ln-root .ln-header-site .ln-nav-pages > a:last-child { border-bottom: 0; }
+  .ln-nav-out { display: none; }
+  .ln-menu-area { display: flex; flex-direction: column; order: -1; margin: .5rem 0 .4rem; padding: .6rem .9rem .3rem; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+  .ln-menu-area > b { color: var(--ln-warm); font-size: .95rem; }
+  .ln-menu-area button { text-align: start; padding: .85rem .4rem; font-size: 1.1rem; }
   .ln-root .ln-header-site .ln-nav-pages a[aria-current='page'] { text-decoration: none; box-shadow: inset -4px 0 0 var(--ln-warm); padding-inline-start: .9rem; }
 }
 /* טלפון צר מאוד: "כניסה" עוברת לתוך התפריט, וההרשמה נשארת בסרגל */

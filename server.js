@@ -1,6 +1,10 @@
 // שרת המשחק: מערכת ניהול, מסך הקרנה ונקודת קצה לימות המשיח
 require('dotenv').config();
 require('./tz');   // שעון ישראל לכל התהליך – לפני כל השאר
+// ב-Railway זה תמיד אתר חי: אם NODE_ENV נשכח, מצב הפיתוח (כולל דף התשלום המדומה) לא ייפתח לציבור
+if (!process.env.NODE_ENV && (process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_PROJECT_ID)) {
+  process.env.NODE_ENV = 'production';
+}
 const path = require('node:path');
 const http = require('node:http');
 const express = require('express');
@@ -23,8 +27,12 @@ const PROD = process.env.NODE_ENV === 'production';
 // מאחורי פרוקסי (Railway וכד'): IP אמיתי להגבלת ניסיונות, ועוגייה מאובטחת
 if (PROD) app.set('trust proxy', 1);
 if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me')) {
-  console.warn('⚠ SESSION_SECRET לא הוגדר – חובה להגדיר מחרוזת אקראית בייצור');
+  // מפתח ידוע מראש היה מאפשר לזייף עוגיית כניסה: במקומו – מפתח אקראי שנשמר ליד מסד הנתונים
+  process.env.SESSION_SECRET = require('./services/sessionSecret').load();
+  console.warn('⚠ SESSION_SECRET לא הוגדר – נוצר מפתח אקראי. מומלץ להגדיר מחרוזת אקראית משלכם');
 }
+if (PROD && !process.env.YEMOT_TOKEN) console.warn('⚠ YEMOT_TOKEN לא הוגדר – כל אחד יכול להתחזות לשיחה מימות המשיח');
+if (PROD && process.env.PAYMENT_PROVIDER === 'mock') console.warn('⚠ PAYMENT_PROVIDER=mock בייצור – אפשר לאשר רכישות בלי לשלם! יש להסיר את המשתנה');
 
 if (PROD && String(process.env.ADMIN_PASSWORD || '').length < 20) {
   console.warn('⚠ ADMIN_PASSWORD קצרה מ-20 תווים – מומלץ סיסמה אקראית ארוכה (ממנהל סיסמאות)');

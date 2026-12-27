@@ -37,6 +37,7 @@ const purchases = require('../services/purchases');
 const { bandOf } = require('../services/scoring');
 const { normPhone } = require('../services/players');
 const { DATA_DIR } = require('../db');
+const { safeEqual } = require('../services/accounts');
 
 const router = express.Router();
 
@@ -186,7 +187,7 @@ router.all('/', (req, res) => {
   const p = parseParams(req);
   res.type('text/plain; charset=utf-8');
 
-  if (TOKEN && p.get('token') !== TOKEN && !(req.session && req.session.admin)) {
+  if (TOKEN && !safeEqual(p.get('token') || '', TOKEN) && !(req.session && req.session.admin)) {
     return res.status(403).send(HANGUP);
   }
   const callId = p.get('ApiCallId');

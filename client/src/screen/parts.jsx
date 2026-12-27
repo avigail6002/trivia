@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
@@ -314,6 +314,13 @@ export const isWordBoom = (state) => state.boom?.kind === 'word' || (state.quest
 // שאלות קבוצתיות ("אש נגד קרח") – לא שאלות הדחה, בלי מספר שאלה
 const isTeamQ = (t) => t === 'team_number' || t === 'team_word';
 
+// הלוגו האישי של המשחק (settings.logo): בסרגל העליון בזמן השאלות, ובפינה – גדול – במסכים המרכזיים (ScreenStage)
+export const LogoFile = createContext('');   // שם הקובץ – ScreenStage
+export function OwnLogo({ className = '' }) {
+  const file = useContext(LogoFile);
+  return file ? <div className={`sx-own-logo ${className}`}><img src={`/brand-assets/${file}`} alt="הלוגו של המשחק" /></div> : null;
+}
+
 export function TopBar({ state, left, serverNow, phase }) {
   const { question: q, chapter } = state;
   const { itemNo, qNo, elimQs } = chapterInfo(state, phase);
@@ -330,6 +337,7 @@ export function TopBar({ state, left, serverNow, phase }) {
           {q && <span className={`sx-chip sx-chip-type is-${q.type}`}>{q.type === 'boom' && isWordBoom(state) ? 'בום מילה' : TYPE_NAME[q.type] || 'שאלה'}</span>}
           {q?.category && <FitText className="sx-chip" min={0.7}>{q.category}</FitText>}
         </div>
+        <OwnLogo className="is-top" />
       </div>
       <div className="sx-top-c"><Funnel state={state} phase={phase} /></div>
       <div className="sx-top-l">

@@ -8,6 +8,7 @@ const path = require('node:path');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const express = require('express');
 const multer = require('multer');
+const rl = require('../services/rateLimit');
 const { db, MEDIA_DIR } = require('../db');
 const Q = require('../services/questions');
 const archive = require('../services/archive');
@@ -46,7 +47,20 @@ const mediaUpload = multer({
 });
 const removeQuiet = (file) => { try { fs.rmSync(file, { force: true }); } catch { /* כבר נמחק */ } };
 
+// מכסה יומית ללקוח (לא למנהלת) – כדי שחשבון אחד לא ימלא את הדיסק של האתר
+const MEDIA_DAILY = 3 * 1024 * 1024 * 1024;
+const MEDIA_FILES = [150, 24 * 60 * 60 * 1000];
+const mediaUsed = new Map();   // `${חשבון}|${יום}` → בתים
+const mediaKey = (req) => `${req.account.id}|${new Date().toISOString().slice(0, 10)}`;
+
 router.post('/media', (req, res) => {
+  const key = mediaKey(req);
+  if (!isAdmin(req)) {
+    const size = Number(req.headers['content-length'] || 0);
+    if ((mediaUsed.get(key) || 0) + size > MEDIA_DAILY || !rl.hit('media', req.account.id, ...MEDIA_FILES)) {
+      return res.status(429).json({ error: 'הגעתם למכסת ההעלאות היומית. אפשר להמשיך מחר, או לפנות אלינו' });
+    }
+  }
   mediaUpload.single('file')(req, res, (err) => {
     if (err) {
       if (req.file) removeQuiet(req.file.path);
@@ -54,6 +68,8 @@ router.post('/media', (req, res) => {
       return res.status(400).json({ error: big ? 'הקובץ גדול מדי (עד 500MB)' : 'העלאת הקובץ נכשלה' });
     }
     if (!req.file) return res.status(400).json({ error: 'יש לבחור קובץ תמונה, וידאו או אודיו' });
+    for (const k0 of mediaUsed.keys()) if (!k0.endsWith(key.split('|')[1])) mediaUsed.delete(k0);
+    mediaUsed.set(key, (mediaUsed.get(key) || 0) + req.file.size);
     const tmp = req.file.path;
     let k = null;
     try { k = sniffMedia(readHead(tmp), String(req.file.mimetype).split('/')[0]); } catch { k = null; }

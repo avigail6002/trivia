@@ -22,7 +22,9 @@
 // הפרקים נקבעים בעורך (game_questions.chapter). אפשר כמה בומים בפרק, ופרק בלי בום.
 // לכל פרק: עם הדחות (לקראת הבום האחרון בפרק) או בלי הדחות (שחקני כל בום מוגרלים). ראו docs/SPEC-v3.md סעיפים 5–7, 14
 const crypto = require('node:crypto');
-const { db } = require('../db');
+const fs = require('node:fs');
+const path = require('node:path');
+const { db, BRAND_DIR } = require('../db');
 const tz = require('../tz');
 const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX } = require('./questions');
@@ -3025,6 +3027,15 @@ function readBoomDraw(v) {
   return out;
 }
 
+// לוגו אישי למשחק: שם הקובץ שהוחזר מההעלאה (POST /api/games/logo) – רק קובץ כזה שקיים. ריק = בלי לוגו
+const GAME_LOGO = /^game-logo-[a-f0-9]{24}\.(png|jpg|gif)$/;
+function readLogo(v) {
+  const file = String(v || '');
+  if (!file) return '';
+  if (!GAME_LOGO.test(file) || !fs.existsSync(path.join(BRAND_DIR, file))) throw new GameError('קובץ הלוגו לא נמצא. העלו אותו שוב');
+  return file;
+}
+
 function readSettings(body, current) {
   const base = current ? settingsOf(current) : { ...DEFAULT_SETTINGS };
   const s = (body && body.settings) || {};
@@ -3050,6 +3061,7 @@ function readSettings(body, current) {
     no_elim: Array.isArray(pick('no_elim'))
       ? [...new Set(pick('no_elim').map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b)
       : undefined,
+    logo: s.logo === undefined ? base.logo || '' : readLogo(s.logo),
     show_sec: preSec('show_sec', 'זמן הצגת השאלה'),
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],

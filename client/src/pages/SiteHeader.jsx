@@ -1,13 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
+import { AreaLinks, useTicketBadge } from '../components/areaNav.jsx';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
 import { previewOn } from './ComingSoon.jsx';
 import '../styles/landing.css';
 
-// התפריט העליון והתחתית של האתר הציבורי – משותפים לדף הנחיתה, לבלוג (Blog.jsx) ולדפי הכניסה וההרשמה (Login.jsx).
+// התפריט העליון – אותו רכיב בדיוק בכל האתר: דף הנחיתה, הבלוג (Blog.jsx), הכניסה וההרשמה (Login.jsx)
+// והאזור האישי והניהול (components/Layout.jsx), כדי שלא יקפוץ במעבר ביניהם. התחתית – של הדפים הציבוריים.
+// מי שמחובר/ת: בהמבורגר מופיעים גם הדפים של האזור האישי.
 // בטלפון ובחלון צר (עד 900px) הקישורים לדפים מתקפלים לתפריט "המבורגר": כפתור ☰ שפותח רשימה מתחת לסרגל.
 // הכפתור נגיש (aria-expanded / aria-controls), Escape ולחיצה מחוץ לתפריט סוגרים אותו, ומעבר דף סוגר אותו מעצמו
 
@@ -23,8 +26,12 @@ export function useLanding() {
 // הדפים שבתפריט: הדפים המוצגים, בלי מה שהוסתר מהתפריט בעורך
 export const navPages = (c) => PAGES.filter((p) => c.pageShown(p.id)).filter((p) => c.show(`nav.${p.id}`));
 
-export default function SiteHeader() {
-  const { account, ready: authReady } = useAuth() || {};
+// badge – מונה הפניות, כשהדף כבר טען אותו (Layout). pinned=false – הסרגל לא נשאר צמוד בגלילה (לוח המנחה)
+export default function SiteHeader({ badge: given = null, pinned = true }) {
+  const { account, isAdmin, logout, ready: authReady } = useAuth() || {};
+  const loaded = useTicketBadge(Boolean(account) && !given);
+  const badge = given || loaded;
+  const navigate = useNavigate();
   const { c, ready } = useLanding();
   const cfg = usePublicData('config', '/api/public/config');
   // מצב "בקרוב": דפי האתר וההרשמה סגורים לציבור – רק הלוגו (והכניסה)
@@ -51,10 +58,11 @@ export default function SiteHeader() {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
   }, [open]);
 
+  const leave = async () => { await logout(); navigate('/login'); };
   const loggedOut = authReady && ready && !account;
 
   return (
-    <header className="ln-header" ref={headerRef}>
+    <header className={`ln-header ${pinned ? '' : 'is-static'}`} ref={headerRef}>
       <div className="ln-wrap ln-header-in ln-header-site">
         <Link to="/" className="ln-brand" aria-label="7-בום – דף הבית">
           <Logo7Boom height={48} animated title="7-בום" />
@@ -64,12 +72,22 @@ export default function SiteHeader() {
             {links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
             {/* בטלפון צר מאוד "כניסה" עוברת מהסרגל לתוך התפריט */}
             {loggedOut && <NavLink to="/login" className="ln-menu-login">{c.t('nav.login')}</NavLink>}
+            {account && (
+              <div className="ln-menu-area" role="group" aria-label="האזור שלי">
+                <b>האזור שלי</b>
+                <AreaLinks isAdmin={isAdmin} badge={badge} />
+                <button type="button" onClick={leave}>יציאה</button>
+              </div>
+            )}
           </nav>
         )}
         {/* מצב הכניסה או התוכן עוד לא ידועים (קורה רק כשהם לא הגיעו בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
         <div className="ln-nav ln-nav-account">
           {!authReady || !ready ? null : account ? (
-            <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.account')}</Link>
+            <>
+              <button type="button" className="ln-nav-out" onClick={leave}>יציאה</button>
+              <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.account')}</Link>
+            </>
           ) : (<>
             <NavLink to="/login" className="ln-nav-login">{c.t('nav.login')}</NavLink>
             {!closed && c.show('nav.signup') && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.signup')}</NavLink>}

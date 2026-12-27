@@ -1,6 +1,12 @@
 // ניהול משחקים (פריטים, פרקים, הגדרות) ושליטה במהלך המשחק (לוח המנחה) – SPEC-v3 סעיף 14.2
 const express = require('express');
-const { db } = require('../db');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const multer = require('multer');
+const { db, BRAND_DIR } = require('../db');
+const { imageInfo } = require('../services/imageInfo');
+const rl = require('../services/rateLimit');
 const game = require('../services/game');
 const purchases = require('../services/purchases');
 const accounts = require('../services/accounts');
@@ -74,6 +80,29 @@ router.delete('/logs/files', requireAdmin, handle((req) => {
 }));
 
 router.post('/', handle((req) => detail(req, game.saveGame(null, req.body || {}, { ownerId: req.account.id, checkOwner: !isAdmin(req) }))));
+
+// העלאת לוגו אישי למשחק (multipart: logo) – PNG / JPG / GIF עד 3MB. מחזיר { file }, שנשמר בהגדרות המשחק (settings.logo).
+// הסוג נקבע לפי תוכן הקובץ; השם = התוכן, ולכן העלאה חוזרת של אותו לוגו לא תופסת מקום נוסף
+const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } }).single('logo');
+router.post('/logo', (req, res) => {
+  if (!rl.hit('game-logo', req.account.id, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'הועלו יותר מדי קבצים. נסו שוב מאוחר יותר' });
+  logoUpload(req, res, (err) => {
+    const no = (error) => res.status(400).json({ error });
+    if (err) return no(err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 3MB)' : 'העלאת התמונה נכשלה');
+    if (!req.file) return no('בחרו קובץ תמונה');
+    const info = imageInfo(req.file.buffer);
+    if (!info) return no('הלוגו צריך להיות תמונת PNG, JPG או GIF');
+    if (info.width < 40 || info.height < 40 || info.width > 5000 || info.height > 5000) return no('מידות הלוגו אינן מתאימות (בין 40 ל-5000 פיקסלים)');
+    const file = `game-logo-${crypto.createHash('sha256').update(req.file.buffer).digest('hex').slice(0, 24)}${info.ext}`;
+    try {
+      fs.writeFileSync(path.join(BRAND_DIR, file), req.file.buffer);
+    } catch (e) {
+      console.error('game logo', e);
+      return res.status(500).json({ error: 'שמירת הלוגו נכשלה' });
+    }
+    return res.status(201).json({ file });
+  });
+});
 
 router.get('/:id', handle((req) => detail(req, gameId(req))));
 

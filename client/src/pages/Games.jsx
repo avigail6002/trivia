@@ -8,6 +8,7 @@ import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import { useAuth } from '../auth.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
 import JoinCode from '../components/JoinCode.jsx';
+import { LogoIcon } from '../components/Logo7Boom.jsx';
 
 export { STATUS };
 
@@ -102,34 +103,40 @@ export default function Games() {
           return (
             <article key={g.id} className={`card game-card status-card-${g.status}`}>
               <header className="gc-head">
-                <div>
+                <span className="gc-logo">
+                  {d?.settings?.logo ? <img src={`/brand-assets/${d.settings.logo}`} alt="" loading="lazy" /> : <LogoIcon size={42} />}
+                </span>
+                <div className="gc-title">
                   <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>
                   <div className="gc-meta">
                     <span className={`badge status-${g.status}`}>{STATUS[g.status]}</span>
-                    <span>קוד <JoinCode code={g.join_code} /></span>
-                    <span>{g.player_count} משתתפים</span>
                     {g.plan && <span className="badge plan-badge">{PLAN_LABEL[g.plan] || g.plan}{g.max_players ? ` · עד ${g.max_players}` : ''}</span>}
+                    <span className="gc-id">#{g.id}</span>
                     {owner === 'all' && g.owner_email && <span className="owner-email" dir="ltr" title="בעל המשחק">{g.owner_email}</span>}
                   </div>
                 </div>
-                <span className="gc-id">#{g.id}</span>
               </header>
+              <dl className="gc-stats">
+                <div><dt>קוד המשחק</dt><dd><JoinCode code={g.join_code} /></dd></div>
+                <div><dt>שאלות</dt><dd>{g.question_count}</dd></div>
+                <div><dt>משתתפים</dt><dd>{g.player_count}</dd></div>
+              </dl>
               <p className="gc-summary">
-                {d ? (modeSummary(items) || 'עוד אין שאלות') : `${g.question_count} שאלות`}
+                {d ? (modeSummary(items) || 'עוד אין שאלות') : 'טוען…'}
                 {d?.settings?.eliminated_mode && ` · מודחים: ${d.settings.eliminated_mode === 'out' ? 'יוצאים' : 'ליציע'}`}
               </p>
-              {items.length > 0 && <FlowStrip items={items} chapters={d.chapters} compact />}
+              {items.length > 0 && <div className="flow"><FlowStrip items={items} chapters={d.chapters} compact /></div>}
               <footer className="gc-actions">
                 <Link className="btn btn-gold btn-sm" to={`/admin/host/${g.id}`}>▶ לוח המנחה</Link>
                 <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/edit`}>עריכה</Link>
                 <a className="btn btn-ghost btn-sm" href={screenUrl(g.id, d?.screen_key)} target="_blank" rel="noreferrer">מסך ↗</a>
-                <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g)}>מחיקה</button>
-                {isAdmin && owner === 'mine' && items.length > 0 && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">
-                    כמשחק מוכן
-                  </button>
-                )}
-                <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
+                <div className="gc-more">
+                  <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
+                  {isAdmin && owner === 'mine' && items.length > 0 && (
+                    <button type="button" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">כמשחק מוכן</button>
+                  )}
+                  <button type="button" className="gc-del" onClick={() => handleDelete(g)}>מחיקה</button>
+                </div>
               </footer>
             </article>
           );

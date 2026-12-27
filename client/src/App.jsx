@@ -5,12 +5,12 @@ import Landing, { LANDING_PAGES } from './pages/Landing.jsx';
 import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
 import Blog from './pages/Blog.jsx';
+import Layout from './components/Layout.jsx';   // לא נטען בנפרד – כדי שהתפריט העליון לא ייעלם לרגע במעבר לאזור האישי
 import { lazy, Suspense } from 'react';
 
 // האתר הציבורי (נחיתה, בלוג, כניסה, מסמכים) – בחבילה הראשית. אזור הניהול ומסך ההקרנה – בקבצים נפרדים שנטענים
 // רק כשנכנסים אליהם, כך שמבקר בדף הנחיתה או בבלוג לא מוריד את כל המערכת (מהירות טעינה = גם קידום בגוגל)
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
-const Layout = lazy(() => import('./components/Layout.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 const MockPay = named(() => import('./pages/Account.jsx'), 'MockPay');
 const Ideas = lazy(() => import('./pages/Ideas.jsx'));

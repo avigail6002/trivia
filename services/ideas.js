@@ -179,17 +179,18 @@ function packFromGame(gameId) {
     err.status = 400;
     throw err;
   }
+  const { logo: _logo, ...shared } = detail.settings;   // הלוגו האישי שייך למשחק המקורי – לא עובר ללקוחות
   const titles = Object.fromEntries(detail.chapters.filter((c) => c.title).map((c) => [c.number, c.title]));
   return inTx(() => {
     const cur = db.prepare(`SELECT id FROM idea_packs WHERE kind = 'game' AND source_game_id = ?`).get(g.id);
     let id;
     if (cur) {
       id = cur.id;
-      db.prepare('UPDATE idea_packs SET settings = ?, chapter_titles = ? WHERE id = ?').run(JSON.stringify(detail.settings), JSON.stringify(titles), id);
+      db.prepare('UPDATE idea_packs SET settings = ?, chapter_titles = ? WHERE id = ?').run(JSON.stringify(shared), JSON.stringify(titles), id);
       db.prepare('DELETE FROM idea_questions WHERE pack_id = ?').run(id);
     } else {
       id = createPack({ title: g.name.slice(0, 120), description: '', category: '', active: 0, sort: 0, kind: 'game', chapter_titles: titles },
-        { settings: detail.settings, sourceGameId: g.id }).id;
+        { settings: shared, sourceGameId: g.id }).id;
     }
     // הפריט במשחק: question.type הוא "הסוג בפועל" (למשל boom / team_word – services/game.js), question.base – הסוג במאגר
     detail.items.forEach((it, i) => {

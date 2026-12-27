@@ -191,7 +191,7 @@ router.get('/auth/google/callback', async (req, res) => {
     }
     reason = 'new_account';
   } else if (reason === 'linked') {
-    accounts.linkGoogle(acc.id, profile.sub);
+    if (accounts.linkGoogle(acc.id, profile.sub)) audit.log({ id: acc.id, email: acc.email }, 'google_link_password_cleared', `account:${acc.id}`, {});
   }
 
   authLog.record(req, { kind: 'google', ok: true, reason, email: profile.email, account: acc });

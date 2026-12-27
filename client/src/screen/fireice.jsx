@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { useAutoFit } from './hooks.js';
 import { nameVariants } from './heat.js';
-import { QuestionText } from './parts.jsx';
+import { OwnLogo, QuestionText } from './parts.jsx';
 import { GRID } from './fireiceFx.js';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/fireice.css';
@@ -165,6 +165,7 @@ export function FiTopBar({ roundNo, total, typeLabel, chip = 'אש נגד קרח
           <span className="sx-chip sx-chip-type fi-chip">{chip}</span>
           {typeLabel && <span className="sx-chip">{typeLabel}</span>}
         </div>
+        <OwnLogo className="is-top" />
       </div>
       <div className="sx-top-c">
         <div className="sx-funnel fi-tally">

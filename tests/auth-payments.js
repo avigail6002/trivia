@@ -51,6 +51,7 @@ class Client {
 const PROFILES = {
   newuser: { sub: 'g-111', email: 'new@gmail.test', email_verified: true, name: 'משפחת גוגל' },
   linkA: { sub: 'g-222', email: 'a@test.local', email_verified: true, name: 'A' },
+  early: { sub: 'g-555', email: 'early@test.local', email_verified: true },
   unverified: { sub: 'g-333', email: 'x@gmail.test', email_verified: false },
   admin: { sub: 'g-444', email: 'boss@test.local', email_verified: true },
 };
@@ -157,6 +158,18 @@ async function run() {
   const accA = r.data.account;
   check('google: existing email → linked to the password account', accA && accA.email === 'a@test.local' && accA.google === true
     && accA.signup_method === 'password', accA);
+  A.cookie = A2.cookie;   // החיבור הישן של A נסגר בקישור (ראו למטה) – ממשיכים מהחיבור של Google
+  // המייל לא אומת בהרשמה עם סיסמה: הקישור ל-Google מבטל את הסיסמה הישנה ואת החיבורים הפתוחים (הגנה מהרשמה מוקדמת של זר)
+  check('google link: old password cleared', accA && accA.has_password === false, accA);
+  r = await new Client().post('/api/login', { email: 'a@test.local', password: 'good-pass-1' });
+  check('google link: old password no longer works', r.status === 401, r.status);
+  const early = new Client();
+  await early.post('/api/signup', { email: 'early@test.local', name: 'E', phone: '0501234567', password: 'good-pass-9', accept: true });
+  check('google link: the early session was open', (await early.get('/api/me')).data.account);
+  const owner = new Client();
+  await googleLogin(owner, 'early');
+  check('google link: the early session is closed, the owner is in', !(await early.get('/api/me')).data.account
+    && (await owner.get('/api/me')).data.account);
   s = await googleLogin(new Client(), 'unverified');
   check('google: unverified email refused', s.location === '/login?google=unverified', s);
   s = await googleLogin(new Client(), 'admin');

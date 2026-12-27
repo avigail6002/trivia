@@ -47,8 +47,13 @@ function hashPassword(pw) {
 }
 
 // 'env' = חשבון המנהלת שנוצר מ-.env: נבדק מול ADMIN_PASSWORD (מתעדכן אוטומטית כשהסיסמה בקובץ משתנה)
+// בלי סיסמה שמורה (או בלי חשבון) – אותו חישוב בדיוק, כדי שזמן התשובה לא יגלה אם המייל רשום
+const DUMMY_SALT = crypto.randomBytes(16);
 function verifyPassword(pw, stored) {
-  if (!stored) return false;
+  if (!stored) {
+    crypto.scryptSync(String(pw), DUMMY_SALT, 64);
+    return false;
+  }
   if (stored === 'env') return Boolean(process.env.ADMIN_PASSWORD) && safeEqual(pw, process.env.ADMIN_PASSWORD);
   const [kind, saltHex, hashHex] = String(stored).split('$');
   if (kind !== 'scrypt' || !saltHex || !hashHex) return false;
@@ -169,9 +174,21 @@ function create({ email, name, phone = '', password, role = 'owner', method = 'p
   return byId(Number(r.lastInsertRowid));
 }
 
-// קישור חשבון Google לחשבון קיים (אותו מייל, מאומת ב-Google)
+// הוכחת בעלות על המייל: נעשה שימוש בקישור איפוס שהמשתמש ביקש בעצמו (הקישור מגיע רק לתיבה)
+const emailProven = (id) => Boolean(db.prepare(
+  'SELECT 1 FROM password_resets WHERE account_id = ? AND used_at IS NOT NULL AND created_by IS NULL LIMIT 1').get(Number(id)));
+
+// קישור חשבון Google לחשבון קיים (אותו מייל, מאומת ב-Google).
+// בהרשמה עם סיסמה המייל לא נבדק, ולכן ייתכן שזר נרשם מראש עם המייל הזה. אם הבעלות לא הוכחה – הסיסמה הישנה
+// מתבטלת והחיבורים הפתוחים נסגרים (אפשר לקבוע סיסמה חדשה ב"שכחתי סיסמה"). מחזיר true אם הסיסמה בוטלה
 function linkGoogle(id, sub) {
+  const drop = Boolean(byId(id)?.pass_hash) && !emailProven(id);
   db.prepare('UPDATE accounts SET google_sub = ? WHERE id = ?').run(String(sub), Number(id));
+  if (drop) {
+    db.prepare("UPDATE accounts SET pass_hash = '' WHERE id = ?").run(Number(id));
+    dropSessions(id);
+  }
+  return drop;
 }
 
 function touchLogin(id) {

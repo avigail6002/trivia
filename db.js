@@ -728,6 +728,24 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_seeded'`).get()) {
   }
   db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_seeded', '1')`).run();
 }
+// עדכון חד-פעמי (27.12.2026) לאתר שהבלוג שלו כבר נוצר: מאמר חדש לזוגות, וניסוח קלאסי במאמר על שבע ברכות.
+// מוחלפים רק המשפטים הישנים עצמם – שינויים אחרים שנעשו בניהול נשארים, ומאמר שנמחק לא חוזר
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_rev_2026_12_27'`).get()) {
+  const seed = require('./shared/blog-articles.json');
+  const { slug, published, updated, ...content } = seed.articles.find((a) => a.slug === 'trivia-for-couples');
+  db.prepare(`INSERT OR IGNORE INTO blog_posts (slug, status, content, published, updated, image, image_w, image_h)
+    VALUES (?, 'published', ?, ?, ?, ?, 1200, 630)`).run(slug, JSON.stringify(content), published, updated, `/blog-covers/${slug}.jpg`);
+  const inJson = (t) => JSON.stringify(t).slice(1, -1);
+  const row = db.prepare(`SELECT id, content FROM blog_posts WHERE slug = 'sheva-brachot-trivia'`).get();
+  if (row) {
+    const text = seed.revisions['sheva-brachot-trivia'].reduce((t, [from, to]) => t.replaceAll(inJson(from), inJson(to)), row.content);
+    if (text !== row.content) {
+      JSON.parse(text);   // הגנה: תוכן שבור לא נשמר
+      db.prepare(`UPDATE blog_posts SET content = ?, updated = '2026-12-27', changed_at = il_now() WHERE id = ?`).run(text, row.id);
+    }
+  }
+  db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_rev_2026_12_27', '1')`).run();
+}
 // משחק ניסיון: מתג (trial_enabled, כבוי כברירת מחדל) + מספר משתתפים (5).
 // מסד מלפני המתג: הניסיון נשאר מופעל אם המספר שנשמר היה גדול מ-0
 if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get()) {

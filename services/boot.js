@@ -27,8 +27,9 @@ function bootData(pathname, session) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
     if (path === '/') data.blog = blogList();   // "מהבלוג" בדף הבית
-  } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/') || path === '/blog' || path.startsWith('/blog/')) {
-    data.landing = landing.publicView();   // בשביל התפריט העליון בלבד (דפי הכניסה והבלוג) – בלי המחירים
+  } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/') || path === '/blog' || path.startsWith('/blog/')
+    || path === '/admin' || path.startsWith('/admin/') || path === '/contact') {
+    data.landing = landing.publicView();   // בשביל התפריט העליון בלבד (דפי הכניסה, הבלוג והאזור האישי) – בלי המחירים
     if (path === '/blog') data.blog = blogList();
     const m = /^\/blog\/([a-z0-9-]+)$/.exec(path);
     const post = m && blogStore.bySlug(m[1]);
