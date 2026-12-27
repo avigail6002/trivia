@@ -43,6 +43,8 @@ function bootData(pathname, session) {
     const m = /^\/blog\/([a-z0-9-]+)$/.exec(path);
     const post = m && blogStore.bySlug(m[1]);
     if (post) data[`blog:${post.slug}`] = blogStore.publicPost(post);   // כמו GET /api/public/blog/<slug>
+  } else if (!/^\/(screen|billing|dev)\//.test(path)) {
+    data.landing = landing.publicView();   // כתובת שלא קיימת – דף 404 עם התפריט של האתר (client/src/pages/NotFound.jsx)
   }
   return data;
 }

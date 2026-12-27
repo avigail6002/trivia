@@ -5,6 +5,7 @@ import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
 import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
+import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
@@ -17,7 +18,7 @@ import '../styles/landing.css';
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
 //   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
-// כל דף נפרד = אזור אחד (הכותרת שלו היא ה-H1 של הדף) + הסיום. אזור שמוסתר בעורך – הדף שלו יורד (הפניה לדף הבית).
+// כל דף נפרד = אזור אחד (הכותרת שלו היא ה-H1 של הדף) + הסיום. אזור שמוסתר בעורך – הדף שלו יורד (404).
 // הכותרת והתיאור של כל דף כבר בתוך ה-HTML מהשרת (services/seo.js); כאן הם מתעדכנים במעבר בין הדפים.
 // כל הטקסטים וההצגה נערכים מאזור הניהול (ניהול מערכת ← דף הנחיתה) – GET /api/public/landing.
 // דף המחירים (וגם הקישור אליו) מוצג לפי ההגדרה "להציג את החבילות בדף הנחיתה" בעורך – בלי קשר לניסיון החינמי;
@@ -370,8 +371,8 @@ export default function Landing({ page = null }) {
   // התוכן עוד בדרך (קורה רק כשהוא לא הגיע בתוך הדף) – רקע הדף בלבד, בלי טקסט שיתחלף
   if (!ready) return <div className="ln-root" dir="rtl" lang="he" />;
 
-  // דף שהאזור שלו מוסתר – לדף הבית
-  if (page && !c.pageShown(page)) return <Navigate to="/" replace />;
+  // דף שהאזור שלו מוסתר – לא קיים (גם השרת מחזיר לו 404)
+  if (page && !c.pageShown(page)) return <NotFound />;
   // קישורים ישנים לאזור בדף האחד (‎/#faq, ‎/#pricing…) – לדף שלו
   const moved = !page && hash && PAGES.find((p) => `#${p.id}` === hash && c.pageShown(p.id));
   if (moved) return <Navigate to={moved.path} replace />;

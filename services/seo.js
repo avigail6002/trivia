@@ -86,7 +86,9 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 // כתובת שאינה דף ציבורי – ה-HTML נשאר כמו שהוא. החלפה בפונקציה – כדי ש-"$&" וכד' בטקסט לא יתפרשו כתבנית
 function injectHead(html, pathname, base) {
   const head = headFor(pathname, base);
-  if (!head) return html;
+  if (!head) {
+    return pageStatus(pathname, null).status === 404 ? html.replace(/<title>[\s\S]*?<\/title>/, '<title>הדף לא נמצא | 7-בום</title>') : html;
+  }
   const url = base + (head.path === '/' ? '/' : head.path);
   const title = esc(head.title);
   const desc = esc(head.description);

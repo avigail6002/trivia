@@ -1,0 +1,59 @@
+/* דף 404 (pages/NotFound.jsx): ספרות קרח שמפשירות לאש, וסולם החום של המשחק */
+.nf {
+  position: relative; overflow: hidden; display: grid; place-items: center; min-height: calc(100vh - 65px); padding: 3rem 0 3.5rem; text-align: center; color: var(--ln-cream);
+  background: radial-gradient(60% 55% at 50% 30%, #1c4a78 0%, transparent 70%), linear-gradient(#0B1322, #0a1830 60%, #0B1322);
+}
+.nf::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .9s;
+  background: radial-gradient(60% 60% at 50% 34%, #8a2f0a 0%, transparent 70%), linear-gradient(#160a08, #2a0f08 60%, #0B1322);
+}
+.nf.is-warm::before { opacity: 1; }
+.nf-in { position: relative; }
+.nf-code { display: flex; justify-content: center; gap: clamp(.3rem, 1.6vw, 1.2rem); font: 900 clamp(7rem, 24vw, 15.5rem)/1 var(--ln-head); user-select: none; }
+/* הספרה: שכבת קרח (b) ומעליה שכבת אש (::after) שמתגלה מלמטה למעלה */
+.nf-code span { position: relative; animation: nf-drop .8s cubic-bezier(.2, 1.3, .4, 1) calc(var(--n) * .12s) backwards; }
+.nf-code b, .nf-code span::after { font-weight: 900; background-clip: text; -webkit-background-clip: text; color: transparent; }
+.nf-code b {
+  display: block; filter: drop-shadow(0 2px 0 #e9f8ff) drop-shadow(0 14px 34px rgba(79, 179, 232, .55)); transition: filter .8s;
+  background-image:
+    linear-gradient(118deg, transparent 38%, rgba(255, 255, 255, .85) 38.6%, transparent 39.8%),
+    linear-gradient(64deg, transparent 56%, rgba(255, 255, 255, .7) 56.5%, transparent 57.6%),
+    linear-gradient(152deg, transparent 68%, rgba(255, 255, 255, .6) 68.5%, transparent 69.4%),
+    linear-gradient(#fdffff 14%, #bfe6fb 34%, #5fb7ea 62%, #2F6FD6 88%);
+}
+.nf-code span::after {
+  content: attr(data-d); position: absolute; inset: 0;
+  background-image: linear-gradient(#fff3c4 14%, #FFB800 34%, #FF8A1F 58%, #e23c05 88%);
+  clip-path: inset(100% -10% -10%); transition: clip-path .75s cubic-bezier(.4, 0, .2, 1) calc(var(--n) * .07s);
+}
+.nf.is-warm .nf-code span::after { clip-path: inset(-10%); }
+.nf.is-warm .nf-code b { filter: drop-shadow(0 14px 40px rgba(255, 110, 20, .75)); }
+@keyframes nf-drop { from { opacity: 0; transform: translateY(-60px); } }
+.ln-root .nf h1 { color: #fff; font-size: clamp(1.8rem, 5vw, 2.9rem); font-weight: 900; margin: .6rem 0 0; }
+.nf-text { max-width: 35rem; text-wrap: balance; margin: .8rem auto 0; font-size: 1.15rem; color: #dbe6f3; }
+.nf-guess { display: inline-block; max-width: 100%; padding: 0 .55rem; border-radius: 7px; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 700; overflow-wrap: anywhere; }
+.nf-scale { width: min(30rem, 100%); margin: 1.9rem auto 0; }
+.nf-bar { position: relative; height: 10px; border-radius: 9px; background: linear-gradient(to left, #2F6FD6, #4FB3E8 22%, #F2C14E 50%, #FF8A1F 72%, #FF5A0A 86%, #FFB800); }
+.nf-pin {
+  position: absolute; top: 50%; inset-inline-start: 8.3%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #dff4ff; border: 4px solid #2F6FD6;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .18), 0 0 22px #4FB3E8; transition: inset-inline-start .8s cubic-bezier(.3, 1.2, .5, 1), background .6s, border-color .6s, box-shadow .6s;
+}
+.nf.is-warm .nf-pin { inset-inline-start: 91.7%; background: #fff3c4; border-color: #FF5A0A; box-shadow: 0 0 0 4px rgba(255, 255, 255, .18), 0 0 26px #FF8A1F; }
+.nf-bands { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: .7rem; font-size: .92rem; font-weight: 600; color: #b9c8da; }
+.nf-bands span { transition: color .5s; }
+.nf-bands span:first-child, .nf.is-warm .nf-bands span:last-child { color: #fff; font-weight: 800; }
+.nf.is-warm .nf-bands span:first-child { color: #b9c8da; }
+.nf-go { margin-top: 1.9rem; }
+.nf-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1.2rem; margin-top: 1.5rem; color: #b9c8da; }
+.ln-root .nf-links a { color: var(--ln-cream); }
+.nf-snow i {
+  position: absolute; top: -12px; left: var(--x); width: calc(4px + (var(--i) - 9) * .22px); aspect-ratio: 1; border-radius: 50%; background: #dff4ff; opacity: .7;
+  animation: nf-fall calc(9s + var(--i) * .45s) linear calc(var(--i) * -1.7s) infinite; transition: opacity .6s;
+}
+.nf.is-warm .nf-snow { opacity: .15; }
+@keyframes nf-fall { to { transform: translate(34px, 105vh); } }
+@media (prefers-reduced-motion: reduce) {
+  .nf-code span, .nf-snow i { animation: none; }
+  .nf-snow { display: none; }
+  .nf *, .nf::before, .nf *::after { transition: none; }
+}

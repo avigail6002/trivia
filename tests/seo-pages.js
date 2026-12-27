@@ -150,6 +150,7 @@ async function run() {
   check('faq: questions and answers pre-rendered', r.data.includes(def(SHOWN_FAQ[0], 'q')) && r.data.includes('<h1 class="ln-h2 ln-page-title">'));
   r = await anon.get('/no-such-page');
   check('unknown page: 404 + X-Robots-Tag noindex', r.status === 404 && /noindex/.test(r.headers?.['x-robots-tag'] || r.robots || ''), r.status);
+  check('unknown page: its own title, not the home page', tag(r.data, /<title>([^<]*)<\/title>/) === 'הדף לא נמצא | 7-בום');
   r = await anon.get('/admin/games');
   check('admin: X-Robots-Tag noindex, nofollow', r.status === 200 && r.robots === 'noindex, nofollow', r.robots);
   // כל דפי האזור האישי והניהול – noindex, ולא חסומים ב-robots.txt (אחרת גוגל לא רואה את ה-noindex)

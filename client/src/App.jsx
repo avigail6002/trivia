@@ -1,10 +1,11 @@
-import { Routes, Route, Navigate } from 'react-router';
+import { Routes, Route } from 'react-router';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
 import Landing, { LANDING_PAGES } from './pages/Landing.jsx';
 import { SoonGate } from './pages/ComingSoon.jsx';
 import Legal from './pages/Legal.jsx';
 import Blog from './pages/Blog.jsx';
+import NotFound from './pages/NotFound.jsx';
 import Layout from './components/Layout.jsx';   // לא נטען בנפרד – כדי שהתפריט העליון לא ייעלם לרגע במעבר לאזור האישי
 import { lazy, Suspense } from 'react';
 
@@ -115,7 +116,8 @@ export default function App() {
         {/* מסך ההקרנה: עם מפתח המסך (?k=) או לבעל המשחק המחובר */}
         <Route path="/screen/:id" element={<Screen />} />
         <Route path="/dev/phone" element={<PhoneGuard><Phone /></PhoneGuard>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* כתובת שלא קיימת: דף 404 (גם השרת מחזיר 404 – services/seo.js) */}
+        <Route path="*" element={<SoonGate><NotFound /></SoonGate>} />
       </Routes>
       </Suspense>
     </AuthProvider>
