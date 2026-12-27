@@ -1070,7 +1070,8 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 
 /* ---------- לוח המנחה: ניווט במקלדת ועזרה ---------- */
 .host :is(button, a):focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 6px rgba(184,149,90,.25); }
-.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--navy); text-decoration: underline; cursor: pointer; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--navy); text-decoration: underline 1px color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 4px; cursor: pointer; }
+.link-btn:hover { text-decoration-color: currentColor; }
 .host-picker { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--gold-soft); }
 .kb-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(15,22,36,.55); }
 .kb-card { width: min(980px, 100%); max-height: 100%; overflow: auto; background: #fff; border-radius: 14px; padding: 18px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
