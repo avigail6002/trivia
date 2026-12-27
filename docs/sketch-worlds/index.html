@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>7-בום, שלושה מסכים</title>
+<meta name="claude:search" content="Animated sketch of three projector screens for the Hebrew trivia game 7-Boom: a multiple-choice question on a theatre stage where the keys burn or freeze, a fire versus ice front line between two teams, and a boom question where a star heats up with every guess until it explodes. Playback controls, scrubber and full screen.">
+<meta name="theme-color" content="#0c090d">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <div id="fit"><div id="stage" aria-label="מסך המשחק">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div id="ui"></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+  </div></div>
+</main>
+<div class="deck">
+  <nav id="tabs" aria-label="שלושת המסכים"></nav>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="מיקום בסקיצה">
+  <div class="ctl"><button id="play" type="button">השהיה</button><button id="full" type="button">מסך מלא</button></div>
+</div>
+<script src="worlds.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
