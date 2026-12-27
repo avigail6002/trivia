@@ -1,0 +1,130 @@
+/* 7-בום, מקרח לאש. רקע אחד כהה, גופן אחד, וכדור אחד שנושא את כל הצבע שבדף */
+@font-face{font-family:Assistant;src:url(fonts/assistant-hebrew-wght-normal.woff2) format('woff2');font-weight:200 800;font-display:swap;unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Assistant;src:url(fonts/assistant-latin-wght-normal.woff2) format('woff2');font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}
+:root{color-scheme:dark;--bg:#070B14;--ink:#F4F1EA;--dim:#A7ADBA;--line:rgba(244,241,234,.14);--out:cubic-bezier(.23,1,.32,1);--pad:max(24px,calc(50vw - 600px))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px;background:var(--bg)}
+body{margin:0;color:var(--ink);font:400 18px/1.6 Assistant,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ol,figure{margin:0;padding:0}
+h1,h2,h3{font-weight:700;letter-spacing:-.03em;text-wrap:balance}
+h1{font-size:clamp(54px,9.6vw,144px);line-height:1;font-weight:800;letter-spacing:-.045em}
+h2{font-size:clamp(36px,5.2vw,76px);line-height:1.06}
+.lead{font-size:clamp(18px,1.7vw,23px);line-height:1.55;color:var(--dim);max-width:34em;text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:2px solid #FFB65C;outline-offset:4px;border-radius:6px}
+main:focus{outline:0}
+.bang header::before{opacity:0}
+.bang header a:not(.btn){color:#160603}
+.skip{position:fixed;z-index:9;top:-60px;inset-inline-start:16px;padding:10px 18px;background:var(--ink);color:var(--bg);border-radius:99px}
+.skip:focus{top:12px}
+
+#ball{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#read{position:fixed;z-index:2;top:0;left:0;font-size:14px;font-weight:500;color:var(--ink);white-space:nowrap;opacity:0;pointer-events:none;will-change:transform}
+main,footer{position:relative;z-index:1}
+.spot{display:block;aspect-ratio:1;pointer-events:none}
+
+header{position:fixed;z-index:5;inset:0 0 auto}
+header::before{transition:opacity .3s ease;content:'';position:absolute;inset:0 0 -28px;background:linear-gradient(rgba(7,11,20,.98) 55%,rgba(7,11,20,0));pointer-events:none}
+.bar{position:relative;display:flex;align-items:center;gap:32px;height:64px;padding-inline:var(--pad)}
+.logo img{display:block;height:44px;width:auto}
+nav{display:flex;gap:28px;margin-inline-end:auto}
+nav a{font-size:15px;text-decoration:none;color:var(--dim);padding:10px 0;transition:color .15s ease}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 32px;border-radius:99px;background:#FFB23E;color:#160B02;font-weight:600;font-size:18px;text-decoration:none;transition:transform .16s var(--out),background-color .2s ease}
+.btn.small{min-height:44px;padding:0 22px;font-size:15px}
+.btn:active{transform:scale(.97)}
+.link{display:inline-flex;align-items:center;min-height:54px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:7px;transition:text-decoration-color .2s ease}
+@media(hover:hover) and (pointer:fine){nav a:hover{color:var(--ink)}.btn:hover{background:#FFC468}.link:hover{text-decoration-color:currentColor}}
+.cta{display:flex;flex-wrap:wrap;gap:10px 32px;align-items:center;margin-top:34px}
+
+/* פתיחה: כוכב הקרח עולה מתחתית המסך */
+.hero{height:100svh;min-height:620px;overflow:clip;text-align:center;padding:clamp(112px,17svh,190px) 24px 0}
+.hero .copy{position:relative;z-index:1;display:grid;justify-items:center}
+.hero .lead,.end .lead{text-wrap:balance}
+.hero .lead{margin-top:24px;color:#C9CFDB}
+.hero .cta{justify-content:center}
+.hero .spot{position:absolute;left:50%;top:max(66svh,520px);width:max(94vw,820px);transform:translateX(-50%)}
+.hero{position:relative}
+
+/* שתי תחנות בדרך */
+.scene{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8vw;min-height:120svh;padding-inline:var(--pad)}
+.scene .lead{margin-top:22px}
+.scene .spot{width:min(30vw,400px);justify-self:center}
+.scene.flip .copy{order:2}
+
+/* הניחושים: הגלילה היא החום */
+.heat{height:480svh}
+.stage{position:sticky;top:0;height:100svh;overflow:clip;display:grid;place-items:center}
+.stage>*{grid-area:1/1}
+.stage h2{align-self:start;margin-top:clamp(84px,12svh,130px);font-size:clamp(28px,3.4vw,50px)}
+.stage .spot{width:min(56svh,74vw);margin-top:9svh}
+.guess{display:grid;justify-items:center;margin-top:9svh;font-variant-numeric:tabular-nums}
+.guess b{font-size:clamp(80px,min(17svh,23vw),190px);line-height:.95;font-weight:800;letter-spacing:-.05em;text-shadow:0 2px 30px rgba(4,8,18,.5)}
+.guess span{font-size:clamp(22px,3.2svh,32px);font-weight:600;text-shadow:0 1px 16px rgba(4,8,18,.75)}
+.boom{font-size:clamp(130px,31vw,480px);line-height:1;font-weight:900;letter-spacing:-.06em;color:#160603;opacity:0}
+
+/* תורכם: הניחוש קורה על הכדור עצמו */
+.play{height:175svh}
+.play .stage{grid-template-columns:1fr 1fr;gap:6vw;padding:64px var(--pad) 0}
+.play .stage>.copy{grid-area:1/1}.play .stage>.orb{grid-area:1/2}.play .stage>.boom{grid-area:1/1/2/3;pointer-events:none}
+.orb{display:grid;place-items:center;position:relative;width:min(62svh,38vw);aspect-ratio:1}.orb>*{grid-area:1/1}
+.stage .orb .spot{width:100%;margin:0}
+.orb .guess{margin:0;font-size:1rem}.orb .guess span{min-height:1.6em}
+.play h2{margin:0;font-size:clamp(36px,5.2vw,76px)}
+.play .copy{justify-self:start;transition:opacity .3s ease}.play .copy.off{opacity:0;pointer-events:none}
+.play .lead{margin-top:16px;max-width:23em;min-height:3.1em}
+.tried{display:flex;gap:18px;min-height:34px;margin-top:14px;font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+.pad{--k:min(64px,8.6svh);direction:ltr;display:grid;grid-template-columns:repeat(3,var(--k));gap:10px;margin-top:12px;justify-content:end}
+.pad button{height:var(--k);border:0;border-radius:50%;background:rgba(190,215,255,.12);color:var(--ink);font:600 24px/1 Assistant,Arial,sans-serif;cursor:pointer;touch-action:manipulation;transition:transform .14s var(--out),background-color .2s ease}
+.pad button:active{transform:scale(.92)}.pad .del{font-size:17px}.pad .go{background:#FFB23E;color:#160B02;font-size:18px}
+.won{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:22px}button.link{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}
+@media(hover:hover) and (pointer:fine){.pad button:not(.go):hover{background:rgba(190,215,255,.22)}.pad .go:hover{background:#FFC468}}
+
+/* עוד דרכים: כדור אחד שמשתנה מול העיניים */
+.kinds{height:430svh}
+.kinds .stage{grid-template-columns:1fr 1fr;gap:6vw;padding-inline:var(--pad)}
+.kinds .stage>h2{grid-area:1/1/2/3;z-index:1}.kinds .orb{grid-area:1/1;margin-top:9svh}.kinds .steps{grid-area:1/2;margin-top:9svh}
+.steps{display:grid;justify-self:stretch}.steps>div{grid-area:1/1;align-self:center;opacity:0;transform:translateY(18px);transition:opacity .4s ease,transform .6s var(--out)}.steps>.on{opacity:1;transform:none}
+.steps h3{font-size:clamp(36px,5.2vw,76px);line-height:1.04}.steps .lead{margin-top:18px;max-width:23em}
+.demo{opacity:0;transition:opacity .35s ease;z-index:1}.demo.on{opacity:1}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;width:84%}
+.keys span{display:grid;place-items:center;aspect-ratio:1.45;border-radius:18px;background:rgba(6,14,30,.62);font-weight:600;font-size:clamp(16px,1.6vw,23px);transition:background-color .35s ease,color .35s ease}
+.keys .lit{background:#FFB23E;color:#160B02}.keys .ice{background:#D8ECFF;color:#0B2E55}
+.duel{position:absolute;inset:0;font-weight:800;font-size:clamp(34px,4.6vw,68px);letter-spacing:-.03em;text-shadow:0 2px 26px rgba(4,8,18,.75)}.duel b{position:absolute;top:50%;translate:50% -50%;right:25%}.duel b+b{right:75%}
+.letters{display:flex;justify-content:center;gap:3%;width:92%;font-size:clamp(34px,5vw,76px);line-height:1;text-shadow:0 2px 24px rgba(4,8,18,.7)}.letters b{opacity:.16;transform:translateY(.12em);transition:opacity .4s ease,transform .5s var(--out)}.letters .lit{opacity:1;transform:none}
+
+/* הכדור מתחלק: אחד, שניים, ועד מאה */
+.where{height:460svh}
+#crowd{position:absolute;inset:0;width:100%;height:100%}
+.where .stage .spot{width:min(34svh,60vw);margin-top:36svh}
+.where .steps{align-self:start;margin-top:clamp(76px,11svh,120px);text-align:center;z-index:1}.where .steps>div{display:grid;justify-items:center;justify-self:center!important;align-self:start}
+.where b{font-size:clamp(84px,min(13vw,21svh),190px);line-height:.88;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.where .stage h2{margin:8px 0 0;font-size:clamp(28px,3.6vw,52px)}.where .steps .lead{margin-top:4px}
+
+/* השאלה יוצאת לכולם בגלים, והניחושים נמשכים אל הכדור */
+.scene{overflow-x:clip}.scene .copy{position:relative;z-index:1}.scene .spot{position:relative}.rings u,.tries u{position:absolute;text-decoration:none;font-style:normal}
+.rings u{inset:0;border-radius:50%;border:1.5px solid rgba(150,200,255,.55);opacity:0;animation:ring 4.2s linear infinite}.rings u:nth-child(2){animation-delay:-1.4s}.rings u:nth-child(3){animation-delay:-2.8s}
+@keyframes ring{0%{transform:scale(1);opacity:0}12%{opacity:.7}100%{transform:scale(1.75);opacity:0}}
+.tries u{left:50%;top:50%;translate:-50% -50%;font-size:clamp(24px,2.6vw,38px);font-weight:700;font-variant-numeric:tabular-nums;will-change:transform;opacity:0}
+
+.end{position:relative;height:100svh;min-height:640px;overflow:clip;text-align:center;padding:clamp(170px,25svh,250px) 24px 0}
+.end .copy{position:relative;z-index:1;display:grid;justify-items:center}
+.end h2{font-size:clamp(42px,7vw,104px);line-height:1;font-weight:800;letter-spacing:-.045em}
+.end .lead{margin-top:22px;color:#E3D8CB}
+.end .spot{position:absolute;left:50%;top:max(70svh,540px);width:max(94vw,820px);transform:translateX(-50%)}
+.also{display:flex;gap:28px;margin-top:6px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:22px var(--pad);background:var(--bg);color:var(--dim);font-size:15px}
+
+@media(max-width:820px){
+  nav{display:none}.bar{justify-content:space-between}
+  .scene{grid-template-columns:1fr;gap:5svh;align-content:center;text-align:center;justify-items:center}
+  .scene .spot{order:-1;width:min(56vw,30svh)}.scene.flip .copy{order:0}
+  .play .stage{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;gap:0;padding-block:78px 14px;justify-items:center}
+  .play .stage>.copy{grid-area:1/1/4/2;align-self:stretch;justify-self:stretch;display:flex;flex-direction:column;align-items:center;text-align:center}.play .stage>.orb{grid-area:1/1/4/2;width:min(58vw,28svh);margin-top:-15svh}.play .stage>.boom{grid-area:1/1/4/2}
+  .play .lead{margin-top:6px;min-height:0;font-size:17px;line-height:1.4}.pad{--k:min(58px,7.6svh);gap:8px 14px;margin-top:8px;justify-content:center}.tried{margin-top:auto;font-size:18px;height:32px;min-height:0;align-items:center;padding-inline:16px;border-radius:99px}.tried:not(:empty){background:rgba(7,11,20,.78)}.won{justify-content:center}.play .guess b{font-size:13svh}.play h2{align-self:center}
+  .kinds .stage{grid-template-columns:1fr;padding-block:0}.kinds .stage>h2{grid-area:1/1}.kinds .orb{width:min(80vw,40svh);margin-top:-8svh}.kinds .steps{grid-area:1/1;align-self:end;text-align:center;margin:0 0 5svh}.steps>div{align-self:start;justify-self:center}.steps .lead{margin-top:10px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.rings u{animation:none}.steps>div{transform:none}.heat,.kinds,.where{height:300svh}.boom{color:var(--ink);text-shadow:0 4px 60px rgba(40,8,0,.7)}}
+/* בלי WebGL: הסיפור נשאר, בלי הכדור */
+.flat #ball,.flat #read{display:none}
+@media(max-height:560px) and (orientation:landscape){.play .stage,.kinds .stage{grid-template-columns:1fr 1fr;grid-template-rows:none;gap:4vw;padding-block:64px 8px}.play .stage>.copy{display:grid;grid-template-columns:auto auto;gap:0 20px;grid-area:1/1;text-align:start;align-content:center;justify-content:start}.play .copy .pad{grid-area:1/2/5;--k:14svh}.play .stage>.orb{grid-area:1/2;width:56svh;margin:0}.play .stage>.boom{grid-area:1/1/2/3}.play h2,.steps h3{font-size:30px}.play .lead{max-width:11em}.kinds .stage>h2{grid-area:1/1/2/3;margin-top:8px;font-size:22px}.kinds .orb{grid-area:1/1;width:62svh;margin:4svh 0 0}.kinds .steps{grid-area:1/2;align-self:center;text-align:start;margin:0}.steps>div{justify-self:start}.play .copy>*{grid-column:1}.play .copy .pad{grid-column:2}.where .steps{grid-area:1/1;justify-self:center;margin-top:62px}.where b{font-size:64px}.where .stage h2{font-size:24px}.where .steps .lead{display:none}.hero,.end{min-height:0}.hero{padding-top:84px}.hero .spot{top:80svh}.hero h1,.end h2{font-size:56px}.hero .lead,.end .lead{margin-top:8px}.hero .cta,.end .cta{margin-top:14px}.end{padding-top:76px}.end .spot{top:88svh}.heat .stage h2{margin-top:62px;font-size:22px}.heat .stage .spot{width:54svh;margin-top:20svh}.heat .guess{margin-top:20svh}}
