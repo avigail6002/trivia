@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { AreaLinks } from '../components/areaNav.jsx';
+import UserMenu from '../components/UserMenu.jsx';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
@@ -28,8 +29,7 @@ export const navPages = (c) => PAGES.filter((p) => c.pageShown(p.id)).filter((p)
 
 // area – האזור האישי והניהול. badge – מונה הפניות (Layout). pinned=false – הסרגל לא נשאר צמוד בגלילה (לוח המנחה)
 export default function SiteHeader({ area = false, badge = null, pinned = true }) {
-  const { account, isAdmin, logout, ready: authReady } = useAuth() || {};
-  const navigate = useNavigate();
+  const { account, isAdmin, ready: authReady } = useAuth() || {};
   const { c, ready } = useLanding();
   const cfg = usePublicData('config', '/api/public/config');
   // מצב "בקרוב": דפי האתר וההרשמה סגורים לציבור – רק הלוגו (והכניסה)
@@ -56,7 +56,6 @@ export default function SiteHeader({ area = false, badge = null, pinned = true }
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
   }, [open]);
 
-  const leave = async () => { await logout(); navigate('/login'); };
   const hasMenu = area || links.length > 0;
   const loggedOut = authReady && ready && !account;
 
@@ -71,18 +70,12 @@ export default function SiteHeader({ area = false, badge = null, pinned = true }
             {area ? <AreaLinks isAdmin={isAdmin} badge={badge} /> : links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
             {/* בטלפון צר מאוד "כניסה" עוברת מהסרגל לתוך התפריט */}
             {!area && loggedOut && <NavLink to="/login" className="ln-menu-login">{c.t('nav.login')}</NavLink>}
-            {account && <button type="button" className="ln-menu-out" onClick={leave}>יציאה</button>}
           </nav>
         )}
         {/* מצב הכניסה או התוכן עוד לא ידועים (קורה רק כשהם לא הגיעו בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
         <div className="ln-nav ln-nav-account">
           {!authReady || !ready ? null : account ? (
-            <>
-              <button type="button" className="ln-nav-out" onClick={leave}>יציאה</button>
-              {area
-                ? <NavLink to="/admin/account" className="ln-btn ln-btn-primary ln-btn-sm ln-nav-mine" title={account.email}>החשבון שלי</NavLink>
-                : <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm ln-nav-mine">{c.t('nav.account')}</Link>}
-            </>
+            <UserMenu areaLabel={area ? 'האזור שלי' : c.t('nav.account')} />
           ) : (<>
             <NavLink to="/login" className="ln-nav-login">{c.t('nav.login')}</NavLink>
             {!closed && c.show('nav.signup') && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.signup')}</NavLink>}
