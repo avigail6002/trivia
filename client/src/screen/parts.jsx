@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, createContext, useContext } from 'react';
+import GameLogo from '../components/GameLogo.jsx';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import ICONS from '../../../shared/icons.json';
@@ -315,10 +316,10 @@ export const isWordBoom = (state) => state.boom?.kind === 'word' || (state.quest
 const isTeamQ = (t) => t === 'team_number' || t === 'team_word';
 
 // הלוגו האישי של המשחק (settings.logo): בסרגל העליון בזמן השאלות, ובפינה – גדול – במסכים המרכזיים (ScreenStage)
-export const LogoFile = createContext('');   // שם הקובץ – ScreenStage
+export const LogoSettings = createContext(null);   // הגדרות המשחק – ScreenStage
 export function OwnLogo({ className = '' }) {
-  const file = useContext(LogoFile);
-  return file ? <div className={`sx-own-logo ${className}`}><img src={`/brand-assets/${file}`} alt="הלוגו של המשחק" /></div> : null;
+  const s = useContext(LogoSettings);
+  return s?.logo ? <GameLogo file={s.logo} view={s.logo_view} className={`sx-own-logo ${className}`} alt="הלוגו של המשחק" /> : null;
 }
 
 export function TopBar({ state, left, serverNow, phase }) {

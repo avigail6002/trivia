@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { sound } from './sound.js';
 import { disposeConfetti } from './confetti.js';
-import { AvatarPicker, Embers, LogoFile, OwnLogo, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
+import { AvatarPicker, Embers, LogoSettings, OwnLogo, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
@@ -147,7 +147,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   ].join(' ');
 
   return (
-    <LogoFile value={state.game?.settings?.logo || ''}>
+    <LogoSettings value={state.game?.settings || null}>
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
@@ -187,7 +187,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {demoBar}
       </div>
     </FlipProvider>
-    </LogoFile>
+    </LogoSettings>
   );
 }
 

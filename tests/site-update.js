@@ -75,7 +75,12 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     r = await c('POST', '/api/games', { name: 'ערב', items: [{ question_id: q.data.id, chapter: 1 }], settings: { logo } });
     const id = r.data.id;
     check('logo saved with the game', r.data.settings?.logo === logo, r.data);
+    r = await c('PUT', `/api/games/${id}`, { name: 'ערב', settings: { logo_view: { x: 0.3, y: 9, z: 1.5, r: 2, bg: 'url(x)', extra: 1 } } });
+    check('logo focus: saved, clamped and cleaned', JSON.stringify(r.data.settings?.logo_view) === '{"x":0.3,"y":1,"z":1.5,"r":2,"bg":"#ffffff"}', r.data.settings);
+    r = await c('PUT', `/api/games/${id}`, { name: 'ערב', settings: { logo_view: { x: 'a', y: 0, z: 1, r: 1 } } });
+    check('logo focus: not a number → refused', r.status === 400, r);
     r = await c('PUT', `/api/games/${id}`, { name: 'ערב', settings: { exact_bonus: 300 } });
+    check('logo focus kept when other settings change', r.data.settings?.logo_view?.x === 0.3, r.data);
     check('logo kept when other settings change', r.data.settings?.logo === logo && r.data.settings.exact_bonus === 300, r.data);
     for (const bad of ['../../etc/passwd', 'https://evil.example/x.png', `game-logo-${'0'.repeat(24)}.png`]) {
       r = await c('PUT', `/api/games/${id}`, { name: 'ערב', settings: { logo: bad } });
@@ -87,7 +92,7 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     await stop();
     let db = new DatabaseSync(DB);
     const packs = db.prepare("SELECT settings FROM idea_packs WHERE kind = 'game' AND source_game_id = ?").all(id);
-    check('ready game does not carry the personal logo', packs.length === 1 && !packs[0].settings.includes('game-logo'), packs);
+    check('ready game does not carry the personal logo', packs.length === 1 && !packs[0].settings.includes('logo'), packs);
 
     // ---------- הבלוג באתר שכבר פעל ----------
     const seed = require('../shared/blog-articles.json');

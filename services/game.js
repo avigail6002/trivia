@@ -3036,6 +3036,19 @@ function readLogo(v) {
   return file;
 }
 
+// מיקוד הלוגו בתוך העיגול (client/src/components/GameLogo.jsx): x, y – הנקודה בתמונה שבמרכז העיגול (0–1),
+// z – הגודל (1 = התמונה ממלאת את העיגול), r – רוחב/גובה של התמונה, bg – הצבע שמאחוריה. null = מיקוד אוטומטי
+function readLogoView(v) {
+  if (!v || typeof v !== 'object') return null;
+  const num = (n, min, max) => {
+    const x = Number(n);
+    if (!Number.isFinite(x)) throw new GameError('מיקום הלוגו אינו תקין');
+    return Math.round(Math.min(max, Math.max(min, x)) * 1e4) / 1e4;
+  };
+  return { x: num(v.x, 0, 1), y: num(v.y, 0, 1), z: num(v.z, 0.05, 6), r: num(v.r, 0.005, 200),
+    bg: /^#[0-9a-f]{6}$/i.test(v.bg) ? String(v.bg) : '#ffffff' };
+}
+
 function readSettings(body, current) {
   const base = current ? settingsOf(current) : { ...DEFAULT_SETTINGS };
   const s = (body && body.settings) || {};
@@ -3062,6 +3075,7 @@ function readSettings(body, current) {
       ? [...new Set(pick('no_elim').map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b)
       : undefined,
     logo: s.logo === undefined ? base.logo || '' : readLogo(s.logo),
+    logo_view: s.logo_view === undefined ? base.logo_view || null : readLogoView(s.logo_view),
     show_sec: preSec('show_sec', 'זמן הצגת השאלה'),
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],

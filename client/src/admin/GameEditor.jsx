@@ -123,7 +123,7 @@ export default function GameEditor() {
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
-  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, logo: '', show_sec: '', options_sec: '', teams: false, team_mode: 'auto', team_who: 'all' });
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, logo: '', logo_view: null, show_sec: '', options_sec: '', teams: false, team_mode: 'auto', team_who: 'all' });
   const [timing, setTiming] = useState(null); // ברירות המחדל של המערכת לזמני ההצגה
   const [chapters, setChapters] = useState(() => [newChapter()]); // [{key, title, elim}] לפי הסדר
   const chaptersRef = useRef(chapters);
@@ -177,6 +177,7 @@ export default function GameEditor() {
         finalists: clampFin(s.finalists),
         autoplay: Boolean(s.autoplay),
         logo: s.logo || '',
+        logo_view: s.logo_view || null,
         show_sec: s.show_sec ?? '',
         options_sec: s.options_sec ?? '',
         // משחק עם קבוצות (אש נגד קרח). משחק ישן בלי ההגדרה – דולקת אם יש בו ניחוש קבוצתי
@@ -248,6 +249,7 @@ export default function GameEditor() {
       finalists: Number(settings.finalists),
       autoplay: Boolean(settings.autoplay),
       logo: settings.logo || '',
+      logo_view: settings.logo ? settings.logo_view : null,
       show_sec: settings.show_sec === '' || settings.show_sec == null ? null : Number(settings.show_sec),
       options_sec: settings.options_sec === '' || settings.options_sec == null ? null : Number(settings.options_sec),
       // משחק עם קבוצות: אופן החלוקה לקבוצות ומי משחק
@@ -769,7 +771,7 @@ export default function GameEditor() {
               <label htmlFor="g_name">שם המשחק</label>
               <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
             </div>
-            <LogoPicker value={settings.logo} onChange={(logo) => setSettings((st) => ({ ...st, logo }))} />
+            <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />
 
             <div className="settings-reset">
               <button type="button" className="btn btn-outline btn-sm" onClick={resetRecommended} title="מחזיר את כל הגדרות המשחק למצב המומלץ – עם פירוט לפני שמשנים">

@@ -7,6 +7,7 @@ import { STATUS } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import { useAuth } from '../auth.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
+import GameLogo from '../components/GameLogo.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 import { LogoIcon } from '../components/Logo7Boom.jsx';
 
@@ -103,8 +104,8 @@ export default function Games() {
           return (
             <article key={g.id} className={`card game-card status-card-${g.status}`}>
               <header className="gc-head">
-                <span className="gc-logo">
-                  {d?.settings?.logo ? <img src={`/brand-assets/${d.settings.logo}`} alt="" loading="lazy" /> : <LogoIcon size={42} />}
+                <span className={`gc-logo ${d?.settings?.logo ? 'is-own' : ''}`}>
+                  {d?.settings?.logo ? <GameLogo file={d.settings.logo} view={d.settings.logo_view} /> : <LogoIcon size={42} />}
                 </span>
                 <div className="gc-title">
                   <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>

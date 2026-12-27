@@ -179,7 +179,7 @@ function packFromGame(gameId) {
     err.status = 400;
     throw err;
   }
-  const { logo: _logo, ...shared } = detail.settings;   // הלוגו האישי שייך למשחק המקורי – לא עובר ללקוחות
+  const { logo: _logo, logo_view: _view, ...shared } = detail.settings;   // הלוגו האישי שייך למשחק המקורי – לא עובר ללקוחות
   const titles = Object.fromEntries(detail.chapters.filter((c) => c.title).map((c) => [c.number, c.title]));
   return inTx(() => {
     const cur = db.prepare(`SELECT id FROM idea_packs WHERE kind = 'game' AND source_game_id = ?`).get(g.id);

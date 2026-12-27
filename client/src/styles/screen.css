@@ -1788,18 +1788,15 @@ html.sx-html, html.sx-html body { background: #07080F; }
 }
 
 /* ---------- לוגו אישי של המשחק (הגדרות המשחק) ---------- */
-/* על לוח בהיר – כדי שכל לוגו ייראה טוב על הרקע הכהה */
-.sx-own-logo {
-  flex: none; width: 13rem; height: 6rem; padding: .5rem .8rem; display: grid; place-items: center; border-radius: 1.1rem;
-  background: #FFFDF8; box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .35), 0 0 0 .16rem rgba(217, 195, 154, .8); pointer-events: none;
-}
-.sx-own-logo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.sx-own-logo.is-corner { position: absolute; z-index: 60; left: 1.8rem; top: 1.4rem; }
-.sx-own-logo.is-big { width: 27rem; height: 15rem; padding: 1.1rem 1.5rem; border-radius: 2rem; }
-.sx-own-logo.is-lobby { width: 21rem; height: 9.4rem; top: 1rem; }
-.sx-own-logo.is-top { width: 11rem; height: 5.6rem; }
+/* עיגול עם שוליים רכים (GameLogo.jsx, classic.css) – הקוטר נקבע כאן לפי המסך */
+.sx-own-logo { --d: 9rem; pointer-events: none; }
+.sx-own-logo.is-corner { position: absolute; z-index: 60; left: 1.6rem; top: 1rem; }
+.sx-own-logo.is-big { --d: 21rem; }
+.sx-own-logo.is-lobby { --d: 14rem; top: .4rem; }
+/* בסרגל העליון: מעט גדול מהסרגל, ובלי להזיז אותו */
+.sx-own-logo.is-top { --d: 9.6rem; margin-block: -1.4rem; }
 .sx-top-r:has(.sx-own-logo) { gap: 1rem; }
 .sx-top-r:has(.sx-own-logo) .sx-chip { font-size: 1.5rem; max-width: 15rem; }
 .sx-root:has(.sx-own-logo.is-top) .sx-own-logo.is-corner { display: none; }
 /* טבלת הערב מכסה את רוב המסך: הלוגו קטן, בפינה שמעל הטורים */
-.sx-root:has(.sx-lb-panel) .sx-own-logo.is-corner { width: 13rem; height: 6rem; padding: .5rem .8rem; border-radius: 1.1rem; }
+.sx-root:has(.sx-lb-panel) .sx-own-logo.is-corner { --d: 9rem; }

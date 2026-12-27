@@ -1006,7 +1006,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 
 /* ---------- מסכים קטנים ---------- */
 @media (max-width: 960px) {
-  .editor-grid, .host-grid { grid-template-columns: 1fr; }
+  .editor-grid, .host-grid { grid-template-columns: minmax(0, 1fr); }
   .pool-card, .host-players { position: static; max-height: none; }
   .pool-list { max-height: 420px; }
   .host-players .hp-list { max-height: none; }
@@ -2661,7 +2661,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   flex: none; width: 62px; height: 62px; border-radius: 16px; display: grid; place-items: center; overflow: hidden;
   background: linear-gradient(150deg, #FFF3E2, #E8F5FE); border: 1px solid var(--line);
 }
-.gc-logo img { width: 100%; height: 100%; object-fit: contain; padding: 6px; background: #fff; }
+.gc-logo.is-own { border: 0; background: none; overflow: visible; --d: 66px; }
 .gc-title { flex: 1; min-width: 0; }
 .gc-title h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
 .gc-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 20px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #FBFAF6; }
@@ -2681,8 +2681,33 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 /* ---------- לוגו אישי למשחק (עורך המשחק) ---------- */
 .logo-pick { display: flex; align-items: center; gap: 16px; padding: 14px; border: 1.5px dashed #D5DAE5; border-radius: 14px; background: #FCFBF8; }
 .logo-pick.is-drop { border-color: var(--gold); background: var(--gold-pale); }
-.logo-pick-view { flex: none; width: 132px; height: 84px; border-radius: 12px; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); overflow: hidden; color: var(--muted); font-size: .85rem; }
-.logo-pick-view img { max-width: 100%; max-height: 100%; padding: 8px; object-fit: contain; }
+.logo-focus {
+  --d: calc(var(--box) * .72); --box: 250px; position: relative; flex: none; width: var(--box); height: var(--box); border-radius: 18px; overflow: hidden;
+  display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none;
+  background: radial-gradient(circle at 80% 0, #5a2c17, transparent 60%), radial-gradient(circle at 0 100%, #1d4a73, transparent 60%), #0c1020;
+}
+.logo-focus:active { cursor: grabbing; }
+.logo-focus:focus-visible { outline: 3px solid #3EC5FF; outline-offset: 2px; }
+.logo-focus .game-logo { pointer-events: none; }
+.logo-focus-ghost { position: absolute; width: var(--d); height: var(--d); left: calc(50% - var(--d) / 2); top: calc(50% - var(--d) / 2); opacity: .22; }
+.logo-focus-ghost img { position: absolute; left: 50%; top: 50%; max-width: none; }
+.logo-focus.is-empty { cursor: default; color: rgba(255, 255, 255, .7); font-size: .95rem; }
+.logo-focus.is-empty span { width: var(--d); height: var(--d); display: grid; place-items: center; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .35); }
+.logo-pick-side { flex: 1; min-width: 0; }
+.logo-zoom { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; max-width: 340px; font-weight: 600; }
+.logo-zoom input { flex: 1; min-width: 0; padding: 0; accent-color: #E8780A; }
 .logo-pick .hint { margin: 0 0 8px; }
 .logo-pick-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-@media (max-width: 520px) { .logo-pick { flex-direction: column; align-items: stretch; } .logo-pick-view { width: 100%; } }
+@media (max-width: 620px) { .logo-pick { flex-direction: column; } .logo-pick-side { width: 100%; } .logo-zoom { max-width: none; } }
+
+/* ---------- הלוגו האישי: עיגול שהשוליים שלו נמסים לתוך הרקע (GameLogo.jsx). הקוטר: --d ---------- */
+.game-logo { position: relative; flex: none; display: block; width: var(--d); height: var(--d); }
+.game-logo::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 190, 110, .28) 60%, transparent); }
+.game-logo-disc {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+  -webkit-mask-image: radial-gradient(closest-side, #000 74%, rgba(0, 0, 0, .6) 87%, transparent); mask-image: radial-gradient(closest-side, #000 74%, rgba(0, 0, 0, .6) 87%, transparent);
+}
+/* גוון חם עדין לקראת השוליים – כדי שגם רקע לבן ישתלב ולא יבהיק */
+.game-logo-disc::after { content: ''; position: absolute; inset: 0; background: radial-gradient(closest-side, transparent 50%, rgba(214, 142, 66, .38)); mix-blend-mode: multiply; }
+.game-logo-disc { isolation: isolate; }
+.game-logo-disc img { position: absolute; left: 50%; top: 50%; max-width: none; }
