@@ -770,6 +770,19 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_new_2026_12_27b'`)
   }
   db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_new_2026_12_27b', '1')`).run();
 }
+// ניסוח נקי יותר במאמרים הקיימים (פחות חזרות על סוגי הטלפונים, "גילאים"). מוחלפים רק המשפטים האלה עצמם – שאר השינויים מהניהול נשארים
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_rev_2026_12_28'`).get()) {
+  const inJson = (t) => JSON.stringify(t).slice(1, -1);
+  for (const [slug, pairs] of Object.entries(require('./shared/blog-articles.json').revisions_2026_12_28)) {
+    const row = db.prepare('SELECT id, content FROM blog_posts WHERE slug = ?').get(slug);
+    if (!row) continue;
+    const text = pairs.reduce((t, [from, to]) => t.replaceAll(inJson(from), inJson(to)), row.content);
+    if (text === row.content) continue;
+    JSON.parse(text);   // הגנה: תוכן שבור לא נשמר
+    db.prepare('UPDATE blog_posts SET content = ?, changed_at = il_now() WHERE id = ?').run(text, row.id);
+  }
+  db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_rev_2026_12_28', '1')`).run();
+}
 // משחק ניסיון: מתג (trial_enabled, כבוי כברירת מחדל) + מספר משתתפים (5).
 // מסד מלפני המתג: הניסיון נשאר מופעל אם המספר שנשמר היה גדול מ-0
 if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get()) {

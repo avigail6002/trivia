@@ -154,7 +154,7 @@ function BlogArticle({ a, all }) {
 
       <aside className="ln-blog-cta" aria-labelledby="blog-cta-h">
         <h2 id="blog-cta-h">רוצים לנסות במשחק הבא שלכם?</h2>
-        <p>נרשמים בחינם, בונים משחק בכמה דקות, וכל המשתתפים עונים מהטלפון – גם מטלפון כשר.</p>
+        <p>נרשמים בחינם, בונים משחק בכמה דקות, וכל המשתתפים עונים מהטלפון.</p>
         <div className="ln-cta">
           <Link to="/signup" className="ln-btn ln-btn-primary">להרשמה חינם</Link>
           <Link to="/boom" className="ln-btn ln-btn-ghost">לצפייה בהדגמה</Link>
