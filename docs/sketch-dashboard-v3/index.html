@@ -10,19 +10,20 @@
 <body>
 <div class="sk"><span>סקיצה. הדף של:</span><button data-s="new">לקוח חדש</button><button data-s="back">לקוח חוזר</button></div>
 <div class="stage">
-  <div class="thermal" id="fire" aria-hidden="true"></div>
+  <canvas id="fire" aria-hidden="true"></canvas>
   <header><img src="img/logo.svg" alt="7-בום" width="92" height="52">
     <nav id="nav" aria-label="האזור האישי"><a href="#" aria-current="page">הדף שלי</a><a href="#">משחקים</a><a href="#">מאגר שאלות</a><a href="#">רשימות רעיונות</a><a href="#">שחקנים</a><a href="#">מדריך</a><a href="#">צור קשר</a></nav>
     <button class="me" data-to="החשבון והרכישות">ישראל כהן</button><button class="menu" id="menu" aria-expanded="false" aria-controls="nav">תפריט</button></header>
   <div class="w top">
     <div class="pitch" id="pitch"></div>
-    <div class="tv"><div class="scr" id="scr" aria-live="polite"></div><p id="under"></p></div>
+    <div class="tv"><div class="scr" id="scr"></div><p id="under"></p></div>
   </div>
   <div class="w path"><svg id="curve" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 100"><defs><linearGradient id="heat" x1="1" x2="0"><stop stop-color="#4FB3E8"/><stop offset=".45" stop-color="#F2C14E"/><stop offset="1" stop-color="#FF5A0A"/></linearGradient></defs><path d="M1000 92 C780 90 640 78 480 58 S180 40 0 8" fill="none" stroke="url(#heat)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><div id="dots" role="group" aria-label="השאלות במשחק"></div></div>
 </div>
 <main id="main"></main>
 <footer class="w"><button class="t" data-to="המדריך למנחה">המדריך למנחה</button><button class="t" data-to="צור קשר">כתבו לנו</button><span>סקיצה לעיצוב. השמות, המשחקים והתוצאות הם לדוגמה.</span></footer>
 <div id="toast" role="status"></div>
+<script src="curtain.js"></script>
 <script src="dash.js"></script>
 </body>
 </html>
