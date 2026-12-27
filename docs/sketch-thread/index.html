@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>7-בום, שוברים את הקרח</title>
-<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. גולת זכוכית אחת מלווה את הגלילה: מתחילה קפואה, מקישה בטלפון, עונה, מנחשת, מתפוצצת בבום והופכת לאולם שלם. אפשר לשחק מול הגולה. Hebrew trivia landing page prototype, glass marble scroll story, ice to fire.">
+<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. מאה חוטי משי, חוט לכל משתתף, זורמים לאורך הדף מקרח לאש: שפופרת, תשובות, שאלת הבום, אולם, משפחה וזוג. אפשר לנחש מספר והחוטים מגיבים. Hebrew trivia landing page prototype, silk threads scroll story, ice to fire.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F1F5F9">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,94 +13,83 @@
 <body>
 <a class="skip" href="#main">דלג לתוכן</a>
 
-<header class="bar">
+<header class="bar" id="bar">
   <a class="logo" href="#main" aria-label="7-בום, לראש הדף"><img src="img/logo.svg" alt="" width="78" height="44"></a>
-  <nav aria-label="ראשי"><a href="#phone">איך זה עובד</a><a href="#mines">השאלות המיוחדות</a><a href="#who">למי זה מתאים</a><a href="#peek">בלוג ושאלות</a></nav>
-  <a class="btn small" href="#end">התחילו בחינם</a>
+  <nav id="menu" aria-label="ראשי"><a href="#phone">איך זה עובד</a><a href="#mines">השאלות המיוחדות</a><a href="#who">למי זה מתאים</a><a href="#peek">בלוג ושאלות</a></nav>
+  <div class="side"><a class="btn small" href="#end">התחילו בחינם</a><button type="button" class="burger" aria-expanded="false" aria-controls="menu">תפריט</button></div>
 </header>
 
 <canvas id="gl" aria-hidden="true"></canvas>
-
 <p id="bang" aria-hidden="true">בום!</p>
 
 <main id="main" tabindex="-1">
 
-  <section class="act" id="hero" style="--len:.7">
+  <section class="act" id="hero" style="--len:.45">
     <div class="stage hero">
       <div class="copy">
-        <h1>שוברים את הקרח.</h1>
-        <p class="lead">7-בום הוא משחק טריוויה חי שכולם משחקים יחד, על מסך אחד ומכל טלפון. גם כשר.</p>
+        <h1>שוברים <span class="ph">את הקרח.</span></h1>
+        <p class="lead">משחק טריוויה חי על מסך אחד גדול. כולם עונים בשיחת טלפון רגילה, גם מטלפון כשר. מ-2 ועד 100 משתתפים.</p>
         <p class="cta"><a class="btn" href="#end">התחילו בחינם</a><a class="link" href="#play">נסו ניחוש אחד</a></p>
       </div>
-      <i class="spot" data-spot="hero"></i>
     </div>
   </section>
 
-  <section class="act" id="phone" style="--len:1.3">
+  <section class="act" id="phone" style="--len:.9">
     <div class="stage split">
       <div class="copy">
-        <h2>מרימים טלפון. זהו.</h2>
+        <h2>מרימים טלפון. <span class="ph">זהו.</span></h2>
         <p class="lead">שיחה רגילה, מכל מכשיר. מקישים את קוד המשחק ונמצאים בפנים, בלי אפליקציה ובלי אינטרנט.</p>
+        <p class="code" aria-hidden="true"><b></b><b></b><b></b><b></b></p>
       </div>
-      <div class="board" aria-hidden="true">
-        <div class="phone">
-          <div class="lcd"><small>קוד המשחק</small><b id="lcd"></b></div>
-          <div class="keys" id="keys"></div>
-        </div>
-      </div>
+      <i class="spot" data-spot="phone"></i>
     </div>
   </section>
 
-  <section class="act" id="answer" style="--len:1.5">
+  <section class="act" id="answer" style="--len:1.2">
     <div class="stage split flip">
       <div class="copy">
-        <h2>שאלה אחת. כל האולם עונה.</h2>
-        <p class="lead">כל אחד מקיש את התשובה שלו, וכולן נוחתות יחד על המסך. גם של הדוד השקט מהשולחן האחרון.</p>
+        <h2>שאלה אחת. <span class="ph">כל האולם עונה.</span></h2>
+        <p class="lead">כולם מקישים, וכל התשובות נוחתות יחד על המסך. גם של הדוד השקט מהשולחן האחרון.</p>
       </div>
-      <div class="board" aria-hidden="true">
-        <div class="lanes">
-          <p class="q">כמה נרות מדליקים בכל שמונת ימי החנוכה, בלי השמש?</p>
-          <div class="cols" id="cols"><div><b>8</b></div><div><b>24</b></div><div data-ok><b>36</b></div><div><b>44</b></div></div>
-        </div>
+      <div class="screen" id="screen" aria-hidden="true">
+        <p class="q">כמה נרות מדליקים בכל שמונת ימי החנוכה, בלי השמש?</p>
+        <div class="cols" id="cols"><div><small>1</small><b>8</b></div><div><small>2</small><b>24</b></div><div data-ok><small>3</small><b>36</b></div><div><small>4</small><b>44</b></div></div>
       </div>
     </div>
   </section>
 
-  <section class="act" id="mines" style="--len:2.6">
+  <section class="act" id="mines" style="--len:2.1">
     <div class="stage split">
       <div class="copy swap" id="swap">
         <div class="on">
-          <h2>צעד אחד לא נכון, וקופאים.</h2>
+          <h2>צעד אחד לא נכון, <span class="ph">וקופאים.</span></h2>
           <p class="lead">שדה מוקשים: תשע תשובות על תשעה מקשים. הנכונות נדלקות, והאחרות הן מוקש.</p>
         </div>
         <div>
-          <h2>אות אחרי אות, מתחמם.</h2>
+          <h2>אות אחרי אות, <span class="ph">מתחמם.</span></h2>
           <p class="lead">ניחוש מילה: רמז אחד ותשע אותיות. מקישים את המילה לפי הסדר, ושומעים כמה התקרבתם.</p>
         </div>
       </div>
-      <div class="board" aria-hidden="true">
-        <div class="tray">
-          <p class="q" id="trayq"><span class="on">מה מארבעת המינים?</span><span>הכי כיף לשחק איתה</span></p>
-          <div class="wells" id="wells"></div>
-          <p class="slots" id="slots"></p>
-        </div>
+      <div class="tray" aria-hidden="true">
+        <p class="q" id="trayq"><span class="on">מה מארבעת המינים?</span><span>הכי כיף לשחק איתה</span></p>
+        <div class="wells" id="wells"></div>
+        <p class="slots" id="slots"></p>
       </div>
     </div>
   </section>
 
-  <section class="act" id="boom" style="--len:2.8">
+  <section class="act" id="boom" style="--len:2.2">
     <div class="stage center">
       <h2 class="ask">כמה שנים חי מתושלח?</h2>
-      <i class="spot" data-spot="boom"></i>
-      <p class="guess" aria-hidden="true"><b id="num">120</b><span id="word">קפוא</span></p>
-      <p class="sr">שאלת הבום: מספר סודי, ורמז אחד בלבד, כמה חם וכמה קר. הניחושים מתחממים עד 969, ואז בום.</p>
+      <div class="ring" data-spot="boom"><p class="guess" aria-hidden="true"><b id="num">120</b><span id="word">קפוא</span></p></div>
+      <p class="sr">הניחושים מתחממים עד 969, ואז בום.</p>
       <p class="lead under">שאלת הבום: מספר סודי, ורמז אחד בלבד. כמה חם, כמה קר.</p>
     </div>
   </section>
 
-  <section class="act" id="who" style="--len:3.4">
+  <section class="act" id="who" style="--len:2.5">
     <div class="stage crowd">
-      <div class="forms" id="forms"><i class="table"></i><i class="show"></i></div>
+      <div class="forms" id="forms"><i class="show"></i></div>
       <div class="captions" id="caps">
         <div class="on"><b>100</b><h2>לאולם שלם</h2><p class="lead">בתי ספר, קהילות וארגונים. עד מאה משתתפים במשחק אחד.</p></div>
         <div><b>24</b><h2>לקבוצה</h2><p class="lead">קרח נגד אש. מתחלקים לשני צדדים, וכולם מנחשים יחד.</p></div>
@@ -110,12 +99,13 @@
     </div>
   </section>
 
-  <section class="act" id="play" style="--len:.7">
+  <section class="act" id="play" style="--len:.5">
     <div class="stage split">
       <div class="copy">
-        <h2>ועכשיו, רק אתם.</h2>
-        <p class="lead">הגולה בחרה מספר בין 1 ל-100. נחשו, והיא תגיד לכם אם אתם חמים או קרים.</p>
-        <p class="say" id="say" aria-live="polite"><b>?</b><span>מחכה לניחוש הראשון</span></p>
+        <h2>עכשיו תורכם.</h2>
+        <p class="lead">בחרנו מספר בין 1 ל-100. נחשו, והחוטים יתחממו ככל שתתקרבו.</p>
+        <p class="say" id="say" aria-live="polite"><b>?</b><span>מחכים לניחוש הראשון</span></p>
+        <p class="win" id="win" hidden>ככה זה מרגיש עם כל המשפחה. <a class="link" href="#end">בנו משחק משלכם</a></p>
       </div>
       <div class="board">
         <i class="spot" data-spot="play"></i>
@@ -124,7 +114,7 @@
     </div>
   </section>
 
-  <section class="flow" id="peek">
+<section class="flow" id="peek">
     <h2>תציצו פנימה.</h2>
     <div class="lists">
       <div><h3>מהבלוג</h3><ul>
@@ -142,14 +132,14 @@
 
   <section class="flow end" id="end">
     <i class="spot" data-spot="end"></i>
-    <h2>הדף נגמר. הערב רק מתחיל.</h2>
+    <h2>הדף נגמר. <span class="ph">הערב רק מתחיל.</span></h2>
     <p class="lead">נרשמים בחינם, ובונים משחק בכמה דקות.</p>
     <p class="cta"><a class="btn big" href="#end">התחילו בחינם</a></p>
   </section>
 </main>
 
 <footer><p>© 2026 7-בום</p><p>סקיצה לעיצוב. הקישורים וכפתורי ההרשמה אינם פעילים.</p></footer>
-<script src="marble.js"></script>
+<script src="silk.js"></script>
 <script src="story.js"></script>
 </body>
 </html>
