@@ -9,19 +9,18 @@ let W = innerWidth, H = innerHeight, dirty = true, raf = 0, prev = 0;
 const store = {};
 function load(name) {
   if (store[name]) return store[name];
-  const F = FRAMES[name], s = store[name] = { ...F, img: F.n.map(() => null) }, q = []; let busy = 0;
-  for (const st of [16, 8, 4, 2, 1]) F.n.forEach((_, i) => { if (i % st === 0 && !q.includes(i)) q.push(i); });
-  if (!q.includes(F.n.length - 1)) q.splice(3, 0, F.n.length - 1);
-  const next = () => { while (busy < 6 && q.length) { const i = q.shift(), im = new Image(); busy++; const end = () => { busy--; next(); wake(); }; im.src = `f/${name}/${String(F.n[i]).padStart(3, '0')}.webp`; im.decode().then(() => { s.img[i] = im; end(); }, end); } };
-  next(); return s;
+  const F = FRAMES[name], s = store[name] = { ...F, img: F.n.map(() => null) };
+  const part = (k, then) => { const e = document.createElement('script'); e.src = `p/${name}-${k}.js`; e.async = true; e.onload = then; document.head.append(e); }; part('a', () => part('b'));
+  s.snap = { film: (n) => n >= 68 && n <= 100, crowd: () => true }[name]; return s;
 }
+window.GOT = async (name, list) => { const s = store[name]; for (const [i, b] of list) { const im = new Image(); im.src = `data:image/webp;base64,${b}`; try { await im.decode(); s.img[i] = im; wake(); } catch {} } };
 const near = (s, i) => { for (let d = 0; d < s.img.length; d++) { if (s.img[i - d]) return i - d; if (s.img[i + d]) return i + d; } return -1; };
 const rgb = (c) => `rgb(${c.map(Math.round)})`;
 // מצייר זמן t (0 עד 1) של רצף, ומחזיר את צבע השוליים שלו
 function draw(cv, s, t, place, loop) {
   const c = cv.ctx ??= cv.getContext('2d', { alpha: false }), dpr = Math.min(devicePixelRatio || 1, 1.75), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const v = s.n[0] + t * (s.n.at(-1) - s.n[0]); let i = s.n.findLastIndex((x) => x <= v); i = clamp(i, 0, s.n.length - 1); const j = loop ? (i + 1) % s.n.length : Math.min(i + 1, s.n.length - 1); let g = j === i ? 0 : clamp((v - s.n[i]) / (Math.max(1, s.n[j] - s.n[i])));
-  let a = i, b = j; if (!s.img[i] || !s.img[j]) { a = b = near(s, g > .5 ? j : i); g = 0; } const col = s.edge[i].map((x, k) => mix(x, s.edge[j][k], g)); c.globalAlpha = 1; c.fillStyle = rgb(col); c.fillRect(0, 0, w, h); if (a < 0) return col;
+  if (!loop) g = s.snap?.(s.n[i]) ? (g < .5 ? 0 : 1) : smooth(.3, .7, g); let a = i, b = j; if (!s.img[i] || !s.img[j]) { a = b = near(s, g > .5 ? j : i); g = 0; } const col = s.edge[i].map((x, k) => mix(x, s.edge[j][k], g)); c.globalAlpha = 1; c.fillStyle = rgb(col); c.fillRect(0, 0, w, h); if (a < 0) return col;
   const k = place.s * dpr, iw = s.w * k, ih = s.h * k, x = place.x * dpr - iw / 2, y = place.y * dpr - ih / 2; c.imageSmoothingQuality = 'high'; c.drawImage(s.img[a], x, y, iw, ih); if (g > .02) { c.globalAlpha = g; c.drawImage(s.img[b], x, y, iw, ih); c.globalAlpha = 1; }
   // שוליים רכים כשהתמונה לא מכסה את כל הבמה
   const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => { const q = c.createLinearGradient(x0, y0, x1, y1), z = col.map(Math.round); q.addColorStop(0, `rgba(${z},1)`); q.addColorStop(.35, `rgba(${z},.75)`); q.addColorStop(1, `rgba(${z},0)`); c.fillStyle = q; c.fillRect(rx, ry, rw, rh); }, m = .2;
@@ -30,7 +29,7 @@ function draw(cv, s, t, place, loop) {
   return col;
 }
 const cover = (s, x = .5, y = .5) => ({ s: Math.max(W / s.w, H / s.h), x: W * x, y: H * y });
-const tall = () => W <= 860 && H > W, flat = () => H <= 480 && W > H;
+const tall = () => W <= 860 && H > W, flat = () => H <= 480 && W > H, low = () => H < 700 && W > 860 && !flat();
 
 // ---------- סצנות ----------
 const acts = $$('.act').map((el) => ({ el, id: el.id, cv: $('canvas', el), beats: $$('.beat', el), sm: null }));
@@ -39,29 +38,29 @@ const HOLD = .93;
 const paint = {
   film(a, p, now) {
     const s = load('film'), t = clamp(p / HOLD), big = smooth(.04, .20, t); let q = cover(s); const T = tall();
-    if (T) { const s0 = W / 500, s1 = Math.max(H / s.h, W / 620); q = { s: mix(s0 * .92, mix(s0, s1, smooth(.5, .62, t)), big), x: W / 2, y: H * mix(.72, mix(.45, .46, big), big) }; }
+    if (T) { const s0 = W / 500, s1 = Math.max(H / s.h, W / 620); q = { s: mix(Math.min(s0 * .88, H * .55 / s.h, (H - 345) / s.h * 1.28), mix(s0, s1, smooth(.5, .62, t)), big), x: W / 2, y: H * mix(H < 700 ? .765 : .72, mix(.45, .46, big), big) }; }
     else if (flat()) q = { s: q.s * mix(.86, 1, big), x: W * mix(.26, .5, big), y: H * mix(.56, .5, big) };
-    else q = { s: q.s * mix(.74, 1, big), x: W / 2, y: H * mix(.735, .5, big) };
+    else q = { s: mix(low() ? H * .68 / s.h : q.s * .74, q.s, big), x: W / 2, y: H * mix(low() ? .76 : .735, .5, big) };
     // הסיפור זז לצד השני של הטקסט
-    if (!T) q.x += W * (-.15 * smooth(.11, .18, t) * (1 - smooth(.30, .37, t)) + .15 * smooth(.32, .39, t) * (1 - smooth(.53, .59, t)));
+    if (!T) q.x += W * (-.19 * smooth(.11, .18, t) * (1 - smooth(.30, .37, t)) + .19 * smooth(.32, .39, t) * (1 - smooth(.53, .59, t)));
     q.y -= H * .05 * smooth(.76, .92, t);
     if (t >= 1 && FRAMES.burn) { const b = load('burn'); if (near(b, 0) >= 0) { a.live = 1; return draw(a.cv, b, loop(now), q, 1); } } a.live = 0;
     return draw(a.cv, s, t, q);
   },
   phone(a, p) { const s = load('phone'), T = tall(), k = (T ? H * .66 : H * 1.02) / s.h; return draw(a.cv, s, clamp(p / .85), { s: k, x: T ? W / 2 : W * (flat() ? .24 : .29), y: T ? H * .69 : H * .51 }); },
   answer(a, p) {
-    const s = load('bars'), T = tall(), k = T ? W / 760 : Math.min(H / s.h * (flat() ? .82 : .86), W / 800), q = { s: k, x: W / 2, y: H * (T ? .62 : flat() ? .585 : .625) }, t = clamp(p / .85), c = draw(a.cv, s, t, q), key = [k, q.y, W, t > .2, t > .75].join();
+    const s = load('bars'), T = tall(), k = T ? W / 900 : Math.min(H / s.h * (flat() ? .74 : .83), W / 800), q = { s: k, x: W / 2, y: H * (T ? .62 : flat() ? .60 : .605) }, t = clamp(p / .85), c = draw(a.cv, s, t, q), key = [k, q.y, W, t > .2, t > .75].join();
     if (key !== a.key) { a.key = key; tags.classList.toggle('on', t > .2); tags.classList.toggle('done', t > .75); }
     // מיקום המספרים מתחת לעמודים, לפי אותה מצלמה
     const cam = [mix(-1.6, .5, smooth(0, 1, t)), -10.2, 2.1], f = 60 / 24; tagP.forEach((e, i) => { const X = project([(i - 1.5) * 1.22, -.4, -.18], cam, [0, 0, 1.12], f); e.style.left = `${q.x + X[0] * s.h * k}px`; e.style.top = `${q.y - X[1] * s.h * k + 4}px`; }); return c;
   },
-  who(a, p) { const s = load('crowd'), T = tall(), st = [0, 1 / 3, 2 / 3, 1], n = clamp(Math.floor(p * 4), 0, 3), l = p * 4 - n, t = n === 3 ? 1 : mix(st[n], st[n + 1], smooth(.5, 1, l)); const m = clamp(Math.floor(p * 4 + .22), 0, 3); if (a.key !== m) { a.key = m; counts.forEach((e, i) => e.classList.toggle('on', i === m)); }
-    const c = cover(s); return draw(a.cv, s, t, T ? { s: mix(W / 640, W / 900, t) * 1.05, x: W / 2, y: H * .66 } : { s: c.s * .92, x: W * (flat() ? .36 : .5), y: H * (flat() ? .5 : .655) }); },
+  who(a, p) { const s = load('crowd'), T = tall(), st = [0, 1 / 3, 2 / 3, 1], n = clamp(Math.floor(p * 4), 0, 3), l = p * 4 - n, t = n === 3 ? 1 : mix(st[n], st[n + 1], smooth(.42, .94, l)); const m = clamp(Math.floor(p * 4 + .04), 0, 3); if (a.key !== m) { a.key = m; counts.forEach((e, i) => e.classList.toggle('on', i === m)); }
+    const c = cover(s); return draw(a.cv, s, t, T ? { s: mix(W / 800, W / 860, t), x: W / 2, y: H * .66 } : { s: c.s * (flat() ? .72 : low() ? .8 : .92), x: W * (flat() ? .29 : .5), y: H * (flat() ? .5 : low() ? .7 : .655) }); },
   play(a, p, now) {
-    const s = load('film'), T = tall(), c = cover(s), q = T ? { s: Math.min(W / 700, H / 1250), x: W * .5, y: H * .46 } : { s: c.s * .92, x: W * (flat() ? .2 : .30), y: H * .5 };
+    const s = load('film'), T = tall(), c = cover(s), q = T ? { s: Math.min(W / 820, H / 1700, (H - 460) / 480), x: W * .5, y: H * (H < 700 ? .5 : .48) } : { s: c.s * (flat() ? .8 : .92), x: W * (flat() ? .17 : .30), y: H * .5 };
     if (playT >= 1 && FRAMES.burn) { const b = load('burn'); if (near(b, 0) >= 0) { a.live = 1; return draw(a.cv, b, loop(now), q, 1); } } a.live = 0; return draw(a.cv, s, playT, q);
   },
-  end(a, p, now) { if (!FRAMES.burn) return draw(a.cv, load('film'), 1, cover(load('film'))); const s = load('burn'), T = tall(), c = cover(s); a.live = 1; return draw(a.cv, s, loop(now), T ? { s: W / 520, x: W / 2, y: H * .40 } : { s: c.s * .86, x: W * (flat() ? .22 : .5), y: H * (flat() ? .55 : .37) }, 1); },
+  end(a, p, now) { if (!FRAMES.burn) return draw(a.cv, load('film'), 1, cover(load('film'))); const s = load('burn'), T = tall(), c = cover(s); a.live = 1; return draw(a.cv, s, loop(now), T ? { s: Math.min(W / 560, H * .56 / s.h), x: W / 2, y: H * (H < 700 ? .33 : .365) } : { s: c.s * (low() ? .66 : .72), x: W * (flat() ? .22 : .5), y: H * (flat() ? .55 : low() ? .35 : .365) }, 1); },
 };
 const loop = (now) => (calm.matches ? .3 : (now / 3000) % 1);
 function project(P, C, A, f) { const sub = (a, b) => a.map((x, i) => x - b[i]), nrm = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); }, x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const F = nrm(sub(A, C)), R = nrm(x(F, [0, 0, 1])), U = x(R, F), v = sub(P, C), z = d(v, F); return [d(v, R) / z * f, d(v, U) / z * f]; }
@@ -71,7 +70,7 @@ const lights = $$('.light').map((el) => ({ el })), bar = $('#bar');
 function frame(now) {
   raf = 0; const dt = clamp((now - prev) / 1000, .001, .05); prev = now; const y = scrollY; let more = false;
   if (hot !== null) { if (boomAt) { playT = Math.min(1, playT + dt / 2.1); if (playT < 1) more = true; else boomAt = 0; } else if (playT < 1 && Math.abs(hot - playT) > .001) { playT += (hot - playT) * (calm.matches ? 1 : 1 - Math.exp(-dt * 3.5)); more = true; } }
-  let lit = lights.some((s) => y + 30 >= s.top && y + 30 < s.top + s.h);
+  let lit = lights.some((s) => y + 30 >= s.top && y + 76 < s.top + s.h);
   for (const a of acts) {
     const on = y + H > a.top - 4 && y < a.top + a.h + 4; if (!on) { if (y + H * 3 > a.top && y < a.top + a.h) load({ answer: 'bars', who: 'crowd', play: 'film', end: 'burn' }[a.id] || a.id); a.sm = null; continue; }
     const p = a.run ? clamp((y - a.top) / a.run) : 0; a.sm = a.sm === null || calm.matches ? p : a.sm + (p - a.sm) * (1 - Math.exp(-dt * 12)); if (Math.abs(a.sm - p) < .0004) a.sm = p; else more = true;

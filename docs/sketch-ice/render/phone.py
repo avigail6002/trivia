@@ -15,6 +15,7 @@ glow = point((0, 0, 0), (1, .24, .03), 0, .06); glow.parent = root; glow.locatio
 dig = solid('dig', (1, .4, .1), .5, 0, 0, (1, .34, .05), 1.5); digits = []
 for i, t in enumerate('4817'): n = text(t, .34, .001, dig, font); n.parent = root; n.location = (-.36 + i * .24, -.141, .90); n.rotation_euler = (math.pi / 2, 0, 0); digits.append(n)
 world((.6, .75, 1), .012); area((-4, -2.2, 3), 1.6, 5, (.80, .90, 1), 230); area((4.2, 1.6, 1), .8, 6, (.72, .86, 1), 360); area((0, 2.4, 4), 4, 1.2, (.9, .95, 1), 160); area((1.5, -7, 3.6), 4, 2, (.95, .97, 1), 300)
+[setattr(o, 'visible_glossy', False) for o in sc.objects if o.type == 'LIGHT' and o.location.y < -2]  # בלי בוהק לבן על קוד המשחק
 cam = camera(80); cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = .55
 order = ['4', '8', '1', '7']; cool = solid('dcool', (.7, .85, 1), .5, 0, 0, (.55, .8, 1), 1.0)
 def setup(f):

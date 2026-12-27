@@ -33,14 +33,23 @@ def one(path):
     p = n / (TOTAL - 1); L = read(path)
     if kind == 'film' and p < .5:
         # הספרה הקרה: נחושת חיה במקום חום-זית
-        R, G, B = L[..., 0], L[..., 1], L[..., 2]; m = np.clip((R - B * 1.25) / (R + 1e-4) * 2.6, 0, 1) * (1 - ss(.30, .5, p)); m = cv2.GaussianBlur(m, (0, 0), 1.2); lum = R; W3 = np.stack([lum * 1.75, lum * .50 + G * .12, lum * .10 + B * .25], -1); L = L * (1 - m[..., None]) + W3 * m[..., None]
+        R, G, B = L[..., 0], L[..., 1], L[..., 2]; m = np.clip((R - B * 1.25) / (R + 1e-4) * 2.6, 0, 1) * (1 - ss(.30, .5, p)); m = cv2.GaussianBlur(m, (0, 0), 1.2); lum = R; W3 = np.stack([lum * 1.75, lum * .42 + G * .10, lum * .07 + B * .18], -1); L = L * (1 - m[..., None]) + W3 * m[..., None]
+    if kind == 'film' and 46 < n < 72:
+        # קרח סדוק: קר ועמוק במקום אפור-חום
+        R, G, B = L[..., 0], L[..., 1], L[..., 2]; lum = L @ np.array([.21, .72, .07], np.float32); hot = np.clip((R - B * 1.6) / (R + 1e-3) * 2.2 - .5, 0, 1); m = (1 - hot) * np.clip((lum - .012) / .05, 0, 1) * .75 * ss(47, 57, n); m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)[..., None]; C = lum[..., None] * np.array([.68, 1.0, 1.35], np.float32) * (np.clip(lum, 1e-4, None)[..., None] / .2) ** .45; L = L * (1 - m) + C * m
+    if kind == 'film' and n >= 70:
+        # להט מותך במקום ורוד
+        R, G, B = L[..., 0], L[..., 1], L[..., 2]; m = np.clip((R - B * 1.15) / (R + 1e-3) * 3, 0, 1) * np.clip(R * 3, 0, 1) * (1 - ss(92, 107, n)); m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)[..., None]; L = L * (1 - m) + L * np.array([1.0, 1.10, .22], np.float32) * m
+    if kind == 'bars': L = np.maximum(L, np.median(L[:20, :20].reshape(-1, 3), 0))
     if kind == 'film' and p > BOOM: L = flame(L, T_(int((p - BOOM) / (1 - BOOM) * 70)), p)
-    Image.fromarray(grade(L, n, ss(.18, .5, p) if kind == 'film' else 1)).save(dst, quality=q, method=6)
+    fl = {71: .45, 72: .85, 73: .32, 74: .10}.get(n, 0) if kind == 'film' else 0
+    if fl: h, w = L.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]; r2 = ((xx - w * .49) ** 2 + (yy - h * .47) ** 2) / h ** 2; L = L + fl * (np.exp(-r2 / .035) + .20 * np.exp(-r2 / .22))[..., None] * np.array([1, .50, .16], np.float32)
+    Image.fromarray(grade(L, n, ss(.18, .5, p) if kind == 'film' else 1)).save(dst, quality=90 if kind == 'film' and n >= 72 else q, method=6)
 def burn(i):
     # לולאה חלקה: סוף הלהבה מתמזג עם מה שקדם להתחלה
     N, B = 36, 8; L = read(rd + '/119.png'); a = flame(np.zeros_like(L), T_(70 + i * 2), 1.0)
     if i >= N - B: w = (i - (N - B) + 1) / (B + 1); a = a * (1 - w) + flame(np.zeros_like(L), T_(70 - (N - i) * 2), 1.0) * w
-    Image.fromarray(grade(L + a, i, 1)).save(f'{od}/{i:03d}.webp', quality=q, method=6)
+    Image.fromarray(grade(L + a, i, 1)).save(f'{od}/{i:03d}.webp', quality=89, method=6)
 if __name__ == '__main__':
     from multiprocessing import Pool; cv2.setNumThreads(1)
     with Pool(4) as P: P.map(burn, range(36)) if kind == 'burn' else P.map(one, todo)
