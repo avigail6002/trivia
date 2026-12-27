@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>7-בום, הלהבה</title>
+<meta name="claude:search" content="סקיצה לדף הבית של משחק הטריוויה 7-בום. הלהבה מהלוגו וממסך המשחק מתחילה כפסל קרח, נדלקת לאורך הגלילה, ובשאלת הבום מציתה את שורת הלהבות של המשחק. עיצוב כהה ונקי. Hebrew trivia game landing page prototype, scroll story, WebGL flame, ice to fire.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07101f">
+<link rel="preload" href="fonts/assistant-hebrew-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<div id="air" aria-hidden="true"><i class="cold"></i><i class="warm"></i><i class="frost"></i><i class="frost r"></i></div>
+<canvas id="flame" aria-hidden="true"></canvas>
+<canvas id="bits" aria-hidden="true"></canvas>
+<i id="flash" aria-hidden="true"></i>
+
+<header>
+  <div class="bar">
+    <a class="logo" href="#main" aria-label="7-בום, לראש הדף"><img src="img/logo.svg" alt="7-בום" width="78" height="44"></a>
+    <nav aria-label="ראשי"><a href="#how">איך משחקים</a><a href="#boom">שאלת הבום</a><a href="#kinds">השאלות המיוחדות</a><a href="#where">למי זה מתאים</a></nav>
+    <a class="btn small" href="#start">הרשמה</a>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero" data-scene="hero">
+    <div class="copy">
+      <h1>הטריוויה שמתחממת עד הבום</h1>
+      <p class="lead">השאלות על מסך אחד, כולם עונים בטלפון, וכל תשובה מקרבת עוד קצת לאש.</p>
+      <p class="cta"><a class="btn" href="#start">התחילו בחינם</a><a class="link" href="#how">איך משחקים</a></p>
+    </div>
+    <i class="spot" data-spot="hero"></i>
+  </section>
+
+  <section class="pin ask" id="how" data-scene="ask">
+    <div class="stage">
+      <div class="copy">
+        <h2>כמה שבטים היו לעם ישראל?</h2>
+        <ol class="answers" id="answers">
+          <li style="--p:.1;--c:#2f6fd6"><b>7</b><span>קפוא</span></li>
+          <li style="--p:.3;--c:#4fb3e8"><b>10</b><span>קר</span></li>
+          <li style="--p:.6;--c:#f2c14e"><b>13</b><span>פושר</span></li>
+          <li style="--p:1;--c:#ff8a1f"><b>12</b><span>אש</span></li>
+        </ol>
+        <p class="lead" id="askline">לא רק נכון או לא נכון. גם מי שהיה קרוב, מתחמם.</p>
+      </div>
+      <i class="spot" data-spot="ask"></i>
+    </div>
+  </section>
+
+  <section class="pin boom" id="boom" data-scene="boom" aria-label="שאלת הבום: מספר סודי, והניחושים מתחממים עד הפגיעה">
+    <div class="stage">
+      <div class="say">
+        <h2>שאלת הבום</h2>
+        <p class="lead">מספר סודי אחד. אף אחד לא אומר לכם גבוה או נמוך, רק כמה חם.</p>
+      </div>
+      <i class="spot" data-spot="boom"></i>
+      <p class="guess" aria-hidden="true"><b id="num"></b><span id="word"></span></p>
+      <p class="blast" id="blast" aria-hidden="true">בום!</p>
+    </div>
+  </section>
+
+  <section class="pin kinds" id="kinds" data-scene="kinds">
+    <div class="stage">
+      <div class="kind" id="k0">
+        <div class="copy"><h2>שדה מוקשים</h2><p class="lead">מה משבעת המינים? כל תשובה נכונה בוערת. מוקש אחד, וקפאתם.</p></div>
+        <div class="tiles" aria-hidden="true"><span>חיטה</span><span>שקד</span><span>גפן</span><span>תאנה</span><span>תפוז</span><span>רימון</span><span>זית</span><span>אגוז</span><span>תמר</span></div>
+      </div>
+      <div class="kind" id="k1">
+        <div class="copy"><h2>אש נגד קרח</h2><p class="lead">האולם מתחלק לשניים. קבוצה אחת מחפשת חום, השנייה מחפשת קור, ומי שמדייקת לוקחת את הסבב.</p></div>
+        <div class="duel" aria-hidden="true"><i class="spot" id="ice2"></i><i class="spot" id="fire2"></i></div>
+      </div>
+      <div class="kind" id="k2">
+        <div class="copy"><h2>ניחוש מילה</h2><p class="lead">רמז: הכי כיף לשחק איתה. מקישים את האותיות לפי הסדר, ומדליקים את המילה.</p></div>
+        <div class="letters" aria-hidden="true"><b>מ</b><b>ש</b><b>פ</b><b>ח</b><b>ה</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pin where" id="where" data-scene="where">
+    <div class="stage">
+      <canvas id="crowd" aria-hidden="true"></canvas>
+      <div class="many" id="many">
+        <div><h2>לזוג</h2><p class="lead">ערב נעים בסלון, ראש בראש.</p></div>
+        <div><h2>למשפחה</h2><p class="lead">שבע ברכות, בר מצווה, מסיבת חנוכה.</p></div>
+        <div><h2>לכיתה ולצוות</h2><p class="lead">כל אחד משחק בשביל עצמו, או בקבוצות.</p></div>
+        <div><h2>לאולם שלם</h2><p class="lead">עד 100 משתתפים, וכולם באותה שאלה.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="end" id="start" data-scene="end">
+    <i class="spot" data-spot="end"></i>
+    <div class="copy">
+      <h2>את הלהבה הבאה תדליקו אתם</h2>
+      <p class="lead">נרשמים בחינם, ובונים משחק בכמה דקות.</p>
+      <p class="cta"><a class="btn" href="#start">התחילו בחינם</a></p>
+      <p class="also"><a class="link" href="#start">שאלות נפוצות</a><a class="link" href="#start">הבלוג</a><a class="link" href="#start">צור קשר</a></p>
+    </div>
+    <i class="icefloor" aria-hidden="true"></i>
+  </section>
+</main>
+<footer><p>© 2026 7-בום</p><p>סקיצה לעיצוב. כפתורי ההרשמה והקישורים שבתחתית אינם פעילים.</p></footer>
+<script src="flame.js"></script>
+</body>
+</html>
