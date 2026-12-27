@@ -130,7 +130,7 @@ router.get('/auth/providers', (req, res) => res.json({ google: google.configured
 // לאן חוזרים אחרי הכניסה: רק נתיב פנימי באתר
 const safeNext = (v) => {
   const s = String(v || '');
-  return /^\/(?![/\\])/.test(s) && !s.startsWith('/api/') ? s.slice(0, 300) : '/admin';
+  return /^\/(?![/\\])/.test(s) && !s.startsWith('/api/') ? s.slice(0, 300) : '/games';
 };
 
 router.get('/auth/google/start', (req, res) => {
@@ -197,7 +197,7 @@ router.get('/auth/google/callback', async (req, res) => {
   authLog.record(req, { kind: 'google', ok: true, reason, email: profile.email, account: acc });
   openSession(req, acc, (err) => {
     if (err) return res.redirect('/login?google=failed');
-    res.redirect(saved.next || '/admin');
+    res.redirect(saved.next || '/games');
   });
 });
 

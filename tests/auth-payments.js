@@ -134,15 +134,15 @@ async function run() {
   // ---------- Google ----------
   check('providers: google on', (await X.get('/api/auth/providers')).data.google === true);
   const G = new Client();
-  let s = await G.raw('/api/auth/google/start?next=/admin/games');
+  let s = await G.raw('/api/auth/google/start?next=/games');
   const loc = new URL(s.location);
   check('google start → redirect to Google with state', s.status === 302 && loc.host === 'accounts.google.com'
     && loc.searchParams.get('client_id') === 'test-client' && loc.searchParams.get('state').length >= 32
     && loc.searchParams.get('redirect_uri') === `${BASE}/api/auth/google/callback`, s.location);
   s = await G.raw(`/api/auth/google/callback?code=newuser&state=forged`);
   check('google callback: wrong state → back to login', s.status === 302 && s.location === '/login?google=expired', s);
-  s = await googleLogin(G, 'newuser', '/admin/games');
-  check('google: new user → account created, back to next', s.status === 302 && s.location === '/admin/games', s);
+  s = await googleLogin(G, 'newuser', '/games');
+  check('google: new user → account created, back to next', s.status === 302 && s.location === '/games', s);
   r = await G.get('/api/me');
   check('google: logged in, signup_method google, no password', r.data.account && r.data.account.email === 'new@gmail.test'
     && r.data.account.signup_method === 'google' && r.data.account.has_password === false, r.data.account);
@@ -151,7 +151,7 @@ async function run() {
   const G2 = new Client();
   s = await googleLogin(G2, 'newuser');
   r = await G2.get('/api/me');
-  check('google: second login → same account', s.location === '/admin' && r.data.account.email === 'new@gmail.test', r.data);
+  check('google: second login → same account', s.location === '/games' && r.data.account.email === 'new@gmail.test', r.data);
   const A2 = new Client();
   s = await googleLogin(A2, 'linkA');
   r = await A2.get('/api/me');

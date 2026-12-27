@@ -82,7 +82,7 @@ function featureGrid(n) {
 
 // חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך הכניסה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
 function TransferCta({ c, product, label }) {
-  const to = `/admin/account?request=${product.id}`;
+  const to = `/account?request=${product.id}`;
   return (
     <>
       <p className="ln-transfer-note">{c.t('pricing.transfer', 'note')}</p>
@@ -92,7 +92,7 @@ function TransferCta({ c, product, label }) {
           {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
         </ol>
       </details>
-      <Link to={to} className="ln-btn ln-btn-primary">{label}</Link>
+      <Link to={to} rel="nofollow" className="ln-btn ln-btn-primary">{label}</Link>
     </>
   );
 }
@@ -286,7 +286,7 @@ function Pricing({ c, trial }) {
               {p.description && <p className="ln-price-desc">{p.description}</p>}
               {p.coupon_only
                 ? <TransferCta c={c} product={p} label={c.t('pricing.cta')} />
-                : <Link to={`/admin/account?buy=${p.id}`} className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
+                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
             </article>
           ))}
         </div>

@@ -82,7 +82,7 @@ export default function Login() {
   const { t, show } = useTexts();
 
   const preview = Boolean(account) && params.has('preview');   // צפייה מעורך דף הנחיתה
-  if (ready && account && !preview) return <Navigate to={location.state?.from || '/admin'} replace />;
+  if (ready && account && !preview) return <Navigate to={location.state?.from || '/games'} replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -93,7 +93,7 @@ export default function Login() {
       // בלי מייל – הכניסה הישנה בסיסמת המנהלת בלבד
       if (email.trim()) await login(email.trim(), password);
       else await login(password);
-      navigate(location.state?.from || '/admin', { replace: true });
+      navigate(location.state?.from || '/games', { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -112,7 +112,7 @@ export default function Login() {
       ]}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <GoogleButton next={location.state?.from || '/admin'} />
+      <GoogleButton next={location.state?.from || '/games'} />
       <form className="ln-auth-fields" onSubmit={handleSubmit}>
         <div className="ln-field">
           <label htmlFor="email">מייל</label>
@@ -135,7 +135,7 @@ export function Signup() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
-  const next = location.state?.from || '/admin';   // למשל מדף הנחיתה: בקשה לחבילה בהעברה
+  const next = location.state?.from || '/games';   // למשל מדף הנחיתה: בקשה לחבילה בהעברה
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '', accept: false });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

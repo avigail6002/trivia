@@ -368,7 +368,7 @@ export default function Host() {
     <div className="host">
       <div className="host-head">
         <div className="host-title">
-          <Link to="/admin/games" className="crumbs">משחקים ‹</Link>
+          <Link to="/games" className="crumbs">משחקים ‹</Link>
           <h1>{game.name}</h1>
           <div className="host-meta">
             <span>קוד <JoinCode code={game.join_code} /></span>
@@ -385,9 +385,9 @@ export default function Host() {
         <div className="actions">
           <a className="btn btn-gold btn-sm" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">🖥 פתיחת מסך ההקרנה ↗</a>
           {showPhoneSim && game.join_code && <a className="btn btn-ghost btn-sm" href={`/dev/phone?code=${game.join_code}&g=${id}`} target="_blank" rel="noreferrer">סימולטור טלפון ↗</a>}
-          <Link className="btn btn-ghost btn-sm" to={`/admin/games/${id}/edit`}>עריכת המשחק</Link>
+          <Link className="btn btn-ghost btn-sm" to={`/games/${id}/edit`}>עריכת המשחק</Link>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHelp(true)}>⌨ מקלדת <kbd>H</kbd></button>
-          <Link className="btn btn-ghost btn-sm" to="/admin/guide" target="_blank">מדריך ?</Link>
+          <Link className="btn btn-ghost btn-sm" to="/guide" target="_blank">מדריך ?</Link>
         </div>
       </div>
 
@@ -921,7 +921,7 @@ function YemotLog({ gameId, byId }) {
   const list = onlyBad ? rows.filter(bad) : rows.filter((r) => pressed(r) || r.note || r.ev);
   return (
     <details className="card yemot-log" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>יומן הקשות (ימות המשיח) {open && <small>· מתעדכן כל 3 שניות · <a href={`/admin/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
+      <summary>יומן הקשות (ימות המשיח) {open && <small>· מתעדכן כל 3 שניות · <a href={`/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
       <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק הקשות שלא נקלטו / חריגות</label>
       <div className="yl-table">
         {list.slice(0, 120).map((r, i) => (

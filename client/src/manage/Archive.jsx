@@ -270,7 +270,7 @@ function Owner({ x }) {
   return (
     <>
       {x.owner_exists
-        ? <Link to={`/admin/manage/customers/${x.account_id}`} onClick={stop}>{x.owner_name || x.owner_email}</Link>
+        ? <Link to={`/admin/customers/${x.account_id}`} onClick={stop}>{x.owner_name || x.owner_email}</Link>
         : <b>{x.owner_name || x.owner_email}</b>}
       {!x.owner_exists && x.account_id && <> <span className="badge mail-gone">נמחק</span></>}
       {x.owner_name && <div className="sub-note" dir="ltr">{x.owner_email}</div>}
@@ -467,13 +467,13 @@ function AccountBody({ e, r, onOpen }) {
               </li>
             ))}
           </ul>
-          {byKind[k].length > 30 && <Link to={`/admin/manage/archive?tab=${k}&account=${e.ref_id}`} onClick={() => onOpen(null)}>לכל ה-{byKind[k].length}</Link>}
+          {byKind[k].length > 30 && <Link to={`/admin/archive?tab=${k}&account=${e.ref_id}`} onClick={() => onOpen(null)}>לכל ה-{byKind[k].length}</Link>}
         </section>
       ))}
       <section className="archive-related">
         <h3>מיילים ({e.mails})</h3>
         {e.mails > 0
-          ? <Link to={`/admin/manage/mail-log?archive=1&customer=${encodeURIComponent(r.email)}`}>לכל המיילים של הלקוח בארכיון</Link>
+          ? <Link to={`/admin/mail-log?archive=1&customer=${encodeURIComponent(r.email)}`}>לכל המיילים של הלקוח בארכיון</Link>
           : <p className="hint">לא נשלחו ללקוח מיילים</p>}
       </section>
       <section className="archive-related">

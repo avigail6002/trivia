@@ -637,7 +637,7 @@ export default function GameEditor() {
         const res = await api('/api/games', { method: 'POST', body });
         setBaseline(bodyJson);
         toast('המשחק נוצר');
-        navigate(res?.id ? `/admin/games/${res.id}/edit` : '/admin/games', { replace: true });
+        navigate(res?.id ? `/games/${res.id}/edit` : '/games', { replace: true });
       } else {
         await api(`/api/games/${id}`, { method: 'PUT', body });
         toast('המשחק נשמר');
@@ -729,16 +729,16 @@ export default function GameEditor() {
     <div className="editor">
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/admin/games">משחקים</Link> ‹</p>
+          <p className="crumbs"><Link to="/games">משחקים</Link> ‹</p>
           <h1>{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
           <p className="subtitle">
             {!isNew && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
             {modeSummary(items) || 'עוד אין שאלות'}
-            {!isNew && <> · <Link className="link-quiet" to={`/admin/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
+            {!isNew && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
         </div>
         <div className="actions">
-          {!isNew && <Link className="btn btn-gold" to={`/admin/host/${id}`}>▶ לוח המנחה</Link>}
+          {!isNew && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>
       </div>
@@ -849,7 +849,7 @@ export default function GameEditor() {
                 <label htmlFor="g_fin">👥 שחקנים בבום</label>
                 <span className="input-suffix"><input type="number" id="g_fin" min="1" max="10" value={settings.finalists} onChange={setNum('finalists')} /> שחקנים</span>
                 <p className="hint">כמה מגיעים לכל בום – מומלץ 2. אפשר לשנות לבום מסוים, בשורה שלו ברשימת השאלות.
-                  במסך: עד 6 – גדולים ומרווחים; 9–10 – צפוף. <Link to="/admin/guide#sizes" target="_blank">כמה מתאים לכל סוג שאלה ↗</Link></p>
+                  במסך: עד 6 – גדולים ומרווחים; 9–10 – צפוף. <Link to="/guide#sizes" target="_blank">כמה מתאים לכל סוג שאלה ↗</Link></p>
               </div>
             </div>
 
@@ -875,7 +875,7 @@ export default function GameEditor() {
                 </p>
                 <p className="hint">
                   👥 במסך, בכל קבוצה: עד 8 – אייקונים גדולים עם שם; 9–20 – קטנים עם שם; 21–60 – רשת צפופה בלי שמות (השם קופץ כשמנחשים).
-                  כדאי לפחות 3 בכל קבוצה. <Link to="/admin/guide#sizes" target="_blank">כמה מתאים לכל סוג שאלה ↗</Link>
+                  כדאי לפחות 3 בכל קבוצה. <Link to="/guide#sizes" target="_blank">כמה מתאים לכל סוג שאלה ↗</Link>
                 </p>
                 <div className="field">
                   <label>איך מתחלקים לקבוצות?</label>

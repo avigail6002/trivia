@@ -61,7 +61,7 @@ export function TransferRequestDialog({ product, onClose, onHaveCode }) {
       const { ticket } = await api('/api/tickets', { method: 'POST', body: { product_id: product.id, players: n, body } });
       toast('הבקשה נשלחה! נחזור אליך עם פרטי ההעברה');
       onClose();
-      navigate(`/admin/contact/${ticket.id}`);
+      navigate(`/tickets/${ticket.id}`);
     } catch (err) {
       setError(err.message);
     } finally {

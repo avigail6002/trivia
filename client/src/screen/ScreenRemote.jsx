@@ -158,7 +158,7 @@ function Remote({ id }) {
               <span className="sx-rm-menu" role="menu">
                 <button type="button" role="menuitem" className="sx-rm-btn" disabled={busy} onClick={stop(() => { setMenu(false); doRestart(); })}>⟲ התחלה מחדש (השחקנים נשמרים)</button>
                 {live && <button type="button" role="menuitem" className="sx-rm-btn is-danger" disabled={busy} onClick={stop(() => { setMenu(false); doEnd(); })}>🏆 סיום הערב והכרזה</button>}
-                <a role="menuitem" className="sx-rm-btn" href={`/admin/host/${id}`} target="_blank" rel="noreferrer" onClick={() => setMenu(false)}>🎛 לוח המנחה המלא</a>
+                <a role="menuitem" className="sx-rm-btn" href={`/host/${id}`} target="_blank" rel="noreferrer" onClick={() => setMenu(false)}>🎛 לוח המנחה המלא</a>
               </span>
             )}
           </span>

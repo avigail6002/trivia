@@ -88,10 +88,10 @@ export default function Tickets() {
             </thead>
             <tbody>
               {data.items.map((t) => (
-                <tr key={t.id} className={`is-link ${t.admin_unread ? 'is-unread' : ''}`} onClick={() => navigate(`/admin/manage/tickets/${t.id}`)}>
+                <tr key={t.id} className={`is-link ${t.admin_unread ? 'is-unread' : ''}`} onClick={() => navigate(`/admin/tickets/${t.id}`)}>
                   <td className="num">{t.id}</td>
                   <td>
-                    <Link to={`/admin/manage/tickets/${t.id}`} onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
+                    <Link to={`/admin/tickets/${t.id}`} onClick={(e) => e.stopPropagation()}>{t.subject}</Link>
                     {t.admin_unread && <span className="badge ticket-new">חדש</span>}
                     {t.request && (
                       <span className={`badge ${t.request.coupon_id ? 'acc-active' : 'transfer-badge'}`}>
@@ -103,7 +103,7 @@ export default function Tickets() {
                   </td>
                   <td className="ticket-who">
                     {t.account_id
-                      ? <Link to={`/admin/manage/customers/${t.account_id}`} onClick={(e) => e.stopPropagation()}>{t.account_name || t.email}</Link>
+                      ? <Link to={`/admin/customers/${t.account_id}`} onClick={(e) => e.stopPropagation()}>{t.account_name || t.email}</Link>
                       : (t.account_name || '—')}
                     {t.guest && <span className="badge ticket-guest" title='נשלחה מ"צור קשר" באתר בלי להתחבר'>בלי חשבון</span>}
                     <div className="sub-note" dir="ltr">{t.email}</div>
@@ -249,7 +249,7 @@ export function TicketDetail() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/manage/tickets" className="crumbs">פניות ‹</Link>
+          <Link to="/admin/tickets" className="crumbs">פניות ‹</Link>
           <h1>{t.subject}</h1>
           <p className="subtitle">
             פנייה #{t.id} · {t.topic_label} · נפתחה {fmtDateTime(t.created_at)}
@@ -277,9 +277,9 @@ export function TicketDetail() {
         {t.guest && <span className="badge ticket-guest" title='נשלחה מ"צור קשר" באתר בלי להתחבר'>בלי חשבון</span>}
         <span dir="ltr">{t.email}</span>
         {t.account_phone && <span dir="ltr">{t.account_phone}</span>}
-        {!t.guest && <Link to={`/admin/manage/customers/${t.account_id}`}>לכרטיס הלקוח</Link>}
-        {!t.guest && <Link to={`/admin/manage/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>}
-        <Link to={`/admin/manage/mail-log?ticket=${t.id}`}>✉ מיילים בפנייה{mailCount != null ? ` (${mailCount})` : ''}</Link>
+        {!t.guest && <Link to={`/admin/customers/${t.account_id}`}>לכרטיס הלקוח</Link>}
+        {!t.guest && <Link to={`/admin/tickets?account=${t.account_id}`}>כל הפניות של הלקוח</Link>}
+        <Link to={`/admin/mail-log?ticket=${t.id}`}>✉ מיילים בפנייה{mailCount != null ? ` (${mailCount})` : ''}</Link>
       </div>
       {t.guest && (
         <p className="hint">
@@ -390,7 +390,7 @@ function FeedbackDialog({ open, ticket, onClose, onSent }) {
       <p className="hint">
         יישלח אל <b dir="ltr">{ticket.email}</b>{ticket.account_name ? ` (${ticket.account_name})` : ''}.
         {' '}זה הנוסח הקבוע עם הפרטים של הלקוח – אפשר לשנות אותו כאן לפני השליחה, והשינויים חלים רק על המייל הזה.
-        {' '}את הנוסח הקבוע עורכים ב<Link to="/admin/manage/mail" target="_blank">נוסח המיילים</Link>.
+        {' '}את הנוסח הקבוע עורכים ב<Link to="/admin/mail" target="_blank">נוסח המיילים</Link>.
       </p>
       {!fields ? (!error && <p className="subtitle">טוען…</p>) : (
         <div className="me-layout">
@@ -593,7 +593,7 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
         {r.coupon_id && (
           <>
             <span className="code-chip">{r.coupon_code}</span>
-            <Link className="btn btn-ghost btn-sm" to={`/admin/manage/coupons?id=${r.coupon_id}`}>לקופון</Link>
+            <Link className="btn btn-ghost btn-sm" to={`/admin/coupons?id=${r.coupon_id}`}>לקופון</Link>
             {!r.coupon_used && <button type="button" className="btn btn-outline btn-sm" onClick={onResend}>שליחת הקוד שוב</button>}
             {!r.payment && <button type="button" className="btn btn-outline btn-sm" onClick={onPayment}>💰 רישום התשלום בהכנסות</button>}
           </>
@@ -604,7 +604,7 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
           💰 התשלום נרשם בהכנסות: <b>{shekel(r.payment.paid_agorot)}</b> בהעברה בנקאית
           {r.payment.ref && <> · אסמכתא <b dir="ltr">{r.payment.ref}</b></>}
           {r.payment.paid_at && <> · {fmtDateTime(r.payment.paid_at)}</>}
-          {' · '}<Link to="/admin/manage/sales?method=transfer">למכירות</Link>
+          {' · '}<Link to="/admin/sales?method=transfer">למכירות</Link>
         </p>
       )}
       {r.coupon_id && (
@@ -614,7 +614,7 @@ function RequestCard({ ticket, messages, transferDetails, onDetails, onCoupon, o
             <>✉ מייל "יש לך קופון" נכשל ב-{fmtDateTime(r.coupon_mail_failed_at)} · <b>נשלח ללקוח בפועל ב-{fmtDateTime(r.coupon_mailed_at)}</b></>
           ) : r.coupon_mailed_at ? `✉ מייל "יש לך קופון" נשלח ללקוח ${fmtDateTime(r.coupon_mailed_at)}`
             : r.coupon_mail_failed_at ? (
-              <>⚠ מייל "יש לך קופון" נכשל ב-{fmtDateTime(r.coupon_mail_failed_at)}. אפשר לשלוח שוב מ<Link to={`/admin/manage/mail-log?ticket=${ticket.id}`}>המיילים של הפנייה</Link>, או שיישלח שוב כשהפנייה תיסגר</>
+              <>⚠ מייל "יש לך קופון" נכשל ב-{fmtDateTime(r.coupon_mail_failed_at)}. אפשר לשלוח שוב מ<Link to={`/admin/mail-log?ticket=${ticket.id}`}>המיילים של הפנייה</Link>, או שיישלח שוב כשהפנייה תיסגר</>
             ) : '✉ מייל "יש לך קופון" עם הקוד יישלח ללקוח כשהפנייה תיסגר'}
         </p>
       )}

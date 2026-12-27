@@ -93,12 +93,12 @@ export default function Customers() {
               <tr key={a.id} className={a.status === 'blocked' ? 'row-muted' : ''}>
                 <td className="cust-cell">
                   <div className="cust-name">
-                    <Link to={`/admin/manage/customers/${a.id}`} className="q-text">{a.name || '(ללא שם)'}</Link>
+                    <Link to={`/admin/customers/${a.id}`} className="q-text">{a.name || '(ללא שם)'}</Link>
                     {a.role === 'admin' && <span className="badge badge-cat">מנהלת</span>}
                     {a.status !== 'active' && <span className={`badge acc-${a.status}`}>{ACCOUNT_STATUS[a.status] || a.status}</span>}
                   </div>
                   <div className="cust-contact">
-                    <Link to={`/admin/manage/customers/${a.id}`} className="clip-ltr" dir="ltr">{a.email}</Link>
+                    <Link to={`/admin/customers/${a.id}`} className="clip-ltr" dir="ltr">{a.email}</Link>
                     {a.phone && <span dir="ltr" className="nowrap">{a.phone}</span>}
                   </div>
                 </td>
@@ -203,7 +203,7 @@ export function CustomerDetail() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/manage/customers" className="crumbs">לקוחות ‹</Link>
+          <Link to="/admin/customers" className="crumbs">לקוחות ‹</Link>
           <h1>{a.name || a.email}</h1>
           <p className="subtitle">
             <span className={`badge acc-${a.status}`}>{ACCOUNT_STATUS[a.status]}</span>
@@ -250,7 +250,7 @@ export function CustomerDetail() {
             <dt>כרטיסי אירוע פנויים</dt><dd>{ent.event_passes}</dd>
             <dt>משחק ניסיון</dt><dd>{ent.trial_players > 0 ? `עד ${ent.trial_players} משתתפים` : 'כבוי'}</dd>
             <dt>הפעלת משחקים</dt><dd>{ent.can_start ? 'פתוחה' : '🔒 נעולה – אין כרטיס, מנוי או ניסיון'}</dd>
-            <dt>פניות</dt><dd><Link to={`/admin/manage/tickets?account=${a.id}`}>לכל הפניות של הלקוח</Link></dd>
+            <dt>פניות</dt><dd><Link to={`/admin/tickets?account=${a.id}`}>לכל הפניות של הלקוח</Link></dd>
           </dl>
           <div className="field grant-row">
             <label htmlFor="grant-p">מתן ידני של כרטיס או מנוי</label>
@@ -290,17 +290,17 @@ export function CustomerDetail() {
             <tbody>
               {games.map((g) => (
                 <tr key={g.id}>
-                  <td className="num"><Link to={`/admin/manage/games?q=${g.id}`}>{g.id}</Link></td>
-                  <td className="q-text"><Link to={g.status === 'draft' ? `/admin/games/${g.id}/edit` : `/admin/games/${g.id}/report`}>{g.name}</Link></td>
+                  <td className="num"><Link to={`/admin/games?q=${g.id}`}>{g.id}</Link></td>
+                  <td className="q-text"><Link to={g.status === 'draft' ? `/games/${g.id}/edit` : `/games/${g.id}/report`}>{g.name}</Link></td>
                   <td><span className={`badge status-${g.status}`}>{STATUS[g.status] || g.status}</span></td>
                   <td>{g.plan ? (PLAN_LABEL[g.plan] || g.plan) : '—'}{g.max_players ? ` · עד ${g.max_players}` : ''}</td>
                   <td>{gamePay[g.id] ? <PaymentInfo pay={gamePay[g.id].pay} purchase={gamePay[g.id].purchase} admin /> : '—'}</td>
                   <td>{g.player_count ?? '—'}</td>
                   <td>{g.question_count ?? '—'}</td>
                   <td className="row-actions">
-                    <Link className="btn btn-ghost btn-sm" to={`/admin/games/${g.id}/edit`}>עורך</Link>
-                    <Link className="btn btn-ghost btn-sm" to={`/admin/games/${g.id}/report`}>דוח</Link>
-                    <Link className="btn btn-ghost btn-sm" to={`/admin/host/${g.id}`}>לוח המנחה</Link>
+                    <Link className="btn btn-ghost btn-sm" to={`/games/${g.id}/edit`}>עורך</Link>
+                    <Link className="btn btn-ghost btn-sm" to={`/games/${g.id}/report`}>דוח</Link>
+                    <Link className="btn btn-ghost btn-sm" to={`/host/${g.id}`}>לוח המנחה</Link>
                   </td>
                 </tr>
               ))}
@@ -320,7 +320,7 @@ export function CustomerDetail() {
       <section className="card table-wrap" aria-labelledby="t-h">
         <div className="card-head">
           <h2 id="t-h" className="card-title">פניות ({custTickets.length})</h2>
-          {custTickets.length > 0 && <Link className="btn btn-ghost btn-sm" to={`/admin/manage/tickets?account=${a.id}`}>לכל הפניות</Link>}
+          {custTickets.length > 0 && <Link className="btn btn-ghost btn-sm" to={`/admin/tickets?account=${a.id}`}>לכל הפניות</Link>}
         </div>
         {!custTickets.length ? <div className="empty">אין פניות</div> : (
           <table className="table">
@@ -329,7 +329,7 @@ export function CustomerDetail() {
               {custTickets.map((t) => (
                 <tr key={t.id} className={t.admin_unread ? 'is-unread' : ''}>
                   <td className="num">{t.id}</td>
-                  <td><Link to={`/admin/manage/tickets/${t.id}`}>{t.subject}</Link>{t.admin_unread && <span className="badge ticket-new">חדש</span>}</td>
+                  <td><Link to={`/admin/tickets/${t.id}`}>{t.subject}</Link>{t.admin_unread && <span className="badge ticket-new">חדש</span>}</td>
                   <td><TicketStatus status={t.status} /></td>
                   <td className="nowrap">{fmtDateTime(t.updated_at)}</td>
                 </tr>
@@ -342,7 +342,7 @@ export function CustomerDetail() {
       <section className="card table-wrap" aria-labelledby="m-h">
         <div className="card-head">
           <h2 id="m-h" className="card-title">מיילים אחרונים{mails.total ? ` (${mails.total})` : ''}</h2>
-          {mails.total > 0 && <Link className="btn btn-ghost btn-sm" to={`/admin/manage/mail-log?account=${a.id}`}>לכל המיילים ללקוח</Link>}
+          {mails.total > 0 && <Link className="btn btn-ghost btn-sm" to={`/admin/mail-log?account=${a.id}`}>לכל המיילים ללקוח</Link>}
         </div>
         {mails.items.length ? <MailTable rows={mails.items} hide={['to']} onChanged={reload} /> : <div className="empty">עוד לא נשלחו מיילים ללקוח</div>}
       </section>
@@ -350,7 +350,7 @@ export function CustomerDetail() {
       <section className="card table-wrap" aria-labelledby="l-h">
         <div className="card-head">
           <h2 id="l-h" className="card-title">כניסות אחרונות</h2>
-          <Link className="btn btn-ghost btn-sm" to={`/admin/manage/logins?q=${encodeURIComponent(a.email)}`}>לכל היומן</Link>
+          <Link className="btn btn-ghost btn-sm" to={`/admin/logins?q=${encodeURIComponent(a.email)}`}>לכל היומן</Link>
         </div>
         {logins.length ? <AuthTable rows={logins} compact /> : <div className="empty">אין רשומות</div>}
       </section>
@@ -495,7 +495,7 @@ function DeleteAccountDialog({ open, account, onClose }) {
     try {
       await api(`/api/admin/accounts/${account.id}`, { method: 'DELETE', body: { confirm: typed.trim() } });
       toast('החשבון וכל מה ששייך לו הועברו לארכיון');
-      navigate('/admin/manage/customers', { replace: true });
+      navigate('/admin/customers', { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -510,7 +510,7 @@ function DeleteAccountDialog({ open, account, onClose }) {
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <div className="alert alert-warn">
-        הלקוח לא יוכל להיכנס יותר, וכל מה ששייך לו עובר <Link to="/admin/manage/archive">לארכיון</Link>: החשבון, {account.games_count || 0} משחקים (עם השחקנים והתוצאות),
+        הלקוח לא יוכל להיכנס יותר, וכל מה ששייך לו עובר <Link to="/admin/archive">לארכיון</Link>: החשבון, {account.games_count || 0} משחקים (עם השחקנים והתוצאות),
         השאלות במאגר שלו, הפניות והמיילים שנשלחו אליו. שום דבר לא נמחק לצמיתות – מהארכיון אפשר לשחזר הכול, או למחוק לצמיתות.
         {account.purchases_count > 0 && ` ${account.purchases_count} הרכישות נשארות במכירות ובהכנסות (רישום כספי).`}
       </div>

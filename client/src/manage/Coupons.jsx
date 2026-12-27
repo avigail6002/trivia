@@ -427,13 +427,13 @@ function UsesDialog({ coupon, onClose }) {
               <tr key={u.id}>
                 <td className="nowrap">{fmtDateTime(u.at)}</td>
                 <td>
-                  {u.account_id ? <Link to={`/admin/manage/customers/${u.account_id}`} onClick={onClose}>{u.name || u.email}</Link> : '—'}
+                  {u.account_id ? <Link to={`/admin/customers/${u.account_id}`} onClick={onClose}>{u.name || u.email}</Link> : '—'}
                   {u.email && <div className="sub-note" dir="ltr">{u.email}</div>}
                 </td>
                 <td>{u.product_name || '—'}</td>
                 <td>{u.paid_agorot != null ? shekel(u.paid_agorot) : '—'}</td>
                 <td>{PURCHASE_STATUS[u.status] || u.status || '—'}</td>
-                <td>{u.game_id ? <Link to={`/admin/manage/games?q=${u.game_id}`} onClick={onClose}>#{u.game_id}</Link> : '—'}</td>
+                <td>{u.game_id ? <Link to={`/admin/games?q=${u.game_id}`} onClick={onClose}>#{u.game_id}</Link> : '—'}</td>
               </tr>
             ))}
           </tbody>

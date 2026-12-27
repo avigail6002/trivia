@@ -158,7 +158,7 @@ async function run() {
   const reply = mails.find((m) => m.to_email === 'rachel@example.com');
   const full = reply ? (await admin.get(`/api/admin/mails/${reply.id}`)).data : null;
   check('reply uses guest_reply: quote, link to /contact, no link to the customer area', full && full.template === 'guest_reply'
-    && full.body_text.includes('למוסדות יש מחיר מיוחד') && full.body_text.includes('http://app.test/contact') && !full.body_text.includes('/admin/contact'), full);
+    && full.body_text.includes('למוסדות יש מחיר מיוחד') && full.body_text.includes('http://app.test/contact') && !full.body_text.includes('/tickets'), full);
 
   // ---------- מה שדורש חשבון ----------
   r = await admin.get(`/api/admin/tickets/${t.id}/feedback`);

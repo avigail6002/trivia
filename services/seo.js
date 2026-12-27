@@ -8,11 +8,12 @@ const boot = require('./boot');
 const blog = require('./blog');
 const prerender = require('./prerender');
 const products = require('./products');
+const { isArea } = require('./sitePaths');
 
 const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility': 'accessibility' };
 // דפי הכניסה: כותרת משלהם, אבל לא לאינדקס (אין בהם תוכן לחיפוש) – הקישורים מהם כן נסרקים
 const AUTH_PAGES = { '/login': 'login.page', '/signup': 'signup.page', '/forgot': 'forgot.page' };
-// אזורים פרטיים: לא לאינדקס בכלל (robots.txt לבד לא מונע הופעה של הכתובת בגוגל)
+// אזורים פרטיים: לא לאינדקס בכלל (robots.txt לבד לא מונע הופעה של הכתובת בגוגל). דפי הלקוח – services/sitePaths.js
 const PRIVATE_PREFIXES = ['/admin', '/screen/', '/billing/', '/reset/', '/dev/'];
 
 // כתובת האתר (לכתובות המלאות): PUBLIC_URL, ואם לא הוגדרה – הכתובת שממנה הגיעה הבקשה
@@ -94,15 +95,17 @@ function injectHead(html, pathname, base) {
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${desc}">`)
     .replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${title}">`)
     .replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${desc}">`)
-    .replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${esc(head.image?.url || `${base}/icon-512.png`)}">`)
+    .replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${esc(head.image?.url || `${base}/og.jpg`)}">`)
     .replace(/<meta property="og:type" content="[^"]*">/, () => `<meta property="og:type" content="${head.type === 'article' ? 'article' : 'website'}">`);
   const extra = [
     !head.noindex && `<link rel="canonical" href="${esc(url)}">`,
     !head.noindex && `<meta property="og:url" content="${esc(url)}">`,
     '<meta property="og:locale" content="he_IL">',
     '<meta property="og:site_name" content="7-בום">',
-    // תמונת שער רחבה (מאמרים) – כרטיס שיתוף גדול; אחרת – הסמל
-    `<meta name="twitter:card" content="${head.image ? 'summary_large_image' : 'summary'}">`,
+    // תמונת השיתוף: השער של המאמר, ובשאר הדפים ‎/og.jpg. שתיהן רחבות – כרטיס שיתוף גדול
+    '<meta name="twitter:card" content="summary_large_image">',
+    !head.image && '<meta property="og:image:width" content="1200">',
+    !head.image && '<meta property="og:image:height" content="630">',
     head.image?.width && `<meta property="og:image:width" content="${head.image.width}">`,
     head.image?.height && `<meta property="og:image:height" content="${head.image.height}">`,
     head.image && `<meta property="og:image:alt" content="${esc(head.image.alt)}">`,
@@ -134,9 +137,11 @@ function sitemap(base) {
 }
 
 // ה-API הציבורי (/api/public/) פתוח: המסמכים המשפטיים נטענים ממנו, וגוגל צריך לראות אותם כמו מבקר.
+// הדפים הפרטיים (האזור האישי, הניהול, המסכים, איפוס סיסמה) לא נחסמים כאן בכוונה: כדי שגוגל יוציא כתובת מהחיפוש הוא חייב
+// להיכנס אליה ולראות את ה-noindex שלה (pageStatus). כתובת חסומה עלולה להופיע בגוגל כשורה ריקה. המידע עצמו מוגן ב-API
 // מנועי ה-AI מקבלים קבוצה מפורשת (אותם כללים): קבוצה עם שם לא יורשת את "*", ולכן הכללים חוזרים בכל אחת
 const AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended'];
-const RULES = ['Allow: /', 'Disallow: /admin', 'Disallow: /api/', 'Allow: /api/public/', 'Disallow: /screen/', 'Disallow: /billing/', 'Disallow: /reset/', 'Disallow: /dev/', 'Disallow: /yemot'];
+const RULES = ['Allow: /', 'Disallow: /api/', 'Allow: /api/public/', 'Disallow: /yemot'];
 function robots(base) {
   return [
     'User-agent: *', ...RULES, '',
@@ -150,7 +155,7 @@ function robots(base) {
 // אזור פרטי – noindex, nofollow; דף ציבורי – 200 (או 404 של מאמר חסר); כתובת שאינה דף (או דף מוסתר, למשל המחירים) – 404
 function pageStatus(pathname, head) {
   const path = normPath(pathname);
-  if (PRIVATE_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p.endsWith('/') ? p : `${p}/`))) return { status: 200, robots: 'noindex, nofollow' };
+  if (isArea(path) || PRIVATE_PREFIXES.some((p) => path === p.replace(/\/$/, '') || path.startsWith(p.endsWith('/') ? p : `${p}/`))) return { status: 200, robots: 'noindex, nofollow' };
   if (head) return { status: head.status || 200, robots: head.noindex ? 'noindex, follow' : null };
   return { status: 404, robots: 'noindex, follow' };
 }

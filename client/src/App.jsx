@@ -28,6 +28,7 @@ const Screen = lazy(() => import('./pages/Screen.jsx'));
 // סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד
 const Phone = lazy(() => import('./pages/Phone.jsx'));
 const PhoneGuard = import.meta.env.DEV ? RequireAuth : RequireAdmin;
+const Visits = lazy(() => import('./manage/Visits.jsx'));
 const Manage = lazy(() => import('./manage/Manage.jsx'));
 const Dashboard = lazy(() => import('./manage/Dashboard.jsx'));
 const Customers = lazy(() => import('./manage/Customers.jsx'));
@@ -69,25 +70,26 @@ export default function App() {
         <Route path="/terms" element={<Legal doc="terms" />} />
         <Route path="/privacy" element={<Legal doc="privacy" />} />
         <Route path="/accessibility" element={<Legal doc="accessibility" />} />
-        <Route path="/admin/login" element={<Navigate to="/login" replace />} />
         <Route path="/billing/mock/:id" element={<RequireAuth><MockPay /></RequireAuth>} />
-        <Route path="/admin" element={<RequireAuth><Layout /></RequireAuth>}>
-          <Route index element={<Navigate to="games" replace />} />
-          <Route path="questions" element={<Questions />} />
-          <Route path="ideas" element={<Ideas />} />
-          <Route path="players" element={<Players />} />
-          <Route path="games" element={<Games />} />
-          <Route path="games/new" element={<GameEditor key="new" />} />
-          <Route path="games/:id/edit" element={<GameEditor key="edit" />} />
-          <Route path="games/:id/report" element={<GameReport />} />
-          <Route path="host/:id" element={<Host />} />
-          <Route path="guide" element={<Guide />} />
-          <Route path="account" element={<Account />} />
-          <Route path="contact" element={<Contact />} />
-          <Route path="contact/new" element={<ContactNew />} />
-          <Route path="contact/:id" element={<ContactTicket />} />
-          <Route path="manage" element={<RequireAdmin><Manage /></RequireAdmin>}>
+        {/* האזור האישי: כל דף ישר על הכתובת הראשית (‎/games, ‎/account…). ‎/admin – ניהול המערכת בלבד.
+            דף חדש כאן – להוסיף גם ל-services/sitePaths.js, כדי שלא יופיע בגוגל */}
+        <Route element={<RequireAuth><Layout /></RequireAuth>}>
+          <Route path="/questions" element={<Questions />} />
+          <Route path="/ideas" element={<Ideas />} />
+          <Route path="/players" element={<Players />} />
+          <Route path="/games" element={<Games />} />
+          <Route path="/games/new" element={<GameEditor key="new" />} />
+          <Route path="/games/:id/edit" element={<GameEditor key="edit" />} />
+          <Route path="/games/:id/report" element={<GameReport />} />
+          <Route path="/host/:id" element={<Host />} />
+          <Route path="/guide" element={<Guide />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/tickets" element={<Contact />} />
+          <Route path="/tickets/new" element={<ContactNew />} />
+          <Route path="/tickets/:id" element={<ContactTicket />} />
+          <Route path="/admin" element={<RequireAdmin><Manage /></RequireAdmin>}>
             <Route index element={<Dashboard />} />
+            <Route path="visits" element={<Visits />} />
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="games" element={<AllGames />} />

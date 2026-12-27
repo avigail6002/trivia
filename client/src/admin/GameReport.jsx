@@ -195,7 +195,7 @@ export default function GameReport() {
     <div className="report">
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/admin/games">משחקים</Link> ‹</p>
+          <p className="crumbs"><Link to="/games">משחקים</Link> ‹</p>
           <h1>📋 יומן ותוצאות · {game.name}</h1>
           <p className="subtitle">
             קוד <span className="code-chip">{game.join_code}</span> · {run ? <span className="badge">ריצה שמורה</span> : <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>}
@@ -204,7 +204,7 @@ export default function GameReport() {
         </div>
         <div className="actions">
           <button className="btn btn-outline" onClick={() => { load(); toast('עודכן'); }}>⟳ רענון</button>
-          <Link className="btn btn-gold" to={`/admin/host/${game.id}`}>▶ לוח המנחה</Link>
+          <Link className="btn btn-gold" to={`/host/${game.id}`}>▶ לוח המנחה</Link>
         </div>
       </div>
 

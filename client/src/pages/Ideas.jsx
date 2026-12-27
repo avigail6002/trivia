@@ -136,7 +136,7 @@ function PackView({ id, type, onBack }) {
       </div>
       {done && done.copied > 0 && (
         <div className="alert alert-ok" role="status">
-          השאלות הועתקו. אפשר לערוך אותן ב<Link to="/admin/questions">מאגר השאלות</Link> ולהוסיף אותן למשחק.
+          השאלות הועתקו. אפשר לערוך אותן ב<Link to="/questions">מאגר השאלות</Link> ולהוסיף אותן למשחק.
         </div>
       )}
       <div className="card table-wrap">

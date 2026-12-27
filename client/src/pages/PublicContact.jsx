@@ -46,7 +46,7 @@ export default function PublicContact({ c }) {
   const wanted = params.get('topic') || '';
   const accountTopic = Object.hasOwn(TOPICS, wanted) ? wanted : 'general';
   if (ready && account && !preview) {
-    return <Navigate to={`/admin/contact/new?topic=${encodeURIComponent(accountTopic)}`} replace />;
+    return <Navigate to={`/tickets/new?topic=${encodeURIComponent(accountTopic)}`} replace />;
   }
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -139,7 +139,7 @@ export default function PublicContact({ c }) {
             <button type="submit" className="ln-btn ln-btn-primary ln-btn-lg" disabled={busy || !cfg}>{busy ? 'שולח…' : c.t('contact.form', 'send')}</button>
             {c.show('contact.account') && (
               <p className="ln-hint ln-contact-privacy">
-                {c.t('contact.account')} <Link to="/login" state={{ from: `/admin/contact/new?topic=${current}` }}>{c.t('contact.account', 'link')}</Link>
+                {c.t('contact.account')} <Link to="/login" state={{ from: `/tickets/new?topic=${current}` }}>{c.t('contact.account', 'link')}</Link>
                 {glue(c.t('contact.account', 'after'))}
               </p>
             )}

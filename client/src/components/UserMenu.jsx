@@ -60,9 +60,9 @@ export default function UserMenu({ areaLabel = 'לאזור שלי' }) {
       {open && (
         <div className="user-menu-pop" id={id} ref={list}>
           <p><b>{name}</b><span dir="ltr">{account.email}</span></p>
-          <NavLink to="/admin/games" onClick={close}><Icon name="home" />{areaLabel}</NavLink>
-          <NavLink to="/admin/account" onClick={close}><Icon name="card" />החשבון והרכישות</NavLink>
-          {isAdmin && <NavLink to="/admin/manage" onClick={close}><Icon name="gear" />ניהול מערכת</NavLink>}
+          <NavLink to="/games" onClick={close}><Icon name="home" />{areaLabel}</NavLink>
+          <NavLink to="/account" onClick={close}><Icon name="card" />החשבון והרכישות</NavLink>
+          {isAdmin && <NavLink to="/admin" onClick={close}><Icon name="gear" />ניהול מערכת</NavLink>}
           <button type="button" onClick={leave}><Icon name="out" />יציאה</button>
         </div>
       )}

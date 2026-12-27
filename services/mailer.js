@@ -181,10 +181,10 @@ function build(id, vars = {}, overrides = null, hdr = undefined) {
 function preview(id, overrides = null, hdr = undefined) {
   const v = templates.sample(id);
   const url = {
-    reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/admin/contact/${v.id}`, feedback: `${publicUrl()}/admin/contact/${v.id}`,
+    reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/tickets/${v.id}`, feedback: `${publicUrl()}/tickets/${v.id}`,
     guest_reply: `${publicUrl()}/contact`,
-    ticket_admin: `${publicUrl()}/admin/manage/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
-    coupon: `${publicUrl()}/admin/account`,
+    ticket_admin: `${publicUrl()}/admin/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
+    coupon: `${publicUrl()}/account`,
   }[id];
   return build(id, { ...v, url }, overrides, hdr);
 }
@@ -203,7 +203,7 @@ function sendReset(account, token, by = null, resendOf = null) {
 function sendTicketToAdmin(ticket, body, { isNew, messageId = null }) {
   const to = supportEmail();
   if (!to) return Promise.resolve({ ok: false });
-  const url = `${publicUrl()}/admin/manage/tickets/${ticket.id}`;
+  const url = `${publicUrl()}/admin/tickets/${ticket.id}`;
   let who = ticket.account_name ? `${ticket.account_name} (${ticket.email})` : ticket.email;
   // פנייה מהאתר בלי חשבון: מסומן, עם הטלפון אם נכתב
   if (ticket.guest) who += ` – בלי חשבון${ticket.account_phone ? `, טלפון ${ticket.account_phone}` : ''}`;
@@ -218,7 +218,7 @@ function sendTicketToAdmin(ticket, body, { isNew, messageId = null }) {
 // פנייה בלי חשבון (מ"צור קשר" באתר): תבנית guest_reply – בלי קישור להתכתבות (אין לפונה חשבון), והכפתור לטופס באתר
 function sendTicketReply(ticket, body, by = null, messageId = null) {
   const template = ticket.guest ? 'guest_reply' : 'ticket_reply';
-  const url = ticket.guest ? `${publicUrl()}/contact` : `${publicUrl()}/admin/contact/${ticket.id}`;
+  const url = ticket.guest ? `${publicUrl()}/contact` : `${publicUrl()}/tickets/${ticket.id}`;
   return send({
     to: ticket.email, toName: ticket.account_name, link: url,
     ...build(template, { name: ticket.account_name, id: ticket.id, subject: ticket.subject, quote: body, url }),
@@ -229,7 +229,7 @@ function sendTicketReply(ticket, body, by = null, messageId = null) {
 // בקשת משוב ללקוח של פנייה. הכפתור מוביל לפנייה באתר – המשוב נכתב שם ונשמר בפנייה.
 // own – { שדה: טקסט }: הנוסח שהמנהלת התאימה ללקוח בחלון שבפנייה (mailTemplates.ownTexts); בלי – הנוסח השמור
 const feedbackVars = (ticket) => ({
-  name: ticket.account_name, id: ticket.id, subject: ticket.subject, url: `${publicUrl()}/admin/contact/${ticket.id}`,
+  name: ticket.account_name, id: ticket.id, subject: ticket.subject, url: `${publicUrl()}/tickets/${ticket.id}`,
 });
 const feedbackMail = (ticket, own = null) => build('feedback', feedbackVars(ticket), own ? { own } : null);
 
@@ -252,7 +252,7 @@ async function sendFeedback(ticket, own = null, by = null) {
 // ticketId – הפנייה שהקופון נשלח ממנה (לשרשור ביומן המיילים); by – המנהלת ששלחה.
 // הכפתור: קופון לחבילה אחת – פותח ישר את הקנייה שלה עם הקוד; אחרת – לדף החשבון
 function sendCoupon(c, { to, name = '', ticketId = null, by = null }) {
-  const base = `${publicUrl()}/admin/account`;
+  const base = `${publicUrl()}/account`;
   const url = c.product_ids.length === 1 ? `${base}?buy=${c.product_ids[0]}&code=${encodeURIComponent(c.code)}` : base;
   return send({
     to, toName: name, link: url,

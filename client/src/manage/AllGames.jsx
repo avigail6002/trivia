@@ -74,10 +74,10 @@ export default function AllGames() {
                 <tr key={g.id}>
                   <td className="num">{g.id}</td>
                   <td className="q-text">
-                    {g.status === 'draft' ? g.name : <Link to={`/admin/games/${g.id}/report`}>{g.name}</Link>}
+                    {g.status === 'draft' ? g.name : <Link to={`/games/${g.id}/report`}>{g.name}</Link>}
                   </td>
                   <td>
-                    {g.owner ? <Link to={`/admin/manage/customers/${g.owner.id}`}>{g.owner.name || g.owner.email}</Link> : '—'}
+                    {g.owner ? <Link to={`/admin/customers/${g.owner.id}`}>{g.owner.name || g.owner.email}</Link> : '—'}
                     {g.owner && <div className="sub-note" dir="ltr">{g.owner.email}</div>}
                   </td>
                   <td><span className={`badge status-${g.status}`}>{STATUS[g.status] || g.status}</span></td>
@@ -95,7 +95,7 @@ export default function AllGames() {
         )}
         {data && <LoadMore {...paged} count={paged.items.length} total={pay ? data.counts[pay] || 0 : data.total} />}
       </div>
-      <p className="hint">רישום תשלום שהתקבל מחוץ לאתר (העברה, ביט) וקישור שלו למשחק – ב<Link to="/admin/manage/sales">מכירות</Link>.</p>
+      <p className="hint">רישום תשלום שהתקבל מחוץ לאתר (העברה, ביט) וקישור שלו למשחק – ב<Link to="/admin/sales">מכירות</Link>.</p>
     </>
   );
 }

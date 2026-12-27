@@ -5,8 +5,8 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 
 // ניהול הבלוג (ניהול מערכת ← תוכן והגדרות ← בלוג):
-//   BlogAdmin       – ‎/admin/manage/blog: הגדרות דף הבלוג, ורשימת המאמרים עם סטטוס (פורסם / טיוטה), צפייה, עריכה ומחיקה
-//   BlogPostEditor  – ‎/admin/manage/blog/:id (או new): כל שדות המאמר, תמונת השער, פרקים, שאלות נפוצות ומאמרים קשורים
+//   BlogAdmin       – ‎/admin/blog: הגדרות דף הבלוג, ורשימת המאמרים עם סטטוס (פורסם / טיוטה), צפייה, עריכה ומחיקה
+//   BlogPostEditor  – ‎/admin/blog/:id (או new): כל שדות המאמר, תמונת השער, פרקים, שאלות נפוצות ומאמרים קשורים
 // השרת: routes/admin.js (‎/api/admin/blog…) ו-services/blogStore.js. מאמר בטיוטה לא מופיע באתר, במפת האתר ובגוגל
 
 const dateHe = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
@@ -53,7 +53,7 @@ export default function BlogAdmin() {
         </div>
         <div className="actions">
           <a href="/blog" target="_blank" rel="noreferrer" className="btn btn-ghost">לבלוג באתר ↗</a>
-          <Link to="/admin/manage/blog/new" className="btn btn-primary">+ מאמר חדש</Link>
+          <Link to="/admin/blog/new" className="btn btn-primary">+ מאמר חדש</Link>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ export default function BlogAdmin() {
               <tr key={p.id} className={p.status === 'published' ? '' : 'row-muted'}>
                 <td>{p.image ? <img className="be-thumb" src={p.image} alt="" /> : <span className="be-thumb be-thumb-none" aria-label="בלי תמונה">—</span>}</td>
                 <td>
-                  <div className="q-text"><Link to={`/admin/manage/blog/${p.id}`}>{p.title}</Link></div>
+                  <div className="q-text"><Link to={`/admin/blog/${p.id}`}>{p.title}</Link></div>
                   <div className="sub-note" dir="ltr">/blog/{p.slug}</div>
                 </td>
                 <td>
@@ -81,7 +81,7 @@ export default function BlogAdmin() {
                 <td className="nowrap">{dateHe(p.published)}</td>
                 <td className="nowrap">{dateHe(p.updated)}</td>
                 <td className="row-actions">
-                  <Link to={`/admin/manage/blog/${p.id}`} className="btn btn-ghost btn-sm">עריכה</Link>
+                  <Link to={`/admin/blog/${p.id}`} className="btn btn-ghost btn-sm">עריכה</Link>
                   <a href={viewUrl(p)} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">{p.status === 'published' ? 'צפייה ↗' : 'תצוגה מקדימה ↗'}</a>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
                 </td>
@@ -89,7 +89,7 @@ export default function BlogAdmin() {
             ))}
           </tbody>
         </table>
-        {!data.posts.length && <div className="empty">אין מאמרים. <Link to="/admin/manage/blog/new">כתיבת מאמר ראשון</Link></div>}
+        {!data.posts.length && <div className="empty">אין מאמרים. <Link to="/admin/blog/new">כתיבת מאמר ראשון</Link></div>}
       </div>
     </>
   );
@@ -242,7 +242,7 @@ export function BlogPostEditor() {
       const f = toForm(p);
       saved.current = sig(f);
       setForm(f);
-    }).catch((e) => { toast(e.message, 'error'); navigate('/admin/manage/blog', { replace: true }); });
+    }).catch((e) => { toast(e.message, 'error'); navigate('/admin/blog', { replace: true }); });
   }, [id, isNew, navigate, toast]);
 
   const dirty = form && sig(form) !== saved.current;
@@ -276,7 +276,7 @@ export function BlogPostEditor() {
       setForm(f);
       setPost(p);
       toast(p.status === 'published' ? 'המאמר נשמר ופורסם' : 'הטיוטה נשמרה');
-      if (isNew) navigate(`/admin/manage/blog/${p.id}`, { replace: true });
+      if (isNew) navigate(`/admin/blog/${p.id}`, { replace: true });
     } catch (err) {
       setError(err.message);
       toast(err.message, 'error');
@@ -291,7 +291,7 @@ export function BlogPostEditor() {
       await api(`/api/admin/blog/${post.id}`, { method: 'DELETE' });
       saved.current = sig(form);
       toast('המאמר נמחק');
-      navigate('/admin/manage/blog');
+      navigate('/admin/blog');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -301,7 +301,7 @@ export function BlogPostEditor() {
     <form className="be-editor" onSubmit={save}>
       <div className="page-head">
         <div>
-          <p className="subtitle"><Link to="/admin/manage/blog">← כל המאמרים</Link></p>
+          <p className="subtitle"><Link to="/admin/blog">← כל המאמרים</Link></p>
           <h1>{isNew ? 'מאמר חדש' : form.title || 'עריכת מאמר'}</h1>
           {post && <p className="subtitle">{post.status === 'published' ? '🟢 פורסם' : '📝 טיוטה'} · פורסם: {dateHe(post.published)} · עודכן: {dateHe(post.updated)}</p>}
         </div>

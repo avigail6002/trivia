@@ -87,6 +87,7 @@ export function RequireAdmin({ children }) {
   const location = useLocation();
   if (!ready) return null;
   if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
-  if (!isAdmin) return <Navigate to="/admin" replace />;
+  // לקוח בכתובת של הניהול – לאזור שלו (‎/admin/ideas היה פעם דף של הלקוח)
+  if (!isAdmin) return <Navigate to={location.pathname === '/admin/ideas' ? '/ideas' : '/games'} replace />;
   return children;
 }

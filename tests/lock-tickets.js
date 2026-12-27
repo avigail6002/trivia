@@ -147,7 +147,7 @@ async function run() {
   r = await admin.post(`/api/admin/tickets/${t1.id}/reply`, { body: 'שלחנו לך קוד קופון' });
   check('admin reply: closes by default + mailed', r.status === 200 && r.data.ticket.status === 'closed' && r.data.sent === true
     && r.data.messages.map((m) => m.kind).join() === 'message,message,closed', r.data);
-  check('reply mail to customer', mailsTo('a@test.local').some((l) => l.includes(`/admin/contact/${t1.id}`)));
+  check('reply mail to customer', mailsTo('a@test.local').some((l) => l.includes(`/tickets/${t1.id}`)));
   r = await A.get('/api/tickets/badge');
   check('customer badge: 1 unread reply', r.data.unread === 1, r.data);
   r = await A.get(`/api/tickets/${t1.id}`);
@@ -176,7 +176,7 @@ async function run() {
   check('feedback draft: uses the saved template text', r.data.fields.find((f) => f.id === 'body').value === 'נוסח שמור למשוב, משפחת א', r.data.fields);
   r = await admin.post(`/api/admin/tickets/${t1.id}/feedback/preview`, { text: { ...fb, body: 'איך היה האירוע ביום חמישי?' } });
   check('feedback preview: own text + button to the ticket', r.status === 200 && r.data.html.includes('איך היה האירוע ביום חמישי?')
-    && r.data.html.includes(`/admin/contact/${t1.id}`), r.data);
+    && r.data.html.includes(`/tickets/${t1.id}`), r.data);
   r = await admin.post(`/api/admin/tickets/${t1.id}/feedback`, { text: { ...fb, subject: '  ' } });
   check('feedback: empty subject → 400', r.status === 400, r);
   check('feedback: customer cannot send', (await A.post(`/api/admin/tickets/${t1.id}/feedback`, { text: fb })).status === 403);
@@ -189,7 +189,7 @@ async function run() {
     && ev.body.includes('מה דעתכם?') && ev.body.includes(fb.body) && !ev.body.includes('נוסח שמור'), r.data);
   const fbMails = mailsTo('a@test.local');
   check('feedback mail to the customer', fbMails.length === mailsBefore + 1 && fbMails.at(-1).includes('subject=מה דעתכם?')
-    && fbMails.at(-1).includes(`/admin/contact/${t1.id}`), fbMails.slice(-2));
+    && fbMails.at(-1).includes(`/tickets/${t1.id}`), fbMails.slice(-2));
   await admin.api('PUT', '/api/admin/mail/templates', { text: {} });
   r = await A.get(`/api/tickets/${t1.id}`);
   check('customer sees the feedback request in the thread', r.data.messages.some((m) => m.kind === 'feedback'), r.data.messages);

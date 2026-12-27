@@ -6,6 +6,7 @@ const products = require('./products');
 const { meOf } = require('./me');
 const blogStore = require('./blogStore');
 const legal = require('./legal');
+const { isArea, isAdmin } = require('./sitePaths');
 
 // הבלוג: הגדרות הדף + הכרטיסים של המאמרים שפורסמו (כמו GET /api/public/blog)
 const blogList = () => ({ index: blogStore.index(), posts: blogStore.list().map(blogStore.summaryOf) });
@@ -36,7 +37,7 @@ function bootData(pathname, session) {
     data.landing = landing.publicView();
     data[`legal:${id}`] = legal.publicDoc(id);   // כמו GET /api/public/legal/<id>
   } else if (AUTH_PATHS.has(path) || path.startsWith('/reset/') || path === '/blog' || path.startsWith('/blog/')
-    || path === '/admin' || path.startsWith('/admin/') || path === '/contact') {
+    || isArea(path) || isAdmin(path) || path === '/contact') {
     data.landing = landing.publicView();   // בשביל התפריט העליון בלבד (דפי הכניסה, הבלוג והאזור האישי) – בלי המחירים
     if (path === '/blog') data.blog = blogList();
     const m = /^\/blog\/([a-z0-9-]+)$/.exec(path);

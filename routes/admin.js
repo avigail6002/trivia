@@ -119,6 +119,9 @@ router.get('/stats', handle(() => {
   };
 }));
 
+// ---------- כניסות לאתר ----------
+router.get('/visits', handle((req) => require('../services/visits').report(req.query.days)));
+
 // ---------- יומן כניסות והרשמות ----------
 router.get('/auth-events', handle((req) => ({
   ...authLog.list({

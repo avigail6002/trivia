@@ -85,7 +85,7 @@ const weekday = (day) => { const [y, m, d] = day.split('-').map(Number); return 
 const threadLabel = (key) => (key.startsWith('ticket:') ? `פנייה #${key.slice(7)}` : key.replace(/^to:/, ''));
 const stop = (e) => e.stopPropagation();
 export const failedText = (n) => (n === 1 ? 'אחד נכשל' : `${n} נכשלו`);
-const logUrl = (params) => `/admin/manage/mail-log?${new URLSearchParams(params)}`;
+const logUrl = (params) => `/admin/mail-log?${new URLSearchParams(params)}`;
 // הסינון מהטופס → הסינון בשרת ("נכשל ועוד לא נשלח שוב" = נכשל + pending)
 const serverFilter = (f) => ({ ...f, q: f.q.trim(), ...(f.status === 'pending' ? { status: 'failed', pending: '1' } : {}) });
 
@@ -151,7 +151,7 @@ export default function MailLog() {
         </div>
         <div className="actions">
           <MailTestButton st={mailSt} />
-          <Link className="btn btn-ghost btn-sm" to="/admin/manage/mail">עריכת נוסח המיילים</Link>
+          <Link className="btn btn-ghost btn-sm" to="/admin/mail">עריכת נוסח המיילים</Link>
         </div>
       </div>
       <MailSetup st={mailSt} />
@@ -166,7 +166,7 @@ export default function MailLog() {
       {archive && (
         <div className="alert alert-info">
           🗄 כאן המיילים של לקוחות שהחשבון שלהם נמחק – המיילים שנשלחו אליהם וההתראות אלייך על הפניות שלהם.
-          {' '}הם נשמרים עד שתמחקי אותם לצמיתות – ב<Link to="/admin/manage/archive?tab=mail">דף הארכיון</Link>, שם גם משחזרים לקוח עם כל המיילים שלו.
+          {' '}הם נשמרים עד שתמחקי אותם לצמיתות – ב<Link to="/admin/archive?tab=mail">דף הארכיון</Link>, שם גם משחזרים לקוח עם כל המיילים שלו.
         </div>
       )}
 
@@ -206,8 +206,8 @@ export default function MailLog() {
       {scoped && (
         <div className="alert alert-info mail-scope">
           <span>מוצגים רק המיילים של <b>{scopeName}</b>{conversation && view === 'list' ? ' – מהישן לחדש, כמו התכתבות' : ''}</span>
-          {scope.ticket && !archive && <Link className="btn btn-ghost btn-sm" to={`/admin/manage/tickets/${scope.ticket}`}>לפנייה</Link>}
-          {scope.account && <Link className="btn btn-ghost btn-sm" to={`/admin/manage/customers/${scope.account}`}>לכרטיס הלקוח</Link>}
+          {scope.ticket && !archive && <Link className="btn btn-ghost btn-sm" to={`/admin/tickets/${scope.ticket}`}>לפנייה</Link>}
+          {scope.account && <Link className="btn btn-ghost btn-sm" to={`/admin/customers/${scope.account}`}>לכרטיס הלקוח</Link>}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams(archive ? { archive: '1' } : {})}>
             ✕ {archive ? 'כל הארכיון' : 'כל המיילים'}
           </button>
@@ -325,7 +325,7 @@ function GroupLabel({ by, g }) {
     return (
       <>
         <span className="mail-thread-kind">💬 פנייה </span>
-        {l.ticket_exists ? <Link to={`/admin/manage/tickets/${id}`} onClick={stop}>{subject}</Link> : <b>{subject}</b>}
+        {l.ticket_exists ? <Link to={`/admin/tickets/${id}`} onClick={stop}>{subject}</Link> : <b>{subject}</b>}
         {!l.ticket_exists && <span className="sub-note"> (נמחקה)</span>}
         {(l.ticket_account_name || l.ticket_account_email) && (
           <div className="sub-note">{l.ticket_account_name} {l.ticket_account_email && <span dir="ltr">{l.ticket_account_email}</span>}</div>
@@ -340,7 +340,7 @@ function GroupLabel({ by, g }) {
   return (
     <>
       {by === 'thread' && <span className="mail-thread-kind">✉ </span>}
-      {linked ? <Link to={`/admin/manage/customers/${l.account_id}`} onClick={stop}>{l.account_name || email}</Link>
+      {linked ? <Link to={`/admin/customers/${l.account_id}`} onClick={stop}>{l.account_name || email}</Link>
         : <b dir={name ? undefined : 'ltr'}>{name || email}</b>}
       {(name || linked) && <div className="sub-note" dir="ltr">{email}</div>}
     </>
@@ -456,7 +456,7 @@ function TicketCell({ m }) {
   if (!m.ticket_id) return '—';
   return (
     <>
-      {m.ticket_exists ? <Link to={`/admin/manage/tickets/${m.ticket_id}`} onClick={stop}>#{m.ticket_id}</Link> : <span>#{m.ticket_id} <small className="sub-note">(נמחקה)</small></span>}
+      {m.ticket_exists ? <Link to={`/admin/tickets/${m.ticket_id}`} onClick={stop}>#{m.ticket_id}</Link> : <span>#{m.ticket_id} <small className="sub-note">(נמחקה)</small></span>}
       {m.ticket_subject && <div className="sub-note mail-ticket-subject" title={m.ticket_subject}>{m.ticket_subject}</div>}
     </>
   );
@@ -468,7 +468,7 @@ function Recipient({ m }) {
   const name = m.account_name || m.to_name || (internal ? '' : m.archived_name);
   return (
     <>
-      {linked ? <Link to={`/admin/manage/customers/${m.account_id}`} onClick={stop}>{m.account_name || m.to_email}</Link>
+      {linked ? <Link to={`/admin/customers/${m.account_id}`} onClick={stop}>{m.account_name || m.to_email}</Link>
         : internal ? <b>אלייך</b> : name ? <b>{name}</b> : null}
       {m.archived_at && !internal && <> <span className="badge mail-gone">נמחק</span></>}
       {(linked || internal || name) ? <div className="sub-note" dir="ltr">{m.to_email}</div> : <span dir="ltr">{m.to_email}</span>}
@@ -535,7 +535,7 @@ export function MailViewer({ id, onClose, onChanged }) {
             <dt>נשלח אל</dt>
             <dd>
               {m.account_id && m.account_name != null
-                ? <Link to={`/admin/manage/customers/${m.account_id}`} onClick={onClose}>{m.account_name || m.to_email}</Link>
+                ? <Link to={`/admin/customers/${m.account_id}`} onClick={onClose}>{m.account_name || m.to_email}</Link>
                 : internal ? 'אלייך' : name}
               {' '}<span dir="ltr" className="sub-note">{m.to_email}</span>
             </dd>
@@ -562,7 +562,7 @@ export function MailViewer({ id, onClose, onChanged }) {
                 <dt>פנייה</dt>
                 <dd>
                   {m.ticket_exists
-                    ? <Link to={`/admin/manage/tickets/${m.ticket_id}`} onClick={onClose}>#{m.ticket_id} {m.ticket_subject}</Link>
+                    ? <Link to={`/admin/tickets/${m.ticket_id}`} onClick={onClose}>#{m.ticket_id} {m.ticket_subject}</Link>
                     : <>#{m.ticket_id} {m.ticket_subject} <span className="sub-note">(הפנייה נמחקה)</span></>}
                 </dd>
               </>

@@ -102,7 +102,7 @@ async function run() {
 
   r = await admin.get(`/api/admin/mails/${fb.id}`);
   check('one mail: the exact html and text that were sent', r.status === 200
-    && r.data.subject === 'איך היה ביום חמישי?' && r.data.body_html.includes(`/admin/contact/${t.id}`) && r.data.body_text.includes('שלום משפחת א')
+    && r.data.subject === 'איך היה ביום חמישי?' && r.data.body_html.includes(`/tickets/${t.id}`) && r.data.body_text.includes('שלום משפחת א')
     && r.data.body_html === gotTo('a@test.local').at(-1).htmlContent, r.data);
   check('one mail: who sent it, and the Brevo message id', r.data.actor_email === 'boss@test.local' && /^<m\d+@fake>$/.test(r.data.provider_id), r.data);
   check('unknown mail → 404', (await admin.get('/api/admin/mails/99999')).status === 404);

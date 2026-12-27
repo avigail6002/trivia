@@ -25,7 +25,7 @@ export const GOOGLE_ERRORS = {
   limit: 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות',
 };
 
-export default function GoogleButton({ next = '/admin', signup = false }) {
+export default function GoogleButton({ next = '/games', signup = false }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let alive = true;

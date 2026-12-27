@@ -93,9 +93,9 @@ async function run() {
   await admin.api('PUT', '/api/admin/landing', {});
 
   r = await anon.get('/robots.txt');
-  check('robots: sitemap line + admin/api/screen blocked, public api open',
+  check('robots: sitemap line, private api blocked, public api open',
     r.status === 200 && /text\/plain/.test(r.type) && r.data.includes('Sitemap: http://app.test/sitemap.xml')
-    && /Disallow: \/admin/.test(r.data) && /Disallow: \/api\//.test(r.data) && /Allow: \/api\/public\//.test(r.data) && /Disallow: \/screen\//.test(r.data), r.data);
+    && /Disallow: \/api\//.test(r.data) && /Allow: \/api\/public\//.test(r.data), r.data);
 
   // ---------- נתוני הפתיחה של כל דף ----------
   for (const p of ['/', '/faq', '/boom/']) {
@@ -120,7 +120,7 @@ async function run() {
   check('faq: own title', tag(faq, /<title>([^<]*)<\/title>/) === def('meta.faq', 'title'), tag(faq, /<title>([^<]*)<\/title>/));
   check('faq: own description', tag(faq, /<meta name="description" content="([^"]*)">/) === def('meta.faq', 'description').replace(/"/g, '&quot;'), tag(faq, /<meta name="description" content="([^"]*)">/));
   check('faq: canonical + og:url', faq.includes('<link rel="canonical" href="http://app.test/faq">') && faq.includes('<meta property="og:url" content="http://app.test/faq">'));
-  check('faq: og:image on the site address', faq.includes('<meta property="og:image" content="http://app.test/icon-512.png">'));
+  check('faq: og:image on the site address', faq.includes('<meta property="og:image" content="http://app.test/og.jpg">'));
   const ld = JSON.parse(tag(faq, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || 'null');
   check('faq: FAQPage structured data with the shown questions',
     ld?.['@type'] === 'FAQPage' && ld.mainEntity.length === SHOWN_FAQ.length && ld.mainEntity[0].name === def(SHOWN_FAQ[0], 'q')
@@ -152,6 +152,25 @@ async function run() {
   check('unknown page: 404 + X-Robots-Tag noindex', r.status === 404 && /noindex/.test(r.headers?.['x-robots-tag'] || r.robots || ''), r.status);
   r = await anon.get('/admin/games');
   check('admin: X-Robots-Tag noindex, nofollow', r.status === 200 && r.robots === 'noindex, nofollow', r.robots);
+  // כל דפי האזור האישי והניהול – noindex, ולא חסומים ב-robots.txt (אחרת גוגל לא רואה את ה-noindex)
+  const priv = ['/games', '/games/5/edit', '/questions', '/ideas', '/players', '/host/3', '/guide', '/account', '/account?request=5', '/tickets', '/tickets/new', '/admin', '/admin/customers', '/screen/5', '/billing/mock/1', '/reset/abc', '/dev/phone'];
+  const bad = [];
+  for (const u of priv) { r = await anon.get(u); if (r.status !== 200 || r.robots !== 'noindex, nofollow') bad.push([u, r.status, r.robots]); }
+  check('private pages: all noindex, nofollow', !bad.length, bad);
+  r = await anon.get('/robots.txt');
+  check('robots does not hide the noindex pages', !/Disallow: \/(admin|account|games|screen)/.test(r.data), r.data);
+  r = await anon.get('/sitemap.xml');
+  check('sitemap: public pages only', !priv.some((u) => r.data.includes(`app.test${u}<`)) && !/admin|login|signup/.test(r.data), r.data);
+  // כתובות ישנות → חדשות (301, כולל הפרמטרים)
+  const moved = { '/admin/account?request=5': '/account?request=5', '/admin/contact/12': '/tickets/12', '/admin/contact/new?topic=activate': '/tickets/new?topic=activate', '/admin/manage': '/admin', '/admin/manage/tickets/7': '/admin/tickets/7', '/admin/games/3/edit': '/games/3/edit', '/admin/games/new': '/games/new', '/admin/host/3': '/host/3', '/admin/guide': '/guide', '/admin/questions/': '/questions', '/admin/login': '/login' };
+  const wrong = [];
+  for (const [from, to] of Object.entries(moved)) {
+    const m = await fetch(BASE + from, { redirect: 'manual' });
+    if (m.status !== 301 || m.headers.get('location') !== to) wrong.push([from, m.status, m.headers.get('location')]);
+  }
+  check('old addresses redirect to the new ones', !wrong.length, wrong);
+  const stay = await Promise.all(['/admin', '/admin/games', '/admin/ideas/4', '/admin/customers'].map(async (u) => (await fetch(BASE + u, { redirect: 'manual' })).status));
+  check('management pages stay under /admin', stay.every((s) => s === 200), stay);
   r = await anon.get('/login');
   check('login: own title, noindex, no canonical', / – 7-בום<\/title>/.test(r.data) && r.data.includes('content="noindex, follow"') && !r.data.includes('rel="canonical"'), tag(r.data, /<title>([^<]*)<\/title>/));
   r = await anon.get('/robots.txt');

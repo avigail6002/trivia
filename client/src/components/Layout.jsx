@@ -12,13 +12,13 @@ function usePageKey() {
   useEffect(() => {
     if (navType !== 'POP') window.scrollTo(0, 0);   // חזרה אחורה – הדפדפן מחליט
   }, [pathname, navType]);
-  return pathname.startsWith('/admin/manage') ? '/admin/manage' : pathname;
+  return pathname.startsWith('/admin') ? '/admin' : pathname;
 }
 
 export default function Layout() {
   const badge = useTicketBadge();
   const pageKey = usePageKey();
-  const hosting = useLocation().pathname.startsWith('/admin/host/');   // לוח המנחה: כל הגובה למשחק
+  const hosting = useLocation().pathname.startsWith('/host/');   // לוח המנחה: כל הגובה למשחק
 
   return (
     <UnlockProvider>

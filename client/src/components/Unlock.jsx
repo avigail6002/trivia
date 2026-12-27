@@ -10,7 +10,7 @@ import { PRODUCT_KIND, shekel, toDate } from './format.js';
 // השרת הוא שאוכף את הנעילה – כאן רק ההסבר והדרך לפתוח אותה
 
 // פנייה חדשה בנושא "הפעלת משחק" (דף צור קשר ממלא את הנושא לפי topic)
-export const CONTACT_ACTIVATE = '/admin/contact/new?topic=activate';
+export const CONTACT_ACTIVATE = '/tickets/new?topic=activate';
 
 const UnlockContext = createContext(() => {});
 
@@ -200,7 +200,7 @@ function UnlockDialog({ request, onClose }) {
 
       <div className="unlock-alt">
         <span>אין לכם קוד?</span>
-        <Link className="btn btn-outline btn-sm" to="/admin/account" onClick={onClose}>רכישת חבילה</Link>
+        <Link className="btn btn-outline btn-sm" to="/account" onClick={onClose}>רכישת חבילה</Link>
         <Link className="btn btn-outline btn-sm" to={CONTACT_ACTIVATE} onClick={onClose}>שליחת פנייה לניהול המערכת</Link>
       </div>
     </Modal>

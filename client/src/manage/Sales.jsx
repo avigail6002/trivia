@@ -91,18 +91,18 @@ const ACTION_LABEL = {
 
 // יעד הפעולה → קישור לדף שלו (לקוח, פנייה, קופון, רשימת רעיונות, חבילה, משחק)
 const TARGET_LINKS = {
-  account: (id) => ['/admin/manage/customers/' + id, 'לקוח'],
-  ticket: (id) => ['/admin/manage/tickets/' + id, 'פנייה'],
-  coupon: (id) => ['/admin/manage/coupons?id=' + id, 'קופון'],
-  idea_pack: (id) => ['/admin/manage/ideas/' + id, 'רשימת רעיונות'],
-  product: () => ['/admin/manage/products', 'חבילה'],
-  purchase: () => ['/admin/manage/sales', 'רכישה'],
-  game: (id) => ['/admin/manage/games?q=' + id, 'משחק'],
+  account: (id) => ['/admin/customers/' + id, 'לקוח'],
+  ticket: (id) => ['/admin/tickets/' + id, 'פנייה'],
+  coupon: (id) => ['/admin/coupons?id=' + id, 'קופון'],
+  idea_pack: (id) => ['/admin/ideas/' + id, 'רשימת רעיונות'],
+  product: () => ['/admin/products', 'חבילה'],
+  purchase: () => ['/admin/sales', 'רכישה'],
+  game: (id) => ['/admin/games?q=' + id, 'משחק'],
 };
 
 function targetLink(target) {
   const a = /^archive(?::([a-z_]+))?$/.exec(target || '');   // שחזור / מחיקה לצמיתות מהארכיון
-  if (a) return <Link to={`/admin/manage/archive${a[1] ? `?tab=${a[1]}` : ''}`}>ארכיון</Link>;
+  if (a) return <Link to={`/admin/archive${a[1] ? `?tab=${a[1]}` : ''}`}>ארכיון</Link>;
   const m = /^([a-z_]+):(\d+)$/.exec(target || '');
   if (!m || !TARGET_LINKS[m[1]]) return target || '—';
   const [to, label] = TARGET_LINKS[m[1]](m[2]);
@@ -142,7 +142,7 @@ export function Audit() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="nowrap">{fmtDateTime(r.at)}</td>
-                  <td dir="ltr" className="cell-ltr">{r.actor_id ? <Link to={`/admin/manage/customers/${r.actor_id}`}>{r.actor_email}</Link> : (r.actor_email || '—')}</td>
+                  <td dir="ltr" className="cell-ltr">{r.actor_id ? <Link to={`/admin/customers/${r.actor_id}`}>{r.actor_email}</Link> : (r.actor_email || '—')}</td>
                   <td>{ACTION_LABEL[r.action] || r.action}</td>
                   <td>{targetLink(r.target)}</td>
                   <td><code className="audit-details" title={summarize(r.details, Infinity)}>{summarize(r.details)}</code></td>

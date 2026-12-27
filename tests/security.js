@@ -126,6 +126,30 @@ async function run() {
   r = await A.get(`/api/games/${g.id}`);
   check('F2: game still draft + locked + no join code', r.data.status === 'draft' && r.data.locked === true && r.data.join_code === null, r.data);
 
+  // ---------- כל נתיבי ה-API: זר ולקוח לא מגיעים לניהול, ולקוח לא מגיע למשחק של לקוח אחר ----------
+  {
+    const routesOf = (file) => [...fs.readFileSync(path.join(ROOT, 'routes', file), 'utf8').matchAll(/router\.(get|post|put|delete)\('([^']+)'/g)].map((m) => [m[1].toUpperCase(), m[2]]);
+    const B = new Client();
+    await B.post('/api/signup', { name: 'ב2', email: 'b2@test.local', password: 'Tree-Lamp-Cloud-77', accept: true });
+    const leaks = [];
+    const probe = async (c, who, [m, p], base, ok) => {
+      const u = base + p.replace(/:runId|:fileId|:qid/g, '1').replace(':id', String(g.id));
+      const res = await c.api(m, u, m === 'GET' ? undefined : {});
+      if (!ok.includes(res.status)) leaks.push([who, m, u, res.status]);
+    };
+    const adminRoutes = routesOf('admin.js');
+    for (const r2 of adminRoutes) { await probe(anon, 'anon', r2, '/api/admin', [401]); await probe(B, 'customer', r2, '/api/admin', [403]); }
+    let n = adminRoutes.length;
+    for (const f of ['games', 'questions', 'players', 'ideas', 'tickets']) {
+      for (const r2 of routesOf(`${f}.js`)) { n++; await probe(anon, 'anon', r2, `/api/${f}`, [401]); }
+    }
+    const own = routesOf('games.js').filter(([, p]) => p.startsWith('/:id'));
+    for (const r2 of own) await probe(B, 'other customer', r2, '/api/games', [403, 404]);
+    check(`access: ${n} API routes closed to strangers, ${adminRoutes.length} admin routes closed to customers, ${own.length} game routes closed to other customers`, n > 100 && own.length > 15 && !leaks.length, leaks);
+    r = await A.get(`/api/games/${g.id}`);
+    check('access: the owner still sees the game', r.status === 200 && r.data.id === g.id, r);
+  }
+
   // ---------- ממצא 3: הגבלת סיסמת המנהלת ----------
   const atk = new Client();
   const codes = [];

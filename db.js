@@ -462,6 +462,20 @@ const SCHEMA = {
     created_at TEXT DEFAULT (il_now()),
     changed_at TEXT DEFAULT (il_now())
   )`,
+  // ---------- מונה הכניסות לאתר (services/visits.js): סיכום ליום, בלי פרטים על המבקר ----------
+  visits: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    day      TEXT NOT NULL,                             -- YYYY-MM-DD (שעון ישראל)
+    path     TEXT NOT NULL,                             -- הדף הציבורי שבו נכנסו
+    source   TEXT NOT NULL,                             -- Google / שם האתר המפנה / ישיר
+    views    INTEGER NOT NULL DEFAULT 0,                -- כניסות
+    visitors INTEGER NOT NULL DEFAULT 0,                -- מבקרים שזו הכניסה הראשונה שלהם באותו יום
+    PRIMARY KEY (day, path, source)
+  )`,
+  visit_seen: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    day  TEXT NOT NULL,                                 -- נמחק כל יום
+    hash TEXT NOT NULL,                                 -- גיבוב עם מפתח יומי אקראי, לא כתובת IP
+    PRIMARY KEY (day, hash)
+  )`,
 };
 const TABLES = Object.keys(SCHEMA);
 
@@ -745,6 +759,16 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_rev_2026_12_27'`).
     }
   }
   db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_rev_2026_12_27', '1')`).run();
+}
+// מאמרים חדשים (27.12.2026) לאתר שהבלוג שלו כבר נוצר. נכנסים פעם אחת; מאמר שנמחק בניהול לא חוזר
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_new_2026_12_27b'`).get()) {
+  const seed = require('./shared/blog-articles.json');
+  for (const wanted of ['how-to-play-7-boom', 'trivia-questions-and-answers', 'family-games-for-all-ages']) {
+    const { slug, published, updated, ...content } = seed.articles.find((a) => a.slug === wanted);
+    db.prepare(`INSERT OR IGNORE INTO blog_posts (slug, status, content, published, updated, image, image_w, image_h)
+      VALUES (?, 'published', ?, ?, ?, ?, 1200, 630)`).run(slug, JSON.stringify(content), published, updated, `/blog-covers/${slug}.jpg`);
+  }
+  db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_new_2026_12_27b', '1')`).run();
 }
 // משחק ניסיון: מתג (trial_enabled, כבוי כברירת מחדל) + מספר משתתפים (5).
 // מסד מלפני המתג: הניסיון נשאר מופעל אם המספר שנשמר היה גדול מ-0

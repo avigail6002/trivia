@@ -2713,3 +2713,19 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .game-logo-disc::after { content: ''; position: absolute; inset: 0; background: radial-gradient(closest-side, transparent 50%, rgba(214, 142, 66, .38)); mix-blend-mode: multiply; }
 .game-logo-disc { isolation: isolate; }
 .game-logo-disc img { position: absolute; left: 50%; top: 50%; max-width: none; }
+
+/* ---------- כניסות לאתר (manage/Visits.jsx) – העמודות באותו סגנון של גרף ההכנסות ---------- */
+.vs-range { display: flex; gap: 6px; }
+.vs-plot { position: relative; display: flex; height: 200px; margin-top: 18px; border-bottom: 1px solid #CBD1DE; }
+.vs-plot .rv-col { min-width: 0; padding-inline: 1px; }
+.vs-plot .rv-bar { width: min(100%, 22px); }
+.vs-axis { display: flex; margin-top: 6px; }
+.vs-axis span { flex: 1 1 0; width: 0; display: flex; justify-content: center; white-space: nowrap; font-size: .76rem; color: var(--muted); }
+.vs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 18px 0; }
+.vs-two .card + .card { margin-top: 0; }
+.vs-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.vs-list li { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; overflow: hidden; }
+.vs-list li::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--w); background: #EEF1F7; z-index: 0; }
+.vs-list li > * { position: relative; }
+.vs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) { .vs-two { grid-template-columns: 1fr; } }

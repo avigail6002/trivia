@@ -137,7 +137,7 @@ export default function Products() {
             {onLanding
               ? 'אזור המחירים והקישור אליו בתפריט מוצגים. לחיצה על חבילה מובילה לכניסה ומשם ישר לרכישה שלה.'
               : 'מוסתר: דף הנחיתה בלי אזור המחירים.'}
-            {' '}<Link to="/admin/manage/landing#le-pricing">עריכת הטקסטים</Link>
+            {' '}<Link to="/admin/landing#le-pricing">עריכת הטקסטים</Link>
           </span>
         </div>
       )}

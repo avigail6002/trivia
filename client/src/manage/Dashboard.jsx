@@ -8,7 +8,7 @@ import { fmtAgo, fmtDate, greeting, hebrewDate, shekel } from '../components/for
 // לוח הבקרה של ניהול המערכת: מה מחכה לטיפול, מספרי המפתח מול התקופה הקודמת, הכנסות ב-6 חודשים,
 // משחקים פעילים עכשיו, פעילות אחרונה ומצב המערכת. הכול מ-/api/admin/stats
 
-const T = '/admin/manage';
+const T = '/admin';
 const monthName = (ym, opts = { month: 'long' }) => {
   const [y, m] = ym.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('he-IL', opts);
@@ -255,7 +255,7 @@ function LiveGames({ games }) {
         <ul className="live-list">
           {games.map((g) => (
             <li key={g.id}>
-              <Link to={`/admin/games/${g.id}/report`} className="live-name">{g.name}</Link>
+              <Link to={`/games/${g.id}/report`} className="live-name">{g.name}</Link>
               <div className="live-meta">
                 {g.owner_id
                   ? <Link to={`${T}/customers/${g.owner_id}`}>{g.owner_name || g.owner_email}</Link>

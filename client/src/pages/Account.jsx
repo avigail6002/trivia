@@ -158,8 +158,8 @@ export function PurchaseTable({ items, showAccount = false, onLinkGame = null })
               <td>
                 {p.account_deleted ? (
                   // הלקוח נמחק (בארכיון) – הרכישה נשארת ברישום הכספי
-                  <><b>{p.account_name || p.email || `לקוח #${p.account_id}`}</b> <Link className="badge mail-gone" to={`/admin/manage/archive?tab=payment&account=${p.account_id}`}>נמחק · בארכיון</Link></>
-                ) : p.account_id ? <Link to={`/admin/manage/customers/${p.account_id}`}>{p.account_name || p.email}</Link> : '—'}
+                  <><b>{p.account_name || p.email || `לקוח #${p.account_id}`}</b> <Link className="badge mail-gone" to={`/admin/archive?tab=payment&account=${p.account_id}`}>נמחק · בארכיון</Link></>
+                ) : p.account_id ? <Link to={`/admin/customers/${p.account_id}`}>{p.account_name || p.email}</Link> : '—'}
                 {p.email && <div className="sub-note" dir="ltr">{p.email}</div>}
               </td>
             )}
@@ -173,7 +173,7 @@ export function PurchaseTable({ items, showAccount = false, onLinkGame = null })
             <td className="nowrap">
               {p.kind === 'subscription' && p.valid_until ? `עד ${fmtDate(p.valid_until)}` : null}
               {p.kind === 'event' && (p.game_id
-                ? (showAccount ? <Link to={`/admin/manage/games?q=${p.game_id}`}>{p.valid_until ? 'נוצל' : 'שמור'} למשחק #{p.game_id}</Link> : `${p.valid_until ? 'נוצל' : 'שמור'} למשחק #${p.game_id}`)
+                ? (showAccount ? <Link to={`/admin/games?q=${p.game_id}`}>{p.valid_until ? 'נוצל' : 'שמור'} למשחק #{p.game_id}</Link> : `${p.valid_until ? 'נוצל' : 'שמור'} למשחק #${p.game_id}`)
                 : paid(p) ? 'טרם נוצל' : '—')}
               {onLinkGame && p.kind === 'event' && !p.game_id && paid(p) && (
                 <button type="button" className="link-btn pt-link" onClick={() => onLinkGame(p)}>קישור למשחק</button>
@@ -311,7 +311,7 @@ export function MockPay() {
       await api(`/api/billing/mock/${id}/confirm`, { method: 'POST', body: cancel ? { cancel: true } : {} });
       toast(cancel ? 'התשלום בוטל' : 'התשלום אושר – תודה!', cancel ? 'error' : 'ok');
       refresh();
-      navigate('/admin/account', { replace: true });
+      navigate('/account', { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -341,11 +341,11 @@ export function MockPay() {
                 <button type="button" className="btn btn-outline" disabled={busy} onClick={() => finish(true)}>ביטול</button>
               </div>
             ) : (
-              <Link className="btn btn-primary" to="/admin/account">חזרה לחשבון שלי</Link>
+              <Link className="btn btn-primary" to="/account">חזרה לחשבון שלי</Link>
             )}
           </>
         )}
-        {error && <Link to="/admin/account">חזרה לחשבון שלי</Link>}
+        {error && <Link to="/account">חזרה לחשבון שלי</Link>}
       </div>
     </div>
   );

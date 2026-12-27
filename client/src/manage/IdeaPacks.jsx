@@ -65,7 +65,7 @@ export default function IdeaPacks() {
               <tr key={p.id} className={p.active ? '' : 'row-muted'}>
                 <td className="num">{p.sort}</td>
                 <td>
-                  <Link className="q-text" to={`/admin/manage/ideas/${p.id}`}>{p.title}</Link>
+                  <Link className="q-text" to={`/admin/ideas/${p.id}`}>{p.title}</Link>
                   {p.description && <div className="sub-note">{p.description}</div>}
                 </td>
                 <td>{p.kind === 'game' ? <span className="badge plan-badge">משחק מוכן</span> : 'רשימה'}</td>
@@ -81,7 +81,7 @@ export default function IdeaPacks() {
                   </label>
                 </td>
                 <td className="row-actions">
-                  <Link className="btn btn-outline btn-sm" to={`/admin/manage/ideas/${p.id}`}>שאלות</Link>
+                  <Link className="btn btn-outline btn-sm" to={`/admin/ideas/${p.id}`}>שאלות</Link>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
                 </td>
@@ -190,7 +190,7 @@ export function IdeaPackDetail() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/manage/ideas" className="crumbs">רשימות רעיונות ‹</Link>
+          <Link to="/admin/ideas" className="crumbs">רשימות רעיונות ‹</Link>
           <h1>{pack.title}</h1>
           <p className="subtitle">
             {pack.kind === 'game' ? 'משחק מוכן · ' : ''}
@@ -206,7 +206,7 @@ export function IdeaPackDetail() {
         <div className="card">
           <p className="sub-note" style={{ marginTop: 0 }}>
             {modeSummary(pack.questions.map((q) => ({ chapter: q.chapter, question: q })))}
-            {pack.source_game_id ? <> · נוצר מ<Link to={`/admin/games/${pack.source_game_id}/edit`}>משחק #{pack.source_game_id}</Link>. לשינוי הסדר או הפרקים – ערכי את המשחק ולחצי שוב "כמשחק מוכן" בדף המשחקים</> : ''}
+            {pack.source_game_id ? <> · נוצר מ<Link to={`/games/${pack.source_game_id}/edit`}>משחק #{pack.source_game_id}</Link>. לשינוי הסדר או הפרקים – ערכי את המשחק ולחצי שוב "כמשחק מוכן" בדף המשחקים</> : ''}
           </p>
           <FlowStrip
             items={pack.questions.map((q, i) => ({ position: i + 1, chapter: q.chapter, question: q }))}

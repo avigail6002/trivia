@@ -4,43 +4,43 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-rout
 // אזור הניהול של המערכת (מנהלת בלבד): תפריט בשתי רמות – קבוצות, ומתחת הדפים של הקבוצה הפתוחה.
 // לחיצה על קבוצה פותחת את הדף הראשון שלה. badge – מונה הפניות שממתינות למענה (מהתפריט העליון)
 const GROUPS = [
-  { key: 'home', icon: '📊', label: 'לוח בקרה', pages: [{ to: '/admin/manage', label: 'לוח בקרה', end: true }] },
+  { key: 'home', icon: '📊', label: 'לוח בקרה', pages: [{ to: '/admin', label: 'לוח בקרה', end: true }, { to: '/admin/visits', label: 'כניסות לאתר' }] },
   {
     key: 'people', icon: '👥', label: 'לקוחות ופניות', pages: [
-      { to: '/admin/manage/customers', label: 'לקוחות' },
-      { to: '/admin/manage/tickets', label: 'פניות', badge: true },
-      { to: '/admin/manage/games', label: 'כל המשחקים' },
+      { to: '/admin/customers', label: 'לקוחות' },
+      { to: '/admin/tickets', label: 'פניות', badge: true },
+      { to: '/admin/games', label: 'כל המשחקים' },
     ],
   },
   {
     key: 'sales', icon: '💰', label: 'מכירות', pages: [
-      { to: '/admin/manage/sales', label: 'מכירות והכנסות' },
-      { to: '/admin/manage/products', label: 'מחירים וחבילות' },
-      { to: '/admin/manage/coupons', label: 'קופונים' },
+      { to: '/admin/sales', label: 'מכירות והכנסות' },
+      { to: '/admin/products', label: 'מחירים וחבילות' },
+      { to: '/admin/coupons', label: 'קופונים' },
     ],
   },
   {
     key: 'content', icon: '🎨', label: 'תוכן והגדרות', pages: [
-      { to: '/admin/manage/landing', label: 'דף הנחיתה' },
-      { to: '/admin/manage/blog', label: 'בלוג' },
-      { to: '/admin/manage/ideas', label: 'רשימות רעיונות' },
-      { to: '/admin/manage/flow', label: 'מהלך הצגת השאלות' },
-      { to: '/admin/manage/legal', label: 'מסמכים משפטיים' },
+      { to: '/admin/landing', label: 'דף הנחיתה' },
+      { to: '/admin/blog', label: 'בלוג' },
+      { to: '/admin/ideas', label: 'רשימות רעיונות' },
+      { to: '/admin/flow', label: 'מהלך הצגת השאלות' },
+      { to: '/admin/legal', label: 'מסמכים משפטיים' },
       // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)
       { href: '/screen/demos', label: 'הדמיות מסך ↗' },
     ],
   },
   {
     key: 'mail', icon: '✉️', label: 'מיילים', pages: [
-      { to: '/admin/manage/mail-log', label: 'מיילים שנשלחו' },
-      { to: '/admin/manage/mail', label: 'נוסח המיילים' },
+      { to: '/admin/mail-log', label: 'מיילים שנשלחו' },
+      { to: '/admin/mail', label: 'נוסח המיילים' },
     ],
   },
   {
     key: 'logs', icon: '🛡️', label: 'יומנים וארכיון', pages: [
-      { to: '/admin/manage/logins', label: 'כניסות והרשמות' },
-      { to: '/admin/manage/audit', label: 'יומן פעולות' },
-      { to: '/admin/manage/archive', label: 'ארכיון' },
+      { to: '/admin/logins', label: 'כניסות והרשמות' },
+      { to: '/admin/audit', label: 'יומן פעולות' },
+      { to: '/admin/archive', label: 'ארכיון' },
     ],
   },
 ];

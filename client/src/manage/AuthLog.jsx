@@ -96,7 +96,7 @@ export function AuthTable({ rows, compact = false }) {
             {!compact && (
               <td>
                 {r.account_id && r.account_name != null
-                  ? <Link to={`/admin/manage/customers/${r.account_id}`}>{r.account_name || r.email}</Link>
+                  ? <Link to={`/admin/customers/${r.account_id}`}>{r.account_name || r.email}</Link>
                   : null}
                 {r.email ? <div className={r.account_id && r.account_name != null ? 'sub-note' : ''} dir="ltr">{r.email}</div> : (!r.account_id && '—')}
               </td>

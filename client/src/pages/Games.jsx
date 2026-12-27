@@ -59,7 +59,7 @@ export default function Games() {
     try {
       const r = await api('/api/admin/ideas/from-game', { method: 'POST', body: { game_id: g.id } });
       toast(r.updated ? 'המשחק המוכן עודכן' : 'נוצר משחק מוכן (מושבת) – הוסיפי תיאור והפעילי אותו בניהול › רשימות רעיונות');
-      navigate(`/admin/manage/ideas/${r.pack.id}`);
+      navigate(`/admin/ideas/${r.pack.id}`);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -93,7 +93,7 @@ export default function Games() {
               </select>
             </label>
           )}
-          <button className="btn btn-primary" onClick={() => navigate('/admin/games/new')}>+ משחק חדש</button>
+          <button className="btn btn-primary" onClick={() => navigate('/games/new')}>+ משחק חדש</button>
         </div>
       </div>
 
@@ -108,7 +108,7 @@ export default function Games() {
                   {d?.settings?.logo ? <GameLogo file={d.settings.logo} view={d.settings.logo_view} /> : <LogoIcon size={42} />}
                 </span>
                 <div className="gc-title">
-                  <h2><Link to={`/admin/games/${g.id}/edit`}>{g.name}</Link></h2>
+                  <h2><Link to={`/games/${g.id}/edit`}>{g.name}</Link></h2>
                   <div className="gc-meta">
                     <span className={`badge status-${g.status}`}>{STATUS[g.status]}</span>
                     {g.plan && <span className="badge plan-badge">{PLAN_LABEL[g.plan] || g.plan}{g.max_players ? ` · עד ${g.max_players}` : ''}</span>}
@@ -128,11 +128,11 @@ export default function Games() {
               </p>
               {items.length > 0 && <div className="flow"><FlowStrip items={items} chapters={d.chapters} compact /></div>}
               <footer className="gc-actions">
-                <Link className="btn btn-gold btn-sm" to={`/admin/host/${g.id}`}>▶ לוח המנחה</Link>
-                <Link className="btn btn-outline btn-sm" to={`/admin/games/${g.id}/edit`}>עריכה</Link>
+                <Link className="btn btn-gold btn-sm" to={`/host/${g.id}`}>▶ לוח המנחה</Link>
+                <Link className="btn btn-outline btn-sm" to={`/games/${g.id}/edit`}>עריכה</Link>
                 <a className="btn btn-ghost btn-sm" href={screenUrl(g.id, d?.screen_key)} target="_blank" rel="noreferrer">מסך ↗</a>
                 <div className="gc-more">
-                  <Link className="link-quiet" to={`/admin/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
+                  <Link className="link-quiet" to={`/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
                   {isAdmin && owner === 'mine' && items.length > 0 && (
                     <button type="button" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">כמשחק מוכן</button>
                   )}
@@ -147,7 +147,7 @@ export default function Games() {
         <div className="card empty">
           עוד אין משחקים.
           <div style={{ marginTop: 12 }}>
-            <button className="btn btn-primary" onClick={() => navigate('/admin/games/new')}>יצירת המשחק הראשון</button>
+            <button className="btn btn-primary" onClick={() => navigate('/games/new')}>יצירת המשחק הראשון</button>
           </div>
           {ready.length > 0 && <div className="sub-note" style={{ marginTop: 10 }}>או קבלו משחק מוכן מהרשימה למטה – בלחיצה אחת</div>}
         </div>

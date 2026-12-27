@@ -178,11 +178,21 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'כתובת לא ק�
 
 // קידום בגוגל: מפת האתר (הדפים הציבוריים שמוצגים כרגע) והנחיות לסורקים (services/seo.js)
 const seo = require('./services/seo');
+const visits = require('./services/visits');
 app.get('/sitemap.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(seo.sitemap(seo.siteUrl(req))));
 app.get('/robots.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(seo.robots(seo.siteUrl(req))));
 // מנועי AI: תקציר האתר (llms.txt), ופיד RSS של הבלוג
 app.get('/llms.txt', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('text/plain; charset=utf-8').send(seo.llms(seo.siteUrl(req))));
 app.get('/blog/rss.xml', (req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/rss+xml').send(seo.rss(seo.siteUrl(req))));
+
+// כתובות ישנות (‎/admin/account → ‎/account, ‎/admin/manage → ‎/admin…) – הפניה קבועה, כולל מה שאחרי ה-?
+const { moved } = require('./services/sitePaths');
+app.get('/admin/{*rest}', (req, res, next) => {
+  const to = moved(req.path.replace(/\/+$/, ''));
+  if (!to) return next();
+  const q = req.originalUrl.indexOf('?');
+  res.redirect(301, to + (q < 0 ? '' : req.originalUrl.slice(q)));
+});
 
 // אתר הריאקט הבנוי (npm run build). כל כתובת אחרת מחזירה את index.html והריאקט מנתב בעצמו.
 // index.html לא מוגש כקובץ סטטי (index: false): השרת מכניס לתוכו את נתוני הפתיחה, כדי שהדף לא יהבהב.
@@ -209,6 +219,12 @@ app.get('/{*splat}', async (req, res) => {
   // מאמר שהכתובת שלו שונתה – הפניה קבועה לכתובת החדשה (שומרת את הדירוג בגוגל)
   if (head?.redirect) return res.redirect(301, head.redirect);
   if (page.robots) res.set('X-Robots-Tag', page.robots);
+  // מונה הכניסות: רק דפים ציבוריים קיימים, ובלי המנהלת. תקלה בספירה לא מפילה את הדף
+  if (page.status === 200 && head && !req.session?.admin && req.method === 'GET' && !/prefetch|prerender/.test(req.get('sec-purpose') || req.get('purpose') || '')) {
+    try {
+      visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host') });
+    } catch (err) { console.error('visits', err); }
+  }
   res.status(page.status).set('Cache-Control', 'no-store').type('html').send(html);
 });
 

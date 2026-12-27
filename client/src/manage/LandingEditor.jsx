@@ -201,7 +201,7 @@ export default function LandingEditor() {
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>שמירה</button>
         </div>
       )}
-      <p className="hint">החבילות עצמן וההגדרה אם יש ניסיון חינם (ובעקבותיה כרטיס הניסיון באזור המחירים) – ב<Link to="/admin/manage/products">מחירים וחבילות</Link>.</p>
+      <p className="hint">החבילות עצמן וההגדרה אם יש ניסיון חינם (ובעקבותיה כרטיס הניסיון באזור המחירים) – ב<Link to="/admin/products">מחירים וחבילות</Link>.</p>
     </form>
   );
 }

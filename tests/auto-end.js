@@ -44,7 +44,7 @@ const count = (table, id) => db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHER
 function run() {
   // מיגרציה
   const migrated = db.prepare(`SELECT * FROM games WHERE join_code = '1111'`).get();
-  check('migration: touched_at backfilled from created_at', migrated && migrated.touched_at === '2020-01-01 10:00:00', migrated);
+  check('migration: touched_at backfilled from created_at', migrated && migrated.touched_at === migrated.created_at, migrated);
 
   const qid = Number(db.prepare(`INSERT INTO questions (text, type, options) VALUES ('שאלה', 'choice', ?)`)
     .run(JSON.stringify([{ text: 'א', percent: 100 }, { text: 'ב', percent: 0 }])).lastInsertRowid);

@@ -28,12 +28,12 @@ export default function Contact() {
           <h1>צור קשר</h1>
           <p className="subtitle">הפניות שלך והמענים שקיבלת. המענים נשלחים גם למייל שלך</p>
         </div>
-        <Link className="btn btn-primary" to="/admin/contact/new">+ פנייה חדשה</Link>
+        <Link className="btn btn-primary" to="/tickets/new">+ פנייה חדשה</Link>
       </div>
       {!items ? <p className="subtitle">טוען…</p> : !items.length ? (
         <div className="card empty">
           עוד לא שלחת פניות.
-          <div style={{ marginTop: 12 }}><Link className="btn btn-primary" to="/admin/contact/new">כתיבת פנייה</Link></div>
+          <div style={{ marginTop: 12 }}><Link className="btn btn-primary" to="/tickets/new">כתיבת פנייה</Link></div>
         </div>
       ) : (
         <div className="card table-wrap">
@@ -46,7 +46,7 @@ export default function Contact() {
                 <tr key={t.id} className={t.customer_unread ? 'is-unread' : ''}>
                   <td className="num">{t.id}</td>
                   <td>
-                    <Link to={`/admin/contact/${t.id}`}>{t.subject}</Link>
+                    <Link to={`/tickets/${t.id}`}>{t.subject}</Link>
                     {t.customer_unread && <span className="badge ticket-new">מענה חדש</span>}
                     <div className="sub-note ticket-preview">{t.preview}</div>
                   </td>
@@ -81,7 +81,7 @@ export function ContactNew() {
     try {
       const { ticket } = await api('/api/tickets', { method: 'POST', body: messagePayload(form, files) });
       toast('הפנייה נשלחה. נחזור אליך בהקדם');
-      navigate(`/admin/contact/${ticket.id}`, { replace: true });
+      navigate(`/tickets/${ticket.id}`, { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -92,7 +92,7 @@ export function ContactNew() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/contact" className="crumbs">צור קשר ‹</Link>
+          <Link to="/tickets" className="crumbs">צור קשר ‹</Link>
           <h1>פנייה חדשה</h1>
           <p className="subtitle">נחזור אליך במייל, וכל ההתכתבות תישמר כאן</p>
         </div>
@@ -120,7 +120,7 @@ export function ContactNew() {
         </div>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy || !form.subject.trim() || !form.body.trim()}>{busy ? 'שולח…' : 'שליחת הפנייה'}</button>
-          <Link className="btn btn-ghost" to="/admin/contact">ביטול</Link>
+          <Link className="btn btn-ghost" to="/tickets">ביטול</Link>
         </div>
       </form>
     </>
@@ -154,7 +154,7 @@ export function ContactTicket() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/contact" className="crumbs">צור קשר ‹</Link>
+          <Link to="/tickets" className="crumbs">צור קשר ‹</Link>
           <h1>{t.subject}</h1>
           <p className="subtitle">פנייה #{t.id} · {t.topic_label} · נפתחה {fmtDateTime(t.created_at)}</p>
         </div>
@@ -199,7 +199,7 @@ function RequestProgress({ ticket, messages }) {
           <span>{r.coupon_used ? 'הקופון מומש והחבילה פעילה 🎉' : 'התשלום אושר! קוד הקופון שלך:'}</span>
           <span className="code-chip">{r.coupon_code}</span>
           {!r.coupon_used && (
-            <Link className="btn btn-primary btn-sm" to={`/admin/account?buy=${r.product_id}&code=${encodeURIComponent(r.coupon_code)}`}>
+            <Link className="btn btn-primary btn-sm" to={`/account?buy=${r.product_id}&code=${encodeURIComponent(r.coupon_code)}`}>
               למימוש הקוד
             </Link>
           )}
