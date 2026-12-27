@@ -36,7 +36,9 @@
 }
 .ln-root *, .ln-root *::before, .ln-root *::after { box-sizing: border-box; }
 .ln-root h1, .ln-root h2, .ln-root h3 { font-family: var(--ln-head); margin: 0; line-height: 1.2; }
-.ln-root a { color: var(--ln-navy); }
+/* קישורים: קו דק ושקט בצבע הטקסט, שמתחזק כשעומדים עליו (אותו סגנון ב-classic.css) */
+.ln-root a { color: var(--ln-navy); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); transition: text-decoration-color .15s; }
+.ln-root a:hover { text-decoration-color: currentColor; }
 .ln-root :focus-visible {
   outline: 3px solid var(--ln-hot);
   outline-offset: 3px;
@@ -455,8 +457,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-auth-btn:disabled { opacity: .6; cursor: default; transform: none; }
 .ln-auth-accept { display: flex; align-items: flex-start; gap: .55rem; font-size: .95rem; font-weight: 400; cursor: pointer; }
 .ln-auth-accept input { flex: none; width: 18px; height: 18px; margin: .25rem 0 0; accent-color: var(--ln-hot); }
-.ln-root :is(.ln-auth-accept, .ln-auth-foot) a { font-weight: 700; color: var(--ln-navy); text-decoration-color: var(--ln-hot); text-underline-offset: 3px; }
-.ln-root :is(.ln-auth-accept, .ln-auth-foot) a:hover { color: var(--ln-boil); }
+.ln-root :is(.ln-auth-accept, .ln-auth-foot) a { font-weight: 700; color: var(--ln-navy); }
 .ln-auth-foot {
   display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem;
   margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--ln-line); font-size: .95rem; color: var(--ln-muted);
@@ -716,7 +717,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 /* ---------- קישורים לדפים (בדף הבית) ---------- */
 .ln-explore {
   list-style: none; padding: 0; margin: 2rem 0 0;
-  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); grid-auto-rows: 1fr;
 }
 .ln-root a.ln-explore-card {
   position: relative; display: flex; flex-direction: column; gap: .4rem; height: 100%;
@@ -741,24 +742,35 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-footer { background: var(--ln-deep); color: #CFC8B8; padding-block: 2rem; }
 .ln-footer-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .ln-footer-nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
-.ln-root .ln-footer-nav a { color: var(--ln-cream); }
-.ln-root .ln-footer-nav a:hover { color: var(--ln-warm); }
+.ln-root .ln-footer-nav a { color: var(--ln-cream); text-decoration: none; }
+.ln-root .ln-footer-nav a:hover { color: #fff; text-decoration: underline 1px; }
 .ln-copy { margin: 0; font-size: .9rem; }
 
 /* ---------- הבלוג (Blog.jsx, ובשרת – services/blog.js) ---------- */
 .ln-blog { max-width: 50rem; padding-block: 1.5rem 3.5rem; }
 .ln-crumbs ol { display: flex; flex-wrap: wrap; gap: .2rem; margin: 0 0 1.2rem; padding: 0; list-style: none; font-size: .92rem; color: var(--ln-muted); }
 .ln-crumbs li + li::before { content: '‹'; margin-inline: .35rem; color: var(--ln-gold); }
+.ln-root .ln-crumbs a { color: inherit; text-decoration: none; }
+.ln-root .ln-crumbs a:hover { color: var(--ln-navy); text-decoration: underline 1px; }
 .ln-blog-title { color: var(--ln-navy); font-size: clamp(1.8rem, 4.2vw, 2.6rem); }
 .ln-blog-meta { margin: .5rem 0 0; color: var(--ln-muted); font-size: .95rem; }
-.ln-blog-list { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.ln-blog-list { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1.25rem; grid-auto-rows: 1fr; }
 .ln-blog-card, .ln-blog-list > li > article {
   background: var(--ln-paper); border: 1px solid var(--ln-line); border-radius: var(--ln-radius);
   padding: 1.2rem 1.4rem; box-shadow: var(--ln-shadow);
 }
 .ln-blog-list :is(h2, h3) { font-size: 1.3rem; }
 .ln-root .ln-blog-list :is(h2, h3) a { color: var(--ln-navy); text-decoration: none; }
-.ln-root .ln-blog-list :is(h2, h3) a:hover { text-decoration: underline; text-decoration-color: var(--ln-hot); }
+/* כל הכרטיס לחיץ: הקישור שבכותרת נמתח על כולו. כל הכרטיסים באותו גובה, והתאריך תמיד בתחתית */
+.ln-blog-card { position: relative; height: 100%; display: flex; flex-direction: column; transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.ln-blog-card :is(h2, h3) a::after { content: ''; position: absolute; inset: 0; border-radius: var(--ln-radius); }
+.ln-root .ln-blog-card :is(h2, h3) a:focus-visible { outline: none; }
+.ln-root .ln-blog-card :is(h2, h3) a:focus-visible::after { outline: 3px solid var(--ln-frozen); outline-offset: -3px; }
+/* תקציר ארוך נחתך ב-4 שורות – שלא ימתח את כל הכרטיסים */
+.ln-blog-card > p:not(.ln-blog-meta) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.ln-blog-card .ln-blog-meta { margin-top: auto; padding-top: .8rem; }
+@media (hover: hover) { .ln-blog-card:hover { transform: translateY(-3px); border-color: var(--ln-gold-l); box-shadow: 0 4px 8px rgba(27, 42, 65, .05), 0 18px 40px rgba(27, 42, 65, .14); } }
+.ln-blog-card:active { transform: scale(.99); }
 .ln-blog-list p { margin: .5rem 0 0; }
 .ln-blog-article header { margin-bottom: 1.4rem; }
 .ln-blog-article section { margin-top: 2.2rem; scroll-margin-top: 5rem; }
@@ -767,7 +779,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-blog-article p { margin: 0 0 .9rem; }
 .ln-blog-article :is(ul, ol) { margin: 0 0 1rem; padding-inline-start: 1.4rem; }
 .ln-blog-article li { margin-bottom: .45rem; }
-.ln-root .ln-blog-article a { color: var(--ln-navy); font-weight: 700; text-decoration-color: var(--ln-hot); text-underline-offset: 3px; }
+.ln-root .ln-blog-article a { color: var(--ln-navy); font-weight: 700; }
 .ln-blog-summary {
   padding: 1.1rem 1.3rem; border-radius: var(--ln-radius); background: var(--ln-paper);
   border-inline-start: 5px solid var(--ln-hot); box-shadow: var(--ln-shadow);
@@ -798,7 +810,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-blog-cover { margin: 0 0 1.4rem; }
 .ln-blog-cover img { display: block; width: 100%; height: auto; border-radius: var(--ln-radius); box-shadow: var(--ln-shadow); }
 .ln-blog-thumb { display: block; width: calc(100% + 2.8rem); max-width: none; height: auto; aspect-ratio: 1200 / 630; object-fit: cover;
-  margin: -1.2rem -1.4rem .9rem; border-radius: var(--ln-radius) var(--ln-radius) 0 0; }
+  flex: none; margin: -1.2rem -1.4rem .9rem; border-radius: var(--ln-radius) var(--ln-radius) 0 0; }
 .ln-blog-card { overflow: hidden; }
 @media (min-width: 700px) { .ln-blog .ln-blog-list:not(.ln-blog-related .ln-blog-list) { grid-template-columns: 1fr 1fr; } }
 .ln-blog-related .ln-blog-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
@@ -842,7 +854,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
     animation: none !important;
     transition: none !important;
   }
-  .ln-btn:hover, .ln-price-card:hover, .ln-feature:hover, .ln-root a.ln-explore-card:hover { transform: none; }
+  .ln-btn:hover, .ln-blog-card:hover, .ln-blog-card:active, .ln-price-card:hover, .ln-feature:hover, .ln-root a.ln-explore-card:hover { transform: none; }
 }
 
 /* ===== מצב "בקרוב" ===== */

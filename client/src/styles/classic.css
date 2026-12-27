@@ -47,7 +47,8 @@ h1, h2, h3 { font-family: var(--font-head); color: var(--navy); margin: 0; line-
 h1 { font-size: 2rem; font-weight: 700; }
 h2 { font-size: 1.4rem; font-weight: 700; }
 h2 small { font-size: .8em; color: var(--muted); font-weight: 500; }
-a { color: var(--navy); }
+a { color: var(--navy); text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); }
+a:hover { text-decoration-color: currentColor; }
 [hidden] { display: none !important; }
 kbd {
   font: 600 .72rem var(--font-body); padding: 1px 6px; border-radius: 4px; margin-inline-start: 6px;
@@ -383,7 +384,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .gc-head { display: flex; justify-content: space-between; gap: 10px; }
 .gc-head h2 { font-size: 1.3rem; }
 .gc-head h2 a { text-decoration: none; }
-.gc-head h2 a:hover { text-decoration: underline; text-decoration-color: var(--gold); }
+.gc-head h2 a:hover { text-decoration: underline 1px; }
 .gc-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: .88rem; color: var(--muted); }
 .gc-id { color: var(--gold); font-family: var(--font-head); }
 .gc-summary { margin: 0; font-weight: 600; color: var(--navy); }
@@ -2388,7 +2389,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .coupon-cell .code-chip { white-space: nowrap; }
 .coupon-cell .sub-note { margin-top: 5px; }
 .state-cell { display: flex; align-items: center; gap: 8px; }
-.uses-link { font-weight: 800; color: var(--navy); white-space: nowrap; text-decoration-color: var(--gold-soft); text-underline-offset: 3px; }
+.uses-link { font-weight: 800; color: var(--navy); white-space: nowrap; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); text-underline-offset: 3px; }
 .uses-bar { display: block; width: 56px; height: 4px; margin-top: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .uses-bar i { display: block; height: 100%; border-radius: inherit; background: var(--fire-grad); }
 
@@ -2481,7 +2482,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .dash-card-sub { color: var(--muted); font-size: .88rem; font-weight: 600; }
 .dash-count { min-width: 26px; padding: 0 8px; border-radius: 99px; background: var(--fire-grad); color: #2A1000; font-weight: 800; text-align: center; }
 .dash-more { align-self: flex-start; margin-top: auto; padding-top: 12px; font-size: .88rem; font-weight: 700; color: var(--navy); text-decoration: none; }
-.dash-more:hover { text-decoration: underline; text-decoration-color: var(--gold); }
+.dash-more:hover { text-decoration: underline 1px; }
 .dash-empty { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 10px; text-align: center; color: var(--muted); }
 .dash-empty > span { margin-bottom: 4px; font-size: 2rem; }
 .dash-empty b { color: var(--navy); }
@@ -2536,7 +2537,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .live-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-list li { padding: 10px 12px; border-radius: 12px; border: 1px solid #FFE0C2; background: linear-gradient(to left, #FFF4E8, #FFFFFF); }
 .live-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--navy); text-decoration: none; }
-.live-name:hover { text-decoration: underline; text-decoration-color: var(--gold); }
+.live-name:hover { text-decoration: underline 1px; }
 .live-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: .8rem; color: var(--muted); }
 .live-meta a { color: var(--muted); }
 
@@ -2551,7 +2552,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .feed li.is-ticket .feed-ic { background: #F4F1FB; }
 .feed-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; }
-a.feed-text:hover { color: var(--navy); text-decoration: underline; text-decoration-color: var(--gold); }
+a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
 .feed-text small { color: var(--muted); }
 .feed-when { font-size: .78rem; color: var(--muted); }
 .feed-amount { flex: none; font-size: .92rem; font-weight: 800; color: var(--navy); }
@@ -2675,7 +2676,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .game-card .flow-strip, .game-card > .flow { margin-bottom: 14px; }
 .gc-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; flex-basis: 100%; font-size: .9rem; }
 .gc-more > * { font: 600 .92rem var(--font-body); }
-.gc-more button { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--gold-soft); }
+.gc-more button { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); }
 .gc-more .gc-del { color: #A3203A; margin-inline-start: auto; }
 
 /* ---------- לוגו אישי למשחק (עורך המשחק) ---------- */
