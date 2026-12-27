@@ -2621,16 +2621,7 @@ a.feed-text:hover { color: var(--navy); text-decoration: underline; text-decorat
 .be-savebar.is-clean { opacity: .85; }
 .be-savebar .btn-outline { color: #fff; border-color: rgba(255, 255, 255, .6); background: transparent; }
 
-/* ---------- שורת הדפים של האזור האישי (מתחת לתפריט העליון האחיד) ---------- */
-.areabar { background: linear-gradient(180deg, #0E1120, #161B2E); color: var(--cream); position: relative; }
-.areabar::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--thermo-grad); }
-.areabar-inner { width: min(1120px, 100% - 2rem); margin-inline: auto; display: flex; align-items: center; gap: 16px; padding-bottom: 3px; }
 html:has(.ln-header.is-static) { --top-h: 0px; }
-@media (max-width: 900px) {
-  /* בטלפון הקישורים בתוך ההמבורגר – נשאר רק הפס */
-  .areabar-inner { display: none; }
-  .areabar { height: 3px; }
-}
 
 /* ---------- רשימות בחירה (select) ---------- */
 select:not([multiple], [size]) {

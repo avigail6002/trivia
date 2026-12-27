@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
-import { AreaLinks, useTicketBadge } from '../components/areaNav.jsx';
+import { AreaLinks } from '../components/areaNav.jsx';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
@@ -10,7 +10,7 @@ import '../styles/landing.css';
 
 // התפריט העליון – אותו רכיב בדיוק בכל האתר: דף הנחיתה, הבלוג (Blog.jsx), הכניסה וההרשמה (Login.jsx)
 // והאזור האישי והניהול (components/Layout.jsx), כדי שלא יקפוץ במעבר ביניהם. התחתית – של הדפים הציבוריים.
-// מי שמחובר/ת: בהמבורגר מופיעים גם הדפים של האזור האישי.
+// הסרגל עצמו (גובה, לוגו, כפתורים) קבוע, ורק הקישורים מתחלפים: באתר – דפי האתר, ובאזור האישי (area) – הדפים שלו.
 // בטלפון ובחלון צר (עד 900px) הקישורים לדפים מתקפלים לתפריט "המבורגר": כפתור ☰ שפותח רשימה מתחת לסרגל.
 // הכפתור נגיש (aria-expanded / aria-controls), Escape ולחיצה מחוץ לתפריט סוגרים אותו, ומעבר דף סוגר אותו מעצמו
 
@@ -26,11 +26,9 @@ export function useLanding() {
 // הדפים שבתפריט: הדפים המוצגים, בלי מה שהוסתר מהתפריט בעורך
 export const navPages = (c) => PAGES.filter((p) => c.pageShown(p.id)).filter((p) => c.show(`nav.${p.id}`));
 
-// badge – מונה הפניות, כשהדף כבר טען אותו (Layout). pinned=false – הסרגל לא נשאר צמוד בגלילה (לוח המנחה)
-export default function SiteHeader({ badge: given = null, pinned = true }) {
+// area – האזור האישי והניהול. badge – מונה הפניות (Layout). pinned=false – הסרגל לא נשאר צמוד בגלילה (לוח המנחה)
+export default function SiteHeader({ area = false, badge = null, pinned = true }) {
   const { account, isAdmin, logout, ready: authReady } = useAuth() || {};
-  const loaded = useTicketBadge(Boolean(account) && !given);
-  const badge = given || loaded;
   const navigate = useNavigate();
   const { c, ready } = useLanding();
   const cfg = usePublicData('config', '/api/public/config');
@@ -59,6 +57,7 @@ export default function SiteHeader({ badge: given = null, pinned = true }) {
   }, [open]);
 
   const leave = async () => { await logout(); navigate('/login'); };
+  const hasMenu = area || links.length > 0;
   const loggedOut = authReady && ready && !account;
 
   return (
@@ -67,18 +66,12 @@ export default function SiteHeader({ badge: given = null, pinned = true }) {
         <Link to="/" className="ln-brand" aria-label="7-בום – דף הבית">
           <Logo7Boom height={48} animated title="7-בום" />
         </Link>
-        {links.length > 0 && (
-          <nav id={menuId} className="ln-nav ln-nav-pages" aria-label="ניווט ראשי" data-open={open || undefined}>
-            {links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
+        {hasMenu && (
+          <nav id={menuId} className="ln-nav ln-nav-pages" aria-label={area ? 'האזור האישי' : 'ניווט ראשי'} data-open={open || undefined}>
+            {area ? <AreaLinks isAdmin={isAdmin} badge={badge} /> : links.map((p) => <NavLink key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</NavLink>)}
             {/* בטלפון צר מאוד "כניסה" עוברת מהסרגל לתוך התפריט */}
-            {loggedOut && <NavLink to="/login" className="ln-menu-login">{c.t('nav.login')}</NavLink>}
-            {account && (
-              <div className="ln-menu-area" role="group" aria-label="האזור שלי">
-                <b>האזור שלי</b>
-                <AreaLinks isAdmin={isAdmin} badge={badge} />
-                <button type="button" onClick={leave}>יציאה</button>
-              </div>
-            )}
+            {!area && loggedOut && <NavLink to="/login" className="ln-menu-login">{c.t('nav.login')}</NavLink>}
+            {account && <button type="button" className="ln-menu-out" onClick={leave}>יציאה</button>}
           </nav>
         )}
         {/* מצב הכניסה או התוכן עוד לא ידועים (קורה רק כשהם לא הגיעו בתוך הדף) – בלי כפתורים, כדי שלא יתחלפו */}
@@ -86,14 +79,16 @@ export default function SiteHeader({ badge: given = null, pinned = true }) {
           {!authReady || !ready ? null : account ? (
             <>
               <button type="button" className="ln-nav-out" onClick={leave}>יציאה</button>
-              <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.account')}</Link>
+              {area
+                ? <NavLink to="/admin/account" className="ln-btn ln-btn-primary ln-btn-sm ln-nav-mine" title={account.email}>החשבון שלי</NavLink>
+                : <Link to="/admin" className="ln-btn ln-btn-primary ln-btn-sm ln-nav-mine">{c.t('nav.account')}</Link>}
             </>
           ) : (<>
             <NavLink to="/login" className="ln-nav-login">{c.t('nav.login')}</NavLink>
             {!closed && c.show('nav.signup') && <NavLink to="/signup" className="ln-btn ln-btn-primary ln-btn-sm">{c.t('nav.signup')}</NavLink>}
           </>)}
         </div>
-        {links.length > 0 && (
+        {hasMenu && (
           <button
             ref={buttonRef}
             type="button"

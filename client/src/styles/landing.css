@@ -80,11 +80,17 @@
 .ln-header-site { min-height: 64px; }
 /* פס הגלילה לא מזיז את התפריט במעבר בין דף קצר לארוך */
 html:has(.ln-header) { scrollbar-gutter: stable; }
-.ln-nav-out, .ln-menu-area button {
+.ln-nav-out, .ln-menu-out {
   font: 600 1rem/1.65 var(--ln-body); color: var(--ln-gold-l); background: none; border: 0; padding: 0; cursor: pointer;
 }
-.ln-nav-out:hover, .ln-menu-area button:hover { color: var(--ln-warm); }
-.ln-menu-area { display: none; }
+.ln-nav-out:hover, .ln-menu-out:hover { color: var(--ln-warm); }
+/* הכפתור של מי שמחובר/ת ("לאזור שלי" / "החשבון שלי") – אותו רוחב, כדי ששום דבר בסרגל לא יזוז */
+.ln-nav-mine { min-width: 8.6rem; }
+@media (min-width: 901px) {
+  .ln-menu-out { display: none; }
+  /* תמיד שורה אחת – הגובה לא משתנה */
+  .ln-header .ln-header-site, .ln-header-site .ln-nav { flex-wrap: nowrap; white-space: nowrap; }
+}
 /* ---------- תפריט המבורגר (SiteHeader.jsx) ---------- */
 /* במחשב: הכפתור מוסתר, והקישור "כניסה" שבתוך התפריט לא מוצג (הוא כבר בצד) */
 .ln-burger, .ln-root .ln-nav .ln-menu-login { display: none; }
@@ -127,9 +133,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   }
   .ln-root .ln-header-site .ln-nav-pages > a:last-child { border-bottom: 0; }
   .ln-nav-out { display: none; }
-  .ln-menu-area { display: flex; flex-direction: column; order: -1; margin: .5rem 0 .4rem; padding: .6rem .9rem .3rem; border-radius: 12px; background: rgba(255, 255, 255, .06); }
-  .ln-menu-area > b { color: var(--ln-warm); font-size: .95rem; }
-  .ln-menu-area button { text-align: start; padding: .85rem .4rem; font-size: 1.1rem; }
+  .ln-menu-out { text-align: start; padding: .85rem .4rem; font-size: 1.1rem; }
   .ln-root .ln-header-site .ln-nav-pages a[aria-current='page'] { text-decoration: none; box-shadow: inset -4px 0 0 var(--ln-warm); padding-inline-start: .9rem; }
 }
 /* טלפון צר מאוד: "כניסה" עוברת לתוך התפריט, וההרשמה נשארת בסרגל */
