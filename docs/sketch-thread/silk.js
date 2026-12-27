@@ -18,17 +18,17 @@ void main(){ vT=T; vq=q; vz=p.z; vec2 c=(p.xy+uOff.xy)/uRes; gl_Position=vec4(c.
   const FS = `#version 300 es
 precision highp float; in vec3 vT; in vec4 vq; in float vz; uniform float uFlat; uniform vec2 uM; out vec4 o; ${COLOR}
 void main(){ if(uFlat>.5){ o=vec4(vq.y,0.,0.,1.); return; }
- float s=vq.x; vec3 T=normalize(vT); vec3 side=normalize(vec3(-T.y,T.x,0.)+1e-5); vec3 up=normalize(cross(T,side)); if(up.z<0.) up=-up;
+ float s=vq.x*smoothstep(1.5,7.,2./max(fwidth(vq.x),1e-3)); vec3 T=normalize(vT); vec3 side=normalize(vec3(-T.y,T.x,0.)+1e-5); vec3 up=normalize(cross(T,side)); if(up.z<0.) up=-up;
  vec3 n=normalize(side*s*.9+up*sqrt(max(1.-s*s*.81,.05)));
  vec3 L=normalize(vec3(-.45+uM.x*.35,-.75+uM.y*.2,.62)), h=normalize(L+vec3(0,0,1));
  float th=dot(T,h), sp=pow(max(1.-th*th,0.),26.), sp2=pow(max(1.-th*th,0.),5.);
  float df=max(dot(n,L),0.);
- vec3 c=pal(vq.y,.18+vq.z*.34+sp2*.42); c*=.62+.46*df+.10*sp2;
+ vec3 c=pal(vq.y,.08+vq.z*.60+sp2*.42); float lt=smoothstep(.22,.42,vq.y)*(1.-smoothstep(.62,.85,vq.y)); c*=mix(.62,.74,lt)+mix(.46,.26,lt)*df+.10*sp2;
  c*=mix(.80,1.,smoothstep(-260.,120.,vz));
  c+=mix(vec3(.75,.90,1.),vec3(1.,.86,.62),vq.y)*sp*.42*(.4+.6*(1.-s*s));
- o=vec4(min(c,1.),1.); }`;
+ float al=sqrt(vq.w); o=vec4(min(c,1.)*al,al); }`;
   const HVS = `#version 300 es
-layout(location=0) in vec4 p; layout(location=1) in vec2 q; uniform vec2 uRes; uniform vec4 uOff; out vec4 v; void main(){ v=vec4(q,p.w,1.); vec2 c=(p.xy+uOff.xy)/uRes; gl_Position=vec4(c.x*2.-1.,1.-c.y*2.,clamp(-(p.z+20.)/1600.,-.98,.98),1.); }`;
+layout(location=0) in vec4 p; layout(location=1) in vec2 q; uniform vec2 uRes; uniform vec4 uOff; out vec4 v; void main(){ v=vec4(q,p.w,1.); vec2 c=(p.xy+uOff.xy)/uRes; gl_Position=vec4(c.x*2.-1.,1.-c.y*2.,clamp(-(p.z+60.)/1600.,-.98,.98),1.); }`;
   const HFS = `#version 300 es
 precision highp float; in vec4 v; uniform float uFlat; out vec4 o; ${COLOR}
 void main(){ float r=length(v.xy); if(r>1.) discard; if(uFlat>.5){ o=vec4(v.z,0.,0.,1.); return; } float k=clamp(.62-v.y*.32-v.x*.12,0.,1.); float al=clamp((1.-r)/max(fwidth(r),1e-4),0.,1.); o=vec4(min(pal(v.z,k)*(.86+.2*k),1.)*al,al); }`;
@@ -66,9 +66,9 @@ void main(){ vec4 s=texture(uT,uv+uO); float t=s.r/max(s.a,.02); float a=s.a*.30
       const tone = (Math.sin(j * 12.9898) * 43758.5453) % 1, tv = Math.abs(tone);
       for (let i = 0; i < M; i++) {
         const o = (j * M + i) * 5, a = (j * M + Math.max(0, i - 1)) * 5, b = (j * M + Math.min(M - 1, i + 1)) * 5;
-        let tx = P[b] - P[a], ty = P[b + 1] - P[a + 1]; const tz = P[b + 2] - P[a + 2], l = Math.hypot(tx, ty) || 1e-4, nx = -ty / l, ny = tx / l, w = P[o + 3] / 2;
+        let tx = P[b] - P[a], ty = P[b + 1] - P[a + 1]; const tz = P[b + 2] - P[a + 2], l = Math.hypot(tx, ty) || 1e-4, nx = -ty / l, ny = tx / l, w0 = P[o + 3], w = Math.max(w0, 1.3) / 2, al = Math.min(1, w0 / 1.3);
         const v = (j * M + i) * 2 * F;
-        for (let s = 0; s < 2; s++) { const q = v + s * F, d = s ? 1 : -1; V[q] = P[o] + nx * w * d; V[q + 1] = P[o + 1] + ny * w * d; V[q + 2] = P[o + 2]; V[q + 3] = tx; V[q + 4] = ty; V[q + 5] = tz; V[q + 6] = d; V[q + 7] = P[o + 4]; V[q + 8] = tv; V[q + 9] = 0; }
+        for (let s = 0; s < 2; s++) { const q = v + s * F, d = s ? 1 : -1; V[q] = P[o] + nx * w * d; V[q + 1] = P[o + 1] + ny * w * d; V[q + 2] = P[o + 2]; V[q + 3] = tx; V[q + 4] = ty; V[q + 5] = tz; V[q + 6] = d; V[q + 7] = P[o + 4]; V[q + 8] = tv; V[q + 9] = al; }
       }
       const e = (j * M + M - 1) * 5, r = heads[j]; for (let c = 0; c < 4; c++) { const x = c & 1 ? 1 : -1, y = c & 2 ? 1 : -1; HV.set([P[e] + x * r, P[e + 1] + y * r, P[e + 2], P[e + 4], x, y], (j * 4 + c) * 6); }
     }
@@ -90,6 +90,6 @@ void main(){ vec4 s=texture(uT,uv+uO); float t=s.r/max(s.a,.02); float a=s.a*.30
     gl.useProgram(C.p); gl.bindTexture(gl.TEXTURE_2D, fb[0].t); gl.uniform1i(C.uT, 0); gl.uniform2f(C.uO, -10 / W, 26 / H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); pass(0, 0, 0, m); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
-  const slower = () => { if (quality > 0.55) { quality *= 0.8; resize(); } };
+  const slower = () => { if (quality > 0.64) { quality *= 0.8; resize(); } };
   return { P, heads, N, M, draw, resize, slower };
-})(100, 160);
+})(100, innerWidth < 700 ? 128 : 160);

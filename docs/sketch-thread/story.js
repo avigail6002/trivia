@@ -20,20 +20,20 @@ const PATH_A = [1, 3, 5, 6], PATH_B = [6, 1, 5, 8, 3, 6];
 $('#wells').innerHTML = MINES.map((_, i) => `<span><small>${i + 1}</small><em style="font-style:normal"></em></span>`).join('');
 $('#slots').innerHTML = '<b></b>'.repeat(5);
 $('#pad').innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'go'].map((k) => (k === 'go' ? '<button type="button" class="go" data-k="go">נחשו</button>' : k === 'del' ? '<button type="button" class="del" data-k="del" aria-label="מחיקה">מחק</button>' : `<button type="button" data-k="${k}">${k}</button>`)).join('');
-const el = { code: $$('.code b'), cols: $('#cols'), lanes: $$('#cols div'), wells: $$('#wells span'), em: $$('#wells em'), tray: $('#wells'), trayq: $$('#trayq span'), slots: $$('#slots b'), slotRow: $('#slots'), swap: $$('#swap > div'), num: $('#num'), word: $('#word'), guess: $('.guess'), ask: $('.ask'), under: $('.under'), bang: $('#bang'), caps: $$('#caps > div'), forms: $('#forms'), show: $('.show'), rows: $$('.lists a'), peek: $('#peek h2'), end: $('[data-spot=end]'), bar: $('#bar') };
+const el = { code: $$('.code b'), cols: $('#cols'), lanes: $$('#cols div'), wells: $$('#wells span'), em: $$('#wells em'), cta: $('.hero .cta'), tray: $('#wells'), trayq: $$('#trayq span'), slots: $$('#slots b'), slotRow: $('#slots'), swap: $$('#swap > div'), num: $('#num'), word: $('#word'), guess: $('.guess'), ask: $('.ask'), under: $('.under'), bang: $('#bang'), caps: $$('#caps > div'), forms: $('#forms'), show: $('.show'), rows: $$('.lists a'), peek: $('#peek h2'), end: $('[data-spot=end]'), bar: $('#bar') };
 
 // ---------- כלים לציור צורות ----------
 const shape = () => ({ P: new Float32Array(N * M * 5), h: new Float32Array(N) });
 const put = (s, j, i, x, y, z, w, t) => { const o = (j * M + i) * 5, P = s.P; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = w; P[o + 4] = t; };
 // עקומה חלקה דרך נקודות, דגומה במרחקים שווים. knots – איפה כל נקודה נמצאת על העקומה (0 עד 1)
-function curve(pts, n = 400) {
+function curve(pts, soft = 0, n = 400) {
   const q = [], seglen = [0], K = pts.length - 1, at = (i) => pts[clamp(i, 0, K)];
-  for (let i = 0; i < K; i++) for (let s = 0; s < 40; s++) { const t = s / 40, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], f = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); q.push([f(0), f(1)]); }
+  for (let i = 0; i < K; i++) for (let s = 0; s < 40; s++) { const t = s / 40, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], f = soft ? (k) => ((1 - t) ** 3 * a[k] + (3 * t ** 3 - 6 * t * t + 4) * b[k] + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * c[k] + t ** 3 * d[k]) / 6 : (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); q.push([f(0), f(1)]); }
   q.push(pts[K]); for (let i = 1; i < q.length; i++) seglen.push(seglen[i - 1] + hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
   const L = seglen.at(-1) || 1, X = new Float32Array(n + 1), Y = new Float32Array(n + 1); let k = 0;
   for (let i = 0; i <= n; i++) { const d = L * i / n; while (k < q.length - 2 && seglen[k + 1] < d) k++; const f = clamp((d - seglen[k]) / ((seglen[k + 1] - seglen[k]) || 1)); X[i] = mix(q[k][0], q[k + 1][0], f); Y[i] = mix(q[k][1], q[k + 1][1], f); }
   const r = [0, 0, 0, 0];
-  return { L, knots: pts.map((_, i) => seglen[i * 40] / L), at(u) { const f = clamp(u) * n, i = min(floor(f), n - 1), g = f - i; r[0] = mix(X[i], X[i + 1], g); r[1] = mix(Y[i], Y[i + 1], g); const a = max(0, i - 3), b = min(n, i + 4), dx = X[b] - X[a], dy = Y[b] - Y[a], l = hypot(dx, dy) || 1; r[2] = -dy / l; r[3] = dx / l; return r; } };
+  return { L, knots: pts.map((_, i) => seglen[i * 40] / L), at(u) { const f = clamp(u) * n, i = min(floor(f), n - 1), g = f - i; r[0] = mix(X[i], X[i + 1], g); r[1] = mix(Y[i], Y[i + 1], g); const m = soft ? 10 : 3, a = max(0, i - m), b = min(n, i + m + 1), dx = X[b] - X[a], dy = Y[b] - Y[a], l = hypot(dx, dy) || 1; r[2] = -dy / l; r[3] = dx / l; return r; } };
 }
 // סרט: מאה חוטים זה לצד זה לאורך עקומה, עם פיתול בעומק
 function band(s, c, o) {
@@ -74,13 +74,13 @@ function buildForms() {
   seats.forEach(([x, y], j) => { const sx = cx + (x - cx) / span * sh.w * 0.8; for (let i = 0; i < M; i++) { const u = i / (M - 1), e = u * u * (3 - 2 * u); put(A, j, i, mix(sx, x, e * mix(1, 0.75 + 0.25 * u, 1)), mix(y0 + 4, y, mix(u, u ** 0.8, 0.6)), -j * 0.5, 1.5, mix(0.30, 0.62 + 0.38 * rnd(j, 2), u)); } A.h[j] = hr; });
   // 24: שני מחנות
   const B = shape(), rg = min(h * 0.045, w * 0.026, 16), gx = tall ? w * 0.16 : min(w * 0.12, 130), hh = h * 0.8;
-  cords(B, 24, (g, u) => { const sd = g % 2 ? 1 : -1, k = floor(g / 2), row = k % 6, col = floor(k / 6), v = row / 5 - 0.5, ex = cx + sd * (gx + col * rg * 3.6 - cos(v * PI) * gx * 0.45), ey = cy + v * hh + (col ? hh / 12 : 0), sx = cx + sd * W * 0.6, sy2 = cy + v * h * 0.25 + sd * h * 0.22, e = ss(0, 1, u); return [mix(sx, ex, u), mix(sy2, ey, e) + sin(u * PI * 2) * h * 0.05 * sd, k * 3]; }, 2.1, 2.6, (g, u) => (g % 2 ? mix(0.18, 0.0, u) : mix(0.82, 1, u)), rg);
+  cords(B, 24, (g, u) => { const sd = g % 2 ? 1 : -1, k = floor(g / 2), row = k % 6, col = floor(k / 6), v = row / 5 - 0.5, ex = cx + sd * (gx + col * rg * 3.6 - cos(v * PI) * gx * 0.45), ey = cy + v * hh + (col ? hh / 12 : 0), sx = sd > 0 ? W * 1.06 : -W * 0.06, sy2 = cy + v * h * 0.25 + sd * h * (tall ? 0.22 : -0.30), e = ss(0, 1, u); return [mix(sx, ex, u), mix(sy2, ey, e) + sin(u * PI * 2) * h * 0.05 * sd, k * 3]; }, 2.1, 2.6, (g, u) => (g % 2 ? mix(0.18, 0.0, u) : mix(0.82, 1, u)), rg);
   // 8: סביב שולחן, והחוטים נארגים למפה במרכז
-  const Cc = shape(), R = min(h * 0.44, w * 0.42), heat = [0.95, 0.1, 0.7, 0.3, 1, 0.2, 0.85, 0.5];
-  cords(Cc, 8, (g, u) => { const a = g / 8 * TAU + 0.39 + (1 - u) * 3.3, r = R * (0.10 + 0.90 * u ** 0.75) * (1 + 0.05 * sin(u * 9 + g)); return [cx + cos(a) * r * (tall ? 1 : 1.25), cy + sin(a) * r * 0.94, sin(u * 12 + g * 1.7) * 14]; }, 5, 3.4, (g, u) => mix(0.5, heat[g], ss(0.1, 0.8, u)), min(R * 0.13, 30));
+  const Cc = shape(), R = min(h * 0.44, w * 0.42), heat = [0.95, 0.1, 0.7, 0.16, 1, 0.2, 0.85, 0.5];
+  cords(Cc, 8, (g, u) => { const e = ss(0.5, 1, u), a = g / 8 * TAU + 0.39 - (1 - e) * 0.55 - (1 - min(1, u / 0.62)) * 2.1, r = R * mix(0.56 + 0.035 * sin(u * 11 + g * PI), 1, e); return [cx + cos(a) * r * (tall ? 1 : 1.18), cy + sin(a) * r * 0.94, sin(u * 11 + g * PI) * 16 * (1 - e) + e * 30]; }, 5, 3.4, (g, u) => mix(0.62, heat[g], ss(0.1, 0.8, u)), min(R * 0.13, 30));
   // 2: שני חבלים שזורים זה בזה
-  const Dd = shape(), ax = min(w * 0.30, 330);
-  cords(Dd, 2, (g, u) => { const sd = g ? 1 : -1, x = mix(cx + sd * (W * 0.56), cx - sd * ax, u), q = (x - cx) / ax, env = 0.35 + 0.65 * ss(1.9, 0.2, Math.abs(q)); return [x, cy + sd * cos(q * PI * 1.5) * h * 0.24 * env * (0.75 + 0.25 * q * sd), cos(q * PI * 1.5 + PI / 2) * 60 * sd + ss(0.86, 0.95, u) * 90]; }, min(13, w * 0.022), 3.4, (g, u) => (g ? mix(0.30, 0.02, u) : mix(0.62, 1, u)), min(h * 0.085, 40));
+  const Dd = shape(), ax = min(w * 0.30, 330), tw = tall ? 1 : 1.5;
+  cords(Dd, 2, (g, u) => { const sd = g ? 1 : -1, x = mix(sd > 0 ? W * 1.05 : -W * 0.05, cx - sd * ax, u), q = (x - cx) / ax, env = 0.35 + 0.65 * ss(1.9, 0.2, Math.abs(q)); return [x, cy + sd * cos(q * PI * tw) * h * (tall ? 0.15 : 0.24) * env * (0.75 + 0.25 * q * sd), cos(q * PI * tw + PI / 2) * 60 * sd + ss(0.86, 0.95, u) * 90]; }, min(13, w * 0.022), 3.4, (g, u) => (g ? mix(0.30, 0.02, u) : mix(0.62, 1, u)), min(h * 0.085, 40));
   F.who = [A, B, Cc, Dd];
 }
 function measure() {
@@ -89,17 +89,17 @@ function measure() {
   for (const id of ['phone', 'boom', 'play']) G[id] = place(sp(id), st(id));
   G.screen = place($('#screen'), st('answer')); G.lanes = el.lanes.map((e) => place(e, st('answer'))); G.q = place($('#screen .q'), st('answer')).h + 34;
   G.wells = el.wells.map((e) => place(e, st('mines')));
-  const X = (a) => a.map(([x, y]) => [x * W, y * H]);
-  F.hero = curve(wide ? X([[-0.10, 0.70], [0.03, 0.36], [0.20, 0.17], [0.38, 0.25], [0.44, 0.55], [0.28, 0.80], [0.085, 0.66], [0.15, 0.37], [0.35, 0.36], [0.475, 0.70], [0.40, 1.16]]) : X([[-0.15, 0.78], [0.10, 0.60], [0.45, 0.545], [0.80, 0.63], [0.78, 0.80], [0.45, 0.85], [0.28, 0.74], [0.50, 0.66], [0.92, 0.78], [1.18, 1.02]]));
+  const ct = place(el.cta, st('hero')), X = (a) => a.map(([x, y]) => [x * W, y * H]), low = (ct.y + ct.h / 2 + min(W, H) * 0.17) / H, Xm = (a) => X(a.map(([x, y]) => [x, low + (y - 0.545) * (1 - low) / 0.42]));
+  F.hero = curve(wide ? X([[-0.10, 0.70], [0.03, 0.36], [0.20, 0.17], [0.38, 0.25], [0.44, 0.55], [0.28, 0.80], [0.085, 0.66], [0.15, 0.37], [0.35, 0.36], [0.475, 0.70], [0.40, 1.16]]) : Xm([[-0.15, 0.78], [0.10, 0.60], [0.45, 0.545], [0.80, 0.63], [0.78, 0.80], [0.45, 0.85], [0.28, 0.74], [0.50, 0.66], [0.92, 0.78], [1.18, 1.02]]), 1);
   // השפופרת, והחוט המסולסל שיוצא ממנה
   { const g = G.phone, r = min(g.r * 0.95, g.w * 0.62), an = -0.5, rot = ([x, y]) => [g.x + (x * cos(an) - y * sin(an)) * r - (wide ? 0 : 0), g.y - r * 0.06 + (x * sin(an) + y * cos(an)) * r];
     const body = [[0.40, -0.78], [0.18, -0.78], [-0.02, -0.76], [-0.22, -0.60], [-0.31, -0.28], [-0.31, 0.16], [-0.22, 0.48], [-0.02, 0.64], [0.18, 0.66], [0.40, 0.66]].map(rot); F.hand = curve(body); G.hr = r;
     const e = body.at(-1); F.cord = curve([e, [e[0] + r * 0.18, e[1] + r * 0.16], [e[0] + r * 0.02, H * 0.97], [e[0] - r * 0.55, H * 1.12]]); }
   F.a = curve(PATH_A.map((i) => [G.wells[i].x, G.wells[i].y])); F.b = curve(PATH_B.map((i) => [G.wells[i].x, G.wells[i].y]));
-  F.seven = curve([[-0.60, -0.36], [-0.56, -0.60], [-0.30, -0.64], [0.05, -0.60], [0.40, -0.64], [0.60, -0.60], [0.50, -0.36], [0.24, 0.02], [0.05, 0.40], [-0.03, 0.86]]);
+  F.seven = curve([[-0.62, -0.28], [-0.62, -0.50], [-0.56, -0.68], [-0.36, -0.68], [-0.05, -0.62], [0.28, -0.66], [0.60, -0.70], [0.66, -0.66], [0.58, -0.44], [0.36, -0.08], [0.16, 0.28], [0.05, 0.60], [0.02, 0.95]], 1);
   const rg = document.createRange(); rg.selectNodeContents(el.peek); G.peekW = rg.getBoundingClientRect().width;
   buildAnswer(); buildForms();
-  const y = scrollY; scenes.forEach((s) => { const a = s.el.getBoundingClientRect(); s.a = a.top + y; s.b = s.a + a.height - H; s.p = -1; if (s.id === 'peek') { s.a -= H * 0.25; s.b = max(s.a + 1, a.bottom + y - H * 0.8); } if (s.id === 'end') s.a -= H * 0.35; });
+  const y = scrollY; scenes.forEach((s) => { const a = s.el.getBoundingClientRect(); s.a = a.top + y; s.top = s.a; s.b = s.a + a.height - H; s.p = -1; if (s.id === 'peek') { s.a -= H * 0.25; s.b = max(s.a + 1, a.bottom + y - H * 0.42); } if (s.id === 'end') s.a -= H * 0.10; });
   const mx = document.documentElement.scrollHeight - innerHeight, l = scenes.at(-1); l.a = min(l.a, mx - 2); l.b = mx; first = true; wake();
 }
 
@@ -117,10 +117,10 @@ const scenes = [
   { id: 'hero', alive: 1, at(p, s) { const q = min(W, H), k = wide ? 1 : 0.8, ph = time * 0.22 + p * 1.3; return band(s, F.hero, { W: (u) => q * k * (0.05 + 0.40 * sin(PI * clamp(u * 1.02)) ** 1.5 * (1 - 0.35 * ss(0.38, 0.5, u) * ss(0.74, 0.62, u)) * (0.72 + 0.28 * sin(u * 9 + 1))), phi: (u, v) => 1.15 * sin(u * 7.2 + ph) + v * (1.5 + 0.7 * sin(u * 5 - ph * 0.7)) + 0.35, z: (u) => sin(u * 8.2 + 0.4) * 150, t: (u, v) => clamp(0.02 + 0.30 * ss(0.05, 0.55, u) + 0.16 * (v + 0.5) + 0.72 * ss(0.62, 1, u + v * 0.12)) }); } },
 
   { id: 'phone', at(p, s) {
-    const r = G.hr, hot = 0.05 + p * 0.12, cut = 0.44, turns = 5;
+    const r = G.hr, hot = 0.05 + p * 0.12, cut = 0.36, turns = M > 130 ? 8 : 6;
     for (let i = 0; i < M; i++) { const u = i / (M - 1), a = u < cut ? F.hand.at(u / cut) : F.cord.at((u - cut) / (1 - cut)), [x, y, nx, ny] = a, h = u / cut;
-      const cup = max(ss(0.24, 0.10, h), ss(0.76, 0.90, h)), wd = u < cut ? r * mix(0.30, 0.60, cup) * (1 - 0.88 * ss(0.985, 1, h)) * mix(0.75, 1, ss(0, 0.03, h)) : r * 0.05, q = u < cut ? 0 : (u - cut) / (1 - cut), co = ss(0, 0.12, q) * r * 0.10, th = q * TAU * turns, z = u < cut ? 40 : sin(th) * 40;
-      for (let j = 0; j < N; j++) { const v = j / (N - 1) - 0.5, f = u < cut ? v * 1.9 * mix(0.9, 1, cup) : q * 30, d = v * wd * cos(f); put(s, j, i, x + nx * d + nx * cos(th) * co - ny * sin(th) * co * 0.75, y + ny * d + ny * cos(th) * co + nx * sin(th) * co * 0.75, z - Math.abs(v) * wd * 0.8 + v * 3, max(1.2, wd / N * 1.7), clamp(hot + 0.20 * (0.5 + v) + (u > cut ? 0.12 : 0))); } }
+      const cup = max(ss(0.24, 0.10, h), ss(0.76, 0.90, h)), wd = u < cut ? r * mix(0.30, 0.60, cup) * Math.sqrt(max(0.004, 1 - (1 - min(1, h / 0.10, (1 - h) / 0.10)) ** 3.5)) : r * 0.05, q = u < cut ? 0 : (u - cut) / (1 - cut), co = ss(0, 0.12, q) * r * 0.12, th = q * TAU * turns, z = u < cut ? 40 : sin(th) * 40;
+      for (let j = 0; j < N; j++) { const v = j / (N - 1) - 0.5, f = u < cut ? v * 1.9 * mix(0.9, 1, cup) : q * 30, d = u < cut ? v * wd * cos(f) : cos(v * TAU) * wd * 0.6; put(s, j, i, x + nx * d + nx * cos(th) * co - ny * sin(th) * co * 0.75, y + ny * d + ny * cos(th) * co + nx * sin(th) * co * 0.75, u < cut ? z - Math.abs(v) * wd * 0.8 + v * 3 : z + sin(v * TAU) * wd * 0.6, max(1.2, wd / N * 1.7), clamp(hot + 0.20 * (0.5 + v) + (u > cut ? 0.12 : 0))); } }
     s.h.fill(0); return s;
   }, dom(p) { const n = floor(seg(p, 0.08, 0.72) * 4.01); el.code.forEach((e, i) => { set(e, i < n ? '4815'[i] : ''); e.classList.toggle('in', i < n); }); } },
 
@@ -143,7 +143,7 @@ const scenes = [
     pick(el.swap, word ? 1 : 0); pick(el.trayq, word ? 1 : 0); el.tray.classList.toggle('letters', word); el.slotRow.style.opacity = word ? 1 : 0;
     el.wells.forEach((e, i) => { set(el.em[i], word ? LETTERS[i] : MINES[i]); const a = PATH_A.indexOf(i), b = PATH_B.lastIndexOf(i);
       e.classList.toggle('hot', word ? b > 0 && b <= n : a >= 0 && a <= n && a < 3 && p > 0.02); e.classList.toggle('cold', !word && a === 3 && p > 0.35); });
-    el.slots.forEach((e, i) => set(e, word && i < n ? 'משפחה'[i] : ''));
+    el.slots.forEach((e, i) => { const f = word && i < n; set(e, f ? 'משפחה'[i] : ''); e.classList.toggle('in', f); });
   } },
 
   { id: 'boom', at(p, s) {
@@ -167,7 +167,7 @@ const scenes = [
   { id: 'play', alive: 1, at(p, s) {
     const g = G.play, t = heatNow, A = g.h * mix(0.07, 0.36, t), sp = time * mix(0.35, 1.5, t), x0 = -60, x1 = wide ? g.x + g.w * 0.62 : W + 40;
     for (let j = 0; j < N; j++) { const v = j / (N - 1) - 0.5; for (let i = 0; i < M; i++) { const u = i / (M - 1), env = ss(1, 0.7, u), th = u * 8.5 - sp + v * mix(1.2, 3.4, t); put(s, j, i, mix(x0, x1, u) + v * 14, g.y + env * (sin(th) * A * (0.72 + 0.28 * cos(v * 5 + u * 3)) + v * g.h * mix(0.16, 0.36, t)) + v * 10, cos(th) * 80, mix(2, 2.8, t) * ss(1, 0.94, u), clamp(t + v * 0.22 + 0.08 * sin(th))); } s.h[j] = 0; }
-    if (party > 0) burst(s, g.x, g.y, H * 0.62, sin(PI * min(1, (1 - party) * 1.02)) ** 0.6);
+    if (party > 0) burst(s, g.x, g.y, wide ? min(H * 0.62, g.w * 1.15) : H * 0.62, sin(PI * min(1, (1 - party) * 1.02)) ** 0.6);
     return s;
   } },
 
@@ -179,7 +179,7 @@ const scenes = [
 
   { id: 'end', alive: 1, live: 1, at(p, s) {
     const g = live(el.end), r = min(g.w * 0.66, g.h * 0.60), c = F.seven, ph = time * 0.35;
-    for (let i = 0; i < M; i++) { const u = i / (M - 1), [x, y, nx, ny] = c.at(u), wd = r * (0.10 + 0.34 * ss(0, 0.16, u) * mix(1, 0.72, ss(0.38, 0.48, u) * ss(0.62, 0.5, u))) * mix(1, 0.34, ss(0.72, 1, u));
+    for (let i = 0; i < M; i++) { const u = i / (M - 1), [x, y, nx, ny] = c.at(u), wd = r * (0.10 + 0.34 * ss(0, 0.16, u) * mix(1, 0.34, ss(0.28, 0.45, u) * ss(0.68, 0.52, u))) * mix(1, 0.30, ss(0.66, 1, u)) * Math.sqrt(max(0.004, 1 - (1 - min(1, u / 0.05, (1 - u) / 0.05)) ** 2));
       for (let j = 0; j < N; j++) { const v = j / (N - 1) - 0.5, f = 0.55 * sin(u * 6 + ph) + v * (1.3 + 0.5 * sin(u * 8 - ph)), d = v * wd * cos(f); put(s, j, i, g.x + x * r + nx * d, g.y - r * 0.05 + y * r + ny * d, v * wd * sin(f) + u * 60, max(1.3, wd / N * 1.7), clamp(mix(1, 0.02, ss(0.45, 1, u + v * 0.12)) - 0.10 * (v + 0.5) + 0)); } }
     s.h.fill(0); return s;
   } },
@@ -195,6 +195,9 @@ function blend(s, a, b, k) {
   return s;
 }
 
+// בזמן מעבר כל צורה נגללת יחד עם הבמה שלה, כדי שהחוטים לא יתנתקו מהמסך או מהמקשים
+function shift(s, d) { if (d) for (let o = 1; o < s.P.length; o += 5) s.P[o] += d; }
+
 // ---------- הלולאה: עובדת רק כשמשהו זז ----------
 const S1 = shape(), S2 = shape(), OUT = { P: Silk.P, h: Silk.heads };
 let sy = scrollY, raf = 0, prev = 0, slow = 0, lag = null;
@@ -202,13 +205,13 @@ const mouse = [0, 0], mt = [0, 0], ROOM = [[241, 245, 249], [249, 248, 246], [25
 let warm = -1;
 function frame(now) {
   raf = 0; const gap = now - prev, dt = clamp(gap / 1000, 0.001, 0.05); prev = now;
-  if (gap > 46 && gap < 400) { if (++slow > 16) { slow = 0; Silk.slower(); } } else slow = max(0, slow - 0.3);
-  const ease = (c) => (calm.matches || first ? 1 : 1 - Math.exp(-dt * c)); if (!calm.matches) time += dt;
+  if (gap > 27 && gap < 400) { if (++slow > 16) { slow = 0; Silk.slower(); } } else slow = max(0, slow - 0.3);
+  const ease = (c) => (calm.matches || first ? 1 : 1 - Math.exp(-dt * c)); const rest = clamp((16000 - (now - touched)) / 2500); if (!calm.matches) time += dt * rest;
   const y = scrollY; sy += (y - sy) * ease(11); if (Math.abs(y - sy) < 0.3) sy = y;
   mouse[0] += (mt[0] - mouse[0]) * ease(5); mouse[1] += (mt[1] - mouse[1]) * ease(5);
   let i = max(0, scenes.findLastIndex((x) => sy >= x.a)); const A = scenes[i], B = scenes[i + 1], tr = B && sy > A.b, k = tr ? seg(sy, A.b, B.a) : 0;
   const wantT = guessT ?? 0.05; heatNow += (wantT - heatNow) * ease(3.2); party = max(0, party - dt / 2.2);
-  if (!tr) { A.at(seg(sy, A.a, A.b), OUT); } else if (calm.matches) { (k < 0.5 ? A : B).at(k < 0.5 ? 1 : 0, OUT); } else { A.at(1, S1); B.at(0, S2); blend(OUT, S1, S2, k); }
+  if (!tr) { A.at(seg(sy, A.a, A.b), OUT); } else if (calm.matches) { (k < 0.5 ? A : B).at(k < 0.5 ? 1 : 0, OUT); } else { A.at(1, S1); B.at(0, S2); shift(S1, A.live ? 0 : A.b - sy); shift(S2, B.live ? 0 : B.top - sy); blend(OUT, S1, S2, k); }
   // בהצצה לבלוג החוט עובר ברכות משורה לשורה
   if (A.id === 'peek' && !tr) { if (lag && !first) { const e = ease(12); let mv = 0; for (let n = 0; n < lag.length; n++) { const d = OUT.P[n] - lag[n]; if (n % 997 === 0) mv += Math.abs(d); lag[n] += d * e; } OUT.P.set(lag); if (mv > 1) wake(); } else lag = Float32Array.from(OUT.P); } else lag = null;
   const heat = clamp(sy / max(1, scenes.at(-1).a)); if (Math.abs(heat - warm) > 0.003 || first) { warm = heat; const z = heat < 0.5 ? 0 : 1, c = ROOM[z].map((v, n) => Math.round(mix(v, ROOM[z + 1][n], heat * 2 - z))); document.documentElement.style.setProperty('--room', `rgb(${c})`); }
@@ -217,35 +220,38 @@ function frame(now) {
   el.bar.classList.toggle('top', sy < H * 0.5);
   Silk.draw(mouse); first = false;
   const moving = Math.abs(y - sy) + (Math.abs(mt[0] - mouse[0]) + Math.abs(mt[1] - mouse[1])) * 60 + Math.abs(wantT - heatNow) * 100 > 0.4 || party > 0;
-  if (moving || (!calm.matches && !document.hidden && (A.alive || (B && k > 0 && B.alive)))) wake();
+  if (moving || (!calm.matches && rest > 0 && !document.hidden && (A.alive || (B && k > 0 && B.alive)))) wake();
 }
+let touched = performance.now(); const stir = () => { touched = performance.now(); wake(); };
 function wake() { if (!raf) raf = requestAnimationFrame(frame); }
-addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
+addEventListener('scroll', stir, { passive: true }); document.addEventListener('visibilitychange', stir);
 let rw = 0, lastW = 0; addEventListener('resize', () => { clearTimeout(rw); rw = setTimeout(() => { if (innerWidth !== lastW || matchMedia('(hover: hover)').matches) { lastW = innerWidth; measure(); } else { Silk.resize(); wake(); } }, 80); });
-addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || calm.matches) return; mt[0] = (e.clientX / W) * 2 - 1; mt[1] = (e.clientY / H) * 2 - 1; wake(); }, { passive: true });
+addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || calm.matches) return; mt[0] = (e.clientX / W) * 2 - 1; mt[1] = (e.clientY / H) * 2 - 1; stir(); }, { passive: true });
 
-const burger = $('.burger'), menu = $('#menu'), openMenu = (o) => { menu.classList.toggle('open', o); burger.setAttribute('aria-expanded', o); };
+const burger = $('.burger'), menu = $('#menu'), openMenu = (o, focus) => { const was = menu.classList.contains('open'); menu.classList.toggle('open', o); burger.setAttribute('aria-expanded', o); if (o) menu.querySelector('a').focus({ preventScroll: true }); else if (was && focus) burger.focus(); };
+menu.addEventListener('focusout', (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget) && e.relatedTarget !== burger) openMenu(false); });
 burger.addEventListener('click', () => openMenu(!menu.classList.contains('open'))); menu.addEventListener('click', () => openMenu(false));
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#bar')) openMenu(false); });
 
 // ---------- תורכם ----------
 let secret = 1 + floor(Math.random() * 100), typed = '', tries = 0;
-const sayN = $('#say b'), sayT = $('#say span'), win = $('#win');
+const sayN = $('#say b'), sayT = $('#say span'), win = $('#win'), askLine = $('#ask'), won = (o) => { win.hidden = !o; askLine.style.visibility = o ? 'hidden' : ''; };
+let byKey = false;
 function tell(n, t) { sayN.textContent = n; sayT.textContent = t; }
 function press(k) {
   if (k === 'del') { typed = typed.slice(0, -1); tell(typed || '?', 'הקישו מספר ולחצו נחשו'); return; }
-  if (k !== 'go') { const v = String(Number(typed + k)); if (Number(v) > 100) { tell(typed, 'רק עד 100. לחצו נחשו או מחק'); return; } typed = v === '0' ? '' : v; win.hidden = true; tell(typed || '?', 'לחצו נחשו'); return; }
+  if (k !== 'go') { const v = String(Number(typed + k)); if (Number(v) > 100) { tell(typed, 'רק עד 100. לחצו נחשו או מחק'); return; } typed = v === '0' ? '' : v; const again = guessT === 1; if (again) { guessT = null; won(false); wake(); } tell(typed || '?', again ? 'מספר חדש. לחצו נחשו' : 'לחצו נחשו'); return; }
   if (!typed) { tell('?', 'קודם מקישים מספר בין 1 ל-100'); return; }
   const n = Number(typed), d = Math.abs(n - secret); typed = ''; tries++;
-  if (!d) { guessT = 1; tell(n, `בום! ${tries === 1 ? 'בניחוש ראשון' : `אחרי ${tries} ניחושים`}`); win.hidden = false; if (!calm.matches) party = 1; secret = 1 + floor(Math.random() * 100); tries = 0; }
+  if (!d) { guessT = 1; tell(n, `בום! ${tries === 1 ? 'בניחוש ראשון' : `אחרי ${tries} ניחושים`}`); won(true); if (!calm.matches) party = 1; secret = 1 + floor(Math.random() * 100); tries = 0; }
   else { const s = [[3, 'רותח', 0.93], [8, 'חם', 0.75], [18, 'פושר', 0.5], [35, 'קר', 0.24], [100, 'קפוא', 0.02]].find((x) => d <= x[0]); guessT = s[2]; tell(n, `${s[1]}. נסו שוב`); }
-  wake();
+  stir();
 }
-$('#pad').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.k; if (k) press(k); });
+$('#pad').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.k; if (k) { byKey = false; press(k); } });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') openMenu(false);
+  if (e.key === 'Escape') openMenu(false, true);
   const s = scenes.find((x) => x.id === 'play'); if (sy < s.a - H * 0.3 || sy > s.b + H * 0.3 || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); else if (e.key === 'Enter' && typed && !e.target.closest('a')) { e.preventDefault(); press('go'); }
+  if (/^\d$/.test(e.key)) { byKey = true; press(e.key); } else if (e.key === 'Backspace') press('del'); else if (e.key === 'Enter' && typed && !e.target.closest('a') && (byKey || !e.target.closest('button'))) { e.preventDefault(); press('go'); }
 });
 
 lastW = innerWidth; measure(); document.fonts?.ready.then(measure); addEventListener('load', measure);
