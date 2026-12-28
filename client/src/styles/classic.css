@@ -2729,3 +2729,21 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .vs-list li > * { position: relative; }
 .vs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px) { .vs-two { grid-template-columns: 1fr; } }
+
+/* כניסות לאתר: רשימת הכניסות */
+.vs-log-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 12px 0; }
+.vs-log-bar .vs-range { flex-wrap: wrap; }
+.vs-mine { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.vs-mine input { width: 18px; height: 18px; margin: 0; }
+.vs-log .vs-path { max-width: 260px; overflow-wrap: anywhere; }
+.vs-log td .badge { margin-inline-end: 6px; }
+@media (max-width: 700px) {
+  /* בטלפון: כל כניסה בשתי שורות – הדף והשעה, ומתחתיהם המקור, המכשיר ומי */
+  .vs-log .table, .vs-log .table tbody { display: block; min-width: 0; }
+  .vs-log .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vs-log .table tr { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line, #E3E7F0); }
+  .vs-log .table td { display: block; padding: 0; border: 0; font-size: .9rem; min-width: 0; }
+  .vs-log .table td:nth-child(1) { grid-area: 1 / 3; text-align: end; color: var(--muted); }
+  .vs-log .table td:nth-child(2) { grid-area: 1 / 1 / 2 / 3; font-weight: 700; max-width: none; }
+  .vs-log .table td:nth-child(5) { overflow-wrap: anywhere; text-align: end; }
+}

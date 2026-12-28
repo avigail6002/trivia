@@ -476,6 +476,17 @@ const SCHEMA = {
     hash TEXT NOT NULL,                                 -- גיבוב עם מפתח יומי אקראי, לא כתובת IP
     PRIMARY KEY (day, hash)
   )`,
+  // רשימת הכניסות: שורה לכל כניסה, נמחקת אחרי 30 יום. בלי כתובת IP. מייל – רק דרך החשבון, למי שהיה מחובר
+  visit_log: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    at         TEXT NOT NULL DEFAULT (il_now()),
+    path       TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    device     TEXT NOT NULL DEFAULT '',                -- phone | tablet | computer
+    browser    TEXT NOT NULL DEFAULT '',
+    account_id INTEGER,                                 -- החשבון המחובר, אם היה
+    mine       INTEGER NOT NULL DEFAULT 0               -- 1 = מכשיר שהמנהלת סימנה "המכשיר שלי"
+  )`,
 };
 const TABLES = Object.keys(SCHEMA);
 
@@ -699,6 +710,7 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_ticket_files_ticket ON ticket_files (ticket_id);
   CREATE INDEX IF NOT EXISTS idx_auth_events_at ON auth_events (at);
   CREATE INDEX IF NOT EXISTS idx_auth_events_account ON auth_events (account_id);
+  CREATE INDEX IF NOT EXISTS idx_visit_log_at ON visit_log (at);
   CREATE INDEX IF NOT EXISTS idx_mail_log_at ON mail_log (at);
   CREATE INDEX IF NOT EXISTS idx_mail_log_account ON mail_log (account_id);
   CREATE INDEX IF NOT EXISTS idx_mail_log_ticket ON mail_log (ticket_id);
