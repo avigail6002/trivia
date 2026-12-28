@@ -1,4 +1,4 @@
-// הכוכב שמלווה את הגלילה בדף הבית (landingMotion.js): טיפת הקרח שנושרת מהלוגו, מתחממת בדרך, ובסוף – בום.
+// ה-💥 של כותרת דף הבית, חי: בוער מרגע הטעינה, יוצא ללוות את הגלילה (landingMotion.js), ובסוף – בום.
 // ציור אחד קטן ב-WebGL שזז עם הדף, ושובל ניצוצות ב-Canvas. דקורציה בלבד: בלי WebGL הדף עובד בדיוק אותו דבר.
 
 const FRAG = `precision highp float;
@@ -6,31 +6,32 @@ varying vec2 v; uniform float t, heat, dark;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a*n(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return s; }
+// צורת ה-💥: קוצים באורכים שונים, וכל אחד מתארך ומתקצר לבדו כמו לשון אש. מחזיר את הרדיוס בכיוון a
+float spikes(float a, float seed, float live){
+  float n0 = 12., u = (a / 6.28318 + .5) * n0, i = floor(u), f = fract(u);
+  float c = .5 + (h(vec2(i, seed)) - .5) * .34;                       // הקודקוד לא בדיוק באמצע
+  float k = f < c ? f / c : (1. - f) / (1. - c);
+  float len = mix(.74, 1., h(vec2(i, seed + 7.))) * (mod(i, 2.) < .5 ? 1. : .8);
+  len *= 1. + live * (n(vec2(i * 3.7, t * 2.3 + seed)) - .5) * .55;
+  return mix(.40, len, pow(k, 1.25));
+}
 void main(){
-  float r = length(v), R = .3; vec2 d = v / max(r, .001);
-  // גוף הכדור: נקודה על כדור מסתובב
-  float z = sqrt(max(0., 1. - (r*r)/(R*R))); vec2 q = v / (R * (.55 + .45*z));
-  float tex = fbm(q*1.15 + vec2(t*.10, -t*.05)), vein = 1. - abs(2.*fbm(q*1.45 + tex*1.5 - t*.07) - 1.);
-  float body = smoothstep(R, R - .018, r), rim = pow(1. - z, 2.2);
-  // קרח: שקיפות, שוליים בוהקים, סדקים עדינים בפנים וברק
-  vec3 ice = mix(vec3(.13,.42,.70), vec3(.62,.87,.98), .25 + .5*tex) + rim*vec3(.45,.62,.70) + pow(vein, 7.)*.38*vec3(.8,.95,1.);
-  ice += 1.1*smoothstep(.13, .0, length(v - vec2(-.10, .12))) + .35*smoothstep(.10, .0, length(v - vec2(.12, -.15)));
-  // אש: גרגירים לוהטים, ליבה לבנה ושוליים כתומים
-  float g = tex*.75 + pow(vein, 4.)*.75; vec3 fire = mix(vec3(.80,.12,.0), vec3(1.,.42,.02), smoothstep(.15,.55,g));
-  fire = mix(fire, vec3(1.,.80,.26), smoothstep(.45,.95,g)); fire = mix(fire, vec3(1.,.97,.82), smoothstep(.85,1.3,g + z*.32));
-  // ההפשרה: הלהט פורץ מתוך הסדקים ומתפשט
-  float k = smoothstep(.0, .25, heat*1.3 - (1. - (vein*.6 + tex*.4)) * .95 );
-  k = heat < .02 ? 0. : clamp(k, 0., 1.);
-  vec3 c = mix(ice, fire, k);
-  // הילה: לשונות דקות שעולות, רכות ומשתנות
-  float a = atan(d.y, d.x), e = max(0., r - R*.92);
-  float tong = fbm(vec2(a*2.2 + 3., r*5. - t*1.1)) * .65 + fbm(vec2(a*5.5 - 2., r*9. - t*1.9)) * .45;
-  float cor = exp(-e * mix(17., 8.5, heat)) * (.35 + tong) , far = exp(-e * 5.2) * .34;
-  float fade = smoothstep(1., .62, r); vec3 hc = mix(vec3(.35,.76,1.), mix(vec3(1.,.36,.02), vec3(1.,.74,.22), cor), smoothstep(.12,.5,heat));
-  float ha = clamp((cor*mix(.55, 1.05, heat) + far*mix(.6,1.,heat)) * fade, 0., 1.);
-  vec3 col = hc*ha; float al = ha * mix(.92, .35, dark);
-  col = mix(col, c, body); al = mix(al, mix(.86, 1., k), body);
-  gl_FragColor = vec4(col, al);
+  float a = atan(v.y, v.x), r = length(v), R = .60 * (1. + .035 * sin(t * 2.1));
+  float wob = (fbm(v * 5. + vec2(0., -t * .9)) - .47) * .16;           // השוליים רועדים כמו להבה
+  float px = .022, q = r / R + wob * smoothstep(.1, .5, r);
+  float s1 = spikes(a, 1., 1.), s2 = spikes(a, 1., 1.3) * .74, s3 = spikes(a + .12, 4., 1.5) * .50;
+  float outer = smoothstep(px, -px, q - s1), mid = smoothstep(.09, -.07, q - s2), core = smoothstep(.13, -.12, q - s3);
+  // החומר: להט שזורם מהמרכז החוצה
+  float flow = fbm(vec2(a * 2.6, r * 7. - t * 1.5)), grain = fbm(v * 7. - vec2(t * .25, t * .8));
+  vec3 c = mix(vec3(.90, .13, .02), vec3(1., .38, .03), smoothstep(.25, .75, flow + (s1 - q) * .5));
+  c = mix(c, mix(vec3(1., .55, .05), vec3(1., .80, .22), smoothstep(.25, .7, grain)), mid);
+  c = mix(c, mix(vec3(1., .88, .42), vec3(1., .99, .90), smoothstep(.42, .12, q)), core);
+  c = min(vec3(1.), c * (1. + .09 * (1. + sin(t * 5.3)) * core));
+  // הילה חמה
+  float fade = smoothstep(1., .55, r), e = max(0., q - s1 * .8);
+  float ha = clamp((exp(-e * 5.5) * .62 + exp(-r * 3.2) * .35) * mix(.7, 1., heat) * fade, 0., 1.);
+  vec3 hc = mix(vec3(1., .34, .03), vec3(1., .66, .18), exp(-e * 7.));
+  gl_FragColor = vec4(mix(hc * ha, c, outer), mix(ha * mix(.85, .35, dark), 1., outer));
 }`;
 
 function compile(gl) {
@@ -64,13 +65,13 @@ export function createStar(root) {
   const gl = orb.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
   const u = gl && compile(gl);
   if (!u) { el.remove(); return null; }
-  let BOX = 0;   // גודל הציור של הכוכב (קוטר הגוף עצמו – 30% ממנו). הציור בדיוק בגודל המסך, כדי שיהיה חלק
+  let BOX = 0;   // גודל הציור של הכוכב (רוחב ה-💥 עצמו – בערך 60% ממנו). הציור בדיוק בגודל המסך, כדי שיהיה חלק
   const x = dust.getContext('2d');
-  const S = { hot: sprite('rgba(255,214,120,1)', 'rgba(255,146,30,.6)'), red: sprite('rgba(255,150,40,1)', 'rgba(250,96,10,.5)'), ice: sprite('rgba(190,232,255,1)', 'rgba(96,188,240,.5)') };
+  const S = { hot: sprite('rgba(255,214,120,1)', 'rgba(255,146,30,.6)'), red: sprite('rgba(255,150,40,1)', 'rgba(250,96,10,.5)') };
   let W = 0, H = 0, D = 1, parts = [], flash = null, px = null, py = null, drawn = false, lost = false;
   orb.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; el.style.display = 'none'; });
   const size = () => {
-    const box = window.innerWidth < 700 ? 116 : 172;
+    const box = window.innerWidth < 700 ? 120 : 190;
     if (box !== BOX) { BOX = box; const res = Math.round(BOX * Math.min(2, window.devicePixelRatio || 1) * 1.1); orb.width = orb.height = res; orb.style.width = orb.style.height = `${BOX}px`; gl.viewport(0, 0, res, res); }
     W = window.innerWidth; H = window.innerHeight; D = Math.min(1.5, window.devicePixelRatio || 1); dust.width = W * D; dust.height = H * D;
   };
@@ -87,12 +88,12 @@ export function createStar(root) {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         orb.style.transform = `translate3d(${s.x - BOX / 2}px,${s.y - BOX / 2}px,0) scale(${sc})`;
         // שובל לפי המהירות, ועוד ניצוץ בודד מדי פעם גם במנוחה
-        const rate = Math.min(5, moved * 0.16) + (Math.random() < dt * (2 + s.heat * 7) ? 1 : 0);
+        const rate = Math.min(5, moved * 0.16) + (Math.random() < dt * 11 ? 1 : 0);
         for (let i = 0; i < rate; i++) {
           const k = Math.random(), r = BOX * 0.12 * sc, a = Math.random() * 6.28;
           add({ x: (px ?? s.x) + (s.x - (px ?? s.x)) * k + Math.cos(a) * r, y: (py ?? s.y) + (s.y - (py ?? s.y)) * k + Math.sin(a) * r,
-            vx: (Math.random() - 0.5) * 26, vy: s.heat > 0.35 ? -18 - Math.random() * 46 : 10 + Math.random() * 26, life: 0, max: 0.5 + Math.random() * 0.8,
-            r: (1.3 + Math.random() * 2.6) * (0.6 + sc * 0.6), k: s.heat < 0.35 ? 'ice' : Math.random() < 0.5 ? 'red' : 'hot', g: 0 });
+            vx: (Math.random() - 0.5) * 26, vy: -18 - Math.random() * 46, life: 0, max: 0.5 + Math.random() * 0.8,
+            r: (1.3 + Math.random() * 2.6) * (0.6 + sc * 0.6), k: Math.random() < 0.5 ? 'red' : 'hot', g: 0 });
         }
       }
       orb.style.visibility = sc > 0.01 ? 'visible' : 'hidden';
@@ -104,7 +105,7 @@ export function createStar(root) {
         flash.t += dt; flash.y -= dy; const p = flash.t / 0.9;
         if (p >= 1) flash = null;
         else {
-          const R = 60 + 420 * (1 - (1 - p) ** 3), g = x.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, R), a = (1 - p) ** 2;
+          const R = (60 + 420 * (1 - (1 - p) ** 3)) * flash.k, g = x.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, R), a = (1 - p) ** 2;
           g.addColorStop(0, `rgba(255,250,228,${a})`); g.addColorStop(0.2, `rgba(255,205,96,${a * 0.62})`); g.addColorStop(0.5, `rgba(255,122,20,${a * 0.26})`); g.addColorStop(1, 'rgba(255,90,10,0)');
           x.fillStyle = g; x.fillRect(flash.x - R, flash.y - R, R * 2, R * 2);
         }
@@ -119,13 +120,15 @@ export function createStar(root) {
       }
       x.globalAlpha = 1;
     },
-    burst(cx, cy) {
-      flash = { x: cx, y: cy, t: 0 };
-      for (let i = 0; i < 150; i++) {
-        const a = Math.random() * 6.28, v = 140 + 720 * Math.random() ** 1.7;
+    burst(cx, cy, k = 1) {
+      flash = { x: cx, y: cy, t: 0, k };
+      for (let i = 0; i < 150 * k; i++) {
+        const a = Math.random() * 6.28, v = (140 + 720 * Math.random() ** 1.7) * Math.sqrt(k);
         add({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0, max: 0.7 + Math.random() * 1.1, r: 1.6 + Math.random() * 3.4, k: Math.random() < 0.55 ? 'hot' : 'red', g: 420 });
       }
     },
+    // הקנה מידה שבו רוחב ה-💥 הוא w פיקסלים
+    fit: (w) => w / (BOX * 0.6),
     remove() { el.remove(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }

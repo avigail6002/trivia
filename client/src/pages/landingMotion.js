@@ -5,7 +5,8 @@ import { createStar } from './landingStar.js';
 // הכול לפי מיקום הגלילה (לא לפי זמן), ולכן אפשר לגלול קדימה ואחורה. מי שביקש פחות תנועה במכשיר – מקבל את הדף הרגיל.
 // - המסך של ההדמיה מזדקף; הכותרות נבנות מילה אחר מילה; כרטיסי השאלות נפרשים כמו חבילת קלפים;
 //   "למה 7-בום" נחשף כמו בקו אש; "רוצים לדעת עוד" נפתח כמו תריס; הבלוג – כמו דפים שמתהפכים.
-// - מלווה (landingStar.js): הטיפה שבלוגו נושרת, עוברת מתחת לכל כותרת ומציירת את הקו שלה, מתחממת – ועל כפתור ההרשמה: בום.
+// - מלווה (landingStar.js): ה-💥 של הכותרת הראשית חי ובוער מרגע הטעינה. בגלילה הוא יוצא ממקומו, מצייר את הקו
+//   שמתחת לכל כותרת, גדל בדרך – ועל כפתור ההרשמה: בום. (אין 💥 בכותרת שנערכה? הוא יוצא מתחת ללוגו.)
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -50,7 +51,7 @@ export function startLandingMotion(root) {
   if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
   const $ = (q, el = root) => el.querySelector(q), $$ = (q, el = root) => [...el.querySelectorAll(q)];
   const undo = [], items = [], titles = [];
-  let vh = 0, vw = 0, max = 0, cur = window.scrollY, starS = cur, last = 0, raf = 0, path = null, boomed = false, show = 1, hero = null, land = 0, lit = [];
+  let vh = 0, vw = 0, max = 0, cur = window.scrollY, starS = cur, last = 0, raf = 0, path = null, boomed = false, show = 1, hero = null, land = 0, lit = [], path0 = null, lived = false;
   root.classList.add('lm');
 
   // apply(e, p): p=0 לפני הכניסה, p=1 במקום. from/to – מתי בגלילה (חלק מגובה המסך, של ראש האלמנט)
@@ -114,6 +115,14 @@ export function startLandingMotion(root) {
   }, { from: 0.96, to: 0.58, col: 0.06 }));
 
   const star = createStar(root);
+  // ה-💥 שבכותרת: התו נשאר בטקסט ותופס את מקומו, והציור החי מוצג במקומו
+  const h1 = $('.ln-h1'); let mark = null, born = 0;
+  if (star && h1 && !h1.children.length && h1.textContent.includes('💥')) {
+    const text = h1.textContent, at = text.indexOf('💥');
+    mark = document.createElement('span'); mark.className = 'lm-mark'; mark.textContent = '💥';
+    h1.textContent = ''; h1.append(text.slice(0, at), mark, text.slice(at + 2));
+    undo.push(() => { if (mark.isConnected) h1.textContent = text; });
+  }
   const button = $('.ln-final .ln-btn-primary') || $('.ln-final .ln-h2');
 
   // ---------- מדידה ----------
@@ -139,7 +148,9 @@ export function startLandingMotion(root) {
   function track(P) {
     const wrap = P($('.ln-hero .ln-wrap')), side = Math.min(54, Math.max(4, (vw - wrap.w) / 2)), L = wrap.x - side * 0.62, R = wrap.x + wrap.w + side * 0.62;
     const pts = [], add = (x, y, f = 0.56) => pts.push({ s: y - vh * f, x, y });
-    const logo = $('.ln-hero-logo svg'), lg = logo && P(logo.parentElement), rect = logo?.getBoundingClientRect();
+    const home = mark && P(mark);
+    if (home) { pts.push({ s: 0, x: home.x + home.w / 2, y: home.y + home.h / 2 }); path0 = home; }
+    const logo = home ? null : $('.ln-hero-logo svg'), lg = logo && P(logo.parentElement), rect = logo?.getBoundingClientRect();
     if (lg) pts.push({ s: 0, x: lg.x + lg.w / 2 + rect.width * 0.246, y: lg.y + lg.h * 0.965 });
     const rf = screen && P(screen);
     if (rf) { pts.push({ s: vh * 0.1, x: R - (vw > 1200 ? 90 : 6), y: Math.min(rf.y - 60, vh * 0.62) }); add(rf.x + rf.w + (vw > 1200 ? 36 : 6), rf.y + rf.h * 0.45, 0.5); add(rf.x + rf.w * 0.9, rf.y + rf.h + 90, 0.6); }
@@ -181,18 +192,21 @@ export function startLandingMotion(root) {
     if (!star || !path) return;
     const sPrev = starS; starS += (y - starS) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(y - starS) < 0.3) starS = y;
     const X = path.x(starS), Y = path.y(starS), heat = clamp(starS / Math.max(1, land));
+    if (!born && now > 0) born = now + 450;                       // הכותרת מגיעה, ואז ה-💥 נדלק
+    const age = clamp((now - born) / 650), pop = age <= 0 ? 0 : 1 + 2.7 * (age - 1) ** 3 + 1.7 * (age - 1) ** 2;
+    if (age > 0 && !lived) { lived = true; if (starS < vh * 0.3) star.burst(X, Y - y, 0.28); }
     titles.forEach((t) => { const q = clamp((starS - t.s0) / (t.s1 - t.s0)); if (q !== t.q) { t.q = q; t.el.style.setProperty('--lm-line', q); t.el.style.setProperty('--lm-org', t.right ? '100%' : '0%'); } });
     const arrive = starS >= land - 3;
     if (arrive && !boomed) { boomed = true; show = 0; star.burst(X, Y - y); button.classList.add('lm-boom'); }
     if (boomed && starS < land - vh * 0.12) { boomed = false; button.classList.remove('lm-boom'); }
     if (!boomed) show = Math.min(1, show + dt * 3);
     const near = clamp(1 - (land - starS) / (vh * 0.12)), beat = 1 + near * 0.35 + Math.sin(now / 420) * 0.02;
-    star.draw(now, dt, { x: X, y: Y - y, heat, scale: mix(0.66, 1.08, heat) * beat * clamp(0.35 + starS / (vh * 0.12), 0.35, 1), show, dark: Y < path.dark ? 1 : 0, scrolled: y - (frame.y ?? y) });
+    star.draw(now, dt, { x: X, y: Y - y, heat, scale: mix(path0 ? star.fit(path0.w * 1.36) : 0.3, mix(0.6, 0.84, heat), clamp(starS / (vh * 0.3))) * beat * pop, show, dark: Y < path.dark ? 1 : 0, scrolled: y - (frame.y ?? y) });
     frame.y = y;
     // האור של הכוכב על הכרטיסים שהוא עובר לידם
     if (starS !== sPrev || lit.some((c) => c.v)) lit.forEach((c) => {
       const dx = Math.max(c.x - X, 0, X - c.x - c.w), dy = Math.max(c.y - Y, 0, Y - c.y - c.h), v = boomed ? 0 : Math.round(clamp(1 - Math.hypot(dx, dy) / 190) * 50) / 50; if (v === c.v) return;
-      c.v = v; c.el.classList.toggle('lm-lit', v > 0); c.el.style.setProperty('--lm-v', v); c.el.style.setProperty('--lm-x', `${clamp((X - c.x) / c.w) * 100}%`); c.el.style.setProperty('--lm-y', `${clamp((Y - c.y) / c.h) * 100}%`); c.el.style.setProperty('--lm-c', heat < 0.33 ? '79,179,232' : '255,138,31');
+      c.v = v; c.el.classList.toggle('lm-lit', v > 0); c.el.style.setProperty('--lm-v', v); c.el.style.setProperty('--lm-x', `${clamp((X - c.x) / c.w) * 100}%`); c.el.style.setProperty('--lm-y', `${clamp((Y - c.y) / c.h) * 100}%`); c.el.style.setProperty('--lm-c', '255,138,31');
     });
   }
 

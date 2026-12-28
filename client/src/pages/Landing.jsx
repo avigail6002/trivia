@@ -373,7 +373,10 @@ export default function Landing({ page = null }) {
   // דף הבית: האלמנטים מגיעים תוך כדי גלילה, והכוכב מלווה (landingMotion.js). מתחיל מחדש כשהבלוג נטען
   const root = useRef(null);
   const [blogCount, setBlogCount] = useState(0);
-  useEffect(() => (page || !ready ? undefined : startLandingMotion(root.current)), [page, ready, blogCount]);
+  useEffect(() => {
+    if (page || !ready) return undefined;
+    try { return startLandingMotion(root.current); } catch (err) { console.error('landing motion', err); return undefined; }   // תנועה בלבד – תקלה בה לא מפילה את הדף
+  }, [page, ready, blogCount]);
 
   // התוכן עוד בדרך (קורה רק כשהוא לא הגיע בתוך הדף) – רקע הדף בלבד, בלי טקסט שיתחלף
   if (!ready) return <div className="ln-root" dir="rtl" lang="he" />;
