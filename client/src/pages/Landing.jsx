@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
 import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
+import { startLandingMotion } from './landingMotion.js';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
@@ -170,9 +171,10 @@ function Explore({ c }) {
 }
 
 // מהבלוג: שלושת המאמרים החדשים (קישורים פנימיים מדף הבית; אותו בלוק גם בתוכן שהשרת מכניס לדף – services/prerender.js)
-function BlogTeaser({ c }) {
+function BlogTeaser({ c, onCount }) {
   const data = usePublicData('blog', '/api/public/blog');
   const latest = (data?.posts || []).slice(0, 3);
+  useEffect(() => { onCount(latest.length); }, [latest.length, onCount]);
   if (!c.show('nav.blog') || !latest.length) return null;
   return (
     <section className="ln-section" id="blog-teaser" aria-labelledby="blog-teaser-title">
@@ -368,6 +370,11 @@ export default function Landing({ page = null }) {
   // מעבר לדף אחר – מתחילת הדף (אלא אם הכתובת מפנה למקום מסוים בו)
   useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [page]);
 
+  // דף הבית: האלמנטים מגיעים תוך כדי גלילה, והכוכב מלווה (landingMotion.js). מתחיל מחדש כשהבלוג נטען
+  const root = useRef(null);
+  const [blogCount, setBlogCount] = useState(0);
+  useEffect(() => (page || !ready ? undefined : startLandingMotion(root.current)), [page, ready, blogCount]);
+
   // התוכן עוד בדרך (קורה רק כשהוא לא הגיע בתוך הדף) – רקע הדף בלבד, בלי טקסט שיתחלף
   if (!ready) return <div className="ln-root" dir="rtl" lang="he" />;
 
@@ -380,7 +387,7 @@ export default function Landing({ page = null }) {
   const Body = page ? PAGE_BODY[page] : null;
 
   return (
-    <div className="ln-root" dir="rtl" lang="he">
+    <div className="ln-root" dir="rtl" lang="he" ref={root}>
       <a href="#main" className="ln-skip">דלג לתוכן</a>
 
       <SiteHeader />
@@ -391,7 +398,7 @@ export default function Landing({ page = null }) {
           <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />
-          <BlogTeaser c={c} />
+          <BlogTeaser c={c} onCount={setBlogCount} />
         </>)}
         {page !== 'contact' && <Final c={c} />}
       </main>
