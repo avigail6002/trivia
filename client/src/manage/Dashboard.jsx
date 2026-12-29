@@ -114,25 +114,25 @@ function Attention({ s, onTransferCount }) {
 
 // בקשות התשלום בהעברה שמחכות: מי ביקש, מה, ואיפה זה עומד. "התעלם" מוריד את הבקשה מלוח הבקרה בלבד
 function TransferWaiting({ open, onClose, onCount }) {
-  const toast = useToast();
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
-  const [ignored, setIgnored] = useState([]);   // מה שסומן עכשיו: נשאר בחלון עם "ביטול" עד הסגירה
+  const [fail, setFail] = useState('');   // "התעלם" נכשל (הודעה קופצת הייתה מוסתרת מאחורי החלון)
   const [busy, setBusy] = useState(null);
 
   useEffect(() => {
     if (!open) return;
-    setItems(null); setIgnored([]); setError('');
+    setItems(null); setError(''); setFail('');
     api('/api/admin/transfer-waiting').then((r) => { setItems(r.items); onCount(r.items.length); }).catch((e) => setError(e.message));
   }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mark = async (id, on) => {
-    setBusy(id);
+  // הבקשה יורדת מהרשימה מיד
+  const ignore = async (id) => {
+    setBusy(id); setFail('');
     try {
-      const r = await api(`/api/admin/tickets/${id}/ignore`, { method: 'POST', body: { ignored: on } });
-      setIgnored((x) => (on ? [...x, id] : x.filter((i) => i !== id)));
+      const r = await api(`/api/admin/tickets/${id}/ignore`, { method: 'POST', body: { ignored: true } });
+      setItems((x) => x.filter((t) => t.id !== id));
       onCount(r.transfer_waiting);
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) { setFail(e.message); }
     setBusy(null);
   };
 
@@ -148,33 +148,26 @@ function TransferWaiting({ open, onClose, onCount }) {
         : !items ? <p className="subtitle">טוען…</p>
           : !items.length ? <div className="empty">אין בקשות שמחכות לאישור</div> : (
             <>
-              <p className="hint tw-hint">"התעלם" מוריד את הבקשה מלוח הבקרה. הפנייה נשארת ברשימת הפניות, והלקוח לא מקבל הודעה. אם הלקוח יכתוב שוב, הבקשה תחזור לכאן.</p>
+              <p className="hint tw-hint">"התעלם" מוחק את הבקשה מהרשימה הזו. הפנייה נשארת ברשימת הפניות, והלקוח לא מקבל הודעה. אם הלקוח יכתוב שוב, הבקשה תחזור לכאן.</p>
+              {fail && <div className="alert alert-error" role="alert">{fail}</div>}
               <ul className="tw-list">
                 {items.map((t) => {
-                  const off = ignored.includes(t.id);
                   const r = t.request;
                   return (
-                    <li key={t.id} className={off ? 'is-off' : ''}>
+                    <li key={t.id}>
                       <div className="tw-main">
                         <b>{t.account_name || t.email}</b>
                         <span>{r.product_name} · עד {r.players} משתתפים{r.price_agorot != null && ` · ${shekel(r.price_agorot)}`}</span>
                         <small>
-                          {off ? 'לא תופיע יותר בלוח הבקרה'
-                            : t.proof ? <strong>הלקוח צירף קובץ, לבדוק אם הכסף התקבל</strong>
-                              : t.answered ? 'נשלח מענה, ממתינים ללקוח' : 'בקשה חדשה, עוד לא נענתה'}
-                          {!off && ` · ${fmtAgo(t.updated_at)}`}
+                          {t.proof ? <strong>הלקוח צירף קובץ, לבדוק אם הכסף התקבל</strong>
+                            : t.answered ? 'נשלח מענה, ממתינים ללקוח' : 'בקשה חדשה, עוד לא נענתה'}
+                          {` · ${fmtAgo(t.updated_at)}`}
                         </small>
                       </div>
                       <div className="tw-acts">
-                        {off
-                          ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => mark(t.id, false)}>ביטול</button>
-                          : (
-                            <>
-                              <Link className="btn btn-outline btn-sm" to={`${T}/tickets/${t.id}`}>לפנייה</Link>
-                              <button type="button" className="btn btn-outline btn-sm" disabled={busy === t.id} onClick={() => mark(t.id, true)}
-                                aria-label={`התעלם מהבקשה של ${t.account_name || t.email}`}>התעלם</button>
-                            </>
-                          )}
+                        <Link className="btn btn-outline btn-sm" to={`${T}/tickets/${t.id}`}>לפנייה</Link>
+                        <button type="button" className="btn btn-outline btn-sm" disabled={busy === t.id} onClick={() => ignore(t.id)}
+                          aria-label={`התעלם מהבקשה של ${t.account_name || t.email}`}>התעלם</button>
                       </div>
                     </li>
                   );
