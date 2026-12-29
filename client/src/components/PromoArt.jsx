@@ -59,4 +59,4 @@ const Rings = () => <><b className="pr-ring is-fire" /><b className="pr-ring is-
 const Candles = () => <>{[0, 1, 2, 3, 4].map((i) => <span key={i} className="pr-candle" style={{ '--i': i }}><i /></span>)}</>;
 
 // ---------- אש ובום ----------
-const Spark = () => <><b className="pr-spark" />{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} className="pr-ember" style={{ '--i': i }} />)}</>;
+const Spark = () => <><b className="pr-burst" />{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} className="pr-ember" style={{ '--i': i }} />)}</>;

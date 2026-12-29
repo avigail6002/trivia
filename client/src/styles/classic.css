@@ -1655,10 +1655,11 @@ a.badge.mail-gone { text-decoration: none; }
 .promo-where, .promo-themes { border: 0; padding: 0; margin: 0 0 16px; }
 .promo-where legend, .promo-themes legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 .promo-themes { display: flex; flex-wrap: wrap; gap: 8px; }
-.promo-themes label { cursor: pointer; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+.promo-themes label { position: relative; cursor: pointer; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
 .promo-themes label.is-on { border-color: var(--hot); background: var(--gold-pale); }
 .promo-themes label:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
-.promo-themes input { position: absolute; opacity: 0; pointer-events: none; }
+/* בתוך התווית (relative) – אחרת הדפדפן גולל את כל החלון אל הכפתור הנסתר, והכותרת נחתכת */
+.promo-themes input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 .promo-preview { position: sticky; top: 0; }
 .promo-preview .ln-root { min-height: 0; background: none; }
 .promo-preview .pr-go .ln-btn { cursor: default; }
@@ -1861,9 +1862,9 @@ a.code-chip { text-decoration: none; }
 /* ---------- ראש המייל (נוסח המיילים) ---------- */
 .me-header { margin-bottom: 18px; }
 .me-header-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 12px; }
-.me-choice { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 10px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; min-width: 200px; }
+.me-choice { position: relative; display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 10px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; min-width: 200px; }
 .me-choice.on { border-color: var(--navy); box-shadow: var(--shadow); }
-.me-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.me-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 .me-choice:has(input:focus-visible) { outline: 3px solid var(--navy); outline-offset: 2px; }
 .me-sample { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 8px; border-bottom: 3px solid #FF7A00; }
 .me-sample img { max-height: 48px; max-width: 220px; display: block; }
@@ -2832,3 +2833,5 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   .item .edit-btn { margin-inline-start: auto; }
   .chapter-fin { flex-wrap: wrap; white-space: normal; max-width: 100%; }
 }
+/* פופאפ בטלפון: כפתורי התחתית יורדים שורה במקום להיחתך */
+@media (max-width: 640px) { .dialog-foot { flex-wrap: wrap; } }
