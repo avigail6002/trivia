@@ -1755,17 +1755,19 @@ a.le-where { text-decoration: none; }
 @media (max-width: 900px) { .me-layout { grid-template-columns: 1fr; } .me-preview { position: static; } }
 
 /* ---------- כניסה עם Google ---------- */
-.google-auth { margin: 4px 0 8px; }
-.btn-google {
-  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
-  background: #fff; color: #1F1F1F; border: 1px solid #747775; border-radius: 10px; padding: 10px 16px;
-  font-weight: 600; text-decoration: none;
+.google-auth { margin: 0 0 1rem; }
+.google-auth .btn-google {   /* אותה צורה וגובה כמו הכפתור הראשי; הצבעים והסמל לפי הנחיות המותג של Google */
+  display: flex; justify-content: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 20px; border-radius: 999px;
+  background: #fff; color: #1F1F1F; border: 1px solid #747775; font-size: 1.05rem; font-weight: 700; text-decoration: none;
+  box-shadow: 0 2px 8px rgba(27, 42, 65, .08); transition: box-shadow .18s, transform .18s;
 }
-.btn-google:hover { background: #F8F9FA; }
-.btn-google:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
-.google-terms { margin: 8px 0 0; font-size: .82rem; text-align: center; }
-.or-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); font-size: .85rem; }
+.google-auth .btn-google:hover { box-shadow: 0 6px 18px rgba(27, 42, 65, .16); transform: translateY(-1px); }
+.google-auth .btn-google:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
+.google-terms { margin: 10px 0 0; font-size: .85rem; line-height: 1.5; text-align: center; text-wrap: balance; }
+.google-terms a, .ln-auth-accept a { white-space: nowrap; }   /* שם של מסמך לא נחתך בין שורות */
+.or-sep { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; color: var(--muted); font-size: .9rem; }
 .or-sep::before, .or-sep::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .google-auth .btn-google { transition: none; } .google-auth .btn-google:hover { transform: none; } }
 .badge.signup-google { background: #E8F0FE; color: #1A56C4; }
 .badge.signup-password { background: #F1F3F8; color: var(--muted); }
 
