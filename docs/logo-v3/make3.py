@@ -106,6 +106,15 @@ def main(mode='dark',parts=False):
      'word':P(CW,MAR)+''.join(P(g,'url(#a)')+P(g,'url(#v)')+bevel(g,'none',2.4,2.6,'#fff6cf','#7a1a02',.85,.45)+P(h_,'#fff3b0',fill_opacity=o_) for g,h_,o_ in zip(w,hot,(.95,.6,.38))),
      'bits':''.join(x for _,x in sh)+''.join(P(g,c) for g,c in zip(em,('#ffd45e','#ff8a1a','#ffb52a')))}
     body=''.join(f'<g id="{n_}">{G[n_]}</g>' for n_ in('glow','line','seven','burst','word','bits'))
+    if mode in('seven','sevenbg'):
+        C=fill(unary_union([S,B[0]]).buffer(k+3,**J).buffer(-3,**J));CB=B[0].buffer(5,join_style=1).intersection(C)
+        G['line']=P(C,MAR)+P(C2,MAR);G['burst']=P(CB,MAR)+P(B[0],'url(#b1)')+P(B[1],'url(#b2)')+P(B[2],'#fffdf2')
+        core=''.join(f'<g id="{n_}">{G[n_]}</g>' for n_ in('line','seven','burst','bits'))
+        if mode=='seven':
+            u=unary_union([C,C2]).bounds;return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{u[0]-6:.0f} {u[1]-6:.0f} {u[2]-u[0]+12:.0f} {u[3]-u[1]+12:.0f}"><defs>{defs}</defs>{core}</svg>'
+        import shapely;mc=shapely.minimum_bounding_circle(unary_union([C,C2]));mx,my=mc.centroid.coords[0];z=236/math.sqrt(mc.area/math.pi)
+        defs+=lg('t',0,0,512,512,(0,'#16264f'),(.5,'#241435'),(1,'#5a1420'))+rg('hh',cx,cy,250,(0,'#ffb02e',.55),(1,'#ff2a00',0))
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>{defs}</defs><rect width="512" height="512" fill="url(#t)"/><g transform="translate(256 256) scale({z:.4f}) translate({-mx:.1f} {-my:.1f})"><circle cx="{cx}" cy="{cy:.0f}" r="250" fill="url(#hh)"/>{core}</g></svg>'
     if mode=='mono':
         ST=star(cx,cy,r,r*.52,True);gap=ST.buffer(8,join_style=1);body=P(w[0],'#111')+P(unary_union(w[1:]),'#111')+P(S.difference(gap),'#111')+P(ST.difference(w[0].buffer(8)),'#111')
     m=16;v=(b[0]-m,min(S.bounds[1],100)-m-4,S.bounds[2]-b[0]+2*m,by-min(S.bounds[1],100)+2*m+4)
@@ -132,4 +141,4 @@ def two(white=False):
     body=f'<circle cx="{jx:.0f}" cy="{y+60}" r="280" fill="url(#h)"/>'+P(C,MAR)+f'<g>{ice}</g>'+bevel(S,'none',2.6,2.6,'#fff','#061c58',.7,.5)+P(FL,'url(#f)')+P(f2,'url(#g)',fill_opacity=.9)+f'<path d="{d(J.buffer(1.8).intersection(S))}" fill="#fff"/>'+''.join(bevel(g,'url(#a)') for g in w)+P(B[0],'url(#b1)')+P(B[1],'#ffd45e')+P(B[2],'#fffdf2')
     m=16;v=(bw[0]-m,FL.bounds[1]-m,max(b[2],FL.bounds[2])-bw[0]+2*m,b[3]-FL.bounds[1]+2*m)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{v[0]:.0f} {v[1]:.0f} {v[2]:.0f} {v[3]:.0f}"><defs>{defs}</defs>{body}</svg>'
-for n,s in (('1',main()),('1w',main('white')),('1s',main('small')),('mono',main('mono')),('icon',icon()),('icon32',icon(32)),('icon16',icon(16))):open(f'lg5/v3-{n}.svg','w').write(s)
+for n,s in (('1',main()),('1w',main('white')),('1s',main('small')),('mono',main('mono')),('7',main('seven')),('7bg',main('sevenbg')),('icon',icon()),('icon32',icon(32)),('icon16',icon(16))):open(f'lg5/v3-{n}.svg','w').write(s)
