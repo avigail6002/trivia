@@ -24,6 +24,8 @@ export function coverOf({ title = '', category = '', description = '' }) {
 const fileOf = (name) => FILES[`../assets/covers/${name}.webp`];
 
 // הגלריה לבחירה בניהול. תמונה חדשה ב-assets/covers מופיעה בה לבד (בלי שם ב-NAMES – עם שם הקובץ)
+// none – "ללא": בלי תמונה לנושא, רק הרקע של 7-בום. בגלריה הוא מוצג בנפרד, בראש הרשימה
+export const NO_COVER = 'none';
 const NAMES = {
   shvat: 'ט"ו בשבט', species: 'שבעת המינים', fruits: 'פירות', shvatkids: 'ט"ו בשבט לקטנים', purim: 'פורים', pesach: 'פסח', family: 'משפחה', simcha: 'שמחה',
   duo: 'לשניים', kids: 'ילדים', tanach: 'תנ"ך', israel: 'ארץ ישראל', world: 'עולם', trees: 'עצים וצמחים', animals: 'בעלי חיים',
@@ -32,7 +34,7 @@ const NAMES = {
   shabbat: 'שבת', hanuka: 'חנוכה', rosh: 'ראש השנה', trophy: 'אליפות', phone: 'טלפון',
 };
 export const COVERS = [...new Set([...Object.keys(NAMES), ...Object.keys(FILES).map((f) => f.split('/').pop().slice(0, -5))])]
-  .filter(fileOf).map((id) => ({ id, name: NAMES[id] || id, src: fileOf(id) }));
+  .filter((id) => id !== NO_COVER && fileOf(id)).map((id) => ({ id, name: NAMES[id] || id, src: fileOf(id) }));
 
 // cover: מה שנבחר בניהול – שם מהגלריה או תמונה שהועלתה. ריק (או תמונה שכבר לא קיימת) – לפי הנושא
 export const isUpload = (cover) => String(cover || '').startsWith('/blog-images/');

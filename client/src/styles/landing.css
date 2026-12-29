@@ -1098,6 +1098,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-ad-slide.is-on { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
 .pr-ad img { position: absolute; inset: 0; width: 100%; height: calc(100% - 140px); object-fit: cover; object-position: 50% 60%; scale: 1.07; transition: scale 6s ease-out; }
 .pr-ad-slide.is-on img { scale: 1; }
+.pr-ad picture { display: contents; }
 .pr-ad-slide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent calc(100% - 330px), rgba(14, 26, 48, .7) calc(100% - 205px), #0E1A30 calc(100% - 141px)); }
 .pr-ad-body { position: absolute; z-index: 2; inset: auto 0 84px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .3rem; padding: 0 .4rem; line-height: 1.25; translate: 0 10px; transition: translate .9s cubic-bezier(.2, .8, .3, 1); }
 .is-on .pr-ad-body { translate: 0; }

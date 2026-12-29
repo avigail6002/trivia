@@ -118,6 +118,8 @@ async function run() {
     check('כתובת חיצונית נדחית', r.status === 400 && await seen() === 'purim', r.data);
     r = await A.put(U, { cover: 'boom' });
     check('לקוח לא יכול לשנות תמונה', r.status >= 400 && await seen() === 'purim', r.status);
+    r = await admin.put(U, { cover: 'none' });
+    check('ללא תמונה – הרקע של 7-בום', r.status === 200 && await seen() === 'none', r.data);
     r = await admin.put(U, { cover: '' });
     check('חזרה לאוטומטי', r.status === 200 && await seen() === '', r.data);
   }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { COVERS, coverSrc, isUpload } from '../components/PackCover.jsx';
+import { COVERS, NO_COVER, coverSrc, isUpload } from '../components/PackCover.jsx';
 
 // בחירת התמונה של משחק מוכן: מהגלריה, אוטומטית לפי הנושא, או תמונה שמעלים
 export default function CoverPicker({ pack, onClose, onSaved }) {
@@ -37,7 +37,7 @@ export default function CoverPicker({ pack, onClose, onSaved }) {
     onSaved();
   });
 
-  const options = pack ? [{ id: '', name: 'אוטומטי לפי הנושא', src: coverSrc(pack, '') }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS] : [];
+  const options = pack ? [{ id: '', name: 'אוטומטי לפי הנושא', src: coverSrc(pack, '') }, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc(pack, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS] : [];
   return (
     <Modal open={Boolean(pack)} title={`תמונה למשחק: ${pack?.title || ''}`} onClose={onClose} onSubmit={save} wide
       footer={<>

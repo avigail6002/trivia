@@ -7,7 +7,9 @@ import PromoArt from '../components/PromoArt.jsx';
 import almond from '../assets/season/almond.webp';
 import couple from '../assets/season/couple.webp';
 import candles from '../assets/season/candles.webp';
-import { coverSrc } from '../components/PackCover.jsx';
+import noneTall from '../assets/covers-tall/none.webp';
+import noneSmall from '../assets/covers-tall/none-small.webp';
+import { coverSrc, NO_COVER } from '../components/PackCover.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
 // פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), פרסומת הצד בשאר הדפים (PromoSide), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
@@ -161,7 +163,9 @@ export function PromoSide({ c }) {
           const days = p.theme === 'blossom' ? daysToShvat() : null;
           return (
             <span key={p.id} className={`pr-ad-slide ${i === cur ? 'is-on' : ''}`} aria-hidden={i === cur ? undefined : true}>
-              <img src={p.cover ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, '')} alt="" width="400" height="640" />
+              {p.cover === NO_COVER
+                ? <picture><source media="(max-width: 760px)" srcSet={noneSmall} /><img src={noneTall} alt="" width="440" height="1280" /></picture>
+                : <img src={p.cover ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, '')} alt="" width="400" height="640" />}
               <span className="pr-ad-body">
                 <small>{days === null ? p.label || (p.free_players > 0 ? freeText(p.free_players) : BOOST_DEFAULT) : daysText(days)}</small>
                 <b>{p.name}</b>
