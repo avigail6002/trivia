@@ -12,15 +12,75 @@ export const useReal = () => useContext(Look);
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // האש בוערת על הקרח בגובה של 100%, ומשתקפת בו
-export function RealScene() {
+// duel – אש נגד קרח: האש בוערת בצד ימין, וקיר קרח בצד שמאל
+export function RealScene({ duel = false }) {
   return (
-    <div className="rl-bg" aria-hidden>
+    <div className={`rl-bg ${duel ? 'is-duel' : ''}`} aria-hidden>
+      
       <div className="rl-ice" />
       <video className="rl-refl" src="/real/fire.mp4" autoPlay muted loop playsInline />
       <video className="rl-fire" src="/real/fire.mp4" autoPlay muted loop playsInline />
+      {duel && <div className="rl-cliff" />}
       <div className="rl-cold" />
     </div>
   );
+}
+
+// הרקע של מסך מלא (פתיחת פרק, "בום!", מנצח, טבלה, סוף שדה): fire – אש שעולה מלמטה · ice – קיר קרח · lake – האגם. רק במראה הריאליסטי
+export function RealBack({ kind = 'lake' }) {
+  if (!useReal()) return null;
+  return (
+    <div className={`rl-back is-${kind}`} aria-hidden>
+      {(kind === 'fire' || kind === 'tie') && <video src="/real/fire.mp4" autoPlay muted loop playsInline />}
+    </div>
+  );
+}
+
+// משבצת שנחשפה: גיצים שעולים מהאש, או שברי קרח שעפים
+export function RealTile({ ok }) {
+  const ref = useRef(null);
+  const real = useReal();
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return undefined;
+    const g = cv.getContext('2d'); const W = (cv.width = cv.clientWidth), H = (cv.height = cv.clientHeight);
+    const u = W / 60;   // בערך rem אחד
+    const bits = Array.from({ length: calm() ? 0 : ok ? 70 : 46 }, (_, i) => {
+      const a = Math.random() * 6.283, v = (4 + Math.random() ** 2 * 26) * u;
+      return { x: W / 2 + (Math.random() - 0.5) * 20 * u, y: H / 2 + (Math.random() - 0.5) * 8 * u, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - (ok ? 9 * u : 3 * u), s: ok ? (0.1 + Math.random() * 0.16) * u : (0.3 + Math.random() * 0.8) * u, life: 0.7 + Math.random() * 1.1, r: i, w: (Math.random() - 0.5) * 9, k: [0, 1, 2, 3, 4].map(() => 0.45 + Math.random() * 0.55) };
+    });
+    const t0 = performance.now(); let raf = 0;
+    const frame = (now) => {
+      const t = window.__blastT ?? (now - t0) / 1000;
+      g.clearRect(0, 0, W, H);
+      for (const b of bits) {
+        const k = t / b.life; if (k > 1) continue;
+        const d = (1 - Math.exp(-t * 2)) / 2; const x = b.x + b.vx * d, y = b.y + b.vy * d + t * t * (ok ? -2 : 26) * u;
+        if (ok) spark(g, b, x, y, k, t); else shard(g, b, x, y, k, t);
+      }
+      if (t < 1.9) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [ok]);
+  if (!real) return null;
+  return (
+    <>
+      <span className={`rl-tile ${ok ? 'is-fire' : 'is-ice'}`} aria-hidden>{ok && <video src="/real/fire.mp4" autoPlay muted loop playsInline />}</span>
+      <canvas ref={ref} className="rl-tile-fx" aria-hidden />
+    </>
+  );
+}
+
+function shard(g, b, x, y, k, t) {
+  g.save(); g.translate(x, y); g.rotate(b.r + b.w * t); g.globalAlpha = Math.min(1, (1 - k) * 2.2);
+  const gr = g.createLinearGradient(-b.s, -b.s, b.s, b.s); gr.addColorStop(0, 'rgba(250,254,255,.95)'); gr.addColorStop(0.45, 'rgba(150,205,240,.55)'); gr.addColorStop(0.55, 'rgba(60,120,180,.55)'); gr.addColorStop(1, 'rgba(225,245,255,.9)');
+  g.fillStyle = gr; g.beginPath(); b.k.forEach((m, i) => { const q = (i / 5) * 6.283; g[i ? 'lineTo' : 'moveTo'](Math.cos(q) * b.s * m, Math.sin(q) * b.s * m * 1.4); }); g.closePath(); g.fill(); g.restore();
+}
+function spark(g, b, x, y, k, t) {
+  const sp = Math.exp(-t * 1.7) * 0.05; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; g.lineCap = 'round'; g.lineWidth = b.s;
+  g.strokeStyle = k < 0.25 ? '#FFE9B8' : k < 0.6 ? '#FF9A33' : '#D8420C';
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x - b.vx * sp, y - b.vy * sp - 2); g.stroke(); g.globalCompositeOperation = 'source-over';
 }
 
 // טקסטורה לשחקן: הצילום שלו; בלי תמונה – השם, כאילו נחרת בתוך הקרח
@@ -117,15 +177,7 @@ export function RealBlast({ x, y }) {
       for (const b of bits) {
         const k = t / b.life; if (k > 1) continue;
         const d = (1 - Math.exp(-t * 1.7)) / 1.7; const px = x + b.vx * d, py = y + b.vy * d + t * t * H * (b.ice ? 0.32 : 0.13);
-        if (b.ice) {
-          g.save(); g.translate(px, py); g.rotate(b.r + b.w * t); g.globalAlpha = Math.min(1, (1 - k) * 2.2);
-          const gr = g.createLinearGradient(-b.s, -b.s, b.s, b.s); gr.addColorStop(0, 'rgba(250,254,255,.95)'); gr.addColorStop(0.45, 'rgba(150,205,240,.55)'); gr.addColorStop(0.55, 'rgba(60,120,180,.55)'); gr.addColorStop(1, 'rgba(225,245,255,.9)');
-          g.fillStyle = gr; g.beginPath(); b.k.forEach((m, i) => { const q = (i / 5) * 6.283; g[i ? 'lineTo' : 'moveTo'](Math.cos(q) * b.s * m, Math.sin(q) * b.s * m * 1.4); }); g.closePath(); g.fill(); g.restore();
-        } else {
-          const sp = Math.exp(-t * 1.7) * 0.05; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; g.lineCap = 'round'; g.lineWidth = b.s;
-          g.strokeStyle = k < 0.25 ? '#FFE9B8' : k < 0.6 ? '#FF9A33' : '#D8420C';
-          g.beginPath(); g.moveTo(px, py); g.lineTo(px - b.vx * sp, py - b.vy * sp - 2); g.stroke(); g.globalCompositeOperation = 'source-over';
-        }
+        if (b.ice) shard(g, b, px, py, k, t); else spark(g, b, px, py, k, t);
       }
       if (t < 2.9) raf = requestAnimationFrame(frame); else { cv.style.display = 'none'; c2.style.display = 'none'; }
     };

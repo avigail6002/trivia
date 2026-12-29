@@ -6,6 +6,7 @@ import { confetti } from './confetti.js';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/mines.css';
+import { RealBack, RealTile } from './RealScene.jsx';
 
 // ===== "שדה מוקשים" במשחק החי (סוג של שאלת בום) =====
 // כל המצב מגיע מהשרת (state.mines – ראו minesSnap ב-services/game.js), כולל הזמנים של כל רגע:
@@ -248,6 +249,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
             ].join(' ');
             return (
               <div key={`${k}:${gen[k]}:${isShown ? 1 : 0}`} className={cls} style={{ '--i': k }}>
+                {blaze && <RealTile ok={c.ok} />}
                 <span className="mn-key">{k + 1}</span>
                 <span className="mn-tile-t"><bdi>{c.text}</bdi></span>
                 {blaze && <span className="mn-tile-by">{c.ok ? '🔥' : '❄'} {firstName(P(L.pid))}</span>}
@@ -399,6 +401,7 @@ function Caption({ m, ph, P, lit, leftSafe }) {
 function QuestionCard({ m, q, mode, tot }) {
   return (
     <div className="sx-intro sx-intro-boom is-persist mn-qcard">
+      <RealBack kind="tie" />
       <div className="sx-intro-in">
         <div className="sx-intro-kicker">{m.players.length} מתמודדים · {mode.icon} {mode.label}</div>
         {q && <QuestionText q={q} />}
@@ -412,6 +415,7 @@ function QuestionCard({ m, q, mode, tot }) {
 function OrderDraw({ m, P, T }) {
   return (
     <div className="sx-intro sx-intro-boom is-persist mn-orderdraw">
+      <RealBack kind="tie" />
       <div className="sx-intro-in">
         <div className="sx-intro-kicker">🎲 הגרלת סדר התורות</div>
         <div className="mn-order">
@@ -436,6 +440,7 @@ function Result({ result, points, final, P }) {
   if (!n) {
     return (
       <div className="mn-result is-none">
+      <RealBack kind="ice" />
         <div className="mn-frostwall" aria-hidden />
         <div className="sx-intro-kicker">אין שורדים</div>
         <h2 className="mn-result-title">כולם קפאו</h2>
@@ -447,6 +452,7 @@ function Result({ result, points, final, P }) {
   const kicker = final ? (n === 1 ? 'מנצח/ת הפרק' : `${n} מנצחי הפרק`) : (n === 1 ? 'שורד יחיד' : `${n} שורדים`);
   return (
     <div className={`mn-result is-${size}`}>
+      <RealBack kind="fire" />
       <div className="mn-rays" aria-hidden />
       <div className="sx-intro-kicker">{kicker}</div>
       <h2 className="mn-result-title">{n === 1 ? `כל ${pts(points)} הנקודות – שלו!` : `מתחלקים ב-${pts(points)} נקודות`}</h2>

@@ -7,6 +7,7 @@ import { OwnLogo, QuestionText } from './parts.jsx';
 import { GRID } from './fireiceFx.js';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/fireice.css';
+import { RealBack } from './RealScene.jsx';
 
 export { TeamBadge };
 
@@ -490,6 +491,7 @@ export function FiScore({ score }) {
 export function FiResult({ team, kicker, answer, person, extra, score }) {
   return (
     <div className={`fi-result is-${team || 'none'}`}>
+      <RealBack kind={team || 'ice'} />
       <div className="fi-rays" aria-hidden />
       {team === 'ice' && <div className="fi-frostwall" aria-hidden />}
       <div className="sx-intro-kicker">{kicker}</div>
@@ -524,6 +526,7 @@ export function FiFinal({ team, kicker, score, members = [], hint, teams = null 
   const size = n > 24 ? 'is-many' : n > 10 ? 'is-some' : '';
   return (
     <div className={`fi-result fi-final is-${team || 'tie'}`}>
+      <RealBack kind={team || 'tie'} />
       <div className="fi-rays" aria-hidden />
       {team === 'ice' && <div className="fi-frostwall" aria-hidden />}
       <div className="sx-intro-kicker">{kicker}</div>
