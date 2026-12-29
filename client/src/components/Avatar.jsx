@@ -2,13 +2,9 @@ import { playerIcon } from './PlayerIcon.jsx';
 
 // אייקון שחקן משותף לכל המסכים.
 // avatar = { url, text, color } כפי שמגיע מהשרת. אם אין תמונה – מוצגים ראשי תיבות של המילה/השם על רקע צבעוני.
-const PALETTE = ['#C0392B', '#D35400', '#B8955A', '#27AE60', '#16A085', '#2980B9', '#8E44AD', '#2C3E50', '#7A1F2B', '#3D6B4F'];
-
-export function colorFor(seed = '') {
-  let h = 0;
-  for (const ch of String(seed)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-}
+// BRAND – הצבע של מי שלא בחרו לו צבע (גם ב-services/players.js וב-shared/icons.json): עיגול כהה עם טבעת קרח-אש, כמו האייקונים
+const BRAND = '#22365A';
+const BRAND_LOOK = 'radial-gradient(closest-side, #34528A, #22396A 88.5%, transparent 90.5%), linear-gradient(135deg, #7FD4FF, #3E8FE0 45%, #FFB03A 60%, #F0520C)';
 
 // הטקסט שבאייקון: מה שמזהה את השחקן הכי ברור – טקסט קצר במלואו (שם, כינוי, מספר או אימוג'י),
 // אחרת המילה הראשונה (השם הפרטי), ורק כשגם היא ארוכה מאוד – ראשי תיבות
@@ -45,7 +41,8 @@ const iconLook = (color) => ({
 
 export default function Avatar({ avatar = {}, name = '', size = 48, className = '', style, title }) {
   const label = avatar.text || name;
-  const bg = avatar.color || colorFor(name || label);
+  const bg = avatar.color || BRAND;
+  const own = bg.toUpperCase() !== BRAND;
   const base = {
     width: size, height: size, borderRadius: '50%', flex: 'none',
     display: 'inline-grid', placeItems: 'center', overflow: 'hidden',
@@ -62,7 +59,7 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
   const icon = avatar.text && playerIcon(avatar.text);
   if (icon) {
     return (
-      <span className={`avatar avatar-icon ${className}`} style={base} title={title ?? name}>
+      <span className={`avatar avatar-icon avatar-brand ${className}`} style={base} title={title ?? name}>
         <img src={icon} alt="" style={{ width: '100%', height: '100%' }} draggable={false} />
       </span>
     );
@@ -70,9 +67,9 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
   const shown = initialsOf(label);
   return (
     <span
-      className={`avatar ${className}`} title={title ?? name}
+      className={`avatar ${own ? '' : 'avatar-brand'} ${className}`} title={title ?? name}
       style={{
-        ...base, background: bg, color: '#fff', fontWeight: 700,
+        ...base, background: own ? bg : BRAND_LOOK, color: '#fff', fontWeight: 700,
         fontFamily: "'7boom Icons', 'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
         whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
         ...(avatar.text && isEmoji(shown) && iconLook(bg)),

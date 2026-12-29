@@ -9,7 +9,7 @@ import './library.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '../..');
-const { I, P, BG } = globalThis.K7;
+const { I, P } = globalThis.K7;
 const ICONS = JSON.parse(fs.readFileSync(path.join(root, 'shared/icons.json'), 'utf8'));
 const plain = (s) => s.replace(/\ufe0f/g, '');
 
@@ -61,11 +61,19 @@ function draw(layers, { ink, player, flat, thin }) {
 
 // ---------- 1. אייקוני השחקנים ----------
 const INK = '#14233F';
-const lighten = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('')}`;
+// כל האייקונים – אותו עיגול כהה עם טבעת קרח-אש, והציור כולו בגווני האש, הקרח והקרם של 7-בום (כמו אייקוני האתר)
+const BRAND = {
+  e: ['#BFEAFF', '#63C0F5', '#2B78D8', 0, 0, 0, 1], v: ['#B4DBFF', '#6FAAF2', '#3A70D2', 0, 0, 0, 1], y: ['#E3EDF7', '#BCD0E4', '#8FAAC8', 0, 0, 0, 1],
+  r: ['#FF9A4A', '#F96A1E', '#D93A0C', 0, 0, 0, 1], n: ['#FFC06A', '#F08A2C', '#C4560F', 0, 0, 0, 1], p: ['#FFE9C2', '#FFD28A', '#FFB452', 0, 0, 0, 1], t: ['#FFF1D2', '#FFDDA0', '#F9BE66', 0, 0, 0, 1],
+};
+const RING = '<linearGradient id="q" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7FD4FF"/><stop offset=".45" stop-color="#3E8FE0"/><stop offset=".6" stop-color="#FFB03A"/><stop offset="1" stop-color="#F0520C"/></linearGradient>';
 const disc = (key) => {
-  const { body, defs } = draw(P[key].slice(1), { ink: INK, player: true });
-  const S = 0.68 * 48 / 24, o = (48 - 24 * S) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="z" cx=".35" cy=".25" r=".9"><stop stop-color="${lighten(BG[key], .24)}"/><stop offset=".62" stop-color="${BG[key]}"/></radialGradient>${defs}</defs><circle cx="24" cy="24" r="24" fill="url(#z)"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
+  const natural = { ...G };
+  Object.assign(G, BRAND);
+  const { body, defs } = draw(P[key].slice(1), { ink: '#0C1730', player: true });
+  Object.assign(G, natural);
+  const S = 0.72 * 48 / 24, o = (48 - 24 * S) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="z" cx=".35" cy=".25" r=".9"><stop stop-color="#43639B"/><stop offset=".85" stop-color="#22396A"/></radialGradient>${RING}${defs}</defs><circle cx="24" cy="24" r="23.5" fill="url(#z)"/><circle cx="24" cy="24" r="22.7" fill="none" stroke="url(#q)" stroke-width="2.6"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
 };
 const out = path.join(root, 'client/src/assets/player');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });

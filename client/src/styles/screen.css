@@ -78,9 +78,11 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-tok-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem; transform-origin: 0 0; will-change: transform; }
 [data-flip] > * { transform-origin: 0 0; }
 .sx-tok-av { position: relative; display: block; width: var(--av); height: var(--av); border-radius: 50%; }
+/* אייקון או שם בעיגול של 7-בום: הטבעת כבר מצוירת בו, בלי מסגרת לבנה נוספת (צילום נשאר עם מסגרת) */
+.avatar-brand { --av-rim: transparent; }
 .sx-root .sx-av {
   width: var(--av) !important; height: var(--av) !important; font-size: calc(var(--av) * var(--avk, .38)) !important;
-  box-shadow: 0 0 0 calc(var(--av) * .05) rgba(247,243,234,.92), 0 .35rem 1rem rgba(0,0,0,.5);
+  box-shadow: 0 0 0 calc(var(--av) * .05) var(--av-rim, rgba(247,243,234,.92)), 0 .35rem 1rem rgba(0,0,0,.5);
   font-family: var(--body);
 }
 .sx-tok-name {
@@ -90,8 +92,8 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-tok:has(.sx-tok-name) { width: calc(var(--av) + 1.8rem); }
 .sx-landed .sx-av { animation: sx-land .7s ease-out; }
 @keyframes sx-land {
-  0% { box-shadow: 0 0 0 calc(var(--av) * .05) rgba(247,243,234,.92), 0 0 0 0 rgba(217,195,154,.9); }
-  100% { box-shadow: 0 0 0 calc(var(--av) * .05) rgba(247,243,234,.92), 0 0 0 1.6rem rgba(217,195,154,0); }
+  0% { box-shadow: 0 0 0 calc(var(--av) * .05) var(--av-rim, rgba(247,243,234,.92)), 0 0 0 0 rgba(217,195,154,.9); }
+  100% { box-shadow: 0 0 0 calc(var(--av) * .05) var(--av-rim, rgba(247,243,234,.92)), 0 0 0 1.6rem rgba(217,195,154,0); }
 }
 
 /* ==========================================================================
@@ -118,7 +120,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
   50% { translate: .3rem .1rem; }
   100% { translate: -.1rem .45rem; }
 }
-.sx-ft .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(255,255,255,.95), 0 .5rem 1.4rem rgba(0,0,0,.45); }
+.sx-ft .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) var(--av-rim, rgba(255,255,255,.95)), 0 .5rem 1.4rem rgba(0,0,0,.45); }
 .sx-ft-name {
   margin-top: .45rem; padding: .1rem .7rem; border-radius: 1rem; white-space: nowrap;
   max-width: min(calc(var(--av) * 1.9 + 1.5rem), var(--nw, 100rem)); overflow: hidden; text-overflow: ellipsis; /* --nw: רוחב התא – לא עולים על השם של השכן */
@@ -1124,7 +1126,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
   font-size: 1.15rem; font-weight: 600; line-height: 1; white-space: nowrap; color: rgba(245,247,255,.8);
   animation: sx-join-in-soft .45s ease-out both, sx-join-out .5s 4s ease-in both;
 }
-.sx-root .sx-join-toast .sx-av { box-shadow: 0 0 0 .12rem rgba(247,243,234,.9); }
+.sx-root .sx-join-toast .sx-av { box-shadow: 0 0 0 .12rem var(--av-rim, rgba(247,243,234,.9)); }
 .sx-join-toast b { color: #fff; font-weight: 800; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
 @keyframes sx-join-in-soft { from { opacity: 0; translate: 1.5rem 0; } }
 

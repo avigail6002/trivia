@@ -166,7 +166,7 @@
   animation: sx-card-in .6s cubic-bezier(.2,.8,.2,1) var(--d) backwards;
 }
 .mn-tok-av { position: relative; width: var(--av); height: var(--av); }
-.mn-tok .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(255,255,255,.95), 0 .5rem 1.4rem rgba(0,0,0,.45) !important; transition: box-shadow .4s, filter .6s; }
+.mn-tok .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) var(--av-rim, rgba(255,255,255,.95)), 0 .5rem 1.4rem rgba(0,0,0,.45) !important; transition: box-shadow .4s, filter .6s; }
 .mn-tok .sx-ft-name { max-width: calc(var(--slot) - .4rem); font-size: max(1.2rem, calc(var(--av) * .24)); }
 .mn-tok .sx-ft-tag { font-size: max(1.1rem, calc(var(--av) * .21)); }
 .mn-tok-badge {
@@ -247,7 +247,7 @@
 .mn-qcard .sx-qtext { max-width: 90rem; font-size: 6.4rem; margin: 1.4rem 0 1rem; }
 .mn-order { display: flex; justify-content: center; flex-wrap: wrap; gap: 1.6rem 2.2rem; margin: 2.6rem 0 1.6rem; max-width: 100rem; }
 .mn-order-p { --av: 8rem; position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; animation: mn-pop-in .55s cubic-bezier(.3,.7,.4,1.5) var(--d) both; }
-.mn-order-p .sx-av { box-shadow: 0 0 0 .4rem rgba(255,255,255,.95), 0 .6rem 1.6rem rgba(0,0,0,.5) !important; }
+.mn-order-p .sx-av { box-shadow: 0 0 0 .4rem var(--av-rim, rgba(255,255,255,.95)), 0 .6rem 1.6rem rgba(0,0,0,.5) !important; }
 .mn-order-p b { font-size: 2rem; font-weight: 800; }
 .mn-order-n {
   position: absolute; top: -.8rem; right: -.8rem; z-index: 2; width: 3.4rem; height: 3.4rem; border-radius: 50%;
