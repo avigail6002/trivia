@@ -94,7 +94,7 @@ function TransferCta({ c, product, label }) {
           {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
         </ol>
       </details>
-      <Link to={to} rel="nofollow" className="ln-btn ln-btn-soft">{label}</Link>
+      <Link to={to} rel="nofollow" className="ln-btn ln-btn-soft" aria-label={`${label}: ${product.name}`}>{label}</Link>
     </>
   );
 }
@@ -300,7 +300,7 @@ function Pricing({ c, trial, freeGames = [], trialGame = null }) {
               {p.description && <p className="ln-price-desc">{p.description}</p>}
               {p.coupon_only
                 ? <TransferCta c={c} product={p} label={c.t('pricing.cta')} />
-                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-soft">{c.t('pricing.cta')}</Link>}
+                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-soft" aria-label={`${c.t('pricing.cta')}: ${p.name}`}>{c.t('pricing.cta')}</Link>}
             </article>
           ))}
         </div>
