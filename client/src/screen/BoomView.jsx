@@ -8,6 +8,7 @@ import { FireLine, GalleryStrip, QuestionText, TopBar } from './parts.jsx';
 import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
+import { RealBalls, RealBlast, useReal } from './RealScene.jsx';
 import { SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 
 const GRACE = 3000; // השרת מוסיף 3 שניות חסד לדדליין (SPEC §14.5) – הטבעת מציגה את 10 השניות של הטלפון
@@ -59,6 +60,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   if (!hit) finalists.forEach((p) => { if (p.status !== 'active') outSet.add(p.id); });
   const exact = hit && target != null && boom.guesses.some((g) => g.player_id === winnerId && Number(g.value) === Number(target));
 
+  const real = useReal();
   const squads = !!state.squads;   // משחק קבוצות: בלי יציע, ולוח הקבוצות בפאנל
   const galAll = useGallery(state, ids);
   const gal = squads ? { show: false, list: [] } : galAll;
@@ -84,6 +86,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   const items = [];
   const trails = [];
   const ghosts = [];
+  const balls = [];
   let winnerPos = null;
   finalists.forEach((p, i) => {
     const list = byPlayer.get(p.id) || [];
@@ -139,6 +142,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
         {isWinner && hitPhase >= 3 && <span className="sx-champ-crown">👑</span>}
       </>
     );
+    if (real) balls.push({ p, heat, iced: isOut && (!hit || hitPhase >= 2), hide: isWinner && exact && hitPhase < 3 && hitPhase >= 1 });
     let px = x, py = y, k = 1;
     if (isWinner && hitPhase >= 3) { px = (galW + W - PANEL_W * rem) / 2; py = H * 0.6; k = 13 / av; }
     const champ = isWinner && hitPhase >= 3; // בזום: השם והבונוס מוצגים בגדול מתחת
@@ -217,12 +221,14 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
         {!(hit && hitPhase >= 3) && <FireLine left={galW} />}
         {hit && hitPhase >= 3 && <div className="sx-hit-dim" />}
         {trails}
+        {real && <RealBalls balls={balls} />}
         {ghosts}
       </Field>
 
       {hit && (
         <div className={`sx-hit ${hitPhase >= 3 ? 'is-zoom' : ''}`}>
-          {winnerPos && (
+          {real && exact && winnerPos && <RealBlast x={winnerPos.x} y={winnerPos.y} />}
+          {winnerPos && !(real && exact) && (
             <div className="sx-hit-blast" style={{ left: winnerPos.x, top: winnerPos.y }}>
               <i /><i /><i /><b />
             </div>

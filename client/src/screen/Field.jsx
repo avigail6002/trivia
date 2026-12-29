@@ -33,7 +33,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
   if (dur) style.transitionDuration = `${dur}ms`;
   if (nw) style['--nw'] = `${nw.toFixed(2)}rem`;
   return (
-    <div className={`sx-ft ${cls}`} style={style}>
+    <div className={`sx-ft ${cls}`} style={style} data-pid={p.id}>
       {under}
       <div className="sx-ft-act" style={{ scale: String(k), transitionDelay: `${delay}ms` }}>
         <div className="sx-ft-bob">
