@@ -6,6 +6,7 @@
 const { db } = require('../db');
 const Q = require('./questions');
 const dups = require('./duplicates');
+const { localDate } = require('../tz');
 
 const KINDS = ['list', 'game'];
 const parseObj = (text) => {
@@ -24,10 +25,14 @@ const toPack = (r) => (r ? {
   id: r.id, title: r.title, description: r.description, category: r.category, active: Boolean(r.active), sort: r.sort,
   kind: KINDS.includes(r.kind) ? r.kind : 'list', settings: parseObj(r.settings), chapter_titles: parseObj(r.chapter_titles),
   source_game_id: r.source_game_id ?? null,
+  boosted: Boolean(r.boosted), boost_until: r.boost_until ?? null, boost_label: r.boost_label || '',
   created_at: r.created_at, question_count: r.question_count ?? undefined, ...typeCounts(r.type_counts),
 } : null);
 
-const PACK_SQL = `SELECT p.*, (SELECT COUNT(*) FROM idea_questions q WHERE q.pack_id = p.id) AS question_count,
+// מוקפץ עכשיו: יש הקפצה, והיום האחרון שלה עוד לא עבר (אחריו היא נגמרת לבד, והפריט חוזר למקום הרגיל שלו)
+const BOOSTED = '(p.boost_sort IS NOT NULL AND (p.boost_until IS NULL OR p.boost_until >= substr(il_now(), 1, 10)))';
+
+const PACK_SQL = `SELECT p.*, ${BOOSTED} AS boosted, (SELECT COUNT(*) FROM idea_questions q WHERE q.pack_id = p.id) AS question_count,
   (SELECT json_group_object(type, n) FROM (SELECT q.type, COUNT(*) AS n FROM idea_questions q WHERE q.pack_id = p.id GROUP BY q.type)) AS type_counts
   FROM idea_packs p`;
 
@@ -38,7 +43,7 @@ function listPacks({ activeOnly = true, category = '', type = '', kind = '' } = 
   if (kind) { where.push('p.kind = ?'); params.push(String(kind)); }
   if (category) { where.push('p.category = ?'); params.push(String(category)); }
   if (type) { where.push('EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND q.type = ?)'); params.push(Q.legacyType(type).type); }
-  return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.sort, p.id`).all(...params).map(toPack);
+  return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY boosted DESC, CASE WHEN ${BOOSTED} THEN p.boost_sort END, p.sort, p.id`).all(...params).map(toPack);
 }
 
 const getPack = (id) => toPack(db.prepare(`${PACK_SQL} WHERE p.id = ?`).get(Number(id)));
@@ -67,7 +72,7 @@ function validatePack(body = {}, current = null) {
     description: String(pick('description', '') ?? '').trim().slice(0, 1000),
     category: String(pick('category', '') ?? '').trim().slice(0, 60),
     active: pick('active', true) ? 1 : 0,
-    sort: Number(pick('sort', 0)) || 0,
+    sort: body.sort === undefined && !current ? null : Number(pick('sort', 0)) || 0,   // null – רשימה חדשה: בסוף הסדר
     kind: KINDS.includes(pick('kind', 'list')) ? pick('kind', 'list') : 'list',
     chapter_titles: readTitles(pick('chapter_titles', {})),
   };
@@ -86,10 +91,51 @@ function readTitles(v) {
   return out;
 }
 
+// ---------- סדר והקפצה ----------
+const fail = (message) => Object.assign(new Error(message), { status: 400 });
+
+// הסדר שהמנהלת קבעה: המזהים של כל הפריטים מסוג אחד (list / game), מהראשון לאחרון.
+// פריט מוקפץ – הסדר נשמר בין המוקפצים; אחר – בסדר הרגיל (כך שבסוף ההקפצה הוא חוזר למקום שהיה לו)
+function setOrder(ids) {
+  const list = Array.isArray(ids) ? ids.map(Number) : [];
+  const packs = list.map(getPack);
+  if (!list.length || new Set(list).size !== list.length || packs.some((p) => !p || p.kind !== packs[0].kind)) throw fail('הסדר לא תקין. רעננו את הדף ונסו שוב');
+  const boost = db.prepare('UPDATE idea_packs SET boost_sort = ? WHERE id = ?');
+  const sort = db.prepare('UPDATE idea_packs SET sort = ? WHERE id = ?');
+  // הסדר הרגיל: המוקפצים (ומה שלא נשלח) נשארים במקום שהיה להם, והאחרים מתחלפים ביניהם
+  const regular = packs.filter((p) => !p.boosted).map((p) => p.id);
+  const next = regular.values();
+  const all = db.prepare('SELECT id FROM idea_packs WHERE kind = ? ORDER BY sort, id').all(packs[0].kind).map((r) => (regular.includes(r.id) ? next.next().value : r.id));
+  inTx(() => {
+    packs.filter((p) => p.boosted).forEach((p, i) => boost.run(i + 1, p.id));
+    all.forEach((id, i) => sort.run(i + 1, id));
+  });
+  return listPacks({ activeOnly: false });
+}
+
+// הקפצה לראש הרשימה אצל הלקוחות: { on, until: 'YYYY-MM-DD' | '', label }. מוקפץ חדש – ראשון; עדכון – נשאר במקומו
+function setBoost(id, { on = true, until = '', label = '' } = {}) {
+  const pack = getPack(id);
+  if (!on) {
+    db.prepare(`UPDATE idea_packs SET boost_sort = NULL, boost_until = NULL, boost_label = '' WHERE id = ?`).run(pack.id);
+    return getPack(pack.id);
+  }
+  const day = String(until || '').trim();
+  if (day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) throw fail('התאריך אינו תקין');
+  if (day && day < localDate()) throw fail('התאריך כבר עבר');
+  const row = db.prepare('SELECT boost_sort FROM idea_packs WHERE id = ?').get(pack.id);
+  const first = (db.prepare('SELECT MIN(boost_sort) AS m FROM idea_packs WHERE kind = ?').get(pack.kind).m ?? 1) - 1;
+  db.prepare('UPDATE idea_packs SET boost_sort = ?, boost_until = ?, boost_label = ? WHERE id = ?')
+    .run(pack.boosted ? row.boost_sort : first, day || null, String(label ?? '').trim().slice(0, 30), pack.id);
+  return getPack(pack.id);
+}
+
+const lastSort = (kind) => db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_packs WHERE kind = ?').get(kind).s;
+
 function createPack(p, { settings = {}, sourceGameId = null } = {}) {
   const r = db.prepare('INSERT INTO idea_packs (title, description, category, active, sort, kind, chapter_titles, settings, source_game_id) '
     + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(p.title, p.description, p.category, p.active, p.sort, p.kind || 'list', JSON.stringify(p.chapter_titles || {}),
+    .run(p.title, p.description, p.category, p.active, p.sort ?? lastSort(p.kind || 'list') + 1, p.kind || 'list', JSON.stringify(p.chapter_titles || {}),
       JSON.stringify(settings || {}), sourceGameId);
   return getPack(Number(r.lastInsertRowid));
 }
@@ -189,7 +235,7 @@ function packFromGame(gameId) {
       db.prepare('UPDATE idea_packs SET settings = ?, chapter_titles = ? WHERE id = ?').run(JSON.stringify(shared), JSON.stringify(titles), id);
       db.prepare('DELETE FROM idea_questions WHERE pack_id = ?').run(id);
     } else {
-      id = createPack({ title: g.name.slice(0, 120), description: '', category: '', active: 0, sort: 0, kind: 'game', chapter_titles: titles },
+      id = createPack({ title: g.name.slice(0, 120), description: '', category: '', active: 0, sort: null, kind: 'game', chapter_titles: titles },
         { settings: shared, sourceGameId: g.id }).id;
     }
     // הפריט במשחק: question.type הוא "הסוג בפועל" (למשל boom / team_word – services/game.js), question.base – הסוג במאגר
@@ -245,7 +291,7 @@ function gameFromPack(packId, ownerId) {
 }
 
 module.exports = {
-  packFromGame, gameFromPack,
+  packFromGame, gameFromPack, setOrder, setBoost,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };

@@ -697,6 +697,22 @@ router.post('/ideas', handle((req, res) => {
   return created;
 }));
 
+// הסדר אצל הלקוחות: { ids } – כל המשחקים המוכנים או כל רשימות הרעיונות, מהראשון לאחרון
+router.put('/ideas/order', handle((req) => {
+  const out = ideas.setOrder(req.body && req.body.ids);
+  log(req, 'idea_pack_order', '', { count: req.body.ids.length });
+  return out;
+}));
+
+// הקפצה לראש: { on, until, label }
+router.put('/ideas/:id/boost', handle((req) => {
+  const cur = ideas.getPack(req.params.id);
+  if (!cur) throw nf('הרשימה לא נמצאה');
+  const updated = ideas.setBoost(cur.id, req.body || {});
+  log(req, updated.boosted ? 'idea_pack_boost' : 'idea_pack_unboost', `idea_pack:${cur.id}`, { title: cur.title, until: updated.boost_until || undefined });
+  return updated;
+}));
+
 router.put('/ideas/:id', handle((req) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur) throw nf('הרשימה לא נמצאה');

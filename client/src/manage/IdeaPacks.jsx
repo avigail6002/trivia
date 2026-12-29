@@ -10,8 +10,10 @@ import BulkBar from '../components/BulkBar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeCounts, typeOf } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
+import BoostTag, { BOOST_DEFAULT } from '../components/BoostTag.jsx';
+import { fmtDate } from '../components/format.js';
 
-const EMPTY = { title: '', description: '', category: '', active: true, sort: 0 };
+const EMPTY = { title: '', description: '', category: '', active: true };
 
 // ניהול רשימות הרעיונות (מנהלת)
 export default function IdeaPacks() {
@@ -19,6 +21,7 @@ export default function IdeaPacks() {
   const confirm = useConfirm();
   const [packs, setPacks] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [boosting, setBoosting] = useState(null);
 
   const reload = useCallback(() => api('/api/admin/ideas').then(setPacks).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
@@ -28,6 +31,18 @@ export default function IdeaPacks() {
       await api(`/api/admin/ideas/${p.id}`, { method: 'PUT', body: { active: !p.active } });
       reload();
     } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+
+  // הסדר החדש של קבוצה אחת (משחקים מוכנים / רשימות) – מוצג מיד ונשמר
+  const reorder = async (rows) => {
+    const before = packs;
+    setPacks([...packs.filter((p) => p.kind !== rows[0].kind), ...rows]);
+    try {
+      setPacks(await api('/api/admin/ideas/order', { method: 'PUT', body: { ids: rows.map((p) => p.id) } }));
+    } catch (err) {
+      setPacks(before);
       toast(err.message, 'error');
     }
   };
@@ -50,49 +65,141 @@ export default function IdeaPacks() {
           <h1>רשימות רעיונות</h1>
           <p className="subtitle">
             רשימות שאלות שהלקוחות מעתיקים למאגר שלהם, ומשחקים מוכנים שהם מקבלים בלחיצה אחת. רק פריטים פעילים מוצגים ללקוחות.
-            משחק מוכן יוצרים מדף המשחקים – בכפתור "כמשחק מוכן" על משחק קיים
+            משחק מוכן יוצרים מדף המשחקים – בכפתור "כמשחק מוכן" על משחק קיים.
+            הסדר כאן הוא הסדר שהלקוחות רואים. לפני חג או אירוע – "הקפצה" מעלה לראש ומדגישה
           </p>
         </div>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY })}>+ רשימה חדשה</button>
         </div>
       </div>
+      {[['game', 'משחקים מוכנים'], ['list', 'רשימות רעיונות']].map(([kind, title]) => {
+        const rows = packs.filter((p) => p.kind === kind);
+        return rows.length > 0 && (
+          <PackTable key={kind} title={title} rows={rows} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onBoost={setBoosting} onRemove={remove} />
+        );
+      })}
+      {!packs.length && <div className="card empty">עוד אין רשימות</div>}
+      <PackForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
+      <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
+    </>
+  );
+}
+
+// קבוצה אחת לפי הסדר שהלקוחות רואים: המוקפצים בראש, ואחריהם השאר. מסדרים בחצים או בגרירה, בתוך כל חלק
+function PackTable({ title, rows, onReorder, onToggle, onEdit, onBoost, onRemove }) {
+  const [drag, setDrag] = useState(null);
+  const canSwap = (a, b) => a && b && a.id !== b.id && a.boosted === b.boosted;
+  const move = (from, to) => {
+    if (!canSwap(rows[from], rows[to])) return;
+    const next = [...rows];
+    next.splice(to, 0, ...next.splice(from, 1));
+    onReorder(next);
+  };
+  return (
+    <section className="pack-group" aria-label={title}>
+      <h2>{title}</h2>
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th>מיון</th><th>כותרת</th><th>סוג</th><th>קטגוריה</th><th>שאלות</th><th>לפי סוג</th><th>פעילה</th><th /></tr></thead>
+          <thead><tr><th>סדר</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>לפי סוג</th><th>פעילה</th><th /></tr></thead>
           <tbody>
-            {packs.map((p) => (
-              <tr key={p.id} className={p.active ? '' : 'row-muted'}>
-                <td className="num">{p.sort}</td>
-                <td>
+            {rows.map((p, i) => (
+              <tr
+                key={p.id} className={`${p.active ? '' : 'row-muted'} ${p.boosted ? 'row-boosted' : ''} ${drag === i ? 'is-dragging' : ''}`}
+                onDragOver={(e) => { if (drag != null && canSwap(rows[drag], p)) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); move(drag, i); setDrag(null); }}
+              >
+                <td className="pack-order">
+                  <span className="pack-handle" draggable title="גרירה לשינוי הסדר" aria-hidden
+                    onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(p.id)); setDrag(i); }} onDragEnd={() => setDrag(null)}>⠿</span>
+                  <button type="button" className="icon-btn" title="למעלה" aria-label={`${p.title} – למעלה`} disabled={!canSwap(p, rows[i - 1])} onClick={() => move(i, i - 1)}>▲</button>
+                  <button type="button" className="icon-btn" title="למטה" aria-label={`${p.title} – למטה`} disabled={!canSwap(p, rows[i + 1])} onClick={() => move(i, i + 1)}>▼</button>
+                </td>
+                <td className="pack-name">
                   <Link className="q-text" to={`/admin/ideas/${p.id}`}>{p.title}</Link>
+                  {p.boosted && (
+                    <div className="pack-boost">
+                      <BoostTag label={p.boost_label} />
+                      <small>{p.boost_until ? `בראש עד ${fmtDate(`${p.boost_until}T00:00`)}` : 'בראש עד שתבטלי'}{p.active ? '' : ' · לא מוצג, כי הוא מושבת'}</small>
+                    </div>
+                  )}
                   {p.description && <div className="sub-note">{p.description}</div>}
                 </td>
-                <td>{p.kind === 'game' ? <span className="badge plan-badge">משחק מוכן</span> : 'רשימה'}</td>
-                <td>{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
-                <td>{p.question_count || 0}</td>
-                <td className="type-counts">
+                <td className="pack-extra">{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
+                <td className="pack-extra">{p.question_count || 0}</td>
+                <td className="type-counts pack-extra">
                   {BANK_TYPES.filter((t) => typeCounts(p.type_counts)[t]).map((t) => <TypeBadge key={t} type={t} count={typeCounts(p.type_counts)[t]} />)}
                 </td>
                 <td>
                   <label className="switch">
-                    <input type="checkbox" checked={p.active} onChange={() => toggleActive(p)} aria-label={`הרשימה ${p.title} פעילה`} />
+                    <input type="checkbox" checked={p.active} onChange={() => onToggle(p)} aria-label={`הרשימה ${p.title} פעילה`} />
                     <span>{p.active ? 'פעילה' : 'מושבתת'}</span>
                   </label>
                 </td>
                 <td className="row-actions">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => onBoost(p)}>{p.boosted ? 'שינוי הקפצה' : 'הקפצה'}</button>
                   <Link className="btn btn-outline btn-sm" to={`/admin/ideas/${p.id}`}>שאלות</Link>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(p)}>עריכה</button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>עריכה</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => onRemove(p)}>מחיקה</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!packs.length && <div className="empty">עוד אין רשימות</div>}
       </div>
-      <PackForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
-    </>
+    </section>
+  );
+}
+
+// הקפצה לראש אצל הלקוחות: כיתוב על הכרטיס, ועד מתי (אחרי התאריך הפריט חוזר לבד למקום הרגיל שלו)
+function BoostForm({ pack, onClose, onSaved }) {
+  const toast = useToast();
+  const [label, setLabel] = useState('');
+  const [until, setUntil] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!pack) return;
+    setLabel(pack.boosted ? pack.boost_label : '');
+    setUntil(pack.boosted ? pack.boost_until || '' : '');
+    setError('');
+  }, [pack]);
+
+  const send = async (body, done) => {
+    setBusy(true);
+    try {
+      await api(`/api/admin/ideas/${pack.id}/boost`, { method: 'PUT', body });
+      toast(done);
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={Boolean(pack)} title={`הקפצה לראש: ${pack?.title || ''}`} onClose={onClose} onSubmit={() => send({ on: true, label: label.trim(), until }, 'הוקפץ לראש')}
+      footer={<>
+        <button type="submit" className="btn btn-primary" disabled={busy}>{pack?.boosted ? 'שמירה' : 'הקפצה לראש'}</button>
+        {pack?.boosted && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => send({ on: false }, 'ההקפצה בוטלה')}>ביטול ההקפצה</button>}
+        <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
+      </>}>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      <p className="hint">{pack?.kind === 'game' ? 'המשחק יופיע מודגש בראש דף המשחקים של הלקוחות.' : 'הרשימה תופיע ראשונה ומודגשת בדף רשימות הרעיונות.'}</p>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="bs-label">כיתוב על הכרטיס</label>
+          <input type="text" id="bs-label" maxLength={30} placeholder={BOOST_DEFAULT} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <small className="hint">למשל: לחנוכה, לשבת חתן</small>
+        </div>
+        <div className="field">
+          <label htmlFor="bs-until">עד תאריך (כולל)</label>
+          <input type="date" id="bs-until" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <small className="hint">ריק = עד שתבטלי. אחרי התאריך חוזר לבד למקום הרגיל</small>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -105,7 +212,7 @@ function PackForm({ item, onClose, onSaved }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   const submit = async () => {
-    const body = { title: f.title.trim(), description: (f.description || '').trim(), category: (f.category || '').trim(), active: Boolean(f.active), sort: Number(f.sort) || 0 };
+    const body = { title: f.title.trim(), description: (f.description || '').trim(), category: (f.category || '').trim(), active: Boolean(f.active) };
     setBusy(true);
     try {
       if (item.id) await api(`/api/admin/ideas/${item.id}`, { method: 'PUT', body });
@@ -138,10 +245,6 @@ function PackForm({ item, onClose, onSaved }) {
         <div className="field">
           <label htmlFor="pk-cat">קטגוריה</label>
           <input type="text" id="pk-cat" maxLength={60} value={f.category || ''} onChange={set('category')} />
-        </div>
-        <div className="field">
-          <label htmlFor="pk-sort">סדר מיון</label>
-          <input type="number" id="pk-sort" value={f.sort} onChange={set('sort')} />
         </div>
       </div>
       <label className="check-line">

@@ -104,6 +104,50 @@ async function run() {
   r = await A.get('/api/ideas/games');
   check('הלקוח רואה את המשחק המוכן עם הרצף', r.data.length === 1 && r.data[0].flow.length === 5 && r.data[0].flow[2].question.type === 'boom', r.data);
 
+  // סדר והקפצה (ניהול ← רשימות רעיונות)
+  const mk = async (title, extra = {}) => (await admin.post('/api/admin/ideas', { title, ...extra })).data;
+  const L = [await mk('פסח'), await mk('חנוכה'), await mk('פורים'), await mk('כבוי', { active: false })];
+  const G2 = await mk('משחק ב', { kind: 'game' });
+  const titles = async (u = '/api/ideas') => (await A.get(u)).data.map((p) => p.title).join();
+  check('רשימה חדשה – בסוף הסדר', await titles() === 'פסח,חנוכה,פורים', await titles());
+  r = await admin.put('/api/admin/ideas/order', { ids: [L[2].id, L[3].id, L[0].id, L[1].id] });
+  check('סידור מחדש – הלקוח רואה את הסדר', r.status === 200 && await titles() === 'פורים,פסח,חנוכה', r.data);
+  await admin.put(`/api/admin/ideas/${L[0].id}`, { description: 'תיאור' });
+  check('עריכת פרטים לא משנה את הסדר', await titles() === 'פורים,פסח,חנוכה', await titles());
+  r = await admin.put(`/api/admin/ideas/${L[1].id}/boost`, { on: true, label: ' לחנוכה ', until: '2099-12-31' });
+  check('הקפצה נשמרת', r.data.boosted && r.data.boost_label === 'לחנוכה' && r.data.boost_until === '2099-12-31', r.data);
+  check('המוקפץ ראשון', await titles() === 'חנוכה,פורים,פסח', await titles());
+  await admin.put(`/api/admin/ideas/${L[0].id}/boost`, { on: true });
+  check('הקפצה נוספת – החדש ראשון', await titles() === 'פסח,חנוכה,פורים', await titles());
+  await admin.put(`/api/admin/ideas/${L[1].id}/boost`, { on: true, label: 'חג' });
+  check('עדכון הקפצה – נשאר במקומו', await titles() === 'פסח,חנוכה,פורים', await titles());
+  await admin.put('/api/admin/ideas/order', { ids: [L[1].id, L[0].id, L[2].id, L[3].id] });
+  check('סידור בין המוקפצים', await titles() === 'חנוכה,פסח,פורים', await titles());
+  await admin.put(`/api/admin/ideas/${L[1].id}/boost`, { on: false });
+  await admin.put(`/api/admin/ideas/${L[0].id}/boost`, { on: false });
+  check('ביטול – כל אחד חוזר למקום הרגיל שלו', await titles() === 'פורים,פסח,חנוכה', await titles());
+  await admin.put(`/api/admin/ideas/${L[1].id}/boost`, { on: true, until: '2099-01-01' });
+  {
+    const { DatabaseSync } = require('node:sqlite');
+    const raw = new DatabaseSync(ENV.DB_FILE);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+    raw.prepare('UPDATE idea_packs SET boost_until = ? WHERE id = ?').run(today, L[1].id);
+    check('ביום האחרון עדיין מוקפץ', await titles() === 'חנוכה,פורים,פסח', await titles());
+    raw.prepare(`UPDATE idea_packs SET boost_until = '2020-01-01' WHERE id = ?`).run(L[1].id);
+    raw.close();
+  }
+  check('אחרי התאריך – ההקפצה נגמרת לבד', await titles() === 'פורים,פסח,חנוכה', await titles());
+  await admin.put(`/api/admin/ideas/${G2.id}/boost`, { on: true });
+  check('משחק מוכן שהוקפץ – ראשון', await titles('/api/ideas/games') === 'משחק ב,ערב מוכן', await titles('/api/ideas/games'));
+  for (const [n, u, b] of [['תאריך שעבר', `/api/admin/ideas/${G2.id}/boost`, { on: true, until: '2020-01-01' }], ['תאריך לא תקין', `/api/admin/ideas/${G2.id}/boost`, { on: true, until: '2099-02-31' }],
+    ['סדר עם שני סוגים', '/api/admin/ideas/order', { ids: [L[0].id, G2.id] }], ['סדר עם כפילות', '/api/admin/ideas/order', { ids: [L[0].id, L[0].id] }], ['סדר ריק', '/api/admin/ideas/order', {}]]) {
+    r = await admin.put(u, b);
+    check(`${n} – נדחה`, r.status === 400, r);
+  }
+  r = [(await A.put('/api/admin/ideas/order', { ids: [L[0].id] })).status, (await A.put(`/api/admin/ideas/${L[0].id}/boost`, { on: true })).status];
+  check('לקוח לא יכול לסדר או להקפיץ', r.every((x) => x === 401 || x === 403), r);
+  await admin.api('DELETE', `/api/admin/ideas/${G2.id}`);
+
   // קבלת המשחק
   r = await A.post(`/api/ideas/games/${pack.id}/take`);
   check('הלקוח קיבל משחק', r.status === 201 && r.data.id, r.data);

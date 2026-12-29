@@ -305,6 +305,9 @@ const SCHEMA = {
     settings    TEXT NOT NULL DEFAULT '{}',            -- משחק מוכן: הגדרות המשחק (כמו games.settings)
     chapter_titles TEXT NOT NULL DEFAULT '{}',         -- משחק מוכן: {"1": "כותרת"}
     source_game_id INTEGER,                            -- משחק מוכן: המשחק של המנהלת שממנו נוצר (לעדכון חוזר)
+    boost_sort  INTEGER,                               -- הקפצה לראש: המקום בין המוקפצים (NULL = לא מוקפץ)
+    boost_until TEXT,                                  -- היום האחרון של ההקפצה, YYYY-MM-DD (NULL = עד ביטול)
+    boost_label TEXT NOT NULL DEFAULT '',              -- הכיתוב על הכרטיס המוקפץ ("לחנוכה"); ריק = ברירת המחדל
     created_at  TEXT DEFAULT (il_now())
   )`,
   idea_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (

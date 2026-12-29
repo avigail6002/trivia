@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { BANK_TYPES, QTYPES, baseType, fmtNum, typeCounts } from '../admin/heat.js';
+import BoostTag from '../components/BoostTag.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
@@ -57,7 +58,8 @@ export default function Ideas() {
 
       <div className="pack-cards">
         {packs.map((p) => (
-          <article key={p.id} className="card pack-card">
+          <article key={p.id} className={`card pack-card ${p.boosted ? 'is-boosted' : ''}`}>
+            {p.boosted && <BoostTag label={p.boost_label} />}
             <h2><button type="button" className="btn-link pack-title" onClick={() => setOpenId(p.id)}>{p.title}</button></h2>
             <div className="gc-meta">
               {p.category && <span className="badge badge-cat">{p.category}</span>}

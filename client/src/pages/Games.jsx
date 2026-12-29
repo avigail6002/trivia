@@ -1,3 +1,4 @@
+import BoostTag from '../components/BoostTag.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api.js';
@@ -76,6 +77,10 @@ export default function Games() {
     }
   };
 
+  const boosted = ready.filter((p) => p.boosted);   // הוקפצו בניהול – בראש הדף
+  const others = ready.filter((p) => !p.boosted);
+  const card = (p) => <ReadyCard key={p.id} pack={p} busy={taking === p.id} onTake={() => take(p)} />;
+
   return (
     <>
       <div className="page-head">
@@ -96,6 +101,12 @@ export default function Games() {
           <button className="btn btn-primary" onClick={() => navigate('/games/new')}>+ משחק חדש</button>
         </div>
       </div>
+
+      {boosted.length > 0 && (
+        <section className="boosted-games" aria-label="משחקים מוכנים מומלצים">
+          <div className="pack-cards">{boosted.map(card)}</div>
+        </section>
+      )}
 
       <div className="game-cards">
         {games.map((g) => {
@@ -149,32 +160,36 @@ export default function Games() {
           <div style={{ marginTop: 12 }}>
             <button className="btn btn-primary" onClick={() => navigate('/games/new')}>יצירת המשחק הראשון</button>
           </div>
-          {ready.length > 0 && <div className="sub-note" style={{ marginTop: 10 }}>או קבלו משחק מוכן מהרשימה למטה – בלחיצה אחת</div>}
+          {ready.length > 0 && <div className="sub-note" style={{ marginTop: 10 }}>או קבלו משחק מוכן מהרשימה {others.length ? 'למטה' : 'למעלה'} – בלחיצה אחת</div>}
         </div>
       )}
 
-      {ready.length > 0 && (
+      {others.length > 0 && (
         <section className="ready-games" aria-labelledby="ready-title">
           <h2 id="ready-title">משחקים מוכנים</h2>
           <p className="subtitle">ערב שלם – שאלות, פרקים ובומים – מוכן להפעלה. המשחק נוסף למשחקים שלכם, ואפשר לערוך בו הכול</p>
           <div className="pack-cards">
-            {ready.map((p) => (
-              <article key={p.id} className="card pack-card">
-                <h3>{p.title}</h3>
-                <div className="gc-meta">
-                  {p.category && <span className="badge badge-cat">{p.category}</span>}
-                  <span>{modeSummary(p.flow)}</span>
-                </div>
-                {p.description && <p className="gc-summary">{p.description}</p>}
-                {p.flow.length > 0 && <FlowStrip items={p.flow} chapters={Object.entries(p.chapter_titles || {}).map(([number, title]) => ({ number: Number(number), title }))} compact />}
-                <button type="button" className="btn btn-primary btn-sm" disabled={taking === p.id} onClick={() => take(p)}>
-                  {taking === p.id ? 'מכין…' : 'קבלת המשחק'}
-                </button>
-              </article>
-            ))}
+            {others.map(card)}
           </div>
         </section>
       )}
     </>
+  );
+}
+
+// כרטיס של משחק מוכן. מוקפץ (בניהול ← רשימות רעיונות) – מודגש, עם הכיתוב שנבחר
+function ReadyCard({ pack: p, busy, onTake }) {
+  return (
+    <article className={`card pack-card ${p.boosted ? 'is-boosted' : ''}`}>
+      {p.boosted && <BoostTag label={p.boost_label} />}
+      <h3>{p.title}</h3>
+      <div className="gc-meta">
+        {p.category && <span className="badge badge-cat">{p.category}</span>}
+        <span>{modeSummary(p.flow)}</span>
+      </div>
+      {p.description && <p className="gc-summary">{p.description}</p>}
+      {p.flow.length > 0 && <FlowStrip items={p.flow} chapters={Object.entries(p.chapter_titles || {}).map(([number, title]) => ({ number: Number(number), title }))} compact />}
+      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={onTake}>{busy ? 'מכין…' : 'קבלת המשחק'}</button>
+    </article>
   );
 }
