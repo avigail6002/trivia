@@ -4,7 +4,7 @@
 html.rl-html .sx-sound { display: none; }   /* הצלילים נשלטים מדף הבית (או מהכפתור שכאן, כשפותחים את הדף ישירות) */
 html.rl-html, html.rl-html body { background: #07080F; }
 
-.rl-root { position: fixed; inset: 0; overflow: hidden; background: #07080F; font-family: 'Heebo', 'Assistant', 'Arial', sans-serif; }
+.rl-root { position: fixed; inset: 0; overflow: hidden; background: #07080F; font-family: '7boom Icons', 'Heebo', 'Assistant', 'Arial', sans-serif; }
 .rl-root.is-frozen *, .rl-root.is-frozen *::before, .rl-root.is-frozen *::after { animation-play-state: paused !important; }
 /* אש נגד קרח: השחקנים כבר בעמודות (במשחק הם נכנסים אחד-אחד כשהסבב נפתח – כאן רק הבזק קצר) */
 .rl-team .fi-live .fi-pl { animation-delay: calc(var(--jd, .3s) * .12) !important; }

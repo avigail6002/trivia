@@ -7,6 +7,7 @@ import { visibleIconsFor } from './iconSet.js';
 import { FIRE_Y, TIMED, bandOf, heatColor, isLatinWord, nameVariants, shortName, wordLetters } from './heat.js';
 import { sound } from './sound.js';
 import { useOnce, useViewport } from './hooks.js';
+import PlayerIcon from '../components/PlayerIcon.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
@@ -94,7 +95,7 @@ export function TimedMedia({ media, openedAt, serverNow, className = '', big = f
   );
 }
 
-// ---------- מסך בחירת אייקונים: 100 אייקונים ממוספרים ----------
+// ---------- מסך בחירת אייקונים: האייקונים ה ממוספרים ----------
 export function AvatarPicker({ players }) {
   const owner = useMemo(() => {
     const m = new Map();
@@ -128,7 +129,7 @@ export function AvatarPicker({ players }) {
           return (
             <div key={ic.n} className={`sx-pick ${p ? 'is-taken' : ''}`} style={{ '--c': ic.c }}>
               <span className="sx-pick-n">{ic.n}</span>
-              <span className="sx-pick-e">{ic.e}</span>
+              <PlayerIcon icon={ic.e} className="sx-pick-e" />
               {p && <FitText className="sx-pick-who" min={0.6} variants={nameVariants(p.name)} />}
             </div>
           );

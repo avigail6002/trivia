@@ -27,8 +27,8 @@
   --frozen: #2F6FD6;
   --ice-pale: #E6F1FB;
 
-  --font-head: 'Frank Ruhl Libre', 'David', serif;
-  --font-body: 'Assistant', 'Arial', sans-serif;
+  --font-head: '7boom Icons', 'Frank Ruhl Libre', 'David', serif;
+  --font-body: '7boom Icons', 'Assistant', 'Arial', sans-serif;
   --top-h: 65px;   /* גובה התפריט העליון שנשאר צמוד בגלילה (landing.css) */
   --radius: 6px;
   --shadow: 0 1px 2px rgba(27, 42, 65, .06), 0 6px 18px rgba(27, 42, 65, .07);
@@ -618,6 +618,8 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
   content: '✓'; position: absolute; top: 3px; inset-inline-end: 3px; width: 18px; height: 18px; border-radius: 50%;
   display: grid; place-items: center; background: var(--navy); color: #fff; font-size: 11px; font-weight: 700;
 }
+.icon-pick button .p-icon { width: 32px; height: 32px; }
+.icon-mini-grid .p-icon { width: 1.5em; height: 1.5em; vertical-align: middle; }
 .icon-pick-note { margin: 0; padding: 8px 14px; }
 .icon-pick ~ .hint { margin: 0; }
 
@@ -1169,7 +1171,7 @@ dialog.confirm-dialog.is-danger { --tone: #C8102E; --tone-2: #F0441E; }
   --success: #1F8A55;
   --fire-grad: linear-gradient(135deg, #FFD23F, #FF8A1F 55%, #FF3B1F);
   --thermo-grad: linear-gradient(90deg, #3EC5FF, #B8F1FF 25%, #FFD23F 60%, #FF7A00 80%, #FF2E00);
-  --font-head: 'Heebo', 'Assistant', 'Arial', sans-serif;
+  --font-head: '7boom Icons', 'Heebo', 'Assistant', 'Arial', sans-serif;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(22, 27, 46, .05), 0 8px 26px rgba(22, 27, 46, .08);
 }
@@ -2853,3 +2855,30 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .group-row + .group-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .group-row b { font-size: 1.1rem; }
 .group-row .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- כרטיס של משחק מוכן (pages/Games.jsx) ---------- */
+.pack-cards:has(> .ready-card) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
+.ready-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(20,32,58,.08), 0 12px 30px rgba(20,32,58,.1); transition: transform .28s cubic-bezier(.2,.8,.3,1), box-shadow .28s; }
+.rc-top { position: relative; aspect-ratio: 360 / 176; overflow: hidden; background: #14233F; }
+.pack-cover { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: transform .6s cubic-bezier(.2,.8,.3,1); }
+.rc-top::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8); }
+.rc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-tags > * { padding: 3px 12px; border-radius: 99px; font-size: .88rem; font-weight: 700; line-height: 1.5; }
+.rc-cat { background: #EEF2F8; color: #33425A; }
+.rc-free { background: #1F7A4C; color: #fff; }
+.rc-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 20px 20px; }
+.rc-body h3 { margin: 0; font: 800 1.42rem/1.2 var(--font-head); color: var(--navy); text-wrap: balance; }
+.rc-body p { margin: 0; color: #4B586B; line-height: 1.5; text-wrap: pretty; }
+.rc-count { display: flex; align-items: baseline; gap: 5px; color: var(--navy); }
+.rc-count b { font: 800 1.15rem var(--font-head); }
+.rc-count i { width: 1px; height: 14px; margin: 0 7px; background: #C9D0DC; align-self: center; }
+.rc-special { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; font-size: .95rem; font-weight: 600; color: var(--navy); }
+.rc-take { width: 100%; min-height: 46px; margin-top: auto; border: 2px solid transparent; border-radius: 99px; cursor: pointer; color: var(--navy); font: 700 1.05rem var(--font-head);
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; transition: box-shadow .2s; }
+.rc-body > :nth-last-child(2) { margin-bottom: 8px; }
+.rc-take:hover:not(:disabled) { box-shadow: -8px 4px 20px rgba(47,143,232,.28), 8px 4px 20px rgba(255,122,20,.3); }
+.rc-take:disabled { opacity: .6; cursor: default; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ready-card:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(20,32,58,.08), 0 22px 44px rgba(20,32,58,.18); }
+  .ready-card:hover .pack-cover { transform: scale(1.045); }
+}

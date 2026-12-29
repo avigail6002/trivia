@@ -109,7 +109,7 @@ function Hero({ c }) {
         <div className="ln-hero-logo" aria-hidden="true">
           <Logo7Boom height={140} animated="once" title="" />
         </div>
-        <h1 id="hero-title" className="ln-h1">{c.t('hero.title')}</h1>
+        <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
         {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}
         <div className="ln-cta">
           {c.show('hero.cta') && <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('hero.cta')}</Link>}
@@ -371,6 +371,9 @@ function Final({ c }) {
 const PAGE_BODY = { how: How, boom: Questions, pricing: Pricing, faq: Faq, contact: PublicContact };
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
+// הכותרת צבועה בהדרגה, ואייקון בתוכה צריך להישאר בצבעים שלו
+const withIcons = (text) => String(text).split(/(\p{Extended_Pictographic}\ufe0f?)/u).map((part, i) => (i % 2 ? <span key={i} className="ln-h1-icon">{part}</span> : part));
+
 export default function Landing({ page = null }) {
   const { c, ready, trial, freeGames, trialGame } = useLanding();
   const { hash } = useLocation();

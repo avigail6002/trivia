@@ -66,7 +66,7 @@
 .fi-badge {
   position: absolute; top: -10%; right: -16%; z-index: 2; pointer-events: none;
   width: max(2.6rem, calc(var(--av) * .5)); height: max(2.6rem, calc(var(--av) * .5)); border-radius: 50%;
-  display: grid; place-items: center; font-size: max(1.6rem, calc(var(--av) * .31)); line-height: 1;
+  display: grid; place-items: center; font-size: max(1.5rem, calc(var(--av) * .27)); line-height: 1;
   border: .2rem solid rgba(247,243,234,.95); box-shadow: 0 .2rem .6rem rgba(0,0,0,.55);
 }
 .fi-badge.is-fire { background: radial-gradient(circle at 50% 35%, #5A2306, #2A0E02); box-shadow: 0 0 0 .14rem #FF8A1F, 0 0 1rem rgba(255,122,0,.65), 0 .2rem .6rem rgba(0,0,0,.55); }

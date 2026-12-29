@@ -1,3 +1,5 @@
+import { playerIcon } from './PlayerIcon.jsx';
+
 // אייקון שחקן משותף לכל המסכים.
 // avatar = { url, text, color } כפי שמגיע מהשרת. אם אין תמונה – מוצגים ראשי תיבות של המילה/השם על רקע צבעוני.
 const PALETTE = ['#C0392B', '#D35400', '#B8955A', '#27AE60', '#16A085', '#2980B9', '#8E44AD', '#2C3E50', '#7A1F2B', '#3D6B4F'];
@@ -56,13 +58,22 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
       </span>
     );
   }
+  // אייקון מהרשימה – הציור שלנו, בעיגול הצבעוני שלו
+  const icon = avatar.text && playerIcon(avatar.text);
+  if (icon) {
+    return (
+      <span className={`avatar avatar-icon ${className}`} style={base} title={title ?? name}>
+        <img src={icon} alt="" style={{ width: '100%', height: '100%' }} draggable={false} />
+      </span>
+    );
+  }
   const shown = initialsOf(label);
   return (
     <span
       className={`avatar ${className}`} title={title ?? name}
       style={{
         ...base, background: bg, color: '#fff', fontWeight: 700,
-        fontFamily: "'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
+        fontFamily: "'7boom Icons', 'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
         whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
         ...(avatar.text && isEmoji(shown) && iconLook(bg)),
       }}

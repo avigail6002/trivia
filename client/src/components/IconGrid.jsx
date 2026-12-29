@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import PlayerIcon from './PlayerIcon.jsx';
 import ICONS from '../../../shared/icons.json';
 
 export const iconOf = (text) => ICONS.find((ic) => ic.e === text) || null;
@@ -19,7 +20,7 @@ export default function IconGrid({ value, own = '', taken, focus = false, onPick
           <button
             type="button" key={ic.n} className={on ? 'on' : ''} aria-pressed={on} aria-label={`אייקון ${ic.n} ${ic.e}`} title={`אייקון ${ic.n}`}
             onClick={() => onPick(ic)}
-          ><small>{ic.n}</small>{ic.e}</button>
+          ><small>{ic.n}</small><PlayerIcon icon={ic.e} /></button>
         );
       })}
     </div>

@@ -56,8 +56,8 @@ export default function ImportDialog({ open, onClose, onImported }) {
             {' '}<b>שדה מוקשים</b> (<code>mines</code>). קבצים ישנים עם <code>team_number</code> / <code>team_word</code> נקלטים כשאלת מספר / מילה</td></tr>
           <tr><th>קטגוריה</th><th>כולן</th><td>לא חובה</td></tr>
           <tr><th>זמן מענה</th><th>כולן חוץ מבום</th><td>בשניות, 5–120 (ריק = 15). 🔢 🔤 – עד 300. 💣 – הזמן לכל תור (5–60, ריק = 10)</td></tr>
-          <tr><th>תשובה 1 … 4</th><th>🎯 📊</th><td>2 עד 4 תשובות</td></tr>
-          <tr><th>אחוז 1 … 4</th><th>🎯</th><td>0–100 לכל תשובה (100 = אש, 0 = קפוא), לפחות אחת מעל 0</td></tr>
+          <tr><th>תשובה 1 … 4</th><th>🔘 📊</th><td>2 עד 4 תשובות</td></tr>
+          <tr><th>אחוז 1 … 4</th><th>🔘</th><td>0–100 לכל תשובה (100 = אש, 0 = קפוא), לפחות אחת מעל 0</td></tr>
           <tr><th>שואלים על <code>ask_option</code></th><th>📊</th><td>מספר התשובה (1–4) שעליה ישאלו "כמה אחוז בחרו בה?" (ריק = 1)</td></tr>
           <tr><th>ערך אמת <code>answer_value</code></th><th>🔢</th><td>מספר שלם (חובה). כדי לשבץ אותה גם כבום – עד 999,999,999</td></tr>
           <tr><th>יחידה <code>unit</code></th><th>🔢</th><td>למשל "במיליונים" (לא חובה)</td></tr>
@@ -76,7 +76,7 @@ export default function ImportDialog({ open, onClose, onImported }) {
           <tr><th>אותיות מסיחות</th><th>🔤</th><td>אותיות שאינן במילה, למשל <code>שרמ</code> (ריק = המערכת משלימה עד 9)</td></tr>
           <tr><th>רמת קושי</th><th>כולן</th><td>1 = קלה, 2 = בינונית, 3 = קשה (ריק = 2)</td></tr>
           <tr><th>זמן הצגת השאלה</th><th>כולן</th><td>שניות (0–120) לפני שמתחילים לענות (ריק = לפי המשחק)</td></tr>
-          <tr><th>זמן הצגת האפשרויות</th><th>🎯 📊</th><td>שניות (0–120) שבהן מוצגות התשובות לפני המענה (ריק = לפי המשחק)</td></tr>
+          <tr><th>זמן הצגת האפשרויות</th><th>🔘 📊</th><td>שניות (0–120) שבהן מוצגות התשובות לפני המענה (ריק = לפי המשחק)</td></tr>
         </tbody>
       </table>
       <div className="csv-example" dir="rtl">

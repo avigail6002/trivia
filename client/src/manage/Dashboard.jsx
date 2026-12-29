@@ -31,7 +31,7 @@ export default function Dashboard() {
         <p className="dash-date">
           {now.toLocaleDateString('he-IL', { weekday: 'long' })} · {hebrewDate(now)} · {fmtDate(now)}
         </p>
-        <h1>{greeting()}{first ? `, ${first}` : ''} <span aria-hidden="true">👋</span></h1>
+        <h1>{greeting()}{first ? `, ${first}` : ''}</h1>
       </header>
 
       {!s ? <p className="subtitle">טוען…</p> : (

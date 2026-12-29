@@ -1,10 +1,11 @@
 import BoostTag from '../components/BoostTag.jsx';
+import PackCover from '../components/PackCover.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
-import { STATUS } from '../admin/heat.js';
+import { STATUS, baseType } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import { useAuth } from '../auth.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
@@ -220,20 +221,31 @@ export default function Games() {
   );
 }
 
-// כרטיס של משחק מוכן. מוקפץ (בניהול ← רשימות רעיונות) – מודגש, עם הכיתוב שנבחר
+// מה מיוחד במשחק: רק מה שיש בו בפועל
+const SPECIALS = [['boom', '💥', 'בום לסיום'], ['mines', '💣', 'שדה מוקשים'], ['word', '🔤', 'ניחוש מילה'], ['poll', '🗳', 'סקר']];
+
+// כרטיס של משחק מוכן: תמונת שער לפי הנושא, ומתחתיה הפרטים. מוקפץ (בניהול ← רשימות רעיונות) – עם הכיתוב שנבחר
 function ReadyCard({ pack: p, inGroup = false, busy, onTake }) {
+  const types = new Set(p.flow.map((f) => baseType(f.question.type)));
+  const chapters = new Set(p.flow.map((f) => f.chapter ?? 1)).size;
+  const special = SPECIALS.filter(([t]) => types.has(t)).slice(0, 3);
   return (
-    <article className={`card pack-card ${p.boosted && !inGroup ? 'is-boosted' : ''}`}>
-      {p.boosted && !inGroup && <BoostTag label={p.boost_label} />}
-      {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
-      <h3>{p.title}</h3>
-      <div className="gc-meta">
-        {p.category && <span className="badge badge-cat">{p.category}</span>}
-        <span>{modeSummary(p.flow)}</span>
+    <article className={`ready-card ${p.boosted && !inGroup ? 'is-boosted' : ''}`}>
+      <div className="rc-top">
+        <PackCover pack={p} />
       </div>
-      {p.description && <p className="gc-summary">{p.description}</p>}
-      {p.flow.length > 0 && <FlowStrip items={p.flow} chapters={Object.entries(p.chapter_titles || {}).map(([number, title]) => ({ number: Number(number), title }))} compact />}
-      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={onTake}>{busy ? 'מכין…' : 'קבלת המשחק'}</button>
+      <div className="rc-body">
+        <div className="rc-tags">
+          {p.boosted && !inGroup && <BoostTag label={p.boost_label} />}
+          {p.free_players > 0 && <span className="rc-free">חינם, עד {p.free_players} משתתפים</span>}
+          {p.category && <span className="rc-cat">{p.category}</span>}
+        </div>
+        <h3>{p.title}</h3>
+        {p.description && <p>{p.description}</p>}
+        <div className="rc-count"><b>{p.flow.length}</b> שאלות<i /><b>{chapters}</b> {chapters === 1 ? 'פרק' : 'פרקים'}</div>
+        {special.length > 0 && <ul className="rc-special">{special.map(([t, icon, label]) => <li key={t}><span aria-hidden="true">{icon}</span> {label}</li>)}</ul>}
+        <button type="button" className="rc-take" disabled={busy} onClick={onTake}>{busy ? 'מכין…' : 'קבלת המשחק'}</button>
+      </div>
     </article>
   );
 }

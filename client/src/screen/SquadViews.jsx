@@ -16,7 +16,7 @@ import '../styles/squads.css';
 // הבום עצמו (מספר / מילה / מוקשים) – המסכים הרגילים, עם סימן הקבוצה על כל אייקון.
 
 const KIND = {
-  choice: { icon: '🎯', label: 'אמריקאית' },
+  choice: { icon: '🔘', label: 'אמריקאית' },
   poll: { icon: '📊', label: 'סקר' },
   estimate: { icon: '📊', label: 'סקר · הערכה' },
   number: { icon: '🔢', label: 'מספר' },

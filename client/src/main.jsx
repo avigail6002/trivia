@@ -6,6 +6,7 @@ import { ToastProvider } from './components/Toast.jsx';
 import { ConfirmProvider } from './components/ConfirmDialog.jsx';
 import { installOverflowTip } from './components/overflowTip.js';
 import { installFieldErrors } from './components/fieldErrors.js';
+import './styles/icons.css';
 import './styles/classic.css';
 
 installOverflowTip();

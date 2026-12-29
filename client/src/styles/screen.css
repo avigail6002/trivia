@@ -14,8 +14,8 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
   --ice: #BFE6FF;
   --glass: rgba(8, 12, 26, .66);
   --glass-b: rgba(255, 255, 255, .16);
-  --head: 'Frank Ruhl Libre', 'David', serif;
-  --body: 'Assistant', 'Arial', sans-serif;
+  --head: '7boom Icons', 'Frank Ruhl Libre', 'David', serif;
+  --body: '7boom Icons', 'Assistant', 'Arial', sans-serif;
   position: fixed; inset: 0; overflow: hidden; direction: rtl;
   color: var(--cream); font-family: var(--body); line-height: 1.25;
   background: radial-gradient(120% 90% at 50% 0%, #22365A 0%, #16233A 45%, #0B1322 100%);
@@ -760,7 +760,6 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-picker-grid { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: repeat(var(--pick-columns), minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .8rem; align-content: center; }
 .sx-pick { position: relative; width: min(100%, 16rem, 17vh); height: auto; min-height: 0; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; justify-self: center; border-radius: 1.2rem; background: rgba(255,255,255,.07); border: .18rem solid color-mix(in srgb, var(--c) 70%, transparent); box-shadow: inset 0 0 1.2rem rgba(255,255,255,.04), 0 .35rem .9rem rgba(0,0,0,.25); animation: sx-pop .45s cubic-bezier(.3,.7,.4,1.5) both; }
 .sx-pick-n { position: absolute; top: .35rem; right: .55rem; font-size: 1.8rem; font-weight: 900; color: #fff; direction: ltr; text-shadow: 0 .1rem .4rem rgba(0,0,0,.7); }
-.sx-pick-e { font-size: clamp(3.2rem, 4.5vh, 5.2rem); line-height: 1; }
 .sx-pick-who { position: absolute; bottom: .15rem; left: .2rem; right: .2rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.2rem; font-weight: 800; color: #fff; background: rgba(8,12,26,.85); border-radius: .6rem; }
 .sx-pick.is-taken { background: color-mix(in srgb, var(--c) 30%, rgba(8,12,26,.9)); }
 .sx-pick.is-taken .sx-pick-e { opacity: .35; filter: grayscale(.7); }
@@ -792,7 +791,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
   --boil: #FF5A0A; --boom: #FF0044; --hot: #FF7A00; --warm: #FFD23F; --cold: #3EC5FF; --frozen: #1A5CFF; --ice: #B8F1FF;
   --glass: rgba(10, 11, 22, .72);
   --glass-b: rgba(255, 255, 255, .14);
-  --head: 'Heebo', 'Assistant', 'Arial', sans-serif;
+  --head: '7boom Icons', 'Heebo', 'Assistant', 'Arial', sans-serif;
   --temp: .5;
   background: radial-gradient(120% 90% at 50% 0%, #1A1530 0%, #0D0E1C 50%, #07080F 100%);
 }
@@ -1524,9 +1523,9 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-picker-grid { grid-template-columns: repeat(var(--pick-columns), calc(var(--pick) * 1.5)); grid-auto-rows: var(--pick); justify-content: center; }
 .sx-pick { width: 100%; height: 100%; aspect-ratio: auto; flex-direction: row; gap: calc(var(--pick) * .06); }
 .sx-pick-n { position: static; font-size: calc(var(--pick) * .36); line-height: 1; }
-.sx-pick-e { font-size: calc(var(--pick) * .5); }
+.sx-pick-e { width: calc(var(--pick) * .72); height: calc(var(--pick) * .72); }
 .sx-pick.is-taken { padding-bottom: calc(var(--pick) * .24); } /* מקום לשם הבוחר */
-.sx-pick.is-taken .sx-pick-e { font-size: calc(var(--pick) * .42); }
+.sx-pick.is-taken .sx-pick-e { width: calc(var(--pick) * .56); height: calc(var(--pick) * .56); }
 .sx-pick-who { font-size: max(1.5rem, calc(var(--pick) * .22)); line-height: 1.15; opacity: 1; }
 .sx-picker-wait { font-size: 2.3rem; line-height: 1.2; max-height: 5.8rem; overflow: hidden; }
 

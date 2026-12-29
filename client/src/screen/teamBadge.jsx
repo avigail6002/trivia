@@ -5,5 +5,5 @@ import '../styles/fireice.css';
 // mini – לאייקונים קטנים (לובי, טבלאות, שחקנים בשאלות): הגודל יחסי לאייקון (--av)
 export function TeamBadge({ team, mini = false }) {
   if (team !== 'fire' && team !== 'ice') return null;
-  return <span className={`fi-badge is-${team}${mini ? ' is-mini' : ''}`} aria-hidden>{team === 'fire' ? '🔥' : '❄'}</span>;
+  return <span className={`fi-badge is-${team}${mini ? ' is-mini' : ''}`} aria-hidden>{team === 'fire' ? '🔥' : '❅'}</span>;
 }

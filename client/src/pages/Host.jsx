@@ -14,6 +14,7 @@ import {
   MINES_TURNS, MODES, QTYPES, STATUS, TEAM, TEAM_KEYS, TEAM_MODES, TEAM_WHO, TEAM_WORD_COLOR, bandOfAcc, elimQuota, fmt, fmtNum,
   isBoomKind, isTeamKind, teamBandWord, typeOf, withFinal,
 } from '../admin/heat.js';
+import PlayerIcon from '../components/PlayerIcon.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
@@ -963,7 +964,7 @@ function PickerPanel({ players, onPickFor }) {
       <div className="icon-mini-grid">
         {visibleIconsFor(players).map((ic) => {
           const p = owner.get(ic.e);
-          return <span key={ic.n} className={p ? 'taken' : ''} title={p ? `${ic.n} · ${p.name}` : String(ic.n)}><small>{ic.n}</small>{ic.e}</span>;
+          return <span key={ic.n} className={p ? 'taken' : ''} title={p ? `${ic.n} · ${p.name}` : String(ic.n)}><small>{ic.n}</small><PlayerIcon icon={ic.e} /></span>;
         })}
       </div>
     </div>
