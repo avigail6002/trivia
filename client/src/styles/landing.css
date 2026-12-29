@@ -859,7 +859,22 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-blog-thumb { display: block; width: calc(100% + 2.8rem); max-width: none; height: auto; aspect-ratio: 1200 / 630; object-fit: cover;
   flex: none; margin: -1.2rem -1.4rem .9rem; border-radius: var(--ln-radius) var(--ln-radius) 0 0; }
 .ln-blog-card { overflow: hidden; }
-@media (min-width: 700px) { .ln-blog .ln-blog-list:not(.ln-blog-related .ln-blog-list) { grid-template-columns: 1fr 1fr; } }
+/* דף הבלוג: המאמר הראשון רחב (התמונה לצד הטקסט), ושלושה בשורה במסך רחב */
+.ln-blog.is-index { max-width: 76rem; }
+.ln-blog-card.is-top { height: auto; margin-top: 1.6rem; }
+.ln-root .ln-blog-card.is-top h2 a { color: var(--ln-navy); text-decoration: none; }
+@media (min-width: 700px) { .ln-blog.is-index .ln-blog-list { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) {
+  .ln-blog-card.is-top { justify-content: center; }
+  .ln-blog-card.is-top:has(.ln-blog-thumb) { aspect-ratio: 1200 / 315; padding: 1.2rem calc(50% + 2rem) 1.2rem 2rem; }   /* התמונה ברוחב חצי כרטיס, בלי לחתוך אותה */
+  .ln-blog-card.is-top .ln-blog-thumb { position: absolute; inset: 0; inset-inline-end: auto; width: 50%; height: 100%; margin: 0; border-radius: 0; }
+  .ln-blog-card.is-top h2 { font-size: clamp(1.25rem, 2.2vw, 2.1rem); line-height: 1.2; }
+  .ln-blog-card.is-top > p:not(.ln-blog-meta) { font-size: 1.1rem; margin: .7rem 0 0; -webkit-line-clamp: 2; line-clamp: 2; }
+  .ln-blog-card.is-top .ln-blog-meta { margin-top: 0; }
+}
+/* מחשב נייד: מפנים מקום לפרסומת הצד (‎.pr-ad) כל עוד היא פתוחה, שלא תכסה מאמרים */
+@media (min-width: 901px) and (max-width: 1559px) { .ln-root:has(.pr-ad) .ln-blog.is-index { width: min(1120px, 100% - 190px); margin-inline: 172px auto; } }
+@media (min-width: 1100px) { .ln-blog.is-index .ln-blog-list { grid-template-columns: repeat(3, 1fr); } }
 .ln-blog-related .ln-blog-list { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .ln-blog-more { margin: 1.2rem 0 0; text-align: center; font-weight: 700; }
 .ln-blog-related > h2 { font-size: 1.4rem; color: var(--ln-navy); }

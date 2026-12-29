@@ -196,6 +196,7 @@ function toQuestion(row) {
     code: wd ? t.code : null,
     length: wd ? teams.lettersOf(t.word).length : null,
     media: parseMedia(row.media),
+    needs_edit: row.needs_edit ? 1 : 0,
     created_at: row.created_at,
   };
 }
@@ -280,7 +281,10 @@ function validate(input = {}) {
     code: null,
     length: null,
     media: mines ? [] : parseMedia(input.media),   // בשדה מוקשים אין מדיה
+    needs_edit: !mines && !blank(input.needs_edit) && parseBool(input.needs_edit) ? 1 : 0,
   };
+  // שאלה שהלקוח צריך להשלים: מותר לשמור אותה בלי תשובות. משחק לא מתחיל כל עוד לא השלימו אותה (services/game.js – unfinished)
+  const open = Boolean(q.needs_edit);
   const errors = [];
   {
     const given = (Array.isArray(input.media) ? input.media : input.media ? [input.media] : [])
@@ -293,7 +297,7 @@ function validate(input = {}) {
   if (!q.text) errors.push(type === 'word' ? 'חסר נוסח השאלה (הרמז)' : 'חסר נוסח השאלה');
   if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, שאלת מספר, שאלת מילה, סקר, בום או שדה מוקשים');
 
-  if (hasOptions && (q.options.length < MIN_OPTIONS || q.options.length > MAX_OPTIONS)) {
+  if (hasOptions && !(open && !q.options.length) && (q.options.length < MIN_OPTIONS || q.options.length > MAX_OPTIONS)) {
     errors.push(`לשאלה צריכות להיות בין ${MIN_OPTIONS} ל-${MAX_OPTIONS} תשובות`);
   }
   if (q.type === 'choice') {
@@ -302,7 +306,7 @@ function validate(input = {}) {
         errors.push(`האחוז של תשובה ${i + 1} חייב להיות מספר בין 0 ל-100`);
       }
     });
-    if (q.options.length && !q.options.some((o) => o.percent > 0)) {
+    if (!open && q.options.length && !q.options.some((o) => o.percent > 0)) {
       errors.push('לפחות לתשובה אחת צריך להיות אחוז גבוה מ-0');
     }
   }
@@ -311,7 +315,7 @@ function validate(input = {}) {
     q.unit = clean(input.unit);
     q.scale = blank(input.scale) ? 'percent' : clean(input.scale);
     q.tolerance = parseNumber(input.tolerance);
-    if (q.answer_value === null || Number.isNaN(q.answer_value)) errors.push('חסר ערך האמת (מספר)');
+    if ((q.answer_value === null && !open) || Number.isNaN(q.answer_value)) errors.push('חסר ערך האמת (מספר)');
     if (!SCALES.includes(q.scale)) errors.push('סוג הסולם חייב להיות percent, log או linear');
     if (Number.isNaN(q.tolerance)) errors.push('גבול הטעות חייב להיות מספר');
     else if (q.scale === 'percent') {
@@ -326,7 +330,8 @@ function validate(input = {}) {
     }
     validateRange(input, q, errors);
   }
-  if (q.type === 'word') validateWord(input, q, errors);
+  if (q.type === 'word' && open && blank(input.word)) Object.assign(q, { word: '', decoys: '', code: '', length: 0 });
+  else if (q.type === 'word') validateWord(input, q, errors);
   if (q.type === 'poll') {
     q.ask_option = blank(input.ask_option) ? 1 : Number(input.ask_option);
     if (!Number.isInteger(q.ask_option) || q.ask_option < 1 || q.ask_option > Math.max(q.options.length, 1)) {
@@ -446,7 +451,7 @@ function extraJson(q) {
 
 const COLUMNS = ['text', 'type', 'options', 'category', 'difficulty', 'time_limit_sec',
   'answer_value', 'unit', 'scale', 'tolerance', 'ask_option', 'target', 'target_prime', 'media',
-  'show_sec', 'options_sec'];
+  'show_sec', 'options_sec', 'needs_edit'];
 // בשדה מוקשים: ask_option = מספר המתמודדים, target = הנקודות לחלוקה, target_prime = הגרלה בכל תור (ראו למעלה).
 // בשאלת מספר / מילה: options = השדות שלה (extraJson); בשאלת מילה answer_value = NULL ואין יחידה
 const values = (q) => {
@@ -458,7 +463,7 @@ const values = (q) => {
     mines ? q.players ?? MINES_PLAYERS : q.ask_option || 1,
     mines ? q.pool ?? MINES_POOL : q.target,
     mines ? (q.turn_mode === 'random' ? 1 : 0) : q.target_prime ? 1 : 0,
-    mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null];
+    mediaJson(q.media), q.show_sec ?? null, q.options_sec ?? null, q.needs_edit ? 1 : 0];
 };
 
 // הערכים לעדכון של שורה קיימת (table: questions / idea_questions). בשאלת מספר / מילה שנשארת באותו סוג –
@@ -514,6 +519,8 @@ const gamesOf = (id) => db.prepare(`SELECT g.id, g.name, g.status, g.current_q_i
 // משחק פעיל שהשאלה מוצגת בו ברגע זה (הפריט הנוכחי) – אז לא מחליפים אותה בשאלה אחרת. null = אין
 const liveNow = (id) => gamesOf(id).find((g) => g.status === 'live' && g.idx === g.current_q_index) || null;
 
+const inLive = (id) => gamesOf(id).some((g) => g.status === 'live');
+
 // העברת ההפניות מהשאלה from לשאלה to: כל התשובות, הפריט במשחקים (gameIds; ברירת מחדל – בכל המשחקים),
 // ומזהה השאלה שבמצב השמור של הסבבים (תוצאות קבוצתיות, לוח שדה המוקשים) של המשחקים האלה. נקרא בתוך טרנזקציה
 function moveRefs(from, to, gameIds = null) {
@@ -568,7 +575,7 @@ function releasePlayed(gameId) {
 }
 
 // ---------- עריכה מרוכזת (מאגר השאלות ורשימות הרעיונות) ----------
-// set: { time_limit_sec?, difficulty?, category?, media_sec? } – רק השדות שנשלחו משתנים (category: '' = הסרה)
+// set: { time_limit_sec?, difficulty?, category?, media_sec?, needs_edit? } – רק השדות שנשלחו משתנים (category: '' = הסרה)
 // מחזיר { set: השדות לשינוי, error }
 function parseBulk(input = {}) {
   const has = (k) => input[k] !== undefined && input[k] !== null && input[k] !== '';
@@ -594,38 +601,47 @@ function parseBulk(input = {}) {
     if (c.length > 60) errors.push('שם הקטגוריה ארוך מדי');
     else set.category = c;
   }
+  if (has('needs_edit')) set.needs_edit = parseBool(input.needs_edit) ? 1 : 0;
   if (!errors.length && !Object.keys(set).length) errors.push('לא נבחר מה לשנות');
   return { set, error: errors.join(' · ') };
 }
 
 // השאלה אחרי השינוי המרוכז. זמן מענה לא חל על שאלות בום (אין להן זמן כולל) ולא על שדה מוקשים (שם הזמן הוא לכל תור) –
 // שתיהן נספרות ב-skipped_boom. שאלת מספר / מילה מקבלת את זמן המענה (בכל האופנים); media_sec – רק לתמונות
-function applyBulk(q, set) {
+// needs_edit: שדה מוקשים ושאלה במשחק פעיל (locked) לא מסומנות, ומשאלה שאין בה עדיין תשובה הסימון לא יורד – נספרות ב-skipped_flag
+function applyBulk(q, set, locked) {
   const next = { ...q };
   const skippedBoom = set.time_limit_sec !== undefined && (q.type === 'boom' || q.type === 'mines');
   if (set.time_limit_sec !== undefined && !skippedBoom) next.time_limit_sec = set.time_limit_sec;
   if (set.difficulty !== undefined) next.difficulty = set.difficulty;
   if (set.category !== undefined) next.category = set.category;
   if (set.media_sec !== undefined) next.media = (q.media || []).map((m) => (m.kind === 'image' ? { ...m, sec: set.media_sec } : m));
-  return { next, skippedBoom };
+  let skippedFlag = false;
+  if (set.needs_edit !== undefined && Boolean(set.needs_edit) !== Boolean(q.needs_edit)) {
+    skippedFlag = set.needs_edit ? q.type === 'mines' || Boolean(locked) : validate({ ...next, needs_edit: 0 }).errors.length > 0;
+    if (!skippedFlag) next.needs_edit = set.needs_edit;
+  }
+  return { next, skippedBoom, skippedFlag };
 }
 
 // עדכון מרוכז בטרנזקציה אחת (הכול או כלום).
-// load(id) – השאלה, או null אם אסור / לא קיימת (מדלגים); save(id, q) – שמירה. מחזיר { changed, skipped_boom }
-function bulkUpdate(ids, input, { load, save }) {
+// load(id) – השאלה, או null אם אסור / לא קיימת (מדלגים); save(id, q) – שמירה. locked(id) – השאלה במשחק פעיל. מחזיר { changed, skipped_boom, skipped_flag }
+function bulkUpdate(ids, input, { load, save, locked = () => false }) {
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!list.length) throw Object.assign(new Error('לא נבחרו שאלות'), { status: 400 });
   const { set, error } = parseBulk(input || {});
   if (error) throw Object.assign(new Error(error), { status: 400 });
   let changed = 0;
   let skippedBoom = 0;
+  let skippedFlag = 0;
   db.exec('BEGIN');
   try {
     for (const id of list) {
       const q = load(id);
       if (!q) continue;
-      const { next, skippedBoom: skipped } = applyBulk(q, set);
+      const { next, skippedBoom: skipped, skippedFlag: noFlag } = applyBulk(q, set, set.needs_edit && locked(id));
       if (skipped) skippedBoom++;
+      if (noFlag) skippedFlag++;
       save(id, next);
       changed++;
     }
@@ -634,11 +650,11 @@ function bulkUpdate(ids, input, { load, save }) {
     db.exec('ROLLBACK');
     throw err;
   }
-  return { changed, skipped_boom: skippedBoom };
+  return { changed, skipped_boom: skippedBoom, skipped_flag: skippedFlag };
 }
 
 module.exports = {
   TYPES, TEAM_TYPES, LEGACY_TYPES, MODES, TEAM_SEC, NUMWORD_SEC_MAX, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, parseOptMedia, optionTour, optLabel, clean, parseOptions, parsePercent, parseNumber, parseBool,
   legacyType, modeOf, toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, valuesFor, bulkUpdate,
-  QuestionError, keepPlayed, releasePlayed, moveRefs, liveNow,
+  QuestionError, keepPlayed, releasePlayed, moveRefs, liveNow, inLive,
 };

@@ -66,9 +66,21 @@ function Meta({ a }) {
   );
 }
 
-const Thumb = ({ a }) => (a.image
-  ? <img className="ln-blog-thumb" src={a.image} alt="" loading="lazy" width={a.image_w || undefined} height={a.image_h || undefined} />
+const Thumb = ({ a, first = false }) => (a.image
+  ? <img className="ln-blog-thumb" src={a.image} alt="" loading={first ? 'eager' : 'lazy'} width={a.image_w || undefined} height={a.image_h || undefined} />
   : null);
+
+// כרטיס בדף הבלוג. top – המאמר הראשון: רחב, התמונה לצד הטקסט (הסדר והמאמר שבראש נקבעים בניהול)
+function IndexCard({ a, top = false }) {
+  return (
+    <article className={`ln-blog-card ${top ? 'is-top' : ''}`}>
+      <Thumb a={a} first={top} />
+      <h2><Link to={`/blog/${a.slug}`}>{a.title}</Link></h2>
+      <p>{a.excerpt}</p>
+      <p className="ln-blog-meta">{a.published && <><time dateTime={a.published}>{dateHe(a.published)}</time> · </>}{a.minutes} דקות קריאה</p>
+    </article>
+  );
+}
 
 function BlogIndex({ data }) {
   const idx = data.index;
@@ -79,18 +91,12 @@ function BlogIndex({ data }) {
       <h1 className="ln-h1 ln-blog-title">{idx.title}</h1>
       <p className="ln-lead">{idx.lead}</p>
       {data.posts.length ? (
-        <ul className="ln-blog-list">
-          {data.posts.map((a) => (
-            <li key={a.slug}>
-              <article className="ln-blog-card">
-                <Thumb a={a} />
-                <h2><Link to={`/blog/${a.slug}`}>{a.title}</Link></h2>
-                <p>{a.excerpt}</p>
-                <p className="ln-blog-meta">{a.published && <><time dateTime={a.published}>{dateHe(a.published)}</time> · </>}{a.minutes} דקות קריאה</p>
-              </article>
-            </li>
-          ))}
-        </ul>
+        <>
+          <IndexCard a={data.posts[0]} top />
+          <ul className="ln-blog-list">
+            {data.posts.slice(1).map((a) => <li key={a.slug}><IndexCard a={a} /></li>)}
+          </ul>
+        </>
       ) : <p>עוד אין מאמרים בבלוג.</p>}
     </>
   );
@@ -222,7 +228,7 @@ export default function Blog() {
     <div className="ln-root" dir="rtl" lang="he">
       <a href="#main" className="ln-skip">דלג לתוכן</a>
       <SiteHeader />
-      <main id="main" tabIndex={-1} className="ln-wrap ln-blog">
+      <main id="main" tabIndex={-1} className={`ln-wrap ln-blog ${slug ? '' : 'is-index'}`}>
         {slug ? <ArticleRoute slug={slug} /> : <IndexRoute />}
       </main>
       {ready && <SiteFooter c={c} />}

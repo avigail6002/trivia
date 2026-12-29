@@ -38,6 +38,7 @@ const EMPTY = {
   cells: [], pool: MINES.POOL, players: MINES.PLAYERS, turn_mode: 'order',
   // שאלת מספר: טווח לרמז (לא חובה). שאלת מילה: המילה, המסיחים וקוד התשובה
   range_min: '', range_max: '', word: '', decoys: '', code: '',
+  needs_edit: 0,   // שאלה אישית: הלקוח משלים בה את התשובה לפני המשחק
 };
 // זמן ברירת המחדל לכל סוג: בשדה מוקשים – לכל תור; בשאלת מילה – קצת יותר (מקישים ספרה לכל אות)
 const DEF_TIME = { mines: MINES.TURN_SEC, word: 20 };
@@ -94,8 +95,9 @@ function SaveError({ err, at, when = true }) {
 
 // חלון הוספה ועריכה. question: null = סגור, {} = שאלה חדשה, אובייקט עם id = עריכה
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
+// canFlag: המנהלת – אפשר לסמן שהלקוח צריך להשלים את התשובה (needs_edit). אצל הלקוח השמירה עצמה מסירה את הסימון
 // types: הסוגים שאפשר לבחור (ברירת מחדל – ארבעת הסוגים הראשונים). במאגר השאלות, בעורך המשחק וברשימות הרעיונות – כל הסוגים (BANK_TYPES / GAME_TYPES)
-export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER }) {
+export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER, canFlag = false }) {
   const [form, setForm] = useState(EMPTY);
   // שגיאת שמירה: { msg, at, id, seq } – at: איפה בטופס מוצגת ההודעה, id: השדה שמסומן ומקבל את הסמן,
   // seq: מתחלף בכל ניסיון שמירה (גלילה אל ההודעה). בלי at (למשל שגיאה מהשרת) – ההודעה בראש הטופס
@@ -161,6 +163,11 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   }, [question]);
 
   const { type } = form;
+  // סומנה להשלמה ועוד אין בה תשובה – מותר לשמור כך
+  const flagged = canFlag && Boolean(form.needs_edit) && type !== 'mines';
+  const blankAnswer = type === 'number' ? isBlank(form.answer_value) : type === 'word' ? !String(form.word || '').trim()
+    : (type === 'choice' || type === 'poll') && form.options.every((o) => !o.text.trim() && !o.media);
+  const later = flagged && blankAnswer;
   const hasOptions = type === 'choice' || type === 'poll';
   const isChoice = type === 'choice';
   const isPoll = type === 'poll';
@@ -201,24 +208,24 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   // הבעיה הראשונה בטופס, או null אם הכול תקין. ההודעה מוצגת ליד השדה – ראו bad()
   const validate = () => {
     if (!form.text.trim()) return bad('f_text', type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : isWord ? 'יש לכתוב את הרמז' : 'יש לכתוב את נוסח השאלה');
-    if (hasOptions) {
+    if (hasOptions && !later) {
       const empty = form.options.findIndex((o) => !o.text.trim() && !(isChoice && o.media));
       if (empty >= 0) return bad('options', isChoice ? 'התשובה ריקה – כתבו טקסט, צרפו קובץ או הסירו אותה (✕)' : 'התשובה ריקה – מלאו אותה או הסירו אותה (✕)', `f_opt${empty}`, { idx: empty });
       if (form.options.length < MIN_OPTS) return bad('options', 'צריך לפחות שתי תשובות', null);
       if (form.options.length > MAX_OPTS) return bad('options', 'אפשר עד ארבע תשובות', null);
     }
-    if (isChoice) {
+    if (isChoice && !later) {
       const noPct = form.options.findIndex((o) => !isNum(o.percent));
       if (noPct >= 0) return bad('options', 'יש לקבוע אחוז לתשובה הזו', `f_pct${noPct}`, { idx: noPct });
       const outPct = form.options.findIndex((o) => Number(o.percent) < 0 || Number(o.percent) > 100);
       if (outPct >= 0) return bad('options', 'האחוז חייב להיות בין 0 ל-100', `f_pct${outPct}`, { idx: outPct });
-      if (!form.options.some((o) => Number(o.percent) > 0)) return bad('options', 'לפחות תשובה אחת צריכה להיות חמה (מעל 0%)', null);
+      if (!flagged && !form.options.some((o) => Number(o.percent) > 0)) return bad('options', 'לפחות תשובה אחת צריכה להיות חמה (מעל 0%)', null);
     }
-    if (isPoll) {
+    if (isPoll && !later) {
       const a = Number(form.ask_option);
       if (!(a >= 1 && a <= form.options.length)) return bad('options', 'יש לסמן ★ על איזו תשובה שואלים בשלב ההערכה', null);
     }
-    if (type === 'number') {
+    if (type === 'number' && !later) {
       if (!isNum(form.answer_value)) return bad('f_ans', 'יש להזין את התשובה הנכונה (מספר)');
       if (!Number.isInteger(Number(form.answer_value)) || Number(form.answer_value) < 0) {
         return bad('f_ans', 'בטלפון מקישים מספרים שלמים בלבד – התשובה צריכה להיות מספר שלם וחיובי (השתמשו ביחידה, למשל "במיליונים")');
@@ -233,7 +240,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       const r = rangeIssue(form);
       if (r) return r;
     }
-    if (isWord) {
+    if (isWord && !later) {
       const w = wordIssue(form);
       if (w) return w;
     }
@@ -292,6 +299,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       time_limit_sec: type === 'boom' ? Number(form.time_limit_sec) || 20 : Number(form.time_limit_sec),
       show_sec: form.show_sec === '' || form.show_sec == null ? null : Number(form.show_sec),
       options_sec: (isChoice || isPoll) && form.options_sec !== '' && form.options_sec != null ? Number(form.options_sec) : null,
+      needs_edit: flagged ? 1 : 0,
       options: [],
       answer_value: null, unit: null, scale: null, tolerance: null, ask_option: null,
       target: null, target_prime: 0,
@@ -299,13 +307,13 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       media: (type === 'boom' ? toMediaList(form.media).slice(0, 1).map((m) => ({ ...m, mode: 'before' })) : toMediaList(form.media))
         .map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.kind === 'image' ? Number(m.sec) || 0 : 0, caption: (m.caption || '').trim() })),
     };
-    if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent), ...(o.media ? { media: { file: o.media.file, kind: o.media.kind, dur: o.media.dur } } : {}) }));
+    if (isChoice && !later) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent), ...(o.media ? { media: { file: o.media.file, kind: o.media.kind, dur: o.media.dur } } : {}) }));
     if (isPoll) {
-      body.options = form.options.map((o) => ({ text: o.text.trim() }));
+      body.options = later ? [] : form.options.map((o) => ({ text: o.text.trim() }));
       body.ask_option = Number(form.ask_option) || 1;
     }
     if (type === 'number') {
-      body.answer_value = Number(form.answer_value);
+      body.answer_value = later ? null : Number(form.answer_value);
       body.unit = form.unit.trim();
       body.scale = form.scale;
       body.tolerance = form.tolerance === '' ? SCALES[form.scale].def : Number(form.tolerance);
@@ -384,6 +392,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       </>}
     >
       {error && !error.at && <div key={error.seq} className="alert alert-error" role="alert" data-save-err>{error.msg}</div>}
+      {!canFlag && question?.needs_edit > 0 && (
+        <div className="alert alert-info">זו שאלה אישית: כתבו את התשובה הנכונה אצלכם ושמרו, ואז היא מוכנה למשחק.</div>
+      )}
 
       {/* הסוגים הרגילים, ומתחתם – בנפרד – שאלות המספר והמילה (שלושה אופנים במשחק) */}
       {TYPE_GROUPS.map((g) => {
@@ -433,6 +444,13 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         {type === 'number' && <p className="hint">כתבו את היחידה בתוך השאלה – בטלפון אי אפשר להקיש נקודה עשרונית.</p>}
         {isWord && <p className="hint">משפט קצר שמוביל למילה. המילה עצמה לא מוצגת – רק משבצות ריקות לפי מספר האותיות.</p>}
       </div>
+
+      {canFlag && type !== 'mines' && (
+        <label className="check-line flag-line">
+          <input type="checkbox" checked={Boolean(form.needs_edit)} onChange={(e) => setForm((f) => ({ ...f, needs_edit: e.target.checked ? 1 : 0 }))} />
+          <span><b>הלקוח צריך להשלים את התשובה</b><small>לשאלה אישית, למשל "כמה אחיינים יש לנו?". אפשר להשאיר את התשובה ריקה. השאלה תסומן אצל הלקוח, והמשחק לא יתחיל לפני שישלים אותה או יוציא אותה.</small></span>
+        </label>
+      )}
 
       {hasOptions && (
         <fieldset className={`options ${error?.at === 'options' && error.idx == null ? 'has-error' : ''}`}>

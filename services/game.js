@@ -1282,11 +1282,44 @@ function init(ioServer) {
   for (const { id } of db.prepare(`SELECT id FROM games WHERE status = 'live'`).all()) queuePlan(id);
 }
 
+// שאלות במשחק שמחכות לתשובה של הלקוח (needs_edit) – המשחק לא מתחיל עד שמשלימים או מוציאים אותן
+const unfinished = (id) => db.prepare(`SELECT q.id, q.text FROM game_questions gq JOIN questions q ON q.id = gq.question_id
+  WHERE gq.game_id = ? AND q.needs_edit = 1 ORDER BY gq.position`).all(id);
+function mustFinished(id) {
+  const list = unfinished(id);
+  if (!list.length) return;
+  throw Object.assign(new GameError(list.length === 1 ? `השאלה "${list[0].text}" מחכה לתשובה שלכם` : `${list.length} שאלות במשחק מחכות לתשובה שלכם`), { unfinished: list });
+}
+// להתחיל בלי השאלות שלא הושלמו: הן יוצאות מהמשחק (ונשארות במאגר)
+function dropUnfinished(id) {
+  const g = mustGame(id);
+  if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
+  const drop = new Set(unfinished(id).map((q) => q.id));
+  if (!drop.size) return 0;
+  const keep = items(id).filter((it) => !drop.has(it.question_id));
+  if (!keep.length) throw new GameError('כל השאלות במשחק מחכות לתשובה. השלימו לפחות אחת');
+  tx(() => {
+    // מספרי הפרקים לפי הסדר, בלי פרק שהתרוקן
+    const nums = [...new Set(keep.map((it) => it.chapter))].sort((a, b) => a - b);
+    writeItems(id, keep.map((it) => ({ question_id: it.question_id, type: it.question.type, mode: it.mode, chapter: it.chapter })));
+    if (nums.some((n, i) => n !== i + 1)) {
+      const at = new Map(nums.map((n, i) => [n, i + 1]));
+      const titles = Object.fromEntries(Object.entries(chapterTitles(g)).filter(([n]) => at.has(Number(n))).map(([n, t]) => [at.get(Number(n)), t]));
+      const s = JSON.parse(g.settings || '{}');
+      if (Array.isArray(s.no_elim)) s.no_elim = s.no_elim.filter((n) => at.has(n)).map((n) => at.get(n));
+      db.prepare('UPDATE games SET chapter_titles = ?, settings = ? WHERE id = ?').run(JSON.stringify(titles), JSON.stringify(s), id);
+    }
+  });
+  notify(id);
+  return drop.size;
+}
+
 // ---------- פעולות מנחה ----------
 function start(id) {
   const g = mustGame(id);
   if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
   if (!items(id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
+  mustFinished(id);
   claimCode(g); // טיוטה רדומה: ייתכן שהקוד שלה ניתן בינתיים למשחק אחר
   update(id, { status: 'live', current_q_index: -1, q_state: 'idle', q_opened_at: null, chapter_no: 0 });
 }
@@ -1658,6 +1691,7 @@ function reset(id, by = null) {
 // ב"ריצות קודמות". חוזרים ללובי
 function restart(id, by = null) {
   mustGame(id);
+  mustFinished(id);
   paused.delete(id);
   clearAuto(id);
   clearTimer(id);
@@ -3155,12 +3189,12 @@ function readItems(body, ownerId = null) {
     if (raw != null && !mode) throw new GameError(`בום / ניחוש אישי / ניחוש קבוצתי – רק בשאלת מספר או בשאלת מילה (שאלה ${qid})`);
     if (base === 'number' && mode === 'boom') {
       const v = question.answer_value;
-      if (!(Number.isInteger(v) && v >= 0 && v <= BOOM_MAX)) {
+      if (!(question.needs_edit && v === null) && !(Number.isInteger(v) && v >= 0 && v <= BOOM_MAX)) {
         throw new GameError(`בום על שאלת מספר – התשובה חייבת להיות מספר שלם בין 0 ל-${BOOM_MAX.toLocaleString('en-US')} (בבום צריך לפגוע בה בדיוק בהקשה). שאלה ${qid}`);
       }
     }
     return {
-      question_id: qid, type: effectiveType(base, mode), mode,
+      question_id: qid, type: effectiveType(base, mode), mode, needs_edit: question.needs_edit,
       legacy_team: Boolean(LEGACY_TEAM[row.type]) && raw == null,   // סוג ישן שהגיע בלי אופן – משחק עם קבוצות
 
       chapter: Number.isInteger(chapter) && chapter >= 1 ? chapter : null,
@@ -3274,6 +3308,9 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   if (!set.teams && modes.includes('team')) {
     throw new GameError('ניחוש קבוצתי זמין רק במשחק עם קבוצות. הדליקו "משחק עם קבוצות" בהגדרות המשחק, או בחרו אופן אחר לשאלה');
   }
+  if (current && current.status === 'live' && newItems && newItems.some((it) => it.needs_edit)) {
+    throw new GameError('שאלה שמחכה לתשובה לא נכנסת למשחק פעיל. השלימו אותה קודם במאגר השאלות');
+  }
   const settings = JSON.stringify(set);
 
   return tx(() => {
@@ -3359,6 +3396,7 @@ function listGames(ownerId = null) {
   return db.prepare(`
     SELECT g.id, g.name, g.join_code, g.status, g.current_q_index, g.chapter_no, g.created_at, g.owner_id,
       g.max_players, g.plan, g.free_players,
+      (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id WHERE gq.game_id = g.id AND q.needs_edit = 1) AS unfinished,
       (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
         WHERE gq.game_id = g.id AND (q.type IN ('boom', 'mines') OR gq.mode = 'boom')) AS boom_count,
@@ -3549,7 +3587,7 @@ module.exports = {
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
-  start, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
+  start, unfinished, dropUnfinished, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

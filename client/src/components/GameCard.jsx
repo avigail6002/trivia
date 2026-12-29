@@ -37,6 +37,7 @@ export default function GameCard({ game: g, details: d, showOwner = false, showI
       <p className="mg-facts">
         {g.question_count ? <span>{count(g.question_count, 'שאלה אחת', 'שאלות')}</span> : <span>עוד אין שאלות</span>}
         {chapters.length > 0 && <span>{count(chapters.length, 'פרק אחד', 'פרקים')}</span>}
+        {g.unfinished > 0 && g.status === 'draft' && <Link className="needs-edit" to={`/games/${g.id}/edit`}>✎ {g.unfinished === 1 ? 'שאלה אחת מחכה לתשובה' : `${g.unfinished} שאלות מחכות לתשובה`}</Link>}
         {g.player_count > 0 && <span>{count(g.player_count, 'משתתף אחד', 'משתתפים')}</span>}
         <span className="mg-code">קוד <JoinCode code={g.join_code} /></span>
       </p>

@@ -1,11 +1,11 @@
-import { optLabel } from '../admin/optLabel.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
-import { BANK_TYPES, QTYPES, baseType, fmtNum, typeCounts } from '../admin/heat.js';
+import { BANK_TYPES, QTYPES, typeCounts } from '../admin/heat.js';
 import BoostTag from '../components/BoostTag.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
+import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
 export default function Ideas() {
@@ -77,18 +77,6 @@ export default function Ideas() {
   );
 }
 
-function questionSummary(q) {
-  const t = baseType(q.type);
-  if (t === 'choice' || t === 'poll') return (q.options || []).map(optLabel).join(' · ');
-  if (t === 'number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
-  if (t === 'word') return `המילה: ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
-  if (t === 'mines') {
-    const safe = (q.options || []).filter((c) => c.ok).length;
-    return `✓ ${safe} נכונות · 💣 ${(q.options || []).length - safe} מוקשים`;
-  }
-  return '';
-}
-
 function PackView({ id, type, onBack }) {
   const toast = useToast();
   const [pack, setPack] = useState(null);
@@ -101,13 +89,7 @@ function PackView({ id, type, onBack }) {
   }, [id, type, toast]);
 
   const questions = useMemo(() => pack?.questions || [], [pack]);
-  const allOn = questions.length > 0 && questions.every((q) => sel.has(q.id));
-  const toggle = (qid) => setSel((s) => {
-    const n = new Set(s);
-    if (n.has(qid)) n.delete(qid); else n.add(qid);
-    return n;
-  });
-  const toggleAll = () => setSel(allOn ? new Set() : new Set(questions.map((q) => q.id)));
+  const { shown, filter } = useQuestionFilter(questions);
 
   const copy = async () => {
     setBusy(true);
@@ -142,36 +124,8 @@ function PackView({ id, type, onBack }) {
           השאלות הועתקו. אפשר לערוך אותן ב<Link to="/questions">מאגר השאלות</Link> ולהוסיף אותן למשחק.
         </div>
       )}
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th className="num">
-                <input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="בחירת כל השאלות" />
-              </th>
-              <th>שאלה</th>
-              <th>סוג</th>
-              <th>קטגוריה</th>
-            </tr>
-          </thead>
-          <tbody>
-            {questions.map((q) => (
-              <tr key={q.id} className={sel.has(q.id) ? 'row-selected' : ''}>
-                <td className="num">
-                  <input type="checkbox" checked={sel.has(q.id)} onChange={() => toggle(q.id)} aria-label={`בחירת השאלה: ${q.text}`} />
-                </td>
-                <td>
-                  <div className="q-text">{q.text}</div>
-                  {questionSummary(q) && <div className="sub-note">{questionSummary(q)}</div>}
-                </td>
-                <td><TypeBadge type={baseType(q.type)} /></td>
-                <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {pack && !questions.length && <div className="empty">אין שאלות ברשימה{type ? ' מהסוג שנבחר' : ''}.</div>}
-      </div>
+      {questions.length > 0 && <QuestionToolbar filter={filter} />}
+      <QuestionTable items={shown} all={questions} loading={!pack} sel={sel} setSel={setSel} hint="סמנו שאלות, ואז לחצו למעלה על הוספה למאגר שלי" empty={questions.length ? 'אין שאלות מתאימות' : `אין שאלות ברשימה${type ? ' מהסוג שנבחר' : ''}.`} />
     </>
   );
 }

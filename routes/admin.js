@@ -325,7 +325,20 @@ router.put('/landing', handle((req) => {
 
 // ---------- מסמכים משפטיים ----------
 // ---------- הבלוג (services/blogStore.js) ----------
-router.get('/blog', handle(() => ({ index: blogStore.index(), posts: blogStore.list({ all: true }).map(blogStore.summaryOf) })));
+const blogAll = () => ({ index: blogStore.index(), posts: blogStore.list({ all: true }).map(blogStore.summaryOf), ordered: blogStore.isOrdered() });
+router.get('/blog', handle(blogAll));
+// הסדר בבלוג: { ids } מהראשון לאחרון, או { ids: null } – לפי תאריך הפרסום. המאמר שבראש: { id } או { id: null }
+router.put('/blog/order', handle((req) => {
+  const ids = req.body && req.body.ids;
+  blogStore.setOrder(ids === undefined ? [] : ids);
+  log(req, 'blog_order', 'blog', { count: ids ? ids.length : 0 });
+  return blogAll();
+}));
+router.put('/blog/pinned', handle((req) => {
+  const p = blogStore.setPinned(req.body && req.body.id);
+  log(req, 'blog_pin', p ? `blog:${p.id}` : 'blog', { title: p ? p.title : '' });
+  return blogAll();
+}));
 router.put('/blog/index', handle((req) => {
   const before = blogStore.index();
   const after = blogStore.saveIndex(req.body || {});
@@ -844,6 +857,13 @@ router.post('/ideas/:id/questions', handle((req, res) => {
     log(req, 'idea_questions_copy', `idea_pack:${pack.id}`, { count: added.length });
     res.status(201);
     return { added: added.length, questions: added.map(ideas.getIdea) };
+  }
+  // מהמאגר הכללי: שאלות ממשחקים מוכנים ומרשימות אחרות. שאלה שכבר ברשימה – מדלגים
+  if (Array.isArray(body.from_library_ids)) {
+    const out = ideas.addToPack(pack.id, body.from_library_ids);
+    log(req, 'idea_questions_copy', `idea_pack:${pack.id}`, { count: out.added });
+    res.status(201);
+    return out;
   }
   const input = body.question || body;
   const { q, errors } = Q.validate(input);

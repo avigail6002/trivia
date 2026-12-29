@@ -221,6 +221,26 @@ function copyFromBank(packId, questionIds) {
   return added;
 }
 
+// שיוך שאלות מהמאגר הכללי לרשימה או למשחק מוכן: נוסף עותק (הוא נשאר מקושר – עריכה במאגר מעדכנת את כל המקומות).
+// שאלה זהה שכבר נמצאת שם – מדלגים
+function addToPack(packId, questionIds) {
+  const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const have = new Set(db.prepare('SELECT * FROM idea_questions WHERE pack_id = ?').all(Number(packId)).map(sameKey));
+  const out = { added: 0, skipped: 0 };
+  inTx(() => {
+    for (const id of ids) {
+      const row = db.prepare('SELECT * FROM idea_questions WHERE id = ?').get(id);
+      const { q, errors } = row ? Q.validate(Q.toQuestion(row)) : { errors: ['x'] };
+      if (errors.length || have.has(sameKey(row))) { out.skipped++; continue; }
+      have.add(sameKey(row));
+      if (!q.category) q.category = getPack(row.pack_id)?.category || '';
+      insertIdea(packId, q, null, null, row.mode);
+      out.added++;
+    }
+  });
+  return out;
+}
+
 // "הוספה למאגר שלי": מעתיק שאלות מרשימות פעילות למאגר של החשבון. שאלה שכבר קיימת אצלו (אותו נוסח באותה קטגוריה) – מדלגים.
 // אותו נוסח בקטגוריה אחרת – נוסף (docs/SPEC-duplicates.md)
 // any – המנהלת, מתוך הניהול: גם ממשחקים מוכנים וגם ממה שעוד לא פורסם
@@ -305,7 +325,7 @@ function savePackEditor(id, body = {}, account = null) {
       const mode = open ? it.mode || 'individual' : null;
       if (open && !Q.MODES.includes(mode)) throw fail(`שאלה ${i + 1}: האופן לא תקין`);
       if (mode === 'team' && !settings.teams) throw fail(`ניחוש קבוצתי זמין רק במשחק עם קבוצות (שאלה ${i + 1})`);
-      if (q.type === 'number' && mode === 'boom' && !(Number.isInteger(q.answer_value) && q.answer_value >= 0 && q.answer_value <= 999999999)) {
+      if (q.type === 'number' && mode === 'boom' && !(q.needs_edit && q.answer_value === null) && !(Number.isInteger(q.answer_value) && q.answer_value >= 0 && q.answer_value <= 999999999)) {
         throw fail(`בום על שאלת מספר – התשובה חייבת להיות מספר שלם (שאלה ${i + 1})`);
       }
       const chapter = Number.isInteger(Number(it.chapter)) && Number(it.chapter) >= 1 ? Number(it.chapter) : 1;
@@ -498,5 +518,5 @@ module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
   packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
-  deleteIdea, copyFromBank, copyToBank,
+  deleteIdea, copyFromBank, addToPack, copyToBank,
 };

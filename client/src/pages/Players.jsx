@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import SelectStrip from '../components/SelectStrip.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -261,9 +262,11 @@ export default function Players() {
         </div>
       )}
 
-      {selected.length > 0 && (
-        <div className="bulk-bar" role="region" aria-label="פעולות על השחקנים המסומנים">
-          <b>✓ {selected.length === 1 ? 'שחקן אחד מסומן' : `${selected.length} שחקנים מסומנים`}</b>
+      <div className="card table-card">
+        <SelectStrip
+          count={selected.length} label={selected.length === 1 ? 'שחקן אחד מסומן' : `${selected.length} שחקנים מסומנים`} onClear={() => setSel(new Set())}
+          idle={!list ? 'טוען…' : shown.length === 1 ? 'שחקן אחד' : `${shown.length} שחקנים`} hint={shown.length ? 'סימון שחקנים מאפשר לשייך, לאפס או למחוק כמה יחד' : ''}
+        >
           <button type="button" className="btn btn-gold btn-sm" onClick={() => setAdding({ assign: selected })}>שיוך למשחק</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => autoIcons(selected, 'selected')}>😀 בחירת אייקונים</button>
           {/* תמיד מוצג; לא פעיל כשלמסומנים אין נקודות (או ברשומים שאינם באף משחק) */}
@@ -279,11 +282,8 @@ export default function Players() {
             </button>
           )}
           <button type="button" className="btn btn-danger btn-sm" onClick={() => removePlayers(selected)}>מחיקה</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>ביטול הסימון</button>
-        </div>
-      )}
-
-      <div className={`card table-wrap ${shown.length ? '' : 'is-none'}`}>
+        </SelectStrip>
+      <div className={`table-wrap ${shown.length ? '' : 'is-none'}`}>
         <table className="table">
           <thead><tr><th className="sel"><input type="checkbox" checked={allSel} onChange={toggleAll} title={allSel ? 'ביטול הסימון' : 'סימון כל המוצגים'} aria-label="סימון כל המוצגים" /></th><th /><th>שם</th><th>טלפון</th>{!oneGame && <th>משחקים</th>}{hasWins && <th>ניצחונות בפרקים</th>}<th>סך נקודות</th><th>נרשם</th><th /></tr></thead>
           <tbody>
@@ -314,6 +314,7 @@ export default function Players() {
           </tbody>
         </table>
         {!list ? <div className="empty">טוען…</div> : shown.length === 0 && <div className="empty">אין שחקנים להצגה.</div>}
+      </div>
       </div>
 
       <PlayerForm

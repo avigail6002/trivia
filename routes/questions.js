@@ -319,13 +319,14 @@ router.post('/', (req, res) => {
   res.status(201).json(Q.getQuestion(id));
 });
 
-// עדכון מרוכז של כמה שאלות: {ids: [...], set: {time_limit_sec?, difficulty?, category?, media_sec?}}
+// עדכון מרוכז של כמה שאלות: {ids: [...], set: {time_limit_sec?, difficulty?, category?, media_sec?, needs_edit?}}
 // רק השדות שנשלחו משתנים (services/questions.js – bulkUpdate). שאלה של חשבון אחר – מדלגים
 router.post('/bulk', (req, res) => {
   try {
     res.json(Q.bulkUpdate(req.body?.ids, req.body?.set, {
       load: (id) => (canEdit(req, id) ? Q.getQuestion(id) : null),
       save: (id, q) => Q.updateQuestion(id, q),
+      locked: Q.inLive,
     }));
   } catch (err) {
     if (!err.status) console.error(err);
@@ -340,6 +341,7 @@ router.put('/:id', (req, res) => {
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
   const old = Q.getQuestion(id);
   if (!old) return res.status(404).json({ error: 'השאלה לא נמצאה' });
+  if (q.needs_edit && Q.inLive(id)) return res.status(409).json({ error: 'השאלה נמצאת במשחק פעיל, ולכן אי אפשר לסמן שהיא מחכה לתשובה' });
   // המאגר כללי – כל שינוי מותר. שינוי סוג / מספר תשובות של שאלה ששוחקה: המשחקים ששיחקו אותה
   // נשארים עם הגרסה ששוחקה (העתק שמור – services/questions.js, keepPlayed), והשאלה במאגר משתנה
   // בשאלת מילה גם שינוי של המילה / המסיחים / הקוד: הלוח משתנה, וההקשות ששמורות במשחקים מתפרשות לפי הלוח

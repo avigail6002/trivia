@@ -176,9 +176,13 @@ function indexHtml() {
     '<nav class="ln-crumbs" aria-label="פירורי לחם"><ol><li><a href="/">דף הבית</a></li><li aria-current="page">בלוג</li></ol></nav>',
     `<h1 class="ln-h1 ln-blog-title">${esc(index().title)}</h1>`,
     `<p class="ln-lead">${esc(index().lead)}</p>`,
-    `<ul class="ln-blog-list">${list().map((a) => `<li><article class="ln-blog-card">${a.image ? `<img class="ln-blog-thumb" src="${esc(a.image)}" alt="" loading="lazy"${a.image_w ? ` width="${a.image_w}" height="${a.image_h}"` : ''}>` : ''}<h2><a href="/blog/${esc(a.slug)}">${esc(a.title)}</a></h2><p>${esc(a.excerpt)}</p>`
-      + `<p class="ln-blog-meta"><time datetime="${esc(a.published)}">${esc(dateHe(a.published))}</time> · ${a.minutes} דקות קריאה</p></article></li>`).join('')}</ul>`,
+    ...[list()].map(([top, ...rest]) => (top ? card(top, true) : '') + `<ul class="ln-blog-list">${rest.map((a) => `<li>${card(a)}</li>`).join('')}</ul>`),
   ].join('\n');
+}
+// כרטיס בדף הבלוג (IndexCard ב-client/src/pages/Blog.jsx)
+function card(a, top = false) {
+  return `<article class="ln-blog-card${top ? ' is-top' : ''}">${a.image ? `<img class="ln-blog-thumb" src="${esc(a.image)}" alt="" loading="${top ? 'eager' : 'lazy'}"${a.image_w ? ` width="${a.image_w}" height="${a.image_h}"` : ''}>` : ''}<h2><a href="/blog/${esc(a.slug)}">${esc(a.title)}</a></h2><p>${esc(a.excerpt)}</p>`
+      + `<p class="ln-blog-meta"><time datetime="${esc(a.published)}">${esc(dateHe(a.published))}</time> · ${a.minutes} דקות קריאה</p></article>`;
 }
 
 // התוכן של דף בבלוג (בלי הסרגל והתחתית – אותם מוסיף services/prerender.js)

@@ -13,6 +13,7 @@ import {
 import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
 import LogoPicker from './LogoPicker.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
+import { EditMark } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import JoinCode from '../components/JoinCode.jsx';
@@ -754,6 +755,8 @@ export default function GameEditor({ pack = false }) {
   const flowChapters = groups.map((g) => ({ number: g.index + 1, title: g.title || '' }));
   const warnCount = groups.filter((g) => g.items.length && !g.ok).length;
 
+  const toFill = items.filter((it) => it.question?.needs_edit);
+
   if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <p className="subtitle">טוען…</p>;
 
   let counter = 0;
@@ -781,6 +784,17 @@ export default function GameEditor({ pack = false }) {
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {!pack && toFill.length > 0 && (
+        <div className="alert alert-warn fill-alert">
+          <b>{toFill.length === 1 ? 'שאלה אחת מחכה לתשובה שלכם' : `${toFill.length} שאלות מחכות לתשובה שלכם`}</b>
+          <span>{toFill.length === 1 ? 'זו שאלה אישית. כתבו את התשובה הנכונה אצלכם, או הסירו אותה מהמשחק.' : 'אלה שאלות אישיות. כתבו את התשובות הנכונות אצלכם, או הסירו אותן מהמשחק.'} עד אז המשחק לא יתחיל.</span>
+          <ul>
+            {toFill.map((it) => (
+              <li key={it.key}><span>{it.question.text}</span><button type="button" className="btn btn-outline btn-sm" onClick={() => editQuestion(it.question)}>השלמת התשובה</button></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {started && (
         <div className="alert alert-info">
           המשחק {meta.status === 'live' ? 'פעיל' : 'כבר שוחק'}: {playedCount} שאלות ששוחקו נעולות 🔒. אפשר לשנות את השם, ההגדרות, כותרות הפרקים
@@ -1268,6 +1282,7 @@ export default function GameEditor({ pack = false }) {
                     <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>
                     <div className="pool-meta">
                       <TypeBadge type={t} />
+                      <EditMark q={q} short />
                       {q.category && <span className="badge badge-cat">{q.category}</span>}
                       {q.pack_title && <span className="badge">{q.pack_title}</span>}
                       {hot && <HeatChip percent={hot.percent ?? 0} text={hot.text} showName={false} />}
@@ -1301,7 +1316,7 @@ export default function GameEditor({ pack = false }) {
       {/* שאלה חדשה: נשמרת במאגר הכללי. אם יש שאלה מסומנת במשחק – נכנסת מיד אחריה; אחרת לסוף הפרק האחרון.
           עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
       <QuestionForm
-        question={formQ} categories={cats} types={GAME_TYPES}
+        question={formQ} categories={cats} types={GAME_TYPES} canFlag={pack}
         {...(pack ? { endpoint: `${packUrl}/questions`, allowDraft: false } : {})}
         onClose={() => setFormQ(null)}
         onSaved={(created, q) => {
@@ -1455,6 +1470,7 @@ function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected
           <div className="item-meta">
             <TypeBadge type={baseType(q.type)} />
             <span className={`role-label ${isBoomKind(t) ? 'boom' : ''} ${isTeamKind(t) ? 'team' : ''}`}>{role}</span>
+            <EditMark q={q} />
             {hint && <small className="sub-note">{hint}</small>}
             {locked && <small className="sub-note">שוחקה – נעולה</small>}
             {stop && <span className="stop-label">✋ עצירה לפני השאלה</span>}

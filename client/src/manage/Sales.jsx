@@ -78,7 +78,7 @@ const ACTION_LABEL = {
   grant: 'מתן ידני', product_create: 'חבילה חדשה', product_update: 'עדכון חבילה', product_delete: 'מחיקת חבילה',
   settings_update: 'עדכון הגדרות', coupon_create: 'קופון חדש', coupon_update: 'עדכון קופון', coupon_delete: 'מחיקת קופון',
   coupon_send: 'שליחת קופון במייל', coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
-  idea_pack_delete: 'מחיקת רשימת רעיונות', idea_pack_cover: 'תמונה של משחק מוכן', idea_pack_pricing: 'כרטיס משחק בדף המחירים', idea_pack_order: 'סידור הרשימות והמשחקים המוכנים', idea_pack_boost: 'הקפצה ופרסום', idea_pack_unboost: 'ביטול הקפצה ופרסום', idea_pack_group: 'כותרת משותפת למשחקים', idea_pack_ungroup: 'ביטול כותרת משותפת', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
+  idea_pack_delete: 'מחיקת רשימת רעיונות', idea_pack_cover: 'תמונה של משחק מוכן', idea_pack_pricing: 'כרטיס משחק בדף המחירים', blog_order: 'סידור הבלוג', blog_pin: 'המאמר שבראש הבלוג', idea_pack_order: 'סידור הרשימות והמשחקים המוכנים', idea_pack_boost: 'הקפצה ופרסום', idea_pack_unboost: 'ביטול הקפצה ופרסום', idea_pack_group: 'כותרת משותפת למשחקים', idea_pack_ungroup: 'ביטול כותרת משותפת', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
   ticket_reply: 'מענה לפנייה', ticket_close: 'סגירת פנייה', ticket_reopen: 'פתיחת פנייה מחדש', ticket_feedback: 'בקשת משוב',
   ticket_coupon: 'קופון לבקשת רכישה', ticket_payment: 'תשלום בהעברה (מפנייה)', ticket_request: 'פנייה → בקשת רכישה',

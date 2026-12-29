@@ -93,7 +93,7 @@ function bodyHtml(path) {
   const c = landing.content();
   if (path === '/blog' || path.startsWith('/blog/')) {
     const inner = blog.innerHtml(path);
-    return inner ? shell(c, inner, 'ln-wrap ln-blog') : null;
+    return inner ? shell(c, inner, path === '/blog' ? 'ln-wrap ln-blog is-index' : 'ln-wrap ln-blog') : null;
   }
   if (LEGAL_PATHS[path]) {
     const inner = legalHtml(LEGAL_PATHS[path]);

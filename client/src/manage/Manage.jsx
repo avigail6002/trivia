@@ -24,7 +24,6 @@ const GROUPS = [
       { to: '/admin/landing', label: 'דף הנחיתה' },
       { to: '/admin/blog', label: 'בלוג' },
       { to: '/admin/ideas', label: 'משחקים מוכנים' },
-      { to: '/admin/bank', label: 'שאלות מוכנות' },
       { to: '/admin/flow', label: 'מהלך הצגת השאלות' },
       { to: '/admin/legal', label: 'מסמכים משפטיים' },
       // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)

@@ -8,11 +8,10 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
-import { TypeBadge } from '../components/HeatChip.jsx';
+import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
+import ReadyBank from './ReadyBank.jsx';
 import CategoryPicker from '../components/CategoryPicker.jsx';
-import BulkBar from '../components/BulkBar.jsx';
-import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
-import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeOf } from '../admin/heat.js';
+import { BANK_TYPES } from '../admin/heat.js';
 import BoostTag, { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 import { THEMES } from '../components/PromoArt.jsx';
 import PackGroupForm from './PackGroupForm.jsx';
@@ -35,8 +34,8 @@ export default function IdeaPacks() {
   const [wait, setWait] = useState(false);   // רק מה שעוד לא מפורסם
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const kind = params.get('show') === 'lists' ? 'list' : 'game';   // הטאב נשמר בכתובת, וחוזרים אליו אחרי עריכה
-  const show = (k) => setParams(k === 'list' ? { show: 'lists' } : {}, { replace: true });
+  const kind = { lists: 'list', questions: 'bank' }[params.get('show')] || 'game';   // הטאב נשמר בכתובת, וחוזרים אליו אחרי עריכה
+  const show = (k) => setParams({ list: { show: 'lists' }, bank: { show: 'questions' } }[k] || {}, { replace: true });
   const mine = packs.filter((p) => p.kind === kind);
   const waiting = mine.filter((p) => !p.active).length;
 
@@ -84,6 +83,18 @@ export default function IdeaPacks() {
     }
   };
 
+  const [total, setTotal] = useState(null);   // כמה שאלות יש במאגר הכללי
+  const countAll = useCallback(() => api('/api/admin/library').then((r) => setTotal(r.items.length)).catch(() => {}), []);
+  useEffect(() => { countAll(); }, [countAll]);
+  const tabs = (
+    <div className="seg pack-tabs" role="tablist" aria-label="מה להציג">
+      {[['game', 'משחקים מוכנים', packs.filter((p) => p.kind === 'game').length], ['list', 'רשימות שאלות', packs.filter((p) => p.kind === 'list').length], ['bank', 'כל השאלות', total]].map(([k, title, n]) => (
+        <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => show(k)}>{title}{n != null && <span className="tabs-n">{n}</span>}</button>
+      ))}
+    </div>
+  );
+  if (kind === 'bank') return <ReadyBank tabs={<div className="pack-bar">{tabs}</div>} onChange={() => { countAll(); reload(); }} />;
+
   return (
     <>
       <div className="page-head">
@@ -103,11 +114,7 @@ export default function IdeaPacks() {
       </div>
       {packs.length > 0 && (
         <div className="pack-bar">
-          <div className="seg pack-tabs" role="tablist" aria-label="מה להציג">
-            {[['game', 'משחקים מוכנים'], ['list', 'רשימות שאלות']].map(([k, title]) => (
-              <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => show(k)}>{title}<span className="tabs-n">{packs.filter((p) => p.kind === k).length}</span></button>
-            ))}
-          </div>
+          {tabs}
           {waiting > 0 || wait ? (
             <label className="pack-wait"><input type="checkbox" checked={wait} onChange={(e) => setWait(e.target.checked)} />רק מה שלא מפורסם ({waiting})</label>
           ) : null}
@@ -434,14 +441,11 @@ export function IdeaPackDetail() {
     }
   };
 
+  const { shown, filter, on } = useQuestionFilter(pack?.questions);
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!pack) return <p className="subtitle">טוען…</p>;
   if (pack.kind === 'game') return <GameEditor key={pack.id} pack />;
   const cats = [...new Set([...categories, ...pack.questions.map((q) => q.category).filter(Boolean)])].sort();
-  const toggleSel = (qid) => setSel((cur) => { const n = new Set(cur); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
-  const allSel = pack.questions.length > 0 && pack.questions.every((q) => sel.has(q.id));
-  const toggleAll = () => setSel(allSel ? new Set() : new Set(pack.questions.map((q) => q.id)));
-  const selected = pack.questions.filter((q) => sel.has(q.id));
 
   return (
     <>
@@ -450,60 +454,34 @@ export function IdeaPackDetail() {
           <Link to="/admin/ideas?show=lists" className="crumbs">רשימות שאלות ‹</Link>
           <h1>{pack.title}</h1>
           <p className="subtitle">
-                        {pack.questions.length} שאלות{pack.category ? ` · ${pack.category}` : ''} · {pack.active ? 'מפורסמת' : 'לא מפורסמת'}
+            {pack.questions.length} שאלות{pack.category ? ` · ${pack.category}` : ''} · {pack.active ? 'מפורסמת' : 'לא מפורסמת'}
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="btn btn-outline" onClick={() => setCopyOpen(true)}>העתקה מהמאגר שלי</button>
+          <button type="button" className="btn btn-outline" onClick={() => setCopyOpen(true)}>הוספה מהמאגר</button>
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ category: pack.category || '' })}>+ שאלה חדשה</button>
         </div>
       </div>
-      {selected.length > 0 && (
-        <BulkBar
-          selected={selected} categories={cats} endpoint={`/api/admin/ideas/${id}/questions/bulk`}
-          remove={{ endpoint: `/api/admin/ideas/${id}/questions/bulk-delete`, text: 'המחיקה היא רק מהרשימה הזו, והכול עובר לארכיון. מה שלקוחות כבר העתיקו נשאר אצלם.' }}
-          onClear={() => setSel(new Set())}
-          onDone={() => { setSel(new Set()); reload(); }}
-        />
-      )}
-      <div className="card table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th className="sel">
-                <input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="סימון כל השאלות"
-                  title={allSel ? 'ביטול הסימון' : 'סימון כל השאלות – לשינוי זמן מענה, קושי או קטגוריה לכולן יחד'} />
-              </th>
-              <th>#</th><th>שאלה</th><th>סוג</th><th>קטגוריה</th><th>קושי</th><th>זמן</th><th />
-            </tr>
-          </thead>
-          <tbody>
-            {pack.questions.map((q, i) => (
-              <tr key={q.id} className={sel.has(q.id) ? 'is-selected' : ''}>
-                <td className="sel">
-                  <input type="checkbox" checked={sel.has(q.id)} onChange={() => toggleSel(q.id)} aria-label={`סימון שאלה ${i + 1}`} />
-                </td>
-                <td className="num">{i + 1}</td>
-                <td className="q-text">{q.text}</td>
-                <td><TypeBadge type={baseType(q.type)} /></td>
-                <td>{q.category ? <span className="badge badge-cat">{q.category}</span> : '—'}</td>
-                <td><span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span></td>
-                <td className="num" style={{ whiteSpace: 'nowrap' }}>
-                  {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור` : `${q.time_limit_sec}״`}
-                </td>
-                <td className="row-actions">
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!pack.questions.length && <div className="empty">אין עדיין שאלות ברשימה</div>}
-      </div>
+      {pack.questions.length > 0 && <QuestionToolbar filter={filter} />}
+      <QuestionTable
+        items={shown} all={pack.questions} sel={sel} setSel={setSel}
+        count={on ? `מוצגות ${shown.length} מתוך ${pack.questions.length} שאלות` : `${pack.questions.length} שאלות`}
+        hint="סימון שאלות מאפשר לשנות כמה יחד"
+        bulk={{
+          categories: cats, canFlag: true, endpoint: `/api/admin/ideas/${id}/questions/bulk`, onDone: reload,
+          remove: { endpoint: `/api/admin/ideas/${id}/questions/bulk-delete`, text: 'המחיקה היא רק מהרשימה הזו, והכול עובר לארכיון. מה שלקוחות כבר העתיקו נשאר אצלם.' },
+        }}
+        actions={(q) => (
+          <>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
+          </>
+        )}
+        empty={pack.questions.length ? 'אין שאלות מתאימות' : 'אין עדיין שאלות ברשימה'}
+      />
 
       <QuestionForm
-        question={editing} categories={cats} endpoint={`/api/admin/ideas/${id}/questions`} allowDraft={false} types={BANK_TYPES}
+        question={editing} categories={cats} endpoint={`/api/admin/ideas/${id}/questions`} allowDraft={false} canFlag types={BANK_TYPES}
         onClose={() => setEditing(null)}
         onSaved={(isNew) => { setEditing(null); toast(isNew ? 'השאלה נוספה לרשימה' : 'השאלה עודכנה'); reload(); }}
       />
@@ -514,49 +492,36 @@ export function IdeaPackDetail() {
 
 const normText = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
+// הוספת שאלות קיימות לרשימה: מהמאגר הכללי (כל המשחקים המוכנים והרשימות) או מהשאלות האישיות של המנהלת
 function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
   const toast = useToast();
+  const [src, setSrc] = useState('library');
   const [items, setItems] = useState(null);
-  const [q, setQ] = useState('');
-  const [type, setType] = useState('');
-  const [catSel, setCatSel] = useState([]);
   const [sel, setSel] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    let live = true;
     setSel(new Set());
     setItems(null);
-    api('/api/questions').then((r) => setItems(r.items || [])).catch((e) => { toast(e.message, 'error'); setItems([]); });
-  }, [open, toast]);
+    api(src === 'library' ? '/api/admin/library' : '/api/questions').then((r) => live && setItems(r.items || [])).catch((e) => { toast(e.message, 'error'); if (live) setItems([]); });
+    return () => { live = false; };
+  }, [open, src, toast]);
 
-  // שאלות שכבר קיימות ברשימה (לפי נוסח) לא מוצגות לבחירה
+  // שאלות שכבר קיימות ברשימה (לפי נוסח וסוג) לא מוצגות לבחירה
   const available = useMemo(() => {
-    const have = new Set(existing.map((x) => normText(x.text)));
-    return (items || []).filter((x) => !have.has(normText(x.text)));
+    const have = new Set(existing.map((x) => `${x.type} ${normText(x.text)}`));
+    return (items || []).filter((x) => !have.has(`${x.type} ${normText(x.text)}`));
   }, [items, existing]);
-  const cats = useMemo(() => [...new Set(available.map((x) => x.category).filter(Boolean))].sort(), [available]);
-  const shown = useMemo(() => available.filter((x) => (!type || x.type === type) && catMatch(catSel, x) && (!q.trim() || (x.text || '').includes(q.trim()))), [available, q, type, catSel]);
-  const toggle = (qid) => setSel((s) => {
-    const n = new Set(s);
-    if (n.has(qid)) n.delete(qid); else n.add(qid);
-    return n;
-  });
-  // בחירת הכול – השאלות שמוצגות עכשיו (אחרי החיפוש והסינון); לחיצה נוספת מבטלת את הבחירה שלהן
-  const allShown = shown.length > 0 && shown.every((x) => sel.has(x.id));
-  const someShown = shown.some((x) => sel.has(x.id));
-  const toggleAll = () => setSel((s) => {
-    const n = new Set(s);
-    for (const x of shown) if (allShown) n.delete(x.id); else n.add(x.id);
-    return n;
-  });
+  const { shown, filter } = useQuestionFilter(available);
 
   const submit = async () => {
     if (!sel.size) return;
     setBusy(true);
     try {
-      const r = await api(`/api/admin/ideas/${packId}/questions`, { method: 'POST', body: { from_question_ids: [...sel] } });
-      toast(`נוספו ${r.added} שאלות לרשימה`);
+      const r = await api(`/api/admin/ideas/${packId}/questions`, { method: 'POST', body: { [src === 'library' ? 'from_library_ids' : 'from_question_ids']: [...sel] } });
+      toast(r.added === 1 ? 'שאלה אחת נוספה לרשימה' : `נוספו ${r.added} שאלות לרשימה`);
       onDone();
     } catch (err) {
       toast(err.message, 'error');
@@ -566,41 +531,22 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
   };
 
   return (
-    <Modal open={open} title="העתקת שאלות מהמאגר שלי" onClose={onClose} onSubmit={submit} wide
+    <Modal open={open} title="הוספת שאלות מהמאגר" onClose={onClose} onSubmit={submit} className="pick-dialog"
       footer={<>
-        <button type="submit" className="btn btn-primary" disabled={!sel.size || busy}>העתקה לרשימה{sel.size ? ` (${sel.size})` : ''}</button>
+        <button type="submit" className="btn btn-primary" disabled={!sel.size || busy}>הוספה לרשימה{sel.size ? ` (${sel.size})` : ''}</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}>
-      <div className="toolbar compact">
-        <input type="search" placeholder="חיפוש בנוסח השאלה" aria-label="חיפוש שאלות" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="סוג שאלה">
-          <option value="">כל הסוגים</option>
-          {BANK_TYPES.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
-        </select>
-        <CategoryMulti categories={cats} value={catSel} onChange={setCatSel} />
+      <div className="seg pick-src" role="tablist" aria-label="מאיפה">
+        {[['library', 'כל השאלות המוכנות'], ['mine', 'השאלות האישיות שלי']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={src === k} className={src === k ? 'on' : ''} onClick={() => setSrc(k)}>{l}</button>
+        ))}
       </div>
-      {items && shown.length > 0 && (
-        <label className="check-line pick-all">
-          <input
-            type="checkbox" checked={allShown} onChange={toggleAll}
-            ref={(el) => { if (el) el.indeterminate = someShown && !allShown; }}
-          />
-          <b>{allShown ? 'ביטול הבחירה' : 'בחירת הכול'} ({shown.length})</b>
-        </label>
-      )}
-      {!items ? <p className="subtitle">טוען…</p> : (
-        <ul className="pick-list">
-          {shown.map((x) => (
-            <li key={x.id}>
-              <label className="check-line">
-                <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
-                <span><TypeBadge type={baseType(x.type)} short /> {x.text}{x.category && <> <span className="badge badge-cat">{x.category}</span></>}</span>
-              </label>
-            </li>
-          ))}
-          {!shown.length && <li className="empty-li">{items.length && !available.length ? 'כל השאלות מהמאגר כבר נמצאות ברשימה' : 'אין שאלות מתאימות'}</li>}
-        </ul>
-      )}
+      <QuestionToolbar filter={filter} plain />
+      <QuestionTable
+        items={shown} all={available} loading={!items} sel={sel} setSel={setSel} hint="סמנו את השאלות להוספה"
+        notes={src === 'library' ? (q) => <div className="q-places">{q.places.map((x) => <span key={x.id} className="badge">{x.pack_title}</span>)}</div> : null}
+        empty={items?.length && !available.length ? 'כל השאלות כבר נמצאות ברשימה' : 'אין שאלות מתאימות'}
+      />
     </Modal>
   );
 }

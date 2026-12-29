@@ -34,13 +34,14 @@ function fromRow(r) {
     title: '', metaTitle: '', description: '', excerpt: '', keywords: [], summary: '', sections: [], faq: [], related: [], image_alt: '', old_slugs: [], promo_pack: null,
     ...c,
     id: r.id, slug: r.slug, status: r.status, published: r.published, updated: r.updated || r.published,
-    image: r.image || null, image_w: r.image_w || null, image_h: r.image_h || null, changed_at: r.changed_at,
+    image: r.image || null, image_w: r.image_w || null, image_h: r.image_h || null, pinned: Boolean(r.pinned), changed_at: r.changed_at,
   };
   post.minutes = readMinutes(post);
   return post;
 }
 
-const ORDER = 'ORDER BY COALESCE(published, \'9999\') DESC, id DESC';
+// המאמר שבראש, אחריו הסדר שנקבע בניהול; מאמר חדש שעוד לא סודר (sort ריק) – לפני המסודרים, מהחדש לישן
+const ORDER = 'ORDER BY pinned DESC, sort IS NOT NULL, sort, COALESCE(published, \'9999\') DESC, id DESC';
 // all: גם טיוטות (לניהול)
 function list({ all = false } = {}) {
   const rows = db.prepare(`SELECT * FROM blog_posts ${all ? '' : "WHERE status = 'published'"} ${ORDER}`).all();
@@ -61,7 +62,7 @@ function byOldSlug(slug) {
 // הכרטיס של מאמר ברשימות (בלי הפרקים)
 const summaryOf = (p) => ({
   id: p.id, slug: p.slug, status: p.status, title: p.title, excerpt: p.excerpt, description: p.description, published: p.published, updated: p.updated,
-  image: p.image, image_w: p.image_w, image_h: p.image_h, image_alt: p.image_alt, minutes: p.minutes,
+  image: p.image, image_w: p.image_w, image_h: p.image_h, image_alt: p.image_alt, minutes: p.minutes, pinned: p.pinned,
 });
 // מה שהדפדפן מקבל על מאמר (בלי השדות הפנימיים)
 const publicPost = (p) => {
@@ -189,6 +190,32 @@ function update(id, input) {
   return { before, after: byId(before.id) };
 }
 
+// הסדר בבלוג: { ids } – כל המאמרים, מהראשון לאחרון. null – חזרה לסדר לפי תאריך הפרסום
+function setOrder(ids) {
+  const all = db.prepare('SELECT id FROM blog_posts').all().map((r) => r.id);
+  if (ids !== null) {
+    const want = Array.isArray(ids) ? ids.map(Number) : [];
+    if (want.length !== all.length || new Set(want).size !== all.length || want.some((id) => !all.includes(id))) throw httpError(409, 'רשימת המאמרים השתנתה. רעננו את הדף ונסו שוב');
+    ids = want;
+  }
+  const put = db.prepare('UPDATE blog_posts SET sort = ? WHERE id = ?');
+  db.exec('BEGIN');
+  try {
+    all.forEach((id) => put.run(ids ? ids.indexOf(id) + 1 : null, id));
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+}
+
+const isOrdered = () => Boolean(db.prepare('SELECT 1 FROM blog_posts WHERE sort IS NOT NULL LIMIT 1').get());
+
+// המאמר הרחב שבראש הבלוג: אחד לכל היותר. id ריק – בלי
+function setPinned(id) {
+  const p = id ? byId(id) : null;
+  if (id && !p) throw httpError(404, 'המאמר לא נמצא');
+  db.prepare('UPDATE blog_posts SET pinned = (id = ?)').run(p ? p.id : 0);
+  return p;
+}
+
 // סטטוס בלבד (המתג ברשימה)
 function setStatus(id, status) {
   const p = byId(id);
@@ -220,4 +247,4 @@ function remove(id) {
   return p;
 }
 
-module.exports = { list, byId, bySlug, byOldSlug, summaryOf, publicPost, index, saveIndex, normalize, create, update, setStatus, setImage, remove, LIMIT };
+module.exports = { list, byId, bySlug, byOldSlug, summaryOf, publicPost, index, saveIndex, normalize, create, update, setStatus, setOrder, isOrdered, setPinned, setImage, remove, LIMIT };

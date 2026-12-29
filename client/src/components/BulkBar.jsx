@@ -3,20 +3,25 @@ import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';
 import CategoryPicker from './CategoryPicker.jsx';
+import Modal from './Modal.jsx';
 import { DIFFICULTY, typeOf } from '../admin/heat.js';
 
-// עריכה מרוכזת: שינוי זמן מענה / קושי / קטגוריה / זמן הצגת תמונה לכל השאלות המסומנות.
+// הפעולות על השאלות המסומנות, בתוך הפס שבראש הטבלה (SelectStrip): "שינוי" פותח חלון עם זמן מענה / קושי / קטגוריה / זמן תמונה.
 // endpoint – מאגר השאלות (ברירת מחדל) או רשימת רעיונות; השרת מקבל { ids, set }.
+// canFlag – המנהלת: אפשר לסמן שהלקוח צריך להשלים את התשובה (needs_edit)
 // remove – { endpoint, text(n) }: מוסיף כפתור מחיקה לכל המסומנות. children – פעולות נוספות
 const BULK_TIMES = [10, 15, 20, 30];
-export default function BulkBar({ selected, categories, endpoint = '/api/questions/bulk', remove = null, onClear, onDone, children }) {
+export default function BulkBar({ selected, categories, endpoint = '/api/questions/bulk', remove = null, canFlag = false, onDone, children }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [time, setTime] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [category, setCategory] = useState(null); // null = לא משנים
   const [mediaSec, setMediaSec] = useState('');
+  const [flag, setFlag] = useState('');
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const start = () => { setTime(''); setDifficulty(''); setCategory(null); setMediaSec(''); setFlag(''); setOpen(true); };
 
   const n = selected.length;
   const booms = selected.filter((q) => typeOf(q.type) === 'boom').length;
@@ -24,21 +29,17 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
   const withImages = selected.filter((q) => (q.media || []).some((m) => m.kind === 'image')).length;
   const changes = [];
   const skipped = [booms && `${booms} שאלות בום`, mines && `${mines} שאלות שדה מוקשים`].filter(Boolean).join(', ');
-  if (time !== '') changes.push(`זמן מענה: ${time} שניות${skipped ? ` (לא חל על ${skipped})` : ''}`);
+  if (time !== '') changes.push(`זמן מענה: ${time} שניות`);
   if (difficulty) changes.push(`רמת קושי: ${DIFFICULTY[difficulty]}`);
   if (category !== null) changes.push(category.trim() ? `קטגוריה: ${category.trim()}` : 'הסרת הקטגוריה');
   if (mediaSec !== '') changes.push(`זמן הצגת תמונות: ${Number(mediaSec) ? `${mediaSec} שניות` : 'עד הלחיצה הבאה'} (${withImages} שאלות עם תמונה)`);
+
+  if (flag !== '') changes.push(flag === '1' ? 'הלקוח משלים את התשובה' : 'התשובה מוכנה');
 
   const apply = async () => {
     if (!changes.length) { toast('בחרו מה לשנות', 'error'); return; }
     const t = Number(time);
     if (time !== '' && (!Number.isInteger(t) || t < 5 || t > 120)) { toast('זמן המענה צריך להיות בין 5 ל-120 שניות', 'error'); return; }
-    const ok = await confirm({
-      title: n === 1 ? 'לעדכן את השאלה?' : `לעדכן ${n} שאלות?`,
-      body: <ul>{changes.map((c) => <li key={c}>{c}</li>)}</ul>,
-      ok: 'עדכון', tone: 'info',
-    });
-    if (!ok) return;
     setBusy(true);
     try {
       const set = {};
@@ -46,8 +47,15 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
       if (difficulty) set.difficulty = Number(difficulty);
       if (category !== null) set.category = category.trim();
       if (mediaSec !== '') set.media_sec = Number(mediaSec);
+      if (flag !== '') set.needs_edit = Number(flag);
       const r = await api(endpoint, { method: 'POST', body: { ids: selected.map((q) => q.id), set } });
       toast(n === 1 ? 'השאלה עודכנה' : `עודכנו ${remove ? n : r.changed} שאלות`);
+      if (r.skipped_flag) {
+        const some = r.skipped_flag === 1 ? 'בשאלה אחת' : `ב-${r.skipped_flag} שאלות`;
+        const why = flag === '1' ? 'הסימון לא נוסף: שדה מוקשים או שאלה במשחק פעיל' : 'הסימון נשאר, כי התשובה עדיין חסרה';
+        toast(`${some} ${why}`, 'error');
+      }
+      setOpen(false);
       onDone();
     } catch (err) {
       toast(err.message, 'error');
@@ -71,44 +79,59 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
   };
 
   return (
-    <div className="bulk-bar" role="region" aria-label="עריכה מרוכזת">
-      <b>✓ {n === 1 ? 'שאלה אחת מסומנת' : `${n} שאלות מסומנות`}</b>
-      <label className="bulk-field">⏱ זמן מענה
-        <select value={BULK_TIMES.includes(Number(time)) || time === '' ? time : 'x'} onChange={(e) => setTime(e.target.value === 'x' ? '25' : e.target.value)}>
-          <option value="">ללא שינוי</option>
-          {BULK_TIMES.map((t) => <option key={t} value={t}>{t} שניות</option>)}
-          <option value="x">אחר…</option>
-        </select>
-        {time !== '' && !BULK_TIMES.includes(Number(time)) && (
-          <input type="number" min="5" max="120" value={time} onChange={(e) => setTime(e.target.value)} aria-label="שניות" />
-        )}
-      </label>
-      <label className="bulk-field">קושי
-        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-          <option value="">ללא שינוי</option>
-          {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      </label>
-      <div className="bulk-field"><label htmlFor="bulk-cat">קטגוריה</label>
-        <CategoryPicker id="bulk-cat" keep="ללא שינוי" value={category} categories={categories} onChange={setCategory} />
-      </div>
-      {withImages > 0 && (
-        <label className="bulk-field" title="כמה זמן תמונה מצורפת מוצגת על המסך">🖼 זמן תמונה
-          <select value={mediaSec} onChange={(e) => setMediaSec(e.target.value)}>
-            <option value="">ללא שינוי</option>
-            <option value="0">עד הלחיצה הבאה</option>
-            {[5, 10, 15, 30].map((s) => <option key={s} value={s}>{s} שניות</option>)}
-          </select>
-        </label>
-      )}
-      <button type="button" className="btn btn-gold btn-sm" disabled={busy || !changes.length} onClick={apply}>
-        {busy ? 'מעדכן…' : 'עדכון השאלות המסומנות'}
-      </button>
+    <>
       {children}
+      <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={start}>{canFlag ? 'שינוי בכל המסומנות' : 'שינוי קטגוריה, קושי וזמן'}</button>
       {remove && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={removeAll}>מחיקה</button>}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>ביטול הסימון</button>
-      {booms > 0 && time !== '' && <span className="bulk-note">לשאלות בום אין זמן מענה כולל – הן לא ישתנו בזמן (שעון הניחוש בבום נקבע בהגדרות המשחק).</span>}
-      {mines > 0 && time !== '' && <span className="bulk-note">בשדה מוקשים הזמן הוא לכל תור – משנים אותו בעריכת השאלה עצמה.</span>}
-    </div>
+      <Modal
+        open={open} title={n === 1 ? 'שינוי בשאלה המסומנת' : `שינוי ב-${n} שאלות`} onClose={() => setOpen(false)} onSubmit={apply}
+        footer={<>
+          <button type="submit" className="btn btn-primary" disabled={busy || !changes.length}>{busy ? 'מעדכן…' : 'עדכון'}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>ביטול</button>
+        </>}
+      >
+        <p className="hint">משתנה רק מה שתבחרו כאן. כל השאר נשאר כמו שהוא בכל שאלה.</p>
+        <div className="field"><label htmlFor="bulk-cat">קטגוריה</label>
+          <CategoryPicker id="bulk-cat" keep="ללא שינוי" value={category} categories={categories} onChange={setCategory} />
+        </div>
+        <div className="row">
+          <div className="field"><label htmlFor="bulk-dif">רמת קושי</label>
+            <select id="bulk-dif" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+              <option value="">ללא שינוי</option>
+              {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          <div className="field"><label htmlFor="bulk-time">זמן מענה</label>
+            <select id="bulk-time" value={BULK_TIMES.includes(Number(time)) || time === '' ? time : 'x'} onChange={(e) => setTime(e.target.value === 'x' ? '25' : e.target.value)}>
+              <option value="">ללא שינוי</option>
+              {BULK_TIMES.map((t) => <option key={t} value={t}>{t} שניות</option>)}
+              <option value="x">אחר…</option>
+            </select>
+            {time !== '' && !BULK_TIMES.includes(Number(time)) && (
+              <input type="number" min="5" max="120" value={time} onChange={(e) => setTime(e.target.value)} aria-label="שניות" />
+            )}
+          </div>
+          {withImages > 0 && (
+            <div className="field"><label htmlFor="bulk-img">זמן הצגת תמונה</label>
+              <select id="bulk-img" value={mediaSec} onChange={(e) => setMediaSec(e.target.value)}>
+                <option value="">ללא שינוי</option>
+                <option value="0">עד הלחיצה הבאה</option>
+                {[5, 10, 15, 30].map((s) => <option key={s} value={s}>{s} שניות</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        {canFlag && (
+          <div className="field"><label htmlFor="bulk-flag">התשובה</label>
+            <select id="bulk-flag" value={flag} onChange={(e) => setFlag(e.target.value)}>
+              <option value="">ללא שינוי</option>
+              <option value="1">הלקוח צריך להשלים לפני המשחק</option>
+              <option value="0">מוכנה, אין צורך להשלים</option>
+            </select>
+          </div>
+        )}
+        {skipped && time !== '' && <p className="hint">זמן המענה לא ישתנה ב{skipped}, כי השעון שלהן נקבע אחרת.</p>}
+      </Modal>
+    </>
   );
 }

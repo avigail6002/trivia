@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
+import SelectStrip from '../components/SelectStrip.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -195,23 +196,20 @@ export default function Archive() {
         {filtered && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF(EMPTY)}>ניקוי הסינון</button>}
       </div>
 
-      {sel.size > 0 && (
-        <div className="bulk-bar" role="region" aria-label="פעולות על המסומנים">
-          <b>✓ {sel.size} מסומנים</b>
+      <div className="card table-card">
+        <SelectStrip count={sel.size} label={sel.size === 1 ? 'פריט אחד מסומן' : `${sel.size} מסומנים`} idle={!data ? 'טוען…' : total === 1 ? 'פריט אחד' : `${total} פריטים`} onClear={() => setSel(new Set())}>
           {sel.size < total && <button type="button" className="btn btn-ghost btn-sm" onClick={selectAll}>בחירת כל {total} התוצאות</button>}
           {canRestore && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => restore(ids)}>♻ שחזור</button>}
           <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => purge(ids)}>🗑 מחיקה לצמיתות</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSel(new Set())}>ביטול הסימון</button>
-        </div>
-      )}
-
-      <div className="card table-wrap">
+        </SelectStrip>
+      <div className="table-wrap">
         {!data ? <p className="subtitle">טוען…</p>
           : !items.length ? <div className="empty">{filtered || account ? 'אין תוצאות שמתאימות לסינון' : TABS[tab].empty}</div>
             : tab === 'mail' ? <MailTable rows={items} selected={sel} onToggle={toggle} onToggleAll={toggleShown} onChanged={reload} />
               : tab === 'payment' ? <PaymentTable rows={items} sel={sel} toggle={toggle} allShown={allShown} toggleShown={toggleShown} onOpen={setOpen} />
                 : <EntryTable tab={tab} rows={items} sel={sel} toggle={toggle} allShown={allShown} toggleShown={toggleShown} onOpen={setOpen} />}
         {data && items.length > 0 && <LoadMore {...paged} count={items.length} total={total} />}
+      </div>
       </div>
 
       <EntryViewer id={open} onClose={() => setOpen(null)} busy={busy} onRestore={(id) => restore([id])}

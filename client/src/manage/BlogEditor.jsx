@@ -44,15 +44,38 @@ export default function BlogAdmin() {
     }
   };
 
+  // הסדר באתר ({ ids }, או null – לפי תאריך) והמאמר הרחב שבראש ({ id }) – נשמר מיד
+  const put = async (path, body, done) => {
+    try {
+      setData(await api(`/api/admin/blog/${path}`, { method: 'PUT', body }));
+      if (done) toast(done);
+    } catch (err) {
+      toast(err.message, 'error');
+      reload();
+    }
+  };
+  const [drag, setDrag] = useState(null);
+  const canSwap = (x, y) => x && y && x.id !== y.id && !x.pinned && !y.pinned;
+  const reorder = (from, to) => {
+    if (!canSwap(data.posts[from], data.posts[to])) return;
+    const posts = [...data.posts];
+    posts.splice(to, 0, ...posts.splice(from, 1));
+    setData((d) => ({ ...d, posts }));
+    put('order', { ids: posts.map((p) => p.id) });
+  };
+
   if (!data) return null;
+  const { posts } = data;
+  const topId = posts.find((p) => p.status === 'published')?.id;   // המאמר הרחב: הראשון שמפורסם
   return (
     <>
       <div className="page-head">
         <div>
           <h1>בלוג</h1>
-          <p className="subtitle">מאמר שפורסם מופיע ב‎/blog, בדף הבית ("מהבלוג"), במפת האתר לגוגל וב-llms.txt. טיוטה – רק כאן</p>
+          <p className="subtitle">מאמר שפורסם מופיע ב‎/blog, בדף הבית ("מהבלוג"), במפת האתר לגוגל וב-llms.txt. טיוטה – רק כאן. הסדר כאן הוא הסדר באתר, והמאמר הראשון מוצג רחב בראש הדף</p>
         </div>
         <div className="actions">
+          {data.ordered && <button type="button" className="btn btn-ghost" onClick={() => put('order', { ids: null }, 'המאמרים מסודרים לפי תאריך הפרסום')}>סידור לפי תאריך</button>}
           <a href="/blog" target="_blank" rel="noreferrer" className="btn btn-ghost">לבלוג באתר ↗</a>
           <Link to="/admin/blog/new" className="btn btn-primary">+ מאמר חדש</Link>
         </div>
@@ -60,18 +83,30 @@ export default function BlogAdmin() {
 
       <IndexSettings index={data.index} onSaved={(index) => setData((d) => ({ ...d, index }))} />
 
-      <div className="card table-wrap">
+      <div className="card table-wrap pack-group be-list">
         <table className="table be-table">
           <thead>
-            <tr><th>תמונה</th><th>מאמר</th><th>סטטוס</th><th>פורסם</th><th>עודכן</th><th /></tr>
+            <tr><th>סדר</th><th>תמונה</th><th>מאמר</th><th>סטטוס</th><th>תאריך</th><th /></tr>
           </thead>
           <tbody>
-            {data.posts.map((p) => (
-              <tr key={p.id} className={p.status === 'published' ? '' : 'row-muted'}>
-                <td>{p.image ? <img className="be-thumb" src={p.image} alt="" /> : <span className="be-thumb be-thumb-none" aria-label="בלי תמונה">—</span>}</td>
-                <td>
+            {posts.map((p, i) => (
+              <tr
+                key={p.id} className={`${p.status === 'published' ? '' : 'row-muted'} ${p.pinned ? 'row-boosted' : ''} ${drag === i ? 'is-dragging' : ''}`}
+                onDragOver={(e) => { if (drag != null && canSwap(posts[drag], p)) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); if (drag != null) reorder(drag, i); setDrag(null); }}
+              >
+                <td className="pack-order">
+                  <span className="pack-handle" draggable={!p.pinned} title="גרירה לשינוי הסדר" aria-hidden
+                    onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(p.id)); setDrag(i); }} onDragEnd={() => setDrag(null)}>⠿</span>
+                  <button type="button" className="icon-btn" title="למעלה" aria-label={`${p.title} – למעלה`} disabled={!canSwap(p, posts[i - 1])} onClick={() => reorder(i, i - 1)}>▲</button>
+                  <button type="button" className="icon-btn" title="למטה" aria-label={`${p.title} – למטה`} disabled={!canSwap(p, posts[i + 1])} onClick={() => reorder(i, i + 1)}>▼</button>
+                </td>
+                <td className="be-pic">{p.image ? <img className="be-thumb" src={p.image} alt="" /> : <span className="be-thumb be-thumb-none" aria-label="בלי תמונה">—</span>}</td>
+                <td className="pack-name">
                   <div className="q-text"><Link to={`/admin/blog/${p.id}`}>{p.title}</Link></div>
                   <div className="sub-note" dir="ltr">/blog/{p.slug}</div>
+                  {p.id === topId && <span className="badge free-badge">{p.pinned ? 'קבוע בראש הבלוג' : 'מוצג רחב בראש הבלוג'}</span>}
+                  {p.pinned && p.id !== topId && <span className="badge wait-badge">יופיע בראש הבלוג כשיפורסם</span>}
                 </td>
                 <td>
                   <label className="switch">
@@ -79,9 +114,9 @@ export default function BlogAdmin() {
                     <span>{p.status === 'published' ? 'פורסם' : 'טיוטה'}</span>
                   </label>
                 </td>
-                <td className="nowrap">{dateHe(p.published)}</td>
-                <td className="nowrap">{dateHe(p.updated)}</td>
+                <td className="nowrap pack-extra">{dateHe(p.published)}{p.updated && p.updated !== p.published && <div className="sub-note">עודכן {dateHe(p.updated)}</div>}</td>
                 <td className="row-actions">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => put('pinned', { id: p.pinned ? null : p.id }, p.pinned ? 'המאמר חזר למקומו ברשימה' : 'המאמר בראש הבלוג')}>{p.pinned ? 'ביטול ההקפצה' : 'לראש הבלוג'}</button>
                   <Link to={`/admin/blog/${p.id}`} className="btn btn-outline btn-sm">עריכה</Link>
                   <a href={viewUrl(p)} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">{p.status === 'published' ? 'צפייה ↗' : 'תצוגה מקדימה ↗'}</a>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
@@ -90,7 +125,7 @@ export default function BlogAdmin() {
             ))}
           </tbody>
         </table>
-        {!data.posts.length && <div className="empty">אין מאמרים. <Link to="/admin/blog/new">כתיבת מאמר ראשון</Link></div>}
+        {!posts.length && <div className="empty">אין מאמרים. <Link to="/admin/blog/new">כתיבת מאמר ראשון</Link></div>}
       </div>
     </>
   );

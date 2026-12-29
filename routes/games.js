@@ -26,6 +26,7 @@ const handle = (fn) => (req, res) => {
     if (!err.status) console.error(err);
     const body = { error: err.status ? err.message : 'שגיאה בשרת' };
     if (err.need_purchase) body.need_purchase = true;
+    if (err.unfinished) body.unfinished = err.unfinished;
     res.status(err.status || 500).json(body);
   }
 };
@@ -106,6 +107,8 @@ router.post('/logo', (req, res) => {
 
 router.get('/:id', handle((req) => detail(req, gameId(req))));
 
+// להתחיל בלי השאלות שמחכות לתשובה: הן יוצאות מהמשחק ונשארות במאגר
+router.post('/:id/drop-unfinished', handle((req) => ({ removed: game.dropUnfinished(gameId(req)) })));
 router.put('/:id', handle((req) => detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
 
 // מחיקה = העברה לארכיון של המנהלת, עם הפרקים, המשתתפים והתשובות (services/archive.js). משם אפשר לשחזר או למחוק לצמיתות

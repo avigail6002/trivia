@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router';
+import { Navigate, Routes, Route } from 'react-router';
 import TakeGame from './pages/Promo.jsx';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
@@ -39,7 +39,6 @@ const CustomerDetail = named(() => import('./manage/Customers.jsx'), 'CustomerDe
 const Products = lazyPage(() => import('./manage/Products.jsx'));
 const Coupons = lazyPage(() => import('./manage/Coupons.jsx'));
 const IdeaPacks = lazyPage(() => import('./manage/IdeaPacks.jsx'));
-const ReadyBank = lazyPage(() => import('./manage/ReadyBank.jsx'));
 const IdeaPackDetail = named(() => import('./manage/IdeaPacks.jsx'), 'IdeaPackDetail');
 const Sales = lazyPage(() => import('./manage/Sales.jsx'));
 const Audit = named(() => import('./manage/Sales.jsx'), 'Audit');
@@ -103,7 +102,7 @@ export default function App() {
             <Route path="products" element={<Products />} />
             <Route path="coupons" element={<Coupons />} />
             <Route path="ideas" element={<IdeaPacks />} />
-            <Route path="bank" element={<ReadyBank />} />
+            <Route path="bank" element={<Navigate to="/admin/ideas?show=questions" replace />} />
             <Route path="ideas/:id" element={<IdeaPackDetail />} />
             <Route path="tickets" element={<Tickets />} />
             <Route path="tickets/:id" element={<TicketDetail />} />

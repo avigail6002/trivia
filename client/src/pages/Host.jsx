@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useNavigate } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -125,6 +125,7 @@ export default function Host() {
   const liveNow = useNow(serverNow, ticking);
   const now = state?.paused ? state.paused.at : liveNow;   // מוקפא: כל השעונים עומדים
 
+  const navigate = useNavigate();
   // שליחת הפעולה לשרת. אין זכאות (402) – חלון הקופון / התשלום, ואחרי מימוש ההפעלה ממשיכה מעצמה
   const run = async (action, body) => {
     if (busyRef.current) return;
@@ -137,11 +138,27 @@ export default function Host() {
       else reload();
     } catch (err) {
       if (err.status === 402 || err.data?.need_purchase) unlock({ onUnlocked: () => run('start') });
+      else if (err.data?.unfinished) { busyRef.current = false; await fillFirst(err.data.unfinished); }
       else toast(err.message, 'error');
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  // שאלות אישיות שעוד לא הושלמה בהן תשובה: משלימים, או מתחילים בלעדיהן
+  const fillFirst = async (list) => {
+    const many = list.length > 1;
+    const pick = await confirm({
+      title: many ? `${list.length} שאלות מחכות לתשובה שלכם` : 'שאלה אחת מחכה לתשובה שלכם', tone: 'info',
+      text: many ? 'אלה שאלות אישיות, ורק אתם יודעים את התשובות.' : 'זו שאלה אישית, ורק אתם יודעים את התשובה.',
+      body: <ul>{list.map((q) => <li key={q.id}>{q.text}</li>)}</ul>,
+      ok: many ? 'השלמת התשובות' : 'השלמת התשובה', extra: { label: many ? 'להתחיל בלעדיהן' : 'להתחיל בלעדיה', value: 'drop' }, cancel: 'ביטול',
+    });
+    if (pick === 'drop') {
+      try { await api(`/api/games/${id}/drop-unfinished`, { method: 'POST' }); } catch (err) { toast(err.message, 'error'); return; }
+      await run('start');
+    } else if (pick) navigate(`/games/${id}/edit`);
   };
 
   const act = async (action, body, confirmText) => {
