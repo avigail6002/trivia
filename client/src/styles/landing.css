@@ -1117,6 +1117,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @keyframes pr-ad-in { from { opacity: 0; transform: translateX(130%); } }
 /* אין מקום לצד התוכן: אחרי הגלילה נשאר רק קצה הבאנר, ומעבר עכבר או פוקוס מחזירים אותו */
 @media (min-width: 761px) and (max-width: 1459px) {
+  .pr-ad.is-down::before { content: ""; position: absolute; inset: 0 -30px 0 0; }   /* העכבר בקצה המסך: הפרסומת נשארת פתוחה */
   .pr-ad.is-down:not(:hover, :focus-within) { transform: translateX(calc(100% - 18px)); }
   .pr-ad.is-down:not(:hover, :focus-within) :is(.pr-ad-x, .pr-ad-dots, .pr-ad-body, .pr-ad-go) { opacity: 0; }
 }
@@ -1170,3 +1171,17 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-hero .ln-reel-shots button.is-on, .ln-hero .ln-reel-snd.is-on { color: var(--ln-navy); background: #FFEBCB; border-color: #F0A23A; }
 .ln-hero .ln-reel-frame { box-shadow: 0 26px 60px rgba(16, 27, 48, .34); }
 .ln-hero:has(.ln-reel) { padding-bottom: 1.5rem; }
+
+/* המעבר מפרסומת הצד לדף שלה (promoMove.js): הדף הישן מתפוגג, הפרסומת גדלה לכרטיס של המשחק, ואז הדף החדש נגלה סביבה. התפריט נשאר במקום */
+.is-promo-move .ln-header { view-transition-name: site-header; }
+.is-promo-move::view-transition { background: #101B30; animation: pr-move-bg .55s ease both; }
+.is-promo-move::view-transition-group(site-header) { z-index: 3; }
+.is-promo-move::view-transition-group(promo) { z-index: 2; overflow: hidden; border-radius: 22px; background: #15162A; animation-duration: .85s; animation-timing-function: cubic-bezier(.45, .05, .15, 1); }
+.is-promo-move::view-transition-old(promo), .is-promo-move::view-transition-new(promo) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; mix-blend-mode: normal; }
+.is-promo-move::view-transition-old(promo) { animation: pr-move-out .34s .1s ease both; }
+.is-promo-move::view-transition-new(promo) { animation: pr-move-in .48s .3s ease both; }
+.is-promo-move::view-transition-old(root) { animation: pr-move-out .3s ease both; mix-blend-mode: normal; }
+.is-promo-move::view-transition-new(root) { animation: pr-move-in .55s .3s ease both; mix-blend-mode: normal; }
+@keyframes pr-move-out { to { opacity: 0; } }
+@keyframes pr-move-in { from { opacity: 0; } }
+@keyframes pr-move-bg { from { background: #F7F1E8; } }

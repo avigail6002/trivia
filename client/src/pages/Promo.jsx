@@ -10,6 +10,7 @@ import candles from '../assets/season/candles.webp';
 import noneTall from '../assets/covers-tall/none.webp';
 import noneSmall from '../assets/covers-tall/none-small.webp';
 import { coverSrc, NO_COVER } from '../components/PackCover.jsx';
+import { openPromo } from './promoMove.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
 // פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), פרסומת הצד בשאר הדפים (PromoSide), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
@@ -133,6 +134,7 @@ const SIDE_KEY = 'promo-side-off';
 const SLIDE_MS = 5000;
 const sideOff = () => { try { return Boolean(sessionStorage.getItem(SIDE_KEY)); } catch { return false; } };
 export function PromoSide({ c }) {
+  const navigate = useNavigate();
   const list = usePromos();
   const [off, setOff] = useState(sideOff);
   const [at, setAt] = useState(0);
@@ -152,13 +154,19 @@ export function PromoSide({ c }) {
   }, [off, hold, n, at]);
   if (off || !n || !c.section('promo') || !c.show('promo.chip')) return null;
   const cur = at % n;
+  const open = (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // פתיחה בלשונית אחרת
+    e.preventDefault();
+    const id = `game-${list[cur].id}`;
+    openPromo(e.currentTarget, id, () => navigate(`/ready-games#${id}`));
+  };
   const close = () => { setOff(true); try { sessionStorage.setItem(SIDE_KEY, '1'); } catch { /* גלישה פרטית */ } };
   return (
     <aside
       className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
     >
-      <Link to={`/ready-games#game-${list[cur].id}`}>
+      <Link to={`/ready-games#game-${list[cur].id}`} onClick={open}>
         {list.map((p, i) => {
           const days = p.theme === 'blossom' ? daysToShvat() : null;
           return (
@@ -193,7 +201,9 @@ export function PromoPage({ c }) {
   const { hash } = useLocation();
   // הגיעו מפרסומת הצד: ישר למשחק שהוצג בה (הראשון – פשוט ראש הדף)
   useEffect(() => {
-    if (hash && list.length && hash !== `#game-${list[0].id}`) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
+    if (!hash || !list.length) return;
+    if (hash === `#game-${list[0].id}`) window.scrollTo(0, 0);
+    else document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
   }, [hash, list.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!c.section('promo') || !list.length) return null;
   return (

@@ -6,12 +6,8 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { STATUS, baseType } from '../admin/heat.js';
-import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import { useAuth } from '../auth.jsx';
-import { PLAN_LABEL, screenUrl } from '../components/format.js';
-import GameLogo from '../components/GameLogo.jsx';
-import JoinCode from '../components/JoinCode.jsx';
-import { LogoIcon } from '../components/Logo7Boom.jsx';
+import GameCard from '../components/GameCard.jsx';
 
 export { STATUS };
 
@@ -62,6 +58,13 @@ export default function Games() {
   // הגיעו מ"לכל המשחקים המוכנים" בדף הציבורי: ישר לרשימה שלהם
   const toReady = params.get('all') === '1' && loaded && ready.length > 0;
   useEffect(() => { if (toReady) document.querySelector('.ready-games')?.scrollIntoView({ block: 'start' }); }, [toReady]);
+
+  const toReadyList = (e) => {
+    e.preventDefault();
+    const h = document.getElementById('ready-title');
+    h.focus({ preventScroll: true });
+    h.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
 
   // מנהלת: שמירת משחק כמשחק מוכן (או עדכון המשחק המוכן שכבר נוצר ממנו)
   const publishReady = async (g) => {
@@ -151,78 +154,42 @@ export default function Games() {
         </section>
       )}
 
-      {boosted.length > 0 && (
-        <section className="boosted-games" aria-label="משחקים מוכנים מומלצים">
-          {blocks(boosted)}
-        </section>
-      )}
-
-      <div className="game-cards">
-        {games.map((g) => {
-          const d = details[g.id];
-          const items = d?.items || [];
-          return (
-            <article key={g.id} className={`card game-card status-card-${g.status}`}>
-              <header className="gc-head">
-                <span className={`gc-logo ${d?.settings?.logo ? 'is-own' : ''}`}>
-                  {d?.settings?.logo ? <GameLogo file={d.settings.logo} view={d.settings.logo_view} /> : <LogoIcon size={42} />}
-                </span>
-                <div className="gc-title">
-                  <h2><Link to={`/games/${g.id}/edit`}>{g.name}</Link></h2>
-                  <div className="gc-meta">
-                    <span className={`badge status-${g.status}`}>{STATUS[g.status]}</span>
-                    {g.plan && <span className="badge plan-badge">{PLAN_LABEL[g.plan] || g.plan}{g.max_players ? ` · עד ${g.max_players}` : ''}</span>}
-                    <span className="gc-id">#{g.id}</span>
-                    {owner === 'all' && g.owner_email && <span className="owner-email" dir="ltr" title="בעל המשחק">{g.owner_email}</span>}
-                  </div>
-                </div>
-              </header>
-              <dl className="gc-stats">
-                <div><dt>קוד המשחק</dt><dd><JoinCode code={g.join_code} /></dd></div>
-                <div><dt>שאלות</dt><dd>{g.question_count}</dd></div>
-                <div><dt>משתתפים</dt><dd>{g.player_count}</dd></div>
-              </dl>
-              <p className="gc-summary">
-                {d ? (modeSummary(items) || 'עוד אין שאלות') : 'טוען…'}
-                {d?.settings?.eliminated_mode && ` · מודחים: ${d.settings.eliminated_mode === 'out' ? 'יוצאים' : 'ליציע'}`}
-              </p>
-              {items.length > 0 && <div className="flow"><FlowStrip items={items} chapters={d.chapters} compact /></div>}
-              <footer className="gc-actions">
-                <Link className="btn btn-gold btn-sm" to={`/host/${g.id}`}>▶ לוח המנחה</Link>
-                <Link className="btn btn-outline btn-sm" to={`/games/${g.id}/edit`}>עריכה</Link>
-                <a className="btn btn-ghost btn-sm" href={screenUrl(g.id, d?.screen_key)} target="_blank" rel="noreferrer">מסך ↗</a>
-                <div className="gc-more">
-                  <Link className="link-quiet" to={`/games/${g.id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link>
-                  {isAdmin && owner === 'mine' && items.length > 0 && (
-                    <button type="button" onClick={() => publishReady(g)} title="פרסום המשחק ללקוחות כמשחק מוכן (או עדכון המשחק המוכן שנוצר ממנו)">כמשחק מוכן</button>
-                  )}
-                  <button type="button" className="gc-del" onClick={() => handleDelete(g)}>מחיקה</button>
-                </div>
-              </footer>
-            </article>
-          );
-        })}
-      </div>
-      {loaded && games.length === 0 && (
-        <div className="card empty">
-          עוד אין משחקים.
-          <div style={{ marginTop: 12 }}>
-            <button className="btn btn-primary" onClick={() => navigate('/games/new')}>יצירת המשחק הראשון</button>
+      <section className="mine-games" aria-labelledby="mine-title">
+        <header className="games-head">
+          <h2 id="mine-title">{owner === 'all' ? 'המשחקים של כל הלקוחות' : 'המשחקים שלי'}{loaded && <Count n={games.length} />}</h2>
+          {games.length > 0 && ready.length > 0 && <a href="#ready-title" className="games-jump" onClick={toReadyList}>למשחקים המוכנים</a>}
+        </header>
+        {games.length > 0 && (
+          <div className="my-games">
+            {games.map((g) => (
+              <GameCard key={g.id} game={g} details={details[g.id]} showOwner={owner === 'all'} showId={isAdmin}
+                onPublish={isAdmin && owner === 'mine' ? () => publishReady(g) : null} onDelete={() => handleDelete(g)} />
+            ))}
           </div>
-          {ready.length > 0 && <div className="sub-note" style={{ marginTop: 10 }}>או קבלו משחק מוכן מהרשימה {others.length ? 'למטה' : 'למעלה'} – בלחיצה אחת</div>}
-        </div>
-      )}
+        )}
+        {loaded && games.length === 0 && (
+          <div className="card games-empty">
+            <p>{ready.length ? 'כאן יופיעו המשחקים שלך. אפשר לבנות משחק, או לקבל אחד מהמוכנים שלמטה ולשנות בו מה שרוצים.' : 'כאן יופיעו המשחקים שלך.'}</p>
+            <Link className="btn btn-primary" to="/games/new">יצירת המשחק הראשון</Link>
+          </div>
+        )}
+      </section>
 
-      {others.length > 0 && (
+      {ready.length > 0 && (
         <section className="ready-games" aria-labelledby="ready-title">
-          <h2 id="ready-title">משחקים מוכנים</h2>
-          <p className="subtitle">ערב שלם – שאלות, פרקים ובומים – מוכן להפעלה. המשחק נוסף למשחקים שלכם, ואפשר לערוך בו הכול</p>
+          <header className="games-head">
+            <h2 id="ready-title" tabIndex={-1}>משחקים מוכנים<Count n={ready.length} /></h2>
+            <p className="subtitle">ערב שלם, עם שאלות, פרקים ובומים. המשחק נוסף למשחקים שלך, ואפשר לערוך בו הכול</p>
+          </header>
+          {blocks(boosted)}
           {blocks(others)}
         </section>
       )}
     </>
   );
 }
+
+const Count = ({ n }) => <span className="games-n" aria-label={n === 1 ? 'משחק אחד' : `${n} משחקים`}>{n}</span>;
 
 // מה מיוחד במשחק: רק מה שיש בו בפועל
 const SPECIALS = [['boom', '💥', 'בום לסיום'], ['mines', '💣', 'שדה מוקשים'], ['word', '🔤', 'ניחוש מילה'], ['poll', '🗳', 'סקר']];

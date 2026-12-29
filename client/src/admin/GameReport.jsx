@@ -1,3 +1,4 @@
+import JoinCode from '../components/JoinCode.jsx';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -199,7 +200,7 @@ export default function GameReport() {
           <p className="crumbs"><Link to="/games">משחקים</Link> ‹</p>
           <h1>📋 יומן ותוצאות · {game.name}</h1>
           <p className="subtitle">
-            קוד <span className="code-chip">{game.join_code}</span> · {run ? <span className="badge">ריצה שמורה</span> : <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>}
+            קוד <JoinCode code={game.join_code} /> · {run ? <span className="badge">ריצה שמורה</span> : <span className={`badge status-${game.status}`}>{STATUS[game.status]}</span>}
             {' '}· {players.length} שחקנים · {answers.length} תגובות שמורות · {chapters.length} פרקים
           </p>
         </div>

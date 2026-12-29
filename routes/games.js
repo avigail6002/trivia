@@ -242,7 +242,10 @@ router.post('/:id/players/reset-points', handle((req) => {
 const yemotLog = () => require('./yemot');
 // press_log_days – כמה ימים נשמר יומן ההקשות של ימות (לטקסט בלשונית הניקוי)
 // שאלת מילה: לכל הקשה גם הניחוש כמילה (game.reportWords); לכל פריט – האופן
-router.get('/:id/report', handle((req) => ({ ...game.reportWords(runs.report(gameId(req))), press_log_days: yemotLog().KEEP_DAYS })));
+router.get('/:id/report', handle((req) => {
+  const rep = game.reportWords(runs.report(gameId(req)));
+  return { ...(ownerFields(req, gameId(req)).locked ? purchases.hideJoinCode(rep) : rep), press_log_days: yemotLog().KEEP_DAYS };
+}));
 
 // ---------- ריצות קודמות: התוצאות שנשמרו באיפוס / בהתחלה מחדש (services/gameRuns.js) ----------
 router.get('/:id/runs', handle((req) => { game.mustGame(gameId(req)); return runs.list(gameId(req)); }));

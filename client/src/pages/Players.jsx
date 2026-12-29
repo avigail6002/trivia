@@ -283,7 +283,7 @@ export default function Players() {
         </div>
       )}
 
-      <div className="card table-wrap">
+      <div className={`card table-wrap ${shown.length ? '' : 'is-none'}`}>
         <table className="table">
           <thead><tr><th className="sel"><input type="checkbox" checked={allSel} onChange={toggleAll} title={allSel ? 'ביטול הסימון' : 'סימון כל המוצגים'} aria-label="סימון כל המוצגים" /></th><th /><th>שם</th><th>טלפון</th>{!oneGame && <th>משחקים</th>}{hasWins && <th>ניצחונות בפרקים</th>}<th>סך נקודות</th><th>נרשם</th><th /></tr></thead>
           <tbody>

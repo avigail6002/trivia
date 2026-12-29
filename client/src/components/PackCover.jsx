@@ -13,15 +13,19 @@ const RULES = [
   [/קטנ|ילד|נוער/, 'kids'], [/אינטליגנט|חשיבה|חידות|היגיון/, 'smart'], [/קרוב|מספר|חשבון/, 'numbers'],
   [/משפח/, 'family'], [/ידע|אלופ/, 'general'], [/טבע/, 'nature'],
 ];
-export function coverOf({ title = '', category = '', description = '' }) {
-  for (const text of [title, category, description]) {
+const topicOf = (texts) => {
+  for (const text of texts) {
     const hit = RULES.find(([re]) => re.test(text || ''));
     if (hit) return hit[1];
   }
-  return 'boom';
-}
+  return null;
+};
+export const coverOf = ({ title = '', category = '', description = '' }) => topicOf([title, category, description]) || 'boom';
 
 const fileOf = (name) => FILES[`../assets/covers/${name}.webp`];
+
+// תמונה לפי שם של משחק, או null כשהשם לא מזכיר נושא מוכר
+export const topicCover = (name) => { const t = topicOf([name]); return t ? fileOf(t) : null; };
 
 // הגלריה לבחירה בניהול. תמונה חדשה ב-assets/covers מופיעה בה לבד (בלי שם ב-NAMES – עם שם הקובץ)
 // none – "ללא": בלי תמונה לנושא, רק הרקע של 7-בום. בגלריה הוא מוצג בנפרד, בראש הרשימה

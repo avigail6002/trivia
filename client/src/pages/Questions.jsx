@@ -321,7 +321,7 @@ export default function Questions() {
         />
       )}
 
-      <div className="card table-wrap">
+      <div className="card table-wrap q-table">
         <table className="table">
           <thead>
             <tr>

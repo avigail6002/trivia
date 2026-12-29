@@ -390,18 +390,8 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .status-live { color: #fff; background: var(--success); border-color: var(--success); }
 .status-ended { color: var(--navy); background: var(--gold-pale); border-color: var(--gold-soft); }
 
-.game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
-.game-cards .card + .card { margin-top: 0; }
-.game-card { display: flex; flex-direction: column; gap: 10px; border-top: 3px solid var(--gold-soft); }
-.game-card.status-card-live { border-top-color: var(--success); }
-.gc-head { display: flex; justify-content: space-between; gap: 10px; }
-.gc-head h2 { font-size: 1.3rem; }
-.gc-head h2 a { text-decoration: none; }
-.gc-head h2 a:hover { text-decoration: underline 1px; }
 .gc-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: .88rem; color: var(--muted); }
-.gc-id { color: var(--gold); font-family: var(--font-head); }
 .gc-summary { margin: 0; font-weight: 600; color: var(--navy); }
-.gc-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
 
 /* פס רצף המשחק */
 .flow-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -1046,7 +1036,6 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
   .qopt-chip .heat-chip-name { display: none; }
   .item-controls { padding-inline-start: 0; }
   .player-editor { flex-direction: column; align-items: center; }
-  .game-cards { grid-template-columns: 1fr; }
   .dist { width: 100%; }
   .host-title h1 { font-size: 1.35rem; }
   .host-head .actions .btn { padding: 4px 8px; }
@@ -1230,13 +1219,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); box-shado
 .status-live { background: #1F8A55; border-color: #1F8A55; }
 .status-ended { background: #EEF1F7; border-color: var(--line); color: var(--muted); }
 
-/* כרטיסי משחקים */
-.game-cards { gap: 20px; }
-.game-card { border-top: 0; position: relative; overflow: hidden; transition: transform .15s, box-shadow .15s; }
-.game-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--thermo-grad); }
-.game-card:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(22, 27, 46, .12); }
-.gc-id { color: var(--gold); font-weight: 900; }
-
 /* משטחים חמימים ישנים → בהירים-קרירים */
 .dialog-foot, .preview-box { background: #F7F8FC; }
 .chapter { background: #FAFBFE; }
@@ -1257,8 +1239,6 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .login-heat { width: 160px; height: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .game-card, .btn-gold { transition: none; }
-  .game-card:hover, .btn-gold:hover:not(:disabled) { transform: none; }
 }
 
 /* לוגו 7-בום */
@@ -1702,8 +1682,6 @@ a.badge.mail-gone { text-decoration: none; }
   .pack-group .row-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; }
   .pack-group .row-actions .btn { margin: 0; padding-inline: 10px; }
 }
-.ready-games { margin-top: 36px; }
-.ready-games > h2 { font-size: 1.4rem; margin-bottom: 4px; }
 .pack-card h3 { font-size: 1.2rem; font-family: var(--font-head); color: var(--navy); margin: 0; }
 .pack-card .flow-strip { max-width: 100%; }
 .table tbody tr.row-selected { background: var(--gold-pale); }
@@ -2734,29 +2712,6 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { select::picker(select) { transition: none; } }
 
 /* ---------- כרטיס משחק ---------- */
-.game-card { padding: 0; gap: 0; border: 1px solid var(--line); }
-.game-card > * { padding-inline: 20px; }
-.game-card .gc-head { align-items: center; padding-block: 22px 14px; justify-content: flex-start; }
-.gc-logo {
-  flex: none; width: 62px; height: 62px; border-radius: 16px; display: grid; place-items: center; overflow: hidden;
-  background: linear-gradient(150deg, #FFF3E2, #E8F5FE); border: 1px solid var(--line);
-}
-.gc-logo.is-own { border: 0; background: none; overflow: visible; --d: 66px; }
-.gc-title { flex: 1; min-width: 0; }
-.gc-title h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
-.gc-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 20px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #FBFAF6; }
-.gc-stats > div { padding: 9px 6px; text-align: center; display: flex; flex-direction: column-reverse; }
-.gc-stats > div + div { border-inline-start: 1px solid var(--line); }
-.gc-stats dt { font-size: .82rem; color: var(--muted); }
-.gc-stats dd { margin: 0; font: 700 1.25rem/1.3 var(--font-head); color: var(--navy); }
-.game-card .gc-summary { padding-block: 12px; font-size: .95rem; }
-.game-card .gc-actions { background: #FBFAF6; padding-block: 14px; margin-top: auto; align-items: center; }
-.game-card > .gc-actions { margin-top: auto; }
-.game-card .flow-strip, .game-card > .flow { margin-bottom: 14px; }
-.gc-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; flex-basis: 100%; font-size: .9rem; }
-.gc-more > * { font: 600 .92rem var(--font-body); }
-.gc-more button { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 32%, transparent); }
-.gc-more .gc-del { color: #A3203A; margin-inline-start: auto; }
 
 /* ---------- לוגו אישי למשחק (עורך המשחק) ---------- */
 .logo-pick { display: flex; align-items: center; gap: 16px; padding: 14px; border: 1.5px dashed #D5DAE5; border-radius: 14px; background: #FCFBF8; }
@@ -2905,3 +2860,90 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .ho-audio { flex: none; width: 210px; height: 34px; }
 .hc-replay { white-space: nowrap; }
 @media (max-width: 700px) { .qopt-media { padding-inline-start: 0; } .ho-audio { width: 150px; } }
+
+/* ---------- דף המשחקים (pages/Games.jsx): המשחקים שלי, ואחריהם המוכנים ---------- */
+.games-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; margin-bottom: 16px; }
+.games-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.55rem; scroll-margin-top: calc(var(--top-h) + 20px); outline: 0; }
+.games-head .subtitle { flex-basis: 100%; margin: 0; }
+.games-n { min-width: 28px; padding: 1px 8px; border-radius: 99px; background: #E6EAF3; color: #3B4766; font: 700 .95rem/1.6 var(--font-body); text-align: center; }
+.games-jump { color: var(--navy); font-weight: 700; text-decoration: none; }
+.games-jump::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-inline-start: 9px; border: solid #E8590C; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -3px; transition: translate .2s; }
+.games-jump:hover::after { translate: 0 0; }
+.ready-games { display: grid; gap: 24px; margin-top: 46px; padding-top: 34px; border-top: 1px solid #D9DEE9; }
+.ready-games > .games-head { margin: 0; }
+.ready-games :is(.pack-cards, .game-group) { margin: 0; min-width: 0; }
+.game-group .rc-body { padding: 16px 18px 18px; }
+.games-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.games-empty p { flex: 1 1 320px; margin: 0; text-wrap: pretty; }
+
+/* משחק מוכן יחיד בשורה: כרטיס לרוחב, במקום כרטיס צר לצד שטח ריק */
+@media (min-width: 761px) {
+  .ready-games > .pack-cards:has(> .ready-card:only-child) { grid-template-columns: 1fr; }
+  .ready-games > .pack-cards > .ready-card:only-child { flex-direction: row; }
+  .ready-card:only-child .rc-top { flex: 0 0 44%; aspect-ratio: auto; min-height: 250px; }
+  .ready-card:only-child .pack-cover { position: absolute; inset: 0; object-position: 50% 60%; }
+  .ready-card:only-child .rc-top::after { inset: 0 auto 0 0; width: 4px; height: auto; background: linear-gradient(#FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8); }
+  .ready-card:only-child .rc-body { justify-content: center; padding: 26px 32px; }
+  .ready-card:only-child .rc-body h3 { font-size: 1.75rem; }
+  .ready-card:only-child .rc-take { width: auto; min-width: 230px; margin-top: 8px; }
+}
+
+/* הכרטיס של משחק שלי (components/GameCard.jsx) */
+.my-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
+.my-game { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(20,32,58,.08), 0 8px 24px rgba(20,32,58,.07); transition: box-shadow .25s; }
+.my-game:hover { box-shadow: 0 1px 2px rgba(20,32,58,.08), 0 14px 34px rgba(20,32,58,.13); }
+.my-game > header { display: flex; align-items: center; gap: 14px; }
+.mg-pic { flex: none; display: grid; place-items: center; width: 76px; height: 76px; overflow: hidden; border-radius: 16px; background: linear-gradient(200deg, #E3F1FA, #FDEBD7); }
+.mg-pic > img { width: 100%; height: 100%; object-fit: cover; }
+.mg-pic.is-own { overflow: visible; background: none; --d: 72px; }
+.mg-title { flex: 1; min-width: 0; }
+.mg-title h3 { margin: 0; font: 800 1.32rem/1.2 var(--font-head); overflow-wrap: anywhere; text-wrap: balance; }
+.mg-title h3 a { color: var(--navy); text-decoration: none; }
+.mg-title h3 a:hover { color: #C2470A; }
+.mg-title p { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
+.mg-title .owner-email { display: block; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.mg-status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: #B4BCCB; }
+.mg-status.is-live { color: #17693F; font-weight: 700; }
+.mg-status.is-live::before { background: #1F9D5B; }
+.mg-path { display: flex; align-items: center; gap: 14px; height: 24px; margin-top: 2px; }
+.mg-path span { flex: 1 1 0; display: flex; align-items: center; gap: 3px; min-width: 0; }
+.mg-path i { flex: 1 1 0; min-width: 2px; height: 7px; background: #E6EAF1; }
+.mg-path i:first-child { border-start-start-radius: 9px; border-end-start-radius: 9px; }
+.mg-path i:last-child { border-start-end-radius: 9px; border-end-end-radius: 9px; }
+.mg-path em { flex: none; margin-inline-start: 2px; font-style: normal; font-size: 1.15rem; line-height: 1; }
+.mg-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; color: #4B586B; }
+.mg-facts b { color: var(--navy); font-weight: 800; }
+.mg-code { display: inline-flex; align-items: center; gap: 7px; margin-inline-start: auto; }
+.mg-code .code-chip { border: 0; border-radius: 8px; background: #F1F4F9; }
+.my-game > footer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }
+.my-game .rc-take { flex: 1; display: grid; place-items: center; width: auto; min-height: 44px; margin: 0; text-decoration: none; }
+.mg-edit, .mg-dots { min-height: 44px; border: 0; border-radius: 99px; background: #F1F4F9; color: var(--navy); font: 700 1rem var(--font-head); cursor: pointer; transition: background .2s; }
+.mg-edit { display: grid; place-items: center; padding: 0 22px; text-decoration: none; }
+.mg-dots { display: flex; align-items: center; justify-content: center; gap: 4px; width: 44px; }
+.mg-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+:is(.mg-edit, .mg-dots):hover, .mg-dots[aria-expanded="true"] { background: #E3E8F1; }
+.mg-more { position: relative; }
+.mg-menu { position: absolute; z-index: 20; inset-inline-end: 0; bottom: calc(100% + 8px); min-width: 190px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #E1E5EE, 0 16px 40px rgba(20,32,58,.2); animation: page-in .16s ease-out; }
+.mg-menu > * { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 9px; background: none; color: var(--navy); font: 600 1rem var(--font-body); text-align: start; text-decoration: none; cursor: pointer; }
+.mg-menu > :hover { background: #F1F4F9; }
+.mg-menu .is-del { color: #A3203A; }
+@media (prefers-reduced-motion: reduce) { .mg-menu { animation: none; } }
+
+/* טבלה ריקה: בלי שורת כותרות */
+.table-wrap.is-none thead { display: none; }
+/* מאגר השאלות בטלפון: כל שאלה ככרטיס, בלי גלילה לצד */
+@media (max-width: 760px) {
+  .q-table :is(.table, tbody) { display: block; min-width: 0; }
+  .q-table thead tr { display: block; }
+  .q-table th:not(.sel) { display: none; }
+  .q-table th.sel { display: flex; align-items: center; gap: 10px; width: auto; padding: 8px 10px; }
+  .q-table th.sel::after { content: 'סימון הכול'; }
+  .q-table tbody td.sel { min-width: 0; margin-inline-end: 2px; }
+  .q-table tbody td.num { font-size: .92rem; }
+  .q-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+  .q-table tbody td { display: block; width: auto; padding: 0; border: 0; }
+  .q-table tbody td:nth-child(4) { flex-basis: 100%; order: 1; }
+  .q-table tbody td:nth-child(4) .q-text { white-space: normal; }
+  .q-table tbody td.row-actions { flex-basis: 100%; order: 2; display: flex; flex-wrap: wrap; white-space: normal; }
+  .q-table tbody td:is(:empty, :nth-child(2)) { display: none; }
+}
