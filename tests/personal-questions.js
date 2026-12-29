@@ -133,11 +133,11 @@ async function run() {
   check('הלקוח רואה את הרשימה עם הסימון', (await A.get(`/api/ideas/${list.id}`)).data.questions.filter((q) => q.needs_edit).length === 2);
   check('לקוח לא משייך', (await A.post(`/api/admin/ideas/${list.id}/questions`, { from_library_ids: [1] })).status === 403);
   const many = await admin.post('/api/admin/library/bulk', { ids: [inPack.find((q) => q.needs_edit).id], set: { difficulty: 3 } });
-  check('שינוי מרוכז לא מוריד את הסימון', many.status === 200 && (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit).length === 2, many.data);
+  check('שינוי מרוכז לא מוריד את הסימון', many.status === 200 && (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'זוגות').length === 2, many.data);
 
   // ---------- סימון בבחירה מרובה ----------
   const twoIds = inPack.filter((q) => q.type === 'choice').map((q) => q.id);
-  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit).length;
+  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'זוגות').length;   // בלי המשחק המוכן לזוג
   r = await admin.post('/api/admin/library/bulk', { ids: twoIds, set: { needs_edit: 1 } });
   check('סימון כמה שאלות יחד', r.status === 200 && r.data.skipped_flag === 0 && (await flagged()) === 4, r.data);
   const kept = (await admin.get(`/api/admin/ideas/${pack.id}`)).data.questions.find((q) => q.id === twoIds[0]);
@@ -164,6 +164,36 @@ async function run() {
   await admin.put('/api/admin/blog/order', { ids: null });
   check('חזרה לסדר לפי תאריך', (await blog()).join() === before.join());
   check('לקוח לא מסדר', (await A.put('/api/admin/blog/order', { ids: null })).status === 403);
+
+  // ---------- המשחק המוכן לזוג (shared/ready-library-3.json) ----------
+  {
+    const B = new Client();
+    await B.post('/api/signup', { name: 'משפחת ב', email: 'b@test.local', password: 'password1', accept: true });
+    const cp = (await admin.get('/api/admin/ideas')).data.find((p) => p.title === 'כמה אנחנו מכירים? משחק לזוג');
+    check('המשחק לזוג נכנס, לא מפורסם וחינם לשניים', cp && !cp.active && cp.question_count === 14 && cp.free_players === 2, cp);
+    check('לא מפורסם – לא מוצג ללקוח', !(await B.get('/api/ideas/games')).data.some((p) => p.id === cp.id));
+    await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
+    const card = (await B.get('/api/ideas/games')).data.find((p) => p.id === cp.id);
+    check('פורסם – מוצג ללקוח', card, card);
+    await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: true });
+    const promo = (await (await fetch(`${BASE}/api/public/promos`)).json()).find((p) => p.id === cp.id);
+    check('בפרסום אין שאלת טעימה בלי תשובה', promo && promo.tease === null, promo);
+    const t = (await B.post(`/api/ideas/games/${cp.id}/take`)).data;
+    let g = (await B.get(`/api/games/${t.id}`)).data;
+    const todo = g.items.filter((i) => i.question.needs_edit);
+    check('12 שאלות להשלמה ובום בסוף כל פרק', todo.length === 12 && g.items.length === 14 && [6, 13].every((i) => g.items[i].question.type === 'boom') && g.chapters.length === 2, g.items.map((i) => i.question.type));
+    check('לא מתחיל לפני ההשלמה', (await B.post(`/api/games/${t.id}/start`)).data.unfinished?.length === 12);
+    for (const it of todo) {
+      const q = it.question;
+      const done = q.type === 'number' ? { answer_value: 12 } : { options: q.options.map((o, i) => ({ ...o, percent: i ? 0 : 100 })) };
+      const x = await B.put(`/api/questions/${it.question_id}`, { ...q, ...done, needs_edit: 0 });
+      if (x.status !== 200 || x.data.needs_edit) check(`השלמה: ${q.text}`, false, x.data);
+    }
+    g = (await B.get(`/api/games/${t.id}`)).data;
+    check('הזוג השלים הכול', g.items.every((i) => !i.question.needs_edit));
+    const st = await B.post(`/api/games/${t.id}/start`);
+    check('ומשחקים חינם, בשניים', st.status === 200 && st.data.max_players === 2, st.data);
+  }
 }
 startServer()
   .then(run)

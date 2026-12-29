@@ -1,4 +1,4 @@
-// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json, ready-library-2.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
+// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json, ready-library-2.json, ready-library-3.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
 // נכנס פעם אחת ולא מפורסם: כל משחק ורשימה מחכים לאישור. מה שנמחק או נערך לא חוזר
 const settings = require('./settings');
 const ideas = require('./ideas');
@@ -8,6 +8,9 @@ const Q = require('./questions');
 // שאלה קצרה מהקובץ → שאלה רגילה. a: התשובה הראשונה נכונה, והמקום שלה מתחלף לפי המספר הסידורי
 function expand(s, n) {
   const base = { text: s.q, category: s.category, difficulty: s.difficulty || 2 };
+  // שאלה אישית: בלי תשובה, הזוג או הלקוח משלימים אותה לפני המשחק
+  if (s.fill && s.opts) return { ...base, type: 'choice', needs_edit: 1, time_limit_sec: 20, options: s.opts.map((text) => ({ text, percent: 0 })) };
+  if (s.fill) return { ...base, type: 'number', needs_edit: 1, answer_value: null, unit: s.u || '', time_limit_sec: 30, mode: 'individual' };
   if (s.a) {
     const at = (n * 7 + s.q.length) % s.a.length;
     const wrong = s.a.slice(1);
@@ -43,7 +46,12 @@ function seedOnce(key, seed, after) {
       const more = { category: g.question_category || g.category, difficulty: g.difficulty };
       let n = 0;
       g.chapters.forEach((c, i) => c.questions.forEach((s) => { n += 1; add(pack.id, { ...s, ...more }, n, n, i + 1); }));
-      ideas.setBoost(pack.id, { on: false, home: false, promo: { title: g.title, text: g.description, theme: g.theme } });
+      // במשחק של שאלות אישיות אין שאלת טעימה (tease_id 0): אין לה תשובה עד שמשלימים
+      const personal = g.chapters.some((c) => c.questions.some((s) => s.fill));
+      ideas.setBoost(pack.id, {
+        on: false, home: false, label: g.label || '', free_players: g.free_players || 0,
+        promo: { title: g.title, text: g.promo_text || g.description, theme: g.theme, ...(personal ? { tease_id: 0 } : {}) },
+      });
     }
     for (const l of seed.lists) {
       const pack = ideas.createPack({ title: l.title, description: l.description, category: l.category, active: 0, sort: null, kind: 'list' });
@@ -81,6 +89,7 @@ function run() {
   seedOnce('library_seed_1', require('../shared/ready-library.json'), trialText);
   const more = require('../shared/ready-library-2.json');
   seedOnce('library_seed_2', more, (ids) => seasonGroup(more.group, ids));
+  seedOnce('library_seed_3', require('../shared/ready-library-3.json'));
 }
 
 module.exports = { run };
