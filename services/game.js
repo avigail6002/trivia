@@ -3396,12 +3396,14 @@ function playerByPhone(phone, alt = []) {
 // הצטרפות למשחק – בכל שלב. גם באמצע פרק השחקן נכנס כפעיל ויכול לענות כבר מהשאלה הנוכחית.
 // חריג יחיד: בזמן שאלת בום (הגמר) – צופה, ומשחק מהפרק הבא.
 // מי שנכנס קודם כצופה (גרסה קודמת / בזמן בום) – הופך לפעיל בהתקשרות הבאה. מודח נשאר מודח.
+const countPlayers = (gameId) => db.prepare('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?').get(gameId).n;
 function joinGame(gameId, playerId) {
   // מגבלת משתתפים (לפי החבילה): רק שחקן חדש נחסם – מי שכבר במשחק תמיד חוזר
   const g0 = getGame(gameId);
-  if (g0 && g0.max_players != null && !getGamePlayer(gameId, playerId)) {
-    const { n } = db.prepare('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?').get(gameId);
-    if (n >= g0.max_players) return { joined: false, full: true };
+  if (g0 && !getGamePlayer(gameId, playerId)) {
+    // בלובי (לפני ההפעלה) המגבלה עוד לא נרשמה במשחק: היא נקבעת לפי החבילה שתופעל
+    const max = g0.status === 'draft' ? require('./purchases').lobbyLimit(g0) : g0.max_players;
+    if (max != null && countPlayers(gameId) >= max) return { joined: false, full: true };
   }
   const r = db.prepare('INSERT OR IGNORE INTO game_players (game_id, player_id) VALUES (?, ?)').run(gameId, playerId);
   const g = getGame(gameId);
@@ -3520,6 +3522,7 @@ function playerStanding(gameId, playerId) {
 }
 
 module.exports = {
+  countPlayers,
   GameError, init, notify, tx, elimHoldMs, GRACE_MS, BOOM_GRACE_MS, DEFAULT_SETTINGS, GUESS_POINTS,
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,

@@ -1,7 +1,7 @@
 // רכישות וזכאות: יצירת רכישה (עם שמירת מקום בקופון בתוך טרנזקציה), אישור תשלום, מתן ידני,
 // וזכאות להפעלת משחק (מנוי בתוקף / כרטיס אירוע שלא נוצל / משחק ניסיון)
 const { db } = require('../db');
-const { tx } = require('./game');
+const { tx, countPlayers } = require('./game');
 const products = require('./products');
 const coupons = require('./coupons');
 const settings = require('./settings');
@@ -459,12 +459,25 @@ const NEED_PURCHASE = 'כדי לפתוח את הלובי צריך כרטיס א�
 function prepareStart(g, account, now = Date.now()) {
   const p = planFor(g, account.id, now);
   if (!p) throw new BillingError(NEED_PURCHASE, 402, { need_purchase: true });
+  // החבילה התחלפה או הוקטנה אחרי שנכנסו שחקנים ללובי: לא מפעילים מעבר למגבלה, והכרטיס לא נצרך
+  const n = countPlayers(g.id);
+  if (p.max_players != null && n > p.max_players) {
+    throw new BillingError(`יש בלובי ${n} שחקנים, והחבילה מתאימה לעד ${p.max_players}. אפשר להסיר שחקנים או לבחור חבילה גדולה יותר`, 409);
+  }
   if (p.keep) return { plan: p.plan, max_players: p.max_players };
   // כרטיס אירוע נצרך עכשיו: התוקף מתחיל מרגע ההפעלה
   if (p.pass) db.prepare('UPDATE purchases SET game_id = ?, valid_until = ? WHERE id = ?').run(g.id, now + p.pass.valid_hours * HOUR, p.pass.id);
   if (p.bound) db.prepare('UPDATE purchases SET valid_until = ? WHERE id = ?').run(now + p.bound.valid_hours * HOUR, p.bound.id);
   db.prepare('UPDATE games SET plan = ?, max_players = ?, purchase_id = ? WHERE id = ?').run(p.plan, p.max_players, p.purchase_id, g.id);
   return { plan: p.plan, max_players: p.max_players };
+}
+
+// מגבלת המשתתפים בלובי של טיוטה, לפי החבילה שתופעל. null = בלי מגבלה (משחק של המנהלת)
+function lobbyLimit(g) {
+  const owner = g.owner_id != null ? accounts.byId(g.owner_id) : null;
+  if (!owner || owner.role === 'admin') return null;
+  const p = planFor(g, owner.id);
+  return p ? p.max_players : 0;
 }
 
 // האם החשבון יכול להפעיל משחק (המנהלת – תמיד)
@@ -532,6 +545,6 @@ function list({ status = '', month = '', account = null, method = '', page = nul
 
 module.exports = {
   BillingError, get, toPurchase, forAccount, quote, create, markPaid, markFailed, grant, expireStale, entitlement,
-  NEED_PURCHASE, prepareStart, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
+  NEED_PURCHASE, prepareStart, lobbyLimit, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
   PAY_METHODS, methodOf, linkGame, validateManual, recordManual, recordTicketPayment, receiptOf, attachReceipt, listGames, REVENUE,
 };

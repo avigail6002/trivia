@@ -114,6 +114,7 @@ function validateProfile(body = {}, current) {
 
 function updateProfile(id, fields) {
   const cols = Object.keys(fields).filter((k) => ['name', 'email', 'phone'].includes(k));
+  if (fields.email !== undefined && fields.email !== byId(id)?.email) dropResets(id);
   if (cols.length) db.prepare(`UPDATE accounts SET ${cols.map((c) => c + ' = ?').join(', ')} WHERE id = ?`).run(...cols.map((c) => fields[c]), Number(id));
   return byId(id);
 }
@@ -197,6 +198,13 @@ function touchLogin(id) {
 
 function setPassword(id, password) {
   db.prepare('UPDATE accounts SET pass_hash = ? WHERE id = ?').run(hashPassword(password), id);
+  dropResets(id);
+}
+
+// כל קישורי האיפוס הפתוחים של החשבון מתבטלים (אחרי שינוי סיסמה או מייל).
+// לא מסמנים used_at: קישור שנוצל הוא הוכחה שהמייל שייך לבעל החשבון (emailProven)
+function dropResets(id) {
+  db.prepare('UPDATE password_resets SET expires = 0 WHERE account_id = ? AND used_at IS NULL').run(Number(id));
 }
 
 // מנתק את כל החיבורים של החשבון (אחרי איפוס סיסמה / חסימה)

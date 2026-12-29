@@ -32,7 +32,7 @@ if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'chan
   console.warn('⚠ SESSION_SECRET לא הוגדר – נוצר מפתח אקראי. מומלץ להגדיר מחרוזת אקראית משלכם');
 }
 if (PROD && !process.env.YEMOT_TOKEN) console.warn('⚠ YEMOT_TOKEN לא הוגדר – כל אחד יכול להתחזות לשיחה מימות המשיח');
-if (PROD && process.env.PAYMENT_PROVIDER === 'mock') console.warn('⚠ PAYMENT_PROVIDER=mock בייצור – אפשר לאשר רכישות בלי לשלם! יש להסיר את המשתנה');
+if (PROD && process.env.PAYMENT_PROVIDER === 'mock') console.warn('⚠ PAYMENT_PROVIDER=mock בייצור – תשלום דמה חסום, ואין תשלום באתר. יש להסיר את המשתנה');
 
 if (PROD && String(process.env.ADMIN_PASSWORD || '').length < 20) {
   console.warn('⚠ ADMIN_PASSWORD קצרה מ-20 תווים – מומלץ סיסמה אקראית ארוכה (ממנהל סיסמאות)');
@@ -47,9 +47,10 @@ const securityHeaders = require('./middleware/securityHeaders');
 app.use(securityHeaders.site({ hsts: PROD }));
 
 app.use(express.json());
-// rawBody: נקודת הקצה של ימות מפענחת את הגוף בעצמה (בלי מגבלות המערך/המפתחות של qs)
-// parameterLimit: שיחה ארוכה מאוד שולחת הרבה ערכים – ברירת המחדל (1000) הייתה מחזירה שגיאה במקום תשובה לימות
-app.use(express.urlencoded({ extended: true, limit: '2mb', parameterLimit: 100000, verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
+// ימות המשיח: הגוף נשמר כטקסט גולמי, ונקודת הקצה מפענחת אותו בעצמה (שיחה ארוכה שולחת הרבה ערכים, ומשתנים שחוזרים)
+app.use('/yemot', express.text({ type: 'application/x-www-form-urlencoded', limit: '2mb', verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
+// טפסים בשאר האתר: קטנים ובלי מבנים מקוננים. פענוח של טופס ענק ומקונן היה תוקע את כל השרת, גם בלי כניסה לאתר
+app.use(express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 200 }));
 const SqliteStore = require('./middleware/sessionStore');
 const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'change-me',

@@ -1,9 +1,9 @@
 // תשלום: יצירת דף תשלום אצל חברת הסליקה, ואישור רק מהשרת שלה (webhook) – אף פעם לא מחזרה בדפדפן.
-// פרטי אשראי לא עוברים אצלנו. ספק דמה (mock) לפיתוח ולבדיקות: PAYMENT_PROVIDER=mock, או כל סביבה שאינה production
+// פרטי אשראי לא עוברים אצלנו. ספק דמה (mock) – רק לפיתוח ולבדיקות. בייצור הוא חסום תמיד, גם אם PAYMENT_PROVIDER=mock
 const purchases = require('./purchases');
 const adapters = require('./payment-providers');
 
-const mockEnabled = () => process.env.PAYMENT_PROVIDER === 'mock' || process.env.NODE_ENV !== 'production';
+const mockEnabled = () => process.env.NODE_ENV !== 'production';
 
 // הספק הפעיל: PAYMENT_PROVIDER (grow / payplus ...) כשהמתאם שלו מוגדר, אחרת mock אם מותר
 function activeProvider() {
@@ -29,7 +29,8 @@ async function createCheckout(purchase) {
 
 // אישור מחברת הסליקה. מחזיר את הרכישה המעודכנת
 async function handleWebhook(provider, req) {
-  const adapter = adapters[String(provider || '').toLowerCase()];
+  const name = String(provider || '').toLowerCase();
+  const adapter = Object.hasOwn(adapters, name) ? adapters[name] : null;
   if (!adapter || !adapter.configured()) {
     const err = new Error('ספק תשלום לא מוכר');
     err.status = 404;

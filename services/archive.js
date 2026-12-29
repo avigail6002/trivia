@@ -299,6 +299,8 @@ function get(id) {
   const r = mustEntry(id);
   const out = { ...toItem({ ...r, owner_exists: r.account_id ? exists('accounts', 'id', r.account_id) : 0 }), data: parse(r.data, { rows: {} }) };
   delete out.data.nulls;
+  // גיבוב הסיסמה נשמר רק לצורך שחזור, ולא יוצא מהשרת
+  for (const rows of Object.values(out.data.rows || {})) if (Array.isArray(rows)) for (const row of rows) if (row) delete row.pass_hash;
   if (r.kind === 'account') {
     out.related = db.prepare(`SELECT id, kind, ref_id, title, info, counts FROM archive WHERE batch_id = ? ORDER BY kind, id`).all(r.id)
       .map((x) => ({ ...x, counts: parse(x.counts, {}) }));
