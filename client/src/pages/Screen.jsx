@@ -73,7 +73,12 @@ function LiveScreen({ id }) {
 
 // צילומים אמיתיים במקום האייקונים המצוירים (בסקיצה: לפי סדר השחקנים)
 const PHOTOS = ['lion', 'owl', 'books', 'clock', 'parrot', 'guitar', 'penguin', 'giraffe', 'camera', 'apple', 'flamingo', 'pome', 'chest'];
-const realPlayers = (s) => ({ ...s, players: s.players.map((p) => ({ ...p, avatar: { url: `/real/${PHOTOS[(p.id - 1) % PHOTOS.length]}.webp`, text: null, color: null } })) });
+// שאלת התמונה בהדגמה: צילום אמיתי במקום הציור (id 204 – העכביש המצויר)
+const BEE = { text: 'כמה רגליים יש לדבורה?', opts: ['6', '8', '10', '4'], media: { url: '/real/bee.webp', caption: 'רמז: גם לנמלה ולפרפר יש אותו מספר' } };
+const realQuestion = (q) => (q?.id !== 204 ? q : {
+  ...q, text: q.text && BEE.text, options: q.options.map((o, i) => ({ ...o, text: BEE.opts[i] })), media: q.media && { ...q.media, ...BEE.media },
+});
+const realPlayers = (s) => ({ ...s, question: realQuestion(s.question), players: s.players.map((p) => ({ ...p, avatar: { url: `/real/${PHOTOS[(p.id - 1) % PHOTOS.length]}.webp`, text: null, color: null } })) });
 
 function DemoScreen({ scenario }) {
   // בהדגמה: צלילים ומנגינה פועלים כברירת מחדל (הדפדפן מפעיל אותם בלחיצה / הקשה הראשונה)

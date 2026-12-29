@@ -4,10 +4,11 @@
    ========================================================================== */
 .is-real > .sx-bg, .is-real > .sx-grad, .is-real > .sx-embers { display: none; }
 .rl-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #04070d; }
-.rl-ice { position: absolute; inset: 0; background: url("/real/ice.webp") center bottom / cover; }
+/* האופק שבצילום (28% מהגובה) יושב תמיד על קו האש, בכל יחס מסך */
+.rl-ice { --h: max(56.25vw, (100vh - 19.6rem) / .72); position: absolute; inset: 0; background: #0b090c url("/real/ice.webp") center calc(19.6rem - .28 * var(--h)) / auto var(--h) no-repeat; }
 /* קו האש ב-19.6rem (FIRE_Y): בסיס הלהבות יושב עליו */
 .rl-fire, .rl-refl { position: absolute; left: 0; width: 100%; object-fit: fill; mix-blend-mode: screen; }
-.rl-fire { top: calc(19.9rem - 24rem); height: 24rem; }
+.rl-fire { top: calc(19.8rem - 44rem); height: 44rem; }
 .rl-refl { top: 19.6rem; height: 30rem; transform: scaleY(-1); opacity: .34; filter: blur(.5rem); -webkit-mask: linear-gradient(0deg, #000, transparent 92%); mask: linear-gradient(0deg, #000, transparent 92%); }
 .rl-cold { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,120,30,.10), rgba(255,110,30,.08) 24%, transparent 42%, rgba(18,70,150,.12) 70%, rgba(4,16,44,.38)); }
 .is-real .sx-vignette { box-shadow: inset 0 0 9rem rgba(0,0,0,.42); }
