@@ -128,6 +128,18 @@ async function run() {
   cookie = other;
   const x = await fetch(`${BASE}/api/questions/export.xlsx`, { headers: { cookie } });
   check('export works', x.status === 200);
+
+  // ---------- שאלות מוכנות בתמונות (services/pictureSeed.js) ----------
+  const L = (await api('GET', '/api/admin/ideas')).data;
+  const pack = (L.packs || L).find((p) => p.title === 'שאלות בתמונות');
+  check('picture questions: seeded as a ready game, not published', pack && !pack.active && pack.kind === 'game', pack);
+  const full = (await api('GET', `/api/admin/ideas/${pack.id}`)).data;
+  const list = full.ideas || full.questions || full.items || [];
+  check('picture questions: four pictures each, one right answer', list.length === 13
+    && list.every((q) => q.options.length === 4 && q.options.every((o) => o.media?.kind === 'image' && !o.text) && q.options.filter((o) => o.percent === 100).length === 1 && q.options.filter((o) => o.percent === 0).length === 3), list[0] || full);
+  const files = [...new Set(list.flatMap((q) => q.options.map((o) => o.media.url)))];
+  const got = await Promise.all(files.map(async (u) => { const r = await fetch(BASE + u, { headers: { cookie } }); await r.arrayBuffer(); return r.status === 200 && /image/.test(r.headers.get('content-type')); }));
+  check('picture questions: every file is served', files.length > 30 && got.every(Boolean), [files.length, got]);
 }
 
 const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: ENV, stdio: ['ignore', 'pipe', 'pipe'] });

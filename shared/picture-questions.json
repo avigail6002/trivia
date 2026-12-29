@@ -1,0 +1,296 @@
+{
+ "_comment": "נכנס למסד פעם אחת, כבוי (services/pictureSeed.js). התמונות ב-shared/picture-media",
+ "pack": {
+  "title": "שאלות בתמונות",
+  "description": "בעלי חיים, טבע, מקומות וחשיבה: כל התשובות בתמונות",
+  "category": "ידע כללי"
+ },
+ "questions": [
+  {
+   "text": "מי מבעלי החיים האלה הוא הגבוה בעולם?",
+   "category": "בעלי חיים",
+   "options": [
+    {
+     "img": "elephant",
+     "percent": 0
+    },
+    {
+     "img": "giraffe",
+     "percent": 100
+    },
+    {
+     "img": "camel",
+     "percent": 0
+    },
+    {
+     "img": "zebra",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזו מהציפורים האלה אינה יודעת לעוף?",
+   "category": "בעלי חיים",
+   "options": [
+    {
+     "img": "flamingo",
+     "percent": 0
+    },
+    {
+     "img": "parrot",
+     "percent": 0
+    },
+    {
+     "img": "owl",
+     "percent": 0
+    },
+    {
+     "img": "penguin",
+     "percent": 100
+    }
+   ]
+  },
+  {
+   "text": "מי מאלה מייצרת דבש?",
+   "category": "בעלי חיים",
+   "options": [
+    {
+     "img": "bee",
+     "percent": 100
+    },
+    {
+     "img": "butterfly",
+     "percent": 0
+    },
+    {
+     "img": "dragonfly",
+     "percent": 0
+    },
+    {
+     "img": "ladybug",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזה בעל חיים מכונה \"ספינת המדבר\"?",
+   "category": "בעלי חיים",
+   "options": [
+    {
+     "img": "horse",
+     "percent": 0
+    },
+    {
+     "img": "lion",
+     "percent": 0
+    },
+    {
+     "img": "camel",
+     "percent": 100
+    },
+    {
+     "img": "elephant",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזה מהפירות האלה הוא משבעת המינים?",
+   "category": "טבע",
+   "options": [
+    {
+     "img": "apple",
+     "percent": 0
+    },
+    {
+     "img": "lemon",
+     "percent": 0
+    },
+    {
+     "img": "pomegranate",
+     "percent": 100
+    },
+    {
+     "img": "avocado",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "באיזה מהפירות האלה הזרעונים נמצאים מבחוץ?",
+   "category": "טבע",
+   "options": [
+    {
+     "img": "oranges",
+     "percent": 0
+    },
+    {
+     "img": "strawberry",
+     "percent": 100
+    },
+    {
+     "img": "kiwi",
+     "percent": 0
+    },
+    {
+     "img": "lemon",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזו מהתמונות היא של פריחת השקדייה?",
+   "category": "טבע",
+   "options": [
+    {
+     "img": "tulips",
+     "percent": 0
+    },
+    {
+     "img": "lavender",
+     "percent": 0
+    },
+    {
+     "img": "sunflower",
+     "percent": 0
+    },
+    {
+     "img": "almond",
+     "percent": 100
+    }
+   ]
+  },
+  {
+   "text": "איזה מהפירות האלה גדל על צמח מטפס?",
+   "category": "טבע",
+   "options": [
+    {
+     "img": "kiwi",
+     "percent": 100
+    },
+    {
+     "img": "apple",
+     "percent": 0
+    },
+    {
+     "img": "lemon",
+     "percent": 0
+    },
+    {
+     "img": "pomegranate",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזה מהמקומות האלה נמצא בפריז?",
+   "category": "גאוגרפיה",
+   "options": [
+    {
+     "img": "bigben",
+     "percent": 0
+    },
+    {
+     "img": "goldengate",
+     "percent": 0
+    },
+    {
+     "img": "eiffel",
+     "percent": 100
+    },
+    {
+     "img": "colosseum",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "מי מבעלי החיים האלה הוא טורף?",
+   "category": "בעלי חיים",
+   "options": [
+    {
+     "img": "zebra",
+     "percent": 0
+    },
+    {
+     "img": "lion",
+     "percent": 100
+    },
+    {
+     "img": "giraffe",
+     "percent": 0
+    },
+    {
+     "img": "horse",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזה מהמכשירים מראה היכן הצפון?",
+   "category": "ידע כללי",
+   "options": [
+    {
+     "img": "binoc",
+     "percent": 0
+    },
+    {
+     "img": "magnifier",
+     "percent": 0
+    },
+    {
+     "img": "watch",
+     "percent": 0
+    },
+    {
+     "img": "compass",
+     "percent": 100
+    }
+   ]
+  },
+  {
+   "text": "באיזה מהמכשירים אפשר לראות חיידקים?",
+   "category": "ידע כללי",
+   "options": [
+    {
+     "img": "microscope",
+     "percent": 100
+    },
+    {
+     "img": "binoc",
+     "percent": 0
+    },
+    {
+     "img": "glasses",
+     "percent": 0
+    },
+    {
+     "img": "magnifier",
+     "percent": 0
+    }
+   ]
+  },
+  {
+   "text": "איזה כלי שחמט מדלג מעל כלים אחרים במהלך רגיל?",
+   "category": "חשיבה",
+   "options": [
+    {
+     "img": "rook",
+     "percent": 0
+    },
+    {
+     "img": "knight",
+     "percent": 100
+    },
+    {
+     "img": "bishop",
+     "percent": 0
+    },
+    {
+     "img": "queen",
+     "percent": 0
+    }
+   ]
+  }
+ ]
+}
