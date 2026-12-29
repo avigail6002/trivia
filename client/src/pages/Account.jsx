@@ -322,7 +322,7 @@ export function MockPay() {
   return (
     <div className="login-page">
       <div className="login-card auth-card mock-pay">
-        <h1 className="login-logo"><Logo7Boom height={70} /></h1>
+        <h1 className="login-logo"><Logo7Boom height={70} animated /></h1>
         <p className="subtitle">דף תשלום לבדיקה – לא מתבצע חיוב אמיתי</p>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
         {!p && !error && <p className="subtitle">טוען…</p>}
