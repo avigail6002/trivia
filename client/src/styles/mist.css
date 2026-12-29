@@ -1,0 +1,92 @@
+/* ==========================================================================
+   המראה הערפילי (MistScene.jsx): אותה פריסה, חומר אחר – אור, אד וזכוכית שקטה
+   ========================================================================== */
+.is-mist { --glass: rgba(9,12,24,.46); --glass-b: rgba(255,255,255,.13); --hair: rgba(255,255,255,.14); --warmline: #FFC48A; --coldline: #BFE4FF; }
+.is-mist > .sx-bg, .is-mist > .sx-grad, .is-mist > .sx-embers { display: none; }
+.ms-bg { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; background: linear-gradient(0deg, #061A3A, #14172A 50%, #5A1D0C); }
+.is-mist .sx-vignette { box-shadow: none; }
+
+/* לוחות: זכוכית כהה אחת, קו דק, בלי מסגרות צבעוניות */
+.is-mist :is(.sx-top, .sx-top.is-boom, .sx-panel, .sx-panel-boom, .sx-qcard-body .sx-qtext, .sx-qcard > .sx-qtext, .sx-estq) {
+  background: linear-gradient(180deg, rgba(22,24,40,.50), rgba(8,11,22,.60)); border: 0;
+  box-shadow: inset 0 0 0 .1rem var(--hair), inset 0 .1rem 0 rgba(255,255,255,.10), 0 1.6rem 4.4rem rgba(0,0,0,.34);
+  -webkit-backdrop-filter: blur(1.4rem) saturate(1.25); backdrop-filter: blur(1.4rem) saturate(1.25);
+}
+.is-mist .sx-opt { background: linear-gradient(180deg, rgba(22,26,44,.46), rgba(8,12,24,.56)); border: 0; box-shadow: inset 0 0 0 .1rem var(--hair), 0 .8rem 2rem rgba(0,0,0,.24); }
+.is-mist .sx-opt.is-hot { background: linear-gradient(270deg, color-mix(in srgb, var(--heat) 34%, rgba(10,14,28,.6)), rgba(10,14,28,.55) 78%); box-shadow: inset 0 0 0 .1rem color-mix(in srgb, var(--heat) 55%, transparent); }
+.is-mist .sx-opt-n { background: rgba(255,255,255,.10); color: #fff; box-shadow: inset 0 0 0 .12rem rgba(255,255,255,.42); }
+.is-mist .sx-opt.is-hot .sx-opt-n { background: color-mix(in srgb, var(--heat) 70%, #12162a); box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.35); }
+.is-mist .sx-tray3 { border: 0; background: linear-gradient(180deg, rgba(120,180,240,.07), rgba(120,180,240,.03)); box-shadow: inset 0 0 0 .1rem rgba(190,225,255,.16); }
+
+/* השחקן: העיגול הבהיר נשאר, עם אור רך וקצה דק של זכוכית */
+.is-mist .sx-av { box-shadow: inset 0 -.5em .9em rgba(20,40,80,.14), 0 0 0 .12rem rgba(255,255,255,.55), 0 .7rem 1.8rem rgba(2,6,18,.42) !important; }
+.is-mist .sx-ft-name { background: none; box-shadow: none; text-shadow: 0 .1rem .3rem rgba(0,4,14,.85), 0 0 1rem rgba(0,4,14,.7); }
+.is-mist :is(.sx-ft-tag, .sx-ft-tag.is-score) { background: rgba(8,11,22,.55); border: 0; box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.18); }
+.is-mist .sx-ft-tag.is-score b { color: #fff; }
+.is-mist .sx-ft-tag.is-fire-score { box-shadow: inset 0 0 0 .1rem rgba(255,190,120,.7); }
+.is-mist .sx-ft-tag.is-fire-score b { color: #FFD9A8; }
+.is-mist .sx-caption { background: none; border: 0; color: rgba(255,255,255,.82); text-shadow: 0 .1rem .8rem rgba(0,0,0,.6); }
+
+/* קו ה-100%: אותה שפה כמו קו ההדחה, בגוון חם */
+.is-mist .sx-fireline-flames { display: none; }
+.is-mist .sx-fireline-bar { top: -.06rem; height: .12rem; opacity: 1; background: linear-gradient(90deg, transparent, var(--warmline) 16% 84%, transparent); box-shadow: 0 0 1.6rem .1rem rgba(255,150,70,.45); }
+.is-mist .sx-fireline-tag { background: none; border: 0; box-shadow: none; color: #FFE2C2; text-shadow: 0 0 1rem rgba(0,0,0,.8); translate: 0 -100%; }
+
+/* ---------- קו ההדחה: קו אור ישר שנכנס מהצד, קצה מטושטש, ומתחתיו נושם אד קר ---------- */
+@property --sw { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+.is-mist .sx-ice {
+  --sw: 0%; transform: none; background: none; box-shadow: none; transition: --sw 1.5s cubic-bezier(.45,.05,.2,1);
+}
+.is-mist .sx-ice.is-up { --sw: 100%; }
+.is-mist .sx-ice::before {   /* האד שמתחת לקו: סמיך בקו, נמוג כלפי מטה */
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(196,230,255,.34), rgba(150,205,250,.17) 3rem, rgba(90,160,225,.10) 11rem, rgba(40,100,180,.05) 24rem, transparent);
+  -webkit-mask: linear-gradient(90deg, #000 calc(var(--sw) * 1.28 - 28%), transparent calc(var(--sw) * 1.28)), linear-gradient(90deg, #000 78%, transparent);
+  -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #000 calc(var(--sw) * 1.28 - 28%), transparent calc(var(--sw) * 1.28)), linear-gradient(90deg, #000 78%, transparent); mask-composite: intersect;
+}
+.is-mist .sx-ice-edge {   /* הקו עצמו: ליבה דקה וחדה, והקצה נמס */
+  top: -.08rem; height: .16rem; left: 0; right: 0; filter: none; border-radius: 1rem;
+  background: linear-gradient(90deg, rgba(214,238,255,.9), #fff calc(var(--sw) * .82), rgba(214,238,255,.0) var(--sw));
+  -webkit-mask: linear-gradient(90deg, #000 80%, transparent); mask: linear-gradient(90deg, #000 80%, transparent);
+}
+.is-mist .sx-ice-edge::before {   /* ההילה של הקו */
+  content: ''; position: absolute; left: 0; top: -.5rem; height: 1.2rem; width: var(--sw);
+  background: linear-gradient(90deg, rgba(130,205,255,.75) 70%, transparent); filter: blur(.7rem);
+}
+.is-mist .sx-ice::after {   /* ראש האור שרץ לאורך הקו ונעלם בסופו */
+  content: ''; position: absolute; top: -1.6rem; height: 3.2rem; width: 16rem; left: calc(var(--sw) - 15rem); border-radius: 50%;
+  background: radial-gradient(ellipse at 78% 50%, rgba(255,255,255,.95), rgba(170,220,255,.5) 22%, transparent 66%); filter: blur(.5rem);
+  opacity: 0;
+}
+.is-mist .sx-ice.is-up::after { animation: ms-head 1.7s linear both; }
+@keyframes ms-head { 0% { opacity: 0; } 12%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* המודח: כשהקו מגיע אליו (‎--fz‎) הצבע דועך ואד קר מכסה אותו */
+.is-mist .sx-ft.is-iced .sx-av { filter: saturate(.18) brightness(.86) contrast(.94); transition: filter .9s var(--fz, .5s); }
+.is-mist .sx-ft.is-iced .sx-tok-av { animation: none; }
+.is-mist .sx-ft.is-iced .sx-tok-av::after {
+  inset: -4%; background: linear-gradient(180deg, rgba(226,243,255,.82), rgba(150,205,245,.42) 46%, rgba(60,120,200,.32)); -webkit-backdrop-filter: blur(.12rem); backdrop-filter: blur(.12rem);
+  box-shadow: inset 0 0 0 .1rem rgba(232,246,255,.75), 0 0 2.4rem rgba(130,200,255,.35); animation: ms-freeze 1s var(--fz, .5s) ease-out both;
+}
+@keyframes ms-freeze { from { opacity: 0; } }
+.is-mist .sx-ft.is-iced .sx-ft-name { background: none; color: #CFE8FC; transition: color .8s var(--fz, .5s); }
+.is-mist .sx-ft.is-iced .sx-ft-tag { opacity: .7; }
+/* יוצאים בשקט: שוקעים לתוך הערפל */
+.is-mist .sx-ft.is-fall .sx-ft-act, .is-mist .sx-ft.is-out .sx-ft-act { animation: ms-sink 1.5s cubic-bezier(.4,0,.7,.4) forwards; }
+@keyframes ms-sink { to { translate: 0 7rem; opacity: 0; filter: blur(1.2rem); } }
+.is-mist .sx-elim-sum { background: linear-gradient(180deg, rgba(150,205,250,.16), rgba(90,160,225,.08)); border: 0; box-shadow: inset 0 0 0 .1rem rgba(190,225,255,.28); }
+
+/* מסכי המעבר יושבים על אותו ערפל */
+.is-mist :is(.sx-intro, .sx-champ) { background: radial-gradient(ellipse 60% 62% at 50% 46%, rgba(6,8,18,.62), rgba(6,8,18,.18) 78%, transparent); }
+.is-mist > .sx-main:has(~ .sx-intro) { opacity: 0; }
+.is-mist :is(.mn-rays, .fi-rays, .sx-champ-rays) { display: none; }
+
+/* סוג השאלה וחיווים: זכוכית עם גוון, בלי מילוי צועק */
+.is-mist .sx-chip-type { background: rgba(255,176,96,.16); color: #FFDDB4; box-shadow: inset 0 0 0 .1rem rgba(255,190,120,.5); }
+.is-mist .sx-chip-type.is-boom { background: rgba(255,84,60,.20); color: #FFD3C4; box-shadow: inset 0 0 0 .1rem rgba(255,130,100,.6); }
+.is-mist .sx-mark3 { background: linear-gradient(180deg, #FFD9A0, #F2A24A); border: 0; color: #3A1B02; box-shadow: 0 .3rem .9rem rgba(0,0,0,.35); }
+.is-mist .sx-chip-type:is(.is-number, .is-poll, .is-word) { background: rgba(255,176,96,.16); color: #FFDDB4; box-shadow: inset 0 0 0 .1rem rgba(255,190,120,.5); }
+.is-mist .sx-unit { background: rgba(130,195,255,.16); color: #D8EDFF; box-shadow: inset 0 0 0 .1rem rgba(170,215,255,.45); }
+/* בפגיעה הכדורים נסוגים, כדי שהמספר הגדול ייקרא נקי */
+.is-mist .rl-balls { transition: opacity .5s; }
+.is-mist .sx-boom3.is-hit .rl-balls { opacity: .16; }

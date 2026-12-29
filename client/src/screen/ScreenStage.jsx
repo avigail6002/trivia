@@ -10,6 +10,7 @@ import { AvatarPicker, Embers, LogoSettings, OwnLogo, InfoStrip, ThermalEdges, I
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import { RealLook, RealScene } from './RealScene.jsx';
+import MistScene from './MistScene.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
@@ -61,7 +62,7 @@ function sceneOf(state) {
 // הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
 // reel – רק להדמיה של דף הבית (Reel.jsx): { reveal: זמני שלבי החשיפה (מקוצרים), hit: זמני הפגיעה בבום,
 // music: false – מנגינת הרקע בשליטת ההדמיה (כדי שלא תתחיל מחדש בכל הבזק) }
-export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null, real = false }) {
+export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null, real = false, mist = false }) {
   const rootRef = useRef(null);
   const run = useFlipEngine(rootRef);
   useLayoutEffect(() => { run(); });
@@ -128,6 +129,13 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
   const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
+  // הרקע הערפילי: כמה חם, כמה חזק, וכמה שקט מאחורי הטקסט – לפי מה שקורה במשחק
+  const mistOf = {
+    dir: teamScene || teamTint ? 1 : 0,
+    bal: boomLike ? 0.12 : boomTint ? 0.08 : 0,
+    power: boomLike ? 0.75 : stage === 'revealed' ? 0.7 : 0.4,
+    dim: showScene === 'question' && stage === 'revealed' ? 0.25 : boomLike ? 0.3 : 0.7,
+  };
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
@@ -146,16 +154,17 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
     showScene === 'podium' || showScene === 'chapterEnd' ? 'sx-is-end' : '',
     state.paused ? 'is-paused' : '',
     real ? 'is-real' : '',
+    mist ? 'is-mist' : '',
   ].join(' ');
 
   return (
     <LogoSettings value={state.game?.settings || null}>
-    <RealLook value={real}>
+    <RealLook value={mist ? 'mist' : real}>
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {real ? <RealScene duel={teamScene || teamTint} /> : showScene !== 'podium' && <ThermalEdges />}
+        {mist ? <MistScene {...mistOf} /> : real ? <RealScene duel={teamScene || teamTint} /> : showScene !== 'podium' && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}

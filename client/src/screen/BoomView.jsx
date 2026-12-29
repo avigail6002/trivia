@@ -8,7 +8,7 @@ import { FireLine, GalleryStrip, QuestionText, TopBar } from './parts.jsx';
 import { GAL_W, PANEL_W, TOP, galleryItems, useGallery } from './QuestionView.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
-import { RealBalls, RealBlast, useReal } from './RealScene.jsx';
+import { RealBalls, RealBlast, useBalls } from './RealScene.jsx';
 import { SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 
 const GRACE = 3000; // השרת מוסיף 3 שניות חסד לדדליין (SPEC §14.5) – הטבעת מציגה את 10 השניות של הטלפון
@@ -60,7 +60,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   if (!hit) finalists.forEach((p) => { if (p.status !== 'active') outSet.add(p.id); });
   const exact = hit && target != null && boom.guesses.some((g) => g.player_id === winnerId && Number(g.value) === Number(target));
 
-  const real = useReal();
+  const real = useBalls();
   const squads = !!state.squads;   // משחק קבוצות: בלי יציע, ולוח הקבוצות בפאנל
   const galAll = useGallery(state, ids);
   const gal = squads ? { show: false, list: [] } : galAll;

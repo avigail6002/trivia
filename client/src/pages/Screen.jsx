@@ -91,6 +91,7 @@ function DemoScreen({ scenario }) {
   const demo = useScenario(scenario);
   const [query] = useSearchParams();
   const real = query.get('look') === 'real';   // סקיצה: המראה הריאליסטי (RealScene.jsx)
+  const mist = query.get('look') === 'mist';   // סקיצה: המראה הערפילי (MistScene.jsx)
   const snap = useMemo(() => { const s = normalizeSnapshot(demo.state); return real ? realPlayers(s) : s; }, [demo.state, real]);
   const left = useLeft(snap, demo.now);
   const Overlay = scenario.Overlay;   // שכבה של תרחיש (למשל סצנת ההגרלה ב-demo-draw)
@@ -98,7 +99,7 @@ function DemoScreen({ scenario }) {
   const bar = params.get('bar') !== '0';   // ?bar=0 – בלי סרגל ההדגמה ובלי שכבת התרחיש (לצילומי מסך)
   return (
     <ScreenStage
-      state={snap} left={left} serverNow={demo.now} real={real}
+      state={snap} left={left} serverNow={demo.now} real={real} mist={mist}
       overlay={Overlay && bar ? <Overlay demo={demo} /> : null} demoBar={bar ? <DemoBar demo={demo} /> : null}
     />
   );

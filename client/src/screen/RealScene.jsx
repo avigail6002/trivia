@@ -7,7 +7,10 @@ import '../styles/real.css';
 // כרגע סקיצה: /screen/demo?look=real
 const Look = createContext(false);
 export const RealLook = Look.Provider;
-export const useReal = () => useContext(Look);
+export const useReal = () => useContext(Look) === true;
+// הכדורים והפיצוץ משותפים למראה הריאליסטי ולמראה הערפילי
+export const useMist = () => useContext(Look) === 'mist';
+export const useBalls = () => Boolean(useContext(Look));
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
