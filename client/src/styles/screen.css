@@ -955,7 +955,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
           mask: radial-gradient(120% 100% at var(--mx) 100%, #000 35%, transparent 75%);
 }
 .sx-fire.is-l { left: -6rem; --mx: 15%; }
-.sx-fire.is-r { right: -6rem; --mx: 85%; transform: scaleX(-1); }
+.sx-fire.is-r { right: -6rem; --mx: 15%; transform: scaleX(-1); } /* המסכה מתהפכת יחד עם הלהבות */
 .sx-fire::before { /* זוהר החום בבסיס הלהבות */
   content: ''; position: absolute; inset: 55% -10% -10%;
   background: radial-gradient(60% 60% at 50% 100%, rgba(255,150,20,.8), rgba(255,60,0,.35) 50%, transparent 75%);
@@ -1002,7 +1002,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
   animation: sx-frost-shine 5s ease-in-out infinite alternate;
 }
 .sx-frost.is-l { left: -5rem; --mx: 10%; }
-.sx-frost.is-r { right: -5rem; --mx: 90%; transform: scaleX(-1); }
+.sx-frost.is-r { right: -5rem; --mx: 10%; transform: scaleX(-1); }
 @keyframes sx-frost-shine { from { filter: drop-shadow(0 0 .6rem rgba(184,241,255,.5)); } to { filter: drop-shadow(0 0 1.8rem rgba(184,241,255,.95)); } }
 .sx-frost span { position: absolute; top: 2rem; color: #E6FAFF; font-size: 2.4rem; text-shadow: 0 0 1rem #9FE3FF; animation: sx-snow 7s linear infinite; }
 .sx-frost span:nth-child(1) { left: 18%; animation-delay: -1s; }
@@ -1089,6 +1089,7 @@ html.sx-html, html.sx-html body { background: #07080F; }
 /* לוגו 7-בום */
 .sx-logo svg { height: 14rem; width: auto; max-width: 100%; filter: drop-shadow(0 0 1.6rem rgba(255,140,0,.35)); }
 .sx-logo-sm svg { height: 6.5rem; }
+.sx-loading-in .sx-logo { justify-content: center; }
 
 /* הבזקים: חמים וחלקיים במקום מסך לבן מלא (נעים יותר במקרן, פחות מסנוור) */
 .sx-hit-flash, .sx-boom-flash { background: radial-gradient(70% 70% at 50% 50%, rgba(255,246,208,.95), rgba(255,190,60,.55) 45%, rgba(255,90,0,0) 80%); }
@@ -1497,6 +1498,9 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-lobby { inset: 1.2rem 3rem 1.2rem; gap: 1rem; }
 .sx-lobby-head { flex-direction: row; justify-content: center; gap: 2.4rem; }
 .sx-lobby-head .sx-logo svg { height: 9.5rem; }
+/* צל כהה רך מאחורי הלוגו: האותיות הכתומות נשארות בולטות גם מעל להבות הווילון */
+.sx-lobby-head .sx-logo { position: relative; isolation: isolate; }
+.sx-lobby-head .sx-logo::before { content: ''; position: absolute; inset: -35% -18%; z-index: -1; background: radial-gradient(closest-side, rgba(10,6,20,.9) 40%, rgba(10,6,20,.55) 70%, transparent); }
 .sx-lobby-name { font-size: 4.2rem; line-height: 1.1; text-wrap: balance; }
 .sx-join { gap: 2.2rem; padding: 1.2rem 2.8rem; max-width: 100%; }
 .sx-join-step small { font-size: 2.6rem; line-height: 1.2; }
