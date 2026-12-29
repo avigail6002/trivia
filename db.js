@@ -351,6 +351,7 @@ const SCHEMA = {
     req_players     INTEGER,                           -- בקשת רכישה: מספר המשתתפים המבוקש
     req_coupon_id   INTEGER,                           -- הקופון שנוצר לבקשה
     req_coupon_mailed_at TEXT,                         -- מתי נשלח ללקוח מייל "יש לך קופון" (בסגירת הפנייה)
+    req_ignored_at  TEXT,                              -- "התעלם" בלוח הבקרה: הבקשה לא נספרת ב"מחכה לטיפול" (מתאפס כשהלקוח כותב שוב)
     req_coupon_mail_failed_at TEXT                     -- הניסיון הראשון לשלוח את המייל הזה נכשל (ונשלח שוב מאוחר יותר – req_coupon_mailed_at)
   )`,
   ticket_messages: (name) => `CREATE TABLE IF NOT EXISTS ${name} (

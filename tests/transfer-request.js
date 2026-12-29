@@ -130,6 +130,25 @@ async function run() {
   res = await admin.raw('GET', `/api/admin/tickets/${t.id + 1}/files/${png.id}`);
   check('file id from other ticket → 404', res.status === 404, res.status);
 
+  // לוח הבקרה: רשימת הבקשות שמחכות, "התעלם", החזרה, וחזרה אוטומטית כשהלקוח כותב שוב
+  const waiting = async () => (await admin.get('/api/admin/stats')).data.transfer_waiting;
+  r = await admin.get('/api/admin/transfer-waiting');
+  check('waiting list shows the request', r.data.items.length === 1 && r.data.items[0].id === t.id && r.data.items[0].proof === true
+    && r.data.items[0].answered === false && await waiting() === 1, r.data);
+  check('waiting list is admin only', (await A.get('/api/admin/transfer-waiting')).status === 403
+    && (await A.post(`/api/admin/tickets/${t.id}/ignore`)).status === 403);
+  r = await admin.post(`/api/admin/tickets/${t.id}/ignore`, { ignored: true });
+  check('ignore removes it from the dashboard', r.data.transfer_waiting === 0 && await waiting() === 0
+    && (await admin.get('/api/admin/transfer-waiting')).data.items.length === 0, r.data);
+  check('ignored ticket stays open', (await admin.get(`/api/admin/tickets/${t.id}`)).data.ticket.status === 'open');
+  r = await admin.post(`/api/admin/tickets/${t.id}/ignore`, { ignored: false });
+  check('undo ignore', r.data.transfer_waiting === 1, r.data);
+  await admin.post(`/api/admin/tickets/${t.id}/ignore`);
+  await A.post(`/api/tickets/${t.id}/messages`, { body: 'העברתי עכשיו' });
+  check('customer message brings it back', await waiting() === 1);
+  r = await B.post('/api/tickets', { topic: 'general', subject: 'שאלה', body: 'שלום' });
+  check('ignore only for purchase requests', (await admin.post(`/api/admin/tickets/${r.data.ticket.id}/ignore`)).status === 400, r.data);
+
   // המנהלת עונה עם קובץ ומשאירה פתוחה
   r = await admin.post(`/api/admin/tickets/${t.id}/reply`, form({ body: 'פרטי העברה', close: 'false' }, [[PDF, 'details.pdf', 'application/pdf']]));
   check('admin reply with file, stays open', r.status === 200 && r.data.ticket.status === 'open' && r.data.messages.at(-1).files.length === 1, r.data);

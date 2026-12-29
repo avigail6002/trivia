@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { fmtAgo, fmtDate, greeting, hebrewDate, shekel } from '../components/format.js';
 
@@ -35,7 +36,7 @@ export default function Dashboard() {
 
       {!s ? <p className="subtitle">טוען…</p> : (
         <>
-          <Attention s={s} />
+          <Attention s={s} onTransferCount={(n) => setS((x) => ({ ...x, transfer_waiting: n }))} />
           <Kpis s={s} />
           <div className="dash-grid">
             <RevenueCard s={s} />
@@ -50,14 +51,15 @@ export default function Dashboard() {
 }
 
 // ---------- מה מחכה לטיפול ----------
-function Attention({ s }) {
+function Attention({ s, onTransferCount }) {
+  const [transfers, setTransfers] = useState(false);   // חלון בקשות התשלום פתוח
   const items = [
     s.tickets.waiting > 0 && {
       icon: '💬', n: s.tickets.waiting, to: `${T}/tickets?waiting=1`,
       label: s.tickets.waiting === 1 ? 'פנייה ממתינה למענה' : 'פניות ממתינות למענה',
     },
     s.transfer_waiting > 0 && {
-      icon: '🏦', n: s.transfer_waiting, to: `${T}/tickets?topic=billing`,
+      icon: '🏦', n: s.transfer_waiting, onClick: () => setTransfers(true),
       label: s.transfer_waiting === 1 ? 'בקשת תשלום בהעברה מחכה לאישור' : 'בקשות תשלום בהעברה מחכות לאישור',
     },
     s.mail.pending > 0 && {
@@ -74,28 +76,113 @@ function Attention({ s }) {
     },
   ].filter(Boolean);
 
+  // החלון נשאר גם כשמתעלמים מהבקשה האחרונה וההודעה עצמה נעלמת
+  const dialog = <TransferWaiting open={transfers} onClose={() => setTransfers(false)} onCount={onTransferCount} />;
   if (!items.length) {
     return (
+      <>
       <div className="dash-calm" role="status">
         <span className="dash-calm-ic" aria-hidden="true">✓</span>
         <div><b>הכול מטופל</b><span>אין פניות, בקשות או מיילים שמחכים לך</span></div>
       </div>
+      {dialog}
+      </>
     );
   }
   return (
     <section className="dash-todo" aria-label="מחכה לטיפול">
-      {items.map((it) => (
-        <Link key={it.label} to={it.to} className="todo-item">
-          <span className="todo-ic" aria-hidden="true">{it.icon}</span>
-          {it.n != null && <b className="todo-n">{it.n}</b>}
-          <span className="todo-text">
-            {it.label}
-            {it.note && <small dir="ltr">{it.note}</small>}
-          </span>
-          <span className="todo-go" aria-hidden="true">←</span>
-        </Link>
-      ))}
+      {items.map((it) => {
+        const body = (
+          <>
+            <span className="todo-ic" aria-hidden="true">{it.icon}</span>
+            {it.n != null && <b className="todo-n">{it.n}</b>}
+            <span className="todo-text">
+              {it.label}
+              {it.note && <small dir="ltr">{it.note}</small>}
+            </span>
+            <span className="todo-go" aria-hidden="true">←</span>
+          </>
+        );
+        return it.onClick
+          ? <button key={it.icon} type="button" className="todo-item" aria-haspopup="dialog" onClick={it.onClick}>{body}</button>
+          : <Link key={it.icon} to={it.to} className="todo-item">{body}</Link>;
+      })}
+      {dialog}
     </section>
+  );
+}
+
+// בקשות התשלום בהעברה שמחכות: מי ביקש, מה, ואיפה זה עומד. "התעלם" מוריד את הבקשה מלוח הבקרה בלבד
+function TransferWaiting({ open, onClose, onCount }) {
+  const toast = useToast();
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  const [ignored, setIgnored] = useState([]);   // מה שסומן עכשיו: נשאר בחלון עם "ביטול" עד הסגירה
+  const [busy, setBusy] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setItems(null); setIgnored([]); setError('');
+    api('/api/admin/transfer-waiting').then((r) => { setItems(r.items); onCount(r.items.length); }).catch((e) => setError(e.message));
+  }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mark = async (id, on) => {
+    setBusy(id);
+    try {
+      const r = await api(`/api/admin/tickets/${id}/ignore`, { method: 'POST', body: { ignored: on } });
+      setIgnored((x) => (on ? [...x, id] : x.filter((i) => i !== id)));
+      onCount(r.transfer_waiting);
+    } catch (e) { toast(e.message, 'error'); }
+    setBusy(null);
+  };
+
+  return (
+    <Modal open={open} wide className="tw-dialog" title="בקשות תשלום בהעברה" onClose={onClose}
+      footer={(
+        <>
+          <button type="button" className="btn btn-primary" onClick={onClose}>סגירה</button>
+          <Link className="btn btn-ghost" to={`${T}/tickets?topic=billing`}>לכל הפניות בנושא תשלום</Link>
+        </>
+      )}>
+      {error ? <div className="alert alert-error" role="alert">{error}</div>
+        : !items ? <p className="subtitle">טוען…</p>
+          : !items.length ? <div className="empty">אין בקשות שמחכות לאישור</div> : (
+            <>
+              <p className="hint tw-hint">"התעלם" מוריד את הבקשה מלוח הבקרה. הפנייה נשארת ברשימת הפניות, והלקוח לא מקבל הודעה. אם הלקוח יכתוב שוב, הבקשה תחזור לכאן.</p>
+              <ul className="tw-list">
+                {items.map((t) => {
+                  const off = ignored.includes(t.id);
+                  const r = t.request;
+                  return (
+                    <li key={t.id} className={off ? 'is-off' : ''}>
+                      <div className="tw-main">
+                        <b>{t.account_name || t.email}</b>
+                        <span>{r.product_name} · עד {r.players} משתתפים{r.price_agorot != null && ` · ${shekel(r.price_agorot)}`}</span>
+                        <small>
+                          {off ? 'לא תופיע יותר בלוח הבקרה'
+                            : t.proof ? <strong>הלקוח צירף קובץ, לבדוק אם הכסף התקבל</strong>
+                              : t.answered ? 'נשלח מענה, ממתינים ללקוח' : 'בקשה חדשה, עוד לא נענתה'}
+                          {!off && ` · ${fmtAgo(t.updated_at)}`}
+                        </small>
+                      </div>
+                      <div className="tw-acts">
+                        {off
+                          ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy === t.id} onClick={() => mark(t.id, false)}>ביטול</button>
+                          : (
+                            <>
+                              <Link className="btn btn-outline btn-sm" to={`${T}/tickets/${t.id}`}>לפנייה</Link>
+                              <button type="button" className="btn btn-outline btn-sm" disabled={busy === t.id} onClick={() => mark(t.id, true)}
+                                aria-label={`התעלם מהבקשה של ${t.account_name || t.email}`}>התעלם</button>
+                            </>
+                          )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+    </Modal>
   );
 }
 

@@ -192,7 +192,7 @@ function customerMessage(ticket, accountId, text, upload = []) {
     }
     const messageId = insertMessage(ticket.id, 'message', 'customer', accountId, body);
     attach(ticket.id, messageId, 'customer');
-    db.prepare(`UPDATE tickets SET last_author = 'customer', admin_unread = 1, updated_at = il_now()
+    db.prepare(`UPDATE tickets SET last_author = 'customer', admin_unread = 1, req_ignored_at = NULL, updated_at = il_now()
       WHERE id = ?`).run(ticket.id);
     return { ticket: get(ticket.id), messageId, body: mailText(body, upload) };
   });
@@ -221,7 +221,7 @@ function setRequest(ticket, input = {}) {
   if (ticket.request && ticket.request.coupon_id) throw new TicketError('כבר נוצר קופון לבקשה הזו – אי אפשר להחליף חבילה');
   const request = validateRequest(input);
   if (!request) throw new TicketError('בחרו חבילה');
-  db.prepare('UPDATE tickets SET req_product_id = ?, req_players = ? WHERE id = ?').run(request.product.id, request.players, ticket.id);
+  db.prepare('UPDATE tickets SET req_product_id = ?, req_players = ?, req_ignored_at = NULL WHERE id = ?').run(request.product.id, request.players, ticket.id);
   return get(ticket.id);
 }
 
@@ -320,6 +320,23 @@ function counts() {
     FROM tickets`).get();
 }
 
+// בקשות רכישה בהעברה שמחכות לאישור התשלום: פתוחות, בלי קופון, ושהמנהלת לא סימנה "התעלם"
+const TRANSFER_WAITING = `t.status = 'open' AND t.req_product_id IS NOT NULL AND t.req_coupon_id IS NULL AND t.req_ignored_at IS NULL`;
+const transferWaitingCount = () => db.prepare(`SELECT COUNT(*) AS n FROM tickets t WHERE ${TRANSFER_WAITING}`).get().n;
+// הרשימה ללוח הבקרה. proof – הלקוח צירף קובץ (אסמכתא), answered – כבר נשלח מענה
+function transferWaiting() {
+  const proof = db.prepare(`SELECT 1 FROM ticket_files WHERE ticket_id = ? AND author = 'customer' LIMIT 1`);
+  const answered = db.prepare(`SELECT 1 FROM ticket_messages WHERE ticket_id = ? AND kind = 'message' AND author = 'admin' LIMIT 1`);
+  return db.prepare(`${TICKET_SQL} WHERE ${TRANSFER_WAITING} ORDER BY t.updated_at DESC, t.id DESC`).all().map(toTicket)
+    .map((t) => ({ ...t, proof: Boolean(proof.get(t.id)), answered: Boolean(answered.get(t.id)) }));
+}
+
+// "התעלם" / החזרה: רק מה שמוצג בלוח הבקרה. הפנייה עצמה נשארת כמו שהיא, והלקוח לא מקבל כלום
+function setRequestIgnored(ticket, ignored) {
+  if (!ticket.request) throw new TicketError('הפנייה אינה בקשת רכישה');
+  db.prepare(`UPDATE tickets SET req_ignored_at = ${ignored ? 'il_now()' : 'NULL'} WHERE id = ?`).run(ticket.id);
+}
+
 // כמה בתים של קבצים צורפו לפניות בלי חשבון ב-24 השעות האחרונות – למכסה הכללית של הטופס הציבורי
 const guestBytesToday = () => db.prepare(`SELECT COALESCE(SUM(f.size), 0) AS n FROM ticket_files f JOIN tickets t ON t.id = f.ticket_id
   WHERE t.account_id IS NULL AND f.author = 'customer' AND f.created_at >= datetime(il_now(), '-1 day')`).get().n;
@@ -331,4 +348,5 @@ const unreadFor = (accountId) =>
 module.exports = {
   TOPICS, GUEST_TOPICS, TicketError, validateNew, get, messages, forAccount, create, createGuest, guestBytesToday, customerMessage, adminReply, setStatus, setRequest, linkCoupon,
   pendingCoupon, markCouponMailed, markCouponMailFailed, markEmailed, markEmailFailed, logFeedback, markRead, list, counts, unreadFor,
+  transferWaiting, transferWaitingCount, setRequestIgnored,
 };

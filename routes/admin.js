@@ -110,8 +110,7 @@ router.get('/stats', handle(() => {
     live_games: live,
     games_total: one('SELECT COUNT(*) AS n FROM games').n,
     tickets: tickets.counts(),
-    // בקשות רכישה בהעברה שעוד לא נוצר להן קופון (מחכות לאישור התשלום)
-    transfer_waiting: one(`SELECT COUNT(*) AS n FROM tickets WHERE status = 'open' AND req_product_id IS NOT NULL AND req_coupon_id IS NULL`).n,
+    transfer_waiting: tickets.transferWaitingCount(),   // בקשות רכישה בהעברה שמחכות לאישור התשלום
     recent,
     auth: authLog.summary(),
     mail: { ...mailLog.summary(), configured: mailer.status().configured },
@@ -787,6 +786,18 @@ router.get('/tickets', handle((req) => {
     account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort, page,
   });
   return { ...paging.result(rows, page), counts: tickets.counts() };
+}));
+
+// לוח הבקרה: בקשות התשלום בהעברה שמחכות לאישור
+router.get('/transfer-waiting', handle(() => ({ items: tickets.transferWaiting() })));
+
+// "התעלם" מבקשה בלוח הבקרה, או החזרה שלה: { ignored }
+router.post('/tickets/:id/ignore', handle((req) => {
+  const t = mustTicket(req.params.id);
+  const ignored = (req.body && req.body.ignored) !== false;
+  tickets.setRequestIgnored(t, ignored);
+  log(req, ignored ? 'ticket_ignore' : 'ticket_unignore', `ticket:${t.id}`, { email: t.email });
+  return { ignored, transfer_waiting: tickets.transferWaitingCount() };
 }));
 
 router.get('/tickets/:id', handle((req) => {
