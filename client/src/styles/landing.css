@@ -1075,4 +1075,25 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 }
 @media (prefers-reduced-motion: reduce) { .pr-tease * { animation: none !important; } :is(.pr-blast, .pr-shards) { display: none; } }
 
+/* "דברו איתנו" – אייקון קטן בפינה */
+.ln-root .ln-fab {
+  position: fixed; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; height: 58px; padding: 0 8px; border-radius: 99px; color: #fff; text-decoration: none; font-family: var(--ln-head); font-weight: 700;
+  border: 2px solid transparent; background: linear-gradient(#14213A, #14213A) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 10px 26px rgba(8, 14, 28, .34);
+  opacity: 0; visibility: hidden; transform: translateY(14px) scale(.9); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .3, 1.3), visibility .3s, box-shadow .2s;
+}
+.ln-root .ln-fab.is-on { opacity: 1; visibility: visible; transform: none; }
+.ln-fab svg { width: 38px; height: 38px; overflow: visible; }
+.ln-fab path { stroke: #0E1A30; stroke-width: 1.6; stroke-linejoin: round; }
+.ln-fab .ln-fab-d { stroke-width: 2.8; stroke-linecap: round; fill: none; }
+.ln-fab span { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .35s ease, opacity .25s, margin .35s; }
+.ln-fab:focus-visible span { max-width: 8rem; opacity: 1; margin-inline: .5rem; }
+@media (hover: hover) {
+  .ln-fab:hover span { max-width: 8rem; opacity: 1; margin-inline: .5rem; }
+  .ln-root .ln-fab:hover { box-shadow: -8px 6px 24px rgba(47, 143, 232, .4), 8px 6px 24px rgba(255, 122, 20, .4); }
+  .ln-fab:hover .ln-fab-d { animation: ln-fab-talk .7s ease-in-out 2; }
+}
+@keyframes ln-fab-talk { 50% { transform: translateY(-1.6px); } }
+@media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; height: 54px; padding: 0 8px; } .ln-fab svg { width: 34px; height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } .ln-fab:hover .ln-fab-d { animation: none; } }
+
 .ln-h1-icon { color: #fff; -webkit-text-fill-color: #fff; }
