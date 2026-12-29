@@ -26,13 +26,17 @@ const toPack = (r) => (r ? {
   kind: KINDS.includes(r.kind) ? r.kind : 'list', settings: parseObj(r.settings), chapter_titles: parseObj(r.chapter_titles),
   source_game_id: r.source_game_id ?? null,
   boosted: Boolean(r.boosted), boost_until: r.boost_until ?? null, boost_label: r.boost_label || '',
+  home: Boolean(r.home), on_home: Boolean(r.on_home), promo: parseObj(r.promo), free_players: r.free_players || 0,
   created_at: r.created_at, question_count: r.question_count ?? undefined, ...typeCounts(r.type_counts),
 } : null);
 
 // מוקפץ עכשיו: יש הקפצה, והיום האחרון שלה עוד לא עבר (אחריו היא נגמרת לבד, והפריט חוזר למקום הרגיל שלו)
 const BOOSTED = '(p.boost_sort IS NOT NULL AND (p.boost_until IS NULL OR p.boost_until >= substr(il_now(), 1, 10)))';
 
-const PACK_SQL = `SELECT p.*, ${BOOSTED} AS boosted, (SELECT COUNT(*) FROM idea_questions q WHERE q.pack_id = p.id) AS question_count,
+// מפורסם בדף הבית עכשיו (אותו תאריך סיום כמו ההקפצה)
+const ON_HOME = `(p.home = 1 AND p.active = 1 AND p.kind = 'game' AND (p.boost_until IS NULL OR p.boost_until >= substr(il_now(), 1, 10)))`;
+
+const PACK_SQL = `SELECT p.*, ${BOOSTED} AS boosted, ${ON_HOME} AS on_home, (SELECT COUNT(*) FROM idea_questions q WHERE q.pack_id = p.id) AS question_count,
   (SELECT json_group_object(type, n) FROM (SELECT q.type, COUNT(*) AS n FROM idea_questions q WHERE q.pack_id = p.id GROUP BY q.type)) AS type_counts
   FROM idea_packs p`;
 
@@ -92,6 +96,8 @@ function readTitles(v) {
 }
 
 // ---------- סדר והקפצה ----------
+const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
+const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
 // הסדר שהמנהלת קבעה: המזהים של כל הפריטים מסוג אחד (list / game), מהראשון לאחרון.
@@ -114,10 +120,25 @@ function setOrder(ids) {
 }
 
 // הקפצה לראש הרשימה אצל הלקוחות: { on, until: 'YYYY-MM-DD' | '', label }. מוקפץ חדש – ראשון; עדכון – נשאר במקומו
-function setBoost(id, { on = true, until = '', label = '' } = {}) {
+// home – פרסום המשחק בדף הבית (גם בלי הקפצה), promo – התוכן של הפרסום, free_players – חינם לעד כמה משתתפים.
+// התאריך משותף להקפצה ולפרסום; משחק חינם נשאר חינם גם אחריו
+function setBoost(id, { on = true, until = '', label = '', home, promo, free_players: free } = {}) {
   const pack = getPack(id);
-  if (!on) {
+  const game = pack.kind === 'game';
+  const onHome = game && (home === undefined ? pack.home && on : Boolean(home));
+  const next = { ...pack.promo };
+  if (game && promo && typeof promo === 'object') {
+    for (const [k, max] of Object.entries(PROMO_TEXT)) if (promo[k] !== undefined) next[k] = String(promo[k] ?? '').trim().slice(0, max);
+    if (promo.theme !== undefined) next.theme = PROMO_THEMES.includes(promo.theme) ? promo.theme : PROMO_THEMES[0];
+    // השאלה לטעימה: מזהה, 0 – בלי, null – השאלה האמריקאית הראשונה
+    if (promo.tease_id !== undefined) next.tease_id = promo.tease_id === null ? null : Number(promo.tease_id) || 0;
+  }
+  const freeN = free === undefined ? pack.free_players : Number(free);
+  if (!Number.isInteger(freeN) || freeN < 0 || freeN > 50) throw fail('מספר המשתתפים בחינם צריך להיות בין 0 ל-50');
+  const saveExtra = () => db.prepare('UPDATE idea_packs SET home = ?, promo = ?, free_players = ? WHERE id = ?').run(onHome ? 1 : 0, JSON.stringify(next), game ? freeN : 0, pack.id);
+  if (!on && !onHome) {
     db.prepare(`UPDATE idea_packs SET boost_sort = NULL, boost_until = NULL, boost_label = '' WHERE id = ?`).run(pack.id);
+    saveExtra();
     return getPack(pack.id);
   }
   const day = String(until || '').trim();
@@ -126,7 +147,8 @@ function setBoost(id, { on = true, until = '', label = '' } = {}) {
   const row = db.prepare('SELECT boost_sort FROM idea_packs WHERE id = ?').get(pack.id);
   const first = (db.prepare('SELECT MIN(boost_sort) AS m FROM idea_packs WHERE kind = ?').get(pack.kind).m ?? 1) - 1;
   db.prepare('UPDATE idea_packs SET boost_sort = ?, boost_until = ?, boost_label = ? WHERE id = ?')
-    .run(pack.boosted ? row.boost_sort : first, day || null, String(label ?? '').trim().slice(0, 30), pack.id);
+    .run(!on ? null : pack.boosted ? row.boost_sort : first, day || null, String(label ?? '').trim().slice(0, 30), pack.id);
+  saveExtra();
   return getPack(pack.id);
 }
 
@@ -250,13 +272,16 @@ function packFromGame(gameId) {
 
 // הלקוח: "קבלת המשחק" – משחק חדש בחשבון שלו. שאלה שכבר יש במאגר שלו שאלה זהה לה לגמרי – המשחק משתמש בה;
 // אחרת נוסף עותק למאגר (docs/SPEC-duplicates.md). מחזיר { id: המשחק החדש, added, reused }
-function gameFromPack(packId, ownerId) {
+// once – לחיצה על הפרסום באתר: אם כבר יש ללקוח משחק מהמשחק המוכן הזה שעוד לא התחיל, חוזרים אליו במקום ליצור עוד אחד
+function gameFromPack(packId, ownerId, { once = false } = {}) {
   const pack = getPack(packId);
   if (!pack || !pack.active || pack.kind !== 'game') {
     const err = new Error('המשחק המוכן לא נמצא');
     err.status = 404;
     throw err;
   }
+  const had = once && db.prepare(`SELECT id FROM games WHERE owner_id = ? AND pack_id = ? AND status = 'draft' ORDER BY id DESC LIMIT 1`).get(ownerId, pack.id);
+  if (had) return { id: had.id, added: 0, reused: 0, existing: true };
   const list = packQuestions(pack.id);
   if (!list.length) {
     const err = new Error('אין שאלות במשחק המוכן');
@@ -286,12 +311,13 @@ function gameFromPack(packId, ownerId) {
       chapters: Object.entries(pack.chapter_titles).map(([number, title]) => ({ number: Number(number), title })),
       items: items.map((x) => ({ question_id: x.question_id, chapter: explicit ? x.chapter : null, mode: x.mode ?? null })),
     }, { ownerId, checkOwner: true });
+    db.prepare('UPDATE games SET pack_id = ?, free_players = ? WHERE id = ?').run(pack.id, pack.free_players, id);
     return { id, added: items.length - reused, reused };
   });
 }
 
 module.exports = {
-  packFromGame, gameFromPack, setOrder, setBoost,
+  packFromGame, gameFromPack, setOrder, setBoost, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };

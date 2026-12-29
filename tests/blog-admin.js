@@ -73,6 +73,9 @@ async function run() {
 
   // ---------- המאמרים הראשונים ----------
   let r = await admin.get('/api/admin/blog');
+  // המאמר לט"ו בשבט נכנס כטיוטה (services/seasonSeed.js) – נבדק ב-ready-games.js
+  check('season article waits as a draft', r.data.posts?.filter((p) => p.status === 'draft').map((p) => p.slug).join() === 'tu-bishvat-trivia', r.data.posts?.length);
+  r.data.posts = r.data.posts.filter((p) => p.slug !== 'tu-bishvat-trivia');
   check('seeded articles in the admin list, all published with a cover', r.data.posts?.length === SEED.articles.length
     && r.data.posts.every((p) => p.status === 'published' && p.image === `/blog-covers/${p.slug}.jpg`), r.data);
   r = await anon.get('/api/public/blog');
@@ -159,7 +162,7 @@ async function run() {
   r = await admin.get(`/api/admin/blog/${post.id}`);
   check('deleted post not found', r.status === 404, r.status);
   r = await admin.get('/api/admin/blog');
-  check('list back to the seeded articles', r.data.posts.length === SEED.articles.length, r.data.posts.length);
+  check('list back to the seeded articles', r.data.posts.length === SEED.articles.length + 1, r.data.posts.length);
 }
 
 (async () => {

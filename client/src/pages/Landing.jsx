@@ -7,6 +7,7 @@ import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
+import { PromoChip, PromoStrip } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
@@ -104,6 +105,7 @@ function Hero({ c }) {
   return (
     <section className="ln-hero" aria-labelledby="hero-title">
       <div className="ln-wrap ln-hero-in">
+        <PromoChip c={c} />
         <div className="ln-hero-logo" aria-hidden="true">
           <Logo7Boom height={140} animated="once" title="" />
         </div>
@@ -388,6 +390,7 @@ export default function Landing({ page = null }) {
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} /> : (<>
           <Hero c={c} />
+          <PromoStrip c={c} />
           <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />

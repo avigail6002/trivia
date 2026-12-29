@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { inline } from '../../../shared/blogMarkup.mjs';
 import { usePublicData } from '../boot.js';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
+import { PromoCard } from './Promo.jsx';
 import { usePageMeta } from './Landing.jsx';
 import '../styles/landing.css';
 
@@ -132,11 +133,14 @@ function BlogArticle({ a, all }) {
           </nav>
         )}
 
-        {a.sections.map((s) => (
-          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`}>
+        {a.sections.map((s, i) => (
+          <Fragment key={s.id}>
+          {i === Math.min(1, a.sections.length - 1) && a.promo && <div className="pr-in-blog"><PromoCard promo={a.promo} as="h2" /></div>}
+          <section id={s.id} aria-labelledby={`${s.id}-h`}>
             {s.h && <h2 id={`${s.id}-h`}>{s.h}</h2>}
-            {s.blocks.map((b, i) => <Block key={i} b={b} />)}
+            {s.blocks.map((b, k) => <Block key={k} b={b} />)}
           </section>
+          </Fragment>
         ))}
 
         {a.faq?.length > 0 && (

@@ -31,7 +31,7 @@ function fromRow(r) {
   let c = {};
   try { c = JSON.parse(r.content || '{}'); } catch { c = {}; }
   const post = {
-    title: '', metaTitle: '', description: '', excerpt: '', keywords: [], summary: '', sections: [], faq: [], related: [], image_alt: '', old_slugs: [],
+    title: '', metaTitle: '', description: '', excerpt: '', keywords: [], summary: '', sections: [], faq: [], related: [], image_alt: '', old_slugs: [], promo_pack: null,
     ...c,
     id: r.id, slug: r.slug, status: r.status, published: r.published, updated: r.updated || r.published,
     image: r.image || null, image_w: r.image_w || null, image_h: r.image_h || null, changed_at: r.changed_at,
@@ -65,8 +65,8 @@ const summaryOf = (p) => ({
 });
 // מה שהדפדפן מקבל על מאמר (בלי השדות הפנימיים)
 const publicPost = (p) => {
-  const { old_slugs: _old, changed_at: _ch, ...rest } = p;
-  return rest;
+  const { old_slugs: _old, changed_at: _ch, promo_pack: pack, ...rest } = p;
+  return { ...rest, promo: pack ? require('./promos').card(pack) : null };
 };
 
 // ---------- דף הבלוג (כותרת, תיאור, פתיח) ----------
@@ -138,6 +138,7 @@ function normalize(input = {}, { selfSlug = null } = {}) {
       excerpt: str(input.excerpt, LIMIT.excerpt),
       keywords, summary: str(input.summary, LIMIT.summary), sections, faq, related,
       image_alt: str(input.image_alt, LIMIT.alt),
+      promo_pack: Number(input.promo_pack) > 0 ? Number(input.promo_pack) : null,   // כרטיס של משחק מוכן בתוך המאמר (services/promos.js)
     },
   };
   if (!post.content.title) throw bad('חסרה כותרת למאמר');
@@ -177,7 +178,7 @@ function update(id, input) {
   p.content.old_slugs = [...old].slice(-20);
   const strip = (x) => JSON.stringify({ ...x, old_slugs: undefined });
   const prevContent = { title: before.title, metaTitle: before.metaTitle, description: before.description, excerpt: before.excerpt, keywords: before.keywords,
-    summary: before.summary, sections: before.sections, faq: before.faq, related: before.related, image_alt: before.image_alt };
+    summary: before.summary, sections: before.sections, faq: before.faq, related: before.related, image_alt: before.image_alt, promo_pack: before.promo_pack ?? null };
   const contentChanged = strip(p.content) !== strip(prevContent);
   const published = p.published || before.published || (p.status === 'published' ? today : null);
   // תאריך העדכון: מה שהמנהלת קבעה; אחרת – היום, כשהתוכן של מאמר שפורסם השתנה

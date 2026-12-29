@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router';
+import TakeGame from './pages/Promo.jsx';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
 import Landing, { LANDING_PAGES } from './pages/Landing.jsx';
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/billing/mock/:id" element={<RequireAuth><MockPay /></RequireAuth>} />
         {/* האזור האישי: כל דף ישר על הכתובת הראשית (‎/games, ‎/account…). ‎/admin – ניהול המערכת בלבד.
             דף חדש כאן – להוסיף גם ל-services/sitePaths.js, כדי שלא יופיע בגוגל */}
+        <Route path="/take/:id" element={<TakeGame />} />
         <Route element={<RequireAuth><Layout /></RequireAuth>}>
           <Route path="/questions" element={<Questions />} />
           <Route path="/ideas" element={<Ideas />} />

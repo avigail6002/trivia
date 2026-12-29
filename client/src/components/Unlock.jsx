@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useToast } from './Toast.jsx';
@@ -67,9 +67,12 @@ function CouponBanner({ coupon }) {
 export function LockBanner() {
   const { account, isAdmin, canStart, activeCoupon } = useAuth();
   const unlock = useUnlock();
+  const { pathname, search } = useLocation();
   if (!account || isAdmin) return null;
   if (activeCoupon) return <CouponBanner coupon={activeCoupon} />;
   if (canStart) return null;
+  // בלוח המנחה ובכניסה מפרסום יש הודעה מדויקת לאותו משחק (ומשחק חינם בכלל לא נעול)
+  if (pathname.startsWith('/host/') || new URLSearchParams(search).has('ready')) return null;
   return (
     <div className="lock-banner" role="status">
       <div className="lock-banner-inner">

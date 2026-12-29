@@ -104,6 +104,8 @@ const SCHEMA = {
     purchase_id     INTEGER,                            -- הרכישה שמכסה את המשחק
     created_at      TEXT DEFAULT (il_now()),
     touched_at      TEXT DEFAULT (il_now()),            -- פעולה אחרונה של המנחה (עריכה / שינוי מצב / פתיחת הלובי) – לזיהוי משחקים נטושים
+    pack_id         INTEGER,                            -- נוצר מהמשחק המוכן הזה (idea_packs)
+    free_players    INTEGER NOT NULL DEFAULT 0,         -- משחק מוכן שהתקבל בחינם: עד כמה משתתפים (0 = לפי החבילה)
     team_state      TEXT                                -- שאלות קבוצתיות: JSON {v, rounds: {index: תוצאה}, cur: הסבב (services/teams.js), drawn_at, show}
   )`,
   game_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -308,6 +310,9 @@ const SCHEMA = {
     boost_sort  INTEGER,                               -- הקפצה לראש: המקום בין המוקפצים (NULL = לא מוקפץ)
     boost_until TEXT,                                  -- היום האחרון של ההקפצה, YYYY-MM-DD (NULL = עד ביטול)
     boost_label TEXT NOT NULL DEFAULT '',              -- הכיתוב על הכרטיס המוקפץ ("לחנוכה"); ריק = ברירת המחדל
+    home        INTEGER NOT NULL DEFAULT 0,            -- משחק מוכן: פרסום בדף הבית (עד boost_until, services/promos.js)
+    promo       TEXT NOT NULL DEFAULT '{}',            -- הפרסום: JSON {title, text, cta, theme, tease_id}
+    free_players INTEGER NOT NULL DEFAULT 0,           -- משחק מוכן בחינם: עד כמה משתתפים (0 = לפי החבילה של הלקוח)
     created_at  TEXT DEFAULT (il_now())
   )`,
   idea_questions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (

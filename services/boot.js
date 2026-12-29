@@ -31,7 +31,10 @@ function bootData(pathname, session) {
   if (LANDING_PATHS.has(path)) {
     data.landing = landing.publicView();
     data.products = products.listActive().map(products.publicView);
-    if (path === '/') data.blog = blogList();   // "מהבלוג" בדף הבית
+    if (path === '/') {
+      data.blog = blogList();   // "מהבלוג" בדף הבית
+      data.promos = require('./promos').home();   // הרצועה של המשחקים המוכנים
+    }
   } else if (LEGAL_PATHS.has(path)) {
     const id = LEGAL_PATHS.get(path);
     data.landing = landing.publicView();

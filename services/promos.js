@@ -1,0 +1,32 @@
+// פרסום משחקים מוכנים למבקרים באתר: הרצועה בדף הבית, הכרטיס בתוך מאמר בבלוג והשורה בדף ההרשמה.
+// ההגדרות – על המשחק המוכן עצמו (idea_packs: home, promo, free_players), ונערכות בניהול ← רשימות רעיונות ← "הקפצה ופרסום"
+const ideas = require('./ideas');
+
+const HOME_MAX = 4;
+
+// שאלה אחת לטעימה: שאלה אמריקאית מהמשחק – זו שנבחרה, או הראשונה. התשובה נשלחת איתה (זו טעימה, לא משחק)
+function teaser(pack) {
+  const pick = pack.promo.tease_id;
+  if (pick === 0) return null;
+  const list = ideas.packQuestions(pack.id).filter((q) => q.type === 'choice');
+  const q = list.find((x) => x.id === pick) || list[0];
+  if (!q) return null;
+  const best = Math.max(...q.options.map((o) => Number(o.percent) || 0));
+  return { text: q.text, options: q.options.map((o) => o.text), right: q.options.findIndex((o) => (Number(o.percent) || 0) === best) };
+}
+
+const view = (p) => ({
+  id: p.id, title: p.promo.title || p.title, name: p.title, text: p.promo.text ?? p.description, cta: p.promo.cta || '',
+  theme: ideas.PROMO_THEMES.includes(p.promo.theme) ? p.promo.theme : ideas.PROMO_THEMES[0],
+  label: p.boost_label, free_players: p.free_players, questions: p.question_count || 0, tease: teaser(p),
+});
+
+const home = () => ideas.listPacks({ activeOnly: true, kind: 'game' }).filter((p) => p.on_home && p.question_count).slice(0, HOME_MAX).map(view);
+
+// משחק מוכן פעיל אחד, גם אחרי שהפרסום בדף הבית נגמר (מאמר נשאר באתר כל השנה)
+function card(id) {
+  const p = ideas.getPack(id);
+  return p && p.active && p.kind === 'game' && p.question_count ? view(p) : null;
+}
+
+module.exports = { home, card, view };

@@ -336,11 +336,24 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
   transition: .25s; z-index: 100; font-weight: 600; max-width: 92vw;
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-#toast.error { border-right-color: #D9707D; }
-.alert { padding: 12px 16px; border-radius: var(--radius); margin-bottom: 14px; }
-.alert-error { background: #F6E6E8; color: var(--burgundy); border: 1px solid #DDB7BC; }
-.alert-ok { background: #E7F0EA; color: var(--success); border: 1px solid #B9CFC0; }
-.alert-info { background: var(--ice-pale); color: #1D4A80; border: 1px solid #B8D3EE; }
+#toast.error { border-right-color: #FF6A1F; }
+/* הודעה בתוך דף: כרטיס בהיר, סמל צבעוני וטקסט כהה וקריא. הצבע מסמן את הסוג – כתום־אש לשגיאה, קרח להסבר */
+.alert {
+  --a: #E8590C; --a-bg: #FFF6EE; --a-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6v8M12 18v.01' stroke='%23000' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  position: relative; padding: 13px 54px 13px 16px; border-radius: 14px; margin-bottom: 14px; line-height: 1.5; font-weight: 600;
+  color: #26304A; background: var(--a-bg); border: 1px solid color-mix(in srgb, var(--a) 26%, transparent);
+  overflow-wrap: anywhere; animation: alert-in .25s ease-out;
+}
+.alert::before, .alert::after { content: ''; position: absolute; top: 11px; right: 15px; width: 27px; height: 27px; border-radius: 50%; background: var(--a); }
+.alert::after { background: #fff; -webkit-mask: var(--a-icon) center / 19px no-repeat; mask: var(--a-icon) center / 19px no-repeat; }
+.alert a { color: inherit; font-weight: 700; }
+.alert-ok { --a: #1F8A55; --a-bg: #F0FAF4; --a-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 12.5l4 4 8-9' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.alert-info { --a: #2F7FD6; --a-bg: #F0F7FE; --a-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 11v7M12 6v.01' stroke='%23000' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+@keyframes alert-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .alert { animation: none; } }
+/* שדה שצריך תיקון (components/fieldErrors.js) */
+.fld-note { display: block; margin-top: 5px; color: #B93E06; font-weight: 700; font-size: .88rem; line-height: 1.35; }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: #E8590C !important; box-shadow: 0 0 0 3px rgba(232, 89, 12, .14) !important; }
 .import-errors { font-size: .88rem; max-height: 180px; overflow-y: auto; margin: 0; padding-inline-start: 20px; }
 
 /* ---------- מסך התחברות ---------- */
@@ -1593,7 +1606,7 @@ dialog.mail-viewer { width: min(860px, 96vw); }
 }
 .mail-error { color: var(--burgundy); overflow-wrap: anywhere; }
 .mail-tabs { margin: 0 0 14px; }
-.alert-warn { background: #FFF4E0; color: #7A4A00; border: 1px solid #F4C98A; }
+.alert-warn { --a: #D98A00; --a-bg: #FFF9EB; }
 .mail-pending { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mail-pending > span { flex: 1; }
 .mail-bulk { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
@@ -1637,6 +1650,25 @@ a.badge.mail-gone { text-decoration: none; }
 .pack-card .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pack-card .btn { margin-top: auto; }
 /* משחקים מוכנים (בדף המשחקים) */
+/* הקפצה ופרסום: הטופס והתצוגה המקדימה */
+.promo-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 26px; align-items: start; }
+.promo-where, .promo-themes { border: 0; padding: 0; margin: 0 0 16px; }
+.promo-where legend, .promo-themes legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.promo-themes { display: flex; flex-wrap: wrap; gap: 8px; }
+.promo-themes label { cursor: pointer; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+.promo-themes label.is-on { border-color: var(--hot); background: var(--gold-pale); }
+.promo-themes label:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
+.promo-themes input { position: absolute; opacity: 0; pointer-events: none; }
+.promo-preview { position: sticky; top: 0; }
+.promo-preview .ln-root { min-height: 0; background: none; }
+.promo-preview .pr-go .ln-btn { cursor: default; }
+@media (max-width: 860px) { .promo-form { grid-template-columns: minmax(0, 1fr); } .promo-preview { position: static; } }
+.free-badge { background: #E4F6EC; color: #14683E; }
+.fresh-game { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 26px; border: 2px solid #FF9A2E; background: linear-gradient(200deg, #FFF3DE, #FFFDF7 55%); }
+.fresh-game h2 { font-size: 1.5rem; } .fresh-game p { margin: 4px 0 0; }
+:is(.row, .ln-field-row):has(.fld-note) > :is(.field, .ln-field) { align-self: start !important; align-content: start; }
+.ln-auth-accept + .fld-note { margin-top: -.5rem; }
+.fresh-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 /* פריט שהוקפץ לראש (ניהול ← רשימות רעיונות) */
 .boost-tag { display: inline-flex; align-items: center; padding: 3px 14px; border-radius: 999px; background: linear-gradient(100deg, #FF8A1F, #F2C14E); color: #3A1500; font-weight: 700; font-size: .88rem; }
 .pack-card.is-boosted { border: 2px solid #FF9A2E; background: linear-gradient(200deg, #FFF3DE, #FFFDF7 55%); box-shadow: 0 10px 28px rgba(255, 138, 31, .18); }

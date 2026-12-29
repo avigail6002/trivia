@@ -11,6 +11,9 @@ import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeCounts, typeOf } from '../admin/heat.js';
 import { FlowStrip, modeSummary } from '../admin/flow.jsx';
 import BoostTag, { BOOST_DEFAULT } from '../components/BoostTag.jsx';
+import { THEMES } from '../components/PromoArt.jsx';
+import { PromoCard } from '../pages/Promo.jsx';
+import '../styles/landing.css';
 import { fmtDate } from '../components/format.js';
 
 const EMPTY = { title: '', description: '', category: '', active: true };
@@ -66,7 +69,7 @@ export default function IdeaPacks() {
           <p className="subtitle">
             רשימות שאלות שהלקוחות מעתיקים למאגר שלהם, ומשחקים מוכנים שהם מקבלים בלחיצה אחת. רק פריטים פעילים מוצגים ללקוחות.
             משחק מוכן יוצרים מדף המשחקים – בכפתור "כמשחק מוכן" על משחק קיים.
-            הסדר כאן הוא הסדר שהלקוחות רואים. לפני חג או אירוע – "הקפצה" מעלה לראש ומדגישה
+            הסדר כאן הוא הסדר שהלקוחות רואים. לפני חג – "הקפצה ופרסום" מעלה משחק לראש, ומציג אותו בדף הבית
           </p>
         </div>
         <div className="actions">
@@ -84,6 +87,14 @@ export default function IdeaPacks() {
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
     </>
   );
+}
+
+// איפה מוצג ועד מתי
+function promoNote(p) {
+  const over = p.boost_until && p.home && !p.on_home && p.active && !p.boosted;
+  const where = [p.boosted && 'בראש הרשימה', p.home && 'בדף הבית'].filter(Boolean).join(' ו');
+  if (over) return `הפרסום הסתיים ב-${fmtDate(`${p.boost_until}T00:00`)}`;
+  return `${where}${p.boost_until ? ` עד ${fmtDate(`${p.boost_until}T00:00`)}` : ''}${p.active ? '' : ' · יוצג כשהוא יופעל'}`;
 }
 
 // קבוצה אחת לפי הסדר שהלקוחות רואים: המוקפצים בראש, ואחריהם השאר. מסדרים בחצים או בגרירה, בתוך כל חלק
@@ -117,12 +128,13 @@ function PackTable({ title, rows, onReorder, onToggle, onEdit, onBoost, onRemove
                 </td>
                 <td className="pack-name">
                   <Link className="q-text" to={`/admin/ideas/${p.id}`}>{p.title}</Link>
-                  {p.boosted && (
+                  {(p.boosted || p.home) && (
                     <div className="pack-boost">
                       <BoostTag label={p.boost_label} />
-                      <small>{p.boost_until ? `בראש עד ${fmtDate(`${p.boost_until}T00:00`)}` : 'בראש עד שתבטלי'}{p.active ? '' : ' · לא מוצג, כי הוא מושבת'}</small>
+                      <small>{promoNote(p)}</small>
                     </div>
                   )}
+                  {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
                   {p.description && <div className="sub-note">{p.description}</div>}
                 </td>
                 <td className="pack-extra">{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
@@ -137,7 +149,7 @@ function PackTable({ title, rows, onReorder, onToggle, onEdit, onBoost, onRemove
                   </label>
                 </td>
                 <td className="row-actions">
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => onBoost(p)}>{p.boosted ? 'שינוי הקפצה' : 'הקפצה'}</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => onBoost(p)}>{p.kind === 'game' ? 'הקפצה ופרסום' : 'הקפצה'}</button>
                   <Link className="btn btn-outline btn-sm" to={`/admin/ideas/${p.id}`}>שאלות</Link>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => onRemove(p)}>מחיקה</button>
@@ -151,22 +163,32 @@ function PackTable({ title, rows, onReorder, onToggle, onEdit, onBoost, onRemove
   );
 }
 
-// הקפצה לראש אצל הלקוחות: כיתוב על הכרטיס, ועד מתי (אחרי התאריך הפריט חוזר לבד למקום הרגיל שלו)
+// הקפצה ופרסום: איפה להבליט (ראש הדף של הלקוחות / דף הבית), עד מתי, מה כתוב בכרטיס, ומשחק חינם – עם תצוגה מקדימה חיה.
+// אחרי התאריך הכול יורד לבד, והפריט חוזר למקום הרגיל שלו
 function BoostForm({ pack, onClose, onSaved }) {
   const toast = useToast();
-  const [label, setLabel] = useState('');
-  const [until, setUntil] = useState('');
+  const [f, setF] = useState(null);
+  const [questions, setQuestions] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!pack) return;
-    setLabel(pack.boosted ? pack.boost_label : '');
-    setUntil(pack.boosted ? pack.boost_until || '' : '');
+    const live = pack.boosted || pack.home;
+    const p = pack.promo || {};
+    setF({
+      on: live ? pack.boosted : true, home: live ? pack.home : false,
+      label: live ? pack.boost_label : '', until: live ? pack.boost_until || '' : '',
+      title: p.title || '', text: p.text ?? pack.description ?? '', cta: p.cta || '', theme: p.theme || 'spark',
+      tease: p.tease_id === 0 ? '0' : p.tease_id ? String(p.tease_id) : '', free: pack.free_players || 0,
+    });
     setError('');
+    setQuestions([]);
+    if (pack.kind === 'game') api(`/api/admin/ideas/${pack.id}`).then((d) => setQuestions(d.questions.filter((q) => q.type === 'choice'))).catch(() => {});
   }, [pack]);
 
   const send = async (body, done) => {
     setBusy(true);
+    setError('');
     try {
       await api(`/api/admin/ideas/${pack.id}/boost`, { method: 'PUT', body });
       toast(done);
@@ -177,27 +199,100 @@ function BoostForm({ pack, onClose, onSaved }) {
       setBusy(false);
     }
   };
+  if (!pack || !f) return null;
+
+  const game = pack.kind === 'game';
+  const live = pack.boosted || pack.home;
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const submit = () => {
+    if (!f.on && !f.home && !live && !game) { setError('בחרו איפה להבליט'); return; }
+    send({
+      on: f.on, label: f.label.trim(), until: f.until,
+      ...(game ? { home: f.home, free_players: Number(f.free) || 0, promo: { title: f.title, text: f.text, cta: f.cta, theme: f.theme, tease_id: f.tease === '' ? null : Number(f.tease) } } : {}),
+    }, 'נשמר');
+  };
+  const picked = f.tease === '0' ? null : questions.find((q) => String(q.id) === f.tease) || questions[0];
+  const top = picked ? Math.max(...picked.options.map((o) => Number(o.percent) || 0)) : 0;
+  const preview = {
+    id: pack.id, name: pack.title, title: f.title.trim() || pack.title, text: f.text, cta: f.cta.trim(), theme: f.theme, label: f.label.trim(), free_players: Number(f.free) || 0,
+    tease: picked ? { text: picked.text, options: picked.options.map((o) => o.text), right: picked.options.findIndex((o) => (Number(o.percent) || 0) === top) } : null,
+  };
 
   return (
-    <Modal open={Boolean(pack)} title={`הקפצה לראש: ${pack?.title || ''}`} onClose={onClose} onSubmit={() => send({ on: true, label: label.trim(), until }, 'הוקפץ לראש')}
+    <Modal open wide={game} title={`הקפצה ופרסום: ${pack.title}`} onClose={onClose} onSubmit={submit}
       footer={<>
-        <button type="submit" className="btn btn-primary" disabled={busy}>{pack?.boosted ? 'שמירה' : 'הקפצה לראש'}</button>
-        {pack?.boosted && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => send({ on: false }, 'ההקפצה בוטלה')}>ביטול ההקפצה</button>}
+        <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
+        {live && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => send({ on: false, home: false }, 'ההקפצה והפרסום בוטלו')}>הורדה מכל המקומות</button>}
         <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <p className="hint">{pack?.kind === 'game' ? 'המשחק יופיע מודגש בראש דף המשחקים של הלקוחות.' : 'הרשימה תופיע ראשונה ומודגשת בדף רשימות הרעיונות.'}</p>
-      <div className="row">
-        <div className="field">
-          <label htmlFor="bs-label">כיתוב על הכרטיס</label>
-          <input type="text" id="bs-label" maxLength={30} placeholder={BOOST_DEFAULT} value={label} onChange={(e) => setLabel(e.target.value)} />
-          <small className="hint">למשל: לחנוכה, לשבת חתן</small>
+      {!pack.active && <div className="alert alert-info">{game ? 'המשחק מושבת' : 'הרשימה מושבתת'}. ההגדרות נשמרות, ומוצגות ברגע שמפעילים.</div>}
+      <div className={game ? 'promo-form' : undefined}>
+        <div>
+          <fieldset className="promo-where">
+            <legend>איפה להבליט</legend>
+            <label className="check-line"><input type="checkbox" checked={f.on} onChange={set('on')} />
+              <span>{game ? 'בראש דף המשחקים של הלקוחות' : 'בראש רשימות הרעיונות של הלקוחות'}</span></label>
+            {game && <label className="check-line"><input type="checkbox" checked={f.home} onChange={set('home')} />
+              <span>בדף הבית של האתר, לכל מי שנכנס</span></label>}
+          </fieldset>
+          <div className="row">
+            <div className="field">
+              <label htmlFor="bs-label">תגית</label>
+              <input type="text" id="bs-label" maxLength={30} placeholder={BOOST_DEFAULT} value={f.label} onChange={set('label')} />
+              <small className="hint">למשל: לחנוכה, לשבת חתן</small>
+            </div>
+            <div className="field">
+              <label htmlFor="bs-until">עד תאריך (כולל)</label>
+              <input type="date" id="bs-until" value={f.until} onChange={set('until')} />
+              <small className="hint">ריק = תמיד</small>
+            </div>
+          </div>
+          {game && (<>
+            <div className="field">
+              <label htmlFor="bs-title">כותרת הפרסום</label>
+              <input type="text" id="bs-title" maxLength={80} placeholder={pack.title} value={f.title} onChange={set('title')} />
+            </div>
+            <div className="field">
+              <label htmlFor="bs-text">משפט אחד</label>
+              <textarea id="bs-text" rows={2} maxLength={200} value={f.text} onChange={set('text')} />
+            </div>
+            <div className="row">
+              <div className="field">
+                <label htmlFor="bs-cta">הכפתור</label>
+                <input type="text" id="bs-cta" maxLength={40} placeholder={Number(f.free) > 0 ? 'לשחק בחינם' : 'אני רוצה את המשחק'} value={f.cta} onChange={set('cta')} />
+              </div>
+              <div className="field">
+                <label htmlFor="bs-free">חינם לעד כמה משתתפים</label>
+                <input type="number" id="bs-free" min={0} max={50} value={f.free} onChange={set('free')} />
+                <small className="hint">0 = לפי החבילה</small>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="bs-tease">שאלה לטעימה</label>
+              <select id="bs-tease" value={f.tease} onChange={set('tease')}>
+                <option value="">השאלה האמריקאית הראשונה</option>
+                {questions.map((q) => <option key={q.id} value={q.id}>{q.text}</option>)}
+                <option value="0">בלי שאלה</option>
+              </select>
+            </div>
+            <fieldset className="promo-themes">
+              <legend>עיצוב</legend>
+              {THEMES.map((t) => (
+                <label key={t.id} className={f.theme === t.id ? 'is-on' : ''}>
+                  <input type="radio" name="bs-theme" value={t.id} checked={f.theme === t.id} onChange={set('theme')} />
+                  <span>{t.label}</span>
+                </label>
+              ))}
+            </fieldset>
+          </>)}
         </div>
-        <div className="field">
-          <label htmlFor="bs-until">עד תאריך (כולל)</label>
-          <input type="date" id="bs-until" value={until} onChange={(e) => setUntil(e.target.value)} />
-          <small className="hint">ריק = עד שתבטלי. אחרי התאריך חוזר לבד למקום הרגיל</small>
-        </div>
+        {game && (
+          <div className="promo-preview">
+            <p className="hint">כך זה ייראה בדף הבית. אפשר לענות ולבדוק</p>
+            <div className="ln-root"><PromoCard promo={preview} inert /></div>
+          </div>
+        )}
       </div>
     </Modal>
   );

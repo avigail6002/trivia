@@ -133,6 +133,15 @@ app.get('/api/public/products', (req, res) => {
   const products = require('./services/products');
   res.json(products.listActive().map(products.publicView));
 });
+// המשחקים המוכנים שמפורסמים בדף הבית, ומשחק אחד (לכרטיס במאמר ולדף ההרשמה)
+const promos = require('./services/promos');
+require('./services/seasonSeed').run();   // המשחקים והמאמר לט"ו בשבט: נכנסים פעם אחת, כבויים, עד שהמנהלת מפעילה
+app.get('/api/public/promos', (req, res) => res.json(promos.home()));
+app.get('/api/public/promos/:id', (req, res) => {
+  const card = promos.card(req.params.id);
+  if (!card) return res.status(404).json({ error: 'המשחק לא נמצא' });
+  res.json(card);
+});
 app.use('/api/questions', requireAccount, require('./routes/questions'));
 app.use('/api/players', requireAccount, require('./routes/players'));
 app.use('/api/games', requireAccount, require('./routes/games'));

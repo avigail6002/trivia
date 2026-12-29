@@ -7,6 +7,7 @@ import Logo7Boom from '../components/Logo7Boom.jsx';
 import GoogleButton, { GOOGLE_ERRORS } from '../components/GoogleButton.jsx';
 import SiteHeader, { useLanding } from './SiteHeader.jsx';
 import { glue } from './landingContent.js';
+import { PendingGame } from './Promo.jsx';
 
 // דפי הכניסה: כניסה, הרשמה, שכחתי סיסמה ואיפוס סיסמה – באותה מסגרת עיצובית:
 // התפריט העליון של האתר (כמו בדף הנחיתה), וכרטיס רחב – הטופס מימין ולוח המותג (אש וקרח) משמאל.
@@ -111,7 +112,8 @@ export default function Login() {
         show('login.help') && <LinkLine key="help" text={t('login.help')} link={t('login.help', 'link')} to="/contact?topic=tech" />,
       ]}
     >
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {error && <div className={`alert ${error === GOOGLE_ERRORS.admin ? 'alert-info' : 'alert-error'}`} role="alert">{error}</div>}
+      <PendingGame from={location.state?.from} />
       <GoogleButton next={location.state?.from || '/games'} />
       <form className="ln-auth-fields" onSubmit={handleSubmit}>
         <div className="ln-field">
@@ -167,7 +169,8 @@ export function Signup() {
       foot={show('signup.login') && <LinkLine text={t('signup.login')} link={t('signup.login', 'link')} to="/login" state={location.state} />}
     >
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <GoogleButton signup />
+      <PendingGame from={next} />
+      <GoogleButton signup next={next} />
       <form className="ln-auth-fields" onSubmit={handleSubmit}>
         <div className="ln-field-row">
           <div className="ln-field">

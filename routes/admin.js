@@ -704,12 +704,12 @@ router.put('/ideas/order', handle((req) => {
   return out;
 }));
 
-// הקפצה לראש: { on, until, label }
+// הקפצה לראש ופרסום בדף הבית: { on, until, label, home, promo: {title, text, cta, theme, tease_id}, free_players }
 router.put('/ideas/:id/boost', handle((req) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur) throw nf('הרשימה לא נמצאה');
   const updated = ideas.setBoost(cur.id, req.body || {});
-  log(req, updated.boosted ? 'idea_pack_boost' : 'idea_pack_unboost', `idea_pack:${cur.id}`, { title: cur.title, until: updated.boost_until || undefined });
+  log(req, updated.boosted || updated.home ? 'idea_pack_boost' : 'idea_pack_unboost', `idea_pack:${cur.id}`, { title: cur.title, until: updated.boost_until || undefined, home: updated.home || undefined, free_players: updated.free_players || undefined });
   return updated;
 }));
 

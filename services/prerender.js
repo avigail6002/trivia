@@ -56,7 +56,11 @@ function home(c) {
     ? sec('more', `<h2 class="ln-h2">${esc(c.t('explore.title'))}</h2>`,
       `<ul class="ln-explore">${pages.map((p) => `<li><a href="${esc(p.path)}" class="ln-explore-card"><h3>${esc(c.t(`nav.${p.id}`))}</h3><p>${esc(c.t(`meta.${p.id}`, 'description'))}</p></a></li>`).join('')}</ul>`)
     : '';
-  return hero + unique + features + explore + blogTeaser();
+  const cards = c.section('promo') ? require('./promos').home() : [];
+  const promo = cards.length
+    ? sec('promo', `<h2 class="ln-h2">${esc(c.t('promo.title'))}</h2>`, `<ul>${cards.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></li>`).join('')}</ul>`)
+    : '';
+  return hero + promo + unique + features + explore + blogTeaser();
 }
 
 const PAGE = {

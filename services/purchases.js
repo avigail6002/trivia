@@ -441,12 +441,14 @@ function planFor(g, accountId, now = Date.now()) {
   // 2. מנוי בתוקף
   const sub = activeSubscription(accountId, now);
   if (sub) return { plan: 'subscription', max_players: sub.max_players, purchase_id: sub.id };
-  // 3. כרטיס אירוע שלא נוצל (הוותיק ביותר)
+  // 3. משחק מוכן שהתקבל בחינם (עד free_players משתתפים) – לפני כרטיס האירוע, כדי שמשחק חינם לא ינצל כרטיס ששולם עליו
+  const trial = settings.trialPlayers();
+  if (g && g.free_players > 0) return { plan: 'trial', max_players: Math.max(g.free_players, trial), purchase_id: null };
+  // 4. כרטיס אירוע שלא נוצל (הוותיק ביותר)
   const pass = db.prepare(`SELECT * FROM purchases WHERE account_id = ? AND kind = 'event' AND status IN ${PAID}
     AND game_id IS NULL ORDER BY id LIMIT 1`).get(accountId);
   if (pass) return { plan: 'event', max_players: pass.max_players, purchase_id: pass.id, pass };
-  // 4. משחק ניסיון (אם הופעל באזור הניהול)
-  const trial = settings.trialPlayers();
+  // 5. משחק ניסיון (אם הופעל באזור הניהול)
   if (trial > 0) return { plan: 'trial', max_players: trial, purchase_id: null };
   return null;
 }

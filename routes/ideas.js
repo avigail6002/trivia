@@ -12,7 +12,7 @@ router.get('/', (req, res) => {
 router.get('/games', (req, res) => {
   res.json(ideas.listPacks({ activeOnly: true, kind: 'game' }).map((p) => ({
     ...p,
-    settings: undefined,
+    settings: undefined, promo: undefined, home: undefined, on_home: undefined,
     flow: ideas.packQuestions(p.id).map((q, i) => ({ position: i + 1, chapter: q.chapter, question: { type: q.type, text: q.text } })),
   })));
 });
@@ -20,7 +20,7 @@ router.get('/games', (req, res) => {
 // "קבלת המשחק": משחק חדש בחשבון. שאלה זהה לגמרי שכבר במאגר – בשימוש; אחרת – עותק. { id, added, reused }
 router.post('/games/:id/take', (req, res) => {
   try {
-    res.status(201).json(ideas.gameFromPack(req.params.id, req.account.id));
+    res.status(201).json(ideas.gameFromPack(req.params.id, req.account.id, { once: Boolean(req.body && req.body.once) }));
   } catch (err) {
     if (!err.status) console.error(err);
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });

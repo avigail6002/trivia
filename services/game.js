@@ -3336,7 +3336,7 @@ function gameDetail(id) {
 function listGames(ownerId = null) {
   return db.prepare(`
     SELECT g.id, g.name, g.join_code, g.status, g.current_q_index, g.chapter_no, g.created_at, g.owner_id,
-      g.max_players, g.plan,
+      g.max_players, g.plan, g.free_players,
       (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS question_count,
       (SELECT COUNT(*) FROM game_questions gq JOIN questions q ON q.id = gq.question_id
         WHERE gq.game_id = g.id AND (q.type IN ('boom', 'mines') OR gq.mode = 'boom')) AS boom_count,

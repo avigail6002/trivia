@@ -1,6 +1,6 @@
 import BoostTag from '../components/BoostTag.jsx';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -55,6 +55,10 @@ export default function Games() {
     }
   };
 
+  // הגיעו מפרסום באתר (‎/take): המשחק החדש, מוכן להפעלה
+  const [params, setParams] = useSearchParams();
+  const fresh = games.find((g) => g.id === Number(params.get('ready')));
+
   // מנהלת: שמירת משחק כמשחק מוכן (או עדכון המשחק המוכן שכבר נוצר ממנו)
   const publishReady = async (g) => {
     try {
@@ -101,6 +105,20 @@ export default function Games() {
           <button className="btn btn-primary" onClick={() => navigate('/games/new')}>+ משחק חדש</button>
         </div>
       </div>
+
+      {fresh && (
+        <section className="card fresh-game" aria-labelledby="fresh-title">
+          <div>
+            <h2 id="fresh-title">{fresh.name} מחכה לך</h2>
+            <p>{fresh.question_count} שאלות מוכנות. {fresh.locked ? 'אפשר לעבור עליהן ולערוך כבר עכשיו. להפעלה עם הקבוצה בוחרים חבילה, או מזינים קופון.' : 'אפשר לפתוח את המשחק עכשיו, או לעבור קודם על השאלות.'}</p>
+          </div>
+          <div className="fresh-actions">
+            {fresh.locked ? <Link className="btn btn-primary" to="/account">בחירת חבילה</Link> : <Link className="btn btn-primary" to={`/host/${fresh.id}`}>▶ פתיחת המשחק</Link>}
+            <Link className="btn btn-outline" to={`/games/${fresh.id}/edit`}>מעבר על השאלות</Link>
+            <button type="button" className="btn btn-ghost" onClick={() => setParams({}, { replace: true })}>אחר כך</button>
+          </div>
+        </section>
+      )}
 
       {boosted.length > 0 && (
         <section className="boosted-games" aria-label="משחקים מוכנים מומלצים">
@@ -182,6 +200,7 @@ function ReadyCard({ pack: p, busy, onTake }) {
   return (
     <article className={`card pack-card ${p.boosted ? 'is-boosted' : ''}`}>
       {p.boosted && <BoostTag label={p.boost_label} />}
+      {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
       <h3>{p.title}</h3>
       <div className="gc-meta">
         {p.category && <span className="badge badge-cat">{p.category}</span>}

@@ -186,14 +186,14 @@ function formToBlock(b) {
 
 const EMPTY_POST = {
   slug: '', status: 'draft', published: '', updated: '', title: '', metaTitle: '', description: '', excerpt: '', keywords: '', summary: '',
-  image_alt: '', related: [], sections: [{ _k: key(), id: '', h: '', blocks: [{ _k: key(), type: 'p', text: '' }] }], faq: [],
+  image_alt: '', related: [], promo_pack: '', sections: [{ _k: key(), id: '', h: '', blocks: [{ _k: key(), type: 'p', text: '' }] }], faq: [],
 };
 
 function toForm(p) {
   return {
     slug: p.slug, status: p.status, published: p.published || '', updated: p.updated || '', title: p.title || '', metaTitle: p.metaTitle || '',
     description: p.description || '', excerpt: p.excerpt || '', keywords: (p.keywords || []).join(', '), summary: p.summary || '',
-    image_alt: p.image_alt || '', related: p.related || [],
+    image_alt: p.image_alt || '', related: p.related || [], promo_pack: p.promo_pack || '',
     sections: (p.sections || []).map((s) => ({ _k: key(), id: s.id, h: s.h, blocks: s.blocks.map(blockToForm) })),
     faq: (p.faq || []).map((f) => ({ _k: key(), q: f.q, a: f.a })),
   };
@@ -229,6 +229,7 @@ export function BlogPostEditor() {
   const confirm = useConfirm();
   const [post, setPost] = useState(null);      // המאמר כפי שנשמר (בשרת)
   const [form, setForm] = useState(isNew ? EMPTY_POST : null);
+  const [packs, setPacks] = useState([]);      // המשחקים המוכנים (לכרטיס במאמר)
   const [others, setOthers] = useState([]);    // שאר המאמרים (למאמרים קשורים)
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -236,6 +237,7 @@ export function BlogPostEditor() {
 
   useEffect(() => {
     api('/api/admin/blog').then((d) => setOthers(d.posts)).catch(() => {});
+    api('/api/admin/ideas').then((l) => setPacks(l.filter((x) => x.kind === 'game'))).catch(() => {});
     if (isNew) return;
     api(`/api/admin/blog/${id}`).then((p) => {
       setPost(p);
@@ -416,6 +418,18 @@ export function BlogPostEditor() {
           </div>
         ))}
         <button type="button" className="btn btn-outline btn-sm" onClick={() => setForm((f) => ({ ...f, faq: [...f.faq, { _k: key(), q: '', a: '' }] }))}>+ שאלה</button>
+      </section>
+
+      <section className="card be-card" aria-labelledby="be-promo">
+        <h2 id="be-promo">משחק מוכן בתוך המאמר</h2>
+        <p className="hint">כרטיס עם שאלה לטעימה וכפתור לקבלת המשחק, אחרי הפרק הראשון. הטקסט והעיצוב – בניהול ← רשימות רעיונות ← "הקפצה ופרסום". מוצג כל עוד המשחק פעיל, גם אחרי החג.</p>
+        <div className="field le-field">
+          <label htmlFor="be-pack">המשחק</label>
+          <select id="be-pack" value={form.promo_pack} onChange={set('promo_pack')}>
+            <option value="">בלי כרטיס</option>
+            {packs.map((p) => <option key={p.id} value={p.id}>{p.title}{p.active ? '' : ' (מושבת, לא יוצג עד שיופעל)'}</option>)}
+          </select>
+        </div>
       </section>
 
       <section className="card be-card" aria-labelledby="be-rel">

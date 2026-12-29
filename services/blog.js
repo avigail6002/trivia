@@ -146,6 +146,12 @@ function blockHtml(b) {
 
 const dateHe = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+// הכרטיס של המשחק המוכן שבמאמר (בדפדפן – PromoCard)
+function promoHtml(a) {
+  const p = a.promo_pack ? require('./promos').card(a.promo_pack) : null;
+  return p ? `<aside><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p></aside>` : '';
+}
+
 function articleHtml(a) {
   const related = (a.related || []).map(get).filter(Boolean);
   return [
@@ -157,6 +163,7 @@ function articleHtml(a) {
     a.image ? `<figure class="ln-blog-cover"><img src="${esc(a.image)}" alt="${esc(a.image_alt || a.title)}"${a.image_w ? ` width="${a.image_w}" height="${a.image_h}"` : ''}></figure>` : '',
     `<div class="ln-blog-summary"><h2>התשובה הקצרה</h2><p>${inlineHtml(a.summary)}</p></div>`,
     `<nav class="ln-blog-toc" aria-label="תוכן העניינים"><h2>במאמר</h2><ol>${a.sections.map((s) => `<li><a href="#${esc(s.id)}">${esc(s.h)}</a></li>`).join('')}${a.faq?.length ? '<li><a href="#faq">שאלות נפוצות</a></li>' : ''}</ol></nav>`,
+    promoHtml(a),
     ...a.sections.map((s) => `<section id="${esc(s.id)}"><h2>${esc(s.h)}</h2>${s.blocks.map(blockHtml).join('')}</section>`),
     a.faq?.length ? `<section id="faq" class="ln-blog-faq"><h2>שאלות נפוצות</h2>${a.faq.map((f) => `<h3>${inlineHtml(f.q)}</h3><p>${inlineHtml(f.a)}</p>`).join('')}</section>` : '',
     '</article>',

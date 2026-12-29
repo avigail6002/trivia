@@ -188,6 +188,46 @@ async function run() {
   const before = (await admin.get('/api/questions')).data.total;
   r = await admin.post(`/api/ideas/games/${pack.id}/take`);
   check('המנהלת: קבלה בלי כפילויות', r.status === 201 && r.data.reused === 5 && (await admin.get('/api/questions')).data.total === before, r.data);
+
+  // פרסום בדף הבית, משחק חינם ולחיצה אחת
+  {
+    const pub = async (u) => { const x = await fetch(BASE + u); return { status: x.status, data: await x.json().catch(() => null) }; };
+    const all = (await admin.get('/api/admin/ideas')).data;
+    const tu = all.find((p) => p.title === 'טריוויה לט"ו בשבט');
+    const cp = all.find((p) => p.title === 'משחק לזוג');
+    check('המשחקים המוכנים נכנסו כבויים', tu && cp && !tu.active && !cp.active && tu.question_count === 12 && cp.question_count === 10, [tu, cp]);
+    check('כבוי – לא מפורסם ולא נגיש', (await pub('/api/public/promos')).data.length === 0 && (await pub(`/api/public/promos/${cp.id}`)).status === 404);
+    await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
+    r = await pub('/api/public/promos');
+    check('הופעל – מופיע בדף הבית, עם שאלת טעימה', r.data.length === 1 && r.data[0].free_players === 2 && r.data[0].tease.options[r.data[0].tease.right] === 'ים המלח', r.data);
+    const boost = (b) => admin.put(`/api/admin/ideas/${cp.id}/boost`, b);
+    r = await boost({ on: false, home: true, label: 'חדש', promo: { title: 'כותרת', cta: 'קדימה', theme: 'nope', tease_id: 0 } });
+    const c1 = (await pub('/api/public/promos')).data[0];
+    check('עריכת הפרסום', c1.title === 'כותרת' && c1.cta === 'קדימה' && c1.label === 'חדש' && c1.theme === 'spark' && c1.tease === null && c1.free_players === 2, c1);
+    check('מספר חינם לא תקין – נדחה', (await boost({ on: false, home: true, free_players: 500 })).status === 400);
+    const t1 = (await A.post(`/api/ideas/games/${cp.id}/take`, { once: true })).data;
+    const t2 = (await A.post(`/api/ideas/games/${cp.id}/take`, { once: true })).data;
+    check('לחיצה חוזרת – אותו משחק', t1.id && t1.id === t2.id && t2.existing, [t1, t2]);
+    const g1 = (await A.get('/api/games')).data.find((g) => g.id === t1.id);
+    check('משחק חינם לא נעול', g1 && g1.locked === false, g1);
+    r = await A.post(`/api/games/${t1.id}/start`);
+    check('משחק חינם מופעל בלי חבילה, לשני משתתפים', r.status === 200 && r.data.max_players === 2, [r.status, r.data?.error, r.data?.max_players]);
+    // משחק רגיל נשאר נעול
+    await admin.put(`/api/admin/ideas/${tu.id}`, { active: true });
+    const t3 = (await A.post(`/api/ideas/games/${tu.id}/take`, { once: true })).data;
+    check('משחק מוכן שאינו חינם – לפי החבילה', (await A.post(`/api/games/${t3.id}/start`)).status === 402);
+    r = await boost({ on: false, home: false });
+    check('הורדה מדף הבית – הכרטיס במאמר נשאר', !(await pub('/api/public/promos')).data.some((p) => p.id === cp.id) && (await pub(`/api/public/promos/${cp.id}`)).status === 200);
+    const post = (await admin.get('/api/admin/blog')).data.posts.find((p) => p.slug === 'tu-bishvat-trivia');
+    check('המאמר לט"ו בשבט – טיוטה', post && post.status === 'draft' && (await pub('/api/public/blog/tu-bishvat-trivia')).status === 404);
+    await admin.put(`/api/admin/blog/${post.id}/status`, { status: 'published' });
+    r = await pub('/api/public/blog/tu-bishvat-trivia');
+    check('המאמר עם הכרטיס של המשחק', r.data.promo?.id === tu.id && r.data.promo_pack === undefined, r.data?.promo);
+    const html = await (await fetch(`${BASE}/take/${tu.id}`)).status;
+    check('‎/take – דף קיים', html === 200, html);
+    for (const id of [t1.id, t3.id]) { await A.post(`/api/games/${id}/reset`); await A.api('DELETE', `/api/games/${id}`); }
+    for (const id of [tu.id, cp.id]) await admin.put(`/api/admin/ideas/${id}`, { active: false });
+  }
 }
 
 startServer()
