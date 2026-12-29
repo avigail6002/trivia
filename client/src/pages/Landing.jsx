@@ -105,7 +105,7 @@ function Hero({ c }) {
     <section className="ln-hero" aria-labelledby="hero-title">
       <div className="ln-wrap ln-hero-in">
         <div className="ln-hero-logo" aria-hidden="true">
-          <Logo7Boom height={140} animated title="" />
+          <Logo7Boom height={140} animated="once" title="" />
         </div>
         <h1 id="hero-title" className="ln-h1">{c.t('hero.title')}</h1>
         {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}

@@ -63,7 +63,7 @@ export default function SiteHeader({ area = false, badge = null, pinned = true }
     <header className={`ln-header ${pinned ? '' : 'is-static'}`} ref={headerRef}>
       <div className="ln-wrap ln-header-in ln-header-site">
         <Link to="/" className="ln-brand" aria-label="7-בום – דף הבית">
-          <Logo7Boom height={48} animated title="7-בום" />
+          <Logo7Boom height={48} animated="hover" title="7-בום" />
         </Link>
         {hasMenu && (
           <nav id={menuId} className="ln-nav ln-nav-pages" aria-label={area ? 'האזור האישי' : 'ניווט ראשי'} data-open={open || undefined}>

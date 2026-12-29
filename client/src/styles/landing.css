@@ -201,7 +201,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
     radial-gradient(120% 90% at 50% 0%, #22365A 0%, #16233A 45%, var(--ln-deep) 100%);
 }
 .ln-hero-in { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
-.ln-hero-logo { animation: ln-glow 3.5s ease-in-out infinite; }
+.ln-hero-logo { animation: ln-glow 4s ease-in-out; }
 .ln-hero-logo svg { max-width: 80vw; height: auto; }
 .ln-h1 {
   font-weight: 900; font-size: clamp(2rem, 5.5vw, 3.6rem); letter-spacing: -.01em;

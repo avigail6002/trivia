@@ -172,7 +172,7 @@ export function Token({ p, size = 'md', flipKey, enter = 'fly', delay = 0, arc, 
 export function Logo({ small }) {
   return (
     <div className={`sx-logo ${small ? 'sx-logo-sm' : ''}`}>
-      <Logo7Boom animated height={64} />
+      <Logo7Boom animated="loop" height={64} />
     </div>
   );
 }

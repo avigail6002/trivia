@@ -61,7 +61,7 @@ function LiveScreen({ id }) {
       <div className="sx-root sx-loading">
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-loading-in">
-          <div className="sx-logo"><Logo7Boom animated height={64} /></div>
+          <div className="sx-logo"><Logo7Boom animated="loop" height={64} /></div>
           <p>{error || 'טוען…'}</p>
         </div>
       </div>

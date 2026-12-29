@@ -33,7 +33,7 @@ function AuthSide({ c, ready }) {
   const lines = ready ? c.items('auth', 'text').map((k) => c.t(k).trim()) : [];
   return (
     <aside className="ln-auth-side" aria-label="על 7-בום">
-      <Logo7Boom animated height={130} title="" />
+      <Logo7Boom animated="once" height={130} title="" />
       <div className="login-heat" aria-hidden><span /><span /><span /><span /><span /></div>
       {tag && <p className="ln-auth-tag">{tag}</p>}
       {lines.length > 0 && (

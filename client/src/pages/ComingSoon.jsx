@@ -44,7 +44,7 @@ export default function ComingSoon({ contact = '' }) {
   return (
     <div className="ln-root ln-soon" dir="rtl" lang="he">
       <main className="ln-soon-in">
-        <Logo7Boom height={170} animated title="7-בום" />
+        <Logo7Boom height={170} animated="once" title="7-בום" />
         {ready && (<>
           <h1 className="ln-soon-title">{t('title')}</h1>
           {t('text').trim() && <p className="ln-soon-text ln-soon-lines">{t('text')}</p>}
