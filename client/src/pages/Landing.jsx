@@ -94,7 +94,7 @@ function TransferCta({ c, product, label }) {
           {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
         </ol>
       </details>
-      <Link to={to} rel="nofollow" className="ln-btn ln-btn-primary">{label}</Link>
+      <Link to={to} rel="nofollow" className="ln-btn ln-btn-soft">{label}</Link>
     </>
   );
 }
@@ -257,6 +257,8 @@ function Pricing({ c, trial, freeGames = [], trialGame = null }) {
       .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || (a.price_agorot || 0) - (b.price_agorot || 0));
     return { status: 'ready', products: list };
   }, [data]);
+  // כפתור זהב אחד בכל הדף: ההתנסות בחינם, ואם אין – המשחק החינמי הראשון. כל השאר בקו דק (ln-btn-soft)
+  const gold = trial > 0 && c.show('pricing.trial') ? 'trial' : freeGames[0] && `g${freeGames[0].id}`;
 
   return (
     <div className="ln-wrap">
@@ -280,7 +282,7 @@ function Pricing({ c, trial, freeGames = [], trialGame = null }) {
               <PriceHead players={g.players} name={g.title} />
               <p className="ln-price"><span className="ln-price-num">0</span> ₪</p>
               {g.text && <p className="ln-price-desc">{g.text}</p>}
-              <Link to={`/take/${g.id}`} rel="nofollow" className="ln-btn ln-btn-primary">{g.cta || 'לשחק בחינם'}</Link>
+              <Link to={`/take/${g.id}`} rel="nofollow" className={`ln-btn ${gold === `g${g.id}` ? 'ln-btn-primary' : 'ln-btn-soft'}`}>{g.cta || 'לשחק בחינם'}</Link>
             </article>
           ))}
 
@@ -298,7 +300,7 @@ function Pricing({ c, trial, freeGames = [], trialGame = null }) {
               {p.description && <p className="ln-price-desc">{p.description}</p>}
               {p.coupon_only
                 ? <TransferCta c={c} product={p} label={c.t('pricing.cta')} />
-                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-ghost">{c.t('pricing.cta')}</Link>}
+                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-soft">{c.t('pricing.cta')}</Link>}
             </article>
           ))}
         </div>

@@ -397,7 +397,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-price-num { font-family: var(--ln-head); font-weight: 900; font-size: 2.6rem; }
 .ln-price-per { font-size: 1rem; color: var(--ln-muted); }
 .ln-price-meta { margin: 0; font-weight: 700; }
-.ln-price-desc { margin: 0 0 .75rem; color: var(--ln-muted); }
+.ln-price-desc { text-wrap: balance; margin: 0 0 .75rem; color: var(--ln-muted); }
 .ln-price-note { align-self: center; text-align: center; color: var(--ln-muted); }
 /* "למוסדות ולקבוצות – צרו קשר" מתחת לחבילות */
 .ln-price-org {
@@ -419,6 +419,12 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   background: linear-gradient(135deg, var(--ln-hot), var(--ln-boil));
   box-shadow: 0 7px 18px rgba(255, 90, 10, .38), inset 0 1px 0 rgba(255, 255, 255, .3);
 }
+/* דף המחירים: כפתור זהב אחד בלבד (ההתחלה בחינם). בחירת חבילה – קו דק שמתמלא כשמגיעים לכרטיס, ו"צרו קשר" – קישור בתוך המשפט */
+.ln-root .ln-btn-soft { background: transparent; border: 1.5px solid color-mix(in srgb, var(--ln-navy) 28%, transparent); color: var(--ln-navy); padding: .62rem 1.4rem; transition: background .25s, color .25s, border-color .25s, transform .15s; }
+.ln-root :is(.ln-price-card:hover .ln-btn-soft, .ln-btn-soft:focus-visible) { background: var(--ln-navy); border-color: var(--ln-navy); color: #fff; }
+.ln-root .ln-price-org a.ln-org-link { display: inline; padding: 0 .15rem; border-radius: 0; background: none; box-shadow: none; color: var(--ln-navy); text-decoration: underline; text-decoration-color: var(--ln-hot); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.ln-price-org .ln-org-icon { vertical-align: -.14em; margin-inline-end: .35rem; }
+.ln-root .ln-price-org a.ln-org-link:hover { background: none; box-shadow: none; transform: none; color: #A94A06; }
 .ln-org-icon { width: 1.05em; height: 1.05em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ln-org-link:hover .ln-org-icon { animation: ln-org-wiggle .5s ease; }
 @keyframes ln-org-wiggle { 30% { transform: rotate(-12deg); } 65% { transform: rotate(8deg); } }
