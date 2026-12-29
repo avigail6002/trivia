@@ -118,7 +118,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .user-menu-pop button { margin-top: 6px; position: relative; }
 .user-menu-pop button::before { content: ''; position: absolute; inset: -4px 0 auto; border-top: 1px solid #ECEEF4; }
 .user-menu-pop button svg { color: #667085; }
-@media (min-width: 901px) {
+@media (min-width: 981px) {
   /* תמיד שורה אחת – הגובה לא משתנה */
   .ln-header .ln-header-site, .ln-header-site .ln-nav { flex-wrap: nowrap; white-space: nowrap; }
 }
@@ -145,7 +145,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-burger[aria-expanded='true'] .ln-burger-bars::after { transform: translateY(-7px) rotate(-45deg); }
 
 /* טלפון וחלון צר: לוגו | כניסה והרשמה | ☰ בשורה אחת, והקישורים לדפים נפתחים מתחת לסרגל */
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .ln-header .ln-header-site { flex-wrap: nowrap; justify-content: flex-start; gap: .6rem; }
   .ln-header-site .ln-nav-account { margin-inline-start: auto; flex-wrap: nowrap; }
   .ln-burger { display: inline-flex; }
@@ -676,7 +676,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-qs + .ln-final { border-top: 0; }
 
 /* הכותרת העליונה גבוהה יותר במסך צר (הקישורים בשורה משלהם) – כדי שקישור ‎#q-… לא ינחת מתחתיה */
-@media (max-width: 900px) { .ln-qs-grid, .ln-qcard { scroll-margin-top: 8rem; } }
+@media (max-width: 980px) { .ln-qs-grid, .ln-qcard { scroll-margin-top: 8rem; } }
 @media (max-width: 640px) { .ln-qs-grid, .ln-qcard { scroll-margin-top: 10rem; } }
 @media (max-width: 999px) {
   .ln-qs-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'cards'; }
