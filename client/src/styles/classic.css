@@ -2835,3 +2835,4 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 }
 /* פופאפ בטלפון: כפתורי התחתית יורדים שורה במקום להיחתך */
 @media (max-width: 640px) { .dialog-foot { flex-wrap: wrap; } }
+.table .row-actions .btn + .btn { margin-inline-start: 6px; }

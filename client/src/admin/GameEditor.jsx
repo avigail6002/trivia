@@ -159,7 +159,7 @@ export default function GameEditor({ pack = false }) {
     const players = (q) => api(`/api/players${q}`).catch(() => []);
     const [qs, g, tm] = await Promise.all([
       // שאלה מהמאגר האישי – עם מזהה שלילי, כדי שלא תתבלבל עם שאלה מוכנה
-      pack ? Promise.all([api('/api/admin/library'), api('/api/questions')]).then(([lib, mine]) => ({ items: [...lib.items, ...(mine.items || []).map((q) => ({ ...q, id: -q.id }))] })) : api('/api/questions'),
+      pack ? Promise.all([api('/api/admin/library'), api('/api/questions')]).then(([lib, mine]) => ({ items: [...lib.items.map((q) => ({ ...q, ...q.places.find((p) => p.pack_id === Number(id)) })), ...(mine.items || []).map((q) => ({ ...q, id: -q.id }))] })) : api('/api/questions'),
       pack ? api(`/api/admin/ideas/${id}/editor`) : isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
       api('/api/questions/timing').catch(() => null),
     ]);

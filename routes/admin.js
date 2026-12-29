@@ -689,6 +689,32 @@ router.post('/library/take', handle((req) => {
   if (!ids.length || ids.length > 500) throw bad('בחרו בין 1 ל-500 שאלות');
   return ideas.copyToBank(ids, req.account.id, { any: true });
 }));
+const mustLib = (req) => {
+  const it = ideas.getIdea(req.params.qid);
+  if (!it) throw nf('השאלה לא נמצאה');
+  return it;
+};
+const saveIdea = (req, it) => {
+  const body = req.body || {};
+  const { q, errors } = Q.validate(body.question || body);
+  if (errors.length) throw bad(errors.join(' · '));
+  const also = ideas.updateEverywhere(it.id, q);
+  log(req, 'idea_question_update', `idea_pack:${it.pack_id}`, { id: it.id, count: also || undefined });
+  return { ...ideas.getIdea(it.id), also_updated: also };
+};
+router.put('/library/:qid', handle((req) => saveIdea(req, mustLib(req))));
+router.post('/library/:qid/unify', handle((req) => {
+  const it = mustLib(req);
+  const changed = ideas.unify(it.id, req.account);
+  log(req, 'idea_question_update', `idea_pack:${it.pack_id}`, { id: it.id, count: changed });
+  return { changed };
+}));
+router.delete('/library/:qid', handle((req) => {
+  const it = mustLib(req);
+  const count = ideas.removeEverywhere(it.id, req.account);
+  log(req, 'idea_question_delete', `idea_pack:${it.pack_id}`, { id: it.id, text: it.text, count });
+  return { ok: true, count };
+}));
 const mustReady = (req) => {
   const pack = ideas.getPack(req.params.id);
   if (!pack || pack.kind !== 'game') throw nf('המשחק המוכן לא נמצא');
@@ -791,15 +817,7 @@ const mustIdea = (req) => {
   return it;
 };
 
-router.put('/ideas/:id/questions/:qid', handle((req) => {
-  const it = mustIdea(req);
-  const body = req.body || {};
-  const { q, errors } = Q.validate(body.question || body);
-  if (errors.length) throw bad(errors.join(' · '));
-  ideas.updateIdea(it.id, q);
-  log(req, 'idea_question_update', `idea_pack:${it.pack_id}`, { id: it.id });
-  return ideas.getIdea(it.id);
-}));
+router.put('/ideas/:id/questions/:qid', handle((req) => saveIdea(req, mustIdea(req))));
 
 router.delete('/ideas/:id/questions/:qid', handle((req) => {
   const it = mustIdea(req);

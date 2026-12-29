@@ -158,6 +158,15 @@ router.post('/merge', (req, res) => {
   res.json(r);
 });
 
+// "להשאיר רק את הגרסה הזו": { ids } – שאלות אחרות מאותו מאגר שעוברות לארכיון, והמשחקים שלהן עוברים לשאלה הזו
+router.post('/:id/keep', (req, res) => {
+  const id = Number(req.params.id);
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : [];
+  if (!Number.isInteger(id) || !canEdit(req, id)) return res.status(404).json({ error: 'השאלה לא נמצאה' });
+  if (!ids.length || ids.length > 200) return res.status(400).json({ error: 'לא נבחרו שאלות לאיחוד' });
+  res.json(dups.keepOne(id, ids, { by: req.account, reason: isAdmin(req) && Q.ownerOf(id) !== req.account.id ? 'admin' : 'customer' }));
+});
+
 // זמני ברירת המחדל של הצגת השאלה והאפשרויות (לטופס השאלה ולעורך המשחק)
 router.get('/timing', (req, res) => {
   const { show_sec, options_sec, boom_show_sec } = require('../services/questionFlow').get();

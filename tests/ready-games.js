@@ -259,7 +259,7 @@ async function run() {
       && e.items[1].question.text === bank.text && e.chapters[0].title === 'חדש' && !e.items.some((x) => x.question_id === gone.question_id), r.data);
     check('העצירה עברה למזהה של העותק', e.settings.stops.includes(e.items[0].question_id) && e.settings.stops.includes(stop) && e.settings.stops.length === 2, e.settings.stops);
     const l2 = (await admin.get('/api/admin/library')).data.items;
-    check('המקור נשאר ברשימה שלו', l2.some((q) => q.id === other.id && q.pack_title === 'ידע עולם'));
+    check('המקור נשאר ברשימה שלו', l2.some((q) => q.places.length === 2 && q.places.some((p) => p.id === other.id && p.pack_title === 'ידע עולם')), l2.filter((q) => q.text === other.text));
     r = await admin.post(`/api/admin/ideas/${fam.id}/questions`, { text: 'נוספה בסוף', type: 'number', answer_value: 3 });
     check('שאלה חדשה נכנסת לפרק האחרון', r.data.chapter === 2, r.data);
     check('המאגר האישי לא השתנה', (await admin.get('/api/questions')).data.items.length === mineBefore + 1);
@@ -277,6 +277,36 @@ async function run() {
     check('העצירות עברו גם בכיוון הזה', back.settings.stops.length === 2 && back.settings.stops.every((x) => back.items.some((y) => y.question_id === x)), back.settings.stops);
     r = await admin.post('/api/admin/library/take', { question_ids: [lib.find((q) => q.text === 'מהי בירת יפן?').id] });
     check('שאלה מוכנה למאגר האישי', r.data.copied === 1, r.data);
+
+    // אותה שאלה בכמה משחקים – פעם אחת במאגר, ועריכה מעדכנת את כולם
+    {
+      const L = async (t) => (await admin.get('/api/admin/library')).data.items.filter((q) => q.text === t);
+      const T = 'כמה ימים יש בשבוע?';
+      const dq = { text: T, type: 'number', answer_value: 7 };
+      const two = (await admin.get('/api/admin/ideas')).data.filter((p) => ['ידע עולם', 'שבע ברכות'].includes(p.title));
+      for (const [i, p] of two.entries()) await admin.post(`/api/admin/ideas/${p.id}/questions`, { ...dq, category: `קטגוריה ${i}` });
+      check('אותו נוסח בסוג אחר – מסומן', (await L('כמה דקות יש ביממה?')).every((x) => x.other_types.length === 1 && x.versions === 1));
+      let [q, ...rest] = await L(T);
+      check('שאלה בשני מקומות מוצגת פעם אחת', q && !rest.length && q.places.length === 2 && q.versions === 1, q);
+      const other2 = q.places.find((p) => p.id !== q.id);
+      const otherCat = (await admin.get(`/api/admin/ideas/${other2.pack_id}`)).data.questions.find((x) => x.id === other2.id).category;
+      r = await admin.put(`/api/admin/library/${q.id}`, { ...q, answer_value: 8 });
+      check('עריכה מעדכנת את כל המקומות', r.status === 200 && r.data.also_updated === 1, r.data);
+      [q, ...rest] = await L(T);
+      check('אחרי עריכה – עדיין פעם אחת', !rest.length && q.places.length === 2 && q.answer_value === 8, [q, rest]);
+      check('הקטגוריה של המקום השני נשארה', (await admin.get(`/api/admin/ideas/${other2.pack_id}`)).data.questions.find((x) => x.id === other2.id).category === otherCat);
+      // גרסאות שכבר נפרדו
+      const list = (await admin.get('/api/admin/ideas')).data.find((p) => p.title === 'עולם וטבע');
+      await admin.post(`/api/admin/ideas/${list.id}/questions`, { ...q, answer_value: 7 });
+      let v = await L(T);
+      check('שתי גרסאות – מסומנות', v.length === 2 && v.every((x) => x.versions === 2), v);
+      check('איחוד ומחיקה – רק למנהלת', [401, 403].includes((await A.post(`/api/admin/library/${q.id}/unify`)).status) && [401, 403].includes((await A.put(`/api/admin/library/${q.id}`, q)).status));
+      await admin.post(`/api/admin/library/${v.find((x) => x.answer_value === 7).id}/unify`);
+      v = await L(T);
+      check('להשאיר רק את זו', v.length === 1 && v[0].answer_value === 7 && v[0].places.length === 3 && v[0].versions === 1, v);
+      r = await admin.api('DELETE', `/api/admin/library/${v[0].id}`);
+      check('מחיקה מכל המקומות', r.data.count === 3 && !(await L(T)).length, r.data);
+    }
 
     // דף המחירים: התנסות חינם, ומשחק מוכן שחינם לשניים
     await admin.put('/api/admin/settings', { trial_enabled: true, trial_players: 2 });

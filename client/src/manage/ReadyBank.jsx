@@ -44,16 +44,25 @@ export default function ReadyBank() {
 
   const cats = useMemo(() => [...new Set((items || []).map((q) => q.category).filter(Boolean))].sort(), [items]);
   const s = search.trim();
-  const shown = (items || []).filter((q) => (!type || baseType(q.type) === type) && catMatch(cat, q) && (!packId || q.pack_id === Number(packId))
-    && (!state || q.pack_active === (state === 'on')) && (!s || q.text.includes(s) || answerText(q).includes(s)));
+  const shown = (items || []).filter((q) => (!type || baseType(q.type) === type) && catMatch(cat, q) && (!packId || q.places.some((p) => p.pack_id === Number(packId)))
+    && (!state || q.places.some((p) => p.pack_active === (state === 'on'))) && (!s || q.text.includes(s) || answerText(q).includes(s)));
   const toggle = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allOn = shown.length > 0 && shown.every((q) => sel.has(q.id));
 
   const remove = async (q) => {
-    if (!(await confirm({ title: 'מחיקת שאלה', text: `למחוק את "${q.text}" מתוך "${q.pack_title}"? היא עוברת לארכיון.`, ok: 'מחיקה', tone: 'danger' }))) return;
+    const where = q.places.map((p) => `"${p.pack_title}"`).join(', ');
+    if (!(await confirm({ title: 'מחיקת שאלה', text: `למחוק את "${q.text}" מתוך ${where}? היא עוברת לארכיון.`, ok: 'מחיקה', tone: 'danger' }))) return;
     try {
-      await api(`/api/admin/ideas/${q.pack_id}/questions/${q.id}`, { method: 'DELETE' });
+      await api(`/api/admin/library/${q.id}`, { method: 'DELETE' });
       toast('השאלה הועברה לארכיון');
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const keepThis = async (q) => {
+    if (!(await confirm({ title: 'להשאיר רק את הגרסה הזו?', text: `יש ${q.versions === 2 ? 'שתי' : q.versions} גרסאות שונות של "${q.text}". הגרסה הזו (${answerText(q)}) תחליף את האחרות בכל המשחקים המוכנים והרשימות.`, ok: 'להשאיר רק אותה' }))) return;
+    try {
+      await api(`/api/admin/library/${q.id}/unify`, { method: 'POST' });
+      toast('נשארה גרסה אחת');
       reload();
     } catch (err) { toast(err.message, 'error'); }
   };
@@ -114,13 +123,15 @@ export default function ReadyBank() {
               <span className="bank-a">{answerText(q)}</span>
               <span className="bank-meta">
                 <TypeBadge type={baseType(q.type)} />
-                <Link className="badge" to={`/admin/ideas/${q.pack_id}`}>{q.pack_title}</Link>
+                {q.places.map((p) => <Link key={p.id} className="badge" to={`/admin/ideas/${p.pack_id}`}>{p.pack_title}</Link>)}
+                {q.other_types.length > 0 && <span className="badge" title="אותו נוסח, אבל שאלה מסוג אחר">קיימת גם כ{q.other_types.map((t) => QTYPES[t]?.label).join(', ')}</span>}
                 {q.category && <span className="badge badge-cat">{q.category}</span>}
                 <span className={`badge badge-d${q.difficulty}`}>{DIFFICULTY[q.difficulty]}</span>
-                {!q.pack_active && <span className="badge wait-badge">לא מפורסם</span>}
+                {!q.places.some((p) => p.pack_active) && <span className="badge wait-badge">לא מפורסם</span>}
               </span>
             </div>
             <div className="bank-act">
+              {q.versions > 1 && <button type="button" className="btn btn-primary btn-sm" title="יש עוד גרסה של אותה שאלה" onClick={() => keepThis(q)}>להשאיר רק את זו</button>}
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setForm({ question: q, pack: q.pack_id })}>עריכה</button>
               <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
             </div>
@@ -141,8 +152,8 @@ export default function ReadyBank() {
         </div>
       </Modal>
       <QuestionForm
-        question={form?.question || null} categories={cats} endpoint={`/api/admin/ideas/${form?.pack}/questions`} allowDraft={false} types={BANK_TYPES}
-        onClose={() => setForm(null)} onSaved={(isNew) => { setForm(null); toast(isNew ? 'השאלה נוספה' : 'השאלה עודכנה'); reload(); }}
+        question={form?.question || null} categories={cats} endpoint={form?.question?.id ? '/api/admin/library' : `/api/admin/ideas/${form?.pack}/questions`} allowDraft={false} types={BANK_TYPES}
+        onClose={() => setForm(null)} onSaved={(isNew, q) => { setForm(null); toast(isNew ? 'השאלה נוספה' : q?.also_updated ? q.also_updated === 1 ? 'השאלה עודכנה בשני המקומות' : `השאלה עודכנה בכל ${q.also_updated + 1} המקומות` : 'השאלה עודכנה'); reload(); }}
       />
     </>
   );

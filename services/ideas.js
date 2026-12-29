@@ -311,11 +311,78 @@ function savePackEditor(id, body = {}, account = null) {
 }
 
 // כל השאלות המוכנות, מכל המשחקים והרשימות – מאגר השאלות המוכנות בניהול
+// שאלה שנמצאת בכמה משחקים / רשימות עם אותו תוכן – שאלה אחת עם כמה מקומות (places). עריכה מעדכנת את כולם.
+// קטגוריה וקושי לא נחשבים להבדל. versions – כמה גרסאות שונות יש לאותו נוסח (מאותו סוג)
+const sameKey = (row) => { const { q } = Q.validate(Q.toQuestion(row)); return dups.keyOf({ ...q, category: '', difficulty: 2 }); };
 function library() {
   const packs = new Map(listPacks({ activeOnly: false }).map((p) => [p.id, p]));
-  return db.prepare('SELECT * FROM idea_questions ORDER BY id DESC').all().map(toIdea).filter((q) => packs.has(q.pack_id)).map((q) => {
-    const p = packs.get(q.pack_id);
-    return { ...q, category: q.category || p.category, pack_title: p.title, pack_kind: p.kind, pack_active: p.active };
+  const byKey = new Map();
+  const versions = new Map();
+  for (const row of db.prepare('SELECT * FROM idea_questions ORDER BY id DESC').all()) {
+    const p = packs.get(row.pack_id);
+    if (!p) continue;
+    const place = { id: row.id, pack_id: p.id, pack_title: p.title, pack_active: p.active };
+    const key = sameKey(row);
+    const had = byKey.get(key);
+    if (had) { had.places.push(place); continue; }
+    const q = toIdea(row);
+    byKey.set(key, { ...q, category: q.category || p.category, pack_title: p.title, pack_kind: p.kind, pack_active: p.active, places: [place] });
+    const t = `${q.type}\u0000${q.text}`;
+    versions.set(t, (versions.get(t) || 0) + 1);
+  }
+  // אותו נוסח בסוג אחר (למשל אמריקאית וגם שאלת מספר) – שאלה אחרת במשחק, אבל נראית כפולה ברשימה: מסומנת (other_types)
+  const all = [...byKey.values()];
+  const types = new Map();
+  for (const q of all) types.set(q.text, (types.get(q.text) || new Set()).add(q.type));
+  return all.map((q) => ({ ...q, versions: versions.get(`${q.type}\u0000${q.text}`), other_types: [...types.get(q.text)].filter((t) => t !== q.type) }));
+}
+// העותקים של שאלה מוכנה בשאר המשחקים והרשימות (אותו תוכן בדיוק)
+function twinsOf(id) {
+  const row = db.prepare('SELECT * FROM idea_questions WHERE id = ?').get(Number(id));
+  if (!row) return [];
+  const key = sameKey(row);
+  return db.prepare('SELECT * FROM idea_questions WHERE text = ? AND id <> ?').all(row.text, row.id).filter((r) => sameKey(r) === key);
+}
+// כתיבת התוכן של q לשאלות rows. קטגוריה וקושי של כל אחת נשארים, אלא אם שונו בעריכה (own – השאלה לפני העריכה)
+function writeTo(rows, q, own = null) {
+  for (const r of rows) {
+    const cat = own && q.category !== (own.category || getPack(own.pack_id)?.category || '') && q.category !== (own.category || '');
+    const dif = own && q.difficulty !== own.difficulty;
+    updateIdea(r.id, { ...q, category: cat ? q.category : r.category || '', difficulty: dif ? q.difficulty : r.difficulty });
+  }
+}
+// עריכת שאלה מוכנה: השינוי נכנס בכל המקומות שהיא נמצאת בהם. מחזיר בכמה מקומות נוספים עודכנה
+function updateEverywhere(id, q) {
+  return inTx(() => {
+    const own = getIdea(id);
+    const twins = twinsOf(id);
+    updateIdea(id, q);
+    writeTo(twins, q, own);
+    return twins.length;
+  });
+}
+// מחיקה מכל המקומות (לארכיון)
+function removeEverywhere(id, account) {
+  return inTx(() => {
+    const ids = [Number(id), ...twinsOf(id).map((r) => r.id)];
+    for (const x of ids) deleteIdea(x, account);
+    return ids.length;
+  });
+}
+// "להשאיר רק את הגרסה הזו": שאר הגרסאות של אותו נוסח (מאותו סוג) מקבלות את התוכן שלה; גרסה שנייה באותו משחק – לארכיון
+function unify(id, account) {
+  return inTx(() => {
+    const own = getIdea(id);
+    const { q, errors } = Q.validate(own);
+    if (errors.length) throw fail(errors.join(' · '));
+    const inPack = new Set([own.pack_id, ...twinsOf(id).map((r) => r.pack_id)]);
+    const key = sameKey(db.prepare('SELECT * FROM idea_questions WHERE id = ?').get(own.id));
+    const rows = db.prepare('SELECT * FROM idea_questions WHERE text = ? AND type = ? AND id <> ? ORDER BY id').all(own.text, own.type, own.id).filter((r) => sameKey(r) !== key);
+    for (const r of rows) {
+      if (inPack.has(r.pack_id)) deleteIdea(r.id, account);
+      else { writeTo([r], q); inPack.add(r.pack_id); }
+    }
+    return rows.length;
   });
 }
 
@@ -384,7 +451,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
     const items = list.map((it) => {
       const { q, errors } = Q.validate(it);
       if (errors.length) throw Object.assign(new Error(`שאלה לא תקינה במשחק המוכן: ${it.text}`), { status: 400 });
-      const twin = dups.findTwin(q, ownerId, used);
+      const twin = dups.findTwin(q, ownerId, used) ?? dups.findEdited(q, ownerId, used, q.type === 'number' && it.mode === 'boom');
       if (twin) reused++;
       const id = twin ?? Q.insertQuestion(q, ownerId);
       used.add(id);
@@ -408,6 +475,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 }
 
 module.exports = {
+  updateEverywhere, removeEverywhere, unify,
   packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,

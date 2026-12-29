@@ -179,6 +179,40 @@ async function run() {
   check('all types: second take reuses all 7 (identical detected in every type)', r.status === 201 && r.data.added === 0 && r.data.reused === 7, r.data);
   r = await admin.post(`/api/ideas/games/${pack.id}/take`);
   check('all types: the admin who made it – reuses her own 7', r.data.reused === 7, r.data);
+
+  // ---------- עריכה של שאלה שיש לה עותקים ----------
+  {
+    const [x, y, z] = [(await A.post('/api/questions', simple('עותק בעריכה'))).data, (await A.post('/api/questions', simple('עותק בעריכה'))).data, (await A.post('/api/questions', simple('עותק בעריכה'))).data];
+    const g = (await A.post('/api/games', { name: 'טיוטה', settings: { stops: [y.id] }, items: [{ question_id: y.id }] })).data;
+    const g3 = (await A.post('/api/games', { name: 'שתיהן', items: [{ question_id: x.id }, { question_id: z.id }] })).data;
+    check('setup: draft games', g.id && g3.id, [g, g3]);
+    const edited = { ...simple('עותק בעריכה'), options: [{ text: 'כן, ערוך', percent: 100 }, { text: 'לא', percent: 0 }] };
+    await A.api('PUT', `/api/questions/${x.id}`, edited);
+    check("keep: B cannot touch A's question", (await B.post(`/api/questions/${x.id}/keep`, { ids: [y.id] })).status === 404);
+    const bq = (await B.post('/api/questions', simple('של ב'))).data;
+    check("keep: B's own question cannot absorb A's", (await B.post(`/api/questions/${bq.id}/keep`, { ids: [y.id] })).data.merged === 0);
+    check('keep: nothing chosen', (await A.post(`/api/questions/${x.id}/keep`, {})).status === 400);
+    const k = (await A.post(`/api/questions/${x.id}/keep`, { ids: [x.id, y.id, z.id] })).data;
+    check('keep: one merged, same-game one refused', k.merged === 1 && k.busy.length === 1 && k.busy[0].id === z.id, k);
+    const d = (await A.get(`/api/games/${g.id}`)).data;
+    check('keep: the draft game uses the edited question, its stop moved too', d.items[0].question_id === x.id && d.settings.stops?.[0] === x.id, d.settings);
+    const now = (await A.get('/api/questions')).data.items.filter((q) => q.text === 'עותק בעריכה').map((q) => q.id);
+    check('keep: the copy left the bank', now.join() === [x.id, z.id].join(), now);
+  }
+  {
+    // קבלה חוזרת של משחק מוכן אחרי עריכה – הגרסה הערוכה, בלי עותק נוסף
+    const src = (await admin.post('/api/questions', simple('נערכה אחרי קבלה'))).data;
+    const game = (await admin.post('/api/games', { name: 'מוכן לעריכה', items: [{ question_id: src.id }] })).data;
+    const pack = (await admin.post('/api/admin/ideas/from-game', { game_id: game.id })).data.pack;
+    await admin.api('PUT', `/api/admin/ideas/${pack.id}`, { active: true });
+    await A.post(`/api/ideas/games/${pack.id}/take`);
+    const mine = () => A.get('/api/questions').then((r) => r.data.items.filter((q) => q.text === 'נערכה אחרי קבלה'));
+    const [m] = await mine();
+    await A.api('PUT', `/api/questions/${m.id}`, { ...m, options: [{ text: 'שונה', percent: 100 }, { text: 'לא', percent: 0 }] });
+    const t = (await A.post(`/api/ideas/games/${pack.id}/take`)).data;
+    const after = await mine();
+    check('take again after an edit: no second copy, the edited one is used', t.reused === 1 && after.length === 1 && after[0].options[0].text === 'שונה', [t, after]);
+  }
 }
 
 let r;

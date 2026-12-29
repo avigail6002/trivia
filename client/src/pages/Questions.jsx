@@ -139,9 +139,38 @@ export default function Questions() {
     }
   };
 
-  const handleSaved = (isNew) => {
+  // שאלה אחת במקום כמה: הגרסה id נשארת, השאר לארכיון, והמשחקים עוברים אליה
+  const keepOnly = async (id, ids) => {
+    try {
+      const r = await api(`/api/questions/${id}/keep`, { method: 'POST', body: { ids } });
+      const busy = r.busy.length ? ` · ${r.busy.length} לא אוחדו: ${[...new Set(r.busy.map((b) => b.reason))].join(', ')}` : '';
+      toast(`${r.merged ? 'נשארה שאלה אחת' : 'לא היה מה לאחד'}${busy}`, r.busy.length ? 'error' : undefined);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const keepThis = async (q) => {
+    const ids = data.items.filter((x) => x.id !== q.id && x.text === q.text && x.type === q.type && x.owner_id === q.owner_id).map((x) => x.id);
+    if (!(await confirm({
+      title: 'להשאיר רק את הגרסה הזו?', ok: 'להשאיר רק אותה',
+      text: `${ids.length === 1 ? 'הגרסה השנייה תעבור' : `${ids.length} הגרסאות האחרות יעברו`} לארכיון, ומשחקים שעוד לא שוחקו יקבלו את הגרסה הזו. משחקים ששוחקו לא משתנים.`,
+    }))) return;
+    await keepOnly(q.id, ids);
+    setSameText(null);
+    reload();
+  };
+
+  const handleSaved = async (isNew, saved) => {
+    // לשאלה שנערכה היו עותקים זהים: בלי העדכון הזה הם היו נשארים בגרסה הישנה, והמאגר היה מציג את השאלה פעמיים
+    const root = editing?.twin_of || editing?.id;
+    const ids = !isNew && editing?.twins > 0 ? data.items.filter((x) => x.id !== editing.id && (x.twin_of || x.id) === root).map((x) => x.id) : [];
     setEditing(null);
     toast(isNew ? 'השאלה נוספה למאגר' : 'השאלה עודכנה');
+    if (ids.length && saved && await confirm({
+      title: ids.length === 1 ? 'לשאלה הזו היה עוד עותק זהה' : `לשאלה הזו היו עוד ${ids.length} עותקים זהים`,
+      text: 'להשאיר במאגר רק את השאלה המעודכנת? העותקים הישנים יעברו לארכיון, ומשחקים שעוד לא שוחקו יקבלו את העדכון.',
+      ok: 'להשאיר רק את המעודכנת', cancel: 'להשאיר את כולן',
+    })) await keepOnly(saved.id, ids);
     reload();
   };
 
@@ -339,6 +368,9 @@ export default function Questions() {
                   )}
                   {baseType(q.type) === 'word' && (
                     <a className="btn btn-ghost btn-sm" href={teamDemoUrl(q)} target="_blank" rel="noopener noreferrer" title="הדמיה של ניחוש קבוצתי בשאלה הזו על מסך ההקרנה (בחלון חדש)">▶ איך זה נראה</a>
+                  )}
+                  {sameText && items.filter((x) => x.type === q.type && x.owner_id === q.owner_id).length > 1 && (
+                    <button className="btn btn-primary btn-sm" onClick={() => keepThis(q)}>להשאיר רק את זו</button>
                   )}
                   <button className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button className="btn btn-danger btn-sm" onClick={() => handleDelete(q)}>מחיקה</button>

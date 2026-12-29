@@ -82,7 +82,9 @@ function merge({ ownerId, ids = null, by = null, reason = 'customer' }) {
           const live = Q.liveNow(dup.id);
           if (live) { out.busy.push({ id: dup.id, text: dup.text, reason: `מוצגת עכשיו במשחק "${live.name}"` }); continue; }
           if (shared.get(dup.id, dup.id, keep.id, keep.id)) { out.busy.push({ id: dup.id, text: dup.text, reason: 'שני העותקים נמצאים באותו משחק' }); continue; }
+          const games = gamesWith(dup.id);
           Q.moveRefs(dup.id, keep.id);
+          moveSettings(games, dup.id, keep.id);
           db.prepare('UPDATE questions SET history_of = ? WHERE history_of = ?').run(keep.id, dup.id);
           archive.move('question', dup.id, { reason, by });
           out.merged++;
@@ -93,4 +95,54 @@ function merge({ ownerId, ids = null, by = null, reason = 'customer' }) {
   return out;
 }
 
-module.exports = { keyOf, keyOfRow, findTwin, info, merge };
+// השאלה באותו נוסח, סוג וקטגוריה שכבר במאגר, גם אם נערכה מאז – קבלה חוזרת של משחק מוכן משתמשת בגרסה הערוכה ולא מוסיפה עותק.
+// needInt – הפריט משוחק כבום: התשובה חייבת להיות מספר שלם
+function findEdited(q, ownerId, skip = new Set(), needInt = false) {
+  const hit = db.prepare(`SELECT id, answer_value FROM questions WHERE history_of IS NULL AND owner_id IS ? AND text = ? AND type = ? AND COALESCE(category, '') = ? ORDER BY id`)
+    .all(ownerId ?? null, q.text, q.type, q.category || '').find((r) => !skip.has(r.id) && (!needInt || Number.isInteger(r.answer_value)));
+  return hit ? hit.id : null;
+}
+
+// הגדרות המשחק שתלויות במזהה של שאלה (עצירות, שחקני בום, הגרלות) עוברות עם השאלה
+function moveSettings(gameIds, from, to) {
+  for (const gid of gameIds) {
+    let s;
+    try { s = JSON.parse(db.prepare('SELECT settings FROM games WHERE id = ?').get(gid)?.settings || 'null'); } catch { s = null; }
+    if (!s) continue;
+    const before = JSON.stringify(s);
+    if (Array.isArray(s.stops)) s.stops = [...new Set(s.stops.map((x) => (Number(x) === from ? to : x)))];
+    for (const k of ['boom_finalists', 'boom_draw']) {
+      if (s[k] && s[k][from] !== undefined) { s[k][to] = s[k][from]; delete s[k][from]; }
+    }
+    if (JSON.stringify(s) !== before) db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify(s), gid);
+  }
+}
+const gamesWith = (id) => db.prepare('SELECT game_id FROM game_questions WHERE question_id = ?').all(id).map((r) => r.game_id);
+
+// "להשאיר רק את הגרסה הזו": שאלות אחרות (ids, מאותו מאגר) עוברות לארכיון, והמשחקים שעוד לא שיחקו אותן עוברים לשאלה id.
+// משחק שכבר שיחק עותק – נשאר עם הגרסה ששוחקה (keepPlayed). מחזיר { merged, busy } כמו merge
+function keepOne(id, ids, { by = null, reason = 'customer' } = {}) {
+  const archive = require('./archive');
+  const owner = Q.ownerOf(id);
+  const out = { merged: 0, busy: [] };
+  const both = db.prepare('SELECT 1 FROM game_questions a JOIN game_questions b ON a.game_id = b.game_id WHERE a.question_id = ? AND b.question_id = ? LIMIT 1');
+  archive.tx(() => {
+    for (const dup of [...new Set(ids.map(Number))]) {
+      const row = dup !== id && db.prepare('SELECT id, text FROM questions WHERE id = ? AND owner_id IS ? AND history_of IS NULL').get(dup, owner ?? null);
+      if (!row) continue;
+      const live = Q.liveNow(dup);
+      if (live) { out.busy.push({ id: dup, text: row.text, reason: `מוצגת עכשיו במשחק "${live.name}"` }); continue; }
+      if (both.get(dup, id)) { out.busy.push({ id: dup, text: row.text, reason: 'שתי הגרסאות נמצאות באותו משחק' }); continue; }
+      Q.keepPlayed(dup);
+      const games = gamesWith(dup);
+      Q.moveRefs(dup, id);
+      moveSettings(games, dup, id);
+      db.prepare('UPDATE questions SET history_of = ? WHERE history_of = ?').run(id, dup);
+      archive.move('question', dup, { reason, by });
+      out.merged++;
+    }
+  });
+  return out;
+}
+
+module.exports = { keyOf, keyOfRow, findTwin, findEdited, info, merge, keepOne };
