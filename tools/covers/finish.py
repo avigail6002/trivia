@@ -5,7 +5,7 @@ def sv(im,n): im.convert('RGB').resize((W,H),Image.LANCZOS).save(O+n+'.webp',qua
 import numpy as np
 from PIL import ImageFilter
 T=dict(ice=(.90,.97,1.05),peach=(1.05,.965,.89),cream=(1.03,1.0,.93))
-TINT={**{k:'ice' for k in 'vacation iq rosh pesach kids world music simcha phone boom'.split()},**{k:'peach' for k in 'girls geo shabbat smart shvatkids science family trophy duo'.split()}}
+TINT={**{k:'ice' for k in 'vacation iq pesach kids world music simcha phone boom numbers'.split()},**{k:'peach' for k in 'rosh girls geo shabbat smart shvatkids science family trophy duo'.split()}}
 def tint(im,n):
     # גוון עדין לרקע בלבד: פיקסלים בהירים וחסרי רוויה, עם מעבר רך
     a=np.asarray(im.convert('RGB')).astype(float)/255;mx=a.max(2);mn=a.min(2);sat=(mx-mn)/np.maximum(mx,.01)
@@ -23,4 +23,4 @@ D='bk/light/out/'
 for f in os.listdir(D):
     n=f[:-4]
     if n[:2]=='o_' or n in('m1','m2','m3','m4'):continue
-    im=Image.open(D+f).convert('RGB');n='duo' if n=='couple' else n;sv(tint(im,n),n)
+    im=Image.open(D+f).convert('RGB');n='duo' if n=='couple' else n;im=ImageEnhance.Contrast(im).enhance(1.45) if n=='numbers' else im;sv(tint(im,n),n)
