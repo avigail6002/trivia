@@ -9,6 +9,7 @@ import { disposeConfetti } from './confetti.js';
 import { AvatarPicker, Embers, LogoSettings, OwnLogo, InfoStrip, ThermalEdges, IntroCard, PausedOverlay, QuestionText, SoundControls, TimedMedia, TopBar, isBoomType } from './parts.jsx';
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
+import { RealLook, RealScene } from './RealScene.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
@@ -60,7 +61,7 @@ function sceneOf(state) {
 // הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
 // reel – רק להדמיה של דף הבית (Reel.jsx): { reveal: זמני שלבי החשיפה (מקוצרים), hit: זמני הפגיעה בבום,
 // music: false – מנגינת הרקע בשליטת ההדמיה (כדי שלא תתחיל מחדש בכל הבזק) }
-export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null }) {
+export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null, real = false }) {
   const rootRef = useRef(null);
   const run = useFlipEngine(rootRef);
   useLayoutEffect(() => { run(); });
@@ -144,15 +145,17 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
     showScene === 'lobby' ? 'sx-is-lobby' : '',
     showScene === 'podium' || showScene === 'chapterEnd' ? 'sx-is-end' : '',
     state.paused ? 'is-paused' : '',
+    real ? 'is-real' : '',
   ].join(' ');
 
   return (
     <LogoSettings value={state.game?.settings || null}>
+    <RealLook value={real}>
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {showScene !== 'podium' && <ThermalEdges />}
+        {real ? <RealScene /> : showScene !== 'podium' && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}
@@ -187,6 +190,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {demoBar}
       </div>
     </FlipProvider>
+    </RealLook>
     </LogoSettings>
   );
 }

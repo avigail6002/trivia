@@ -71,6 +71,10 @@ function LiveScreen({ id }) {
   return <ScreenStage state={snap} left={left} serverNow={serverNow} overlay={<ScreenRemote id={id} />} />;
 }
 
+// צילומים אמיתיים במקום האייקונים המצוירים (בסקיצה: לפי סדר השחקנים)
+const PHOTOS = ['lion', 'owl', 'books', 'clock', 'parrot', 'guitar', 'penguin', 'giraffe', 'camera', 'apple', 'flamingo', 'pome', 'chest'];
+const realPlayers = (s) => ({ ...s, players: s.players.map((p) => ({ ...p, avatar: { url: `/real/${PHOTOS[(p.id - 1) % PHOTOS.length]}.webp`, text: null, color: null } })) });
+
 function DemoScreen({ scenario }) {
   // בהדגמה: צלילים ומנגינה פועלים כברירת מחדל (הדפדפן מפעיל אותם בלחיצה / הקשה הראשונה)
   // (נקבע כבר בציור הראשון – לפני שהרכיבים הפנימיים, כמו כפתורי הצליל, מתחילים לפעול)
@@ -79,14 +83,16 @@ function DemoScreen({ scenario }) {
   // תרחיש עם בקר משלו (demo-teams – מונע זמן); אחרת הבקר הרגיל. קבוע לכל תרחיש (DemoScreen נבנה מחדש לפי key)
   const useScenario = scenario.useDemo || useDemo;
   const demo = useScenario(scenario);
-  const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
+  const [query] = useSearchParams();
+  const real = query.get('look') === 'real';   // סקיצה: המראה הריאליסטי (RealScene.jsx)
+  const snap = useMemo(() => { const s = normalizeSnapshot(demo.state); return real ? realPlayers(s) : s; }, [demo.state, real]);
   const left = useLeft(snap, demo.now);
   const Overlay = scenario.Overlay;   // שכבה של תרחיש (למשל סצנת ההגרלה ב-demo-draw)
   const [params] = useSearchParams();
   const bar = params.get('bar') !== '0';   // ?bar=0 – בלי סרגל ההדגמה ובלי שכבת התרחיש (לצילומי מסך)
   return (
     <ScreenStage
-      state={snap} left={left} serverNow={demo.now}
+      state={snap} left={left} serverNow={demo.now} real={real}
       overlay={Overlay && bar ? <Overlay demo={demo} /> : null} demoBar={bar ? <DemoBar demo={demo} /> : null}
     />
   );

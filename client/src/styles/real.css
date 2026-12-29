@@ -1,0 +1,42 @@
+/* ==========================================================================
+   המראה הריאליסטי של מסך המשחק (RealScene.jsx): אותה פריסה בדיוק, רק החומרים אמיתיים.
+   אש שבוערת על הקרח בגובה 100%, קרח מצולם, וצילומים במקום האייקונים
+   ========================================================================== */
+.is-real > .sx-bg, .is-real > .sx-grad, .is-real > .sx-embers { display: none; }
+.rl-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #04070d; }
+.rl-ice { position: absolute; inset: 0; background: url("/real/ice.webp") center bottom / cover; }
+/* קו האש ב-19.6rem (FIRE_Y): בסיס הלהבות יושב עליו */
+.rl-fire, .rl-refl { position: absolute; left: 0; width: 100%; object-fit: fill; mix-blend-mode: screen; }
+.rl-fire { top: calc(19.9rem - 24rem); height: 24rem; }
+.rl-refl { top: 19.6rem; height: 30rem; transform: scaleY(-1); opacity: .34; filter: blur(.5rem); -webkit-mask: linear-gradient(0deg, #000, transparent 92%); mask: linear-gradient(0deg, #000, transparent 92%); }
+.rl-cold { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,120,30,.10), rgba(255,110,30,.08) 24%, transparent 42%, rgba(18,70,150,.12) 70%, rgba(4,16,44,.38)); }
+.is-real .sx-vignette { box-shadow: inset 0 0 9rem rgba(0,0,0,.42); }
+
+/* קו ה-100%: הלהבות המצוירות יורדות, האש האמיתית כבר בוערת שם */
+.is-real .sx-fireline-flames { display: none; }
+.is-real .sx-fireline-bar { height: .2rem; background: linear-gradient(90deg, transparent, #FFE0A6 12% 88%, transparent); box-shadow: 0 0 1rem rgba(255,150,50,.8); }
+
+/* קו הקרח שעולה: קרח מצולם עם שפה שבורה */
+.is-real .sx-ice {
+  background: linear-gradient(180deg, rgba(235,250,255,.55), rgba(170,220,250,.12) 1.6rem, transparent 9rem, rgba(4,30,76,.45)), url("/real/wall.webp") center top / cover;
+  box-shadow: none;
+  -webkit-mask: url("/real/edge.webp") center top / 100% 67.5rem no-repeat, linear-gradient(#000 0 0) 0 60rem / 100% 100% no-repeat; mask: url("/real/edge.webp") center top / 100% 67.5rem no-repeat, linear-gradient(#000 0 0) 0 60rem / 100% 100% no-repeat;
+}
+.is-real .sx-ice-edge { display: none; }
+
+/* השחקנים: צילום על הרקע הבהיר המדורג, עם אור שנופל מלמעלה */
+.sx-root.is-real .sx-av:has(> img) { background: radial-gradient(circle at 34% 24%, rgba(255,255,255,.4), transparent 36%), linear-gradient(135deg, #A9D6F5, #F6EFE2 50%, #FFC58A); }
+.is-real .sx-av > img { filter: drop-shadow(0 .25rem .3rem rgba(20,30,50,.35)); }
+.is-real .sx-ft.is-iced .sx-tok-av::after {
+  background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.8), rgba(200,232,250,.16) 34%, rgba(70,140,200,.30) 78%, rgba(225,245,255,.75)), url("/real/wall.webp") center / 260%;
+  background-blend-mode: normal; opacity: .82; mix-blend-mode: hard-light;
+}
+.is-real .sx-ft.is-iced .sx-av { filter: saturate(.55) brightness(1.02); }
+
+/* הבום: השחקן הוא הכדור. העיגול עצמו מוסתר (הכדור מצויר מתחתיו), הטבעת, השם והניחוש נשארים */
+.rl-balls { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; }
+.is-real .sx-ft.is-boom { z-index: 5; }
+.is-real .sx-ft.is-boom .sx-av { opacity: 0; }
+.is-real .sx-ft.is-boom .sx-tok-av::after, .is-real .sx-ft.is-boom .sx-burst { display: none; }
+.rl-blast { position: absolute; inset: 0; width: 100%; height: 100%; }
+.is-real .sx-boom3.is-hit .sx-trail { display: none; }
