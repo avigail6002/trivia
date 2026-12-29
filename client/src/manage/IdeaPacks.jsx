@@ -231,7 +231,7 @@ function BoostForm({ pack, onClose, onSaved }) {
       on: live ? pack.boosted : true, home: live ? pack.home : false,
       label: live ? pack.boost_label : '', until: live ? pack.boost_until || '' : '',
       title: p.title || '', text: p.text ?? pack.description ?? '', cta: p.cta || '', theme: p.theme || 'spark',
-      tease: p.tease_id === 0 ? '0' : p.tease_id ? String(p.tease_id) : '', free: pack.free_players || 0, pricing: p.pricing !== false, priceTitle: p.price_title || '', pricePlayers: p.price_players || '',
+      tease: p.tease_id === 0 ? '0' : p.tease_id ? String(p.tease_id) : '', free: pack.free_players || 0,
     });
     setError('');
     setQuestions([]);
@@ -260,7 +260,7 @@ function BoostForm({ pack, onClose, onSaved }) {
     if (!f.on && !f.home && !live && !game) { setError('בחרו איפה להבליט'); return; }
     send({
       on: f.on, label: f.label.trim(), until: f.until,
-      ...(game ? { home: f.home, free_players: Number(f.free) || 0, promo: { title: f.title, text: f.text, cta: f.cta, theme: f.theme, tease_id: f.tease === '' ? null : Number(f.tease), pricing: f.pricing, price_title: f.priceTitle, price_players: f.pricePlayers } } : {}),
+      ...(game ? { home: f.home, free_players: Number(f.free) || 0, promo: { title: f.title, text: f.text, cta: f.cta, theme: f.theme, tease_id: f.tease === '' ? null : Number(f.tease) } } : {}),
     }, 'נשמר');
   };
   const picked = f.tease === '0' ? null : questions.find((q) => String(q.id) === f.tease) || questions[0];
@@ -320,24 +320,6 @@ function BoostForm({ pack, onClose, onSaved }) {
                 <small className="hint">0 = לפי החבילה</small>
               </div>
             </div>
-            {Number(f.free) > 0 && (
-              <fieldset className="promo-where">
-                <legend>בדף המחירים</legend>
-                <label className="check-line"><input type="checkbox" checked={f.pricing} onChange={set('pricing')} /><span>להציג כרטיס של המשחק החינמי</span></label>
-                {f.pricing && (
-                  <div className="row">
-                    <div className="field">
-                      <label htmlFor="bs-ptitle">שם בכרטיס</label>
-                      <input type="text" id="bs-ptitle" maxLength={60} placeholder={`${pack.title} חינם`} value={f.priceTitle} onChange={set('priceTitle')} />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="bs-pplayers">למי זה מתאים</label>
-                      <input type="text" id="bs-pplayers" maxLength={40} placeholder={Number(f.free) === 2 ? 'לשני משתתפים' : `עד ${f.free} משתתפים`} value={f.pricePlayers} onChange={set('pricePlayers')} />
-                    </div>
-                  </div>
-                )}
-              </fieldset>
-            )}
             <div className="field">
               <label htmlFor="bs-tease">שאלה לטעימה</label>
               <select id="bs-tease" value={f.tease} onChange={set('tease')}>

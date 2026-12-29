@@ -15,7 +15,7 @@ import { PRODUCT_KIND, PURCHASE_STATUS, fmtDate, fmtDateTime, shekel, validityTe
 // קישורים: ?request=<חבילה> – פותח את הבקשה, ?buy=<חבילה>&code=<קוד> – פותח את הקנייה עם הקוד (מהפנייה)
 export default function Account() {
   const { account } = useAuth();
-  const { c, freeGames, trialGame } = useLanding();
+  const { c } = useLanding();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [billing, setBilling] = useState(null);
@@ -97,19 +97,9 @@ export default function Account() {
               <div className="product-price">{shekel(0)}</div>
               <ul><li>{c.t('pricing.trial', 'meta')}</li></ul>
               <p className="sub-note">{c.t('pricing.trial', 'text')}</p>
-              <Link className="btn btn-primary" to={trialGame ? `/take/${trialGame}` : '/games'}>{trialGame ? 'לשחק בחינם' : 'למשחקים שלי'}</Link>
+              <Link className="btn btn-primary" to="/games">למשחקים שלי</Link>
             </article>
           )}
-          {freeGames.map((g) => (
-            <article key={`g${g.id}`} className="product-card">
-              <span className="badge free-badge">חינם</span>
-              <h3>{g.title}</h3>
-              <div className="product-price">{shekel(0)}</div>
-              <ul><li>{g.players}</li></ul>
-              {g.text && <p className="sub-note">{g.text}</p>}
-              <Link className="btn btn-primary" to={`/take/${g.id}`}>{g.cta || 'לשחק בחינם'}</Link>
-            </article>
-          ))}
           {products.map((p) => (
             <article key={p.id} className={`product-card ${p.coupon_only ? 'is-transfer' : ''}`}>
               <span className="badge badge-cat">{PRODUCT_KIND[p.kind] || p.kind}</span>
