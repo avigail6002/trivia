@@ -122,21 +122,6 @@ async function run() {
     check('חזרה לאוטומטי', r.status === 200 && await seen() === '', r.data);
   }
 
-  // הכרטיס של משחק חינמי בדף המחירים: מתג מהיר, בלי לגעת בשאר הפרסום
-  {
-    const U = `/api/admin/ideas/${pack.id}`;
-    const card = async () => (await A.get('/api/public/landing')).data.free_games.find((g) => g.id === pack.id);
-    await admin.put(`${U}/boost`, { on: false, free_players: 2, promo: { text: 'משפט' } });
-    check('משחק חינמי – כרטיס בדף המחירים', (await card())?.text === 'משפט', await card());
-    r = await admin.put(`${U}/pricing`, { show: false });
-    check('הסרת הכרטיס – הטקסט והחינם נשמרים', r.status === 200 && !(await card()) && r.data.promo.text === 'משפט' && r.data.free_players === 2, r.data);
-    r = await A.put(`${U}/pricing`, { show: true });
-    check('לקוח לא יכול להחזיר את הכרטיס', r.status >= 400 && !(await card()), r.status);
-    await admin.put(`${U}/pricing`, { show: true });
-    check('החזרת הכרטיס', Boolean(await card()));
-    await admin.put(`${U}/boost`, { on: false, free_players: 0, promo: { text: '' } });
-  }
-
   // סדר והקפצה (ניהול ← רשימות רעיונות)
   const mk = async (title, extra = {}) => (await admin.post('/api/admin/ideas', { title, ...extra })).data;
   const L = [await mk('פסח'), await mk('חנוכה'), await mk('פורים'), await mk('כבוי', { active: false })];
@@ -348,12 +333,8 @@ async function run() {
     const cp = all.find((p) => p.title === 'משחק לזוג');
     await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
     let l = await pub('/api/public/landing');
-    check('התנסות ומשחק חינמי בדף המחירים', l.trial_players === 2 && l.free_games.some((x) => x.id === cp.id && x.title === 'משחק לזוג חינם' && x.players === 'לשני משתתפים'), l.free_games);
-    await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: false, promo: { price_title: 'ערב לשניים', price_players: 'לזוג' } });
-    l = await pub('/api/public/landing');
-    check('נוסח משלה לכרטיס', l.free_games[0].title === 'ערב לשניים' && l.free_games[0].players === 'לזוג', l.free_games);
-    await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: false, promo: { pricing: false } });
-    check('הסתרה מדף המחירים', (await pub('/api/public/landing')).free_games.length === 0);
+    check('בדף המחירים כרטיס חינמי אחד: ההתנסות', l.trial_players === 2 && l.free_games === undefined, l);
+    check('המשחק לזוג נשאר חינם לשניים', (await admin.get('/api/admin/ideas')).data.find((p) => p.id === cp.id).free_players === 2);
   }
 
   // כותרת משותפת לכמה משחקים

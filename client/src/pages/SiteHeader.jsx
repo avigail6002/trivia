@@ -22,11 +22,7 @@ import '../styles/landing.css';
 export function useLanding() {
   const data = usePublicData('landing', '/api/public/landing');
   const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0, Boolean(data?.has_promos)), [data]);
-  const trial = data?.trial_players || 0;
-  // משחק מוכן חינמי באותו שם כמו כרטיס ההתנסות ("משחק לזוג חינם") – כרטיס אחד, והכפתור שלו מביא את המשחק המוכן
-  const all = data?.free_games || [];
-  const twin = trial > 0 && c.show('pricing.trial') ? all.find((g) => g.title === c.t('pricing.trial', 'title')) : null;
-  return { c, ready: data !== undefined, trial, freeGames: all.filter((g) => g !== twin), trialGame: twin?.id || null };
+  return { c, ready: data !== undefined, trial: data?.trial_players || 0 };
 }
 
 // הדפים שבתפריט: הדפים המוצגים, בלי מה שהוסתר מהתפריט בעורך

@@ -779,14 +779,6 @@ router.put('/ideas/:id/boost', handle((req) => {
   return updated;
 }));
 
-// הכרטיס של משחק מוכן חינמי בדף המחירים: { show }
-router.put('/ideas/:id/pricing', handle((req) => {
-  const cur = ideas.getPack(req.params.id);
-  if (!cur || cur.kind !== 'game') throw nf('המשחק לא נמצא');
-  const updated = ideas.setPricing(cur.id, req.body && req.body.show);
-  log(req, 'idea_pack_pricing', `idea_pack:${cur.id}`, { title: cur.title, show: updated.promo.pricing });
-  return updated;
-}));
 
 // תמונת השער של משחק מוכן: { cover } – ציור מהגלריה, או '' – לפי הנושא. POST (multipart: image) – העלאת תמונה, נבחרת מיד
 const saveCover = (req, cover) => {

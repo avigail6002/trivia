@@ -97,7 +97,7 @@ function readTitles(v) {
 
 // ---------- סדר והקפצה ----------
 const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
-const PROMO_TEXT = { title: 80, text: 200, cta: 40, price_title: 60, price_players: 40 };
+const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
 // הסדר שהמנהלת קבעה: המזהים של כל הפריטים מסוג אחד (list / game), מהראשון לאחרון.
@@ -130,7 +130,6 @@ function setBoost(id, { on = true, until = '', label = '', home, promo, free_pla
   if (game && promo && typeof promo === 'object') {
     for (const [k, max] of Object.entries(PROMO_TEXT)) if (promo[k] !== undefined) next[k] = String(promo[k] ?? '').trim().slice(0, max);
     if (promo.theme !== undefined) next.theme = PROMO_THEMES.includes(promo.theme) ? promo.theme : PROMO_THEMES[0];
-    if (promo.pricing !== undefined) next.pricing = Boolean(promo.pricing);   // כרטיס בדף המחירים (כשהמשחק חינם)
     // השאלה לטעימה: מזהה, 0 – בלי, null – השאלה האמריקאית הראשונה
     if (promo.tease_id !== undefined) next.tease_id = promo.tease_id === null ? null : Number(promo.tease_id) || 0;
   }
@@ -162,13 +161,6 @@ function setCover(id, cover) {
   if (value && !COVER.test(value)) throw fail('התמונה לא נמצאה בגלריה');
   const { cover: old, ...promo } = pack.promo;   // eslint-disable-line no-unused-vars
   db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify(value ? { ...promo, cover: value } : promo), pack.id);
-  return getPack(pack.id);
-}
-
-// הכרטיס של משחק מוכן חינמי בדף המחירים: מוצג או לא (אותה הגדרה כמו בחלון "הקפצה ופרסום")
-function setPricing(id, show) {
-  const pack = getPack(id);
-  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify({ ...pack.promo, pricing: Boolean(show) }), pack.id);
   return getPack(pack.id);
 }
 
@@ -495,7 +487,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, setPricing, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };
