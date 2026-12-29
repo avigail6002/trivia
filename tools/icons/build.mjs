@@ -105,47 +105,4 @@ for (const flat of [false, true]) {
 }
 fs.writeFileSync(path.join(here, 'tmp/range.txt'), [...map.keys()].map((e) => `U+${e.codePointAt(0).toString(16).toUpperCase()}`).join(', '));
 
-// ---------- 3. תמונות השער של המשחקים המוכנים (components/PackCover.jsx) ----------
-const W = 360, H = 176;
-const LAND = {
-  hills: (a, b) => `<path d="M0 128C60 92 120 96 180 120s120 20 180-14v82H0z" fill="${a}"/><path d="M0 150c70-24 150-20 210-4s110 8 150-6v48H0z" fill="${b}"/>`,
-  sea: (a, b) => `<path d="M0 118c30-12 60-12 90 0s60 12 90 0 60-12 90 0 60 12 90 0v70H0z" fill="${a}"/><path d="M0 146c30-12 60-12 90 0s60 12 90 0 60-12 90 0 60 12 90 0v42H0z" fill="${b}"/>`,
-  dunes: (a, b) => `<path d="M0 132C70 84 130 96 200 128s120 6 160-22v82H0z" fill="${a}"/><path d="M0 146c50 4 110-14 170-4s120 18 190-6v52H0z" fill="${b}"/>`,
-  table: (a, b) => `<path d="M0 140h360v48H0z" fill="${b}"/><path d="M0 140h360v7H0z" fill="${a}"/>`,
-  rays: (a, b) => `<g fill="${a}" opacity=".55">${[...Array(12)].map((_, i) => { const t = i * Math.PI / 6 + .1, u = t + .22; return `<path d="M180 92L${(180 + Math.cos(t) * 300).toFixed(0)} ${(92 + Math.sin(t) * 300).toFixed(0)}L${(180 + Math.cos(u) * 300).toFixed(0)} ${(92 + Math.sin(u) * 300).toFixed(0)}z"/>`; }).join('')}</g><path d="M0 152c90-20 270-20 360 0v36H0z" fill="${b}"/>`,
-};
-// [רקע עליון, רקע תחתון, אור, נוף, צבע רחוק, צבע קרוב, [ציור, x, y, גודל, סיבוב]…] – הציורים לפי הסדר, האחרון מקדימה
-const COVERS = {
-  shvat: ['#1E4F6E', '#F2A65A', '#FFE0A0', 'hills', '#4E8C5C', '#2E6B47', ['tree', 40, 36, 112], ['wheat', 262, 62, 88, 10], ['pom', 134, 72, 86], ['grapes', 206, 88, 72, -8]],
-  species: ['#4A2A5E', '#D9665B', '#FFC98A', 'table', '#C98A4A', '#8A5230', ['palm', 24, 22, 122], ['wheat', 288, 50, 92, 12], ['pom', 212, 72, 82], ['grapes', 128, 58, 98, -6]],
-  shvatkids: ['#2F8FC4', '#BFE6EE', '#FFF3B8', 'hills', '#7CC06E', '#4E9E54', ['sun', 262, 10, 82], ['tree', 46, 44, 106], ['apple', 158, 92, 60], ['bird', 226, 84, 66, -6]],
-  duo: ['#14406E', '#7A2414', '#FFB46A', 'rays', '#FFFFFF22', '#0F1C33', ['ice', 54, 34, 108, -8], ['fire', 192, 24, 124, 6]],
-  family: ['#5B2F86', '#E06A6A', '#FFD79A', 'table', '#F2B45A', '#B5652E', ['balloon', 40, 14, 96, -8], ['trophy', 262, 62, 86], ['donut', 206, 92, 56], ['gift', 116, 54, 98]],
-  simcha: ['#6B1F3C', '#C2703A', '#FFE2A0', 'table', '#F3E3C4', '#C9A877', ['violin', 40, 24, 116, -14], ['rose', 278, 62, 82, 8], ['candle', 206, 64, 84], ['crown', 130, 78, 74]],
-  world: ['#123A66', '#3FA6C9', '#D8F4FF', 'sea', '#2A86B8', '#175A8C', ['plane', 262, 14, 74, 62], ['mountain', 34, 48, 112], ['boat', 226, 82, 78], ['compass', 144, 50, 86]],
-  tanach: ['#22305E', '#B07A3E', '#FFE3A6', 'dunes', '#C99A5C', '#94652F', ['trumpet', 36, 60, 88, -16], ['candle', 264, 58, 92], ['books', 134, 40, 116]],
-  smart: ['#0F4C52', '#2FA08C', '#EAFFC8', 'rays', '#FFFFFF1C', '#0B3A40', ['key', 44, 66, 84, -28], ['telescope', 234, 54, 102], ['bulb', 128, 24, 118]],
-  israel: ['#2B6CB0', '#F5C26B', '#FFF0B8', 'dunes', '#D9A45A', '#B4773A', ['mountain', 226, 22, 116], ['palm', 30, 20, 124], ['camel', 138, 60, 104]],
-  kids: ['#3B49A8', '#E88AA8', '#FFE9B0', 'hills', '#8C7AD0', '#5E4FA8', ['kite', 258, 20, 84, 8], ['balloon', 48, 18, 88, -6], ['duck', 224, 90, 68], ['rocket', 128, 18, 120, 14]],
-  numbers: ['#7A2E12', '#F08A2C', '#FFF0C0', 'rays', '#FFFFFF24', '#5A1F0C', ['star', 40, 70, 72, -12], ['comet', 246, 28, 92], ['bullseye', 122, 30, 116]],
-  purim: ['#46206E', '#D0467A', '#FFD98A', 'table', '#F7C65A', '#A84A2A', ['trumpet', 256, 46, 92, 14], ['cookie', 226, 100, 52], ['gift', 42, 54, 96], ['crown', 124, 38, 112, -4]],
-  pesach: ['#101E48', '#2F6FB0', '#CFE8FF', 'sea', '#3A8FCB', '#1C5C9C', ['moon', 268, 12, 70], ['wheat', 40, 46, 104, -8], ['wave', 122, 28, 134]],
-  trees: ['#1F5B4C', '#D7C86A', '#FFFBD0', 'hills', '#4F9A52', '#2C6E43', ['pine', 26, 30, 116], ['butterfly', 254, 24, 66, 12], ['mushroom', 236, 92, 66], ['tulip', 146, 44, 108]],
-  animals: ['#175E63', '#E59A48', '#FFE9B4', 'hills', '#6FA04C', '#3F7A40', ['kangaroo', 28, 36, 108], ['butterfly', 278, 20, 56, 12], ['turtle', 244, 88, 76], ['parrot', 138, 38, 112]],
-  general: ['#1C2C62', '#6E4BB8', '#E8D8FF', 'rays', '#FFFFFF1C', '#131E46', ['books', 40, 62, 92], ['compass', 252, 62, 82], ['trophy', 126, 26, 118]],
-  boom: ['#13233F', '#8A2E12', '#FFC06A', 'rays', '#FFFFFF1C', '#0E1729', ['ice', 40, 58, 84], ['bolt', 250, 50, 90, 8], ['star', 124, 28, 116]],
-};
-const covers = path.join(root, 'client/src/assets/covers');
-fs.rmSync(covers, { recursive: true, force: true }); fs.mkdirSync(covers, { recursive: true });
-for (const [name, [top, bot, light, land, far, near, ...art]] of Object.entries(COVERS)) {
-  const ids = new Set();
-  const items = art.map(([key, x, y, size, turn = 0], i) => {
-    let { body, defs } = draw(P[key].slice(1), { ink: '#1A2A48', player: true, thin: true });
-    if (key === 'ice') body = draw(P[key].slice(1), { ink: INK, player: false }).body.replace(/url\(#u\)/g, '#DDF3FF');
-    for (const m of defs.matchAll(/<linearGradient[^>]*id="(\w)".*?<\/linearGradient>/g)) ids.add(m[0]);
-    const s = size / 24;
-    return `<ellipse cx="${x + size / 2}" cy="${y + size * .93}" rx="${size * .36}" ry="${size * .055}" fill="#0B1424" opacity="${(land === 'rays' && i < art.length - 1) || y + size < 112 ? 0 : .22}"/><g transform="translate(${x} ${y}) rotate(${turn} ${size / 2} ${size / 2}) scale(${s.toFixed(3)})">${body}</g>`;
-  }).join('');
-  fs.writeFileSync(path.join(covers, `${name}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient><radialGradient id="lt" cx=".52" cy=".55" r=".5"><stop stop-color="${light}" stop-opacity=".75"/><stop offset="1" stop-color="${light}" stop-opacity="0"/></radialGradient>${[...ids].join('')}</defs><path d="M0 0h${W}v${H}H0z" fill="url(#bg)"/><path d="M0 0h${W}v${H}H0z" fill="url(#lt)"/>${LAND[land](far, near)}${items}</svg>`);
-}
 console.log(ICONS.length, 'player icons,', map.size, 'glyphs');
