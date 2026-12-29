@@ -853,7 +853,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .btn-xl kbd { font-family: var(--font-body); }
 .ab-icon { font-size: 1.2rem; }
 .btn-xl.action-close { background: var(--burgundy); border-color: var(--burgundy); }
-.btn-xl.boom { background: linear-gradient(90deg, var(--boil), var(--hot)); border-color: var(--boil); color: #fff; }
+.btn-xl.boom { background: linear-gradient(90deg, var(--boil), var(--hot)); color: #fff; }
 .btn-xl.action-chapter { background: var(--success); border-color: var(--success); }
 .btn-xl:not(:disabled) { animation: nudge 2.4s ease-in-out 3; }
 @keyframes nudge { 0%, 85%, 100% { box-shadow: 0 6px 18px rgba(27,42,65,.22); } 92% { box-shadow: 0 0 0 5px var(--gold-soft), 0 6px 18px rgba(27,42,65,.22); } }
