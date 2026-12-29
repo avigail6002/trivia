@@ -257,7 +257,7 @@ function BoostForm({ pack, onClose, onSaved }) {
   const picked = f.tease === '0' ? null : questions.find((q) => String(q.id) === f.tease) || questions[0];
   const top = picked ? Math.max(...picked.options.map((o) => Number(o.percent) || 0)) : 0;
   const preview = {
-    id: pack.id, name: pack.title, title: f.title.trim() || pack.title, text: f.text, cta: f.cta.trim(), theme: f.theme, label: f.label.trim(), free_players: Number(f.free) || 0,
+    id: pack.id, name: pack.title, title: f.title.trim() || pack.title, text: f.text, cta: f.cta.trim(), theme: f.theme, label: f.label.trim(), free_players: Number(f.free) || 0, questions: pack.question_count || 0,
     tease: picked ? { text: picked.text, options: picked.options.map((o) => o.text), right: picked.options.findIndex((o) => (Number(o.percent) || 0) === top) } : null,
   };
 

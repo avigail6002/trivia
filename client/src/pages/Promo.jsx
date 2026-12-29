@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
+import FireIce from '../components/FireIce.jsx';
 import PromoArt from '../components/PromoArt.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
@@ -11,43 +12,60 @@ import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
 const freeText = (n) => (n === 1 ? 'חינם למשתתף אחד' : n === 2 ? 'חינם לשניים' : `חינם עד ${n} משתתפים`);
 
-// שאלה אחת לטעימה: עונים במקום, ורואים מיד
-function Tease({ tease, onAnswer }) {
+// שאלה אחת לטעימה: לוחצים, רגע של מתח (הכפתור מהבהב בין קרח לאש), ואז התשובה נדלקת או קופאת.
+// onAnswer(fx) – הכרטיס כולו מגיב (components/FireIce.jsx); questions – כמה שאלות יש במשחק
+const WAIT_MS = 1000;
+function Tease({ tease, questions = 0, onAnswer }) {
   const [pick, setPick] = useState(null);
-  const done = pick !== null;
+  const [done, setDone] = useState(false);
+  const opts = useRef(null);
   const ok = pick === tease.right;
+  const quick = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  useEffect(() => {
+    if (pick === null) return undefined;
+    const t = setTimeout(() => {
+      const card = opts.current.closest('.pr-card').getBoundingClientRect();
+      const rect = (n) => { const b = opts.current.children[n].getBoundingClientRect(); return { x: b.left - card.left, y: b.top - card.top, w: b.width, h: b.height }; };
+      setDone(true);
+      onAnswer?.({ ok: pick === tease.right, hit: rect(tease.right), at: rect(pick) });
+    }, quick() ? 0 : WAIT_MS);
+    return () => clearTimeout(t);
+  }, [pick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const cls = (i) => (pick === null ? '' : !done ? (i === pick ? 'is-wait' : 'is-off') : i === tease.right ? 'is-right' : i === pick ? 'is-wrong' : 'is-off');
   return (
-    <div className="pr-tease">
+    <div className={`pr-tease ${done ? (ok ? 'is-hot' : 'is-cold') : ''}`}>
       <p className="pr-q">{tease.text}</p>
-      <div className="pr-opts" role="group" aria-label="תשובות">
+      <div className="pr-opts" role="group" aria-label="תשובות" ref={opts}>
         {tease.options.map((o, i) => (
-          <button key={i} type="button" disabled={done} className={done ? (i === tease.right ? 'is-right' : i === pick ? 'is-wrong' : 'is-off') : ''}
-            onClick={() => { setPick(i); onAnswer?.(); }}>{o}</button>
+          <button key={i} type="button" disabled={pick !== null} className={cls(i)} onClick={() => setPick(i)}><span>{o}</span></button>
         ))}
       </div>
-      <p className="pr-result" role="status">{done && (ok ? 'בול! התשובה בוערת.' : `קר... התשובה: ${tease.options[tease.right]}.`)}</p>
+      <p className="pr-result" role="status">
+        {pick !== null && !done && <span className="pr-hold">קר או חם?</span>}
+        {done && <><b>{ok ? 'בוער!' : 'קפוא!'}</b> <span>{ok ? 'ידעתם את התשובה.' : `התשובה: ${tease.options[tease.right]}.`}{questions > 1 && (ok ? ` עוד ${questions - 1} שאלות מחכות.` : ` יש עוד ${questions - 1} שאלות להתחמם.`)}</span></>}
+      </p>
     </div>
   );
 }
-
 export function PromoCard({ promo: p, cta, as: H = 'h3', inert = false }) {
-  const [answered, setAnswered] = useState(false);
+  const [fx, setFx] = useState(null);
   const free = p.free_players > 0;
   const button = p.cta || cta || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article className={`pr-card pr-${p.theme} ${answered ? 'is-answered' : ''}`}>
+    <article className={`pr-card pr-${p.theme} ${fx ? `is-answered ${fx.ok ? 'is-hot' : 'is-cold'}` : ''}`}>
       <PromoArt theme={p.theme} />
       <div className="pr-body">
         <span className="pr-tag">{p.label || (free ? freeText(p.free_players) : BOOST_DEFAULT)}</span>
         <H className="pr-title">{p.title}</H>
         {p.text && <p className="pr-text">{p.text}</p>}
-        {p.tease && <Tease key={p.tease.text} tease={p.tease} onAnswer={() => setAnswered(true)} />}
+        {p.tease && <Tease key={p.tease.text} tease={p.tease} questions={p.questions} onAnswer={setFx} />}
         <div className="pr-go">
           {inert ? <span className="ln-btn ln-btn-primary">{button}</span>
             : <Link to={`/take/${p.id}`} rel="nofollow" className="ln-btn ln-btn-primary">{button}</Link>}
           <small>{free ? `${freeText(p.free_players)}, כולל ההפעלה` : 'הרשמה ועריכה בחינם'}</small>
         </div>
       </div>
+      <FireIce fx={fx} />
     </article>
   );
 }
@@ -55,12 +73,12 @@ export function PromoCard({ promo: p, cta, as: H = 'h3', inert = false }) {
 // כמה משחקים תחת כותרת אחת: בוחרים משחק, והטעימה והכפתור מתחלפים בהתאם
 export function PromoGroup({ promo: g, c = null, inert = false }) {
   const [pick, setPick] = useState(g.games[0].id);
-  const [answered, setAnswered] = useState(false);
+  const [fx, setFx] = useState(null);
   const p = g.games.find((x) => x.id === pick) || g.games[0];
   const free = p.free_players > 0;
   const button = p.cta || c?.t('promo.cta', free ? 'free' : 'text') || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article className={`pr-card pr-group pr-${g.theme} ${answered ? 'is-answered' : ''}`}>
+    <article className={`pr-card pr-group pr-${g.theme} ${fx ? `is-answered ${fx.ok ? 'is-hot' : 'is-cold'}` : ''}`}>
       <div className="pr-body">
         <PromoArt theme={g.theme} />
         <span className="pr-tag">{g.label || `${g.games.length} משחקים מוכנים`}</span>
@@ -68,7 +86,7 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
         {g.text && <p className="pr-text">{g.text}</p>}
         <div className="pr-picks" role="group" aria-label={`המשחקים: ${g.title}`}>
           {g.games.map((x) => (
-            <button key={x.id} type="button" className="pr-pick" aria-pressed={x.id === p.id} onClick={() => { setPick(x.id); setAnswered(false); }}>
+            <button key={x.id} type="button" className="pr-pick" aria-pressed={x.id === p.id} onClick={() => { setPick(x.id); setFx(null); }}>
               <b>{x.title}</b><small>{x.free_players > 0 ? freeText(x.free_players) : `${x.questions} שאלות`}</small>
             </button>
           ))}
@@ -77,13 +95,14 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
       <div className="pr-side" key={p.id}>
         <h4 className="pr-side-t">{p.title}</h4>
         {p.text && <p className="pr-text">{p.text}</p>}
-        {p.tease && <Tease tease={p.tease} onAnswer={() => setAnswered(true)} />}
+        {p.tease && <Tease tease={p.tease} questions={p.questions} onAnswer={setFx} />}
         <div className="pr-go">
           {inert ? <span className="ln-btn ln-btn-primary">{button}</span>
             : <Link to={`/take/${p.id}`} rel="nofollow" className="ln-btn ln-btn-primary">{button}</Link>}
           <small>{free ? `${freeText(p.free_players)}, כולל ההפעלה` : 'הרשמה ועריכה בחינם'}</small>
         </div>
       </div>
+      <FireIce fx={fx} />
     </article>
   );
 }
