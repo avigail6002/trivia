@@ -79,7 +79,6 @@ export function startLandingMotion(root) {
   $$('.ln-uniq-more, .ln-blog-more, .ln-final .ln-cta').forEach((e) => item(e, (el, p) => { const q = out(p); el.style.opacity = q; el.style.transform = `translateY(${(1 - q) * 34}px)`; }, { from: 0.98, to: 0.78 }));
 
   // ---- שורת המשחקים המוכנים ----
-  item($('.pr-band'), (el, p) => { const q = out(p); el.style.opacity = clamp(p * 2); el.style.transform = `translateY(${(1 - q) * 46}px) scale(${mix(0.94, 1, q)})`; }, { from: 1, to: 0.74 });
 
   // ---- למה 7-בום: כל כרטיס נחשף מאחורי קו אש, מימין לשמאל ----
   $$('.ln-features > .ln-feature').forEach((li) => {

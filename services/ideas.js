@@ -165,6 +165,13 @@ function setCover(id, cover) {
   return getPack(pack.id);
 }
 
+// הכרטיס של משחק מוכן חינמי בדף המחירים: מוצג או לא (אותה הגדרה כמו בחלון "הקפצה ופרסום")
+function setPricing(id, show) {
+  const pack = getPack(id);
+  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify({ ...pack.promo, pricing: Boolean(show) }), pack.id);
+  return getPack(pack.id);
+}
+
 const lastSort = (kind) => db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_packs WHERE kind = ?').get(kind).s;
 
 function createPack(p, { settings = {}, sourceGameId = null } = {}) {
@@ -488,7 +495,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, setPricing, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };

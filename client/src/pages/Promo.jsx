@@ -4,11 +4,11 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import PromoArt from '../components/PromoArt.jsx';
-import branch from '../assets/season/blossom.webp';
+import almond from '../assets/season/almond.webp';
 import { coverSrc } from '../components/PackCover.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
-// פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), המשחק של העונה בפתיחת דף הבית (PromoHero), השורה שמתחתיה (PromoBand), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
+// פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), פרסומת הצד בשאר הדפים (PromoSide), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
 // והדף ‎/take/<מספר> שמוסיף את המשחק לאזור האישי. מה מוצג – ניהול ← רשימות רעיונות ← "הקפצה ופרסום"
 
 const freeText = (n) => (n === 1 ? 'חינם למשתתף אחד' : n === 2 ? 'חינם לשניים' : `חינם עד ${n} משתתפים`);
@@ -122,43 +122,28 @@ function daysToShvat() {
 }
 const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר ט"ו בשבט' : `עוד ${n} ימים`);
 
-// פתיחת דף הבית: המשחק של העונה (המפורסם הראשון) – תמונה גדולה וכפתור. בשקדייה פורחת – ענף אמיתי שיוצא מהמסגרת, ועלי כותרת שנושרים
-const THEME_COVER = { blossom: 'species', rings: 'duo', candles: 'shabbat' };
-export function usePromoHero(c) {
-  const [first] = usePromos();
-  return first && c.section('promo') && c.show('promo.chip') ? first : null;
-}
-export function PromoHero({ c, promo: p }) {
+// פרסומת צד קטנה באתר: המשחק של העונה (המפורסם הראשון). לחיצה – הדף ‎/ready-games. נסגרת ב-✕ עד הביקור הבא
+const THEME_COVER = { rings: 'duo', candles: 'shabbat' };
+const SIDE_KEY = 'promo-side-off';
+const sideOff = () => { try { return Boolean(sessionStorage.getItem(SIDE_KEY)); } catch { return false; } };
+export function PromoSide({ c }) {
+  const [p] = usePromos();
+  const [off, setOff] = useState(sideOff);
+  if (off || !p || !c.section('promo') || !c.show('promo.chip')) return null;
   const days = p.theme === 'blossom' ? daysToShvat() : null;
-  const count = p.games?.length;
+  const img = p.cover || THEME_COVER[p.theme];
+  const close = () => { setOff(true); try { sessionStorage.setItem(SIDE_KEY, '1'); } catch { /* גלישה פרטית */ } };
   return (
-    <aside className={`pr-now pr-now-${p.theme}`} aria-label={p.name}>
-      <Link to="/ready-games" className="pr-now-card">
-        <img className="pr-now-img" src={coverSrc({ title: p.name }, p.cover || THEME_COVER[p.theme] || '')} alt="" width="1080" height="528" fetchPriority="high" />
-        <span className="pr-now-body">
-          <span className="pr-now-tag">{days === null ? p.label || BOOST_DEFAULT : daysText(days)}</span>
+    <aside className="pr-ad" aria-label={c.t('nav.promo')}>
+      <Link to="/ready-games">
+        <img src={!img && p.theme === 'blossom' ? almond : coverSrc({ title: p.name }, img || '')} alt="" width="560" height="300" />
+        <span className="pr-ad-body">
+          <small>משחק מוכן{days === null ? '' : ` · ${daysText(days)}`}</small>
           <b>{p.name}</b>
-          <span className="pr-now-text">{count ? `${count} משחקים מוכנים, בוחרים אחד ומתחילים` : `${p.questions} שאלות מוכנות, לוקחים ומתחילים`}</span>
-          <span className="pr-now-go">{c.t('promo.chip')}</span>
+          <span className="pr-ad-go">{c.t('promo.chip')}<i aria-hidden="true">←</i></span>
         </span>
       </Link>
-      {p.theme === 'blossom' && <img className="pr-now-branch" src={branch} alt="" width="1200" height="560" draggable={false} />}
-      {p.theme === 'blossom' && <span className="pr-now-petals" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</span>}
-    </aside>
-  );
-}
-
-// דף הבית: שורה אחת עם כפתור, על הגבול שבין הפתיחה הכהה להמשך הבהיר
-export function PromoBand({ c }) {
-  const list = usePromos();
-  if (!c.section('promo') || !list.length || !c.show('promo.band')) return null;
-  return (
-    <aside className="ln-wrap pr-band-wrap" aria-label={c.t('nav.promo')}>
-      <div className="pr-band">
-        <span className="pr-band-icon" aria-hidden="true">🎁</span>
-        <p><b>{c.t('promo.band', 'title')}</b> <span>{c.t('promo.band')}</span></p>
-        <Link to="/ready-games" className="ln-btn">{c.t('promo.band', 'button')}</Link>
-      </div>
+      <button type="button" onClick={close} aria-label="סגירת הפרסומת">✕</button>
     </aside>
   );
 }
@@ -176,6 +161,12 @@ export function PromoPage({ c }) {
         <div className={`pr-cards ${singles.length < list.length && singles.length % 2 ? 'is-odd' : ''}`} data-n={singles.length}>
           {list.map((p) => (p.games ? <PromoGroup key={p.id} promo={p} c={c} /> : <PromoCard key={p.id} promo={p} cta={c.t('promo.cta', p.free_players > 0 ? 'free' : 'text')} />))}
         </div>
+        {c.show('promo.band') && (
+          <div className="pr-more">
+            <p><b>{c.t('promo.band', 'title')}</b> {c.t('promo.band')}</p>
+            <Link to="/games?all=1" rel="nofollow" className="ln-btn ln-btn-ghost">{c.t('promo.band', 'button')}</Link>
+          </div>
+        )}
       </div>
     </section>
   );

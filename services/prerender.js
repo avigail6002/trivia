@@ -11,7 +11,7 @@ const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility'
 
 function shell(c, inner, mainClass = 'ln-wrap') {
   const pages = landing.PAGES.filter((p) => c.pageShown(p.id));
-  const nav = [...pages.filter((p) => c.show(`nav.${p.id}`)).map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`),
+  const nav = [...pages.filter((p) => p.menu && c.show(`nav.${p.id}`)).map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`),
     c.show('nav.blog') ? `<a href="/blog">${esc(c.t('nav.blog'))}</a>` : ''].join('');
   const articles = blog.list().map((a) => `<a href="/blog/${esc(a.slug)}">${esc(a.title)}</a>`).join('');
   // data-pre: המבקר לא רואה את הגרסה הפשוטה הזו לפני שהאתר עולה, רק את צבע הסרגל והרקע (landing.css)
@@ -56,8 +56,8 @@ function home(c) {
     ? sec('more', `<h2 class="ln-h2">${esc(c.t('explore.title'))}</h2>`,
       `<ul class="ln-explore">${pages.map((p) => `<li><a href="${esc(p.path)}" class="ln-explore-card"><h3>${esc(c.t(`nav.${p.id}`))}</h3><p>${esc(c.t(`meta.${p.id}`, 'description'))}</p></a></li>`).join('')}</ul>`)
     : '';
-  const promo = c.pageShown('promo') && c.show('promo.band')
-    ? `<p><b>${esc(c.t('promo.band', 'title'))}</b> ${esc(c.t('promo.band'))} <a href="/ready-games">${esc(c.t('promo.band', 'button'))}</a></p>`
+  const promo = c.pageShown('promo') && c.show('promo.chip')
+    ? `<p><a href="/ready-games">${esc(c.t('nav.promo'))}</a></p>`
     : '';
   return hero + promo + unique + features + explore + blogTeaser();
 }

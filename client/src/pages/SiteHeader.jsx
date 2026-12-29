@@ -7,6 +7,7 @@ import { useAuth } from '../auth.jsx';
 import { prefetchPublic, usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
 import { previewOn } from './ComingSoon.jsx';
+import { PromoSide } from './Promo.jsx';
 import '../styles/landing.css';
 
 // התפריט העליון – אותו רכיב בדיוק בכל האתר: דף הנחיתה, הבלוג (Blog.jsx), הכניסה וההרשמה (Login.jsx)
@@ -29,7 +30,7 @@ export function useLanding() {
 }
 
 // הדפים שבתפריט: הדפים המוצגים, בלי מה שהוסתר מהתפריט בעורך
-export const navPages = (c) => PAGES.filter((p) => c.pageShown(p.id)).filter((p) => c.show(`nav.${p.id}`));
+export const navPages = (c) => PAGES.filter((p) => p.menu && c.pageShown(p.id) && c.show(`nav.${p.id}`));
 
 // area – האזור האישי והניהול. badge – מונה הפניות (Layout). pinned=false – הסרגל לא נשאר צמוד בגלילה (לוח המנחה)
 export default function SiteHeader({ area = false, badge = null, pinned = true }) {
@@ -110,26 +111,16 @@ function LegalLink({ id, children }) {
 }
 
 // התחתית של האתר הציבורי: הדפים, הבלוג והמסמכים המשפטיים
-// "דברו איתנו": אייקון קבוע בפינה, שמוביל לדף צור קשר. מופיע אחרי שעוברים את מסך הפתיחה (בטלפון – כדי לא להסתיר את ההדמיה)
-function ContactFab({ c }) {
+// "דברו איתנו": אייקון קבוע בפינה, בכל דפי האתר והאזור האישי. מבקר – לדף צור קשר, לקוח מחובר – לפנייה חדשה.
+// לא במסך המנחה (באמצע משחק), לא בניהול, ולא בדפי הפנייה עצמם
+const NO_FAB = /^\/(contact|tickets|host|admin)(\/|$)/;
+export function ContactFab({ c }) {
   const { pathname } = useLocation();
-  const [shown, setShown] = useState(false);
-  const home = pathname === '/';
-  useEffect(() => {
-    const on = () => {
-      const past = !home || window.scrollY > (document.querySelector('.ln-hero')?.offsetHeight || 0) - window.innerHeight * .6;
-      const foot = document.querySelector('.ln-footer');
-      setShown(past && !(foot && foot.getBoundingClientRect().top < window.innerHeight - 40));   // ליד התחתית יש כבר קישור
-    };
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    window.addEventListener('resize', on);
-    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); };
-  }, [home, pathname]);
-  if (!c.show('contact.fab') || !c.pageShown('contact') || pathname === '/contact') return null;
+  const { account } = useAuth() || {};
+  if (NO_FAB.test(pathname) || !c.show('contact.fab') || (!account && !c.pageShown('contact'))) return null;
   const text = c.t('contact.fab').trim() || 'דברו איתנו';
   return (
-    <Link to="/contact" className={`ln-fab ${shown ? 'is-on' : ''}`} aria-label={text} tabIndex={shown ? undefined : -1} aria-hidden={shown ? undefined : true}>
+    <Link to={account ? '/tickets/new' : '/contact'} className="ln-fab" aria-label={text}>
       <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id="fab-f" x1=".2" y1="0" x2=".7" y2="1"><stop stopColor="#FFD45E" /><stop offset=".5" stopColor="#FF9A24" /><stop offset="1" stopColor="#F0520C" /></linearGradient>
@@ -144,10 +135,13 @@ function ContactFab({ c }) {
   );
 }
 
+const NO_AD = /^\/(ready-games|contact|pricing|terms|privacy|accessibility)(\/|$)/;   // פרסומת הצד – לא בדף של עצמה ולא בדפים שבאו אליהם לדבר אחר
 export function SiteFooter({ c }) {
+  const { pathname } = useLocation();
   const pages = PAGES.filter((p) => c.pageShown(p.id));
   return (<>
     <ContactFab c={c} />
+    {!NO_AD.test(pathname) && <PromoSide c={c} />}
     <footer className="ln-footer">
       <div className="ln-wrap ln-footer-in">
         <Logo7Boom height={36} title="7-בום" />
