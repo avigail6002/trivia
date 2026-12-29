@@ -18,7 +18,7 @@ export default function Field({ items, children, className = '' }) {
   );
 }
 
-function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under, nw }) {
+function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under, nw, fz }) {
   const h = hash01(p.id);
   const style = {
     transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
@@ -31,6 +31,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
     '--fr': `${((h - 0.5) * 70).toFixed(0)}deg`,
   };
   if (dur) style.transitionDuration = `${dur}ms`;
+  if (fz != null) style['--fz'] = `${fz.toFixed(2)}s`;
   if (nw) style['--nw'] = `${nw.toFixed(2)}rem`;
   return (
     <div className={`sx-ft ${cls}`} style={style} data-pid={p.id}>

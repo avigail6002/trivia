@@ -9,7 +9,7 @@ import { confetti } from './confetti.js';
 import { SquadBadge, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/squads.css';
-import { RealBalls, RealBlast, useReal } from './RealScene.jsx';
+import { RealBalls, RealBlast, useBalls } from './RealScene.jsx';
 
 // ===== בום מילה – "המטרה": מהקרח אל האש =====
 // באמצע: משבצות המילה הסודית, וסביבן טבעות חום (רותח בפנים → קפוא בחוץ).
@@ -42,7 +42,7 @@ const pctOf = (g) => (isExact(g) ? 100 : g?.percent ?? Math.min(99, Math.round(h
 const tempOf = (h, exact) => (exact ? 'fire' : h >= 0.9 ? 'boil' : h >= 0.7 ? 'hot' : h >= 0.4 ? 'warm' : h >= 0.15 ? 'cold' : 'frozen');
 
 export default function WordBoomView({ state, left, serverNow, vp }) {
-  const real = useReal();
+  const real = useBalls();
   const { question: q } = state;
   const boom = state.boom || { guesses: [], finalists: [], out: [] };
   const winnerId = boom.winner_id ?? null;

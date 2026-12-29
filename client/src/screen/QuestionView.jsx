@@ -5,6 +5,7 @@ import { FIRE_LABEL_W, FIRE_Y, bandOf, fmt, hash01, heatColor, isFire, isLatinWo
 import { FireLine, FireWord, GalleryStrip, HeatWord, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordSlots } from './parts.jsx';
 import { OptionPreload, OptionTour, MediaOptions, hasOptMedia, isPlayable } from './OptionMedia.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
+import { useMist } from './RealScene.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
 // מידות בעיצוב (rem) – תואמות לבלוק "קריאות במקרן" ב-screen.css
@@ -76,7 +77,7 @@ export function avFor(n, w, h) {
 // שדה הניקוד: כל שחקן בגובה קבוע לפי הניקוד שלו מתוך 1000 (0 למטה, 1000 על קו האש), בלי קשר לשאר השחקנים.
 // players: [{ id, score, out }]. גודל האייקון נבחר כך שכולם יישארו כמה שיותר קרוב לגובה שלהם:
 // כשהרבה שחקנים באותו גובה (למשל כולם צדקו) – אייקונים קטנים יותר, כדי שייכנסו זה לצד זה ולא ייערמו
-function scoreField(players, { rem, W, H, galW, avMax }) {
+function scoreField(players, { rem, W, H, galW, avMax, soft }) {
   const build = (av) => {
     const crowd = players.length > CROWD || av < 6.4;
     const avPx = av * rem;
@@ -107,7 +108,8 @@ function scoreField(players, { rem, W, H, galW, avMax }) {
   const stay = players.filter((p) => !p.out);
   const out = players.filter((p) => p.out);
   if (!stay.length || !out.length) return { ...best, iced: best.pos, iceY: null };
-  const teeth = 1.4 * rem; // שיני הקרח בולטות 1.1rem מעל הקו
+  // שיני הקרח בולטות 1.1rem מעל הקו; במראה הערפילי הקו חד וישר, ולכן הוא עובר מתחת לשם ולניקוד ולא דרכם
+  const teeth = soft ? label + 1.1 * rem : 1.4 * rem;
   const under = avPx / 2 + 0.5 * rem; // מהקו למרכז האייקון של מודח שצמוד אליו
   // מקום לכל שורות המודחים מתחת לקו: הקרח דוחף מעט למעלה רק שורדים נמוכים שאין מתחתיהם מספיק מקום
   const rows = Math.ceil(out.length / (Math.floor((box.x1 - box.x0) / sep.w) + 1));
@@ -182,6 +184,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const trayOrder = [...resp].sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0)).map((r) => r.player_id).filter((id) => inQ.some((p) => p.id === id));
 
   const gal = useGallery(state, ph >= 0 && ph < 4 ? elimIds : null);
+  const soft = useMist();
   const { rem, w: W, h: H } = vp;
   const top = TOP * rem;
   const galW = gal.show ? GAL_W * rem : 0;
@@ -197,7 +200,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
 
   const field = useMemo(() => {
     if (!revealed || !inQ.length) return null;
-    return scoreField(inQ.map((p) => ({ id: p.id, score: scoreOf(p.id), out: elimIds.has(p.id) })), { rem, W, H, galW, avMax: av });
+    return scoreField(inQ.map((p) => ({ id: p.id, score: scoreOf(p.id), out: elimIds.has(p.id) })), { rem, W, H, galW, avMax: av, soft });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed, W, H, rem, galW, av, state.players, state.responses, state.elimination, kind]);
   const inField = ph >= 2 && field;
@@ -269,7 +272,9 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       if (outMode) cls += ' is-fall';
       else return; // עובר ליציע – מוצג ברשימת היציע
     }
-    items.push({ p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true, nw: pt.nw });
+    // fz: מתי קו ההדחה, שנכנס מצד שמאל, מגיע לשחקן
+    const fz = isElim && inField ? 0.25 + 1.05 * Math.max(0, Math.min(1, (x - galW) / (W - PANEL_W * rem - galW))) : undefined;
+    items.push({ fz, p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true, nw: pt.nw });
   });
 
   // יציע
