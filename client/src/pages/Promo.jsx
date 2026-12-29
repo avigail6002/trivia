@@ -4,9 +4,11 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import PromoArt from '../components/PromoArt.jsx';
+import branch from '../assets/season/blossom.webp';
+import { coverSrc } from '../components/PackCover.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
-// פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), השורה בדף הבית (PromoBand), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
+// פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), המשחק של העונה בפתיחת דף הבית (PromoHero), השורה שמתחתיה (PromoBand), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
 // והדף ‎/take/<מספר> שמוסיף את המשחק לאזור האישי. מה מוצג – ניהול ← רשימות רעיונות ← "הקפצה ופרסום"
 
 const freeText = (n) => (n === 1 ? 'חינם למשתתף אחד' : n === 2 ? 'חינם לשניים' : `חינם עד ${n} משתתפים`);
@@ -107,14 +109,42 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
 
 const usePromos = () => usePublicData('promos', '/api/public/promos') || [];
 
-// התגית הקטנה בראש דף הבית: מובילה לדף המשחקים
-export function PromoChip({ c }) {
+// כמה ימים נשארו עד ט"ו בשבט, לפי הלוח העברי של הדפדפן. מחוץ לשישה שבועות (או בדפדפן בלי לוח עברי) – null
+function daysToShvat() {
+  try {
+    const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' });
+    for (let n = 0; n <= 42; n++) {
+      const parts = Object.fromEntries(f.formatToParts(new Date(Date.now() + n * 864e5)).map((x) => [x.type, x.value]));
+      if (/^Sh/i.test(parts.month) && parts.day === '15') return n;
+    }
+  } catch { /* אין לוח עברי */ }
+  return null;
+}
+const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר ט"ו בשבט' : `עוד ${n} ימים`);
+
+// פתיחת דף הבית: המשחק של העונה (המפורסם הראשון) – תמונה גדולה וכפתור. בשקדייה פורחת – ענף אמיתי שיוצא מהמסגרת, ועלי כותרת שנושרים
+const THEME_COVER = { blossom: 'species', rings: 'duo', candles: 'shabbat' };
+export function usePromoHero(c) {
   const [first] = usePromos();
-  if (!first || !c.section('promo') || !c.show('promo.chip')) return null;
+  return first && c.section('promo') && c.show('promo.chip') ? first : null;
+}
+export function PromoHero({ c, promo: p }) {
+  const days = p.theme === 'blossom' ? daysToShvat() : null;
+  const count = p.games?.length;
   return (
-    <Link to="/ready-games" className="pr-chip">
-      <b>{first.label || BOOST_DEFAULT}</b><span>{first.name}</span><em><span>{c.t('promo.chip')} </span>←</em>
-    </Link>
+    <aside className={`pr-now pr-now-${p.theme}`} aria-label={p.name}>
+      <Link to="/ready-games" className="pr-now-card">
+        <img className="pr-now-img" src={coverSrc({ title: p.name }, p.cover || THEME_COVER[p.theme] || '')} alt="" width="1080" height="528" fetchPriority="high" />
+        <span className="pr-now-body">
+          <span className="pr-now-tag">{days === null ? p.label || BOOST_DEFAULT : daysText(days)}</span>
+          <b>{p.name}</b>
+          <span className="pr-now-text">{count ? `${count} משחקים מוכנים, בוחרים אחד ומתחילים` : `${p.questions} שאלות מוכנות, לוקחים ומתחילים`}</span>
+          <span className="pr-now-go">{c.t('promo.chip')}</span>
+        </span>
+      </Link>
+      {p.theme === 'blossom' && <img className="pr-now-branch" src={branch} alt="" width="1200" height="560" draggable={false} />}
+      {p.theme === 'blossom' && <span className="pr-now-petals" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</span>}
+    </aside>
   );
 }
 

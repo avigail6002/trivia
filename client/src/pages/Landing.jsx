@@ -7,7 +7,7 @@ import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
-import { PromoChip, PromoPage, PromoBand } from './Promo.jsx';
+import { PromoHero, PromoPage, PromoBand, usePromoHero } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
@@ -103,24 +103,27 @@ function TransferCta({ c, product, label }) {
 // ---------- דף הבית ----------
 
 function Hero({ c }) {
+  const promo = usePromoHero(c);   // המשחק של העונה – לצד הכותרת במחשב, ומתחת לכפתורים בנייד
   return (
-    <section className="ln-hero" aria-labelledby="hero-title">
+    <section className={`ln-hero ${promo ? 'has-now' : ''}`} aria-labelledby="hero-title">
       <div className="ln-wrap ln-hero-in">
-        <PromoChip c={c} />
-        <div className="ln-hero-logo" aria-hidden="true">
-          <Logo7Boom height={140} animated="once" title="" />
+        <div className="ln-hero-main">
+          <div className="ln-hero-logo" aria-hidden="true">
+            <Logo7Boom height={140} animated="once" title="" />
+          </div>
+          <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
+          {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}
+          <div className="ln-cta">
+            {c.show('hero.cta') && <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('hero.cta')}</Link>}
+            {c.show('hero.demo') && (
+              <a href="/screen/demo" target="_blank" rel="noopener" className="ln-btn ln-btn-ghost ln-btn-lg">
+                {c.t('hero.demo')}<span className="ln-sr"> (נפתח בחלון חדש)</span>
+              </a>
+            )}
+          </div>
+          {c.show('hero.login') && <p className="ln-hero-login">{c.t('hero.login')} <Link to="/login">{c.t('hero.login', 'link')}</Link></p>}
         </div>
-        <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
-        {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}
-        <div className="ln-cta">
-          {c.show('hero.cta') && <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('hero.cta')}</Link>}
-          {c.show('hero.demo') && (
-            <a href="/screen/demo" target="_blank" rel="noopener" className="ln-btn ln-btn-ghost ln-btn-lg">
-              {c.t('hero.demo')}<span className="ln-sr"> (נפתח בחלון חדש)</span>
-            </a>
-          )}
-        </div>
-        {c.show('hero.login') && <p className="ln-hero-login">{c.t('hero.login')} <Link to="/login">{c.t('hero.login', 'link')}</Link></p>}
+        {promo && <PromoHero c={c} promo={promo} />}
         {c.show('hero.reel') && <ReelShowcase title={c.t('hero.reel')} text={(field) => c.t('hero.reel', field)} />}
       </div>
     </section>
