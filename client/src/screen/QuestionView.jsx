@@ -3,6 +3,7 @@ import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
 import { FIRE_LABEL_W, FIRE_Y, bandOf, fmt, hash01, heatColor, isFire, isLatinWord, keysOf, placeByHeight, shortName, unit01, wordFromKeys } from './heat.js';
 import { FireLine, FireWord, GalleryStrip, HeatWord, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordSlots } from './parts.jsx';
+import { OptionPreload, OptionTour, MediaOptions, hasOptMedia, isPlayable } from './OptionMedia.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
@@ -284,21 +285,25 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const showIce = ph >= 3 && iceY != null;
   const elimList = inQ.filter((p) => elimIds.has(p.id));
   const caption = ph >= 2 ? 'הניקוד בשאלה' : null;
-  const withMedia = q.media && q.media.mode === 'with' && !revealed ? q.media : null;
+  // סבב התשובות (תשובות עם אודיו / וידאו): כל תשובה בגדול, אחת אחרי השנייה. המדיה של השאלה עצמה לא מתנגנת יחד איתו
+  const touring = stage === 'options' && Boolean(state.pre?.tour);
+  const optSound = hasOptMedia(q.options) && q.options.some(isPlayable);
+  const withMedia = q.media && q.media.mode === 'with' && !revealed && !touring && !(optSound && q.media.kind !== 'image') ? q.media : null;
 
   return (
     <div className={`sx-q3 ${revealed ? 'is-rev' : 'is-open'}`}>
       <TopBar state={state} left={left} serverNow={serverNow} phase={phase} />
+      <OptionPreload list={q.preload} />
       {gal.show && <GalleryStrip n={galList.length} />}
 
       {!revealed && (
-        <section ref={cardRef} className={`sx-qcard ${withMedia ? 'has-media' : ''} ${pre ? 'is-pre' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
+        <section ref={cardRef} className={`sx-qcard ${touring ? 'is-tour' : ''} ${withMedia ? 'has-media' : ''} ${pre ? 'is-pre' : ''}`} style={{ insetInlineEnd: galW ? `${GAL_W + 2.6}rem` : undefined }}>
           {/* מפתח קבוע לשאלה (לא לפי שלב / opened_at): הווידאו/אודיו לא מתחיל מחדש במעבר show→options→open */}
           {withMedia && <TimedMedia key={q.id} media={withMedia} openedAt={pre ? null : state.opened_at} serverNow={serverNow} className="sx-qmedia" />}
           <div className="sx-qcard-body" ref={bodyRef}>
             {/* data-flip: כשהאפשרויות נוספות, השאלה גולשת למקומה החדש במקום לקפוץ */}
             {poll && estStage ? pollPrompt(q) : <div className="sx-qflip" data-flip={`qt:${q.id}`}><QuestionText q={q} /></div>}
-            <OpenBody q={q} stage={stage} />
+            <OpenBody q={q} stage={stage} state={state} serverNow={serverNow} />
           </div>
         </section>
       )}
@@ -345,7 +350,7 @@ function trayLabel(type, stage, all) {
 }
 
 // גוף כרטיס השאלה לפי השלב
-function OpenBody({ q, stage }) {
+function OpenBody({ q, stage, state, serverNow }) {
   const pre = PRE_STAGES.includes(stage);
   // שאלת מילה (וגם בום מילה בשלב ההצגה): משבצות המילה ולוח 9 האותיות
   if (q.type === 'word' || q.board?.tiles?.length) return <WordOpen q={q} stage={stage} />;
@@ -361,12 +366,13 @@ function OpenBody({ q, stage }) {
     return <div className="sx-numhint"><KeyHint stage={stage} what={<>אחוז (0–100) ואחריו סולמית <b>#</b></>} /></div>;
   }
   const opts = q.options || [];
+  if (stage === 'options' && state.pre?.tour) return <OptionTour q={q} pre={state.pre} serverNow={serverNow} paused={!!state.paused} />;
   if (!opts.length) return null; // show (לפני האפשרויות) / בום
   return (
     <>
-      <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''} ${pre ? 'is-inert' : ''}`}>
+      {hasOptMedia(opts) ? <MediaOptions opts={opts} inert={pre} /> : <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''} ${pre ? 'is-inert' : ''}`}>
         {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} inert={pre} />)}
-      </div>
+      </div>}
       <div className="sx-numhint sx-numhint-one"><KeyHint stage={stage} what="ספרה אחת" /></div>
     </>
   );
@@ -445,6 +451,7 @@ function AnswerBlock({ q, state }) {
   }
   if (q.type === 'poll') return <PollAnswer q={q} poll={state.poll} />;
   const opts = q.options || [];
+  if (hasOptMedia(opts)) return <MediaOptions opts={opts} revealed />;
   return (
     <div className="sx-optlist3">
       {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} revealed={o.percent != null} />)}

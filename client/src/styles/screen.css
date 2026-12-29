@@ -1809,3 +1809,81 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-root:has(.sx-own-logo.is-top) .sx-own-logo.is-corner { display: none; }
 /* טבלת הערב מכסה את רוב המסך: הלוגו קטן, בפינה שמעל הטורים */
 .sx-root:has(.sx-lb-panel) .sx-own-logo.is-corner { --d: 9rem; }
+
+/* ---------- תשובות עם תמונה / אודיו / וידאו (OptionMedia.jsx) ---------- */
+.sx-omgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 26rem)); gap: 1.8rem; width: 100%; justify-content: center; }
+.sx-omgrid.is-n2 { grid-template-columns: repeat(2, minmax(0, 36rem)); }
+.sx-omgrid.is-n3 { grid-template-columns: repeat(3, minmax(0, 33rem)); }
+.sx-om {
+  position: relative; display: flex; flex-direction: column; border-radius: 2rem; overflow: hidden; background: rgba(10,18,36,.82);
+  border: .16rem solid rgba(255,255,255,.26); box-shadow: 0 1.2rem 2.8rem rgba(0,0,0,.4);
+  transition: border-color .6s, box-shadow .6s, filter .6s;
+}
+.sx-qcard .sx-om { animation: sx-opt-in 1s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(300ms + var(--i) * 150ms); }
+.sx-om-pic { position: relative; height: 19rem; overflow: hidden; display: grid; place-items: center; background: #0B1428; }
+.sx-omgrid.is-n2 .sx-om-pic, .sx-omgrid.is-n3 .sx-om-pic { height: 21rem; }
+.sx-omgrid.is-notext .sx-om-pic { height: 23rem; }
+.sx-om-pic img, .sx-om-pic video, .sx-tour-pic img { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; }
+.sx-om-blur { position: absolute; inset: -2rem; background: center/cover; filter: blur(1.6rem) brightness(.6); }
+.sx-om-n, .sx-tour-n {
+  position: absolute; top: .9rem; inset-inline-start: .9rem; width: 5.4rem; height: 5.4rem; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--head); font-weight: 900; font-size: 3.5rem; line-height: 1; color: #3A2503;
+  background: linear-gradient(180deg, #FFE3A3, #E9B44C); box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.5), inset 0 .1rem 0 rgba(255,255,255,.6);
+}
+.sx-om-t { flex: 1; min-height: 6.2rem; display: grid; place-items: center; text-align: center; padding: .7rem 1.2rem; font-size: 3.2rem; font-weight: 800; line-height: 1.12; color: #fff; overflow-wrap: anywhere; }
+.sx-omgrid.is-longtext .sx-om-t { font-size: 2.4rem; }
+.sx-om.is-text { min-height: 19rem; } .sx-om.is-text .sx-om-t { font-size: 3.8rem; padding-top: 6rem; }
+.sx-om-play { position: absolute; width: 5.6rem; height: 5.6rem; border-radius: 50%; background: rgba(8,14,30,.62); border: .15rem solid rgba(255,255,255,.7); }
+.sx-om-play::after { content: ''; position: absolute; inset: 0; margin: auto; translate: .3rem 0; width: 0; height: 0; border-block: 1.2rem solid transparent; border-left: 1.9rem solid #fff; }
+.sx-om-wave { display: flex; align-items: center; gap: .55rem; height: 9rem; direction: ltr; }
+.sx-om-wave i { width: .8rem; border-radius: 1rem; height: calc(26% + 9% * mod(var(--i) * 5, 8)); background: linear-gradient(180deg, #7CC8FF, #FFB45E); opacity: .9; }
+.sx-omgrid.is-inert .sx-om { filter: brightness(.94); }
+
+/* בחשיפה: בלוח הצדדי, 2 × 2 */
+.sx-omgrid.is-rev { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.sx-omgrid.is-rev .sx-om { border-radius: 1.4rem; }
+.sx-omgrid.is-rev .sx-om-pic { height: 14.4rem; }
+.sx-omgrid.is-rev .sx-om-n { width: 3.6rem; height: 3.6rem; font-size: 2.3rem; top: .6rem; inset-inline-start: .6rem; }
+.sx-omgrid.is-rev .sx-om-t { min-height: 4rem; font-size: 2.1rem; padding: .4rem .7rem; }
+.sx-omgrid.is-rev .sx-om.is-text { min-height: 9rem; } .sx-omgrid.is-rev .sx-om.is-text .sx-om-t { font-size: 2.3rem; padding-top: 4.4rem; }
+.sx-omgrid.is-rev .sx-om-wave { height: 5.4rem; } .sx-omgrid.is-rev .sx-om-play { scale: .7; }
+.sx-om.is-hot { border-color: var(--heat); }
+.sx-om.is-hot:not(.is-top) .sx-om-pic > * { opacity: .55; }
+.sx-om.is-top { border-width: .28rem; box-shadow: 0 0 2.4rem color-mix(in srgb, var(--heat) 60%, transparent); }
+.sx-om-p { position: absolute; top: .6rem; left: .6rem; padding: .1rem 1rem; border-radius: 2rem; font-family: var(--head); font-weight: 900; font-size: 2.4rem; line-height: 1.4; color: #fff; background: var(--heat); direction: ltr; text-shadow: 0 .1rem .2rem rgba(0,0,0,.4); animation: sx-pop .6s .5s both; }
+
+/* הסבב: תשובה אחת בגדול, ולמטה – איפה עומדים */
+.sx-tour { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 1.6rem; }
+.sx-qcard.is-tour .sx-qcard-body { gap: 1.2rem; }
+.sx-qcard.is-tour .sx-qtext { padding: .5rem 2.4rem; } .sx-qcard.is-tour .sx-qtext.sx-l1 { font-size: 3.8rem; } .sx-qcard.is-tour .sx-qtext.sx-l2 { font-size: 3.2rem; }
+.sx-tour-now {
+  position: relative; width: 47rem; min-height: 26.4rem; border-radius: 2.4rem; overflow: hidden; display: flex; flex-direction: column; background: rgba(10,18,36,.86);
+  border: .2rem solid rgba(255,255,255,.34); box-shadow: 0 0 5rem rgba(255,170,90,.22), 0 0 5rem rgba(90,180,255,.22), 0 1.6rem 4rem rgba(0,0,0,.5);
+  animation: sx-tour-in .7s cubic-bezier(.22,1,.36,1) both;
+}
+.sx-tour-now:empty { opacity: 0; }
+@keyframes sx-tour-in { from { opacity: 0; scale: .9; translate: 0 1.4rem; } }
+.sx-tour-pic { position: relative; flex: 1; height: 26.4rem; overflow: hidden; display: grid; place-items: center; background: #0B1428; }
+.sx-tour-pic video { width: 100%; height: 100%; object-fit: contain; display: block; background: #060A16; }
+.sx-tour-pic audio { display: none; }
+.sx-tour-now:has(.sx-tour-t) .sx-tour-pic { height: 21.4rem; }
+.sx-tour-t { display: grid; place-items: center; min-height: 5rem; padding: .4rem 2rem .9rem; font-size: 3.4rem; font-weight: 800; line-height: 1.12; color: #fff; text-align: center; }
+.sx-tour-now.is-text .sx-tour-t { flex: 1; font-size: 5rem; }
+.sx-tour-n { width: 6.4rem; height: 6.4rem; font-size: 4.2rem; top: 1.1rem; inset-inline-start: 1.1rem; }
+.sx-tour-pic .sx-om-wave { height: 14rem; gap: .8rem; } .sx-tour-pic .sx-om-wave i { width: 1.1rem; animation: sx-om-beat .9s ease-in-out calc(var(--i) * -170ms) infinite alternate; }
+@keyframes sx-om-beat { from { scale: 1 .45; } to { scale: 1 1.25; } }
+.is-paused .sx-om-wave i { animation-play-state: paused; }
+.sx-tour-bar { position: absolute; bottom: 0; left: 0; right: 0; height: .6rem; background: rgba(255,255,255,.14); }
+.sx-tour-bar i { display: block; height: 100%; transform-origin: right; background: linear-gradient(270deg, #6CC0FF, #FFE2B0 55%, #FF8A3C); }
+.sx-tour-row { display: flex; gap: 1.1rem; }
+.sx-tour-chip { display: flex; align-items: center; gap: .8rem; max-width: 26rem; padding: .35rem 1.1rem .35rem 1.4rem; border-radius: 3rem; font-size: 2rem; font-weight: 700; color: rgba(255,255,255,.72); background: rgba(10,18,36,.6); border: .12rem solid rgba(255,255,255,.18); transition: all .5s; }
+.sx-tour-chip:not(:has(bdi)) { padding: .35rem; }
+.sx-tour-chip bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-tour-chip b { flex: none; width: 3.4rem; height: 3.4rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--head); font-size: 2.2rem; background: rgba(255,255,255,.14); color: #fff; }
+.sx-tour-chip.is-done b { background: rgba(255,227,163,.35); }
+.sx-tour-chip.is-now { color: #fff; border-color: #FFDF9E; scale: 1.08; } .sx-tour-chip.is-now b { background: linear-gradient(180deg, #FFE3A3, #E9B44C); color: #3A2503; }
+@media (prefers-reduced-motion: reduce) { .sx-tour-pic .sx-om-wave i { animation: none; } }
+/* לצד תמונה של השאלה: חצי מהרוחב – 2 × 2 */
+.sx-qcard.has-media .sx-omgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.sx-qcard.has-media .sx-om-pic { height: 11rem; }
+.sx-qcard.has-media .sx-om-t { min-height: 4rem; font-size: 2.3rem; }

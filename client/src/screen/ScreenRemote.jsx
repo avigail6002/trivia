@@ -103,6 +103,7 @@ function Remote({ id }) {
       case 'back': e.preventDefault(); goBack(); break;
       case 'KeyM': e.preventDefault(); setMenu((m) => !m); break;
       case 'KeyS': if (secondary) { e.preventDefault(); act(secondary.action, undefined, secondary.confirm); } break;
+      case 'KeyV': if (state.question?.can_replay && !paused) { e.preventDefault(); act('replay_options'); } break;
       case 'KeyP': e.preventDefault(); togglePause(); break;
       case 'KeyL': e.preventDefault(); toggleBoard(); break;
       case 'KeyB': e.preventDefault(); sound.unlock(); sound.setMusicOn(!sound.musicOn); break;
@@ -145,6 +146,7 @@ function Remote({ id }) {
             {primary.icon} {primary.label} <kbd>רווח</kbd>
           </button>
         )}
+        {state.question?.can_replay && !paused && <button type="button" className="sx-rm-btn" disabled={busy} title="הצגת התשובות שוב (V)" onClick={stop(() => act('replay_options'))}>🔁 הצגת התשובות שוב <kbd>V</kbd></button>}
         {secondary && <button type="button" className="sx-rm-btn" disabled={busy} onClick={stop(() => act(secondary.action, undefined, secondary.confirm))}>{secondary.label} <kbd>S</kbd></button>}
         {live && <button type="button" className={`sx-rm-btn ${paused ? 'is-on' : ''}`} disabled={busy} aria-label="השהיה / המשך" title="השהיה / המשך (P)" onClick={stop(togglePause)}>⏸ <kbd>P</kbd></button>}
         {live && <button type="button" className={`sx-rm-btn ${state.showLeaderboard ? 'is-on' : ''}`} disabled={busy} aria-label="טבלה" title="טבלה (L)" onClick={stop(toggleBoard)}>🏆 <kbd>L</kbd></button>}
@@ -174,6 +176,7 @@ function Remote({ id }) {
               <dt>רווח / Enter / ←</dt><dd>הפעולה הבאה{primary?.label ? ` (${primary.label})` : ''}</dd>
               <dt>→</dt><dd>חזרה לשאלה הקודמת / לתחילת השאלה</dd>
               <dt>S</dt><dd>סגירה וחשיפה מיד</dd>
+              <dt>V</dt><dd>הצגת התשובות שוב (בתשובות עם אודיו או וידאו)</dd>
               <dt>P</dt><dd>השהיה / המשך</dd>
               <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
               <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>

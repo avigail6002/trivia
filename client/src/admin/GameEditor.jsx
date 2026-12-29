@@ -1,3 +1,4 @@
+import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
@@ -81,7 +82,7 @@ const normText = (t) => String(t || '').replace(/[\u200e\u200f]/g, '').replace(/
 const DIFF_FIELDS = [
   ['ניסוח', (q) => String(q.text || '').replace(/\s+/g, ' ').trim()],
   ['סוג', (q) => baseType(q.type)],
-  ['אפשרויות', (q) => (q.options || []).map((o) => String(o.text || '').trim())],
+  ['אפשרויות', (q) => (q.options || []).map((o) => [String(o.text || '').trim(), o.media?.file || ''].filter(Boolean).join(' '))],
   ['אחוזים', (q) => (q.options || []).map((o) => o.percent ?? null)],
   ['תשובה', (q) => [q.answer_value ?? null, q.unit || '']],
   ['טווח הדיוק', (q) => [q.scale ?? null, q.tolerance ?? null]],
@@ -1432,7 +1433,7 @@ function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected
   const t = qtype(it);   // הסוג בפועל – שאלת מספר / מילה באופן בום נראית כמו בום
   const locked = it.played;
   // answers – במשחק מוכן: התשובה הנכונה ליד השאלה, כדי לעבור ולאשר בלי לפתוח כל אחת
-  const hint = answerHint(q) || (answers && q.options?.length ? `✓ ${q.options.filter((o) => o.percent > 0).map((o) => o.text).join(' · ')}` : '');
+  const hint = answerHint(q) || (answers && q.options?.length ? `✓ ${q.options.map((o, i) => (o.percent > 0 ? optLabel(o, i) : '')).filter(Boolean).join(' · ')}` : '');
   const selTitle = selected ? 'ביטול הסימון' : 'סימון – שאלות שמוסיפים מהמאגר ייכנסו אחרי השאלה הזו';
   return (
     <li

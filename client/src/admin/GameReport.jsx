@@ -1,3 +1,4 @@
+import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -435,7 +436,7 @@ function QuestionsTab({ players, items, answers, settings, view, curQid, setQid,
         <div className="card">
           <QText it={it} />
           <p className="hint report-key">
-            {t === 'choice' && <>תשובות: {q.options.map((o, i) => `${i + 1}. ${o.text} (${o.percent ?? 0}%)`).join(' · ')}</>}
+            {t === 'choice' && <>תשובות: {q.options.map((o, i) => `${i + 1}. ${optLabel(o, i)} (${o.percent ?? 0}%)`).join(' · ')}</>}
             {t === 'number' && <>ערך האמת: <b>{fmtNum(q.answer_value)}{q.unit ? ` ${q.unit}` : ''}</b>{q.range_min != null && q.range_max != null ? ` · רמז: בין ${fmtNum(q.range_min)} ל-${fmtNum(q.range_max)}` : ''}</>}
             {t === 'word' && <>המילה: <b dir="auto">{q.word}</b>{q.code ? ` · מקישים ${q.code}` : ''}{q.decoys ? ` · אותיות מסיחות: ${[...q.decoys].join(' ')}` : ''}</>}
             {t === 'poll' && <>שואלים על תשובה {q.ask_option || 1}: {q.options[(q.ask_option || 1) - 1]?.text}{view.pollActual.has(curQid) ? ` · הצביעו בפועל ${Math.round(view.pollActual.get(curQid))}%` : ''}</>}

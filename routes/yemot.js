@@ -32,6 +32,7 @@ const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
 const game = require('../services/game');
+const { optLabel } = require('../services/questions');
 const { TEAM_NAMES } = require('../services/teams');
 const purchases = require('../services/purchases');
 const { bandOf } = require('../services/scoring');
@@ -382,7 +383,7 @@ function questionIntro(item, no, kind) {
   const parts = [];
   if (kind === 'vote') {
     parts.push(t('שאלת סקר'));
-    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${o.text}`))); }
+    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${optLabel(o, i)}`))); }
     parts.push(t('הקישו את בחירתכם'));
   } else if (kind === 'estimate') {
     const opt = q.options[(q.ask_option || 1) - 1];
@@ -400,7 +401,7 @@ function questionIntro(item, no, kind) {
     parts.push(t(wordPrompt(game.wordLen(q))));
   } else {
     parts.push(t(`שאלה ${no}`));
-    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${o.text}`))); }
+    if (READ_QUESTION) { parts.push(t(q.text)); q.options.forEach((o, i) => parts.push(t(`${i + 1} ${optLabel(o, i)}`))); }
     parts.push(t(`הקישו 1 עד ${q.options.length}`));
   }
   return parts;

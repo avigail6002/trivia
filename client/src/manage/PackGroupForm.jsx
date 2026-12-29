@@ -27,7 +27,7 @@ export default function PackGroupForm({ group, groups, packs, onClose, onSaved }
     for (const id of missing) {
       const pick = packs.find((p) => p.id === id)?.promo?.tease_id;
       api(`/api/admin/ideas/${id}`).then((d) => {
-        const list = d.questions.filter((q) => q.type === 'choice');
+        const list = d.questions.filter((q) => q.type === 'choice' && q.options.every((o) => o.text && !o.media));
         const q = pick === 0 ? null : list.find((x) => x.id === pick) || list[0];
         const top = q ? Math.max(...q.options.map((o) => Number(o.percent) || 0)) : 0;
         setTeases((t) => ({ ...t, [id]: q ? { text: q.text, options: q.options.map((o) => o.text), right: q.options.findIndex((o) => (Number(o.percent) || 0) === top) } : null }));

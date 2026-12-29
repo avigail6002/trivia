@@ -264,7 +264,7 @@ function questionRow(q) {
   row[3] = num(q.time_limit_sec);
   if (q.type === 'choice' || q.type === 'poll') {
     q.options.forEach((o, n) => {
-      row[FIXED.length + n * 2] = o.text;
+      row[FIXED.length + n * 2] = Q.optLabel(o, n);   // תשובה של תמונה / קטע בלי טקסט – "תמונה 1"
       if (q.type === 'choice') row[FIXED.length + 1 + n * 2] = num(o.percent);
     });
     if (q.type === 'poll') row[8] = num(q.ask_option);

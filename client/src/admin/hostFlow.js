@@ -59,6 +59,7 @@ function preAction(state, now) {
       ? { action: 'next', label: 'פתיחת שדה המוקשים', icon: '💣', cls: 'boom', hint: 'המתמודדים נכנסים לשדה – התורות רצים לבד' }
       : { action: 'next', label: 'פתיחת הבום', icon: '💥', cls: 'boom', hint: 'השחקנים יוכלו להתחיל לנחש' };
   }
+  if (pre?.tour) return { action: 'next', label: 'פתיחת המענה (2 שניות)', icon: '▶', hint: 'המסך מציג את התשובות אחת אחת. בסוף הסבב המענה נפתח לבד' };
   return { action: 'next', label: 'פתיחת המענה (2 שניות)', icon: '▶', hint: 'המענה ייפתח בעוד 2 שניות' };
 }
 

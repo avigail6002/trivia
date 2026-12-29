@@ -2892,3 +2892,16 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .cover-pick img { aspect-ratio: 360 / 176; height: auto; }
 .cover-pick span { display: block; padding: 7px 8px 8px; }
 .cover-pick button[aria-pressed="true"] { box-shadow: 0 0 0 3px #FF8A1F; }
+
+/* ---------- קובץ של תשובה (תמונה / אודיו / וידאו) – OptionMedia.jsx, ולוח המנחה ---------- */
+.qopt-media { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-inline-start: 38px; }
+.qopt-prev { display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: #0E1830; }
+.qopt-prev img { display: block; height: 72px; max-width: 128px; object-fit: contain; }
+.qopt-prev video { display: block; height: 110px; max-width: 200px; }
+.qopt-prev.is-audio { background: none; } .qopt-prev audio { height: 36px; max-width: 240px; }
+.qopt-media .alert { flex-basis: 100%; } .qopt-media .hint { margin: 0; }
+.ho-thumb { flex: none; width: 76px; height: 54px; object-fit: contain; border-radius: 8px; background: #0E1830; }
+.ho-thumb.is-wide { width: 150px; height: 86px; }
+.ho-audio { flex: none; width: 210px; height: 34px; }
+.hc-replay { white-space: nowrap; }
+@media (max-width: 700px) { .qopt-media { padding-inline-start: 0; } .ho-audio { width: 150px; } }

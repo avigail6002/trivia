@@ -511,9 +511,10 @@ function musicTick() {
     mus.step += 1;
   }
 }
+let ducked = false;   // מנגינת הרקע שותקת כשתשובה מתנגנת
 function applyMusic() {
   if (!ctx || ctx.state !== 'running') return;
-  const want = musicOn && musicLevel > 0;   // המנגינה נשלטת בנפרד מהצלילים
+  const want = musicOn && musicLevel > 0 && !ducked;   // המנגינה נשלטת בנפרד מהצלילים
   // החלפת סגנון (רגילה ↔ בום): המנגינה הקודמת דועכת והחדשה מתחילה מההתחלה
   if (mus && want && mus.style !== musicStyle) {
     const old = mus;
@@ -573,6 +574,7 @@ export const sound = {
     musicStyle = style === 'boom' ? 'boom' : 'calm';
     applyMusic();
   },
+  duck(on) { ducked = Boolean(on); applyMusic(); },
   // מצב הדגמה: צלילים ומנגינה פועלים כברירת מחדל, בלי לשנות את ההעדפה השמורה של מסך ההקרנה האמיתי
   demo: false,                 // מצב הדגמה – רמז ההפעלה נשאר עד הלחיצה
   // on=false – הדמיה שקטה (ההדמיה בדף הבית, עד שמפעילים צלילים). גם זה בלי לשמור העדפה

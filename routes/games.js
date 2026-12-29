@@ -122,7 +122,7 @@ router.get('/:id/host', handle(hostSnapshot));
 
 const ACTIONS = {
   start: 'start', chapter: 'openChapter', next: 'next', close: 'close', open_estimate: 'openEstimate',
-  reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume',
+  reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume', replay_options: 'replayOptions',
 };
 // אבטחה: בדיקת זכאות אחת לכל פעולה שמשנה את מצב המשחק (לא רק ב-start).
 // משחק נעול (טיוטה שבעליו בלי מנוי / כרטיס / קופון / ניסיון) – כל פעולה כזו מחזירה 402 והמשחק נשאר טיוטה נעולה.

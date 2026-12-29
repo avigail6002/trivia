@@ -1,3 +1,4 @@
+import { optLabel } from '../admin/optLabel.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
@@ -78,7 +79,7 @@ export default function Ideas() {
 
 function questionSummary(q) {
   const t = baseType(q.type);
-  if (t === 'choice' || t === 'poll') return (q.options || []).map((o) => o.text).join(' · ');
+  if (t === 'choice' || t === 'poll') return (q.options || []).map(optLabel).join(' · ');
   if (t === 'number') return `תשובה: ${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
   if (t === 'word') return `המילה: ${q.word || '—'}${q.code ? ` · מקישים ${q.code}` : ''}`;
   if (t === 'mines') {

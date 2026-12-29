@@ -27,7 +27,7 @@ const path = require('node:path');
 const { db, BRAND_DIR } = require('../db');
 const tz = require('../tz');
 const scoring = require('./scoring');
-const { toQuestion, BOOM_MAX } = require('./questions');
+const { toQuestion, BOOM_MAX, optionTour } = require('./questions');
 const mines = require('./mines');
 const teams = require('./teams');
 const { avatarOf } = require('./players');
@@ -335,6 +335,9 @@ const boomShowSec = (item) => item.question.show_sec ?? questionFlow.get().boom_
 // כרטיס "בום!" בתחילת שלב show של בום (0 = אין)
 const boomCardMs = (stage, item) => (stage === 'show' && isBoom(item) && boomShowSec(item) > 0 ? BOOM_CARD_MS : 0);
 
+// הסבב של הצגת התשובות (רק בשאלה אמריקאית עם אודיו / וידאו בתשובות), או null
+const tourOf = (item) => (item && item.question.type === 'choice' ? optionTour(item.question.options) : null);
+
 // כמה שניות נמשך כל שלב לפני המענה (0 = אין שלב כזה; ב-intro / media – עד הלחיצה של המנחה)
 function stageSec(stage, s, list, item) {
   const q = item.question;
@@ -347,7 +350,8 @@ function stageSec(stage, s, list, item) {
     // falls through
     case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
     // בשדה מוקשים options הן מאגר התשובות של הלוח – לא שלב "אפשרויות"
-    case 'options': return q.options.length && !isBoom(item) ? q.options_sec ?? s.options_sec ?? flow.options_sec : 0;
+    // תשובות עם אודיו / וידאו: השלב נמשך עד סוף הסבב – כל קטע מתנגן עד הסוף
+    case 'options': return q.options.length && !isBoom(item) ? tourOf(item)?.sec ?? q.options_sec ?? s.options_sec ?? flow.options_sec : 0;
     default: return 0;
   }
 }
@@ -775,6 +779,7 @@ function snapshot(id, { host = false } = {}) {
       next: stage === 'est_show' ? 'est_open' : stepAfter(stage, s, list, item),
       answers_at: answersAt(g, s, list, item),
       warning: questionFlow.get().warning,
+      tour: stage === 'options' ? tourOf(item)?.items ?? null : null,
     };
     const x = stage === 'intro' ? introOf(list, item) : null;
     if (x) {
@@ -811,7 +816,11 @@ function snapshot(id, { host = false } = {}) {
       n: i + 1,
       text: o.text,
       percent: q.type === 'choice' && (host || revealed) ? o.percent : null,
+      media: o.media || null,
     })),
+    // תשובות עם מדיה: המסך טוען את הקבצים מראש, כדי שיופיעו ויתנגנו בלי המתנה. can_replay – "הצגת התשובות שוב"
+    preload: hideText || q.type !== 'choice' ? [] : q.options.filter((o) => o.media).map((o) => ({ url: o.media.url, kind: o.media.kind })),
+    can_replay: ['options', 'open'].includes(stage) && Boolean(tourOf(item)),
     answer_value: q.type === 'number' && (host || revealed) ? q.answer_value : null,
     ask_option: q.type === 'poll' ? q.ask_option : null,
     target: q.type === 'boom' && (host || boomDone) ? (ch && ch.boom_target != null ? ch.boom_target : q.target) : null,
@@ -1411,6 +1420,19 @@ function next(id, { auto = false } = {}) {
   if (step === 'open') return openAnswers(sameItem ? g : { ...g, q_state: 'idle' }, 'open', s, list, item);
   if (step === 'teams') return tx(() => { prepareTeams(g, ch, s); enterStage(id, step, s, list, item); });
   enterStage(id, step, s, list, item);
+}
+
+// "הצגת התשובות שוב": סבב נוסף של השמעת / הקרנת התשובות. אם המענה כבר נפתח – הוא נעצר בזמן הסבב,
+// ונפתח שוב לזמן מלא אחריו (מי שכבר ענה – התשובה שלו נשמרת)
+function replayOptions(id) {
+  const g = mustGame(id);
+  mustLive(g);
+  notPaused(id);
+  const list = items(id);
+  const item = currentItem(g, list);
+  if (!['options', 'open'].includes(g.q_state) || !tourOf(item)) throw new GameError('אפשר להציג שוב רק תשובות עם אודיו או וידאו, לפני שהשאלה נסגרה');
+  clearTimer(id);
+  enterStage(id, 'options', settingsOf(g), list, item);
 }
 
 // all: נסגרה לפני סוף הטיימר כי כולם ענו (ראו checkAllAnswered)
@@ -3527,7 +3549,7 @@ module.exports = {
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
-  start, openChapter, next, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
+  start, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
   pause, resume, isPaused, setAutoRun,
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

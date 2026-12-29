@@ -10,6 +10,8 @@ import Modal from './Modal.jsx';
 import { HeatChip } from './HeatChip.jsx';
 import { useToast } from './Toast.jsx';
 import { removeDraft, saveDraft } from './drafts.js';
+import { MEDIA_MAX_BYTES, uploadMedia } from './uploadMedia.js';
+import OptionMedia from './OptionMedia.jsx';
 
 const PRESETS = [100, 70, 40, 10, 0];
 const DEFAULT_PERCENTS = [0, 0, 0, 0];   // שאלה חדשה מתחילה נקייה – כל התשובות 0%
@@ -124,7 +126,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
     // סוגים ישנים (מספר קבוצתי / מילה קבוצתית) נפתחים כשאלת מספר / מילה
     const type = baseType(question.type);
     const opts = question.options?.length && (type === 'choice' || type === 'poll')
-      ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0 }))
+      ? question.options.slice(0, MAX_OPTS).map((o) => ({ text: o.text ?? '', percent: o.percent ?? 0, media: o.media || null }))
       : blankOptions();
     setForm({
       ...EMPTY,
@@ -199,8 +201,8 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
   const validate = () => {
     if (!form.text.trim()) return bad('f_text', type === 'boom' ? 'יש לכתוב את סיפור המסגרת של שאלת הבום' : isWord ? 'יש לכתוב את הרמז' : 'יש לכתוב את נוסח השאלה');
     if (hasOptions) {
-      const empty = form.options.findIndex((o) => !o.text.trim());
-      if (empty >= 0) return bad('options', 'התשובה ריקה – מלאו אותה או הסירו אותה (✕)', `f_opt${empty}`, { idx: empty });
+      const empty = form.options.findIndex((o) => !o.text.trim() && !(isChoice && o.media));
+      if (empty >= 0) return bad('options', isChoice ? 'התשובה ריקה – כתבו טקסט, צרפו קובץ או הסירו אותה (✕)' : 'התשובה ריקה – מלאו אותה או הסירו אותה (✕)', `f_opt${empty}`, { idx: empty });
       if (form.options.length < MIN_OPTS) return bad('options', 'צריך לפחות שתי תשובות', null);
       if (form.options.length > MAX_OPTS) return bad('options', 'אפשר עד ארבע תשובות', null);
     }
@@ -296,7 +298,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       media: (type === 'boom' ? toMediaList(form.media).slice(0, 1).map((m) => ({ ...m, mode: 'before' })) : toMediaList(form.media))
         .map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.kind === 'image' ? Number(m.sec) || 0 : 0, caption: (m.caption || '').trim() })),
     };
-    if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent) }));
+    if (isChoice) body.options = form.options.map((o) => ({ text: o.text.trim(), percent: Number(o.percent), ...(o.media ? { media: { file: o.media.file, kind: o.media.kind, dur: o.media.dur } } : {}) }));
     if (isPoll) {
       body.options = form.options.map((o) => ({ text: o.text.trim() }));
       body.ask_option = Number(form.ask_option) || 1;
@@ -458,7 +460,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                 <div className="qopt-main">
                   <span className="opt-num">{i + 1}</span>
                   <input
-                    type="text" id={`f_opt${i}`} value={o.text} placeholder={`תשובה ${i + 1}`} aria-invalid={invalid(error, `f_opt${i}`)}
+                    type="text" id={`f_opt${i}`} value={o.text} placeholder={isChoice && o.media ? 'טקסט (לא חובה)' : `תשובה ${i + 1}`} aria-invalid={invalid(error, `f_opt${i}`)}
                     ref={(el) => { if (el && focusKey.current === o.key) { el.focus(); focusKey.current = null; } }}
                     onChange={(e) => setOpt(i, { text: e.target.value })}
                     onKeyDown={(e) => {
@@ -486,6 +488,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
                     >✕</button>
                   </span>
                 </div>
+                {isChoice && <OptionMedia n={i + 1} media={o.media} onChange={(media) => setOpt(i, { media })} />}
                 {isChoice && (
                   <div className="qopt-heat">
                     <input
@@ -514,6 +517,9 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
           })}
 
           <SaveError err={error} at="options" when={error?.idx == null} />
+          {isChoice && form.options.some((o) => o.media && o.media.kind !== 'image') && (
+            <p className="hint">במשחק המסך עובר תשובה אחר תשובה ומשמיע או מקרין כל קטע עד הסוף, ורק אז נפתח המענה. בלוח המנחה יש כפתור "הצגת התשובות שוב".</p>
+          )}
           <div className="options-foot">
             <button type="button" className="btn btn-outline btn-sm" disabled={form.options.length >= MAX_OPTS} onClick={addOption}>+ הוספת תשובה</button>
             {isChoice && <button type="button" className="btn btn-ghost btn-sm" onClick={sortHot}>מיון מהחם לקר ↓</button>}
@@ -1175,44 +1181,6 @@ function MediaFields({ form, setForm, isBoom }) {
 }
 
 const MEDIA_ORDER = { before: 0, with: 1, after: 2 };
-const MEDIA_MAX_BYTES = 500 * 1024 * 1024; // כמו בשרת (routes/questions.js)
-const STALL_MS = 45 * 1000;                // בלי שום התקדמות זמן כזה – ההעלאה נחשבת תקועה
-
-// העלאת קובץ מדיה עם דיווח התקדמות (fetch לא מדווח על התקדמות העלאה).
-// onProgress(0–100). נכשל אם אין התקדמות STALL_MS, כדי שהכפתור לא יישאר על "מעלה…" בלי סוף.
-// מחזיר { promise, abort }
-function uploadMedia(file, onProgress) {
-  const xhr = new XMLHttpRequest();
-  let stall = null;
-  let aborted = false;
-  const promise = new Promise((resolve, reject) => {
-    const fail = (msg) => { clearTimeout(stall); reject(new Error(msg)); };
-    const arm = () => {
-      clearTimeout(stall);
-      stall = setTimeout(() => { xhr.abort(); fail('ההעלאה נתקעה – אין חיבור יציב לשרת. נסי שוב, או מרשת אחרת'); }, STALL_MS);
-    };
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); arm(); };
-    xhr.upload.onload = () => { onProgress(100); arm(); }; // הקובץ נשלח – מחכים לתשובת השרת
-    xhr.onload = () => {
-      clearTimeout(stall);
-      let data = {};
-      try { data = JSON.parse(xhr.responseText); } catch { /* תשובה שאינה JSON */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else if (xhr.status === 401) reject(new Error('פג תוקף הכניסה. יש להתחבר מחדש'));
-      else if (xhr.status === 413) reject(new Error('הקובץ גדול מדי'));
-      else reject(new Error(data.error || 'העלאת הקובץ נכשלה'));
-    };
-    xhr.onerror = () => fail('ההעלאה נכשלה – בעיית חיבור לשרת. נסי שוב, או מרשת אחרת');
-    xhr.onabort = () => { if (aborted) fail('ההעלאה בוטלה'); };
-    xhr.open('POST', '/api/questions/media');
-    const fd = new FormData();
-    fd.append('file', file);
-    xhr.send(fd);
-    arm();
-  });
-  return { promise, abort: () => { aborted = true; xhr.abort(); } };
-}
-
 function MediaSlot({ slot, m, onChange }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);

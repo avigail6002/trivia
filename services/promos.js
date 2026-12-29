@@ -9,7 +9,7 @@ const HOME_MAX = 4;
 function teaser(pack) {
   const pick = pack.promo.tease_id;
   if (pick === 0) return null;
-  const list = ideas.packQuestions(pack.id).filter((q) => q.type === 'choice');
+  const list = ideas.packQuestions(pack.id).filter((q) => q.type === 'choice' && q.options.every((o) => o.text && !o.media));   // הטעימה בדף היא טקסט בלבד
   const q = list.find((x) => x.id === pick) || list[0];
   if (!q) return null;
   const best = Math.max(...q.options.map((o) => Number(o.percent) || 0));

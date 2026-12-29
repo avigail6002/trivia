@@ -69,6 +69,9 @@ function parseOptions(json) {
   }
 }
 
+// תשובה עם מדיה → השדה media (עם הכתובת), ובלי – שום שדה
+const optMediaOut = (m) => (m ? { media: { ...m, url: '/media/' + m.file } } : {});
+
 const numOrNull = (v) => (v == null ? null : Number(v));
 
 // ---------- מדיה מצורפת לשאלה ----------
@@ -118,6 +121,37 @@ const mediaJson = (list) => (list && list.length
   ? JSON.stringify(list.map((m) => ({ file: m.file, kind: m.kind, mode: m.mode, sec: m.sec || 0, ...(m.caption ? { caption: m.caption } : {}) })))
   : '');
 
+// ---------- תמונה / אודיו / וידאו בתוך תשובה (שאלה אמריקאית) ----------
+// נשמר בתוך התשובה עצמה: options = [{text, percent, media: {file, kind, dur}}]. התשובה יכולה להיות גם בלי טקסט.
+// dur – אורך הקטע בשניות (אודיו / וידאו), נמדד בדפדפן בזמן ההעלאה: לפיו השרת מתזמן את הסבב של הצגת התשובות (optionTour)
+const OPT_DUR_DEF = 10;
+const OPT_DUR_MAX = 180;
+function parseOptMedia(m) {
+  if (!m || typeof m !== 'object' || !MEDIA_FILE_RE.test(String(m.file || ''))) return null;
+  const kind = MEDIA_KINDS.includes(m.kind) ? m.kind : 'image';
+  const d = Math.round(Number(m.dur) * 10) / 10;
+  return { file: String(m.file), kind, ...(kind === 'image' ? {} : { dur: d > 0 ? Math.min(OPT_DUR_MAX, Math.max(0.5, d)) : OPT_DUR_DEF }) };
+}
+const isPlayable = (o) => Boolean(o && o.media && o.media.kind !== 'image');
+// איך קוראים לתשובה בלי טקסט (דוחות, אקסל, טלפון)
+const OPT_KIND_NAME = { image: 'תמונה', video: 'סרטון', audio: 'קטע' };
+const optLabel = (o, i) => (o && o.text) || (o && o.media ? `${OPT_KIND_NAME[o.media.kind]} ${i + 1}` : '');
+
+// הסבב של הצגת התשובות, כשיש תשובה עם אודיו / וידאו: התשובות מוצגות אחת אחת, וכל קטע מתנגן עד סופו.
+// מחזיר { items: [{at, ms}], sec } (אלפיות השנייה מתחילת השלב), או null כשאין מה לנגן
+const TOUR = { lead: 1000, still: 3000, gap: 1300, tail: 2500 };
+function optionTour(options) {
+  if (!Array.isArray(options) || !options.some(isPlayable)) return null;
+  let at = TOUR.lead;
+  const items = options.map((o) => {
+    const ms = isPlayable(o) ? Math.round(o.media.dur * 1000) : TOUR.still;
+    const x = { at, ms };
+    at += ms + TOUR.gap;
+    return x;
+  });
+  return { items, sec: Math.ceil((at + TOUR.tail) / 1000) };
+}
+
 // שורה מטבלת questions → Question לפי SPEC. שורה בסוג קבוצתי ישן (למשל מהארכיון) – כמו הסוג החדש
 function toQuestion(row) {
   if (!row) return null;
@@ -140,6 +174,7 @@ function toQuestion(row) {
     options: hasOptions ? parseOptions(row.options).map((o) => ({
       text: String(o.text ?? ''),
       percent: type === 'poll' || o.percent == null ? null : Number(o.percent),
+      ...optMediaOut(type === 'choice' ? parseOptMedia(o.media) : null),
     }))
       : mines ? parseOptions(row.options).map((o) => ({ text: String(o.text ?? ''), ok: Boolean(o.ok), why: String(o.why ?? '') }))
         : [],
@@ -225,8 +260,9 @@ function validate(input = {}) {
     options_sec: blank(input.options_sec) || !hasOptions ? null : Number(input.options_sec),
     options: hasOptions ? rawOptions
       .map((o) => (o && typeof o === 'object' ? o : { text: o }))
-      .filter((o) => clean(o.text) !== '')
-      .map((o) => ({ text: clean(o.text), percent: type === 'poll' ? null : parsePercent(o.percent) })) : [],
+      .map((o) => ({ ...o, media: type === 'choice' ? parseOptMedia(o.media) : null }))
+      .filter((o) => clean(o.text) !== '' || o.media)
+      .map((o) => ({ text: clean(o.text), percent: type === 'poll' ? null : parsePercent(o.percent), ...(o.media ? { media: o.media } : {}) })) : [],
     answer_value: null,
     unit: '',
     scale: 'percent',
@@ -250,6 +286,9 @@ function validate(input = {}) {
     const given = (Array.isArray(input.media) ? input.media : input.media ? [input.media] : [])
       .filter((m) => m && typeof m === 'object' && m.file);
     if (!mines && given.length > q.media.length) errors.push('אחד מקובצי המדיה אינו תקין, או שיש שני קבצים לאותו מועד');
+  }
+  if (type === 'choice' && rawOptions.some((o) => o && typeof o === 'object' && o.media && o.media.file && !parseOptMedia(o.media))) {
+    errors.push('הקובץ של אחת התשובות אינו תקין');
   }
   if (!q.text) errors.push(type === 'word' ? 'חסר נוסח השאלה (הרמז)' : 'חסר נוסח השאלה');
   if (!TYPES.includes(q.type)) errors.push('סוג השאלה חייב להיות אמריקאית, שאלת מספר, שאלת מילה, סקר, בום או שדה מוקשים');
@@ -599,7 +638,7 @@ function bulkUpdate(ids, input, { load, save }) {
 }
 
 module.exports = {
-  TYPES, TEAM_TYPES, LEGACY_TYPES, MODES, TEAM_SEC, NUMWORD_SEC_MAX, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, clean, parseOptions, parsePercent, parseNumber, parseBool,
+  TYPES, TEAM_TYPES, LEGACY_TYPES, MODES, TEAM_SEC, NUMWORD_SEC_MAX, SCALES, MIN_OPTIONS, MAX_OPTIONS, DEFAULT_TIME, MINES_CELLS, MINES_POOL, MEDIA_KINDS, MEDIA_MODES, BOOM_MAX, parseMedia, parseOptMedia, optionTour, optLabel, clean, parseOptions, parsePercent, parseNumber, parseBool,
   legacyType, modeOf, toQuestion, getQuestion, validate, insertQuestion, updateQuestion, ownerOf, COLUMNS, values, valuesFor, bulkUpdate,
   QuestionError, keepPlayed, releasePlayed, moveRefs, liveNow,
 };

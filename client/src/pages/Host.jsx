@@ -17,6 +17,7 @@ import {
 import PlayerIcon from '../components/PlayerIcon.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
+import { optLabel } from '../admin/optLabel.js';
 import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { sinceText } from '../screen/OnlinePanel.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
@@ -210,6 +211,9 @@ export default function Host() {
       case 'KeyF':
         if (state.game.status !== 'live') return;
         e.preventDefault(); togglePause(); break;
+      case 'KeyV':
+        if (!state.question?.can_replay || isPaused) return;
+        e.preventDefault(); act('replay_options'); break;
       case 'KeyR':
         if (state.game.status !== 'live') return;
         e.preventDefault(); toggleAuto(); break;
@@ -430,6 +434,11 @@ export default function Host() {
                   {primary.action && <kbd>רווח</kbd>}
                 </button>
               ) : <span className="hc-none">{game.status === 'ended' ? '🏆 הערב הסתיים' : 'אין פעולה ממתינה'}</span>}
+              {q?.can_replay && !isPaused && (
+                <button type="button" className="btn btn-outline btn-xl hc-replay" disabled={busy} title="הקטעים מוצגים שוב אחד אחד, ואחריהם נפתח המענה לזמן מלא. מי שכבר ענה – התשובה שלו נשמרת" onClick={(e) => { e.currentTarget.blur(); act('replay_options'); }}>
+                  <span className="ab-icon">🔁</span> הצגת התשובות שוב <kbd>V</kbd>
+                </button>
+              )}
               {/* המונה והשעון – רק בתוך פרק. לפני כן (טיוטה, לובי) הכפתור הראשי תופס את כל הרוחב */}
               {chapter && live && <div className="hc-live">
                 {['question', 'ready'].includes(phase) && !PRE.includes(state.stage) && !isTeamQ && (
@@ -892,6 +901,13 @@ function wordGuessText(r, tiles) {
   return s || '—';
 }
 
+// תשובה עם קובץ, בלוח המנחה: תמונה קטנה, או נגן לשמיעה מוקדמת
+function OptThumb({ media }) {
+  if (media.kind === 'image') return <img className="ho-thumb" src={media.url} alt="" />;
+  if (media.kind === 'video') return <video className="ho-thumb is-wide" src={media.url} muted controls preload="metadata" />;
+  return <audio className="ho-audio" src={media.url} controls preload="none" />;
+}
+
 function HostMedia({ media }) {
   return (
     <div className="host-media">
@@ -1083,7 +1099,8 @@ function ChoiceOptions({ options, responses }) {
       {rows.map((r) => (
         <li key={r.n} className={Number(r.percent) === hottest ? 'hottest' : ''}>
           <span className="opt-num">{r.n}</span>
-          <span className="ho-text">{r.text}</span>
+          {r.media && <OptThumb media={r.media} />}
+          <span className="ho-text">{optLabel(r, r.n - 1)}</span>
           {r.percent != null && <HeatChip percent={r.percent} />}
           <span className="dist">
             <span className="dist-row"><span className="dist-bar" style={{ width: `${(r.a / max) * 100}%` }} /><b>{r.a}</b></span>

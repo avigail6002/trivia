@@ -1,3 +1,4 @@
+import { optLabel } from '../admin/optLabel.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
@@ -12,7 +13,7 @@ import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, fmtNum } from '../admin/heat.
 // התשובה בקיצור – כדי לעבור על השאלות ולאשר בלי לפתוח כל אחת
 export function answerText(q) {
   const t = baseType(q.type);
-  if (t === 'choice') return (q.options || []).filter((o) => o.percent > 0).map((o) => (o.percent === 100 ? o.text : `${o.text} (${o.percent}%)`)).join(' · ');
+  if (t === 'choice') return (q.options || []).map((o, i) => ({ ...o, text: optLabel(o, i) })).filter((o) => o.percent > 0).map((o) => (o.percent === 100 ? o.text : `${o.text} (${o.percent}%)`)).join(' · ');
   if (t === 'number') return `${q.answer_value != null ? fmtNum(q.answer_value) : '—'}${q.unit ? ` ${q.unit}` : ''}`;
   if (t === 'word') return q.word || '—';
   if (t === 'poll') return `סקר: ${(q.options || []).map((o) => o.text).join(' · ')}`;

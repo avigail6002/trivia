@@ -1,3 +1,4 @@
+import { optLabel } from '../admin/optLabel.js';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -14,6 +15,7 @@ import {
 
 export { DIFFICULTY };
 
+const KIND_ICON = { image: '🖼', video: '🎬', audio: '🔊' };
 // תקציר התשובה לפי סוג השאלה
 export function OptionChips({ question }) {
   const type = baseType(question.type);
@@ -85,7 +87,7 @@ export function OptionChips({ question }) {
   }
   return (
     <div className="opt-chips">
-      {hottestFirst(options).map((o) => (
+      {hottestFirst(options.map((o, i) => ({ ...o, text: `${o.media ? KIND_ICON[o.media.kind] : ''} ${optLabel(o, i)}`.trim() }))).map((o) => (
         <HeatChip key={o.n} percent={o.percent ?? 0} text={o.text} showName={false} />
       ))}
     </div>

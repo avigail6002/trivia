@@ -235,7 +235,7 @@ function BoostForm({ pack, onClose, onSaved }) {
     });
     setError('');
     setQuestions([]);
-    if (pack.kind === 'game') api(`/api/admin/ideas/${pack.id}`).then((d) => setQuestions(d.questions.filter((q) => q.type === 'choice'))).catch(() => {});
+    if (pack.kind === 'game') api(`/api/admin/ideas/${pack.id}`).then((d) => setQuestions(d.questions.filter((q) => q.type === 'choice' && q.options.every((o) => o.text && !o.media)))).catch(() => {});
   }, [pack]);
 
   const send = async (body, done) => {
