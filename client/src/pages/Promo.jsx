@@ -128,11 +128,10 @@ function daysToShvat() {
 const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר ט"ו בשבט' : `עוד ${n} ימים`);
 
 // פרסומת צד באתר: באנר גבוה וצר באמצע גובה המסך, עם כל המשחקים המפורסמים – מתחלפים כל כמה שניות (נעצר במעבר עכבר ובפוקוס).
-// לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הביקור הבא. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
+// לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הרענון או הכניסה הבאה. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
 const THEME_PHOTO = { blossom: almond, rings: couple, candles };
-const SIDE_KEY = 'promo-side-off';
 const SLIDE_MS = 5000;
-const sideOff = () => { try { return Boolean(sessionStorage.getItem(SIDE_KEY)); } catch { return false; } };
+let sideOff = false;   // נסגרה ב-✕: נשארת סגורה במעבר בין דפי האתר, וחוזרת ברענון או בכניסה חדשה
 export function PromoSide({ c }) {
   const navigate = useNavigate();
   const list = usePromos();
@@ -160,7 +159,7 @@ export function PromoSide({ c }) {
     const id = `game-${list[cur].id}`;
     openPromo(e.currentTarget, id, () => navigate(`/ready-games#${id}`));
   };
-  const close = () => { setOff(true); try { sessionStorage.setItem(SIDE_KEY, '1'); } catch { /* גלישה פרטית */ } };
+  const close = () => { sideOff = true; setOff(true); };
   return (
     <aside
       className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}

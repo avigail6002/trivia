@@ -106,7 +106,6 @@ function LegalLink({ id, children }) {
   return <Link to={`/${id}`} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}>{children}</Link>;
 }
 
-// התחתית של האתר הציבורי: הדפים, הבלוג והמסמכים המשפטיים
 // "דברו איתנו": אייקון קבוע בפינה, בכל דפי האתר והאזור האישי. מבקר – לדף צור קשר, לקוח מחובר – לפנייה חדשה.
 // לא במסך המנחה (באמצע משחק), לא בניהול, ולא בדפי הפנייה עצמם
 const NO_FAB = /^\/(contact|tickets|host|admin)(\/|$)/;
@@ -132,21 +131,17 @@ export function ContactFab({ c }) {
 }
 
 const NO_AD = /^\/(ready-games|contact|pricing|terms|privacy|accessibility)(\/|$)/;   // פרסומת הצד – לא בדף של עצמה ולא בדפים שבאו אליהם לדבר אחר
+// תחתית האתר: לוגו, צור קשר, המסמכים וזכויות. שאר הדפים נמצאים בתפריט העליון
 export function SiteFooter({ c }) {
   const { pathname } = useLocation();
-  const pages = PAGES.filter((p) => c.pageShown(p.id));
   return (<>
     <ContactFab c={c} />
     {!NO_AD.test(pathname) && <PromoSide c={c} />}
     <footer className="ln-footer">
       <div className="ln-wrap ln-footer-in">
-        <Logo7Boom height={36} title="7-בום" />
-        <nav className="ln-footer-nav" aria-label="דפי האתר">
-          <Link to="/">{c.t('footer.links', 'home')}</Link>
-          {pages.map((p) => <Link key={p.id} to={p.path}>{c.t(`nav.${p.id}`)}</Link>)}
-          <Link to="/blog">{c.t('footer.links', 'blog')}</Link>
-        </nav>
-        <nav className="ln-footer-nav" aria-label="מסמכים">
+        <Link to="/" aria-label={c.t('footer.links', 'home')}><Logo7Boom height={36} title="7-בום" /></Link>
+        <nav className="ln-footer-nav" aria-label="קישורים בתחתית">
+          {c.pageShown('contact') && <Link to="/contact">{c.t('nav.contact')}</Link>}
           <LegalLink id="terms">{c.t('footer.links', 'terms')}</LegalLink>
           <LegalLink id="privacy">{c.t('footer.links', 'privacy')}</LegalLink>
           <LegalLink id="accessibility">הצהרת נגישות</LegalLink>

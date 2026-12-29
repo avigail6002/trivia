@@ -893,6 +893,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   .ln-header-in { justify-content: center; }
   .ln-nav { justify-content: center; }
   .ln-footer-in { flex-direction: column; text-align: center; }
+  .ln-footer-nav { justify-content: center; gap: .35rem 1.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
