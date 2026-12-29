@@ -82,7 +82,7 @@ export default function BlogAdmin() {
                 <td className="nowrap">{dateHe(p.published)}</td>
                 <td className="nowrap">{dateHe(p.updated)}</td>
                 <td className="row-actions">
-                  <Link to={`/admin/blog/${p.id}`} className="btn btn-ghost btn-sm">עריכה</Link>
+                  <Link to={`/admin/blog/${p.id}`} className="btn btn-outline btn-sm">עריכה</Link>
                   <a href={viewUrl(p)} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">{p.status === 'published' ? 'צפייה ↗' : 'תצוגה מקדימה ↗'}</a>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
                 </td>

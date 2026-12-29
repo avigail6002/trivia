@@ -176,7 +176,7 @@ export default function Coupons() {
                     ) : <span className="muted">ללא הגבלה</span>}
                   </td>
                   <td className="row-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => edit(c)}>עריכה</button>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => edit(c)}>עריכה</button>
                     <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(c)}>מחיקה</button>
                   </td>
                 </tr>

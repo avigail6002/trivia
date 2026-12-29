@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
 
 // אזור הניהול של המערכת (מנהלת בלבד): תפריט בשתי רמות – קבוצות, ומתחת הדפים של הקבוצה הפתוחה.
@@ -56,9 +56,18 @@ export default function Manage() {
   const waiting = useOutletContext()?.badge?.waiting || 0;
   const active = GROUPS.find((g) => g.pages.some((p) => inPage(pathname, p))) || GROUPS[0];
 
+  // בנייד הלשוניות נגללות לרוחב: הלשונית הפתוחה תמיד נראית
+  const nav = useRef(null);
+  useEffect(() => {
+    for (const el of nav.current?.querySelectorAll('.mnav-group.is-active, .mnav-page.active') || []) {
+      const box = el.parentElement;
+      if (box.scrollWidth > box.clientWidth) box.scrollLeft += el.getBoundingClientRect().left + el.offsetWidth / 2 - box.getBoundingClientRect().left - box.clientWidth / 2;
+    }
+  }, [pathname]);
+
   return (
     <div className="manage">
-      <nav className="mnav" aria-label="ניהול מערכת">
+      <nav ref={nav} className="mnav" aria-label="ניהול מערכת">
         <div className="mnav-groups">
           {GROUPS.map((g) => (
             <Link key={g.key} to={g.pages[0].to} className={`mnav-group${g === active ? ' is-active' : ''}`}

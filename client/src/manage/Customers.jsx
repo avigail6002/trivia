@@ -300,7 +300,7 @@ export function CustomerDetail() {
                   <td className="row-actions">
                     <Link className="btn btn-ghost btn-sm" to={`/games/${g.id}/edit`}>עורך</Link>
                     <Link className="btn btn-ghost btn-sm" to={`/games/${g.id}/report`}>דוח</Link>
-                    <Link className="btn btn-ghost btn-sm" to={`/host/${g.id}`}>לוח המנחה</Link>
+                    <Link className="btn btn-outline btn-sm" to={`/host/${g.id}`}>לוח המנחה</Link>
                   </td>
                 </tr>
               ))}

@@ -219,7 +219,7 @@ export default function Products() {
                   </label>
                 </td>
                 <td className="row-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing({ ...p, price: String(p.price_agorot / 100) })}>עריכה</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing({ ...p, price: String(p.price_agorot / 100) })}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(p)}>מחיקה</button>
                 </td>
               </tr>

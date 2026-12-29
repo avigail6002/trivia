@@ -9,6 +9,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
+import CategoryPicker from '../components/CategoryPicker.jsx';
 import BulkBar from '../components/BulkBar.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeOf } from '../admin/heat.js';
@@ -136,7 +137,7 @@ export default function IdeaPacks() {
       <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={groups} />
       {!mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
       <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
-      <PackForm item={editing} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
+      <PackForm item={editing} categories={[...new Set(packs.map((p) => p.category).filter(Boolean))].sort()} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
     </>
@@ -356,7 +357,7 @@ function BoostForm({ pack, onClose, onSaved }) {
   );
 }
 
-function PackForm({ item, onClose, onSaved }) {
+function PackForm({ item, categories, onClose, onSaved }) {
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -396,7 +397,7 @@ function PackForm({ item, onClose, onSaved }) {
       <div className="row">
         <div className="field">
           <label htmlFor="pk-cat">קטגוריה</label>
-          <input type="text" id="pk-cat" maxLength={60} value={f.category || ''} onChange={set('category')} />
+          <CategoryPicker key={item?.id || item?.kind || 'none'} id="pk-cat" value={f.category || ''} categories={categories} onChange={(category) => setF((x) => ({ ...x, category }))} />
         </div>
       </div>
       <label className="check-line">
@@ -420,7 +421,7 @@ export function IdeaPackDetail() {
 
   const reload = useCallback(() => api(`/api/admin/ideas/${id}`).then(setPack).catch((e) => setError(e.message)), [id]);
   useEffect(() => { reload(); }, [reload]);
-  useEffect(() => { api('/api/questions/categories').then(setCategories).catch(() => {}); }, []);
+  useEffect(() => { api('/api/admin/library').then((r) => setCategories(r.items.map((q) => q.category).filter(Boolean))).catch(() => {}); }, []);
 
   const remove = async (q) => {
     if (!(await confirm({ title: 'מחיקת שאלה', text: `למחוק מהרשימה את השאלה "${q.text}"?`, ok: 'מחיקה', tone: 'danger' }))) return;
@@ -491,7 +492,7 @@ export function IdeaPackDetail() {
                   {typeOf(q.type) === 'boom' ? '—' : typeOf(q.type) === 'mines' ? `${q.time_limit_sec}״ לתור` : `${q.time_limit_sec}״`}
                 </td>
                 <td className="row-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(q)}>עריכה</button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
                 </td>
               </tr>

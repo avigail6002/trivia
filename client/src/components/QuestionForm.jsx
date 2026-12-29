@@ -11,6 +11,7 @@ import { HeatChip } from './HeatChip.jsx';
 import { useToast } from './Toast.jsx';
 import { removeDraft, saveDraft } from './drafts.js';
 import { MEDIA_MAX_BYTES, uploadMedia } from './uploadMedia.js';
+import CategoryPicker from './CategoryPicker.jsx';
 import OptionMedia from './OptionMedia.jsx';
 
 const PRESETS = [100, 70, 40, 10, 0];
@@ -550,7 +551,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         <div className="field">
           <label htmlFor="f_category">קטגוריה</label>
           <CategoryPicker
-            key={openSeq} value={form.category || ''} categories={categories}
+            key={openSeq} id="f_category" value={form.category || ''} categories={categories}
             onChange={(v) => setForm((f) => ({ ...f, category: v }))}
           />
         </div>
@@ -599,50 +600,6 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
         )}
       </div>
     </Modal>
-  );
-}
-
-// ---------- קטגוריה: בחירה מהרשימה הקיימת, או הקלדת קטגוריה חדשה ----------
-const NEW_CAT = '__new__';
-function CategoryPicker({ value, categories, onChange }) {
-  const list = categories || [];
-  const [typing, setTyping] = useState(() => Boolean(value) && !list.includes(value));
-  const focusNow = useRef(false);
-  // קטגוריה שנטענה ואינה ברשימה (למשל מטיוטה) – מציגים אותה בשדה ההקלדה
-  useEffect(() => {
-    if (value && !list.includes(value)) setTyping(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-
-  if (typing) {
-    return (
-      <div className="cat-pick">
-        <input
-          type="text" id="f_category" value={value} placeholder="שם הקטגוריה החדשה"
-          ref={(el) => { if (el && focusNow.current) { el.focus(); focusNow.current = false; } }}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        {list.length > 0 && (
-          <button
-            type="button" className="btn btn-ghost btn-sm"
-            onClick={() => { setTyping(false); if (!list.includes(value.trim())) onChange(''); else onChange(value.trim()); }}
-          >מהרשימה</button>
-        )}
-      </div>
-    );
-  }
-  return (
-    <select
-      id="f_category" value={list.includes(value) ? value : ''}
-      onChange={(e) => {
-        if (e.target.value === NEW_CAT) { focusNow.current = true; setTyping(true); onChange(''); }
-        else onChange(e.target.value);
-      }}
-    >
-      <option value="">— ללא קטגוריה —</option>
-      {list.map((c) => <option key={c} value={c}>{c}</option>)}
-      <option value={NEW_CAT}>➕ קטגוריה חדשה…</option>
-    </select>
   );
 }
 

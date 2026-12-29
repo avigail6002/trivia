@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
 import { useConfirm } from './ConfirmDialog.jsx';
+import CategoryPicker from './CategoryPicker.jsx';
 import { DIFFICULTY, typeOf } from '../admin/heat.js';
 
 // עריכה מרוכזת: שינוי זמן מענה / קושי / קטגוריה / זמן הצגת תמונה לכל השאלות המסומנות.
@@ -88,13 +89,9 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
           {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </label>
-      <label className="bulk-field">קטגוריה
-        <input
-          list="bulk-cats" placeholder="ללא שינוי" value={category ?? ''}
-          onChange={(e) => setCategory(e.target.value === '' ? null : e.target.value)}
-        />
-        <datalist id="bulk-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-      </label>
+      <div className="bulk-field"><label htmlFor="bulk-cat">קטגוריה</label>
+        <CategoryPicker id="bulk-cat" keep="ללא שינוי" value={category} categories={categories} onChange={setCategory} />
+      </div>
       {withImages > 0 && (
         <label className="bulk-field" title="כמה זמן תמונה מצורפת מוצגת על המסך">🖼 זמן תמונה
           <select value={mediaSec} onChange={(e) => setMediaSec(e.target.value)}>
