@@ -2882,3 +2882,13 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   .ready-card:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(20,32,58,.08), 0 22px 44px rgba(20,32,58,.18); }
   .ready-card:hover .pack-cover { transform: scale(1.045); }
 }
+
+/* ניהול: התמונה של משחק מוכן – בטבלה, ובחלון הבחירה */
+.pack-thumb { position: relative; float: inline-start; width: 92px; aspect-ratio: 360 / 176; margin-inline-end: 12px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; cursor: pointer; background: #14233F; }
+.pack-thumb img, .cover-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pack-thumb span { position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,20,36,.78); color: #fff; font-size: .76rem; font-weight: 700; }
+.cover-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 4px; }
+.cover-pick button { padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; color: var(--navy); box-shadow: 0 0 0 1px #D8DEE8; font: 700 .92rem var(--font-body, inherit); }
+.cover-pick img { aspect-ratio: 360 / 176; height: auto; }
+.cover-pick span { display: block; padding: 7px 8px 8px; }
+.cover-pick button[aria-pressed="true"] { box-shadow: 0 0 0 3px #FF8A1F; }

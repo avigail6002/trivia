@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import GameEditor from '../admin/GameEditor.jsx';
 import { api } from '../api.js';
+import CoverPicker from './CoverPicker.jsx';
+import { coverSrc } from '../components/PackCover.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -25,6 +27,7 @@ export default function IdeaPacks() {
   const confirm = useConfirm();
   const [packs, setPacks] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [covering, setCovering] = useState(null);   // משחק שבוחרים לו תמונה
   const [boosting, setBoosting] = useState(null);
   const [groups, setGroups] = useState([]);
   const [grouping, setGrouping] = useState(null);   // {} – כותרת חדשה
@@ -122,10 +125,11 @@ export default function IdeaPacks() {
       {[['game', 'משחקים מוכנים'], ['list', 'רשימות שאלות']].map(([kind, title]) => {
         const rows = packs.filter((p) => p.kind === kind);
         return rows.length > 0 && (
-          <PackTable key={kind} title={title} rows={wait ? rows.filter((p) => !p.active) : rows} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onBoost={setBoosting} onRemove={remove} groups={groups} />
+          <PackTable key={kind} title={title} rows={wait ? rows.filter((p) => !p.active) : rows} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={groups} />
         );
       })}
       {!packs.length && <div className="card empty">עוד אין רשימות</div>}
+      <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
       <PackForm item={editing} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
@@ -142,7 +146,7 @@ function promoNote(p) {
 }
 
 // קבוצה אחת לפי הסדר שהלקוחות רואים: המוקפצים בראש, ואחריהם השאר. מסדרים בחצים או בגרירה, בתוך כל חלק
-function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onBoost, onRemove, groups = [] }) {
+function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onCover, onBoost, onRemove, groups = [] }) {
   const [drag, setDrag] = useState(null);
   const canSwap = (a, b) => !fixed && a && b && a.id !== b.id && a.boosted === b.boosted;
   const move = (from, to) => {
@@ -172,6 +176,11 @@ function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, on
                   <button type="button" className="icon-btn" title="למטה" aria-label={`${p.title} – למטה`} disabled={!canSwap(p, rows[i + 1])} onClick={() => move(i, i + 1)}>▼</button>
                 </td>
                 <td className="pack-name">
+                  {p.kind === 'game' && (
+                    <button type="button" className="pack-thumb" title="שינוי התמונה" aria-label={`${p.title} – שינוי התמונה`} onClick={() => onCover(p)}>
+                      <img src={coverSrc(p, p.promo?.cover)} alt="" loading="lazy" /><span>שינוי</span>
+                    </button>
+                  )}
                   <Link className="q-text" to={`/admin/ideas/${p.id}`}>{p.title}</Link>
                   {(p.boosted || p.home) && (
                     <div className="pack-boost">

@@ -1,4 +1,4 @@
-// תמונת השער של משחק מוכן: ציור לפי נושא המשחק (הציורים נבנים ב-tools/icons)
+// תמונת השער של משחק מוכן: מה שנבחר בניהול, ואם לא נבחר – ציור לפי נושא המשחק (הציורים נבנים ב-tools/icons)
 const FILES = import.meta.glob('../assets/covers/*.svg', { eager: true, query: '?url&no-inline', import: 'default' });
 
 // הנושא נקבע לפי מילים בשם, ואם אין – לפי הקטגוריה והתיאור. הראשון שמתאים
@@ -19,6 +19,21 @@ export function coverOf({ title = '', category = '', description = '' }) {
   return 'boom';
 }
 
+const fileOf = (name) => FILES[`../assets/covers/${name}.svg`];
+
+// הגלריה לבחירה בניהול. ציור חדש ב-assets/covers מופיע בה לבד (בלי שם – עם שם הקובץ)
+const NAMES = {
+  shvat: 'ט"ו בשבט', species: 'שבעת המינים', shvatkids: 'ט"ו בשבט לקטנים', purim: 'פורים', pesach: 'פסח', family: 'משפחה', simcha: 'שמחה',
+  duo: 'אש וקרח', kids: 'ילדים', tanach: 'תנ"ך', israel: 'ארץ ישראל', world: 'עולם', trees: 'עצים וצמחים', animals: 'בעלי חיים',
+  smart: 'חשיבה', numbers: 'מספרים', general: 'ידע כללי', boom: 'בום',
+};
+export const COVERS = [...new Set([...Object.keys(NAMES), ...Object.keys(FILES).map((f) => f.split('/').pop().slice(0, -4))])]
+  .filter(fileOf).map((id) => ({ id, name: NAMES[id] || id, src: fileOf(id) }));
+
+// cover: מה שנבחר בניהול – שם מהגלריה או תמונה שהועלתה. ריק (או ציור שכבר לא קיים) – לפי הנושא
+export const isUpload = (cover) => String(cover || '').startsWith('/blog-images/');
+export const coverSrc = (pack, cover = pack.cover) => (isUpload(cover) ? cover : fileOf(cover) || fileOf(coverOf(pack)));
+
 export default function PackCover({ pack }) {
-  return <img className="pack-cover" src={FILES[`../assets/covers/${coverOf(pack)}.svg`]} alt="" loading="lazy" draggable={false} />;
+  return <img className="pack-cover" src={coverSrc(pack)} alt="" loading="lazy" draggable={false} />;
 }

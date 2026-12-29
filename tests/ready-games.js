@@ -104,6 +104,24 @@ async function run() {
   r = await A.get('/api/ideas/games');
   check('הלקוח רואה את המשחק המוכן עם הרצף', r.data.length === 1 && r.data[0].flow.length === 5 && r.data[0].flow[2].question.type === 'boom', r.data);
 
+  // תמונת השער: מהגלריה, אוטומטית, או תמונה שהועלתה
+  {
+    const U = `/api/admin/ideas/${pack.id}/cover`;
+    const seen = async () => (await A.get('/api/ideas/games')).data.find((p) => p.id === pack.id)?.cover;
+    check('בלי בחירה – התמונה לפי הנושא', await seen() === '', await seen());
+    r = await admin.put(U, { cover: 'purim' });
+    check('תמונה מהגלריה – הלקוח רואה אותה', r.status === 200 && await seen() === 'purim', r.data);
+    await admin.put(`/api/admin/ideas/${pack.id}`, { title: r.data.title });
+    await admin.put(`/api/admin/ideas/${pack.id}/boost`, { on: false, promo: { title: 'x' } });
+    check('עריכת השם והפרסום לא מוחקות את התמונה', await seen() === 'purim', await seen());
+    r = await admin.put(U, { cover: 'https://x.test/a.png' });
+    check('כתובת חיצונית נדחית', r.status === 400 && await seen() === 'purim', r.data);
+    r = await A.put(U, { cover: 'boom' });
+    check('לקוח לא יכול לשנות תמונה', r.status >= 400 && await seen() === 'purim', r.status);
+    r = await admin.put(U, { cover: '' });
+    check('חזרה לאוטומטי', r.status === 200 && await seen() === '', r.data);
+  }
+
   // סדר והקפצה (ניהול ← רשימות רעיונות)
   const mk = async (title, extra = {}) => (await admin.post('/api/admin/ideas', { title, ...extra })).data;
   const L = [await mk('פסח'), await mk('חנוכה'), await mk('פורים'), await mk('כבוי', { active: false })];

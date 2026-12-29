@@ -360,13 +360,17 @@ router.delete('/blog/:id', handle((req) => {
 }));
 // תמונת שער (multipart: image) – PNG / JPEG / GIF עד 4MB. מומלץ 1200×630 (היחס של תצוגת השיתוף בגוגל ובוואטסאפ)
 const blogImageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } }).single('image');
-router.post('/blog/:id/image', handle(async (req, res) => {
+async function readImage(req, res, { minW, minH, hint }) {
   await new Promise((resolve, reject) => blogImageUpload(req, res, (err) => (err
     ? reject(bad(err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 4MB)' : 'העלאת התמונה נכשלה')) : resolve())));
   if (!req.file) throw bad('בחרו קובץ תמונה');
   const info = imageInfo(req.file.buffer);
   if (!info) throw bad('הקובץ צריך להיות תמונת JPG, PNG או GIF');
-  if (info.width < 200 || info.height < 100 || info.width > 6000 || info.height > 6000) throw bad('מידות התמונה אינן מתאימות (לפחות 200×100). מומלץ 1200×630');
+  if (info.width < minW || info.height < minH || info.width > 6000 || info.height > 6000) throw bad(`מידות התמונה אינן מתאימות (${hint})`);
+  return { file: req.file, info };
+}
+router.post('/blog/:id/image', handle(async (req, res) => {
+  const { info } = await readImage(req, res, { minW: 200, minH: 100, hint: 'לפחות 200×100. מומלץ 1200×630' });
   const name = 'blog-' + crypto.createHash('sha256').update(req.file.buffer).digest('hex').slice(0, 20) + info.ext;
   fs.writeFileSync(path.join(BLOG_DIR, name), req.file.buffer);
   const { after } = blogStore.setImage(req.params.id, { url: `/blog-images/${name}`, width: info.width, height: info.height });
@@ -773,6 +777,23 @@ router.put('/ideas/:id/boost', handle((req) => {
   const updated = ideas.setBoost(cur.id, req.body || {});
   log(req, updated.boosted || updated.home ? 'idea_pack_boost' : 'idea_pack_unboost', `idea_pack:${cur.id}`, { title: cur.title, until: updated.boost_until || undefined, home: updated.home || undefined, free_players: updated.free_players || undefined });
   return updated;
+}));
+
+// תמונת השער של משחק מוכן: { cover } – ציור מהגלריה, או '' – לפי הנושא. POST (multipart: image) – העלאת תמונה, נבחרת מיד
+const saveCover = (req, cover) => {
+  const cur = ideas.getPack(req.params.id);
+  if (!cur) throw nf('המשחק לא נמצא');
+  const updated = ideas.setCover(cur.id, cover);
+  log(req, 'idea_pack_cover', `idea_pack:${cur.id}`, { title: cur.title, cover: cover || 'auto' });
+  return updated;
+};
+router.put('/ideas/:id/cover', handle((req) => saveCover(req, req.body && req.body.cover)));
+router.post('/ideas/:id/cover', handle(async (req, res) => {
+  const { file, info } = await readImage(req, res, { minW: 300, minH: 150, hint: 'לפחות 300×150. מומלץ 720×352' });
+  if (mustReady(req).kind !== 'game') throw bad('תמונה יש רק למשחק מוכן');
+  const name = 'pack-' + crypto.createHash('sha256').update(file.buffer).digest('hex').slice(0, 20) + info.ext;
+  fs.writeFileSync(path.join(BLOG_DIR, name), file.buffer);
+  return saveCover(req, `/blog-images/${name}`);
 }));
 
 router.put('/ideas/:id', handle((req) => {

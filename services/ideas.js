@@ -153,6 +153,18 @@ function setBoost(id, { on = true, until = '', label = '', home, promo, free_pla
   return getPack(pack.id);
 }
 
+// תמונת השער של משחק מוכן (promo.cover): שם של ציור מהגלריה, ‎/blog-images/pack-… – תמונה שהועלתה, ריק – לפי הנושא (PackCover.jsx)
+const COVER = /^(?:[a-z][a-z0-9-]{0,30}|\/blog-images\/pack-[a-f0-9]{20}\.(?:png|jpg|gif))$/;
+function setCover(id, cover) {
+  const pack = getPack(id);
+  if (pack.kind !== 'game') throw fail('תמונה יש רק למשחק מוכן');
+  const value = String(cover ?? '');
+  if (value && !COVER.test(value)) throw fail('התמונה לא נמצאה בגלריה');
+  const { cover: old, ...promo } = pack.promo;   // eslint-disable-line no-unused-vars
+  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify(value ? { ...promo, cover: value } : promo), pack.id);
+  return getPack(pack.id);
+}
+
 const lastSort = (kind) => db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_packs WHERE kind = ?').get(kind).s;
 
 function createPack(p, { settings = {}, sourceGameId = null } = {}) {
@@ -476,7 +488,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };
