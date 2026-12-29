@@ -58,7 +58,7 @@ function home(c) {
     : '';
   const cards = c.section('promo') ? require('./promos').home() : [];
   const promo = cards.length
-    ? sec('promo', `<h2 class="ln-h2">${esc(c.t('promo.title'))}</h2>`, `<ul>${cards.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></li>`).join('')}</ul>`)
+    ? sec('promo', `<h2 class="ln-h2">${esc(c.t('promo.title'))}</h2>`, `<ul>${cards.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`)
     : '';
   return hero + promo + unique + features + explore + blogTeaser();
 }

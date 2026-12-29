@@ -920,7 +920,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (min-width: 860px) {
   .pr-cards[data-n="2"] { grid-template-columns: 1.3fr 1fr; }
   .pr-cards:is([data-n="3"], [data-n="4"]) { grid-template-columns: 1fr 1fr; }
-  .pr-cards[data-n="3"] .pr-card:first-child { grid-column: 1 / -1; }
+  .pr-cards[data-n="3"]:not(.is-odd) .pr-card:first-child { grid-column: 1 / -1; }
 }
 .pr-card {
   --pr-ink: #fff; --pr-edge: rgba(255, 170, 80, .34);
@@ -979,3 +979,27 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-take { min-height: 100vh; display: grid; place-content: center; padding: 1.5rem; font-size: 1.25rem; font-weight: 700; text-align: center; }
 @media (max-width: 560px) { .pr-chip em span { display: none; } .pr-go .ln-btn { width: 100%; text-align: center; } .pr-go small { width: 100%; text-align: center; } .ln-root .pr-chip { padding: .4rem 1.1rem; border-radius: 22px; } }
 @media (prefers-reduced-motion: reduce) { .pr-card *, .pr-card *::before, .pr-card *::after { animation: none !important; } .pr-petal, .pr-ember { opacity: .6; } }
+
+/* כמה משחקים תחת כותרת אחת: הבחירה בצד אחד, הטעימה והכפתור של המשחק שנבחר בצד השני */
+.pr-group { flex-direction: column; }
+.pr-cards .pr-group { grid-column: 1 / -1; }
+.pr-group .pr-body { flex: 1 1 0; }
+.pr-group .pr-art { z-index: -1; }
+@media (min-width: 860px) { .pr-cards.is-odd > :not(.pr-group):last-child { grid-column: 1 / -1; } }
+.pr-picks { width: 100%; display: grid; gap: .55rem; margin-top: .4rem; }
+.pr-pick {
+  font: inherit; text-align: start; cursor: pointer; color: #fff; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem 1rem; padding: .75rem 1.1rem;
+  border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .2); transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.pr-pick b { font-family: var(--ln-head); font-size: 1.1rem; }
+.pr-pick small { color: #CFC8B8; font-size: .92rem; }
+.pr-pick:hover { background: rgba(255, 255, 255, .13); }
+.pr-pick[aria-pressed="true"] { background: rgba(255, 170, 60, .16); border-color: #FFB54D; box-shadow: inset -4px 0 0 #FF9A2E; }
+.pr-side { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .7rem; padding: clamp(1.3rem, 3vw, 2.2rem); background: rgba(6, 8, 16, .42); border-top: 1px solid rgba(255, 255, 255, .12); animation: pr-in .35s ease-out; }
+.ln-root .pr-side-t { margin: 0; color: #fff; font-weight: 800; font-size: 1.4rem; }
+@keyframes pr-in { from { opacity: 0; transform: translateY(8px); } }
+@media (min-width: 860px) {
+  .pr-strip .pr-group { flex-direction: row; }
+  .pr-strip .pr-group .pr-side { border-top: 0; border-inline-start: 1px solid rgba(255, 255, 255, .12); justify-content: center; }
+  .pr-strip .pr-side .pr-go { margin-top: .4rem; }
+}

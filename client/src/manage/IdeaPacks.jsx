@@ -12,6 +12,7 @@ import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { BANK_TYPES, DIFFICULTY, QTYPES, baseType, typeOf } from '../admin/heat.js';
 import BoostTag, { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 import { THEMES } from '../components/PromoArt.jsx';
+import PackGroupForm from './PackGroupForm.jsx';
 import { PromoCard } from '../pages/Promo.jsx';
 import '../styles/landing.css';
 import { fmtDate } from '../components/format.js';
@@ -25,11 +26,13 @@ export default function IdeaPacks() {
   const [packs, setPacks] = useState([]);
   const [editing, setEditing] = useState(null);
   const [boosting, setBoosting] = useState(null);
+  const [groups, setGroups] = useState([]);
+  const [grouping, setGrouping] = useState(null);   // {} – כותרת חדשה
   const [wait, setWait] = useState(false);   // רק מה שעוד לא מפורסם
   const navigate = useNavigate();
   const waiting = packs.filter((p) => !p.active).length;
 
-  const reload = useCallback(() => api('/api/admin/ideas').then(setPacks).catch((e) => toast(e.message, 'error')), [toast]);
+  const reload = useCallback(() => Promise.all([api('/api/admin/ideas'), api('/api/admin/pack-groups')]).then(([p, g]) => { setPacks(p); setGroups(g); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
 
   const toggleActive = async (p) => {
@@ -51,6 +54,15 @@ export default function IdeaPacks() {
       setPacks(before);
       toast(err.message, 'error');
     }
+  };
+
+  const removeGroup = async (g) => {
+    if (!(await confirm({ title: 'לבטל את הכותרת המשותפת?', text: `המשחקים שתחת "${g.title}" נשארים, וחוזרים להופיע בנפרד ובלי הקפצה.`, ok: 'ביטול הכותרת', cancel: 'חזרה' }))) return;
+    try {
+      await api(`/api/admin/pack-groups/${g.id}`, { method: 'DELETE' });
+      toast('הכותרת בוטלה');
+      reload();
+    } catch (err) { toast(err.message, 'error'); }
   };
 
   const remove = async (p) => {
@@ -75,6 +87,7 @@ export default function IdeaPacks() {
           </p>
         </div>
         <div className="actions">
+          {packs.filter((p) => p.kind === 'game').length > 1 && <button type="button" className="btn btn-outline" onClick={() => setGrouping({})}>+ כותרת לכמה משחקים</button>}
           <button type="button" className="btn btn-outline" onClick={() => setEditing({ ...EMPTY, active: false })}>+ רשימת שאלות</button>
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY, kind: 'game', active: false })}>+ משחק מוכן חדש</button>
         </div>
@@ -85,15 +98,36 @@ export default function IdeaPacks() {
           <button type="button" className={wait ? 'on' : ''} aria-pressed={wait} onClick={() => setWait(true)}>לא מפורסמים ({waiting})</button>
         </div>
       )}
+      {groups.length > 0 && (
+        <section className="pack-group" aria-label="כותרות משותפות">
+          <h2>כותרות משותפות</h2>
+          <div className="card">
+            {groups.map((g) => (
+              <div key={g.id} className="group-row">
+                <div>
+                  <b>{g.title}</b>
+                  <div className="sub-note">{g.games.map((x) => `${x.title}${x.active ? '' : ' (לא מפורסם)'}`).join(' · ')}</div>
+                  <small>{[g.on && 'בראש דף המשחקים', g.home && 'בדף הבית'].filter(Boolean).join(' וגם ') || 'בלי הקפצה'}{g.until && (g.on || g.home) ? `, עד ${fmtDate(`${g.until}T00:00`)}` : ''}</small>
+                </div>
+                <div className="actions">
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setGrouping(g)}>עריכה</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => removeGroup(g)}>ביטול הכותרת</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {wait && !waiting && <div className="card empty">הכול מפורסם</div>}
       {[['game', 'משחקים מוכנים'], ['list', 'רשימות שאלות']].map(([kind, title]) => {
         const rows = packs.filter((p) => p.kind === kind);
         return rows.length > 0 && (
-          <PackTable key={kind} title={title} rows={wait ? rows.filter((p) => !p.active) : rows} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onBoost={setBoosting} onRemove={remove} />
+          <PackTable key={kind} title={title} rows={wait ? rows.filter((p) => !p.active) : rows} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onBoost={setBoosting} onRemove={remove} groups={groups} />
         );
       })}
       {!packs.length && <div className="card empty">עוד אין רשימות</div>}
       <PackForm item={editing} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
+      <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
     </>
   );
@@ -108,7 +142,7 @@ function promoNote(p) {
 }
 
 // קבוצה אחת לפי הסדר שהלקוחות רואים: המוקפצים בראש, ואחריהם השאר. מסדרים בחצים או בגרירה, בתוך כל חלק
-function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onBoost, onRemove }) {
+function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onBoost, onRemove, groups = [] }) {
   const [drag, setDrag] = useState(null);
   const canSwap = (a, b) => !fixed && a && b && a.id !== b.id && a.boosted === b.boosted;
   const move = (from, to) => {
@@ -145,6 +179,7 @@ function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, on
                       <small>{promoNote(p)}</small>
                     </div>
                   )}
+                  {groups.filter((g) => g.id === p.promo?.group).map((g) => <span key={g.id} className="badge">תחת הכותרת: {g.title}</span>)}
                   {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
                   {p.description && <div className="sub-note">{p.description}</div>}
                 </td>

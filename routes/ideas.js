@@ -12,6 +12,7 @@ router.get('/', (req, res) => {
 router.get('/games', (req, res) => {
   res.json(ideas.listPacks({ activeOnly: true, kind: 'game' }).map((p) => ({
     ...p,
+    group: p.promo.group ? require('../services/packGroups').get(p.promo.group) : null,   // כותרת משותפת לכמה משחקים
     settings: undefined, promo: undefined, home: undefined, on_home: undefined,
     flow: ideas.packQuestions(p.id).map((q, i) => ({ position: i + 1, chapter: q.chapter, question: { type: q.type, text: q.text } })),
   })));

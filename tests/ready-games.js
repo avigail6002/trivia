@@ -320,6 +320,41 @@ async function run() {
     await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: false, promo: { pricing: false } });
     check('הסתרה מדף המחירים', (await pub('/api/public/landing')).free_games.length === 0);
   }
+
+  // כותרת משותפת לכמה משחקים
+  {
+    const pub = async (u) => (await fetch(BASE + u)).json();
+    const all = async () => (await admin.get('/api/admin/ideas')).data;
+    const ids = (await all()).filter((p) => ['ארץ ישראל', 'עולם וטבע', 'שבע ברכות'].includes(p.title)).map((p) => p.id);
+    const U = '/api/admin/pack-groups';
+    const body = { title: 'ט"ו בשבט', text: 'שלושה משחקים', theme: 'blossom', label: 'לט"ו בשבט', until: '2099-01-20', on: true, home: true, ids };
+    check('כותרת – רק למנהלת', [401, 403].includes((await A.post(U, body)).status) && [401, 403].includes((await A.get(U)).status));
+    check('כותרת – קלט לא תקין', (await admin.post(U, { ...body, title: '' })).status === 400 && (await admin.post(U, { ...body, ids: ids.slice(0, 1) })).status === 400
+      && (await admin.post(U, { ...body, ids: [ids[0], 999999] })).status === 400 && (await admin.post(U, { ...body, until: '2020-01-01' })).status === 400);
+    check('קלט שנדחה לא משאיר כותרת', (await admin.get(U)).data.length === 0);
+    r = await admin.post(U, body);
+    const g = r.data;
+    check('כותרת נוצרה', r.status === 201 && g.games.length === 3 && g.on && g.home && g.until === '2099-01-20' && g.label === 'לט"ו בשבט', g);
+    const mine = (l) => l.filter((x) => x.games || ids.includes(x.id));
+    check('משחקים לא מפורסמים – לא מוצגים', mine(await pub('/api/public/promos')).length === 0);
+    await admin.put(`/api/admin/ideas/${ids[0]}`, { active: true });
+    let h = mine(await pub('/api/public/promos'));
+    check('משחק מפורסם אחד – כרטיס רגיל', h.length === 1 && h[0].id === ids[0] && !h[0].games, h);
+    await admin.put(`/api/admin/ideas/${ids[1]}`, { active: true });
+    h = mine(await pub('/api/public/promos'));
+    check('שניים – כרטיס אחד עם הכותרת', h.length === 1 && h[0].id === `g${g.id}` && h[0].title === 'ט"ו בשבט' && h[0].theme === 'blossom' && h[0].games.length === 2 && h[0].games[0].tease && h[0].games.map((x) => x.id).join() === ids.slice(0, 2).join(), h);
+    const cust = (await A.get('/api/ideas/games')).data.filter((p) => ids.includes(p.id));
+    check('אצל הלקוחות – הכותרת על כל משחק', cust.length === 2 && cust.every((p) => p.group?.title === 'ט"ו בשבט' && p.boosted && p.promo === undefined), cust);
+    // עריכת הפרסום של משחק אחד לא מוציאה אותו מהכותרת
+    await admin.put(`/api/admin/ideas/${ids[1]}/boost`, { on: true, home: true, label: 'לט"ו בשבט', promo: { title: 'שם אחר' } });
+    check('עריכת משחק – נשאר בכותרת', (await admin.get(U)).data[0].games.length === 3);
+    r = await admin.put(`${U}/${g.id}`, { ...body, title: 'חדש', ids: ids.slice(1) });
+    const out = (await all()).find((p) => p.id === ids[0]);
+    check('משחק שיצא – יורד מההבלטה ונשאר מפורסם', r.data.title === 'חדש' && r.data.games.length === 2 && !out.boosted && !out.home && out.active && !out.promo.group, out);
+    check('כותרת שלא קיימת', (await admin.put(`${U}/999`, body)).status === 404 && (await admin.api('DELETE', `${U}/999`)).status === 404);
+    await admin.api('DELETE', `${U}/${g.id}`);
+    check('ביטול הכותרת – המשחקים נשארים', (await admin.get(U)).data.length === 0 && (await all()).filter((p) => ids.includes(p.id) && !p.promo.group && !p.boosted && !p.home).length === 3);
+  }
 }
 
 startServer()

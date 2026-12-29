@@ -1,6 +1,7 @@
 // פרסום משחקים מוכנים למבקרים באתר: הרצועה בדף הבית, הכרטיס בתוך מאמר בבלוג והשורה בדף ההרשמה.
 // ההגדרות – על המשחק המוכן עצמו (idea_packs: home, promo, free_players), ונערכות בניהול ← רשימות רעיונות ← "הקפצה ופרסום"
 const ideas = require('./ideas');
+const groups = require('./packGroups');
 
 const HOME_MAX = 4;
 
@@ -21,7 +22,11 @@ const view = (p) => ({
   label: p.boost_label, free_players: p.free_players, questions: p.question_count || 0, tease: teaser(p),
 });
 
-const home = () => ideas.listPacks({ activeOnly: true, kind: 'game' }).filter((p) => p.on_home && p.question_count).slice(0, HOME_MAX).map(view);
+// כמה משחקים תחת כותרת אחת – כרטיס אחד: { id: 'g1', games: [...] }
+const home = () => groups.collect(ideas.listPacks({ activeOnly: true, kind: 'game' }).filter((p) => p.on_home && p.question_count)).slice(0, HOME_MAX)
+  .map((x) => (x.pack ? view(x.pack) : {
+    id: `g${x.group.id}`, title: x.group.title, name: x.group.title, text: x.group.text, theme: x.group.theme, label: x.games[0].boost_label, games: x.games.map(view),
+  }));
 
 // משחק מוכן פעיל אחד, גם אחרי שהפרסום בדף הבית נגמר (מאמר נשאר באתר כל השנה)
 function card(id) {

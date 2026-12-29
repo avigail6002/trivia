@@ -2836,3 +2836,20 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 /* פופאפ בטלפון: כפתורי התחתית יורדים שורה במקום להיחתך */
 @media (max-width: 640px) { .dialog-foot { flex-wrap: wrap; } }
 .table .row-actions .btn + .btn { margin-inline-start: 6px; }
+/* כמה משחקים מוכנים תחת כותרת אחת */
+.game-group { margin: 22px 0; padding: 20px 22px 22px; border-radius: 20px; border: 1px solid var(--line); background: #fff; }
+.boosted-games .game-group { margin: 0 0 18px; }
+.game-group.is-boosted { border: 2px solid #FF9A2E; background: linear-gradient(200deg, #FFF3DE, #FFFDF7 55%); box-shadow: 0 10px 28px rgba(255, 138, 31, .18); }
+.game-group > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 14px; }
+.game-group > header h3 { margin: 0; font-family: var(--font-head); font-size: 1.6rem; color: var(--navy); }
+.game-group > header p { flex-basis: 100%; margin: 0; color: var(--muted); }
+.game-group .pack-cards { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.game-group .pack-card { box-shadow: none; }
+.group-pick { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: 260px; overflow: auto; }
+.group-pick li { padding: 8px 12px; }
+.group-pick li + li { border-top: 1px solid var(--line); }
+.group-pick .check-line { justify-content: flex-start; }
+.group-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.group-row + .group-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.group-row b { font-size: 1.1rem; }
+.group-row .actions { display: flex; gap: 6px; flex-wrap: wrap; }

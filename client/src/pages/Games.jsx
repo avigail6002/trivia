@@ -90,7 +90,27 @@ export default function Games() {
 
   const boosted = ready.filter((p) => p.boosted);   // הוקפצו בניהול – בראש הדף
   const others = ready.filter((p) => !p.boosted);
-  const card = (p) => <ReadyCard key={p.id} pack={p} busy={taking === p.id} onTake={() => take(p)} />;
+  const card = (p, inGroup = false) => <ReadyCard key={p.id} pack={p} inGroup={inGroup} busy={taking === p.id} onTake={() => take(p)} />;
+  // משחקים עם כותרת משותפת (נקבעת בניהול) – מקטע אחד; השאר ברשת הרגילה, לפי הסדר
+  const blocks = (list) => {
+    const out = [];
+    for (const p of list) {
+      const games = p.group ? list.filter((x) => x.group?.id === p.group.id) : [];
+      if (games.length > 1) { if (games[0] === p) out.push({ group: p.group, games }); continue; }
+      if (!out.length || out[out.length - 1].group) out.push({ games: [] });
+      out[out.length - 1].games.push(p);
+    }
+    return out.map((b) => (b.group ? (
+      <section key={`g${b.group.id}`} className={`game-group ${b.games[0].boosted ? 'is-boosted' : ''}`} aria-label={b.group.title}>
+        <header>
+          <h3>{b.group.title}</h3>
+          {b.games[0].boosted && <BoostTag label={b.games[0].boost_label} />}
+          {b.group.text && <p>{b.group.text}</p>}
+        </header>
+        <div className="pack-cards">{b.games.map((p) => card(p, true))}</div>
+      </section>
+    ) : <div key={b.games[0].id} className="pack-cards">{b.games.map((p) => card(p))}</div>));
+  };
 
   return (
     <>
@@ -129,7 +149,7 @@ export default function Games() {
 
       {boosted.length > 0 && (
         <section className="boosted-games" aria-label="משחקים מוכנים מומלצים">
-          <div className="pack-cards">{boosted.map(card)}</div>
+          {blocks(boosted)}
         </section>
       )}
 
@@ -193,9 +213,7 @@ export default function Games() {
         <section className="ready-games" aria-labelledby="ready-title">
           <h2 id="ready-title">משחקים מוכנים</h2>
           <p className="subtitle">ערב שלם – שאלות, פרקים ובומים – מוכן להפעלה. המשחק נוסף למשחקים שלכם, ואפשר לערוך בו הכול</p>
-          <div className="pack-cards">
-            {others.map(card)}
-          </div>
+          {blocks(others)}
         </section>
       )}
     </>
@@ -203,10 +221,10 @@ export default function Games() {
 }
 
 // כרטיס של משחק מוכן. מוקפץ (בניהול ← רשימות רעיונות) – מודגש, עם הכיתוב שנבחר
-function ReadyCard({ pack: p, busy, onTake }) {
+function ReadyCard({ pack: p, inGroup = false, busy, onTake }) {
   return (
-    <article className={`card pack-card ${p.boosted ? 'is-boosted' : ''}`}>
-      {p.boosted && <BoostTag label={p.boost_label} />}
+    <article className={`card pack-card ${p.boosted && !inGroup ? 'is-boosted' : ''}`}>
+      {p.boosted && !inGroup && <BoostTag label={p.boost_label} />}
       {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
       <h3>{p.title}</h3>
       <div className="gc-meta">

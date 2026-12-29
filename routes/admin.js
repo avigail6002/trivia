@@ -750,6 +750,22 @@ router.put('/ideas/order', handle((req) => {
   return out;
 }));
 
+// כותרת משותפת לכמה משחקים מוכנים (services/packGroups.js)
+const groups = require('../services/packGroups');
+const saveGroup = (req, id) => {
+  const g = groups.save(id, req.body || {});
+  log(req, 'idea_pack_group', `pack_group:${g.id}`, { title: g.title, count: g.games.length });
+  return g;
+};
+router.get('/pack-groups', handle(() => groups.list()));
+router.post('/pack-groups', handle((req, res) => { const g = saveGroup(req, null); res.status(201); return g; }));
+router.put('/pack-groups/:id', handle((req) => saveGroup(req, Number(req.params.id))));
+router.delete('/pack-groups/:id', handle((req) => {
+  const g = groups.remove(req.params.id);
+  log(req, 'idea_pack_ungroup', `pack_group:${g.id}`, { title: g.title });
+  return { ok: true };
+}));
+
 // הקפצה לראש ופרסום בדף הבית: { on, until, label, home, promo: {title, text, cta, theme, tease_id}, free_players }
 router.put('/ideas/:id/boost', handle((req) => {
   const cur = ideas.getPack(req.params.id);
