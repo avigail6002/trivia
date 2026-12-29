@@ -122,25 +122,33 @@ function daysToShvat() {
 }
 const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר ט"ו בשבט' : `עוד ${n} ימים`);
 
-// פרסומת צד קטנה באתר: המשחק של העונה (המפורסם הראשון). לחיצה – הדף ‎/ready-games. נסגרת ב-✕ עד הביקור הבא
+// פרסומת צד באתר, באנר גבוה וצר באמצע גובה המסך: המשחק של העונה (המפורסם הראשון). בחלון שאין בו מקום לצד התוכן היא מתקפלת בגלילה ללשונית, ובטלפון – פס נמוך בתחתית. לחיצה – הדף ‎/ready-games. נסגרת ב-✕ עד הביקור הבא
 const THEME_COVER = { rings: 'duo', candles: 'shabbat' };
 const SIDE_KEY = 'promo-side-off';
 const sideOff = () => { try { return Boolean(sessionStorage.getItem(SIDE_KEY)); } catch { return false; } };
 export function PromoSide({ c }) {
   const [p] = usePromos();
   const [off, setOff] = useState(sideOff);
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    const on = () => setDown(window.scrollY > 240);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
   if (off || !p || !c.section('promo') || !c.show('promo.chip')) return null;
   const days = p.theme === 'blossom' ? daysToShvat() : null;
   const img = p.cover || THEME_COVER[p.theme];
   const close = () => { setOff(true); try { sessionStorage.setItem(SIDE_KEY, '1'); } catch { /* גלישה פרטית */ } };
   return (
-    <aside className="pr-ad" aria-label={c.t('nav.promo')}>
+    <aside className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}>
       <Link to="/ready-games">
-        <img src={!img && p.theme === 'blossom' ? almond : coverSrc({ title: p.name }, img || '')} alt="" width="560" height="300" />
+        <img src={!img && p.theme === 'blossom' ? almond : coverSrc({ title: p.name }, img || '')} alt="" width="400" height="640" />
         <span className="pr-ad-body">
-          <small>משחק מוכן{days === null ? '' : ` · ${daysText(days)}`}</small>
+          <small>{days === null ? p.label || BOOST_DEFAULT : daysText(days)}</small>
           <b>{p.name}</b>
-          <span className="pr-ad-go">{c.t('promo.chip')}<i aria-hidden="true">←</i></span>
+          <span className="pr-ad-text">{p.games ? 'משחקי טריוויה מוכנים' : 'משחק טריוויה מוכן'}</span>
+          <span className="pr-ad-go">{c.t('promo.chip')}</span>
         </span>
       </Link>
       <button type="button" onClick={close} aria-label="סגירת הפרסומת">✕</button>

@@ -1088,34 +1088,42 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; height: 54px; padding: 0 8px; } .ln-fab svg { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } .ln-fab:hover .ln-fab-d { animation: none; } }
 
-/* פרסומת צד קטנה: המשחק של העונה */
-.pr-ad { position: fixed; z-index: 39; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); width: 224px; animation: pr-ad-in .7s 1.2s cubic-bezier(.2, .9, .3, 1.15) both; }
+/* פרסומת צד: באנר גבוה וצר, באמצע גובה המסך (Promo.jsx – PromoSide) */
+.pr-ad { position: fixed; z-index: 39; right: 14px; top: calc(50% + 34px); translate: 0 -50%; width: clamp(136px, calc((100vw - 1152px) / 2 - 24px), 190px); height: min(500px, calc(100vh - 120px)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); animation: pr-ad-in .8s 1s cubic-bezier(.2, .9, .3, 1.1) both; }
 .ln-root .pr-ad a {
-  display: block; overflow: hidden; border-radius: 20px; color: var(--ln-ink, #16233A); text-decoration: none; border: 2px solid transparent;
-  background: linear-gradient(#FFFDF8, #FFFDF8) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 14px 34px rgba(8, 14, 28, .26); transition: transform .25s, box-shadow .25s;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; overflow: hidden; border-radius: 16px; color: #fff; text-align: center; text-decoration: none;
+  border: 2px solid transparent; background: linear-gradient(#0E1A30, #0E1A30) padding-box, linear-gradient(180deg, #4FB3E8, #9CCFF0 30%, #FFB02A 65%, #FF5A0A) border-box; box-shadow: 0 16px 38px rgba(8, 14, 28, .34);
 }
-.pr-ad img { display: block; width: 100%; height: 104px; object-fit: cover; }
-.pr-ad-body { display: grid; gap: .1rem; padding: .6rem .9rem .75rem; line-height: 1.25; }
-.pr-ad small { color: #A8480A; font-weight: 700; font-size: .88rem; }
-.pr-ad b { font: 800 1.12rem/1.2 var(--ln-head); color: #16233A; text-wrap: balance; }
-.pr-ad-go { margin-top: .2rem; font-weight: 700; font-size: .95rem; color: #1D5C99; }
-.pr-ad-go i { display: inline-block; font-style: normal; margin-inline-start: .35rem; transition: transform .2s; }
-.pr-ad button { position: absolute; top: 9px; left: 9px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(14, 23, 41, .72); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
-.pr-ad button::after { content: ''; position: absolute; inset: -8px; }
+.pr-ad img { position: absolute; inset: 0; width: 100%; height: 72%; object-fit: cover; transition: scale .8s cubic-bezier(.2, .8, .3, 1); }
+.pr-ad a::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, transparent 38%, rgba(14, 26, 48, .75) 58%, #0E1A30 71%); }
+.pr-ad-body { position: relative; z-index: 2; display: grid; justify-items: center; gap: .3rem; padding: 0 .7rem 1rem; line-height: 1.25; }
+.pr-ad small { padding: .1rem .7rem; border-radius: 99px; background: #FFC247; color: #331300; font-weight: 800; font-size: .88rem; }
+.pr-ad b { font: 900 clamp(1.45rem, 1.8vw, 1.85rem)/1.08 var(--ln-head); text-wrap: balance; }
+.pr-ad-text { font-size: .98rem; color: #DCE4EF; text-wrap: balance; }
+.pr-ad-go { margin-top: .5rem; padding: .42rem .9rem; border-radius: 99px; background: linear-gradient(100deg, #F2C14E, #FF8A1F); color: #2A1000; font: 800 1rem var(--ln-head); white-space: nowrap; }
+.pr-ad button { position: absolute; z-index: 3; top: 10px; left: 10px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(14, 23, 41, .72); color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
+.pr-ad button::after { content: ''; position: absolute; inset: -9px; }
 .pr-ad button:hover { background: #0E1729; }
-@media (hover: hover) { .ln-root .pr-ad a:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(8, 14, 28, .32); } .pr-ad a:hover .pr-ad-go i { transform: translateX(-4px); } }
-@keyframes pr-ad-in { from { opacity: 0; transform: translateX(120%); } }
-@media (max-width: 760px) {
-  .pr-ad { right: 14px; bottom: 14px; width: min(250px, calc(100vw - 96px)); }
-  .ln-root .pr-ad a { display: flex; align-items: stretch; border-radius: 16px; }
-  .pr-ad img { width: 66px; height: auto; min-height: 62px; }
-  .pr-ad-body { flex: 1; min-width: 0; align-content: center; gap: 0; padding: .35rem .65rem .4rem; padding-inline-end: 2.1rem; }
-  .pr-ad small { font-size: .8rem; }
-  .pr-ad b { font-size: .98rem; }
-  .pr-ad-go { display: none; }
-  .pr-ad button { top: 50%; left: 6px; width: 24px; height: 24px; translate: 0 -50%; background: #EDE6D8; color: #37415A; font-size: 11px; }
+@media (hover: hover) { .pr-ad a:hover img { scale: 1.06; } .pr-ad a:hover .pr-ad-go { background: linear-gradient(100deg, #FFD670, #FF9A3C); } }
+@keyframes pr-ad-in { from { opacity: 0; transform: translateX(130%); } }
+/* אין מקום לצד התוכן: אחרי הגלילה נשאר רק קצה הבאנר, ומעבר עכבר או פוקוס מחזירים אותו */
+@media (min-width: 761px) and (max-width: 1459px) {
+  .pr-ad.is-down:not(:hover, :focus-within) { transform: translateX(calc(100% - 18px)); }
+  .pr-ad.is-down:not(:hover, :focus-within) :is(button, .pr-ad-body) { opacity: 0; }
+  .pr-ad :is(button, .pr-ad-body) { transition: opacity .3s; }
 }
-@media (prefers-reduced-motion: reduce) { .pr-ad { animation: none; } }
+@media (max-width: 760px) {
+  .pr-ad { top: auto; translate: none; right: 14px; bottom: 14px; width: min(270px, calc(100vw - 96px)); height: 62px; }
+  .ln-root .pr-ad a { flex-direction: row; justify-content: flex-start; align-items: stretch; text-align: start; }
+  .pr-ad a::before { display: none; }
+  .pr-ad img { position: static; flex: none; width: 66px; height: 100%; }
+  .pr-ad-body { flex: 1; min-width: 0; align-content: center; justify-items: start; gap: .05rem; padding: 0 .7rem; padding-inline-end: 2.2rem; }
+  .pr-ad small { padding: 0; background: none; color: #FFC247; font-size: .82rem; line-height: 1.2; }
+  .pr-ad b { font-size: 1.08rem; }
+  .pr-ad :is(.pr-ad-text, .pr-ad-go) { display: none; }
+  .pr-ad button { top: 50%; left: 8px; width: 24px; height: 24px; translate: 0 -50%; background: rgba(255, 255, 255, .16); font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .pr-ad { animation: none; transition: none; } }
 @media print { .pr-ad { display: none; } }
 .pr-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem 1.4rem; margin-top: 2.4rem; text-align: center; font-size: 1.1rem; }
 .pr-more p { margin: 0; text-wrap: balance; }
