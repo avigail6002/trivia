@@ -769,6 +769,17 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_rev_2026_12_27'`).
   }
   db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_rev_2026_12_27', '1')`).run();
 }
+// תיקון חד-פעמי (29.12.2026): ההסבר על שאלה קבוצתית – ניחוש אחד לשחקן. מוחלף רק המשפט הישן עצמו, אם לא נערך בניהול
+if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_rev_2026_12_29'`).get()) {
+  const from = 'בשאלות הקבוצתיות כל חברי הקבוצה מנחשים יחד, שוב ושוב, ומקבלים אחרי כל ניחוש רק מילה אחת: רותח, חם, פושר, קר או קפוא. מי שפוגע ראשון לוקח את הסבב לקבוצה.';
+  const to = 'בשאלות הקבוצתיות לכל אחד בקבוצה יש ניחוש אחד. ככל שהניחוש קרוב יותר לתשובה הוא מביא יותר נקודות, והקבוצה עם הממוצע הגבוה לוקחת את הסבב.';
+  for (const row of db.prepare('SELECT id, content FROM blog_posts').all()) {
+    if (row.content.includes(from)) db.prepare('UPDATE blog_posts SET content = ? WHERE id = ?').run(row.content.replaceAll(from, to), row.id);
+  }
+  // וטעות ניסוח בתשובה במאגר המוכן
+  for (const t of ['questions', 'idea_questions']) db.prepare(`UPDATE ${t} SET options = REPLACE(options, '"באבן מקלע"', '"באבן ובקלע"') WHERE options LIKE '%"באבן מקלע"%'`).run();
+  db.prepare(`INSERT INTO app_settings (key, value) VALUES ('blog_rev_2026_12_29', '1')`).run();
+}
 // מאמרים חדשים (27.12.2026) לאתר שהבלוג שלו כבר נוצר. נכנסים פעם אחת; מאמר שנמחק בניהול לא חוזר
 if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_new_2026_12_27b'`).get()) {
   const seed = require('./shared/blog-articles.json');

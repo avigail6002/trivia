@@ -38,8 +38,10 @@ function ilDate(v, withTime) {
 }
 
 // עד מתי הקופון בתוקף (השרת קובע את סוג התוקף – services/purchases.activeCoupon)
+// כרטיס אירוע שעוד לא הופעל לא פג בתאריך של הקופון – הזמן נספר רק מתחילת המשחק
+const fromStart = (c) => c.until_kind === 'hours' || (c.kind === 'event' && !c.started);
 function couponUntilText(c) {
-  if (c.until_kind === 'hours') {
+  if (fromStart(c)) {
     const h = Number(c.valid_hours) || 0;
     return h % 24 === 0 ? `בתוקף ל־${h / 24} ימים מתחילת המשחק` : `בתוקף ל־${h} שעות מתחילת המשחק`;
   }
@@ -54,7 +56,7 @@ function CouponBanner({ coupon }) {
       <div className="lock-banner-inner">
         <span className="lock-banner-icon" aria-hidden="true">🎟️</span>
         <p>
-          {coupon.until_kind === 'hours'
+          {fromStart(coupon)
             ? `יש לך קופון עבור ${coupon.max_players} משתתפים, ${until}`
             : `יש לך קופון ${until} עבור ${coupon.max_players} משתתפים`}
         </p>

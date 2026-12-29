@@ -85,7 +85,7 @@ export function targetFor(kind, digits = 4) {
 // עמודת כל קבוצה: מתחת לראש העמודה (12.4–22) ועד תחתית המסך. הראשון בכל שורה – בצד החיצוני של המסך
 const COL = { y0: 22.4, h: 44, w: 27.4, fireX: 91, iceX: 1.6 };
 // עד 8 בקבוצה – כמו בהדמיה: שתי עמודות משנה, אייקונים גדולים עם שם ותגית
-const AV_BY_ROWS = { 1: 7.4, 2: 7.4, 3: 6.4, 4: 4.8 };
+const AV_BY_ROWS = { 1: 7.4, 2: 7.4, 3: 6.4, 4: 4.2 };
 // גודל ומיקום לכל שחקן לפי מספר השחקנים בקבוצה הגדולה (שתי הקבוצות באותו גודל):
 // big ≤ 8 – גדולים עם שם · mid ≤ 20 – קטנים עם שם · dense – רשת צפופה בלי שמות (השם עולה רק בניחוש)
 export function teamLayout(n) {
@@ -93,7 +93,7 @@ export function teamLayout(n) {
   if (N <= 8) {
     const rows = Math.ceil(N / 2);
     const av = AV_BY_ROWS[rows] ?? 6;
-    const pitch = av + 6;   // אייקון + שם + תגית + רווח
+    const pitch = Math.min(av + 7.4, COL.h / rows);   // אייקון + שם + תגית + רווח, כולל סמל הקבוצה שבולט מעל האייקון שבשורה הבאה
     const y0 = COL.y0 + (COL.h - rows * pitch) / 2;
     return {
       tier: 'big', av, w: 12.4, cols: 2,
@@ -208,7 +208,7 @@ export function TeamPanel({ team, best = 0, n, info, progress, avg }) {
         <span aria-hidden>{TEAM[team].ic}</span>
         <b>{TEAM[team].name}</b>
         {n != null && <i className="fi-team-n" key={n}>{n}</i>}
-        <em>{progress || avg ? 'ניחוש אחד לכל שחקן' : TEAM[team].seek}</em>
+        <em>{progress || avg ? 'ניחוש אחד' : TEAM[team].seek}</em>
       </div>
       {avg ? (
         <>

@@ -472,6 +472,7 @@
    ========================================================================== */
 .fi-team-best b small { font-family: var(--body); font-size: 1.5rem; font-weight: 700; color: rgba(245,247,255,.7); }
 .fi-cap b.fi-once { color: #FFD27A; }
+.fi-cap.sx-keyhint b.fi-once { display: inline; width: auto; height: auto; padding: 0; background: none; box-shadow: none; font-size: inherit; vertical-align: baseline; }
 .fi-tag-done { border-color: rgba(127,224,168,.8); color: #CFF5DE; }
 .fi-tag-res b { color: color-mix(in srgb, var(--c) 55%, #fff); }
 .fi-tag-res small { color: #FFE3A3; }

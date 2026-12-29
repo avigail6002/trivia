@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { useFlipSync } from './flip.js';
 import { CountUp } from './hooks.js';
-import { confetti } from './confetti.js';
+import { confetti, fadeConfetti } from './confetti.js';
 import { sound } from './sound.js';
 import { fmt } from './heat.js';
 import { Logo, Token } from './parts.jsx';
@@ -141,7 +141,7 @@ export function ChapterEnd({ state }) {
       setTimeout(() => confetti({ rain: true, count: 220, colors }), 1100),
       setTimeout(() => confetti({ x: 0.15, y: 0.75, count: 90, spread: 50, colors }), 2300),
       setTimeout(() => confetti({ x: 0.85, y: 0.75, count: 90, spread: 50, colors }), 2500),
-      setTimeout(() => { setBoard(true); sound.play('swoosh'); }, CELEBRATE_MS),
+      setTimeout(() => { fadeConfetti(); setBoard(true); sound.play('swoosh'); }, CELEBRATE_MS),
     ];
     return () => ts.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,10 +203,10 @@ export function Podium({ state }) {
   useEffect(() => {
     const ts = [
       setTimeout(() => sound.play('drum'), 200),
-      setTimeout(() => { sound.play('fanfare'); confetti({ rain: true, count: 260 }); }, 2700),
-      setTimeout(() => confetti({ x: 0.5, y: 0.42, count: 180, spread: 100, power: 20 }), 2900),
-      setTimeout(() => confetti({ x: 0.2, y: 0.7, count: 90, spread: 50 }), 4200),
-      setTimeout(() => confetti({ x: 0.8, y: 0.7, count: 90, spread: 50 }), 4400),
+      setTimeout(() => { sound.play('fanfare'); confetti({ rain: true, sides: true, count: 200 }); }, 2700),
+      setTimeout(() => confetti({ x: 0.5, y: 0.42, count: 120, spread: 100, power: 20 }), 2900),
+      setTimeout(() => confetti({ x: 0.08, y: 0.7, count: 70, spread: 40 }), 4200),
+      setTimeout(() => confetti({ x: 0.92, y: 0.7, count: 70, spread: 40 }), 4400),
     ];
     return () => ts.forEach(clearTimeout);
   }, []);

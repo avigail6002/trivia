@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useUnsaved } from '../components/useUnsaved.js';
 import { SECTIONS, TONES, defaultSectionShown, defaultShown, defaultText, defaultTone, toneInfo } from '../pages/landingContent.js';
 
 // עריכת דף הנחיתה (מנהלת): לכל אזור ולכל משפט / שאלה / כותרת – האם להציג, ואת הטקסט עצמו.
@@ -49,8 +50,9 @@ export default function LandingEditor() {
   };
   useEffect(() => { api('/api/admin/landing').then(apply).catch((e) => toast(e.message, 'error')); }, [toast]);
 
-  if (!draft) return <p className="subtitle">טוען…</p>;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  useUnsaved(dirty);
+  if (!draft) return <p className="subtitle">טוען…</p>;
 
   // עדכון מפה (sections / blocks / text): ערך ששווה לברירת המחדל נמחק מהמפה
   const setIn = (map, key, value, def) => setDraft((d) => {

@@ -227,7 +227,7 @@ function makeScenario(cfg) {
   }
 
   function withRanks(players) {
-    const ev = [...players].sort((a, b) => b.chapter_wins - a.chapter_wins || b.evening_score - a.evening_score);
+    const ev = [...players].sort((a, b) => b.evening_score - a.evening_score || b.chapter_wins - a.chapter_wins);
     const ch = [...players].sort((a, b) => b.chapter_score - a.chapter_score);
     return players.map((p) => ({ ...p, rank: ev.indexOf(p) + 1, chapter_rank: ch.indexOf(p) + 1 }));
   }

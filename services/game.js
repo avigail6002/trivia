@@ -1277,7 +1277,7 @@ function init(ioServer) {
 function start(id) {
   const g = mustGame(id);
   if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
-  if (!items(id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
+  if (!items(id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
   claimCode(g); // טיוטה רדומה: ייתכן שהקוד שלה ניתן בינתיים למשחק אחר
   update(id, { status: 'live', current_q_index: -1, q_state: 'idle', q_opened_at: null, chapter_no: 0 });
 }

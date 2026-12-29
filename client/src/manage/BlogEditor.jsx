@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useUnsaved } from '../components/useUnsaved.js';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 
 // ניהול הבלוג (ניהול מערכת ← תוכן והגדרות ← בלוג):
@@ -248,13 +249,7 @@ export function BlogPostEditor() {
   }, [id, isNew, navigate, toast]);
 
   const dirty = form && sig(form) !== saved.current;
-  // יציאה מהדף עם שינויים שלא נשמרו – אזהרה של הדפדפן
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsaved(Boolean(dirty));
 
   const related = useMemo(() => others.filter((o) => o.slug !== form?.slug), [others, form?.slug]);
   if (!form) return null;

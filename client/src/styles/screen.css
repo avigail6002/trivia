@@ -287,7 +287,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-count-bar { height: .45rem; border-radius: 1rem; background: rgba(255,255,255,.15); overflow: hidden; }
 .sx-count-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(270deg, #FFE3A3, var(--gold)); transition: width .6s cubic-bezier(.2,.8,.2,1); }
 .sx-bump { display: inline-block; animation: sx-bump .5s cubic-bezier(.3,.7,.4,1.6); }
-@keyframes sx-bump { from { scale: 1.7; color: #fff; } }
+@keyframes sx-bump { from { scale: 1.15; color: #fff; } }
 
 /* טבעת זמן */
 .sx-ring { position: relative; width: 6.2rem; height: 6.2rem; flex: none; display: grid; place-items: center; }
@@ -350,7 +350,7 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-opt.is-hot .sx-opt-n { background: var(--heat); color: #fff; text-shadow: 0 .1rem .2rem rgba(0,0,0,.4); }
 .sx-opt-p { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1; padding: .3rem .7rem; border-radius: .8rem; background: rgba(0,0,0,.35); animation: sx-pop .6s .5s both; }
 .sx-opt-p b { font-family: var(--head); font-size: 2.1rem; color: #fff; direction: ltr; }
-.sx-opt-p small { font-size: .95rem; font-weight: 800; color: var(--heat); }
+.sx-opt-p small { font-size: 1.5rem; font-weight: 800; color: var(--heat); }
 
 .sx-numhint { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; animation: sx-card-in .6s .4s both; }
 .sx-unit { padding: .5rem 2.2rem; border-radius: 3rem; background: var(--cold); color: #06203A; font-size: 3rem; font-weight: 900; box-shadow: 0 .6rem 1.6rem rgba(0,0,0,.3); }
@@ -1621,6 +1621,10 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-keyhint.is-live { background: rgba(14,40,28,.78); border-color: rgba(140,205,165,.45); color: #E2F2E8; }
 .sx-keyhint.is-live i { display: inline-block; width: 1.2rem; height: 1.2rem; margin-inline-end: 1.1rem; border-radius: 50%; background: #86C9A0; animation: sx-breathe 2.2s ease-in-out infinite; }
 @keyframes sx-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+/* תחילת המענה: שורת ההנחיה עצמה מודגשת, ובאנר גדול לא מכסה את שמות השחקנים (הבאנר נשאר רק במסך בלי שורת הנחיה) */
+.sx-keyhint.is-live { animation: sx-go-hint 1.6s cubic-bezier(.22,1,.36,1); }
+@keyframes sx-go-hint { 0% { scale: .9; } 25% { scale: 1.16; box-shadow: 0 0 0 .5rem rgba(140,205,165,.35), 0 0 3rem rgba(140,205,165,.6); } 100% { scale: 1; } }
+.sx-root:has(.sx-keyhint.is-live) .sx-go:not(.sx-allin) { display: none; }
 .sx-keyhint.is-done { visibility: hidden; }
 /* הבאנר יושב בתחתית (במקום שבו היה הטיימר), כדי לא להסתיר את השאלה והתשובות */
 .sx-go { position: absolute; inset: 0; z-index: 40; pointer-events: none; display: grid; place-items: end center; padding-bottom: 2.4rem; overflow: hidden; animation: sx-go-life 2s ease-out both; }

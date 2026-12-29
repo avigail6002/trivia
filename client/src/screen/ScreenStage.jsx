@@ -469,7 +469,8 @@ function useTimeUp(state, scene) {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, index]);
-  return fx;
+  // רק בשלב שבו הופיע: מי שממשיך מהר לחשיפה לא יראה את העשן מעל התשובה
+  return fx === `${state.chapter?.number}:${index}:${stage}` ? fx : null;
 }
 
 // עשן שממלא את המסך, גל הדף אפור וחותמת "הזמן נגמר!" – הפתיל כבה

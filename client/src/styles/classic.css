@@ -1448,8 +1448,8 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
    חשבונות, רכישות ואזור הניהול (SaaS) – נוסף בשלב "חשבונות ולקוחות"
    ============================================================ */
 input[type=email], input[type=tel], input[type=date], input[type=month] {
-  width: 100%; font: 1rem var(--font-body); color: var(--ink);
-  padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
+  width: 100%; font: 1.05rem var(--font-body); color: var(--ink);
+  padding: 11px 14px; border: 1px solid #D5DAE5; border-radius: 10px; background: #fff;
   transition: border-color .15s, box-shadow .15s;
 }
 .toolbar input[type=month] { width: auto; }

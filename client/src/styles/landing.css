@@ -291,7 +291,9 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 }
 /* כותרת של דף נפרד (H1) – באותו סגנון של כותרת אזור, קצת יותר גדולה */
 .ln-page-title { font-size: clamp(1.9rem, 4.4vw, 2.8rem); }
-.ln-lead { text-align: center; color: var(--ln-muted); font-size: 1.15rem; margin: 0 auto 2rem; max-width: 40rem; }
+.ln-lead { text-align: center; color: var(--ln-muted); font-size: 1.15rem; margin: 0 auto 2rem; max-width: 40rem; text-wrap: balance; }
+.ln-blog-title + .ln-lead { text-align: start; margin-inline: 0; }
+.ln-blog-card :is(h2, h3) { text-wrap: balance; }
 .ln-small { text-align: center; color: var(--ln-muted); font-size: .9rem; margin-top: 1.5rem; }
 
 /* ---------- איך זה עובד ---------- */
@@ -685,6 +687,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) {
   .ln-qcard { padding: 1rem 1rem .95rem; }
   .ln-qs-groups { flex-direction: column; align-items: flex-start; }
+  .ln-qs-groups-text { flex: none; }
 }
 
 /* ---------- השאלות המיוחדות בדף הבית ---------- */

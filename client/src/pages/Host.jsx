@@ -484,7 +484,7 @@ export default function Host() {
                 disabled={busy || !secondary || isPaused} onClick={() => act(secondary.action, undefined, secondary.confirm)}
               />
               <Tool
-                icon="↩" label={idleNow ? 'חזרה לשאלה הקודמת' : 'השאלה לא נעשתה'}
+                icon="↩" label={idleNow ? 'לשאלה הקודמת' : 'השאלה לא נעשתה'}
                 note={!canBack ? 'אין לאן לחזור' : idleNow ? 'התשובות שלה יימחקו' : 'חזרה לתחילת השאלה'}
                 title="התשובות לשאלה נמחקות, מי שהודח בעקבותיה חוזר למשחק, והשאלה מוכנה לפתיחה מחדש"
                 disabled={busy || !canBack} onClick={goBack}

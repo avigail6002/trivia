@@ -143,7 +143,7 @@ function startWithEntitlement(req) {
   game.tx(() => {
     const g = game.mustGame(gameId(req));
     if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
-    if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. הוסיפי שאלות במסך המשחקים');
+    if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
     purchases.prepareStart(g, req.account);
     game.start(g.id);
   });

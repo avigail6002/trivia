@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { useUnsaved } from '../components/useUnsaved.js';
 import { fmtDate } from '../components/format.js';
 
 // עריכת המסמכים המשפטיים (תנאי שימוש, פרטיות, נגישות): פרטי העסק שמשתלבים בכל המסמכים,
@@ -31,8 +32,9 @@ export default function LegalEditor() {
   const apply = (r) => { setMeta(r); const f = fromResponse(r); setSaved(f); setForm(f); };
   useEffect(() => { api('/api/admin/legal').then(apply).catch((e) => toast(e.message, 'error')); }, [toast]);
 
-  if (!form) return <p className="subtitle">טוען…</p>;
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  useUnsaved(dirty);
+  if (!form) return <p className="subtitle">טוען…</p>;
   const doc = form.docs[tab];
   const info = meta.docs[tab];
   const isDefault = JSON.stringify(doc) === JSON.stringify(toForm(meta.defaults[tab]));

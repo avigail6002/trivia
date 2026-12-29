@@ -51,7 +51,7 @@ function loop() {
   else { raf = 0; c2d.clearRect(0, 0, W, H); }
 }
 
-export function confetti({ x = 0.5, y = 0.5, count = 160, spread = 80, power = 17, rain = false, colors = COLORS } = {}) {
+export function confetti({ x = 0.5, y = 0.5, count = 160, spread = 80, power = 17, rain = false, sides = false, colors = COLORS } = {}) {
   if (typeof window === 'undefined') return;
   setup();
   if (prefersReduced()) count = Math.round(count / 4);
@@ -66,7 +66,7 @@ export function confetti({ x = 0.5, y = 0.5, count = 160, spread = 80, power = 1
       round: Math.random() < 0.18, life: 0, max: 320 + Math.random() * 160,
     };
     if (rain) {
-      parts.push({ ...base, x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 2 * s, vy: (1.5 + Math.random() * 2.5) * s, g: 0.035 * s, drag: 0.995, sway: 0.8 * s, max: 600 });
+      parts.push({ ...base, x: (sides ? (Math.random() < 0.5 ? 0 : 0.82) + Math.random() * 0.18 : Math.random()) * W, y: -20 - Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 2 * s, vy: (1.5 + Math.random() * 2.5) * s, g: 0.035 * s, drag: 0.995, sway: 0.8 * s, max: 600 });
     } else {
       const a = (-90 + (Math.random() - 0.5) * spread) * (Math.PI / 180);
       const v = power * (0.45 + Math.random() * 0.75) * s;
@@ -74,6 +74,11 @@ export function confetti({ x = 0.5, y = 0.5, count = 160, spread = 80, power = 1
     }
   }
   if (!raf) raf = requestAnimationFrame(loop);
+}
+
+// מה שבאוויר מתפוגג מהר (לפני שמציגים טבלה)
+export function fadeConfetti() {
+  for (const p of parts) p.max = Math.min(p.max, p.life + 40);
 }
 
 export function disposeConfetti() {
