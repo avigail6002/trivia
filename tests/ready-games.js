@@ -122,6 +122,21 @@ async function run() {
     check('חזרה לאוטומטי', r.status === 200 && await seen() === '', r.data);
   }
 
+  // הכרטיס של משחק חינמי בדף המחירים: מתג מהיר, בלי לגעת בשאר הפרסום
+  {
+    const U = `/api/admin/ideas/${pack.id}`;
+    const card = async () => (await A.get('/api/public/landing')).data.free_games.find((g) => g.id === pack.id);
+    await admin.put(`${U}/boost`, { on: false, free_players: 2, promo: { text: 'משפט' } });
+    check('משחק חינמי – כרטיס בדף המחירים', (await card())?.text === 'משפט', await card());
+    r = await admin.put(`${U}/pricing`, { show: false });
+    check('הסרת הכרטיס – הטקסט והחינם נשמרים', r.status === 200 && !(await card()) && r.data.promo.text === 'משפט' && r.data.free_players === 2, r.data);
+    r = await A.put(`${U}/pricing`, { show: true });
+    check('לקוח לא יכול להחזיר את הכרטיס', r.status >= 400 && !(await card()), r.status);
+    await admin.put(`${U}/pricing`, { show: true });
+    check('החזרת הכרטיס', Boolean(await card()));
+    await admin.put(`${U}/boost`, { on: false, free_players: 0, promo: { text: '' } });
+  }
+
   // סדר והקפצה (ניהול ← רשימות רעיונות)
   const mk = async (title, extra = {}) => (await admin.post('/api/admin/ideas', { title, ...extra })).data;
   const L = [await mk('פסח'), await mk('חנוכה'), await mk('פורים'), await mk('כבוי', { active: false })];
@@ -215,8 +230,10 @@ async function run() {
     const cp = all.find((p) => p.title === 'משחק לזוג');
     check('המשחקים המוכנים נכנסו כבויים', tu && cp && !tu.active && !cp.active && tu.question_count === 12 && cp.question_count === 10, [tu, cp]);
     check('כבוי – לא מפורסם ולא נגיש', (await pub('/api/public/promos')).data.length === 0 && (await pub(`/api/public/promos/${cp.id}`)).status === 404);
+    check('בלי משחק מפורסם – אין דף משחקים', (await pub('/api/public/landing')).data.has_promos === false && (await pub('/ready-games')).status === 404);
     await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
     r = await pub('/api/public/promos');
+    check('יש משחק מפורסם – יש דף משחקים', (await pub('/api/public/landing')).data.has_promos === true && (await pub('/ready-games')).status === 200);
     check('הופעל – מופיע בדף הבית, עם שאלת טעימה', r.data.length === 1 && r.data[0].free_players === 2 && r.data[0].tease.options[r.data[0].tease.right] === 'ים המלח', r.data);
     const boost = (b) => admin.put(`/api/admin/ideas/${cp.id}/boost`, b);
     r = await boost({ on: false, home: true, label: 'חדש', promo: { title: 'כותרת', cta: 'קדימה', theme: 'nope', tease_id: 0 } });

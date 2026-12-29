@@ -5,7 +5,7 @@ import { api } from '../api.js';
 import { PASSWORD_MIN, PASSWORD_MAX, PASSWORD_SHORT_MSG, PASSWORD_HINT } from '../password.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import GoogleButton, { GOOGLE_ERRORS } from '../components/GoogleButton.jsx';
-import SiteHeader, { useLanding } from './SiteHeader.jsx';
+import SiteHeader, { ContactFab, useLanding } from './SiteHeader.jsx';
 import { glue } from './landingContent.js';
 import { PendingGame } from './Promo.jsx';
 
@@ -54,6 +54,7 @@ function AuthShell({ title, subtitle, children, foot, preview = false }) {
     <div className="ln-root ln-auth" dir="rtl" lang="he">
       <a href="#main" className="ln-skip">דלג לתוכן</a>
       <SiteHeader />
+      {ready && <ContactFab c={c} />}
       <main id="main" tabIndex={-1} className="ln-auth-main">
         <div className={`ln-auth-card${side ? '' : ' ln-auth-solo'}`}>
           <section className="ln-auth-form" aria-labelledby="auth-title">

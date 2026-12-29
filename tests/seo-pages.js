@@ -66,7 +66,7 @@ async function run() {
 
   // ---------- הדפים ב-landing-content.json ----------
   const pages = LANDING.sections.filter((s) => s.page).map((s) => s.page);
-  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/pricing', '/faq', '/contact']), pages);
+  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/ready-games', '/pricing', '/faq', '/contact']), pages);
   check('every page has a title + description block', LANDING.sections.filter((s) => s.page).every((s) => def(`meta.${s.id}`, 'title') && def(`meta.${s.id}`, 'description')));
 
   // ---------- מפת האתר ו-robots ----------

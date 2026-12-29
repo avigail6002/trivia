@@ -11,7 +11,7 @@ const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility'
 
 function shell(c, inner, mainClass = 'ln-wrap') {
   const pages = landing.PAGES.filter((p) => c.pageShown(p.id));
-  const nav = [...pages.filter((p) => c.show(`nav.${p.id}`)).map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`),
+  const nav = [...pages.filter((p) => p.menu && c.show(`nav.${p.id}`)).map((p) => `<a href="${esc(p.path)}">${esc(c.t(`nav.${p.id}`))}</a>`),
     c.show('nav.blog') ? `<a href="/blog">${esc(c.t('nav.blog'))}</a>` : ''].join('');
   const articles = blog.list().map((a) => `<a href="/blog/${esc(a.slug)}">${esc(a.title)}</a>`).join('');
   // data-pre: המבקר לא רואה את הגרסה הפשוטה הזו לפני שהאתר עולה, רק את צבע הסרגל והרקע (landing.css)
@@ -56,9 +56,8 @@ function home(c) {
     ? sec('more', `<h2 class="ln-h2">${esc(c.t('explore.title'))}</h2>`,
       `<ul class="ln-explore">${pages.map((p) => `<li><a href="${esc(p.path)}" class="ln-explore-card"><h3>${esc(c.t(`nav.${p.id}`))}</h3><p>${esc(c.t(`meta.${p.id}`, 'description'))}</p></a></li>`).join('')}</ul>`)
     : '';
-  const cards = c.section('promo') ? require('./promos').home() : [];
-  const promo = cards.length
-    ? sec('promo', `<h2 class="ln-h2">${esc(c.t('promo.title'))}</h2>`, `<ul>${cards.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`)
+  const promo = c.pageShown('promo') && c.show('promo.chip')
+    ? `<p><a href="/ready-games">${esc(c.t('nav.promo'))}</a></p>`
     : '';
   return hero + promo + unique + features + explore + blogTeaser();
 }
@@ -74,6 +73,8 @@ const PAGE = {
         + `${steps.length ? `<ol>${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</article>`;
     }).join('')
     + (c.show('boom.groups') ? `<h2>${esc(c.t('boom.groups', 'title'))}</h2><p>${esc(c.t('boom.groups', 'text'))} <a href="/contact">${esc(c.t('boom.groups', 'link'))}</a></p>` : '')),
+  promo: (c) => sec('promo', `<h1 class="ln-h2 ln-page-title">${esc(c.t('promo.title'))}</h1>`, lead(c, 'promo.lead')
+    + `<ul>${require('./promos').home().map((p) => `<li><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`),
   faq: (c) => sec('faq', `<h1 class="ln-h2 ln-page-title">${esc(c.t('faq.title'))}</h1>`,
     `<div class="ln-faq">${c.items('faq', 'q').map((k) => `<div class="ln-faq-item"><h2 class="ln-faq-q">${esc(c.t(k, 'q'))}</h2><p>${esc(c.t(k, 'a'))}</p></div>`).join('')}</div>`, true),
   pricing: (c) => sec('pricing', `<h1 class="ln-h2 ln-page-title">${esc(c.t('pricing.title'))}</h1>`, lead(c, 'pricing.lead') + (c.show('pricing.note') ? `<p class="ln-small">${esc(c.t('pricing.note'))}</p>` : '')),

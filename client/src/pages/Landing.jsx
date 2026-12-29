@@ -1,13 +1,14 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
 import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
+import { startLandingMotion } from './landingMotion.js';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
-import { PromoChip, PromoStrip } from './Promo.jsx';
+import { PromoPage } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
@@ -16,6 +17,7 @@ import '../styles/landing.css';
 //   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
 //   /how-it-works  – איך זה עובד
 //   /boom          – השאלות המיוחדות: בום, שדה מוקשים, אש נגד קרח, ניחוש מילה – עם הדגמה מהמסך לכל אחת (LandingQuestions)
+//   /ready-games   – המשחקים המוכנים שמפורסמים, עם שאלת טעימה (PromoPage). לא בתפריט: מגיעים מפרסומת הצד (PromoSide) ומתחתית האתר
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
 //   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
@@ -105,21 +107,22 @@ function Hero({ c }) {
   return (
     <section className="ln-hero" aria-labelledby="hero-title">
       <div className="ln-wrap ln-hero-in">
-        <PromoChip c={c} />
-        <div className="ln-hero-logo" aria-hidden="true">
-          <Logo7Boom height={140} animated="once" title="" />
+        <div className="ln-hero-main">
+          <div className="ln-hero-logo" aria-hidden="true">
+            <Logo7Boom height={140} animated="once" title="" />
+          </div>
+          <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
+          {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}
+          <div className="ln-cta">
+            {c.show('hero.cta') && <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('hero.cta')}</Link>}
+            {c.show('hero.demo') && (
+              <a href="/screen/demo" target="_blank" rel="noopener" className="ln-btn ln-btn-ghost ln-btn-lg">
+                {c.t('hero.demo')}<span className="ln-sr"> (נפתח בחלון חדש)</span>
+              </a>
+            )}
+          </div>
+          {c.show('hero.login') && <p className="ln-hero-login">{c.t('hero.login')} <Link to="/login">{c.t('hero.login', 'link')}</Link></p>}
         </div>
-        <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
-        {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}
-        <div className="ln-cta">
-          {c.show('hero.cta') && <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('hero.cta')}</Link>}
-          {c.show('hero.demo') && (
-            <a href="/screen/demo" target="_blank" rel="noopener" className="ln-btn ln-btn-ghost ln-btn-lg">
-              {c.t('hero.demo')}<span className="ln-sr"> (נפתח בחלון חדש)</span>
-            </a>
-          )}
-        </div>
-        {c.show('hero.login') && <p className="ln-hero-login">{c.t('hero.login')} <Link to="/login">{c.t('hero.login', 'link')}</Link></p>}
         {c.show('hero.reel') && <ReelShowcase title={c.t('hero.reel')} text={(field) => c.t('hero.reel', field)} />}
       </div>
     </section>
@@ -172,9 +175,10 @@ function Explore({ c }) {
 }
 
 // מהבלוג: שלושת המאמרים החדשים (קישורים פנימיים מדף הבית; אותו בלוק גם בתוכן שהשרת מכניס לדף – services/prerender.js)
-function BlogTeaser({ c }) {
+function BlogTeaser({ c, onCount }) {
   const data = usePublicData('blog', '/api/public/blog');
   const latest = (data?.posts || []).slice(0, 3);
+  useEffect(() => { onCount(latest.length); }, [latest.length, onCount]);
   if (!c.show('nav.blog') || !latest.length) return null;
   return (
     <section className="ln-section" id="blog-teaser" aria-labelledby="blog-teaser-title">
@@ -368,7 +372,7 @@ function Final({ c }) {
   );
 }
 
-const PAGE_BODY = { how: How, boom: Questions, pricing: Pricing, faq: Faq, contact: PublicContact };
+const PAGE_BODY = { how: How, boom: Questions, promo: PromoPage, pricing: Pricing, faq: Faq, contact: PublicContact };
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 // הכותרת צבועה בהדרגה, ואייקון בתוכה צריך להישאר בצבעים שלו
@@ -385,6 +389,14 @@ export default function Landing({ page = null }) {
   // מעבר לדף אחר – מתחילת הדף (אלא אם הכתובת מפנה למקום מסוים בו)
   useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [page]);
 
+  // דף הבית: האלמנטים נכנסים תוך כדי גלילה (landingMotion.js). מתחיל מחדש כשהבלוג נטען
+  const root = useRef(null);
+  const [blogCount, setBlogCount] = useState(0);
+  useEffect(() => {
+    if (page || !ready) return undefined;
+    try { return startLandingMotion(root.current); } catch (err) { console.error('landing motion', err); return undefined; }   // תנועה בלבד – תקלה בה לא מפילה את הדף
+  }, [page, ready, blogCount]);
+
   // התוכן עוד בדרך (קורה רק כשהוא לא הגיע בתוך הדף) – רקע הדף בלבד, בלי טקסט שיתחלף
   if (!ready) return <div className="ln-root" dir="rtl" lang="he" />;
 
@@ -397,7 +409,7 @@ export default function Landing({ page = null }) {
   const Body = page ? PAGE_BODY[page] : null;
 
   return (
-    <div className="ln-root" dir="rtl" lang="he">
+    <div className="ln-root" dir="rtl" lang="he" ref={root}>
       <a href="#main" className="ln-skip">דלג לתוכן</a>
 
       <SiteHeader />
@@ -405,11 +417,10 @@ export default function Landing({ page = null }) {
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} freeGames={freeGames} trialGame={trialGame} /> : (<>
           <Hero c={c} />
-          <PromoStrip c={c} />
           <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />
-          <BlogTeaser c={c} />
+          <BlogTeaser c={c} onCount={setBlogCount} />
         </>)}
         {page !== 'contact' && <Final c={c} />}
       </main>
