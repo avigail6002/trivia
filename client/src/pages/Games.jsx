@@ -59,6 +59,9 @@ export default function Games() {
   // הגיעו מפרסום באתר (‎/take): המשחק החדש, מוכן להפעלה
   const [params, setParams] = useSearchParams();
   const fresh = games.find((g) => g.id === Number(params.get('ready')));
+  // הגיעו מ"לכל המשחקים המוכנים" בדף הציבורי: ישר לרשימה שלהם
+  const toReady = params.get('all') === '1' && loaded && ready.length > 0;
+  useEffect(() => { if (toReady) document.querySelector('.ready-games')?.scrollIntoView({ block: 'start' }); }, [toReady]);
 
   // מנהלת: שמירת משחק כמשחק מוכן (או עדכון המשחק המוכן שכבר נוצר ממנו)
   const publishReady = async (g) => {

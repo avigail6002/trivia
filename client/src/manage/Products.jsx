@@ -49,6 +49,17 @@ export default function Products() {
     }
   };
 
+  // משחקים מוכנים חינמיים: לכל אחד יש כרטיס בדף המחירים (עורכים אותו בניהול ← משחקים מוכנים)
+  const [freeGames, setFreeGames] = useState([]);
+  useEffect(() => { api('/api/admin/ideas').then((l) => setFreeGames(l.filter((p) => p.kind === 'game' && p.active && p.free_players > 0))).catch(() => {}); }, []);
+  const toggleFree = async (p, show) => {
+    try {
+      const saved = await api(`/api/admin/ideas/${p.id}/pricing`, { method: 'PUT', body: { show } });
+      setFreeGames((l) => l.map((x) => (x.id === p.id ? { ...x, promo: saved.promo } : x)));
+      toast(show ? 'הכרטיס יוצג בדף המחירים' : 'הכרטיס הוסר מדף המחירים');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
   const reload = useCallback(() => api('/api/admin/products').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
   const applyTrial = (s) => {
@@ -167,6 +178,19 @@ export default function Products() {
             )}
           </div>
         </form>
+      )}
+
+      {freeGames.length > 0 && (
+        <div className="card price-free">
+          <b>משחקים מוכנים בחינם</b>
+          <p className="hint">לכל משחק כזה יש כרטיס בדף המחירים. את הטקסט עורכים ב<Link to="/admin/ideas">משחקים מוכנים</Link>, בכפתור "הקפצה ופרסום".</p>
+          {freeGames.map((p) => (
+            <label className="check-line" key={p.id}>
+              <input type="checkbox" checked={p.promo.pricing !== false} onChange={(e) => toggleFree(p, e.target.checked)} />
+              <span><b>{p.promo.price_title || `${p.title} חינם`}</b>{(p.promo.text ?? p.description) && <small className="hint"> {p.promo.text ?? p.description}</small>}</span>
+            </label>
+          ))}
+        </div>
       )}
 
       {onLanding !== null && (

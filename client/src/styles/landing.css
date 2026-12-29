@@ -200,7 +200,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
     radial-gradient(55% 55% at 15% 95%, rgba(79, 179, 232, .25), transparent 70%),
     radial-gradient(120% 90% at 50% 0%, #22365A 0%, #16233A 45%, var(--ln-deep) 100%);
 }
-.ln-hero-in { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.ln-hero-in, .ln-hero-main { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
 .ln-hero-logo { animation: ln-glow 4s ease-in-out; }
 .ln-hero-logo svg { max-width: 80vw; height: auto; }
 .ln-h1 {
@@ -788,7 +788,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-section-alt + .ln-final { border-top: 0; }
 
 /* ---------- כותרת תחתונה ---------- */
-.ln-footer { background: var(--ln-deep); color: #CFC8B8; padding-block: 2rem; }
+.ln-footer { background: var(--ln-deep); color: #CFC8B8; padding-block: 2rem calc(2rem + 64px); }
 .ln-footer-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .ln-footer-nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 .ln-root .ln-footer-nav a { color: var(--ln-cream); text-decoration: none; }
@@ -928,13 +928,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 /* ============================================================
    פרסום משחקים מוכנים (pages/Promo.jsx) – קידומת pr-
    ============================================================ */
-.ln-root .pr-chip {
-  display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .7rem; padding: .35rem .4rem .35rem 1.1rem; margin-bottom: .4rem;
-  border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px; background: rgba(255, 255, 255, .07); color: #F4EFE3; text-decoration: none; font-weight: 600; transition: background .2s, border-color .2s;
-}
-.ln-root .pr-chip:hover { background: rgba(255, 255, 255, .13); border-color: rgba(255, 190, 90, .7); }
-.pr-chip b, .pr-tag { padding: .1rem .85rem; border-radius: 999px; background: linear-gradient(100deg, #FF8A1F, #F2C14E); color: #331300; font-weight: 800; font-size: .92rem; }
-.pr-chip em { font-style: normal; color: var(--ln-warm); font-size: .92rem; }
+.pr-tag { padding: .1rem .85rem; border-radius: 999px; background: linear-gradient(100deg, #FF8A1F, #F2C14E); color: #331300; font-weight: 800; font-size: .92rem; }
 .pr-strip { color: var(--ln-cream); scroll-margin-top: 60px; background: linear-gradient(180deg, var(--ln-deep), #101B30 60%, #0D1627); }
 .ln-root .pr-strip .ln-h2 { color: #fff; }
 .pr-strip .ln-lead { color: #CFC8B8; text-wrap: balance; }
@@ -1022,7 +1016,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @keyframes pr-call { 50% { box-shadow: 0 0 0 9px rgba(255, 170, 60, .22); transform: scale(1.03); } }
 
 .pr-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.pr-art svg { position: absolute; left: 0; top: 0; width: min(100%, 460px); height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); transform-origin: 0 0; animation: pr-sway 9s ease-in-out infinite alternate; }
+.pr-art img { position: absolute; left: -14px; top: 4px; width: min(100%, 470px); max-width: none; height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); transform-origin: 6% 80%; animation: pr-sway 9s ease-in-out infinite alternate; }
 @keyframes pr-sway { from { transform: rotate(-.7deg); } to { transform: rotate(1.1deg); } }
 .pr-petal { position: absolute; left: calc(6% + var(--i) * 14%); top: 90px; width: 11px; height: 9px; border-radius: 90% 10% 80% 20%; background: linear-gradient(135deg, #fff, #F5B3CB); opacity: 0; animation: pr-fall 11s linear infinite; animation-delay: calc(var(--i) * -2.3s); }
 @keyframes pr-fall { 0% { opacity: 0; transform: none; } 8% { opacity: .85; } 80% { opacity: .5; } 100% { opacity: 0; transform: translate(60px, 190px) rotate(420deg); } }
@@ -1047,7 +1041,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-pending { display: flex; align-items: center; gap: .7rem; margin: 0 0 1rem; padding: .7rem 1rem; border-radius: 14px; background: linear-gradient(200deg, #FFEFD6, #FFFaf0 60%); border: 1px solid #F6C68B; line-height: 1.4; }
 .pr-pending > span:first-child { font-size: 1.4rem; }
 .pr-take { min-height: 100vh; display: grid; place-content: center; padding: 1.5rem; font-size: 1.25rem; font-weight: 700; text-align: center; }
-@media (max-width: 560px) { .pr-chip em span { display: none; } .pr-go .ln-btn { width: 100%; text-align: center; } .pr-go small { width: 100%; text-align: center; } .ln-root .pr-chip { padding: .4rem 1.1rem; border-radius: 22px; } }
+@media (max-width: 560px) { .pr-go .ln-btn { width: 100%; text-align: center; } .pr-go small { width: 100%; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .pr-card *, .pr-card *::before, .pr-card *::after { animation: none !important; } .pr-petal, .pr-ember { opacity: .6; } }
 
 /* כמה משחקים תחת כותרת אחת: הבחירה בצד אחד, הטעימה והכפתור של המשחק שנבחר בצד השני */
@@ -1078,10 +1072,8 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 /* "דברו איתנו" – אייקון קטן בפינה */
 .ln-root .ln-fab {
   position: fixed; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 40; display: flex; align-items: center; height: 58px; padding: 0 8px; border-radius: 99px; color: #fff; text-decoration: none; font-family: var(--ln-head); font-weight: 700;
-  border: 2px solid transparent; background: linear-gradient(#14213A, #14213A) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 10px 26px rgba(8, 14, 28, .34);
-  opacity: 0; visibility: hidden; transform: translateY(14px) scale(.9); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .3, 1.3), visibility .3s, box-shadow .2s;
+  border: 2px solid transparent; background: linear-gradient(#14213A, #14213A) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 10px 26px rgba(8, 14, 28, .34); transition: box-shadow .2s;
 }
-.ln-root .ln-fab.is-on { opacity: 1; visibility: visible; transform: none; }
 .ln-fab svg { width: 38px; height: 38px; overflow: visible; }
 .ln-fab path { stroke: #0E1A30; stroke-width: 1.6; stroke-linejoin: round; }
 .ln-fab .ln-fab-d { stroke-width: 2.8; stroke-linecap: round; fill: none; }
@@ -1096,4 +1088,84 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; height: 54px; padding: 0 8px; } .ln-fab svg { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } .ln-fab:hover .ln-fab-d { animation: none; } }
 
+/* פרסומת צד: באנר גבוה וצר, באמצע גובה המסך (Promo.jsx – PromoSide) */
+.pr-ad { position: fixed; z-index: 39; right: 14px; top: calc(50% + 33px); translate: 0 -50%; width: clamp(144px, calc((100vw - 1152px) / 2 - 24px), 190px); height: clamp(380px, 76vh, 680px); transition: transform .45s cubic-bezier(.2, .8, .3, 1); animation: pr-ad-in .8s 1s cubic-bezier(.2, .9, .3, 1.1) both; }
+.ln-root .pr-ad a {
+  position: relative; display: flex; justify-content: center; height: 100%; overflow: hidden; border-radius: 16px; color: #fff; text-align: center; text-decoration: none;
+  border: 2px solid transparent; background: linear-gradient(#0E1A30, #0E1A30) padding-box, linear-gradient(180deg, #4FB3E8, #9CCFF0 30%, #FFB02A 65%, #FF5A0A) border-box; box-shadow: 0 16px 38px rgba(8, 14, 28, .34);
+}
+.pr-ad-slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s .9s; }
+.pr-ad-slide.is-on { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
+.pr-ad img { position: absolute; inset: 0; width: 100%; height: calc(100% - 140px); object-fit: cover; object-position: 50% 60%; scale: 1.07; transition: scale 6s ease-out; }
+.pr-ad-slide.is-on img { scale: 1; }
+.pr-ad-slide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent calc(100% - 330px), rgba(14, 26, 48, .7) calc(100% - 205px), #0E1A30 calc(100% - 141px)); }
+.pr-ad-body { position: absolute; z-index: 2; inset: auto 0 84px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .3rem; padding: 0 .4rem; line-height: 1.25; translate: 0 10px; transition: translate .9s cubic-bezier(.2, .8, .3, 1); }
+.is-on .pr-ad-body { translate: 0; }
+.pr-ad small { padding: .1rem .7rem; border-radius: 99px; background: #FFC247; color: #331300; font-weight: 800; font-size: .88rem; }
+.pr-ad b { font: 900 clamp(1.4rem, 1.7vw, 1.85rem)/1.08 var(--ln-head); text-wrap: balance; }
+.pr-ad-text { font-size: .98rem; color: #DCE4EF; text-wrap: balance; }
+.pr-ad-go { position: absolute; z-index: 3; bottom: 34px; padding: .42rem .8rem; border-radius: 99px; background: linear-gradient(100deg, #F2C14E, #FF8A1F); color: #2A1000; font: 800 .96rem var(--ln-head); white-space: nowrap; }
+.pr-ad-dots { position: absolute; z-index: 3; inset: auto 0 4px; display: flex; justify-content: center; }
+.pr-ad-dots button { position: relative; width: 22px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pr-ad-dots button::before { content: ''; position: absolute; top: 9px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 9px; background: rgba(255, 255, 255, .45); transition: width .4s, margin .4s, background .3s; }
+.pr-ad-dots [aria-current]::before { width: 18px; margin-left: -9px; background: linear-gradient(270deg, #FF8A1F, #FFC247); }
+.pr-ad-x { position: absolute; z-index: 3; top: 10px; left: 10px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(14, 23, 41, .72); color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
+.pr-ad-x::after { content: ''; position: absolute; inset: -9px; }
+.pr-ad-x:hover { background: #0E1729; }
+@media (hover: hover) { .pr-ad a:hover .pr-ad-go { background: linear-gradient(100deg, #FFD670, #FF9A3C); } }
+@keyframes pr-ad-in { from { opacity: 0; transform: translateX(130%); } }
+/* אין מקום לצד התוכן: אחרי הגלילה נשאר רק קצה הבאנר, ומעבר עכבר או פוקוס מחזירים אותו */
+@media (min-width: 761px) and (max-width: 1459px) {
+  .pr-ad.is-down:not(:hover, :focus-within) { transform: translateX(calc(100% - 18px)); }
+  .pr-ad.is-down:not(:hover, :focus-within) :is(.pr-ad-x, .pr-ad-dots, .pr-ad-body, .pr-ad-go) { opacity: 0; }
+}
+@media (max-width: 760px) {
+  .pr-ad { top: auto; translate: none; right: 14px; bottom: 14px; width: min(270px, calc(100vw - 96px)); height: 62px; }
+  .pr-ad-slide { display: flex; text-align: start; }
+  .pr-ad-slide::after, .pr-ad :is(.pr-ad-text, .pr-ad-go) { display: none; }
+  .pr-ad img { position: static; flex: none; width: 66px; height: 100%; scale: none; }
+  .pr-ad-body { position: static; flex: 1; min-width: 0; align-content: center; justify-items: start; gap: .05rem; padding: 0 .7rem; padding-inline-end: 2.2rem; }
+  .pr-ad small { padding: 0; background: none; color: #FFC247; font-size: .82rem; line-height: 1.2; }
+  .pr-ad b { max-width: 100%; font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-ad-dots { inset: auto 0 -1px; pointer-events: none; }
+  .pr-ad-dots button { width: 12px; height: 9px; }
+  .pr-ad-dots button::before { top: 2px; width: 4px; height: 4px; margin-left: -2px; }
+  .pr-ad-dots [aria-current]::before { width: 11px; margin-left: -5.5px; }
+  .pr-ad-x { top: 50%; left: 8px; width: 24px; height: 24px; translate: 0 -50%; background: rgba(255, 255, 255, .16); font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .pr-ad, .pr-ad * { animation: none !important; transition: none !important; } }
+@media print { .pr-ad { display: none; } }
+.pr-card { scroll-margin-top: 90px; }
+.pr-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem 1.4rem; margin-top: 2.4rem; text-align: center; font-size: 1.1rem; }
+.pr-more p { margin: 0; text-wrap: balance; }
+.ln-root .pr-more .ln-btn { color: #fff; border-color: rgba(255, 255, 255, .6); }
+.ln-root .pr-more .ln-btn:hover { border-color: #fff; background: rgba(255, 255, 255, .1); }
+
 .ln-h1-icon { color: #fff; -webkit-text-fill-color: #fff; }
+
+/* ===== דף הבית זז עם הגלילה (landingMotion.js) – הכללים פעילים רק כש-.lm על הדף ===== */
+.lm main { overflow-x: clip; }
+.lm-w { display: inline-block; will-change: transform; }
+.lm .ln-h2::after { transform: scaleX(var(--lm-line, 1)); transform-origin: var(--lm-org, 100%) 50%; }
+/* קו האש שחושף את "למה 7-בום" */
+.lm-edge { position: absolute; top: -10%; bottom: -10%; width: 70px; pointer-events: none; opacity: 0; mix-blend-mode: multiply;
+  background: linear-gradient(to left, transparent, color-mix(in srgb, var(--tone) 55%, transparent) 55%, var(--tone) 80%, transparent); filter: blur(5px); }
+/* כל קלף שמגיע למקומו "חי" לרגע לפי השאלה שלו */
+.lm-in.q-boom .ln-uniq-icon { animation: lm-boom .8s ease-out; }
+.lm-in.q-mines .ln-uniq-icon { animation: lm-shake .55s linear; }
+.lm-in.q-teams .ln-uniq-icon { animation: lm-tilt .9s ease-in-out; }
+.lm-in.q-word .ln-uniq-icon { animation: lm-flip .8s ease-out; }
+@keyframes lm-boom { 30% { scale: 1.28; box-shadow: 0 0 0 4px #FFC93C, 0 0 0 5px rgba(255, 106, 0, .8), 0 0 30px 8px rgba(255, 138, 31, .8); } 100% { box-shadow: 0 0 0 22px rgba(255, 106, 0, 0), 0 0 0 30px rgba(255, 106, 0, 0), 0 0 30px 8px rgba(255, 138, 31, 0); } }
+@keyframes lm-shake { 15%, 55% { rotate: -11deg; } 35%, 75% { rotate: 11deg; } }
+@keyframes lm-tilt { 25% { translate: 5px 0; box-shadow: 0 0 22px 5px rgba(255, 106, 0, .75); } 70% { translate: -5px 0; box-shadow: 0 0 22px 5px rgba(79, 179, 232, .85); } }
+@keyframes lm-flip { from { transform: perspective(200px) rotateY(180deg); } to { transform: perspective(200px) rotateY(0); } }
+
+/* ===== דף הבית: הכהה נגמר באמצע מסך ההדגמה, ומשם הדף בהיר ===== */
+.ln-hero .ln-reel { position: relative; isolation: isolate; }
+.ln-hero .ln-reel::before { content: ''; position: absolute; z-index: -1; top: 38%; bottom: -40rem; left: 50%; width: 100vw; margin-left: -50vw;
+  background: linear-gradient(90deg, var(--ln-ice, #4FB3E8), var(--ln-warm) 50%, var(--ln-fire, #FF6A00)) top / 100% 3px no-repeat, var(--ln-cream); }
+.ln-hero .ln-reel-shots button, .ln-hero .ln-reel-play { color: var(--ln-navy); background: #fff; border-color: rgba(16, 27, 48, .16); }
+.ln-hero .ln-reel-shots button:hover, .ln-hero .ln-reel-play:hover { color: var(--ln-navy); background: #FFF6E6; }
+.ln-hero .ln-reel-shots button.is-on, .ln-hero .ln-reel-snd.is-on { color: var(--ln-navy); background: #FFEBCB; border-color: #F0A23A; }
+.ln-hero .ln-reel-frame { box-shadow: 0 26px 60px rgba(16, 27, 48, .34); }
+.ln-hero:has(.ln-reel) { padding-bottom: 1.5rem; }

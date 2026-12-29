@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router';
-import SiteHeader from '../pages/SiteHeader.jsx';
+import SiteHeader, { ContactFab, useLanding } from '../pages/SiteHeader.jsx';
 import { useTicketBadge } from './areaNav.jsx';
 import { LockBanner, UnlockProvider } from './Unlock.jsx';
 
@@ -18,12 +18,13 @@ function usePageKey() {
 export default function Layout() {
   const badge = useTicketBadge();
   const pageKey = usePageKey();
+  const { c, ready } = useLanding();
   const hosting = useLocation().pathname.startsWith('/host/');   // לוח המנחה: כל הגובה למשחק
 
   return (
     <UnlockProvider>
       {/* ln-root: הצבעים והגופן של התפריט האחיד. בלי תיבה משלו (display: contents), כדי שהסרגל יישאר צמוד בגלילה */}
-      <div className="ln-root ln-root-bare"><SiteHeader area badge={badge} pinned={!hosting} /></div>
+      <div className="ln-root ln-root-bare"><SiteHeader area badge={badge} pinned={!hosting} />{ready && <ContactFab c={c} />}</div>
       <LockBanner />
       <main className="container">
         <div className="page-anim" key={pageKey}>
