@@ -61,7 +61,7 @@ function showPricing(content = get()) {
 // למבקרים בדף הנחיתה: השינויים, האם להציג את החבילות, ומספר המשתתפים בניסיון (0 = בלי כרטיס הניסיון)
 function publicView() {
   const content = get();
-  return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers(), free_games: require('./promos').free() };
+  return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers(), free_games: require('./promos').free(), has_promos: require('./promos').home().length > 0 };
 }
 
 // הטקסטים וההצגה אחרי השינויים – כמו makeContent אצל הלקוח (client/src/pages/landingContent.js), בשביל השרת:
@@ -78,6 +78,7 @@ function content(view = publicView()) {
   const pageShown = (id) => {
     const s = SECTIONS.get(id);
     if (!s?.page || !section(id)) return false;
+    if (s.needs === 'promos' && !view.has_promos) return false;   // דף המשחקים המוכנים – רק כשיש משחק מפורסם
     return !s.pageItems || items(id, s.pageItems === true ? null : s.pageItems).length > 0;
   };
   return { t, show, section, items, pageShown };

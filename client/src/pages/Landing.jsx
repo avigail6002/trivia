@@ -7,7 +7,7 @@ import ReelShowcase from './ReelShowcase.jsx';
 import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
-import { PromoChip, PromoStrip } from './Promo.jsx';
+import { PromoChip, PromoPage, PromoBand } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
@@ -16,6 +16,7 @@ import '../styles/landing.css';
 //   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
 //   /how-it-works  – איך זה עובד
 //   /boom          – השאלות המיוחדות: בום, שדה מוקשים, אש נגד קרח, ניחוש מילה – עם הדגמה מהמסך לכל אחת (LandingQuestions)
+//   /ready-games   – המשחקים המוכנים שמפורסמים, עם שאלת טעימה (PromoPage). בדף הבית – שורה עם כפתור (PromoBand)
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
 //   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
@@ -368,7 +369,7 @@ function Final({ c }) {
   );
 }
 
-const PAGE_BODY = { how: How, boom: Questions, pricing: Pricing, faq: Faq, contact: PublicContact };
+const PAGE_BODY = { how: How, boom: Questions, promo: PromoPage, pricing: Pricing, faq: Faq, contact: PublicContact };
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 // הכותרת צבועה בהדרגה, ואייקון בתוכה צריך להישאר בצבעים שלו
@@ -405,7 +406,7 @@ export default function Landing({ page = null }) {
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} freeGames={freeGames} trialGame={trialGame} /> : (<>
           <Hero c={c} />
-          <PromoStrip c={c} />
+          <PromoBand c={c} />
           <UniqueStrip c={c} />
           <Features c={c} />
           <Explore c={c} />

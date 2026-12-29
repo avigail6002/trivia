@@ -21,7 +21,7 @@ export const toneInfo = (id) => TONES.find((t) => t.id === id) || null;
 // הטקסט שאחרי קישור ("טקסט <קישור> אחרי"): רווח לפניו, חוץ מכשהוא מתחיל בסימן פיסוק (", והפנייה…")
 export const glue = (after) => (!after || /^[\s,.;:!?)]/.test(after) ? after : ` ${after}`);
 
-export function makeContent(overrides, trialPlayers = 0) {
+export function makeContent(overrides, trialPlayers = 0, hasPromos = false) {
   const o = { sections: {}, blocks: {}, text: {}, tones: {}, ...(overrides || {}) };
   const fill = (s) => String(s).replaceAll('{trial}', String(trialPlayers));
   const t = (key, field = 'text') => fill(o.text[`${key}.${field}`] ?? defaultText(key, field));
@@ -36,6 +36,7 @@ export function makeContent(overrides, trialPlayers = 0) {
   const pageShown = (id) => {
     const s = SECTION_BY_ID.get(id);
     if (!s?.page || !section(id)) return false;
+    if (s.needs === 'promos' && !hasPromos) return false;   // דף המשחקים המוכנים – רק כשיש משחק מפורסם
     return !s.pageItems || items(id, s.pageItems === true ? null : s.pageItems).length > 0;
   };
   return { t, show, section, items, tone, pageShown };

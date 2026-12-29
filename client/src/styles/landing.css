@@ -1096,4 +1096,20 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; height: 54px; padding: 0 8px; } .ln-fab svg { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } .ln-fab:hover .ln-fab-d { animation: none; } }
 
+/* דף הבית: שורה אחת למשחקים המוכנים, יושבת על הגבול בין הכהה לבהיר */
+.pr-band-wrap { position: relative; z-index: 3; margin-top: -2.9rem; margin-bottom: -2.9rem; }
+.pr-band {
+  display: flex; align-items: center; gap: 1.1rem; max-width: 860px; min-height: 5.8rem; margin-inline: auto; padding: 1rem 1.6rem; border-radius: 24px; color: #EDE7DA;
+  border: 2px solid transparent; background: linear-gradient(110deg, #22365A, #14213A) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 18px 40px rgba(8, 14, 28, .28);
+}
+.pr-band-icon { font-size: 2.3rem; line-height: 1; color: #F4EFE3; }
+.pr-band p { flex: 1; margin: 0; line-height: 1.35; font-size: 1.08rem; }
+.pr-band b { display: block; color: #fff; font-family: var(--ln-head); font-weight: 800; font-size: 1.35rem; }
+.pr-band span { text-wrap: balance; }
+.ln-root .pr-band .ln-btn { flex: none; color: #fff; border-color: rgba(255, 255, 255, .55); }
+.ln-root .pr-band .ln-btn:hover { border-color: #fff; background: rgba(255, 255, 255, .1); }
+.ln-hero:has(+ .pr-band-wrap) { padding-bottom: calc(clamp(2.5rem, 6vw, 4rem) + 2.9rem); }
+.pr-band-wrap + .ln-section { padding-top: calc(clamp(3rem, 6vw, 4.5rem) + 2.9rem); }
+@media (max-width: 600px) { .pr-band { flex-wrap: wrap; gap: .6rem .9rem; padding: 1.1rem 1.2rem 1.2rem; } .pr-band .ln-btn { width: 100%; text-align: center; } }
+
 .ln-h1-icon { color: #fff; -webkit-text-fill-color: #fff; }

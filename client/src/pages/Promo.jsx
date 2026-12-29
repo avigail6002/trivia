@@ -6,7 +6,7 @@ import { usePublicData } from '../boot.js';
 import PromoArt from '../components/PromoArt.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
-// פרסום של משחקים מוכנים למבקרים: הרצועה בדף הבית (PromoStrip), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
+// פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), השורה בדף הבית (PromoBand), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
 // והדף ‎/take/<מספר> שמוסיף את המשחק לאזור האישי. מה מוצג – ניהול ← רשימות רעיונות ← "הקפצה ופרסום"
 
 const freeText = (n) => (n === 1 ? 'חינם למשתתף אחד' : n === 2 ? 'חינם לשניים' : `חינם עד ${n} משתתפים`);
@@ -107,25 +107,41 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
 
 const usePromos = () => usePublicData('promos', '/api/public/promos') || [];
 
-// התגית הקטנה בראש הדף: מובילה לרצועה
+// התגית הקטנה בראש דף הבית: מובילה לדף המשחקים
 export function PromoChip({ c }) {
   const [first] = usePromos();
   if (!first || !c.section('promo') || !c.show('promo.chip')) return null;
   return (
-    <a href="#promo" className="pr-chip">
-      <b>{first.label || BOOST_DEFAULT}</b><span>{first.name}</span><em><span>{c.t('promo.chip')} </span>↓</em>
-    </a>
+    <Link to="/ready-games" className="pr-chip">
+      <b>{first.label || BOOST_DEFAULT}</b><span>{first.name}</span><em><span>{c.t('promo.chip')} </span>←</em>
+    </Link>
   );
 }
 
-export function PromoStrip({ c }) {
+// דף הבית: שורה אחת עם כפתור, על הגבול שבין הפתיחה הכהה להמשך הבהיר
+export function PromoBand({ c }) {
+  const list = usePromos();
+  if (!c.section('promo') || !list.length || !c.show('promo.band')) return null;
+  return (
+    <aside className="ln-wrap pr-band-wrap" aria-label={c.t('nav.promo')}>
+      <div className="pr-band">
+        <span className="pr-band-icon" aria-hidden="true">🎁</span>
+        <p><b>{c.t('promo.band', 'title')}</b> <span>{c.t('promo.band')}</span></p>
+        <Link to="/ready-games" className="ln-btn">{c.t('promo.band', 'button')}</Link>
+      </div>
+    </aside>
+  );
+}
+
+// הדף ‎/ready-games: כל המשחקים המפורסמים
+export function PromoPage({ c }) {
   const list = usePromos();
   const singles = list.filter((p) => !p.games);
   if (!c.section('promo') || !list.length) return null;
   return (
     <section className="ln-section pr-strip" id="promo" aria-labelledby="promo-title">
       <div className="ln-wrap">
-        <h2 id="promo-title" className="ln-h2">{c.t('promo.title')}</h2>
+        <h1 id="promo-title" className="ln-h2 ln-page-title">{c.t('promo.title')}</h1>
         {c.show('promo.lead') && <p className="ln-lead">{c.t('promo.lead')}</p>}
         <div className={`pr-cards ${singles.length < list.length && singles.length % 2 ? 'is-odd' : ''}`} data-n={singles.length}>
           {list.map((p) => (p.games ? <PromoGroup key={p.id} promo={p} c={c} /> : <PromoCard key={p.id} promo={p} cta={c.t('promo.cta', p.free_players > 0 ? 'free' : 'text')} />))}

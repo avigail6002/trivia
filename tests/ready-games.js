@@ -215,8 +215,10 @@ async function run() {
     const cp = all.find((p) => p.title === 'משחק לזוג');
     check('המשחקים המוכנים נכנסו כבויים', tu && cp && !tu.active && !cp.active && tu.question_count === 12 && cp.question_count === 10, [tu, cp]);
     check('כבוי – לא מפורסם ולא נגיש', (await pub('/api/public/promos')).data.length === 0 && (await pub(`/api/public/promos/${cp.id}`)).status === 404);
+    check('בלי משחק מפורסם – אין דף משחקים', (await pub('/api/public/landing')).data.has_promos === false && (await pub('/ready-games')).status === 404);
     await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
     r = await pub('/api/public/promos');
+    check('יש משחק מפורסם – יש דף משחקים', (await pub('/api/public/landing')).data.has_promos === true && (await pub('/ready-games')).status === 200);
     check('הופעל – מופיע בדף הבית, עם שאלת טעימה', r.data.length === 1 && r.data[0].free_players === 2 && r.data[0].tease.options[r.data[0].tease.right] === 'ים המלח', r.data);
     const boost = (b) => admin.put(`/api/admin/ideas/${cp.id}/boost`, b);
     r = await boost({ on: false, home: true, label: 'חדש', promo: { title: 'כותרת', cta: 'קדימה', theme: 'nope', tease_id: 0 } });

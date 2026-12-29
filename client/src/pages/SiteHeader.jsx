@@ -20,7 +20,7 @@ import '../styles/landing.css';
 // אם הטעינה נכשלה (data=null) – ברירות המחדל, בלי דף המחירים (שתלוי בהגדרה מהשרת)
 export function useLanding() {
   const data = usePublicData('landing', '/api/public/landing');
-  const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0), [data]);
+  const c = useMemo(() => makeContent(data?.content, data?.trial_players || 0, Boolean(data?.has_promos)), [data]);
   const trial = data?.trial_players || 0;
   // משחק מוכן חינמי באותו שם כמו כרטיס ההתנסות ("משחק לזוג חינם") – כרטיס אחד, והכפתור שלו מביא את המשחק המוכן
   const all = data?.free_games || [];
