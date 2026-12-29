@@ -1105,7 +1105,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-band-icon { font-size: 2.3rem; line-height: 1; color: #F4EFE3; }
 .pr-band p { flex: 1; margin: 0; line-height: 1.35; font-size: 1.08rem; }
 .pr-band b { display: block; color: #fff; font-family: var(--ln-head); font-weight: 800; font-size: 1.35rem; }
-.pr-band span { text-wrap: balance; }
+.pr-band p span { display: block; text-wrap: balance; }
 .ln-root .pr-band .ln-btn { flex: none; color: #fff; border-color: rgba(255, 255, 255, .55); }
 .ln-root .pr-band .ln-btn:hover { border-color: #fff; background: rgba(255, 255, 255, .1); }
 .ln-hero:has(+ .pr-band-wrap) { padding-bottom: calc(clamp(2.5rem, 6vw, 4rem) + 2.9rem); }
