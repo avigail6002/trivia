@@ -60,8 +60,8 @@
 }
 @keyframes fi-join { from { opacity: 0; scale: .3; } }
 .fi-pl-av { position: relative; display: block; width: var(--av); height: var(--av); }
-.fi-pl.is-fire .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(247,243,234,.95), 0 0 1.8rem rgba(255,122,0,.4), 0 .4rem 1rem rgba(0,0,0,.5) !important; }
-.fi-pl.is-ice .sx-av { box-shadow: 0 0 0 calc(var(--av) * .055) rgba(247,243,234,.95), 0 0 1.8rem rgba(62,197,255,.4), 0 .4rem 1rem rgba(0,0,0,.5) !important; }
+.fi-pl.is-fire .sx-av { box-shadow: 0 0 0 calc(var(--av) * .06) #FF8A1F, 0 0 1.8rem rgba(255,122,0,.4), 0 .4rem 1rem rgba(0,0,0,.5) !important; }
+.fi-pl.is-ice .sx-av { box-shadow: 0 0 0 calc(var(--av) * .06) #7FD4FF, 0 0 1.8rem rgba(62,197,255,.4), 0 .4rem 1rem rgba(0,0,0,.5) !important; }
 /* סימן הקבוצה על האייקון – אש קטנה או קרח קטן בפינה העליונה */
 .fi-badge {
   position: absolute; top: -10%; right: -16%; z-index: 2; pointer-events: none;

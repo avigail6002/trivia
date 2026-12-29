@@ -165,8 +165,8 @@ function minesState(start, now) {
 
 // ---- אש נגד קרח: שתי הקבוצות מנחשות, מתחממות – ואחת פוגעת. סבב מספר, וסבב מילה ----
 const TEAM_NAMES = ['משה כהן', 'יעקב לוי', 'אברהם פרידמן', 'יצחק ברגר', 'שמואל גולדברג', 'דוד רוזן', 'אליהו שפירא', 'נחום קליין', 'מנחם וייס', 'חיים אדלר'];
-const TEAM_AV = [icon('🦁', '#F6B042'), NO_AV, icon('📚', '#4FB3E8'), { url: null, text: 'יצחק', color: '#16A085' }, NO_AV,
-  icon('🎻', '#8E44AD'), { url: null, text: 'אלי', color: '#8E44AD' }, icon('🌟', '#F2C14E'), NO_AV, icon('🍎', '#3D6B4F')];
+const TEAM_AV = [icon('🦁', '#F6B042'), NO_AV, icon('📚', '#4FB3E8'), { url: null, text: 'יצחק', color: '#2F8CCB' }, NO_AV,
+  icon('🎻', '#8E44AD'), { url: null, text: 'אלי', color: '#3D5190' }, icon('🌟', '#F2C14E'), NO_AV, icon('🍎', '#3D6B4F')];
 // לסירוגין: מספרים אי-זוגיים – אש, זוגיים – קרח
 const TEAM_PLAYERS = TEAM_NAMES.map((name, i) => player({ id: i + 1, name, avatar: TEAM_AV[i] }, { team: i % 2 === 0 ? 'fire' : 'ice' }));
 const teamOf = (pid) => TEAM_PLAYERS[pid - 1].team;

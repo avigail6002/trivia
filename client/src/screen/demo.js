@@ -410,10 +410,10 @@ const DEMO_10 = makeScenario({
     { id: 1, name: 'משה כהן', avatar: iconAvatar('🦁', '#F6B042') },
     { id: 2, name: 'יעקב לוי', avatar: NO_AV },
     { id: 3, name: 'אברהם פרידמן', avatar: iconAvatar('📚', '#4FB3E8') },
-    { id: 4, name: 'יצחק ברגר', avatar: { url: null, text: 'יצחק', color: '#16A085' } },
+    { id: 4, name: 'יצחק ברגר', avatar: { url: null, text: 'יצחק', color: '#2F8CCB' } },
     { id: 5, name: 'שמואל גולדברג', avatar: NO_AV },
     { id: 6, name: 'דוד רוזן', avatar: iconAvatar('🎻', '#8E44AD') },
-    { id: 7, name: 'אליהו שפירא', avatar: { url: null, text: 'אלי', color: '#8E44AD' } },
+    { id: 7, name: 'אליהו שפירא', avatar: { url: null, text: 'אלי', color: '#3D5190' } },
     { id: 8, name: 'נחום קליין', avatar: iconAvatar('🌟', '#F2C14E') },
     { id: 9, name: 'מנחם וייס', avatar: NO_AV },
     { id: 10, name: 'חיים אדלר', avatar: iconAvatar('🍎', '#3D6B4F') },
@@ -474,7 +474,7 @@ const LAST = ['כהן', 'לוי', 'פרידמן', 'ברגר', 'גולדברג', 
   'פרלמן', 'גרוס', 'רבינוביץ', 'זילברמן', 'ויסמן', 'אורנשטיין', 'טייכמן', 'בלום'];
 const EMOJI = ['🦁', '📚', '🎻', '🌟', '🍎', '🚀', '🐎', '🌳', '⚓', '🎯', '🏔', '🦅', '🍇', '🔭', '🎺', '🐳'];
 const PALETTE = [['#F6B042', '#C0392B'], ['#4FB3E8', '#1B2A41'], ['#8E44AD', '#2C3E50'], ['#F2C14E', '#D35400'], ['#3D6B4F', '#27AE60'], ['#E67E22', '#7F2A0B'], ['#1ABC9C', '#0E4D64'], ['#E84393', '#5B2C6F']];
-const TEXT_COLORS = ['#16A085', '#8E44AD', '#C0392B', '#2980B9', '#D35400', '#27AE60'];
+const TEXT_COLORS = ['#2B62AE', '#CC4E12', '#2F8CCB', '#B9770E', '#3D5190', '#D9661A'];
 
 const BIG_PLAYERS = Array.from({ length: 50 }, (_, i) => {
   const first = FIRST[i % FIRST.length];

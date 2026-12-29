@@ -9,7 +9,7 @@ import './library.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '../..');
-const { I, P, BG } = globalThis.K7;
+const { I, P } = globalThis.K7;
 const ICONS = JSON.parse(fs.readFileSync(path.join(root, 'shared/icons.json'), 'utf8'));
 const plain = (s) => s.replace(/\ufe0f/g, '');
 
@@ -27,8 +27,8 @@ if (ART.length !== ICONS.length || new Set(ART).size !== ART.length) throw new E
 // ---------- צבעים ----------
 const G = {
   f: ['#FFD45E', '#FF9A24', '#F0520C', .2, 0, .7, 1], i: ['#A8E4FF', '#4DB4F0', '#2468D8', 0, 0, 1, 1], e: ['#8ED07A', '#5FAE69', '#2F8A57', 0, 0, 0, 1],
-  r: ['#FF7A5C', '#E4524A', '#C92B2B', 0, 0, 0, 1], v: ['#B49AF2', '#8F71DB', '#6A48C4', 0, 0, 0, 1], n: ['#C98F5E', '#AA7147', '#8A5230', 0, 0, 0, 1],
-  y: ['#CBD6E2', '#A8B7C6', '#8394A9', 0, 0, 0, 1], p: ['#FFBFD0', '#F79AB4', '#EE7597', 0, 0, 0, 1], t: ['#F7DDB0', '#ECC58E', '#E0AC6C', 0, 0, 0, 1], g: ['#FFEB7A', '#F9D54C', '#F2BE1E', 0, 0, 0, 1],
+  r: ['#FF7A5C', '#E4524A', '#C92B2B', 0, 0, 0, 1], v: ['#AFC0FA', '#7F95EC', '#4A62C9', 0, 0, 0, 1], n: ['#C98F5E', '#AA7147', '#8A5230', 0, 0, 0, 1],
+  y: ['#CBD6E2', '#A8B7C6', '#8394A9', 0, 0, 0, 1], p: ['#FFD9BD', '#FFBC94', '#F79468', 0, 0, 0, 1], t: ['#F7DDB0', '#ECC58E', '#E0AC6C', 0, 0, 0, 1], g: ['#FFEB7A', '#F9D54C', '#F2BE1E', 0, 0, 0, 1],
 };
 const grad = (k) => { const [a, b, c, x1, y1, x2, y2] = G[k]; return `<linearGradient id="${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`; };
 const GU = '<linearGradient id="u" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop stop-color="#7FD3FC"/><stop offset="1" stop-color="#2F7BE6"/></linearGradient>';
@@ -62,16 +62,34 @@ function draw(layers, { ink, player, flat, thin }) {
 // ---------- 1. אייקוני השחקנים ----------
 const INK = '#14233F';
 const lighten = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('')}`;
+// הרקעים: רק צבעי 7-בום. לכל ציור – רקע שהוא בולט עליו (ציור חם על כחול, ציור קר על כתום או זהב), ואף פעם לא כמו השכן ברשימה
+const DISC = { royal: '#2B62AE', ice: '#2F8CCB', night: '#3D5190', fire: '#CC4E12', gold: '#DC9A2A' };
+const ON = { cold: ['fire', 'gold'], warm: ['royal', 'ice', 'night'], green: ['ice', 'gold', 'royal'], brown: ['ice', 'royal', 'gold'], red: ['ice', 'royal', 'gold'], indigo: ['gold', 'fire'], peach: ['royal', 'ice', 'night'], grey: ['fire', 'gold', 'royal'], light: ['fire', 'royal', 'gold', 'ice', 'night'] };
+const FAMILY = { i: 'cold', c: 'cold', f: 'warm', a: 'warm', g: 'warm', e: 'green', n: 'brown', s: 'brown', r: 'red', v: 'indigo', p: 'peach', y: 'grey', b: 'light' };
+const FIXED = { fire: 'royal', ice: 'fire', fox: 'royal', wolf: 'fire', cat: 'night', tiger: 'ice', dog: 'royal', bear: 'gold', snowhill: 'fire', mountain: 'royal', bolt: 'night', sun: 'ice', cloud: 'royal', star: 'royal' };
+const discOf = {};
+{
+  const used = {}; let last = '';
+  for (const k of [...ART, ...new Set(Object.values(EXTRA))]) {
+    if (discOf[k]) continue;
+    const fam = P[k].slice(1).map(([c]) => FAMILY[c]).find(Boolean) || 'light';
+    const best = FIXED[k] || ON[fam].filter((d) => d !== last).sort((x, y) => (used[x] || 0) - (used[y] || 0))[0];
+    used[best] = (used[best] || 0) + 1; last = best; discOf[k] = DISC[best];
+  }
+}
 const disc = (key) => {
   const { body, defs } = draw(P[key].slice(1), { ink: INK, player: true });
   const S = 0.68 * 48 / 24, o = (48 - 24 * S) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="z" cx=".35" cy=".25" r=".9"><stop stop-color="${lighten(BG[key], .24)}"/><stop offset=".62" stop-color="${BG[key]}"/></radialGradient>${defs}</defs><circle cx="24" cy="24" r="24" fill="url(#z)"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="z" cx=".35" cy=".25" r=".9"><stop stop-color="${lighten(discOf[key], .24)}"/><stop offset=".62" stop-color="${discOf[key]}"/></radialGradient>${defs}</defs><circle cx="24" cy="24" r="24" fill="url(#z)"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
 };
 const out = path.join(root, 'client/src/assets/player');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
 ICONS.forEach((ic, i) => fs.writeFileSync(path.join(out, `${ic.n}.svg`), disc(ART[i])));
 const extra = {};
 for (const [e, k] of Object.entries(EXTRA)) { const n = ART.indexOf(k); if (n >= 0) extra[e] = String(ICONS[n].n); else { extra[e] = k; fs.writeFileSync(path.join(out, `${k}.svg`), disc(k)); } }
+// אותו צבע גם ב-icons.json (המסגרת במסך הבחירה, והצבע של שחקן שבחר אייקון)
+const iconsFile = path.join(root, 'shared/icons.json');
+fs.writeFileSync(iconsFile, ICONS.reduce((t, ic, i) => t.replace(new RegExp(`("n": ${ic.n}, "e": "[^"]+", "c": ")#[0-9A-Fa-f]{6}`), `$1${discOf[ART[i]]}`), fs.readFileSync(iconsFile, 'utf8')));
 fs.writeFileSync(path.join(root, 'client/src/components/playerIconExtra.json'), `${JSON.stringify(extra)}\n`);
 
 // ---------- 2. הקלט לגופן ----------

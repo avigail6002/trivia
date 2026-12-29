@@ -2,7 +2,7 @@ import { playerIcon } from './PlayerIcon.jsx';
 
 // אייקון שחקן משותף לכל המסכים.
 // avatar = { url, text, color } כפי שמגיע מהשרת. אם אין תמונה – מוצגים ראשי תיבות של המילה/השם על רקע צבעוני.
-const PALETTE = ['#C0392B', '#D35400', '#B8955A', '#27AE60', '#16A085', '#2980B9', '#8E44AD', '#2C3E50', '#7A1F2B', '#3D6B4F'];
+const PALETTE = ['#2B62AE', '#CC4E12', '#2F8CCB', '#B9770E', '#3D5190', '#1F6FA5', '#D9661A', '#26395A'];
 
 export function colorFor(seed = '') {
   let h = 0;
