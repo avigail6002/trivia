@@ -380,6 +380,15 @@ function removeEverywhere(id, account) {
     return ids.length;
   });
 }
+// בחירה מרובה: המזהים שסומנו יחד עם העותקים שלהם בשאר המקומות
+function withTwins(ids) {
+  const own = [...new Set((Array.isArray(ids) ? ids : []).map(Number))].filter((id) => Number.isInteger(id) && id > 0 && getIdea(id));
+  return [...new Set(own.flatMap((id) => [id, ...twinsOf(id).map((r) => r.id)]))];
+}
+// מחיקת כמה שאלות יחד (לארכיון), הכול או כלום. מחזיר כמה נמחקו
+function removeMany(ids, account) {
+  return inTx(() => { for (const id of ids) deleteIdea(id, account); return ids.length; });
+}
 // "להשאיר רק את הגרסה הזו": שאר הגרסאות של אותו נוסח (מאותו סוג) מקבלות את התוכן שלה; גרסה שנייה באותו משחק – לארכיון
 function unify(id, account) {
   return inTx(() => {
@@ -486,7 +495,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 }
 
 module.exports = {
-  updateEverywhere, removeEverywhere, unify,
+  updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
   packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,

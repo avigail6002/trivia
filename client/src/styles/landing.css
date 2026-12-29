@@ -1070,7 +1070,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 /* "דברו איתנו" – אייקון קטן בפינה */
 .ln-root .ln-fab {
   position: fixed; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 40; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ln-navy); text-decoration: none; font: 700 .92rem var(--ln-head);
-  border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box; box-shadow: 0 4px 14px rgba(8, 14, 28, .18); transition: box-shadow .25s;
+  background: #fff; box-shadow: 0 1px 3px rgba(8, 14, 28, .14), 0 4px 16px rgba(8, 14, 28, .18); transition: box-shadow .25s;
 }
 .ln-fab svg { width: 28px; height: 28px; overflow: visible; }
 .ln-fab path { stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; }
@@ -1080,7 +1080,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-fab:focus-visible span { opacity: 1; transform: none; }
 @media (hover: hover) {
   .ln-fab:hover span { opacity: 1; transform: none; }
-  .ln-root .ln-fab:hover { box-shadow: -6px 4px 18px rgba(47, 143, 232, .3), 6px 4px 18px rgba(255, 122, 20, .3); }
+  .ln-root .ln-fab:hover { box-shadow: 0 1px 3px rgba(8, 14, 28, .14), 0 6px 22px rgba(8, 14, 28, .28); }
 }
 @media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; width: 46px; height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } }

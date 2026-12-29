@@ -706,6 +706,24 @@ const saveIdea = (req, it) => {
   log(req, 'idea_question_update', `idea_pack:${it.pack_id}`, { id: it.id, count: also || undefined });
   return { ...ideas.getIdea(it.id), also_updated: also };
 };
+// בחירה מרובה במאגר המוכן: השינוי והמחיקה חלים על כל המקומות שהשאלה נמצאת בהם
+const pickIds = (req) => {
+  const ids = Array.isArray(req.body && req.body.ids) ? [...new Set(req.body.ids.map(Number))] : [];
+  if (!ids.length || ids.length > 1000) throw bad('בחרו בין 1 ל-1000 שאלות');
+  return ids;
+};
+router.post('/library/bulk', handle((req) => {
+  const all = ideas.withTwins(pickIds(req));
+  const out = Q.bulkUpdate(all, req.body.set, { load: (id) => ideas.getIdea(id), save: (id, q) => ideas.updateIdea(id, q) });
+  log(req, 'idea_questions_bulk', 'library', { count: out.changed, set: req.body.set });
+  return out;
+}));
+router.post('/library/bulk-delete', handle((req) => {
+  const count = ideas.removeMany(ideas.withTwins(pickIds(req)), req.account);
+  if (!count) throw nf('השאלות לא נמצאו');
+  log(req, 'idea_question_delete', 'library', { count });
+  return { ok: true, count };
+}));
 router.put('/library/:qid', handle((req) => saveIdea(req, mustLib(req))));
 router.post('/library/:qid/unify', handle((req) => {
   const it = mustLib(req);
@@ -847,6 +865,16 @@ router.post('/ideas/:id/questions/bulk', handle((req) => {
   });
   log(req, 'idea_questions_bulk', `idea_pack:${pack.id}`, { count: out.changed, set: req.body && req.body.set });
   return out;
+}));
+
+// מחיקת כמה שאלות מהרשימה הזו בלבד: { ids }
+router.post('/ideas/:id/questions/bulk-delete', handle((req) => {
+  const pack = ideas.getPack(req.params.id);
+  if (!pack) throw nf('הרשימה לא נמצאה');
+  const count = ideas.removeMany(pickIds(req).filter((id) => ideas.getIdea(id)?.pack_id === pack.id), req.account);
+  if (!count) throw nf('השאלות לא נמצאו');
+  log(req, 'idea_question_delete', `idea_pack:${pack.id}`, { count });
+  return { ok: true, count };
 }));
 
 const mustIdea = (req) => {

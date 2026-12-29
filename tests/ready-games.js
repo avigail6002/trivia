@@ -328,6 +328,25 @@ async function run() {
       check('להשאיר רק את זו', v.length === 1 && v[0].answer_value === 7 && v[0].places.length === 3 && v[0].versions === 1, v);
       r = await admin.api('DELETE', `/api/admin/library/${v[0].id}`);
       check('מחיקה מכל המקומות', r.data.count === 3 && !(await L(T)).length, r.data);
+
+      // בחירה מרובה: קטגוריה ומחיקה לכמה שאלות יחד, בכל המקומות
+      const M = ['שאלה מרובה א', 'שאלה מרובה ב'];
+      for (const p of two) for (const t of M) await admin.post(`/api/admin/ideas/${p.id}/questions`, { ...dq, text: t });
+      const ids = async () => (await Promise.all(M.map(L))).flat().map((x) => x.id);
+      const inPack = async (p) => (await admin.get(`/api/admin/ideas/${p.id}`)).data.questions.filter((x) => M.includes(x.text));
+      let sel = await ids();
+      check('בחירה מרובה – רק למנהלת', [401, 403].includes((await A.post('/api/admin/library/bulk', { ids: sel, set: { category: 'x' } })).status) && [401, 403].includes((await A.post('/api/admin/library/bulk-delete', { ids: sel })).status));
+      r = await admin.post('/api/admin/library/bulk', { ids: sel, set: { category: 'קטגוריה חדשה' } });
+      check('שינוי קטגוריה מרובה – בכל המקומות', r.status === 200 && r.data.changed === 4 && [...await inPack(two[0]), ...await inPack(two[1])].every((x) => x.category === 'קטגוריה חדשה'), r.data);
+      const here = await inPack(two[0]);
+      r = await admin.post(`/api/admin/ideas/${two[1].id}/questions/bulk-delete`, { ids: here.map((x) => x.id) });
+      check('מחיקה מרובה ברשימה לא נוגעת ברשימה אחרת', r.status === 404 && (await inPack(two[0])).length === 2, r.data);
+      r = await admin.post(`/api/admin/ideas/${two[0].id}/questions/bulk-delete`, { ids: here.map((x) => x.id) });
+      check('מחיקה מרובה מרשימה אחת', r.data.count === 2 && !(await inPack(two[0])).length && (await inPack(two[1])).length === 2, r.data);
+      sel = await ids();
+      r = await admin.post('/api/admin/library/bulk-delete', { ids: sel });
+      check('מחיקה מרובה מהמאגר', r.data.count === 2 && !(await ids()).length, r.data);
+      check('בלי בחירה – שגיאה ברורה', (await admin.post('/api/admin/library/bulk-delete', { ids: [] })).status === 400);
     }
 
     // דף המחירים: התנסות חינם, ומשחק מוכן שחינם לשניים

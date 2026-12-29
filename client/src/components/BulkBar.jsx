@@ -5,9 +5,10 @@ import { useConfirm } from './ConfirmDialog.jsx';
 import { DIFFICULTY, typeOf } from '../admin/heat.js';
 
 // עריכה מרוכזת: שינוי זמן מענה / קושי / קטגוריה / זמן הצגת תמונה לכל השאלות המסומנות.
-// endpoint – מאגר השאלות (ברירת מחדל) או רשימת רעיונות; השרת מקבל { ids, set }
+// endpoint – מאגר השאלות (ברירת מחדל) או רשימת רעיונות; השרת מקבל { ids, set }.
+// remove – { endpoint, text(n) }: מוסיף כפתור מחיקה לכל המסומנות. children – פעולות נוספות
 const BULK_TIMES = [10, 15, 20, 30];
-export default function BulkBar({ selected, categories, endpoint = '/api/questions/bulk', onClear, onDone }) {
+export default function BulkBar({ selected, categories, endpoint = '/api/questions/bulk', remove = null, onClear, onDone, children }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [time, setTime] = useState('');
@@ -32,7 +33,7 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
     const t = Number(time);
     if (time !== '' && (!Number.isInteger(t) || t < 5 || t > 120)) { toast('זמן המענה צריך להיות בין 5 ל-120 שניות', 'error'); return; }
     const ok = await confirm({
-      title: `לעדכן ${n} שאלות?`,
+      title: n === 1 ? 'לעדכן את השאלה?' : `לעדכן ${n} שאלות?`,
       body: <ul>{changes.map((c) => <li key={c}>{c}</li>)}</ul>,
       ok: 'עדכון', tone: 'info',
     });
@@ -45,7 +46,21 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
       if (category !== null) set.category = category.trim();
       if (mediaSec !== '') set.media_sec = Number(mediaSec);
       const r = await api(endpoint, { method: 'POST', body: { ids: selected.map((q) => q.id), set } });
-      toast(`עודכנו ${r.changed} שאלות`);
+      toast(n === 1 ? 'השאלה עודכנה' : `עודכנו ${remove ? n : r.changed} שאלות`);
+      onDone();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeAll = async () => {
+    if (!(await confirm({ title: n === 1 ? 'למחוק את השאלה?' : `למחוק ${n} שאלות?`, text: remove.text, ok: 'מחיקה', tone: 'danger' }))) return;
+    setBusy(true);
+    try {
+      await api(remove.endpoint, { method: 'POST', body: { ids: selected.map((q) => q.id) } });
+      toast(n === 1 ? 'השאלה הועברה לארכיון' : `${n} שאלות הועברו לארכיון`);
       onDone();
     } catch (err) {
       toast(err.message, 'error');
@@ -56,7 +71,7 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
 
   return (
     <div className="bulk-bar" role="region" aria-label="עריכה מרוכזת">
-      <b>✓ {n} שאלות מסומנות</b>
+      <b>✓ {n === 1 ? 'שאלה אחת מסומנת' : `${n} שאלות מסומנות`}</b>
       <label className="bulk-field">⏱ זמן מענה
         <select value={BULK_TIMES.includes(Number(time)) || time === '' ? time : 'x'} onChange={(e) => setTime(e.target.value === 'x' ? '25' : e.target.value)}>
           <option value="">ללא שינוי</option>
@@ -92,6 +107,8 @@ export default function BulkBar({ selected, categories, endpoint = '/api/questio
       <button type="button" className="btn btn-gold btn-sm" disabled={busy || !changes.length} onClick={apply}>
         {busy ? 'מעדכן…' : 'עדכון השאלות המסומנות'}
       </button>
+      {children}
+      {remove && <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={removeAll}>מחיקה</button>}
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>ביטול הסימון</button>
       {booms > 0 && time !== '' && <span className="bulk-note">לשאלות בום אין זמן מענה כולל – הן לא ישתנו בזמן (שעון הניחוש בבום נקבע בהגדרות המשחק).</span>}
       {mines > 0 && time !== '' && <span className="bulk-note">בשדה מוקשים הזמן הוא לכל תור – משנים אותו בעריכת השאלה עצמה.</span>}

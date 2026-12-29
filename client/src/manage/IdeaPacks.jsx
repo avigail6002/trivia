@@ -460,6 +460,7 @@ export function IdeaPackDetail() {
       {selected.length > 0 && (
         <BulkBar
           selected={selected} categories={cats} endpoint={`/api/admin/ideas/${id}/questions/bulk`}
+          remove={{ endpoint: `/api/admin/ideas/${id}/questions/bulk-delete`, text: 'המחיקה היא רק מהרשימה הזו, והכול עובר לארכיון. מה שלקוחות כבר העתיקו נשאר אצלם.' }}
           onClear={() => setSel(new Set())}
           onDone={() => { setSel(new Set()); reload(); }}
         />

@@ -776,7 +776,7 @@ export default function GameEditor({ pack = false }) {
           {!isNew && !pack && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
           {pack && <button type="button" className="btn btn-outline" onClick={takeMine} title="עותק לאזור האישי שלך – לשחק, לנסות או לשנות. המשחק המוכן לא משתנה">העתקה לאזור שלי</button>}
           {pack && <button type="button" className={`btn ${meta.active ? 'btn-ghost' : 'btn-gold'}`} disabled={busy} onClick={togglePublish}>{meta.active ? 'הורדה מהפרסום' : '✓ אישור ופרסום'}</button>}
-          <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
+          <button className={`btn ${dirty || isNew ? 'btn-primary' : 'btn-outline'}`} disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>
       </div>
 

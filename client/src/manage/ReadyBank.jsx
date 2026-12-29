@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
+import BulkBar from '../components/BulkBar.jsx';
 import Modal from '../components/Modal.jsx';
 import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
@@ -48,6 +49,7 @@ export default function ReadyBank() {
   const shown = (items || []).filter((q) => (!type || baseType(q.type) === type) && catMatch(cat, q) && (!packId || q.places.some((p) => p.pack_id === Number(packId)))
     && (!state || q.places.some((p) => p.pack_active === (state === 'on'))) && (!s || q.text.includes(s) || answerText(q).includes(s)));
   const toggle = (id) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const selected = (items || []).filter((q) => sel.has(q.id));
   const allOn = shown.length > 0 && shown.every((q) => sel.has(q.id));
 
   const remove = async (q) => {
@@ -112,8 +114,18 @@ export default function ReadyBank() {
           <input type="checkbox" checked={allOn} disabled={!shown.length} onChange={() => setSel(allOn ? new Set() : new Set(shown.map((q) => q.id)))} />
           <span>{items ? `${shown.length} שאלות` : 'טוען…'}{sel.size > 0 && ` · ${sel.size} מסומנות`}</span>
         </label>
-        {sel.size > 0 && <button type="button" className="btn btn-outline btn-sm" onClick={takeMine}>העתקה למאגר האישי שלי</button>}
       </div>
+
+      {selected.length > 0 && (
+        <BulkBar
+          selected={selected} categories={cats} endpoint="/api/admin/library/bulk"
+          remove={{ endpoint: '/api/admin/library/bulk-delete', text: 'המחיקה היא מכל המשחקים המוכנים והרשימות, והכול עובר לארכיון.' }}
+          onClear={() => setSel(new Set())}
+          onDone={() => { setSel(new Set()); reload(); }}
+        >
+          <button type="button" className="btn btn-outline btn-sm" onClick={takeMine}>העתקה למאגר האישי שלי</button>
+        </BulkBar>
+      )}
 
       <ul className="bank-list">
         {shown.slice(0, limit).map((q) => (
