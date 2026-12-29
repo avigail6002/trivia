@@ -1857,16 +1857,16 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-qcard.is-tour .sx-qcard-body { gap: 1.2rem; }
 .sx-qcard.is-tour .sx-qtext { padding: .5rem 2.4rem; } .sx-qcard.is-tour .sx-qtext.sx-l1 { font-size: 3.8rem; } .sx-qcard.is-tour .sx-qtext.sx-l2 { font-size: 3.2rem; }
 .sx-tour-now {
-  position: relative; width: 47rem; min-height: 26.4rem; border-radius: 2.4rem; overflow: hidden; display: flex; flex-direction: column; background: rgba(10,18,36,.86);
+  position: relative; width: 47rem; height: 28rem; border-radius: 2.4rem; overflow: hidden; display: flex; flex-direction: column; background: rgba(10,18,36,.86);
   border: .2rem solid rgba(255,255,255,.34); box-shadow: 0 0 5rem rgba(255,170,90,.22), 0 0 5rem rgba(90,180,255,.22), 0 1.6rem 4rem rgba(0,0,0,.5);
   animation: sx-tour-in .7s cubic-bezier(.22,1,.36,1) both;
 }
 .sx-tour-now:empty { opacity: 0; }
 @keyframes sx-tour-in { from { opacity: 0; scale: .9; translate: 0 1.4rem; } }
-.sx-tour-pic { position: relative; flex: 1; height: 26.4rem; overflow: hidden; display: grid; place-items: center; background: #0B1428; }
+.sx-tour-pic { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; background: #0B1428; }
+.sx-tour-pic video, .sx-tour-pic > img { position: absolute; inset: 0; }
 .sx-tour-pic video { width: 100%; height: 100%; object-fit: contain; display: block; background: #060A16; }
 .sx-tour-pic audio { display: none; }
-.sx-tour-now:has(.sx-tour-t) .sx-tour-pic { height: 21.4rem; }
 .sx-tour-t { display: grid; place-items: center; min-height: 5rem; padding: .4rem 2rem .9rem; font-size: 3.4rem; font-weight: 800; line-height: 1.12; color: #fff; text-align: center; }
 .sx-tour-now.is-text .sx-tour-t { flex: 1; font-size: 5rem; }
 .sx-tour-n { width: 6.4rem; height: 6.4rem; font-size: 4.2rem; top: 1.1rem; inset-inline-start: 1.1rem; }
