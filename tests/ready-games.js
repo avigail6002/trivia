@@ -134,6 +134,16 @@ async function run() {
     check('לקוח לא יכול להחזיר את הכרטיס', r.status >= 400 && !(await card()), r.status);
     await admin.put(`${U}/pricing`, { show: true });
     check('החזרת הכרטיס', Boolean(await card()));
+    r = await admin.put(`${U}/pricing`, { price_title: 'ערב חינם', price_players: 'לשניים', price_text: 'טקסט לכרטיס' });
+    const c2 = await card();
+    check('עריכת הכרטיס – בלי לשנות את טקסט הפרסום', c2?.title === 'ערב חינם' && c2.players === 'לשניים' && c2.text === 'טקסט לכרטיס' && r.data.promo.text === 'משפט', [c2, r.data.promo]);
+    await admin.put(`${U}/pricing`, { price_text: '' });
+    check('טקסט ריק נשאר ריק', (await card())?.text === '');
+    await admin.put(`${U}/pricing`, { show: false });
+    const list = (await admin.get('/api/admin/free-cards')).data.cards.find((g) => g.id === pack.id);
+    check('כרטיס שהוסתר עדיין מופיע בניהול', list?.show === false && list.title === 'ערב חינם', list);
+    check('לקוח לא רואה את רשימת הניהול', (await A.get('/api/admin/free-cards')).status >= 400);
+    await admin.put(`${U}/pricing`, { show: true, price_title: '', price_players: '', price_text: 'משפט' });
     await admin.put(`${U}/boost`, { on: false, free_players: 0, promo: { text: '' } });
   }
 

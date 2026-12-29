@@ -49,17 +49,6 @@ export default function Products() {
     }
   };
 
-  // משחקים מוכנים חינמיים: לכל אחד יש כרטיס בדף המחירים (עורכים אותו בניהול ← משחקים מוכנים)
-  const [freeGames, setFreeGames] = useState([]);
-  useEffect(() => { api('/api/admin/ideas').then((l) => setFreeGames(l.filter((p) => p.kind === 'game' && p.active && p.free_players > 0))).catch(() => {}); }, []);
-  const toggleFree = async (p, show) => {
-    try {
-      const saved = await api(`/api/admin/ideas/${p.id}/pricing`, { method: 'PUT', body: { show } });
-      setFreeGames((l) => l.map((x) => (x.id === p.id ? { ...x, promo: saved.promo } : x)));
-      toast(show ? 'הכרטיס יוצג בדף המחירים' : 'הכרטיס הוסר מדף המחירים');
-    } catch (err) { toast(err.message, 'error'); }
-  };
-
   const reload = useCallback(() => api('/api/admin/products').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
   const applyTrial = (s) => {
@@ -180,18 +169,7 @@ export default function Products() {
         </form>
       )}
 
-      {freeGames.length > 0 && (
-        <div className="card price-free">
-          <b>משחקים מוכנים בחינם</b>
-          <p className="hint">לכל משחק כזה יש כרטיס בדף המחירים. את הטקסט עורכים ב<Link to="/admin/ideas">משחקים מוכנים</Link>, בכפתור "הקפצה ופרסום".</p>
-          {freeGames.map((p) => (
-            <label className="check-line" key={p.id}>
-              <input type="checkbox" checked={p.promo.pricing !== false} onChange={(e) => toggleFree(p, e.target.checked)} />
-              <span><b>{p.promo.price_title || `${p.title} חינם`}</b>{(p.promo.text ?? p.description) && <small className="hint"> {p.promo.text ?? p.description}</small>}</span>
-            </label>
-          ))}
-        </div>
-      )}
+      <FreeGameCards />
 
       {onLanding !== null && (
         <div className="card field-inline">
@@ -355,5 +333,73 @@ function ProductForm({ item, onClose, onSaved }) {
         <span>פעיל (מוצג ללקוחות)</span>
       </label>
     </Modal>
+  );
+}
+
+// משחקים מוכנים חינמיים: לכל אחד כרטיס בדף המחירים, לצד כרטיס ההתנסות. כאן מציגים, מסירים ועורכים אותו
+const CARD_FIELDS = [['title', 'כותרת הכרטיס', 60], ['players', 'שורת המשתתפים', 40], ['text', 'הטקסט', 200]];
+function FreeGameCards() {
+  const [cards, setCards] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    api('/api/admin/free-cards').then((r) => setCards(r.cards)).catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <section className="card price-free" aria-labelledby="price-free-h">
+      <h2 id="price-free-h">משחקים מוכנים בחינם</h2>
+      <p className="hint">משחק מוכן שהוגדר חינם מקבל כרטיס משלו בדף המחירים, נוסף על כרטיס ההתנסות.</p>
+      {error && <p className="alert alert-error">{error} <button type="button" className="link-btn" onClick={load}>לנסות שוב</button></p>}
+      {cards?.map((c) => <FreeGameCard key={c.id} card={c} />)}
+      {cards && !cards.length && <p className="hint">אין כרגע משחק מוכן בחינם, ולכן אין כרטיס כזה בדף המחירים. מגדירים ב<Link to="/admin/ideas">משחקים מוכנים</Link>, בכפתור "הקפצה ופרסום".</p>}
+    </section>
+  );
+}
+
+function FreeGameCard({ card }) {
+  const toast = useToast();
+  const [saved, setSaved] = useState(card);
+  const [f, setF] = useState(card);
+  const [busy, setBusy] = useState(false);
+  const dirty = CARD_FIELDS.some(([k]) => f[k] !== saved[k]);
+  const put = async (body, next, message) => {
+    setBusy(true);
+    try {
+      await api(`/api/admin/ideas/${card.id}/pricing`, { method: 'PUT', body });
+      setSaved((s) => ({ ...s, ...next }));
+      setF((s) => ({ ...s, ...next }));
+      toast(message);
+    } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); }
+  };
+  const save = (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(CARD_FIELDS.map(([k]) => [k, f[k].trim()]));
+    put({ price_title: v.title, price_players: v.players, price_text: v.text }, v, 'הכרטיס נשמר');
+  };
+  const toggle = (show) => put({ show }, { show }, show ? 'הכרטיס מוצג בדף המחירים' : 'הכרטיס הוסר מדף המחירים');
+  return (
+    <form className="price-free-card" onSubmit={save}>
+      <label className="check-line">
+        <input type="checkbox" checked={saved.show} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+        <span>להציג בדף המחירים את "{saved.title}"</span>
+      </label>
+      {saved.show && (
+        <>
+          <div className="row">
+            {CARD_FIELDS.map(([k, label, max]) => (
+              <div className={`field ${k === 'text' ? 'is-wide' : ''}`} key={k}>
+                <label htmlFor={`free-${card.id}-${k}`}>{label}</label>
+                <input type="text" id={`free-${card.id}-${k}`} maxLength={max} required={k !== 'text'} value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
+              </div>
+            ))}
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !dirty}>שמירה</button>
+            {dirty && <span className="hint">יש שינויים שלא נשמרו</span>}
+          </div>
+        </>
+      )}
+    </form>
   );
 }

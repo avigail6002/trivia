@@ -97,7 +97,7 @@ function readTitles(v) {
 
 // ---------- סדר והקפצה ----------
 const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
-const PROMO_TEXT = { title: 80, text: 200, cta: 40, price_title: 60, price_players: 40 };
+const PROMO_TEXT = { title: 80, text: 200, cta: 40, price_title: 60, price_players: 40, price_text: 200 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
 // הסדר שהמנהלת קבעה: המזהים של כל הפריטים מסוג אחד (list / game), מהראשון לאחרון.
@@ -165,10 +165,13 @@ function setCover(id, cover) {
   return getPack(pack.id);
 }
 
-// הכרטיס של משחק מוכן חינמי בדף המחירים: מוצג או לא (אותה הגדרה כמו בחלון "הקפצה ופרסום")
-function setPricing(id, show) {
+// הכרטיס של משחק מוכן חינמי בדף המחירים (ניהול ← מחירים וחבילות): מוצג או לא, והטקסטים שלו. מה שלא נשלח – לא משתנה
+function setPricing(id, body = {}) {
   const pack = getPack(id);
-  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify({ ...pack.promo, pricing: Boolean(show) }), pack.id);
+  const next = { ...pack.promo };
+  if (body.show !== undefined) next.pricing = Boolean(body.show);
+  for (const k of ['price_title', 'price_players', 'price_text']) if (body[k] !== undefined) next[k] = String(body[k] ?? '').trim().slice(0, PROMO_TEXT[k]);
+  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify(next), pack.id);
   return getPack(pack.id);
 }
 

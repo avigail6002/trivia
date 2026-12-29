@@ -780,10 +780,13 @@ router.put('/ideas/:id/boost', handle((req) => {
 }));
 
 // הכרטיס של משחק מוכן חינמי בדף המחירים: { show }
+// הכרטיסים החינמיים שבדף המחירים, לעריכה ב"מחירים וחבילות"
+router.get('/free-cards', handle(() => ({ cards: require('../services/promos').freeCards() })));
+
 router.put('/ideas/:id/pricing', handle((req) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur || cur.kind !== 'game') throw nf('המשחק לא נמצא');
-  const updated = ideas.setPricing(cur.id, req.body && req.body.show);
+  const updated = ideas.setPricing(cur.id, req.body || {});
   log(req, 'idea_pack_pricing', `idea_pack:${cur.id}`, { title: cur.title, show: updated.promo.pricing });
   return updated;
 }));
