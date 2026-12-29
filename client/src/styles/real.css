@@ -41,3 +41,70 @@
 .is-real .sx-ft.is-boom .sx-tok-av::after, .is-real .sx-ft.is-boom .sx-burst { display: none; }
 .rl-blast { position: absolute; inset: 0; width: 100%; height: 100%; }
 .is-real .sx-boom3.is-hit .sx-trail { display: none; }
+
+/* ---------- מסכי מעבר: פתיחת פרק, "בום!", מנצח, טבלה, סוף שדה ---------- */
+.is-real .rl-back { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, rgba(3,8,18,.55), rgba(3,8,18,.35) 45%, rgba(3,8,18,.8)), url("/real/ice.webp") center 30% / cover; }
+.rl-back.is-ice { background: radial-gradient(circle at 50% 48%, rgba(3,14,34,.86), rgba(3,14,34,.5) 55%, rgba(3,14,34,.12)), url("/real/wall.webp") center / cover #0B2038; }
+.rl-back.is-fire, .rl-back.is-tie { background: #0A0403; }
+.rl-back video { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; object-fit: fill; }
+.rl-back.is-fire::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(8,3,2,.8), rgba(8,3,2,.5) 48%, transparent 88%); }
+/* אש מימין וקרח משמאל */
+.rl-back.is-tie::before { content: ''; position: absolute; inset: 0; z-index: 1; background: url("/real/wall.webp") left center / cover #0B2038; -webkit-mask: linear-gradient(90deg, #000 34%, transparent 62%); mask: linear-gradient(90deg, #000 34%, transparent 62%); }
+.rl-back.is-tie::after { content: ''; position: absolute; inset: 0; z-index: 2; background: radial-gradient(ellipse at 50% 48%, rgba(5,5,10,.9), rgba(5,5,10,.66) 50%, rgba(5,5,10,.1) 92%); }
+.is-real :is(.sx-intro, .sx-lb, .sx-champ, .mn-result, .fi-result) > :not(.rl-back) { position: relative; }
+.is-real :is(.sx-intro, .sx-champ, .sx-lb) > :is(.sx-boom-count, .sx-boom-flash, .sx-boom-cracks, .sx-intro-blast, .sx-champ-rays, .sx-lb-close) { position: absolute; }
+.is-real :is(.mn-rays, .fi-rays, .sx-champ-rays, .mn-frostwall, .fi-frostwall) { display: none; }
+.is-real .sx-lb-panel { background: linear-gradient(180deg, rgba(9,24,46,.88), rgba(5,14,30,.93)); border: .15rem solid rgba(190,226,250,.45); box-shadow: 0 2rem 6rem rgba(0,0,0,.55), inset 0 .1rem 0 rgba(255,255,255,.35); }
+
+/* ---------- אש נגד קרח: האש בצד ימין, קיר הקרח בצד שמאל ---------- */
+.rl-bg.is-duel :is(.rl-fire, .rl-refl) { -webkit-mask: linear-gradient(90deg, transparent 36%, #000 66%); mask: linear-gradient(90deg, transparent 36%, #000 66%); }
+.rl-cliff { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,20,48,.1), rgba(4,20,48,.5)), url("/real/wall.webp") left top / cover; -webkit-mask: linear-gradient(90deg, #000 8%, rgba(0,0,0,.75) 24%, transparent 46%); mask: linear-gradient(90deg, #000 8%, rgba(0,0,0,.75) 24%, transparent 46%); }
+.rl-bg.is-duel .rl-cold { background: linear-gradient(90deg, rgba(10,60,130,.22), transparent 45% 55%, rgba(255,90,20,.16)), linear-gradient(180deg, transparent 50%, rgba(3,8,20,.5)); }
+
+/* ---------- שדה מוקשים: כל משבצת היא גוש קרח שנחתך מהאגם ---------- */
+.is-real .mn-tile {
+  border: .15rem solid rgba(206,234,252,.55); isolation: isolate;
+  background: linear-gradient(180deg, rgba(5,18,40,.42), rgba(3,11,26,.78)), url("/real/wall.webp") calc((var(--i) * 37%)) calc((var(--i) * 23%)) / 74rem auto #0B2038;
+  box-shadow: 0 1rem 2rem rgba(0,0,0,.55), inset 0 .25rem .3rem rgba(255,255,255,.55), inset 0 -.5rem .9rem rgba(2,10,26,.7), inset 0 0 1.6rem rgba(150,205,240,.28);
+}
+.is-real .mn-tile-t { position: relative; z-index: 2; text-shadow: 0 .15rem .3rem rgba(0,8,24,.95), 0 0 1.4rem rgba(0,8,24,.9); }
+.is-real .mn-tile.is-empty { border-style: solid; border-color: rgba(206,234,252,.2); background: rgba(2,8,20,.72); box-shadow: inset 0 .8rem 1.6rem rgba(0,0,0,.8); }
+.is-real .mn-tile.is-picking { border-color: #FFE0A6; box-shadow: 0 0 3rem rgba(255,160,50,.6), inset 0 0 2rem rgba(255,150,50,.5); }
+.rl-tile { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
+.rl-tile video { position: absolute; left: 0; bottom: 0; width: 100%; height: 150%; object-fit: cover; object-position: 50% 100%; }
+.rl-tile.is-fire::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse, rgba(30,8,0,.62), rgba(30,8,0,.1) 75%); }
+.rl-tile.is-ice { background: radial-gradient(ellipse, rgba(4,26,60,.55), rgba(220,242,255,.25) 90%), url("/real/wall.webp") 85% 30% / 60rem auto; }
+.rl-tile-fx { position: absolute; left: 50%; top: 50%; width: 60rem; height: 34rem; translate: -50% -50%; pointer-events: none; z-index: 5; }
+.is-real .mn-tile.is-fire { color: #FFF3D8; border-color: #FFD48A; background: #2A0C02; box-shadow: 0 0 4rem rgba(255,120,30,.85), 0 0 1rem rgba(255,190,90,.9); }
+.is-real .mn-tile.is-ice { color: #fff; border-color: #EAF7FF; background: #0B2038; box-shadow: 0 0 3.4rem rgba(120,200,250,.7), inset 0 0 1.6rem rgba(255,255,255,.8); }
+.is-real .mn-tile:is(.is-fire, .is-ice) .mn-tile-t { text-shadow: 0 .15rem .4rem rgba(0,0,0,.9); }
+.is-real .mn-tile.is-fire-shown { border-color: #FFC873; background: linear-gradient(180deg, rgba(20,6,0,.35), rgba(20,6,0,.6)), url("/real/flames.webp") calc(var(--i) * 13%) 100% / 160% auto #1A0701; }
+.is-real .mn-tile:is(.is-fire-shown, .is-ice-shown) .mn-tile-t { color: #fff; }
+.is-real :is(.mn-blast, .mn-shards) { display: none; }
+.is-real .mn-tok.is-out .mn-tok-av::after {
+  background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.8), rgba(200,232,250,.16) 34%, rgba(70,140,200,.30) 78%, rgba(225,245,255,.75)), url("/real/wall.webp") center / 260%; opacity: .82; mix-blend-mode: hard-light;
+}
+.is-real .mn-tok.is-out .sx-av { filter: saturate(.55); }
+
+/* ---------- בום מילה: השחקנים הם כדורי קרח שנדלקים ---------- */
+.wb-field > .rl-balls { z-index: 3; }
+.wb-field > .rl-blast { z-index: 7; }
+.is-real .wb-pl-av .sx-av { opacity: 0; }
+.is-real .wb-pl .wb-pl-av::before, .is-real .wb-pl .wb-pl-av::after, .is-real .wb-pl .sx-burst { display: none; }
+.is-real .wb-tile { background: linear-gradient(180deg, rgba(5,18,40,.3), rgba(3,11,26,.7)), url("/real/wall.webp") 40% 30% / 40rem auto; border-color: rgba(206,234,252,.5); box-shadow: inset 0 .15rem .2rem rgba(255,255,255,.5); }
+.is-real .wb-tile.is-word { background: linear-gradient(180deg, rgba(40,12,0,.2), rgba(40,12,0,.45)), url("/real/flames.webp") 50% 100% / 220% auto; border-color: #FFD48A; }
+.is-real .wb-tile.is-word b { color: #fff; text-shadow: 0 .1rem .4rem rgba(0,0,0,.8); }
+
+/* אותיות באש נגד קרח, ובמות הסיום: אותו קרח */
+.is-real .fi-tile:not(.is-fire, .is-ice, .is-used, .is-out) { background: linear-gradient(180deg, rgba(5,18,40,.36), rgba(3,11,26,.74)), url("/real/wall.webp") 40% 40% / 60rem auto; border-color: rgba(206,234,252,.5); box-shadow: 0 .8rem 1.6rem rgba(0,0,0,.5), inset 0 .2rem .25rem rgba(255,255,255,.5); }
+.is-real .sx-pod-block { background: linear-gradient(180deg, rgba(10,34,68,.15), rgba(4,14,32,.6)), url("/real/wall.webp") center top / 46rem auto; border-color: rgba(225,243,255,.75); box-shadow: inset 0 .3rem .4rem rgba(255,255,255,.6), 0 0 3rem rgba(120,190,240,.25); }
+.is-real .sx-pod-1 .sx-pod-block { background: linear-gradient(180deg, rgba(60,20,0,.15), rgba(30,8,0,.55)), url("/real/flames.webp") center bottom / cover; border-color: #FFD48A; box-shadow: 0 0 4rem rgba(255,130,40,.55); }
+.is-real .sx-pod-block span { color: #fff; text-shadow: 0 .2rem .8rem rgba(0,0,0,.8); }
+
+/* כותרות כתומות על קו האש: הרקע מתעמעם, והאותיות מקבלות צל כהה */
+.rl-bg::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .6s; background: radial-gradient(ellipse 62% 70% at 50% 46%, rgba(3,6,14,.9), rgba(3,6,14,.72) 55%, rgba(3,6,14,.3)); }
+.is-real.sx-is-intro .rl-bg::after { opacity: 1; }
+.is-real .rl-bg.is-duel::after { opacity: 1; background: radial-gradient(ellipse 34% 60% at 50% 50%, rgba(3,6,14,.82), rgba(3,6,14,.55) 60%, transparent); }
+.is-real .sx-hit-head { filter: drop-shadow(0 .2rem .3rem rgba(10,2,0,.95)) drop-shadow(0 0 1.6rem rgba(10,2,0,.8)); }
+.rl-tile.is-fire video { filter: brightness(1.5) saturate(1.1); }
+.rl-tile.is-fire::after { background: radial-gradient(ellipse, rgba(30,8,0,.45), rgba(30,8,0,0) 75%); }

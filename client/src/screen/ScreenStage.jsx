@@ -155,7 +155,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {real ? <RealScene /> : showScene !== 'podium' && <ThermalEdges />}
+        {real ? <RealScene duel={teamScene || teamTint} /> : showScene !== 'podium' && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}

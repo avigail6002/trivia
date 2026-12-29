@@ -11,6 +11,7 @@ import { TeamBadge } from './teamBadge.jsx';
 import { SquadBadge } from './SquadBadge.jsx';
 import { TeamChapterEnd } from './TeamView.jsx';
 import { CONFETTI, teamWinner } from './fireice.jsx';
+import { RealBack } from './RealScene.jsx';
 
 // דירוג הערב: נקודות הערב, ובשוויון ניצחונות בפרקים. אם השרת שלח rank – הוא קובע.
 export function eveningOrder(players) {
@@ -92,6 +93,7 @@ export function EveningBoard({ players, title = 'טבלת הערב', sub, highli
   const rows = eveningOrder(players).slice(0, 10);
   return (
     <div className={`sx-lb ${overlay ? 'is-overlay' : ''}`}>
+      <RealBack kind="lake" />
       <div className="sx-lb-panel">
         <h2 className="sx-lb-title"><span>✦</span> {title} <span>✦</span></h2>
         {sub && <div className="sx-lb-sub">{sub}</div>}
@@ -155,6 +157,7 @@ export function ChapterEnd({ state }) {
   if (winners.length > 1) {
     return (
       <div className="sx-champ is-many">
+      <RealBack kind="fire" />
         <div className="sx-champ-rays" aria-hidden />
         <div className="sx-champ-in">
           <div className="sx-champ-kicker">מנצחי פרק {chapter?.number ?? ''}</div>
@@ -177,6 +180,7 @@ export function ChapterEnd({ state }) {
   }
   return (
     <div className="sx-champ">
+      <RealBack kind="fire" />
       <div className="sx-champ-rays" aria-hidden />
       <div className="sx-champ-in">
         <div className="sx-champ-kicker">מנצח/ת פרק {chapter?.number ?? ''}</div>

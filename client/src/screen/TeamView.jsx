@@ -12,6 +12,7 @@ import {
 import { WordMarks } from './parts.jsx';
 import { guessWord, heatColor, keysOf, nameVariants } from './heat.js';
 import FitText from '../components/FitText.jsx';
+import { RealBack } from './RealScene.jsx';
 
 // ===== "אש נגד קרח" במשחק החי (שאלות קבוצתיות: team_number / team_word) =====
 // כל המצב מגיע מהשרת (state.team, state.teams, players[i].team – ראו docs/SPEC-teams.md חלק ב'),
@@ -586,6 +587,7 @@ function SingleResult({ t, res, kind, roundNo, P, score, roster, tiles, avgMax }
   const cols = [col('fire'), col('ice')];
   return (
     <div className={`fi-result fi-sres is-${res.team || 'none'}`}>
+      <RealBack kind={res.team === 'ice' ? 'ice' : res.team === 'fire' ? 'fire' : 'tie'} />
       <div className="fi-rays" aria-hidden />
       {res.team === 'ice' && <div className="fi-frostwall" aria-hidden />}
       <div className="sx-intro-kicker">סבב {roundNo} · ניחוש קבוצתי · {res.timeout ? '⏱ נגמר הזמן' : '✓ כולם ניחשו'}</div>
@@ -676,6 +678,7 @@ export function TeamChapterEnd({ state }) {
   const ch = state.chapter;
   return (
     <div className={`fi-result fi-chend is-${lead || 'tie'}`}>
+      <RealBack kind={lead || 'tie'} />
       <div className="fi-rays" aria-hidden />
       {lead === 'ice' && <div className="fi-frostwall" aria-hidden />}
       <div className="sx-intro-kicker">סוף פרק {ch?.number ?? ''}{ch?.title ? ` · ${ch.title}` : ''}</div>

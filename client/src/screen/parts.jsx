@@ -11,6 +11,7 @@ import PlayerIcon from '../components/PlayerIcon.jsx';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
+import { RealBack } from './RealScene.jsx';
 
 // ---------- מדיה של שאלה: תמונה / וידאו / אודיו ----------
 export function MediaBox({ media, className = '', big = false }) {
@@ -119,6 +120,7 @@ export function AvatarPicker({ players }) {
   }, [visibleIcons.length, without.length > 0, vp]);
   return (
     <div className="sx-picker">
+      <RealBack kind="lake" />
       <div className="sx-picker-head">
         <h1>בחרו אייקון</h1>
         <p>הקישו בטלפון את <b>מספר האייקון</b> וסולמית <b>#</b> · אייקון שנבחר – תפוס</p>
@@ -542,6 +544,7 @@ export function IntroCard({ state, kind }) {
     if (state.question?.type === 'mines') {
       return (
         <div className="sx-intro sx-intro-boom mn-card">
+      <RealBack kind="tie" />
           <div className="sx-boom-flash" aria-hidden />
           <div className="sx-intro-blast" aria-hidden><i /><i /><i /></div>
           <div className="sx-intro-in">
@@ -556,6 +559,7 @@ export function IntroCard({ state, kind }) {
     }
     return (
       <div className="sx-intro sx-intro-boom">
+      <RealBack kind="fire" />
         <div className="sx-boom-count" aria-hidden>
           {[7, 6, 5, 4, 3, 2, 1].map((n, i) => <b key={n} style={{ '--i': i }}>{n}</b>)}
         </div>
@@ -575,12 +579,14 @@ export function IntroCard({ state, kind }) {
   if (kind === 'wait') {
     return (
       <div className="sx-intro is-persist sx-intro-wait">
+      <RealBack kind="lake" />
         <div className="sx-intro-in"><div className="sx-intro-kicker">מתכוננים לשאלה הבאה…</div></div>
       </div>
     );
   }
   return (
     <div className="sx-intro is-persist">
+      <RealBack kind="lake" />
       <div className="sx-intro-in">
         <div className="sx-intro-kicker">פרק</div>
         <div className="sx-intro-num">{chapter?.number ?? 1}</div>

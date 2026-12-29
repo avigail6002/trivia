@@ -9,6 +9,7 @@ import { confetti } from './confetti.js';
 import { SquadBadge, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/squads.css';
+import { RealBalls, RealBlast, useReal } from './RealScene.jsx';
 
 // ===== בום מילה – "המטרה": מהקרח אל האש =====
 // באמצע: משבצות המילה הסודית, וסביבן טבעות חום (רותח בפנים → קפוא בחוץ).
@@ -41,6 +42,7 @@ const pctOf = (g) => (isExact(g) ? 100 : g?.percent ?? Math.min(99, Math.round(h
 const tempOf = (h, exact) => (exact ? 'fire' : h >= 0.9 ? 'boil' : h >= 0.7 ? 'hot' : h >= 0.4 ? 'warm' : h >= 0.15 ? 'cold' : 'frozen');
 
 export default function WordBoomView({ state, left, serverNow, vp }) {
+  const real = useReal();
   const { question: q } = state;
   const boom = state.boom || { guesses: [], finalists: [], out: [] };
   const winnerId = boom.winner_id ?? null;
@@ -206,6 +208,8 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
 
       {/* השחקנים */}
       <div className="wb-field" aria-hidden>
+        {real && <RealBalls balls={players.map((x) => ({ p: x.p, heat: x.lastExact || (x.isWin && hitPhase >= 1) ? 1 : x.h ?? 0, iced: (x.isOut && !decided) || (decided && !x.isWin && hitPhase >= 2) }))} />}
+        {real && hit && exact && players.filter((x) => x.isWin).map((x) => <RealBlast key="blast" x={x.x} y={x.y} />)}
         {players.map((x) => x.ghosts)}
         {players.map(({ p, x, y, k, color, cls, last, h, lastExact, ring, isWin, isOut }) => {
           const tr = last?.trend;
@@ -213,7 +217,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
           const txt = last ? textOf(last) : '';
           const near = !decided && h != null && h >= 0.9 && !lastExact;
           return (
-            <div key={p.id} className={cls} style={{ transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`, '--c': color, zIndex: isWin ? 8 : 4 }}>
+            <div key={p.id} data-pid={p.id} className={cls} style={{ transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`, '--c': color, zIndex: isWin ? 8 : 4 }}>
               <div className="wb-pl-in" style={{ scale: String(k) }}>
                 <span className="wb-pl-av">
                   <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
