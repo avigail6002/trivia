@@ -208,6 +208,8 @@ app.get('/admin/{*rest}', (req, res, next) => {
 // index.html לא מוגש כקובץ סטטי (index: false): השרת מכניס לתוכו את נתוני הפתיחה, כדי שהדף לא יהבהב.
 // הקובץ נקרא בכל בקשה (הוא קטן) – כך בנייה חדשה בזמן שהשרת רץ נקלטת מיד
 const DIST = path.join(__dirname, 'client', 'dist');
+// קבצי ה-assets נקראים לפי התוכן שלהם, ולכן נשמרים בדפדפן לתמיד. קובץ מגרסה קודמת – 404 ולא דף HTML (הדפדפן מרענן לבד, client/src/lazyPage.jsx)
+app.use('/assets', express.static(path.join(DIST, 'assets'), { index: false, maxAge: '365d', immutable: true }), (req, res) => res.status(404).set('Cache-Control', 'no-store').type('text').send('הקובץ הוחלף בגרסה חדשה'));
 app.use(express.static(DIST, { index: false }));
 app.get('/{*splat}', async (req, res) => {
   let html;

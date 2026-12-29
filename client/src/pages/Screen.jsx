@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
+import { lazyPage } from '../lazyPage.jsx';
 import { RequireAdmin } from '../auth.jsx';
 import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
@@ -27,9 +28,9 @@ const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...
 // לא מחובר/ת – לדף הכניסה (ומשם חזרה לכאן); לקוח – לאזור האישי
 const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
 // הרעיון הראשון של "אש נגד קרח" (מירוץ: מנחשים שוב ושוב, פגיעה מנצחת) – עצמאית, בלי שרת. החוק בפועל – demo-fireice
-const FireIceDemo = lazy(() => import('../screen/FireIceDemo.jsx'));
+const FireIceDemo = lazyPage(() => import('../screen/FireIceDemo.jsx'));
 // /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
-const Reel = lazy(() => import('../screen/Reel.jsx'));
+const Reel = lazyPage(() => import('../screen/Reel.jsx'));
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
 // /screen/demo, /screen/demo50 – מצבי הדגמה עם נתונים מדומים, ללא שרת.

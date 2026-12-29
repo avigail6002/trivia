@@ -200,6 +200,9 @@ async function run() {
   check('admin page: index.html head unchanged', !r.data.includes('rel="canonical"') && r.status === 200);
   r = await anon.get('/terms');
   check('legal page: its own title', / – 7-בום<\/title>/.test(r.data) && r.data.includes('<link rel="canonical" href="http://app.test/terms">'), tag(r.data, /<title>([^<]*)<\/title>/));
+  // קובץ מגרסה קודמת – 404 שלא נשמר, ולא דף HTML (client/src/lazyPage.jsx)
+  r = await fetch(`${BASE}/assets/Games-old.js`);
+  check('missing asset: plain 404, not cached', r.status === 404 && /text\/plain/.test(r.headers.get('content-type')) && r.headers.get('cache-control') === 'no-store', r.status);
 }
 
 (async () => {
