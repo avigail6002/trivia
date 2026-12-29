@@ -1,11 +1,9 @@
-// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
+// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json, ready-library-2.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
 // נכנס פעם אחת ולא מפורסם: כל משחק ורשימה מחכים לאישור. מה שנמחק או נערך לא חוזר
 const settings = require('./settings');
 const ideas = require('./ideas');
 const landing = require('./landing');
 const Q = require('./questions');
-
-const KEY = 'library_seed_1';
 
 // שאלה קצרה מהקובץ → שאלה רגילה. a: התשובה הראשונה נכונה, והמקום שלה מתחלף לפי המספר הסידורי
 function expand(s, n) {
@@ -27,34 +25,62 @@ function expand(s, n) {
   return { ...base, type: 'boom', target: null };
 }
 
-function run() {
-  if (settings.getJson(KEY, null)) return;
-  const seed = require('../shared/ready-library.json');
+// פעם אחת לכל קובץ (key ב-app_settings)
+function seedOnce(key, seed, after) {
+  if (settings.getJson(key, null)) return;
   const add = (packId, s, n, sort, chapter) => {
     const item = expand(s, n);
     const { q, errors } = Q.validate(item);
-    if (errors.length) throw new Error(`${KEY}: ${s.q} – ${errors.join(', ')}`);
+    if (errors.length) throw new Error(`${key}: ${s.q} – ${errors.join(', ')}`);
     ideas.insertIdea(packId, q, sort, chapter, item.mode || null);
   };
   require('./game').tx(() => {
+    const ids = {};
     for (const g of seed.games) {
       const chapter_titles = Object.fromEntries(g.chapters.map((c, i) => [i + 1, c.title]));
       const pack = ideas.createPack({ title: g.title, description: g.description, category: g.category, active: 0, sort: null, kind: 'game', chapter_titles });
+      if (g.key) ids[g.key] = pack.id;
+      const more = { category: g.question_category || g.category, difficulty: g.difficulty };
       let n = 0;
-      g.chapters.forEach((c, i) => c.questions.forEach((s) => { n += 1; add(pack.id, { ...s, category: g.category, difficulty: g.difficulty }, n, n, i + 1); }));
+      g.chapters.forEach((c, i) => c.questions.forEach((s) => { n += 1; add(pack.id, { ...s, ...more }, n, n, i + 1); }));
       ideas.setBoost(pack.id, { on: false, home: false, promo: { title: g.title, text: g.description, theme: g.theme } });
     }
     for (const l of seed.lists) {
       const pack = ideas.createPack({ title: l.title, description: l.description, category: l.category, active: 0, sort: null, kind: 'list' });
       l.questions.forEach((s, i) => add(pack.id, { ...s, category: l.category }, i + 1, i + 1, null));
     }
-    // ניסיון חינם לשניים שעוד לא קיבל נוסח משלו – "משחק לזוג חינם" (נערך ב"מחירים וחבילות")
-    const l = landing.get();
-    if (settings.get('trial_players') === 2 && !l.text['pricing.trial.title'] && !l.text['pricing.trial.meta']) {
-      landing.save({ ...l, text: { ...l.text, 'pricing.trial.title': 'משחק לזוג חינם', 'pricing.trial.meta': 'לשני משתתפים' } });
-    }
-    settings.setJson(KEY, { done: true });
+    after?.(ids);
+    settings.setJson(key, { done: true });
   });
+}
+
+// ניסיון חינם לשניים שעוד לא קיבל נוסח משלו – "משחק לזוג חינם" (נערך ב"מחירים וחבילות")
+function trialText() {
+  const l = landing.get();
+  if (settings.get('trial_players') === 2 && !l.text['pricing.trial.title'] && !l.text['pricing.trial.meta']) {
+    landing.save({ ...l, text: { ...l.text, 'pricing.trial.title': 'משחק לזוג חינם', 'pricing.trial.meta': 'לשני משתתפים' } });
+  }
+}
+
+// כותרת משותפת למשחקי העונה, יחד עם המשחק שכבר קיים. המשחק הקיים נשאר מובלט בדיוק איפה שהוא מובלט עכשיו,
+// והחדשים מצטרפים אליו כשהמנהלת מאשרת אותם. כבר יש כותרת כזו, או שהתאריך עבר – לא נוגעים
+function seasonGroup(g, ids) {
+  const groups = require('./packGroups');
+  const today = require('../tz').localDate();
+  if (g.until < today || groups.list().some((x) => x.title === g.title)) return;
+  const old = ideas.listPacks({ activeOnly: false, kind: 'game' }).find((p) => p.title === g.with);
+  if (old?.promo.group) return;
+  const ended = Boolean(old?.boost_until && old.boost_until < today);   // ההבלטה של הקיים נגמרה – לא מחדשים אותה
+  groups.save(null, {
+    title: g.title, text: g.text, theme: g.theme, label: old?.boost_label || g.label, until: old && !ended ? old.boost_until || '' : g.until,
+    on: old ? old.boosted : true, home: old ? old.home && !ended : true, ids: [...(old ? [old.id] : []), ...g.keys.map((k) => ids[k])],
+  });
+}
+
+function run() {
+  seedOnce('library_seed_1', require('../shared/ready-library.json'), trialText);
+  const more = require('../shared/ready-library-2.json');
+  seedOnce('library_seed_2', more, (ids) => seasonGroup(more.group, ids));
 }
 
 module.exports = { run };

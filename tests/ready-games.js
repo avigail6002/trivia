@@ -281,7 +281,7 @@ async function run() {
     // אותה שאלה בכמה משחקים – פעם אחת במאגר, ועריכה מעדכנת את כולם
     {
       const L = async (t) => (await admin.get('/api/admin/library')).data.items.filter((q) => q.text === t);
-      const T = 'כמה ימים יש בשבוע?';
+      const T = 'כמה ימים יש בשבוע אחד?';
       const dq = { text: T, type: 'number', answer_value: 7 };
       const two = (await admin.get('/api/admin/ideas')).data.filter((p) => ['ידע עולם', 'שבע ברכות'].includes(p.title));
       for (const [i, p] of two.entries()) await admin.post(`/api/admin/ideas/${p.id}/questions`, { ...dq, category: `קטגוריה ${i}` });
@@ -327,6 +327,23 @@ async function run() {
     const all = async () => (await admin.get('/api/admin/ideas')).data;
     const ids = (await all()).filter((p) => ['ארץ ישראל', 'עולם וטבע', 'שבע ברכות'].includes(p.title)).map((p) => p.id);
     const U = '/api/admin/pack-groups';
+    // התוספת לט"ו בשבט, טבע וידע כללי (shared/ready-library-2.json)
+    {
+      const more = require('../shared/ready-library-2.json');
+      const packs = await all();
+      const lists = (await admin.get('/api/admin/ideas?kind=list')).data.filter((p) => p.kind === 'list');
+      const got = more.games.map((g) => packs.find((p) => p.title === g.title));
+      check('משחקי התוספת נכנסו, לא מפורסמים', got.every((p) => p && !p.active && p.question_count === 14), got);
+      check('רשימות התוספת נכנסו, לא מפורסמות', more.lists.every((l) => lists.some((p) => p.title === l.title && p.category === l.category && !p.active && p.question_count === l.questions.length)), lists.map((p) => p.title));
+      const e = (await admin.get(`/api/admin/ideas/${got[0].id}/editor`)).data;
+      check('קטגוריה לשאלות של משחקי העונה', got[0].category === 'חגים' && e.items.every((x) => x.question.category === 'ט"ו בשבט'), e.items?.[0]);
+      const today = new Date().toISOString().slice(0, 10);
+      const seeded = (await admin.get(U)).data;
+      if (today < more.group.until) {
+        check('כותרת מוכנה לט"ו בשבט: הקיים ושני החדשים', seeded.length === 1 && seeded[0].title === 'ט"ו בשבט' && seeded[0].games.length === 3 && seeded[0].games[0].title === more.group.with, seeded);
+        await admin.api('DELETE', `${U}/${seeded[0].id}`);
+      }
+    }
     const body = { title: 'ט"ו בשבט', text: 'שלושה משחקים', theme: 'blossom', label: 'לט"ו בשבט', until: '2099-01-20', on: true, home: true, ids };
     check('כותרת – רק למנהלת', [401, 403].includes((await A.post(U, body)).status) && [401, 403].includes((await A.get(U)).status));
     check('כותרת – קלט לא תקין', (await admin.post(U, { ...body, title: '' })).status === 400 && (await admin.post(U, { ...body, ids: ids.slice(0, 1) })).status === 400
