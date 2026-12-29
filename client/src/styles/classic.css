@@ -1409,7 +1409,7 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 }
 .bulk-bar b { font-size: 16px; }
 .bulk-bar .bulk-field { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--navy); }
-.bulk-bar select, .bulk-bar input { min-width: 0; width: auto; padding: 5px 8px; border-radius: 8px; font-size: 14px; }
+.bulk-bar select, .bulk-bar input { border: 1px solid #D5DBE7; font-family: inherit; min-width: 0; width: auto; padding: 5px 8px; border-radius: 8px; font-size: 14px; }
 .bulk-bar input[type="number"] { width: 72px; }
 .bulk-bar input[list] { width: 150px; }
 @media (max-width: 700px) { .bulk-bar { position: static; } .bulk-bar .bulk-field { width: 100%; justify-content: space-between; } .bulk-bar .bulk-field :is(select, input) { width: 60%; } }
