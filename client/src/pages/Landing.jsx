@@ -147,20 +147,19 @@ function Features({ c }) {
   );
 }
 
-// כרטיס לכל דף נפרד: הכותרת – הטקסט של הקישור בתפריט העליון, והטקסט – התיאור של הדף (אותו תיאור שגוגל מציג)
+// שורה של קישורים לדפים הנפרדים: הטקסט של כל קישור – כמו בתפריט העליון
 function Explore({ c }) {
   const pages = PAGES.filter((p) => p.explore && c.pageShown(p.id));
   if (!c.section('explore') || !pages.length) return null;
   return (
-    <section className="ln-section" id="more" aria-labelledby="more-title">
+    <section className="ln-section ln-more" id="more" aria-labelledby="more-title">
       <div className="ln-wrap">
         <h2 id="more-title" className="ln-h2">{c.t('explore.title')}</h2>
-        <ul className="ln-explore">
+        <ul className="ln-explore is-slim">
           {pages.map((p) => (
             <li key={p.id}>
               <Link to={p.path} className="ln-explore-card">
                 <h3>{c.t(`nav.${p.id}`)}</h3>
-                <p>{c.t(`meta.${p.id}`, 'description')}</p>
                 <span className="ln-explore-go" aria-hidden="true">←</span>
               </Link>
             </li>
@@ -405,11 +404,11 @@ export default function Landing({ page = null }) {
       <main id="main" tabIndex={-1}>
         {Body ? <Body c={c} trial={trial} freeGames={freeGames} trialGame={trialGame} /> : (<>
           <Hero c={c} />
-          <PromoStrip c={c} />
           <UniqueStrip c={c} />
+          <PromoStrip c={c} />
           <Features c={c} />
-          <Explore c={c} />
           <BlogTeaser c={c} />
+          <Explore c={c} />
         </>)}
         {page !== 'contact' && <Final c={c} />}
       </main>

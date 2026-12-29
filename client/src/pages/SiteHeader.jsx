@@ -110,9 +110,44 @@ function LegalLink({ id, children }) {
 }
 
 // התחתית של האתר הציבורי: הדפים, הבלוג והמסמכים המשפטיים
+// "דברו איתנו": אייקון קבוע בפינה, שמוביל לדף צור קשר. מופיע אחרי שעוברים את מסך הפתיחה (בטלפון – כדי לא להסתיר את ההדמיה)
+function ContactFab({ c }) {
+  const { pathname } = useLocation();
+  const [shown, setShown] = useState(false);
+  const home = pathname === '/';
+  useEffect(() => {
+    const on = () => {
+      const past = !home || window.scrollY > (document.querySelector('.ln-hero')?.offsetHeight || 0) - window.innerHeight * .6;
+      const foot = document.querySelector('.ln-footer');
+      setShown(past && !(foot && foot.getBoundingClientRect().top < window.innerHeight - 40));   // ליד התחתית יש כבר קישור
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); };
+  }, [home, pathname]);
+  if (!c.show('contact.fab') || !c.pageShown('contact') || pathname === '/contact') return null;
+  const text = c.t('contact.fab').trim() || 'דברו איתנו';
+  return (
+    <Link to="/contact" className={`ln-fab ${shown ? 'is-on' : ''}`} aria-label={text} tabIndex={shown ? undefined : -1} aria-hidden={shown ? undefined : true}>
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="fab-f" x1=".2" y1="0" x2=".7" y2="1"><stop stopColor="#FFD45E" /><stop offset=".5" stopColor="#FF9A24" /><stop offset="1" stopColor="#F0520C" /></linearGradient>
+          <linearGradient id="fab-i" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#CFF0FF" /><stop offset=".5" stopColor="#63C0F5" /><stop offset="1" stopColor="#2F7BE6" /></linearGradient>
+        </defs>
+        <path className="ln-fab-b" fill="url(#fab-i)" d="M16.5 11.5h8a4 4 0 0 1 4 4v4.6a4 4 0 0 1-4 4h-.6v3.6l-4.3-3.6h-3.1a4 4 0 0 1-4-4v-4.6a4 4 0 0 1 4-4z" />
+        <path className="ln-fab-a" fill="url(#fab-f)" d="M7.5 4h10a4.2 4.2 0 0 1 4.200 4.200v5.200a4.200 4.200 0 0 1-4.200 4.200h-5.300L7.600 21.400v-3.800h-.1a4.200 4.200 0 0 1-4.200-4.200V8.200A4.200 4.200 0 0 1 7.500 4z" />
+        <path className="ln-fab-d" d="M8.600 10.800h.01M12.500 10.800h.01M16.400 10.800h.01" />
+      </svg>
+      <span>{text}</span>
+    </Link>
+  );
+}
+
 export function SiteFooter({ c }) {
   const pages = PAGES.filter((p) => c.pageShown(p.id));
-  return (
+  return (<>
+    <ContactFab c={c} />
     <footer className="ln-footer">
       <div className="ln-wrap ln-footer-in">
         <Logo7Boom height={36} title="7-בום" />
@@ -129,5 +164,5 @@ export function SiteFooter({ c }) {
         {c.show('footer.copy') && <p className="ln-copy">{c.t('footer.copy').replaceAll('{year}', String(new Date().getFullYear()))}</p>}
       </div>
     </footer>
-  );
+  </>);
 }

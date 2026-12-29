@@ -105,6 +105,37 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
   );
 }
 
+// דף הבית: כרטיס קצר לכל פרסום – ציור, שם ושורה אחת. שאלת הטעימה נפתחת רק בלחיצה. כותרת משותפת – שורת שמות לבחירת המשחק
+function HomeCard({ promo, c }) {
+  const games = promo.games || null;
+  const [pick, setPick] = useState(games?.[0].id);
+  const [tasting, setTasting] = useState(false);
+  const [hot, setHot] = useState(null);
+  const p = games ? games.find((x) => x.id === pick) || games[0] : promo;
+  const free = p.free_players > 0;
+  const button = p.cta || c.t('promo.cta', free ? 'free' : 'text') || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
+  return (
+    <article className={`pr-card pr-home ${games ? 'has-games' : ''} pr-${promo.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
+      <PromoArt theme={promo.theme} />
+      <div className="pr-body">
+        <span className="pr-tag">{promo.label || (free ? freeText(p.free_players) : BOOST_DEFAULT)}</span>
+        <h3 className="pr-title">{promo.title}</h3>
+        {promo.text && <p className="pr-text">{promo.text}</p>}
+        {games && (
+          <div className="pr-names" role="group" aria-label={`המשחקים: ${promo.title}`}>
+            {games.map((x) => <button key={x.id} type="button" aria-pressed={x.id === p.id} onClick={() => { setPick(x.id); setHot(null); }}>{x.name || x.title}</button>)}
+          </div>
+        )}
+        {tasting && p.tease && <Tease key={`${p.id}-${p.tease.text}`} tease={p.tease} questions={p.questions} onAnswer={setHot} />}
+        <div className="pr-go">
+          <Link to={`/take/${p.id}`} rel="nofollow" className="ln-btn pr-take-btn">{button}</Link>
+          {p.tease && !tasting && c.show('promo.taste') && <button type="button" className="pr-taste" onClick={() => setTasting(true)}>{c.t('promo.taste')}</button>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 const usePromos = () => usePublicData('promos', '/api/public/promos') || [];
 
 // התגית הקטנה בראש הדף: מובילה לרצועה
@@ -120,15 +151,14 @@ export function PromoChip({ c }) {
 
 export function PromoStrip({ c }) {
   const list = usePromos();
-  const singles = list.filter((p) => !p.games);
   if (!c.section('promo') || !list.length) return null;
   return (
     <section className="ln-section pr-strip" id="promo" aria-labelledby="promo-title">
       <div className="ln-wrap">
         <h2 id="promo-title" className="ln-h2">{c.t('promo.title')}</h2>
         {c.show('promo.lead') && <p className="ln-lead">{c.t('promo.lead')}</p>}
-        <div className={`pr-cards ${singles.length < list.length && singles.length % 2 ? 'is-odd' : ''}`} data-n={singles.length}>
-          {list.map((p) => (p.games ? <PromoGroup key={p.id} promo={p} c={c} /> : <PromoCard key={p.id} promo={p} cta={c.t('promo.cta', p.free_players > 0 ? 'free' : 'text')} />))}
+        <div className="pr-row" data-n={list.length}>
+          {list.map((p) => <HomeCard key={p.id} promo={p} c={c} />)}
         </div>
       </div>
     </section>

@@ -54,13 +54,13 @@ function home(c) {
   const pages = landing.PAGES.filter((p) => p.explore && c.pageShown(p.id));
   const explore = c.section('explore') && pages.length
     ? sec('more', `<h2 class="ln-h2">${esc(c.t('explore.title'))}</h2>`,
-      `<ul class="ln-explore">${pages.map((p) => `<li><a href="${esc(p.path)}" class="ln-explore-card"><h3>${esc(c.t(`nav.${p.id}`))}</h3><p>${esc(c.t(`meta.${p.id}`, 'description'))}</p></a></li>`).join('')}</ul>`)
+      `<ul class="ln-explore">${pages.map((p) => `<li><a href="${esc(p.path)}" class="ln-explore-card"><h3>${esc(c.t(`nav.${p.id}`))}</h3></a></li>`).join('')}</ul>`)
     : '';
   const cards = c.section('promo') ? require('./promos').home() : [];
   const promo = cards.length
     ? sec('promo', `<h2 class="ln-h2">${esc(c.t('promo.title'))}</h2>`, `<ul>${cards.map((p) => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`)
     : '';
-  return hero + promo + unique + features + explore + blogTeaser();
+  return hero + unique + promo + features + blogTeaser() + explore;
 }
 
 const PAGE = {
