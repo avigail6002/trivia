@@ -1,0 +1,47 @@
+<!DOCTYPE html><meta charset="utf-8"><style>
+@font-face{font-family:FR;src:url(../fonts/s-heebo/package/files/heebo-hebrew-900-normal.woff2);unicode-range:U+590-5FF}
+@font-face{font-family:FR;src:url(../fonts/s-heebo/package/files/heebo-latin-900-normal.woff2);unicode-range:U+0-FF}
+html,body{margin:0;background:#07080f;overflow:hidden}#s{position:relative;width:600px;height:600px;overflow:hidden}
+.sh{position:absolute;inset:0;overflow:hidden}.sh img{position:absolute;inset:0;width:600px;height:525px;transform-origin:0 0}
+.sh i{position:absolute;inset:0;background:linear-gradient(0deg,#07080f 0,#07080f 88px,rgba(7,8,15,.0) 116px)}
+.c{position:absolute;right:0;left:0;bottom:22px;text-align:center;font:900 38px/1.1 FR;direction:rtl;letter-spacing:-.3px}
+.c b{display:inline-block;background:linear-gradient(180deg,#fff3c4,#ffc23a 45%,#ff7a12);-webkit-background-clip:text;color:transparent;padding:4px 6px;font-weight:900}.c.ice b{background-image:linear-gradient(180deg,#fff,#a9e6ff 45%,#3f9ff5)}
+#w{position:absolute;inset:0;width:600px;height:600px;pointer-events:none}#logo{position:absolute;inset:0;display:none;background:radial-gradient(circle at 57% 46%,#2a1018 0,#110b17 38%,#07080f 74%)}#logo svg{position:absolute;left:42px;top:150px;width:520px;overflow:visible}
+#tag{position:absolute;left:0;right:0;bottom:118px;text-align:center;font:800 32px FR;direction:rtl;color:#ffe9bf}
+</style><div id="s"><div id="A" class="sh"><img><i></i><div class="c"><b></b></div></div><div id="B" class="sh"><img><i></i><div class="c"><b></b></div></div><div id="logo">LOGO<div id="tag">מפוצצים את הטריוויה</div></div><canvas id="w" width="600" height="600"></canvas></div>
+<script>
+const $=s=>document.querySelector(s),E=x=>x<0?0:x>1?1:x*x*(3-2*x),O=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),L=(a,b,t)=>a+(b-a)*t;
+// id, צילום מתחיל ב, קטע במשחק from→to, אורך בסרט, מצלמה [zoom,cx,cy] התחלה→סוף, כיתוב
+const S=[
+ {id:'choice',b:400,seg:[[0,600],[.6,1085],[1.5,1125]],d:1.5,cam:[[1.0,.5,.46],[1.09,.5,.44]],t:'שאלה אחת, וכל האולם עונה',k:'fire'},
+ {id:'choice',b:400,seg:[[0,1550],[.9,2650],[1.95,4200]],d:2.25,cam:[[1.0,.5,.5],[1.16,.36,.7]],t:'מי שצדק באש, מי שטעה קופא',k:'fire'},
+ {id:'mines',b:1000,seg:[[0,1020],[.6,1420],[.61,2250],[1.6,3300]],d:1.65,cam:[[1.45,.37,.28],[1.62,.38,.3]],t:'מוקש אחד, וקופאים',k:'ice'},
+ {id:'team',b:1700,seg:[[0,2050],[1.4,3380]],d:1.4,cam:[[1.12,.5,.6],[1.28,.5,.56]],t:'אש נגד קרח',k:'fire'},
+ {id:'word',b:600,seg:[[0,1000],[.9,1590],[1.12,2650],[2.0,3580],[2.75,4300]],d:2.75,cam:[[1.68,.5,.545],[1.84,.5,.535]],t:'מנחשים את המילה הסודית',k:'fire'}];
+let T0=0;for(const s of S){s.s=T0;T0+=s.d}const LOGO=T0,LEN=T0+2.0;window.LEN=LEN;
+const N=CNT,im={};window.load=()=>Promise.all(Object.entries(N).flatMap(([k,n])=>Array.from({length:n},(_,i)=>{const m=new Image();m.src=`sq/${k}-${String(i).padStart(4,'0')}.png`;im[k+i]=m;return m.decode()})));
+function put(el,s,t){const u=Math.max(0,t);let g=s.seg.at(-1)[1];for(let i=0;i<s.seg.length-1;i++){const[a,b]=s.seg[i],[c,d]=s.seg[i+1];if(u>=a&&u<=c){g=L(b,d,(u-a)/(c-a));break}}
+ const i=Math.max(0,Math.min(N[s.id]-1,Math.round((g-s.b)/1000*30)));const p=E(u/s.d),z=L(s.cam[0][0],s.cam[1][0],p),cx=L(s.cam[0][1],s.cam[1][1],p),cy=L(s.cam[0][2],s.cam[1][2],p);
+ let x=300-cx*600*z,y=248-cy*525*z;x=Math.min(0,Math.max(600-600*z,x));y=Math.min(0,Math.max(500-525*z,y));
+ el.querySelector('img').src=im[s.id+i].src;el.querySelector('img').style.transform=`translate(${x}px,${y}px) scale(${z})`;
+ const c=el.querySelector('.c');c.className='c '+(s.k=='ice'?'ice':'');const b=c.firstChild;b.textContent=s.t;const q=O((u-.05)/.32);b.style.opacity=q;b.style.transform=`translateY(${(1-q)*18}px)`}
+// מעבר: חזית אלכסונית של אש / קרח שחושפת את הקטע הבא
+const X=.3,ctx=$('#w').getContext('2d');let R=1;const rnd=()=>(R=(R*16807)%2147483647)/2147483647;
+const edge=p=>L(790,-190,p);
+function front(p,cold){const x=edge(p),sl=130;ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createLinearGradient(x-70,0,x+120,46);const C=cold?['60,150,255','150,225,255','255,255,255']:['255,70,0','255,170,40','255,250,215'];
+ g.addColorStop(0,`rgba(${C[0]},0)`);g.addColorStop(.28,`rgba(${C[0]},.5)`);g.addColorStop(.37,`rgba(${C[2]},1)`);g.addColorStop(.46,`rgba(${C[1]},.75)`);g.addColorStop(1,`rgba(${C[0]},0)`);ctx.fillStyle=g;ctx.fillRect(0,0,600,600);
+ R=77;for(let i=0;i<46;i++){const y=rnd()*600,d=rnd()*150-10,r=.8+rnd()*2.6;ctx.fillStyle=`rgba(${C[rnd()*3|0]},${.9-d/190})`;ctx.beginPath();ctx.arc(x+d+(270-y)*.24,y+Math.sin(p*9+i)*7,r,0,7);ctx.fill()}ctx.restore()}
+function clip(el,p){const x=edge(p);el.style.clipPath=`polygon(${x+65}px 0,900px 0,900px 600px,${x-72}px 600px)`}
+window.render=t=>{ctx.clearRect(0,0,600,600);const A=$('#A'),B=$('#B'),lg=$('#logo');B.style.display='none';lg.style.display='none';A.style.display='block';A.style.clipPath=B.style.clipPath=lg.style.clipPath='none';
+ const LL=[...S,{s:LOGO,d:2,logo:1}];let i=LL.findIndex((s,k)=>t<(LL[k+1]?.s??1e9));const s=LL[i],u=t-s.s;
+ const show=(el,o,q)=>{if(o.logo){logo(q);lg.style.display='block';return lg}el.style.display='block';put(el,o,q);return el};
+ if(i>0&&u<X&&!s.logo){put(A,LL[i-1],LL[i-1].d-.001);const p=E(u/X);clip(show(B,s,u),p);front(p,s.k=='ice')}
+ else if(s.logo){if(u<.16){put(A,LL[i-1],LL[i-1].d-.001);const k=E(u/.16);ctx.fillStyle=`rgba(255,240,205,${k})`;ctx.fillRect(0,0,600,600)}else{A.style.display='none';logo(u-.16);lg.style.display='block';const k=1-O((u-.16)/.35);ctx.fillStyle=`rgba(255,226,170,${k})`;ctx.fillRect(0,0,600,600)}
+   const r=1.68;if(u>r){lg.style.display='block';const p=E((u-r)/(2-r));put(B,S[0],0);B.style.display='block';B.style.zIndex=5;clip(B,p);front(p,true);$('#w').style.zIndex=6}}
+ else put(A,s,u);if(!s.logo||u<1.68)B.style.zIndex=''}
+function logo(u){const g=(k)=>$('#logo #'+k),o=(e,sc,op,ox,oy)=>{e.style.transformOrigin=`${ox}px ${oy}px`;e.style.transform=`scale(${sc})`;e.style.opacity=op};
+ const pop=x=>{x=Math.min(1,Math.max(0,x));return 1+2.2*Math.pow(x-1,3)+1.2*Math.pow(x-1,2)};
+ const v=L(1.05,1,O(u/.7));o(g('line'),v,1,617,260);for(const k of['word','seven'])o(g(k),v,1,617,260);
+ const b=pop(u/.4)*(1+.035*Math.sin(u*13));o(g('burst'),b,1,617,264);o(g('bits'),L(.25,1.03,O(u/.55)),Math.min(1,u*6),617,264);o(g('glow'),L(1.7,1,O(u/.6))*(1+.05*Math.sin(u*9)),1,617,264);
+ const q=O((u-.3)/.35);$('#tag').style.opacity=q;$('#tag').style.transform=`translateY(${(1-q)*14}px)`}
+</script>
