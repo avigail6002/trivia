@@ -677,8 +677,28 @@ router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false })));
 router.post('/ideas/from-game', handle((req) => {
   const gid = Number(req.body && req.body.game_id);
   if (!Number.isInteger(gid) || gid < 1) throw bad('לא נבחר משחק');
-  const out = ideas.packFromGame(gid);
+  const out = ideas.packFromGame(gid, { fresh: Boolean(req.body.fresh) });
   log(req, out.updated ? 'idea_game_update' : 'idea_game_create', `idea_pack:${out.pack.id}`, { game_id: gid, title: out.pack.title });
+  return out;
+}));
+
+// מאגר השאלות המוכנות (כל המשחקים והרשימות), והעתקה לאזור האישי של המנהלת – גם ממה שעוד לא פורסם
+router.get('/library', handle(() => ({ items: ideas.library() })));
+router.post('/library/take', handle((req) => {
+  const ids = Array.isArray(req.body && req.body.question_ids) ? req.body.question_ids : [];
+  if (!ids.length || ids.length > 500) throw bad('בחרו בין 1 ל-500 שאלות');
+  return ideas.copyToBank(ids, req.account.id, { any: true });
+}));
+const mustReady = (req) => {
+  const pack = ideas.getPack(req.params.id);
+  if (!pack || pack.kind !== 'game') throw nf('המשחק המוכן לא נמצא');
+  return pack;
+};
+router.post('/ideas/:id/take', handle((req) => ideas.gameFromPack(mustReady(req).id, req.account.id, { any: true })));
+router.get('/ideas/:id/editor', handle((req) => ideas.packEditor(mustReady(req).id)));
+router.put('/ideas/:id/editor', handle((req) => {
+  const out = ideas.savePackEditor(mustReady(req).id, req.body || {}, req.account);
+  log(req, 'idea_pack_update', `idea_pack:${out.id}`, { title: out.name, count: out.items.length });
   return out;
 }));
 

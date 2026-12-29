@@ -136,6 +136,7 @@ app.get('/api/public/products', (req, res) => {
 // המשחקים המוכנים שמפורסמים בדף הבית, ומשחק אחד (לכרטיס במאמר ולדף ההרשמה)
 const promos = require('./services/promos');
 require('./services/seasonSeed').run();   // המשחקים והמאמר לט"ו בשבט: נכנסים פעם אחת, כבויים, עד שהמנהלת מפעילה
+require('./services/librarySeed').run();   // משחקים מוכנים ומאגר שאלות לפי נושאים: נכנסים פעם אחת, לא מפורסמים
 app.get('/api/public/promos', (req, res) => res.json(promos.home()));
 app.get('/api/public/promos/:id', (req, res) => {
   const card = promos.card(req.params.id);

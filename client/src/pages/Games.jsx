@@ -62,8 +62,15 @@ export default function Games() {
   // מנהלת: שמירת משחק כמשחק מוכן (או עדכון המשחק המוכן שכבר נוצר ממנו)
   const publishReady = async (g) => {
     try {
-      const r = await api('/api/admin/ideas/from-game', { method: 'POST', body: { game_id: g.id } });
-      toast(r.updated ? 'המשחק המוכן עודכן' : 'נוצר משחק מוכן (מושבת) – הוסיפי תיאור והפעילי אותו בניהול › רשימות רעיונות');
+      // כבר נוצר ממנו משחק מוכן, ואולי נערך בינתיים בניהול – שואלים לפני שדורסים
+      const had = (await api('/api/admin/ideas')).find((p) => p.source_game_id === g.id);
+      const choice = !had || await confirm({
+        title: 'כבר יש משחק מוכן מהמשחק הזה', text: `"${had.title}" נוצר מהמשחק הזה. עדכון מחליף את השאלות שבו, כולל שינויים שנעשו בניהול.`,
+        ok: 'עדכון המשחק המוכן', extra: { label: 'יצירת משחק מוכן נוסף', value: 'fresh' }, tone: 'warn',
+      });
+      if (!choice) return;
+      const r = await api('/api/admin/ideas/from-game', { method: 'POST', body: { game_id: g.id, fresh: choice === 'fresh' } });
+      toast(r.updated ? 'המשחק המוכן עודכן' : 'נוצר משחק מוכן. הוא יוצג ללקוחות אחרי "אישור ופרסום"');
       navigate(`/admin/ideas/${r.pack.id}`);
     } catch (err) {
       toast(err.message, 'error');

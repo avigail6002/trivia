@@ -422,7 +422,7 @@ export function BlogPostEditor() {
 
       <section className="card be-card" aria-labelledby="be-promo">
         <h2 id="be-promo">משחק מוכן בתוך המאמר</h2>
-        <p className="hint">כרטיס עם שאלה לטעימה וכפתור לקבלת המשחק, אחרי הפרק הראשון. הטקסט והעיצוב – בניהול ← רשימות רעיונות ← "הקפצה ופרסום". מוצג כל עוד המשחק פעיל, גם אחרי החג.</p>
+        <p className="hint">כרטיס עם שאלה לטעימה וכפתור לקבלת המשחק, אחרי הפרק הראשון. הטקסט והעיצוב – בניהול ← משחקים מוכנים ← "הקפצה ופרסום". מוצג כל עוד המשחק פעיל, גם אחרי החג.</p>
         <div className="field le-field">
           <label htmlFor="be-pack">המשחק</label>
           <select id="be-pack" value={form.promo_pack} onChange={set('promo_pack')}>

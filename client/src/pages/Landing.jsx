@@ -247,7 +247,7 @@ function PriceHead({ players, name }) {
 // פריסת כרטיסי המחירים: כמה בשורה לפי מספר הכרטיסים, כך שאין כרטיס בודד בשורה (5 → 3+2 ממורכז, 4 → ארבעה בשורה)
 const priceCols = (n) => (n <= 4 ? Math.max(n, 1) : [5, 6, 9].includes(n) ? 3 : 4);
 
-function Pricing({ c, trial }) {
+function Pricing({ c, trial, freeGames = [], trialGame = null }) {
   // undefined – בטעינה; null – הטעינה נכשלה (מוצג רק כרטיס הניסיון, אם יש)
   const data = usePublicData('products', '/api/public/products');
   const state = useMemo(() => {
@@ -265,15 +265,24 @@ function Pricing({ c, trial }) {
         {c.show('pricing.lead') && <p className="ln-lead">{c.t('pricing.lead')}</p>}
 
         <div className="ln-price-grid" aria-live="polite" aria-busy={state.status === 'loading'}
-          style={{ '--cols': priceCols((trial > 0 && c.show('pricing.trial') ? 1 : 0) + state.products.length) }}>
+          style={{ '--cols': priceCols((trial > 0 && c.show('pricing.trial') ? 1 : 0) + freeGames.length + state.products.length) }}>
           {trial > 0 && c.show('pricing.trial') && (
             <article className="ln-price-card ln-price-trial">
               <PriceHead players={c.t('pricing.trial', 'meta')} name={c.t('pricing.trial', 'title')} />
               <p className="ln-price"><span className="ln-price-num">0</span> ₪</p>
               <p className="ln-price-desc">{c.t('pricing.trial', 'text')}</p>
-              <Link to="/signup" className="ln-btn ln-btn-primary">{c.t('pricing.trial', 'cta')}</Link>
+              <Link to={trialGame ? `/take/${trialGame}` : '/signup'} rel={trialGame ? 'nofollow' : undefined} className="ln-btn ln-btn-primary">{c.t('pricing.trial', 'cta')}</Link>
             </article>
           )}
+
+          {freeGames.map((g) => (
+            <article key={`g${g.id}`} className="ln-price-card ln-price-trial">
+              <PriceHead players={g.players} name={g.title} />
+              <p className="ln-price"><span className="ln-price-num">0</span> ₪</p>
+              {g.text && <p className="ln-price-desc">{g.text}</p>}
+              <Link to={`/take/${g.id}`} rel="nofollow" className="ln-btn ln-btn-primary">{g.cta || 'לשחק בחינם'}</Link>
+            </article>
+          ))}
 
           {state.status === 'loading' && <p className="ln-price-note">טוען מחירים…</p>}
 
@@ -360,7 +369,7 @@ const PAGE_BODY = { how: How, boom: Questions, pricing: Pricing, faq: Faq, conta
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 export default function Landing({ page = null }) {
-  const { c, ready, trial } = useLanding();
+  const { c, ready, trial, freeGames, trialGame } = useLanding();
   const { hash } = useLocation();
   const path = page ? PAGES.find((p) => p.id === page)?.path || '/' : '/';
   const metaKey = page ? `meta.${page}` : 'meta';
@@ -388,7 +397,7 @@ export default function Landing({ page = null }) {
       <SiteHeader />
 
       <main id="main" tabIndex={-1}>
-        {Body ? <Body c={c} trial={trial} /> : (<>
+        {Body ? <Body c={c} trial={trial} freeGames={freeGames} trialGame={trialGame} /> : (<>
           <Hero c={c} />
           <PromoStrip c={c} />
           <UniqueStrip c={c} />

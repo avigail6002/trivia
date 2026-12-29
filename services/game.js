@@ -3538,7 +3538,7 @@ module.exports = {
   MODES, isWord, wordLen, wordView, reportWords,
 
   phoneView, answersDueMs, PRE_STAGES,
-  saveGame, gameDetail, listGames,
+  saveGame, gameDetail, listGames, readSettings, readChapters, chapterNumbers, effectiveType,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
   findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
 };

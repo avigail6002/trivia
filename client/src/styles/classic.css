@@ -1689,7 +1689,6 @@ a.badge.mail-gone { text-decoration: none; }
   .boosted-games .pack-card:only-child h3 { font-size: 1.6rem; }
   .boosted-games .pack-card:only-child > .btn { grid-area: 1 / 2 / span 6; align-self: center; margin: 0; font-size: 1.05rem; padding: 12px 26px; }
 }
-@media (min-width: 761px) { .pack-group td.type-counts { display: table-cell; } }
 @media (max-width: 760px) {   /* בטלפון: כל פריט ככרטיס, בלי גלילה לצד */
   .pack-group :is(.table, tbody) { display: block; min-width: 0; }
   .pack-group thead, .pack-group .pack-extra { display: none; }
@@ -2805,3 +2804,31 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .vs-list li > * { position: relative; }
 .vs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px) { .vs-two { grid-template-columns: 1fr; } }
+
+/* ---------- משחקים ושאלות מוכנים בניהול (manage/IdeaPacks.jsx, ReadyBank.jsx) ---------- */
+.wait-badge { background: #FFF1DC; color: #8A4B00; border-color: #F3D3A2; }
+.pack-state { margin-bottom: 4px; }
+.pool-src { display: flex; margin-bottom: 8px; }
+.pool-src button { flex: 1; }
+.trial-form .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.trial-form .row { margin-top: 12px; }
+.bank-bar { display: flex; align-items: center; gap: 14px; min-height: 40px; margin: 12px 4px; }
+.bank-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.bank-list > li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; margin: 0; padding: 12px 14px; }
+.bank-list > li > input { margin-top: 5px; }
+.bank-q { display: grid; gap: 4px; min-width: 0; }
+.bank-a { color: #2B6B3F; font-weight: 600; }
+.bank-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.bank-act { display: flex; gap: 6px; }
+@media (max-width: 640px) {
+  .bank-list > li { grid-template-columns: auto 1fr; }
+  .bank-act { grid-column: 2; }
+}
+/* עורך המשחק בטלפון: כפתורי השאלה בשורה משלהם, בלי גלילה לצד */
+@media (max-width: 640px) {
+  .item-list { grid-template-columns: minmax(0, 1fr); }
+  .item-top { flex-wrap: wrap; }
+  .item-text { flex: 1 1 calc(100% - 90px); }
+  .item .edit-btn { margin-inline-start: auto; }
+  .chapter-fin { flex-wrap: wrap; white-space: normal; max-width: 100%; }
+}

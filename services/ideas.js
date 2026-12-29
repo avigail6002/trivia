@@ -97,7 +97,7 @@ function readTitles(v) {
 
 // ---------- סדר והקפצה ----------
 const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
-const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
+const PROMO_TEXT = { title: 80, text: 200, cta: 40, price_title: 60, price_players: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
 // הסדר שהמנהלת קבעה: המזהים של כל הפריטים מסוג אחד (list / game), מהראשון לאחרון.
@@ -130,6 +130,7 @@ function setBoost(id, { on = true, until = '', label = '', home, promo, free_pla
   if (game && promo && typeof promo === 'object') {
     for (const [k, max] of Object.entries(PROMO_TEXT)) if (promo[k] !== undefined) next[k] = String(promo[k] ?? '').trim().slice(0, max);
     if (promo.theme !== undefined) next.theme = PROMO_THEMES.includes(promo.theme) ? promo.theme : PROMO_THEMES[0];
+    if (promo.pricing !== undefined) next.pricing = Boolean(promo.pricing);   // כרטיס בדף המחירים (כשהמשחק חינם)
     // השאלה לטעימה: מזהה, 0 – בלי, null – השאלה האמריקאית הראשונה
     if (promo.tease_id !== undefined) next.tease_id = promo.tease_id === null ? null : Number(promo.tease_id) || 0;
   }
@@ -177,6 +178,8 @@ function nextSort(packId) {
 
 // mode – רק בשאלת מספר / מילה (boom | individual | team), אחרת NULL
 function insertIdea(packId, q, sort = null, chapter = null, mode = null) {
+  // שאלה שנוספת לסוף משחק מוכן עם פרקים – בפרק האחרון (פריט בלי פרק היה מבטל את החלוקה)
+  if (sort == null && chapter == null) chapter = db.prepare('SELECT chapter FROM idea_questions WHERE pack_id = ? ORDER BY sort DESC, id DESC LIMIT 1').get(Number(packId))?.chapter ?? null;
   const m = (q.type === 'number' || q.type === 'word') && Q.MODES.includes(mode) ? mode : null;
   const r = db.prepare(`INSERT INTO idea_questions (pack_id, ${Q.COLUMNS.join(',')}, sort, chapter, mode)
     VALUES (?, ${Q.COLUMNS.map(() => '?').join(',')}, ?, ?, ?)`).run(Number(packId), ...Q.values(q), sort ?? nextSort(packId), chapter ?? null, m);
@@ -209,10 +212,11 @@ function copyFromBank(packId, questionIds) {
 
 // "הוספה למאגר שלי": מעתיק שאלות מרשימות פעילות למאגר של החשבון. שאלה שכבר קיימת אצלו (אותו נוסח באותה קטגוריה) – מדלגים.
 // אותו נוסח בקטגוריה אחרת – נוסף (docs/SPEC-duplicates.md)
-function copyToBank(questionIds, ownerId) {
+// any – המנהלת, מתוך הניהול: גם ממשחקים מוכנים וגם ממה שעוד לא פורסם
+function copyToBank(questionIds, ownerId, { any = false } = {}) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const exists = db.prepare(`SELECT 1 FROM questions WHERE owner_id = ? AND text = ? AND COALESCE(category, '') = ? AND history_of IS NULL`);
-  const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ? AND p.active = 1 AND p.kind = 'list'`);
+  const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ?${any ? '' : ` AND p.active = 1 AND p.kind = 'list'`}`);
   const out = { copied: 0, skipped: 0, ids: [] };
   db.exec('BEGIN');
   try {
@@ -236,9 +240,89 @@ function copyToBank(questionIds, ownerId) {
 const inTx = (fn) => require('./game').tx(fn);
 
 // ---------- משחקים מוכנים ----------
+// הגדרות שתלויות במזהה של שאלה (עצירות, שחקני בום, הגרלות) – לפי המזהים החדשים. מה שאין לו מזהה חדש נמחק.
+// ids: 'idea' – המזהים הם של idea_questions (משחק מוכן ישן נשמר עם מזהים של המשחק המקורי – מתעלמים מהם).
+// הגרלה מרשימת שמות שייכת לשחקנים של המשחק המקורי – הופכת להגרלה מכולם
+function mapSettings(settings, map) {
+  const byId = (o, fix = (v) => v) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => map.has(Number(k))).map(([k, v]) => [map.get(Number(k)), fix(v)]));
+  return {
+    ...settings, ids: 'idea',
+    stops: (settings.stops || []).map(Number).filter((k) => map.has(k)).map((k) => map.get(k)),
+    boom_finalists: byId(settings.boom_finalists),
+    boom_draw: byId(settings.boom_draw, (d) => (d && d.from === 'list' ? { from: 'all' } : d)),
+  };
+}
+
+// המשחק המוכן במבנה של gameDetail – לעורך המשחק (client/src/admin/GameEditor.jsx)
+function packEditor(id) {
+  const game = require('./game');
+  const pack = getPack(id);
+  const list = packQuestions(pack.id);
+  const numbers = game.chapterNumbers(list.map((q) => ({ type: game.effectiveType(q.type, q.mode), chapter: q.chapter })));
+  const own = pack.settings.ids === 'idea' ? pack.settings : mapSettings(pack.settings, new Map());
+  const s = { ...game.DEFAULT_SETTINGS, ...own };
+  const teams = Boolean(s.teams) || list.some((q) => q.mode === 'team');
+  return {
+    id: pack.id, name: pack.title, status: 'draft', join_code: '', active: pack.active, category: pack.category, source_game_id: pack.source_game_id,
+    settings: { ...s, teams },
+    chapters: [...new Set(numbers)].map((number) => ({ number, title: pack.chapter_titles[number] || '', with_elim: !(s.no_elim || []).includes(number) })),
+    items: list.map((q, i) => ({ position: i + 1, question_id: q.id, chapter: numbers[i], type: q.type, mode: q.mode, question: q, played: false })),
+  };
+}
+
+// שמירה מהעורך: { name, settings, chapters, items: [{question_id, chapter, mode}] }.
+// question_id: חיובי – שאלה מוכנה (ממשחק או מרשימה אחרים – נוסף עותק); שלילי – שאלה מהמאגר האישי של המנהלת (נוסף עותק).
+// שאלה שהוסרה מהמשחק – לארכיון
+function savePackEditor(id, body = {}, account = null) {
+  const game = require('./game');
+  const pack = getPack(id);
+  const title = String(body.name || '').trim();
+  if (!title || title.length > 120) throw fail('חסר שם למשחק (עד 120 תווים)');
+  const { logo: _l, logo_view: _v, ...settings } = game.readSettings({ settings: body.settings }, null);
+  if (!Array.isArray(body.items)) throw fail('חסרות שאלות');
+  return inTx(() => {
+    const map = new Map();
+    const place = db.prepare('UPDATE idea_questions SET sort = ?, chapter = ?, mode = ? WHERE id = ?');
+    body.items.forEach((it, i) => {
+      const raw = Number(it && it.question_id);
+      if (map.has(raw)) throw fail('אותה שאלה יכולה להופיע רק פעם אחת במשחק');
+      const src = raw > 0 ? getIdea(raw) : account && Q.ownerOf(-raw) === account.id ? Q.getQuestion(-raw) : null;
+      if (!src) throw fail(`שאלה ${i + 1} לא נמצאה. רעננו את הדף ונסו שוב`);
+      const { q, errors } = Q.validate(src);
+      if (errors.length) throw fail(`שאלה ${i + 1}: ${errors.join(' · ')}`);
+      const open = q.type === 'number' || q.type === 'word';
+      const mode = open ? it.mode || 'individual' : null;
+      if (open && !Q.MODES.includes(mode)) throw fail(`שאלה ${i + 1}: האופן לא תקין`);
+      if (mode === 'team' && !settings.teams) throw fail(`ניחוש קבוצתי זמין רק במשחק עם קבוצות (שאלה ${i + 1})`);
+      if (q.type === 'number' && mode === 'boom' && !(Number.isInteger(q.answer_value) && q.answer_value >= 0 && q.answer_value <= 999999999)) {
+        throw fail(`בום על שאלת מספר – התשובה חייבת להיות מספר שלם (שאלה ${i + 1})`);
+      }
+      const chapter = Number.isInteger(Number(it.chapter)) && Number(it.chapter) >= 1 ? Number(it.chapter) : 1;
+      const qid = raw > 0 && src.pack_id === pack.id ? raw : insertIdea(pack.id, q, i + 1, chapter, mode);
+      place.run(i + 1, chapter, mode, qid);
+      map.set(raw, qid);
+    });
+    const keep = new Set(map.values());
+    for (const q of packQuestions(pack.id)) if (!keep.has(q.id)) deleteIdea(q.id, account);
+    db.prepare('UPDATE idea_packs SET title = ?, settings = ?, chapter_titles = ? WHERE id = ?')
+      .run(title, JSON.stringify(mapSettings(settings, map)), JSON.stringify(readTitles(game.readChapters(body, null))), pack.id);
+    return packEditor(pack.id);
+  });
+}
+
+// כל השאלות המוכנות, מכל המשחקים והרשימות – מאגר השאלות המוכנות בניהול
+function library() {
+  const packs = new Map(listPacks({ activeOnly: false }).map((p) => [p.id, p]));
+  return db.prepare('SELECT * FROM idea_questions ORDER BY id DESC').all().map(toIdea).filter((q) => packs.has(q.pack_id)).map((q) => {
+    const p = packs.get(q.pack_id);
+    return { ...q, category: q.category || p.category, pack_title: p.title, pack_kind: p.kind, pack_active: p.active };
+  });
+}
+
 // המנהלת: שמירת משחק קיים כמשחק מוכן. אם כבר נוצר ממנו משחק מוכן – הוא מתעדכן (השאלות, הפרקים וההגדרות),
 // והכותרת / התיאור / הקטגוריה / מצב הפעילות שלו נשמרים. משחק מוכן חדש נוצר מושבת, כדי שאפשר יהיה להשלים תיאור לפני הפרסום
-function packFromGame(gameId) {
+// fresh – תמיד משחק מוכן חדש, בלי לדרוס את הקיים (שאולי נערך בינתיים בניהול)
+function packFromGame(gameId, { fresh = false } = {}) {
   const game = require('./game');
   const g = game.mustGame(Number(gameId));
   const detail = game.gameDetail(g.id);
@@ -248,9 +332,10 @@ function packFromGame(gameId) {
     throw err;
   }
   const { logo: _logo, logo_view: _view, ...shared } = detail.settings;   // הלוגו האישי שייך למשחק המקורי – לא עובר ללקוחות
+  shared.no_elim = detail.chapters.filter((c) => !c.with_elim).map((c) => c.number);
   const titles = Object.fromEntries(detail.chapters.filter((c) => c.title).map((c) => [c.number, c.title]));
   return inTx(() => {
-    const cur = db.prepare(`SELECT id FROM idea_packs WHERE kind = 'game' AND source_game_id = ?`).get(g.id);
+    const cur = !fresh && db.prepare(`SELECT id FROM idea_packs WHERE kind = 'game' AND source_game_id = ? ORDER BY id DESC LIMIT 1`).get(g.id);
     let id;
     if (cur) {
       id = cur.id;
@@ -261,11 +346,13 @@ function packFromGame(gameId) {
         { settings: shared, sourceGameId: g.id }).id;
     }
     // הפריט במשחק: question.type הוא "הסוג בפועל" (למשל boom / team_word – services/game.js), question.base – הסוג במאגר
+    const map = new Map();
     detail.items.forEach((it, i) => {
       const lt = Q.legacyType(it.question.base || it.type || it.question.type);
       const { q } = Q.validate({ ...it.question, type: lt.type });
-      insertIdea(id, q, i + 1, it.chapter, it.mode ?? it.question.mode ?? lt.mode);
+      map.set(it.question_id, insertIdea(id, q, i + 1, it.chapter, it.mode ?? it.question.mode ?? lt.mode));
     });
+    db.prepare('UPDATE idea_packs SET settings = ? WHERE id = ?').run(JSON.stringify(mapSettings(shared, map)), id);
     return { pack: getPack(id), updated: Boolean(cur) };
   });
 }
@@ -273,9 +360,10 @@ function packFromGame(gameId) {
 // הלקוח: "קבלת המשחק" – משחק חדש בחשבון שלו. שאלה שכבר יש במאגר שלו שאלה זהה לה לגמרי – המשחק משתמש בה;
 // אחרת נוסף עותק למאגר (docs/SPEC-duplicates.md). מחזיר { id: המשחק החדש, added, reused }
 // once – לחיצה על הפרסום באתר: אם כבר יש ללקוח משחק מהמשחק המוכן הזה שעוד לא התחיל, חוזרים אליו במקום ליצור עוד אחד
-function gameFromPack(packId, ownerId, { once = false } = {}) {
+// any – המנהלת לוקחת לאזור האישי שלה גם משחק שעוד לא פורסם
+function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
   const pack = getPack(packId);
-  if (!pack || !pack.active || pack.kind !== 'game') {
+  if (!pack || (!pack.active && !any) || pack.kind !== 'game') {
     const err = new Error('המשחק המוכן לא נמצא');
     err.status = 404;
     throw err;
@@ -292,6 +380,7 @@ function gameFromPack(packId, ownerId, { once = false } = {}) {
   return inTx(() => {
     const used = new Set();   // שאלה יכולה להופיע רק פעם אחת במשחק – שתי שאלות זהות במשחק המוכן: השנייה עותק
     let reused = 0;
+    const map = new Map();
     const items = list.map((it) => {
       const { q, errors } = Q.validate(it);
       if (errors.length) throw Object.assign(new Error(`שאלה לא תקינה במשחק המוכן: ${it.text}`), { status: 400 });
@@ -299,12 +388,14 @@ function gameFromPack(packId, ownerId, { once = false } = {}) {
       if (twin) reused++;
       const id = twin ?? Q.insertQuestion(q, ownerId);
       used.add(id);
+      map.set(it.id, id);
       return { question_id: id, chapter: it.chapter, mode: it.mode };
     });
     // מספרי הפרקים נשמרים רק אם לכל הפריטים יש פרק (אחרת – לפי הבומים)
     const explicit = items.every((x) => Number.isInteger(x.chapter) && x.chapter >= 1);
     // פריט באופן קבוצתי – המשחק הוא משחק עם קבוצות (settings.teams)
-    const settings = items.some((x) => x.mode === 'team') ? { ...pack.settings, teams: true } : pack.settings;
+    const mapped = mapSettings(pack.settings, pack.settings.ids === 'idea' ? map : new Map());
+    const settings = items.some((x) => x.mode === 'team') ? { ...mapped, teams: true } : mapped;
     const id = game.saveGame(null, {
       name: pack.title,
       settings,
@@ -317,7 +408,7 @@ function gameFromPack(packId, ownerId, { once = false } = {}) {
 }
 
 module.exports = {
-  packFromGame, gameFromPack, setOrder, setBoost, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   deleteIdea, copyFromBank, copyToBank,
 };

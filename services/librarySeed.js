@@ -1,0 +1,60 @@
+// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
+// נכנס פעם אחת ולא מפורסם: כל משחק ורשימה מחכים לאישור. מה שנמחק או נערך לא חוזר
+const settings = require('./settings');
+const ideas = require('./ideas');
+const landing = require('./landing');
+const Q = require('./questions');
+
+const KEY = 'library_seed_1';
+
+// שאלה קצרה מהקובץ → שאלה רגילה. a: התשובה הראשונה נכונה, והמקום שלה מתחלף לפי המספר הסידורי
+function expand(s, n) {
+  const base = { text: s.q, category: s.category, difficulty: s.difficulty || 2 };
+  if (s.a) {
+    const at = (n * 7 + s.q.length) % s.a.length;
+    const wrong = s.a.slice(1);
+    const list = [...wrong.slice(0, at), s.a[0], ...wrong.slice(at)];
+    return { ...base, type: 'choice', time_limit_sec: 15, options: list.map((text) => ({ text, percent: text === s.a[0] ? 100 : 0 })) };
+  }
+  if (s.n != null) return { ...base, type: 'number', answer_value: s.n, unit: s.u || '', time_limit_sec: 20, mode: s.mode || 'individual' };
+  if (s.word) return { ...base, type: 'word', word: s.word, decoys: s.decoys, time_limit_sec: 40, mode: 'individual' };
+  if (s.poll) return { ...base, type: 'poll', options: s.poll, ask_option: 1, time_limit_sec: 15 };
+  if (s.ok) {
+    const list = s.ok.map((text) => ({ text, ok: 1 }));
+    s.no.forEach(([text, why], i) => list.splice(i * 3 + ((n + i) % 3), 0, { text, ok: 0, why }));
+    return { ...base, type: 'mines', options: list };
+  }
+  return { ...base, type: 'boom', target: null };
+}
+
+function run() {
+  if (settings.getJson(KEY, null)) return;
+  const seed = require('../shared/ready-library.json');
+  const add = (packId, s, n, sort, chapter) => {
+    const item = expand(s, n);
+    const { q, errors } = Q.validate(item);
+    if (errors.length) throw new Error(`${KEY}: ${s.q} – ${errors.join(', ')}`);
+    ideas.insertIdea(packId, q, sort, chapter, item.mode || null);
+  };
+  require('./game').tx(() => {
+    for (const g of seed.games) {
+      const chapter_titles = Object.fromEntries(g.chapters.map((c, i) => [i + 1, c.title]));
+      const pack = ideas.createPack({ title: g.title, description: g.description, category: g.category, active: 0, sort: null, kind: 'game', chapter_titles });
+      let n = 0;
+      g.chapters.forEach((c, i) => c.questions.forEach((s) => { n += 1; add(pack.id, { ...s, category: g.category, difficulty: g.difficulty }, n, n, i + 1); }));
+      ideas.setBoost(pack.id, { on: false, home: false, promo: { title: g.title, text: g.description, theme: g.theme } });
+    }
+    for (const l of seed.lists) {
+      const pack = ideas.createPack({ title: l.title, description: l.description, category: l.category, active: 0, sort: null, kind: 'list' });
+      l.questions.forEach((s, i) => add(pack.id, { ...s, category: l.category }, i + 1, i + 1, null));
+    }
+    // ניסיון חינם לשניים שעוד לא קיבל נוסח משלו – "משחק לזוג חינם" (נערך ב"מחירים וחבילות")
+    const l = landing.get();
+    if (settings.get('trial_players') === 2 && !l.text['pricing.trial.title'] && !l.text['pricing.trial.meta']) {
+      landing.save({ ...l, text: { ...l.text, 'pricing.trial.title': 'משחק לזוג חינם', 'pricing.trial.meta': 'לשני משתתפים' } });
+    }
+    settings.setJson(KEY, { done: true });
+  });
+}
+
+module.exports = { run };

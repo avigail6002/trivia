@@ -228,6 +228,68 @@ async function run() {
     for (const id of [t1.id, t3.id]) { await A.post(`/api/games/${id}/reset`); await A.api('DELETE', `/api/games/${id}`); }
     for (const id of [tu.id, cp.id]) await admin.put(`/api/admin/ideas/${id}`, { active: false });
   }
+
+  // מאגר מוכן בניהול: נפרד מהאזור האישי, לא מפורסם, ונערך מתוך הניהול
+  {
+    const pub = async (u) => (await fetch(BASE + u)).json();
+    const all = (await admin.get('/api/admin/ideas')).data;
+    const fam = all.find((p) => p.title === 'ערב משפחתי כיף');
+    const seeded = ['ערב משפחתי כיף', 'שבע ברכות', 'עולם וטבע', 'מתוך הכתובים', 'משחק לאינטליגנטים', 'טריוויה לפורים'].map((t) => all.find((p) => p.title === t));
+    check('המשחקים החדשים נכנסו, לא מפורסמים', seeded.every((p) => p && !p.active && p.question_count === 14), seeded);
+    const mineBefore = (await admin.get('/api/questions')).data.items.length;
+    const url = `/api/admin/ideas/${fam.id}/editor`;
+    let e = (await admin.get(url)).data;
+    check('עורך: שני פרקים עם כותרות', e.chapters.length === 2 && e.chapters[0].title === 'מתחממים' && e.items.length === 14 && e.items[7].chapter === 2, e.chapters);
+    check('עורך – רק למנהלת', [401, 403].includes((await A.get(url)).status) && [401, 403].includes((await A.get('/api/admin/library')).status));
+    const lib = (await admin.get('/api/admin/library')).data.items;
+    const other = lib.find((q) => q.pack_title === 'ידע עולם');
+    const bank = (await admin.post('/api/questions', { text: 'שאלה אישית של המנהלת', type: 'number', answer_value: 5 })).data;
+    const its = e.items.map((x) => ({ question_id: x.question_id, chapter: x.chapter, mode: x.mode }));
+    const [gone] = its.splice(0, 1);
+    const stop = its[2].question_id;
+    const booms = its.filter((x) => e.items.find((y) => y.question_id === x.question_id).type === 'boom');
+    const items = [{ question_id: other.id, chapter: 1 }, { question_id: -bank.id, chapter: 1, mode: 'individual' }, ...its];
+    const save = (b) => admin.put(url, { name: 'ערב משפחתי', settings: { ...e.settings, stops: [stop, other.id], boom_finalists: { [booms[0].question_id]: 4 } }, chapters: [{ number: 1, title: 'חדש' }, { number: 2, title: 'סוף' }], ...b });
+    check('פריט כפול – נדחה', (await save({ items: [...items, items[0]] })).status === 400);
+    check('שאלה אישית של מישהו אחר – נדחית', (await save({ items: [{ question_id: -999999, chapter: 1 }] })).status === 400);
+    check('בלי שם – נדחה', (await save({ items, name: '' })).status === 400);
+    r = await save({ items });
+    e = r.data;
+    check('שמירה: עותקים, סדר, שם וכותרות', r.status === 200 && e.name === 'ערב משפחתי' && e.items.length === 15 && e.items[0].question.text === other.text && e.items[0].question_id !== other.id
+      && e.items[1].question.text === bank.text && e.chapters[0].title === 'חדש' && !e.items.some((x) => x.question_id === gone.question_id), r.data);
+    check('העצירה עברה למזהה של העותק', e.settings.stops.includes(e.items[0].question_id) && e.settings.stops.includes(stop) && e.settings.stops.length === 2, e.settings.stops);
+    const l2 = (await admin.get('/api/admin/library')).data.items;
+    check('המקור נשאר ברשימה שלו', l2.some((q) => q.id === other.id && q.pack_title === 'ידע עולם'));
+    r = await admin.post(`/api/admin/ideas/${fam.id}/questions`, { text: 'נוספה בסוף', type: 'number', answer_value: 3 });
+    check('שאלה חדשה נכנסת לפרק האחרון', r.data.chapter === 2, r.data);
+    check('המאגר האישי לא השתנה', (await admin.get('/api/questions')).data.items.length === mineBefore + 1);
+    check('לקוח לא יכול לקחת משחק לא מפורסם', (await A.post(`/api/ideas/games/${fam.id}/take`)).status === 404);
+    r = await admin.post(`/api/admin/ideas/${fam.id}/take`);
+    const g = (await admin.get(`/api/games/${r.data.id}`)).data;
+    const at = (id) => g.items.findIndex((x) => x.question_id === id);
+    check('המנהלת לוקחת לאזור שלה, עם העצירות והבום', g.items.length === 16 && g.settings.stops.map(at).sort((a, b) => a - b).join() === [0, e.items.findIndex((x) => x.question_id === stop)].join()
+      && Object.values(g.settings.boom_finalists).join() === '4' && at(Number(Object.keys(g.settings.boom_finalists)[0])) === e.items.findIndex((x) => x.question_id === booms[0].question_id), g.settings);
+    r = await admin.post('/api/admin/ideas/from-game', { game_id: g.id });
+    const again = await admin.post('/api/admin/ideas/from-game', { game_id: g.id });
+    const fresh = await admin.post('/api/admin/ideas/from-game', { game_id: g.id, fresh: true });
+    check('ממשחק אישי למשחק מוכן: יצירה, עדכון, או עוד אחד', !r.data.updated && again.data.updated && again.data.pack.id === r.data.pack.id && fresh.data.pack.id !== r.data.pack.id);
+    const back = (await admin.get(`/api/admin/ideas/${fresh.data.pack.id}/editor`)).data;
+    check('העצירות עברו גם בכיוון הזה', back.settings.stops.length === 2 && back.settings.stops.every((x) => back.items.some((y) => y.question_id === x)), back.settings.stops);
+    r = await admin.post('/api/admin/library/take', { question_ids: [lib.find((q) => q.text === 'מהי בירת יפן?').id] });
+    check('שאלה מוכנה למאגר האישי', r.data.copied === 1, r.data);
+
+    // דף המחירים: התנסות חינם, ומשחק מוכן שחינם לשניים
+    await admin.put('/api/admin/settings', { trial_enabled: true, trial_players: 2 });
+    const cp = all.find((p) => p.title === 'משחק לזוג');
+    await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
+    let l = await pub('/api/public/landing');
+    check('התנסות ומשחק חינמי בדף המחירים', l.trial_players === 2 && l.free_games.some((x) => x.id === cp.id && x.title === 'משחק לזוג חינם' && x.players === 'לשני משתתפים'), l.free_games);
+    await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: false, promo: { price_title: 'ערב לשניים', price_players: 'לזוג' } });
+    l = await pub('/api/public/landing');
+    check('נוסח משלה לכרטיס', l.free_games[0].title === 'ערב לשניים' && l.free_games[0].players === 'לזוג', l.free_games);
+    await admin.put(`/api/admin/ideas/${cp.id}/boost`, { on: false, home: false, promo: { pricing: false } });
+    check('הסתרה מדף המחירים', (await pub('/api/public/landing')).free_games.length === 0);
+  }
 }
 
 startServer()

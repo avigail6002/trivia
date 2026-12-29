@@ -38,6 +38,7 @@ const CustomerDetail = named(() => import('./manage/Customers.jsx'), 'CustomerDe
 const Products = lazy(() => import('./manage/Products.jsx'));
 const Coupons = lazy(() => import('./manage/Coupons.jsx'));
 const IdeaPacks = lazy(() => import('./manage/IdeaPacks.jsx'));
+const ReadyBank = lazy(() => import('./manage/ReadyBank.jsx'));
 const IdeaPackDetail = named(() => import('./manage/IdeaPacks.jsx'), 'IdeaPackDetail');
 const Sales = lazy(() => import('./manage/Sales.jsx'));
 const Audit = named(() => import('./manage/Sales.jsx'), 'Audit');
@@ -100,6 +101,7 @@ export default function App() {
             <Route path="products" element={<Products />} />
             <Route path="coupons" element={<Coupons />} />
             <Route path="ideas" element={<IdeaPacks />} />
+            <Route path="bank" element={<ReadyBank />} />
             <Route path="ideas/:id" element={<IdeaPackDetail />} />
             <Route path="tickets" element={<Tickets />} />
             <Route path="tickets/:id" element={<TicketDetail />} />

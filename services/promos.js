@@ -29,4 +29,10 @@ function card(id) {
   return p && p.active && p.kind === 'game' && p.question_count ? view(p) : null;
 }
 
-module.exports = { home, card, view };
+// משחקים מוכנים שחינם לקבוצה קטנה – כרטיס בדף המחירים. promo.pricing: false – הוסתר משם בניהול
+const free = () => ideas.listPacks({ activeOnly: true, kind: 'game' }).filter((p) => p.free_players > 0 && p.question_count && p.promo.pricing !== false).map((p) => ({
+  id: p.id, title: p.promo.price_title || `${p.title} חינם`, players: p.promo.price_players || (p.free_players === 2 ? 'לשני משתתפים' : `עד ${p.free_players} משתתפים`),
+  text: p.promo.text ?? p.description, cta: p.promo.cta || '',
+}));
+
+module.exports = { home, card, view, free };

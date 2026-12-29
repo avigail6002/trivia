@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
-import { defaultSectionShown } from '../pages/landingContent.js';
+import { defaultSectionShown, defaultShown, defaultText } from '../pages/landingContent.js';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -10,6 +10,10 @@ import { PRODUCT_KIND, shekel } from '../components/format.js';
 const EMPTY = {
   kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0, coupon_only: true,
 };
+
+// הטקסטים של כרטיס ההתנסות בדף המחירים (אותם שדות כמו בעורך דף הנחיתה – pricing.trial)
+const TRIAL_FIELDS = [['title', 'שם', 60], ['meta', 'למי זה מתאים', 60], ['text', 'תיאור', 200], ['cta', 'טקסט הכפתור', 40]];
+const COUPLE = { title: 'משחק לזוג חינם', meta: 'לשני משתתפים' };
 
 // מחירים וחבילות + משחק ניסיון חינם (מתג ומספר משתתפים) + האם להציג את החבילות בדף הנחיתה
 // (המתג האחרון הוא אותה הגדרה כמו "להציג את החבילות בדף הנחיתה" בעורך דף הנחיתה – sections.pricing בתוכן הדף)
@@ -22,7 +26,17 @@ export default function Products() {
   const [trialSaved, setTrialSaved] = useState(null);
   const [onLanding, setOnLanding] = useState(null);   // האם החבילות מוצגות בדף הנחיתה
   const landingShown = (l) => l.sections?.pricing ?? defaultSectionShown('pricing');
-  useEffect(() => { api('/api/admin/landing').then((l) => setOnLanding(landingShown(l))).catch(() => {}); }, []);
+  const [cardOn, setCardOn] = useState(true);          // כרטיס ההתנסות לא הוסתר בעורך דף הנחיתה
+  const [text, setText] = useState(null);              // הטקסטים של הכרטיס, כפי שבטופס
+  const [textSaved, setTextSaved] = useState(null);
+  const applyLanding = (l) => {
+    setOnLanding(landingShown(l));
+    setCardOn(l.blocks?.['pricing.trial'] ?? defaultShown('pricing.trial'));
+    const v = Object.fromEntries(TRIAL_FIELDS.map(([k]) => [k, l.text?.[`pricing.trial.${k}`] ?? defaultText('pricing.trial', k)]));
+    setText(v);
+    setTextSaved(v);
+  };
+  useEffect(() => { api('/api/admin/landing').then(applyLanding).catch(() => {}); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // שומרים את תוכן דף הנחיתה העדכני עם השינוי במתג בלבד
   const toggleLanding = async (show) => {
     try {
@@ -63,7 +77,8 @@ export default function Products() {
       toast(err.message, 'error');
     }
   };
-  const trialDirty = trial && JSON.stringify(trial) !== JSON.stringify(trialSaved);
+  const textDirty = text && JSON.stringify(text) !== JSON.stringify(textSaved);
+  const trialDirty = trial && (textDirty || JSON.stringify(trial) !== JSON.stringify(trialSaved));
 
   const saveTrial = async (e) => {
     e.preventDefault();
@@ -71,6 +86,12 @@ export default function Products() {
       applyTrial(await api('/api/admin/settings', {
         method: 'PUT', body: { trial_enabled: trial.trial_enabled, trial_players: Number(trial.trial_players) },
       }));
+      if (textDirty) {
+        const l = await api('/api/admin/landing');
+        // שדה שרוקן – חוזר לנוסח הרגיל
+        const own = Object.fromEntries(TRIAL_FIELDS.map(([k]) => [`pricing.trial.${k}`, text[k].trim() || defaultText('pricing.trial', k)]));
+        applyLanding(await api('/api/admin/landing', { method: 'PUT', body: { ...l, text: { ...l.text, ...own } } }));
+      }
       toast('נשמר');
     } catch (err) {
       toast(err.message, 'error');
@@ -110,20 +131,41 @@ export default function Products() {
       </div>
 
       {trial && (
-        <form className="card field-inline trial-form" onSubmit={saveTrial}>
-          <label className="check-line">
-            <input type="checkbox" checked={trial.trial_enabled} onChange={(e) => setTrial((t) => ({ ...t, trial_enabled: e.target.checked }))} />
-            <span>לאפשר ניסיון חינם עד</span>
-          </label>
-          <input type="number" id="trial-n" min={1} max={1000} aria-label="מספר המשתתפים בניסיון" disabled={!trial.trial_enabled}
-            value={trial.trial_players} onChange={(e) => setTrial((t) => ({ ...t, trial_players: e.target.value }))} />
-          <span>משתתפים</span>
-          <button type="submit" className="btn btn-outline btn-sm" disabled={!trialDirty || trial.trial_players === ''}>שמירה</button>
-          <span className="hint">
-            {trial.trial_enabled
-              ? 'כל לקוח יכול להפעיל משחק קטן בחינם. כשהחבילות מוצגות בדף הנחיתה – מופיע בהן גם כרטיס הניסיון.'
-              : 'כבוי: הפעלת משחק רק בתשלום או בקופון, ובדף הנחיתה אין כרטיס ניסיון חינם.'}
-          </span>
+        <form className="card trial-form" onSubmit={saveTrial}>
+          <div className="field-inline">
+            <label className="check-line">
+              <input type="checkbox" checked={trial.trial_enabled} onChange={(e) => setTrial((t) => ({ ...t, trial_enabled: e.target.checked }))} />
+              <span>משחק התנסות חינם, עד</span>
+            </label>
+            <input type="number" id="trial-n" min={1} max={1000} aria-label="מספר המשתתפים בניסיון" disabled={!trial.trial_enabled}
+              value={trial.trial_players} onChange={(e) => setTrial((t) => ({ ...t, trial_players: e.target.value }))} />
+            <span>משתתפים</span>
+          </div>
+          {trial.trial_enabled && text && (
+            <>
+              <div className="row">
+                {TRIAL_FIELDS.map(([k, label, max]) => (
+                  <div className="field" key={k}>
+                    <label htmlFor={`trial-${k}`}>{label}</label>
+                    <input type="text" id={`trial-${k}`} maxLength={max} value={text[k]} placeholder={(defaultText('pricing.trial', k))} onChange={(e) => setText((x) => ({ ...x, [k]: e.target.value }))} />
+                  </div>
+                ))}
+              </div>
+              {Number(trial.trial_players) === 2 && text.title !== COUPLE.title && (
+                <button type="button" className="link-btn" onClick={() => setText((x) => ({ ...x, ...COUPLE }))}>לנסח בתור "{COUPLE.title}"</button>
+              )}
+            </>
+          )}
+          <div className="actions">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!trialDirty || trial.trial_players === ''}>שמירה</button>
+            {trialDirty ? <span className="hint">יש שינויים שלא נשמרו</span> : (
+              <span className={`badge ${trialSaved.trial_enabled && onLanding && cardOn ? 'free-badge' : 'wait-badge'}`}>
+                {!trialSaved.trial_enabled ? 'לא מוצג בדף המחירים: ההתנסות כבויה'
+                  : !onLanding ? 'לא מוצג: דף המחירים מוסתר מהאתר'
+                    : !cardOn ? 'לא מוצג: הכרטיס הוסתר בעריכת דף הנחיתה' : 'מוצג עכשיו בדף המחירים'}
+              </span>
+            )}
+          </div>
         </form>
       )}
 

@@ -113,8 +113,11 @@ function answerHint(q) {
   return '';
 }
 
-export default function GameEditor() {
+// pack – עריכת משחק מוכן מתוך הניהול (idea_packs): השאלות והשמירה בכתובות של הניהול, נפרד מהמשחקים ומהמאגר האישיים.
+// במאגר שבצד – השאלות המוכנות מכל המשחקים והרשימות, או (לבחירה) המאגר האישי; שאלה משם נכנסת כעותק בשמירה
+export default function GameEditor({ pack = false }) {
   const { id } = useParams();
+  const packUrl = `/api/admin/ideas/${id}`;
   const isNew = !id;
   const navigate = useNavigate();
   const toast = useToast();
@@ -137,7 +140,9 @@ export default function GameEditor() {
   const [boomDraw, setBoomDraw] = useState({});          // {question_id של בום: {from, top, ids}} – הגרלת שחקני הגמר
   const [allPlayers, setAllPlayers] = useState([]);      // לבחירת שמות להגרלה
   const toggleStop = (qid) => setStops((s) => { const n = new Set(s); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
-  const [pool, setPool] = useState([]);
+  const [allPool, setPool] = useState([]);
+  const [poolSrc, setPoolSrc] = useState('ready');       // בעורך משחק מוכן: ready – שאלות מוכנות, mine – המאגר האישי
+  const pool = useMemo(() => (pack ? allPool.filter((q) => (q.id < 0) === (poolSrc === 'mine')) : allPool), [pack, allPool, poolSrc]);
   const [formQ, setFormQ] = useState(null); // טופס שאלה מתוך עורך המשחק: null = סגור, {} = חדשה, שאלה = עריכה
   const [loaded, setLoaded] = useState(isNew);
   const [busy, setBusy] = useState(false);
@@ -153,20 +158,21 @@ export default function GameEditor() {
   const load = useCallback(async () => {
     const players = (q) => api(`/api/players${q}`).catch(() => []);
     const [qs, g, tm] = await Promise.all([
-      api('/api/questions'),
-      isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
+      // שאלה מהמאגר האישי – עם מזהה שלילי, כדי שלא תתבלבל עם שאלה מוכנה
+      pack ? Promise.all([api('/api/admin/library'), api('/api/questions')]).then(([lib, mine]) => ({ items: [...lib.items, ...(mine.items || []).map((q) => ({ ...q, id: -q.id }))] })) : api('/api/questions'),
+      pack ? api(`/api/admin/ideas/${id}/editor`) : isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
       api('/api/questions/timing').catch(() => null),
     ]);
     setTiming(tm);
     // שמות להגרלה: השחקנים של בעל המשחק, ולמנהלת גם מי שנרשם מראש ועוד לא באף משחק
-    const ps = (await Promise.all([
+    const ps = pack ? [] : (await Promise.all([
       players(isAdmin && g?.owner_id ? `?owner=${g.owner_id}` : ''),
       isAdmin ? players('?owner=none') : [],
     ])).flat();
     setPool(qs.items || []);
     setAllPlayers(ps);
     if (g) {
-      setMeta({ status: g.status, join_code: g.join_code, id: g.id });
+      setMeta({ status: g.status, join_code: g.join_code, id: g.id, active: g.active });
       setName(g.name || '');
       const s = g.settings || {};
       setSettings({
@@ -208,7 +214,7 @@ export default function GameEditor() {
     }
     setBaseline(null);
     setLoaded(true);
-  }, [id, isNew, isAdmin]);
+  }, [id, isNew, isAdmin, pack]);
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
@@ -535,7 +541,33 @@ export default function GameEditor() {
   };
 
   // עריכת שאלה במקום – פותח את אותו טופס של מאגר השאלות
-  const editQuestion = (q) => { if (q?.id) setFormQ(q); };
+  // במשחק מוכן: רק שאלות של המשחק הזה. שאלה ממקום אחר היא עותק שנוצר בשמירה
+  const editQuestion = (q) => {
+    if (!q?.id) return;
+    if (pack && q.pack_id !== Number(id)) {
+      toast(inGame.has(q.id) ? 'שמרו את המשחק, ואז אפשר לערוך את השאלה כאן' : 'הוסיפו את השאלה למשחק ושמרו, ואז אפשר לערוך אותה כאן', 'error');
+      return;
+    }
+    setFormQ(q);
+  };
+
+  // ---------- משחק מוכן: פרסום והעתקה לאזור האישי ----------
+  const togglePublish = async () => {
+    if (!meta.active && dirty && !(await save())) return;
+    try {
+      const p = await api(packUrl, { method: 'PUT', body: { active: !meta.active } });
+      setMeta((m) => ({ ...m, active: p.active }));
+      toast(p.active ? 'המשחק מפורסם ללקוחות' : 'המשחק ירד מהפרסום');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const takeMine = async () => {
+    if (dirty && !(await save())) return;
+    try {
+      const r = await api(`${packUrl}/take`, { method: 'POST' });
+      toast('עותק של המשחק נוסף לאזור האישי שלך');
+      navigate(`/games?ready=${r.id}`);
+    } catch (err) { toast(err.message, 'error'); }
+  };
 
 
   // משחק עם קבוצות – מציגים את הגדרות הקבוצות
@@ -548,7 +580,8 @@ export default function GameEditor() {
     const drawChanged = booms.filter((i) => boomDraw[i.question_id]?.from && boomDraw[i.question_id].from !== 'elim').length;
     // שאלות במשחק (לא בום ולא כאלה ששוחקו) שזמן המענה שלהן שונה מהמומלץ
     // (בשאלה קבוצתית הזמן הוא אורך הסבב – לא משתנה כאן)
-    const timeQs = items.filter((i) => !isBoomKind(qtype(i)) && !isTeamKind(qtype(i)) && !i.played && Number(i.question?.time_limit_sec) !== RECOMMENDED_TIME);
+    const timeQs = items.filter((i) => !isBoomKind(qtype(i)) && !isTeamKind(qtype(i)) && !i.played && Number(i.question?.time_limit_sec) !== RECOMMENDED_TIME
+      && (!pack || i.question?.pack_id === Number(id)));
     const same = (b) => (b ? <small className="sub-note"> · כבר כך ✓</small> : null);
     const lines = [
       [<>💥 <b>2 שחקנים בכל בום</b> – ברירת המחדל של המשחק, בלי מספר אחר לבומים מסוימים</>,
@@ -588,7 +621,7 @@ export default function GameEditor() {
     if (timeQs.length) {
       try {
         const ids = timeQs.map((i) => i.question_id);
-        await api('/api/questions/bulk', { method: 'POST', body: { ids, set: { time_limit_sec: RECOMMENDED_TIME } } });
+        await api(pack ? `${packUrl}/questions/bulk` : '/api/questions/bulk', { method: 'POST', body: { ids, set: { time_limit_sec: RECOMMENDED_TIME } } });
         const fix = (q) => (ids.includes(q.id) ? { ...q, time_limit_sec: RECOMMENDED_TIME } : q);
         setItems((list) => list.map((i) => (ids.includes(i.question_id) ? { ...i, question: fix(i.question) } : i)));
         setPool((list) => list.map(fix));
@@ -639,7 +672,7 @@ export default function GameEditor() {
         toast('המשחק נוצר');
         navigate(res?.id ? `/games/${res.id}/edit` : '/games', { replace: true });
       } else {
-        await api(`/api/games/${id}`, { method: 'PUT', body });
+        await api(pack ? `${packUrl}/editor` : `/api/games/${id}`, { method: 'PUT', body });
         toast('המשחק נשמר');
         await load();
       }
@@ -729,16 +762,19 @@ export default function GameEditor() {
     <div className="editor">
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to="/games">משחקים</Link> ‹</p>
+          <p className="crumbs">{pack ? <Link to="/admin/ideas">משחקים מוכנים</Link> : <Link to="/games">משחקים</Link>} ‹</p>
           <h1>{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
           <p className="subtitle">
-            {!isNew && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
+            {pack && <><span className={`badge ${meta.active ? 'free-badge' : 'wait-badge'}`}>{meta.active ? 'מפורסם ללקוחות' : 'לא מפורסם'}</span> · </>}
+            {!isNew && !pack && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
             {modeSummary(items) || 'עוד אין שאלות'}
-            {!isNew && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
+            {!isNew && !pack && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
         </div>
         <div className="actions">
-          {!isNew && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
+          {!isNew && !pack && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
+          {pack && <button type="button" className="btn btn-outline" onClick={takeMine} title="עותק לאזור האישי שלך – לשחק, לנסות או לשנות. המשחק המוכן לא משתנה">העתקה לאזור שלי</button>}
+          {pack && <button type="button" className={`btn ${meta.active ? 'btn-ghost' : 'btn-gold'}`} disabled={busy} onClick={togglePublish}>{meta.active ? 'הורדה מהפרסום' : '✓ אישור ופרסום'}</button>}
           <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
         </div>
       </div>
@@ -771,7 +807,7 @@ export default function GameEditor() {
               <label htmlFor="g_name">שם המשחק</label>
               <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
             </div>
-            <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />
+            {!pack && <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />}
 
             <div className="settings-reset">
               <button type="button" className="btn btn-outline btn-sm" onClick={resetRecommended} title="מחזיר את כל הגדרות המשחק למצב המומלץ – עם פירוט לפני שמשנים">
@@ -1089,6 +1125,7 @@ export default function GameEditor() {
                       const finOwn = boomFin[it.question_id] != null && fin !== def && fin !== 'all'; // שונה מברירת המחדל (של המשחק / של השאלה)
                       return (
                         <ItemRow
+                          answers={pack}
                           key={it.key} it={it} n={counter} role={role}
                           dragging={dragKey === it.key} flash={flash === it.key}
                           drop={dropHere === k ? 'before' : dropHere === chItems.length && k === chItems.length - 1 ? 'after' : null}
@@ -1140,7 +1177,7 @@ export default function GameEditor() {
                               </label>
                               {!decider && fin !== 'all' && (
                                 <BoomPick
-                                  d={boomDraw[it.question_id]} n={fin} players={allPlayers} mid={g.elim} perTeam={g.team}
+                                  d={boomDraw[it.question_id]} n={fin} noList={pack} players={allPlayers} mid={g.elim} perTeam={g.team}
                                   onChange={(next) => setBoomDraw((m) => ({ ...m, [it.question_id]: next }))}
                                 />
                               )}
@@ -1170,10 +1207,10 @@ export default function GameEditor() {
 
         <aside className="card pool-card">
           <div className="pool-head">
-            <h2>מאגר השאלות</h2>
+            <h2>{pack ? 'שאלות להוספה' : 'מאגר השאלות'}</h2>
             <button
               type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}
-              title={selItem ? `השאלה תישמר במאגר ותיכנס למשחק אחרי שאלה ${selNo}` : 'השאלה תישמר במאגר (לסמן שאלה במשחק – כדי שתיכנס אחריה)'}
+              title={pack ? 'השאלה תיכנס למשחק המוכן' : selItem ? `השאלה תישמר במאגר ותיכנס למשחק אחרי שאלה ${selNo}` : 'השאלה תישמר במאגר (לסמן שאלה במשחק – כדי שתיכנס אחריה)'}
             >+ שאלה חדשה</button>
           </div>
           {selItem ? (
@@ -1184,6 +1221,13 @@ export default function GameEditor() {
             </p>
           ) : (
             <p className="hint">גררו שאלה למקום הרצוי במשחק, או לחצו ＋ (לסוף הפרק האחרון). לחיצה על שאלה במשחק מסמנת אותה – ואז ＋ ו"שאלה חדשה" מוסיפים אחריה.</p>
+          )}
+          {pack && (
+            <div className="seg small pool-src" role="group" aria-label="מאיפה השאלות">
+              {[['ready', 'שאלות מוכנות'], ['mine', 'המאגר האישי שלי']].map(([v, l]) => (
+                <button key={v} type="button" className={poolSrc === v ? 'on' : ''} aria-pressed={poolSrc === v} onClick={() => { setPoolSrc(v); setPoolCat([]); }}>{l}</button>
+              ))}
+            </div>
           )}
           <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
           <div className="pool-filters">
@@ -1224,6 +1268,7 @@ export default function GameEditor() {
                     <div className="pool-meta">
                       <TypeBadge type={t} />
                       {q.category && <span className="badge badge-cat">{q.category}</span>}
+                      {q.pack_title && <span className="badge">{q.pack_title}</span>}
                       {hot && <HeatChip percent={hot.percent ?? 0} text={hot.text} showName={false} />}
                       {hint && <span className="badge">{hint}</span>}
                     </div>
@@ -1238,7 +1283,7 @@ export default function GameEditor() {
                       </button>
                     )}
                   </div>
-                  <button type="button" className="icon-btn pool-edit" onClick={() => editQuestion(q)} title="עריכת השאלה">✎</button>
+                  {(!pack || q.pack_id === Number(id)) && <button type="button" className="icon-btn pool-edit" onClick={() => editQuestion(q)} title="עריכת השאלה">✎</button>}
                 </li>
               );
             })}
@@ -1256,6 +1301,7 @@ export default function GameEditor() {
           עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
       <QuestionForm
         question={formQ} categories={cats} types={GAME_TYPES}
+        {...(pack ? { endpoint: `${packUrl}/questions`, allowDraft: false } : {})}
         onClose={() => setFormQ(null)}
         onSaved={(created, q) => {
           setFormQ(null);
@@ -1267,6 +1313,10 @@ export default function GameEditor() {
             return;
           }
           setPool((list) => [q, ...list.filter((x) => x.id !== q.id)]);
+          if (pack) {
+            if (addHere([q])) toast('השאלה נוספה למשחק – לא לשכוח "שמירה"');
+            return;
+          }
           if (!selItem) {
             flashOn(`p${q.id}`);
             toast('השאלה נשמרה במאגר – גררו אותה למקום במשחק או לחצו ＋');
@@ -1282,7 +1332,7 @@ export default function GameEditor() {
 // בחירת אופן ההגעה לבום: הדחות (רגיל) או הגרלה – מכולם / מהמובילים / מרשימת שמות
 // mid=true: דו־קרב באמצע פרק עם הדחות – ברירת המחדל: המובילים בפרק. אחרת (פרק בלי הדחות) – תמיד הגרלה, ברירת המחדל: מכולם
 // perTeam – בפרק קבוצתי: ההגרלה נעשית בכל קבוצה בנפרד (n מכל קבוצה)
-function BoomPick({ d, n, players, onChange, mid = false, perTeam = false }) {
+function BoomPick({ noList = false, d, n, players, onChange, mid = false, perTeam = false }) {
   const from = d?.from && (mid || d.from !== 'elim') ? d.from : mid ? 'elim' : 'all';
   const top = d?.top ?? 5;
   const ids = new Set((d?.ids || []).map(Number));
@@ -1309,7 +1359,7 @@ function BoomPick({ d, n, players, onChange, mid = false, perTeam = false }) {
       <label>
         <span>👥 איך נבחרים שחקני הבום? </span>
         <select value={from} onChange={(e) => set({ from: e.target.value })}>
-          {DRAW_OPTIONS.filter((o) => mid || !o.midOnly).map((o) => <option key={o.k} value={o.k}>{o.label}</option>)}
+          {DRAW_OPTIONS.filter((o) => (mid || !o.midOnly) && !(noList && o.k === 'list')).map((o) => <option key={o.k} value={o.k}>{o.label}</option>)}
         </select>
       </label>
       {(from === 'top' || from === 'chapter_top') && (
@@ -1378,11 +1428,12 @@ function ModePick({ it, teams, onChange }) {
 
 // drop: 'before' / 'after' – קו שמראה איפה תיכנס שאלה שנגררת מהמאגר.
 // selected: השאלה המסומנת – לחיצה על השורה (לא על הטקסט או הכפתורים) מסמנת / מבטלת
-function ItemRow({ it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
+function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
   const q = it.question || {};
   const t = qtype(it);   // הסוג בפועל – שאלת מספר / מילה באופן בום נראית כמו בום
   const locked = it.played;
-  const hint = answerHint(q);
+  // answers – במשחק מוכן: התשובה הנכונה ליד השאלה, כדי לעבור ולאשר בלי לפתוח כל אחת
+  const hint = answerHint(q) || (answers && q.options?.length ? `✓ ${q.options.filter((o) => o.percent > 0).map((o) => o.text).join(' · ')}` : '');
   const selTitle = selected ? 'ביטול הסימון' : 'סימון – שאלות שמוסיפים מהמאגר ייכנסו אחרי השאלה הזו';
   return (
     <li
