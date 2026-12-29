@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import PromoArt from '../components/PromoArt.jsx';
 import almond from '../assets/season/almond.webp';
+import couple from '../assets/season/couple.webp';
+import candles from '../assets/season/candles.webp';
 import { coverSrc } from '../components/PackCover.jsx';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
@@ -54,7 +56,7 @@ export function PromoCard({ promo: p, cta, as: H = 'h3', inert = false }) {
   const free = p.free_players > 0;
   const button = p.cta || cta || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article className={`pr-card pr-${p.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
+    <article id={`game-${p.id}`} className={`pr-card pr-${p.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
       <PromoArt theme={p.theme} />
       <div className="pr-body">
         <span className="pr-tag">{p.label || (free ? freeText(p.free_players) : BOOST_DEFAULT)}</span>
@@ -79,7 +81,7 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
   const free = p.free_players > 0;
   const button = p.cta || c?.t('promo.cta', free ? 'free' : 'text') || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article className={`pr-card pr-group pr-${g.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
+    <article id={`game-${g.id}`} className={`pr-card pr-group pr-${g.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
       <div className="pr-body">
         <PromoArt theme={g.theme} />
         <span className="pr-tag">{g.label || `${g.games.length} משחקים מוכנים`}</span>
@@ -122,36 +124,60 @@ function daysToShvat() {
 }
 const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר ט"ו בשבט' : `עוד ${n} ימים`);
 
-// פרסומת צד באתר, באנר גבוה וצר באמצע גובה המסך: המשחק של העונה (המפורסם הראשון). בחלון שאין בו מקום לצד התוכן היא מתקפלת בגלילה ללשונית, ובטלפון – פס נמוך בתחתית. לחיצה – הדף ‎/ready-games. נסגרת ב-✕ עד הביקור הבא
-const THEME_COVER = { rings: 'duo', candles: 'shabbat' };
+// פרסומת צד באתר: באנר גבוה וצר באמצע גובה המסך, עם כל המשחקים המפורסמים – מתחלפים כל כמה שניות (נעצר במעבר עכבר ובפוקוס).
+// לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הביקור הבא. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
+const THEME_PHOTO = { blossom: almond, rings: couple, candles };
 const SIDE_KEY = 'promo-side-off';
+const SLIDE_MS = 5000;
 const sideOff = () => { try { return Boolean(sessionStorage.getItem(SIDE_KEY)); } catch { return false; } };
 export function PromoSide({ c }) {
-  const [p] = usePromos();
+  const list = usePromos();
   const [off, setOff] = useState(sideOff);
+  const [at, setAt] = useState(0);
+  const [hold, setHold] = useState(false);
   const [down, setDown] = useState(false);
+  const n = list.length;
   useEffect(() => {
     const on = () => setDown(window.scrollY > 240);
     on();
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
-  if (off || !p || !c.section('promo') || !c.show('promo.chip')) return null;
-  const days = p.theme === 'blossom' ? daysToShvat() : null;
-  const img = p.cover || THEME_COVER[p.theme];
+  useEffect(() => {
+    if (off || hold || n < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const t = setTimeout(() => setAt((i) => (i + 1) % n), SLIDE_MS);
+    return () => clearTimeout(t);
+  }, [off, hold, n, at]);
+  if (off || !n || !c.section('promo') || !c.show('promo.chip')) return null;
+  const cur = at % n;
   const close = () => { setOff(true); try { sessionStorage.setItem(SIDE_KEY, '1'); } catch { /* גלישה פרטית */ } };
   return (
-    <aside className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}>
-      <Link to="/ready-games">
-        <img src={!img && p.theme === 'blossom' ? almond : coverSrc({ title: p.name }, img || '')} alt="" width="400" height="640" />
-        <span className="pr-ad-body">
-          <small>{days === null ? p.label || BOOST_DEFAULT : daysText(days)}</small>
-          <b>{p.name}</b>
-          <span className="pr-ad-text">{p.games ? 'משחקי טריוויה מוכנים' : 'משחק טריוויה מוכן'}</span>
-          <span className="pr-ad-go">{c.t('promo.chip')}</span>
-        </span>
+    <aside
+      className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
+    >
+      <Link to={`/ready-games#game-${list[cur].id}`}>
+        {list.map((p, i) => {
+          const days = p.theme === 'blossom' ? daysToShvat() : null;
+          return (
+            <span key={p.id} className={`pr-ad-slide ${i === cur ? 'is-on' : ''}`} aria-hidden={i === cur ? undefined : true}>
+              <img src={p.cover ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, '')} alt="" width="400" height="640" />
+              <span className="pr-ad-body">
+                <small>{days === null ? p.label || (p.free_players > 0 ? freeText(p.free_players) : BOOST_DEFAULT) : daysText(days)}</small>
+                <b>{p.name}</b>
+                <span className="pr-ad-text">{p.games ? 'משחקי טריוויה מוכנים' : 'משחק טריוויה מוכן'}</span>
+              </span>
+            </span>
+          );
+        })}
+        <span className="pr-ad-go">{c.t('promo.chip')}</span>
       </Link>
-      <button type="button" onClick={close} aria-label="סגירת הפרסומת">✕</button>
+      {n > 1 && (
+        <div className="pr-ad-dots">
+          {list.map((p, i) => <button key={p.id} type="button" aria-label={p.name} aria-current={i === cur || undefined} onClick={() => setAt(i)} />)}
+        </div>
+      )}
+      <button type="button" className="pr-ad-x" onClick={close} aria-label="סגירת הפרסומת">✕</button>
     </aside>
   );
 }
@@ -160,6 +186,11 @@ export function PromoSide({ c }) {
 export function PromoPage({ c }) {
   const list = usePromos();
   const singles = list.filter((p) => !p.games);
+  const { hash } = useLocation();
+  // הגיעו מפרסומת הצד: ישר למשחק שהוצג בה (הראשון – פשוט ראש הדף)
+  useEffect(() => {
+    if (hash && list.length && hash !== `#game-${list[0].id}`) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }, [hash, list.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!c.section('promo') || !list.length) return null;
   return (
     <section className="ln-section pr-strip" id="promo" aria-labelledby="promo-title">
