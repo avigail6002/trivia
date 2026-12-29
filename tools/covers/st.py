@@ -119,16 +119,28 @@ def studio(floor=None,bokeh=True,warm=1,cool=1,key=1,back=(.010,.020,.045),seed=
             x=r.uniform(-15,15);cw=x>r.uniform(-3.5,3.5)
             col=(1,.40,.08) if cw else (.18,.50,1)
             e=mat('bk',(0,0,0),emit=col,es=r.choice([1.2,2,3,5,9]));ball(r.uniform(.03,.085),e,(x,r.uniform(14,19),r.uniform(-.4,7.5)),seg=24)
+_dark=studio
+def studio(floor=None,bokeh=True,warm=1,cool=1,key=1,back=None,seed=3,hdr=.10):
+    # LIGHT=1: בלי הסטודיו הכהה – רקע שמנת נקי ואור יום רך
+    if not os.environ.get('LIGHT'): return _dark(floor,bokeh,warm,cool,key,back or (.010,.020,.045),seed,hdr)
+    sc=bpy.context.scene;w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;nt=w.node_tree;bg=nt.nodes['Background']
+    env=nt.nodes.new('ShaderNodeTexEnvironment');env.image=bpy.data.images.load(os.path.abspath('tex/venice_sunset_1k.hdr'));hs=nt.nodes.new('ShaderNodeHueSaturation');hs.inputs['Saturation'].default_value=.35;nt.links.new(env.outputs[0],hs.inputs['Color']);nt.links.new(hs.outputs[0],bg.inputs[0]);bg.inputs[1].default_value=.55
+    n=24;v=[];fc=[]
+    pr=[(-30,0)]+[(9+6*math.sin(i/12*math.pi/2),6-6*math.cos(i/12*math.pi/2)) for i in range(13)]+[(15,40)]
+    for y,z in pr: v+=[(-60,y,z),(60,y,z)]
+    for i in range(len(pr)-1): fc.append((2*i,2*i+1,2*i+3,2*i+2))
+    mesh('floor',v,fc,mat('cyc',(.86,.77,.63),.75))
+    light((-4,-3.5,6.5),(0,0,.5),3,900,(1,.96,.9));light((5,-2,3.5),(0,0,.6),5,170,(.9,.95,1));light((0,7,7),(0,12,3),6,700,(1,.93,.82))
 def camera(loc=(0,-6.2,1.9),target=(0,0,.75),lens=62,f=2.0,focus=None,z=1.5):
     loc=tuple(Vector(target)+(Vector(loc)-Vector(target))*z);f=f*.16
     c=bpy.data.cameras.new('c');c.lens=lens;o=link(bpy.data.objects.new('c',c));o.location=loc
     o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat('-Z','Y').to_euler();c.dof.use_dof=True;c.dof.aperture_fstop=f*.1 if False else f
     c.dof.focus_distance=(Vector(focus or target)-Vector(loc)).length;c.dof.aperture_blades=0;bpy.context.scene.camera=o;return o
 def render(name,q=0,w=1080,h=528,transparent=False,exp=0):
-    s=bpy.context.scene;s.render.engine='CYCLES';s.render.threads_mode='FIXED';s.render.threads=int(os.environ.get('TH','4'));s.cycles.device='CPU';s.cycles.samples=[24,90][q];s.cycles.use_adaptive_sampling=True;s.cycles.adaptive_threshold=.02;s.cycles.use_denoising=True;s.cycles.denoiser='OPENIMAGEDENOISE'
+    s=bpy.context.scene;s.render.engine='CYCLES';s.render.threads_mode='FIXED';s.render.threads=int(os.environ.get('TH','4'));s.cycles.device='CPU';s.cycles.samples=[24,48][q];s.cycles.use_adaptive_sampling=True;s.cycles.adaptive_threshold=.02;s.cycles.use_denoising=True;s.cycles.denoiser='OPENIMAGEDENOISE'
     s.cycles.max_bounces=10;s.cycles.transmission_bounces=10;s.cycles.caustics_reflective=False;s.cycles.caustics_refractive=False;s.cycles.sample_clamp_indirect=6
     s.render.resolution_x=w if q else w//2;s.render.resolution_y=h if q else h//2;s.render.film_transparent=transparent
     s.view_settings.view_transform='AgX'
     try:s.view_settings.look='AgX - Medium High Contrast'
     except Exception as e:print(e)
-    s.view_settings.exposure=exp;s.render.image_settings.file_format='PNG';s.render.filepath=os.path.abspath(f'out/{name}.png');bpy.ops.render.render(write_still=True)
+    s.view_settings.exposure=exp-(.42 if os.environ.get('LIGHT') else 0);s.render.image_settings.file_format='PNG';s.render.filepath=os.path.abspath(f'out/{name}.png');bpy.ops.render.render(write_still=True)
