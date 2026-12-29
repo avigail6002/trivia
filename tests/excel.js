@@ -1,5 +1,6 @@
 // אקסל: ייבוא שאלות (כותרות בשורה 1), קובץ שחקנים (תבנית, קריאה, הוספה עם אייקון וצבע), ובחירת אייקון על ידי המנחה.
 // מסד זמני ופורט 3979 – לא נוגע במסד האמיתי. הפעלה: node tests/excel.js
+const FIRE_COLOR = require('../shared/icons.json')[0].c;   // הצבע של אייקון 1 (🔥)
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -249,7 +250,7 @@ async function parseFile(A, anon) {
   const row = (line) => r.data.rows.find((x) => x.line === line) || {};
   const is = (line, want) => Object.entries(want).every(([k, v]) => JSON.stringify(row(line)[k]) === JSON.stringify(v));
   check('parse xlsx: rows from line 2, empty row skipped', r.status === 200 && r.data.rows.map((x) => x.line).join() === '2,3,5,6,7,8,9,10,11,12', r.data);
-  check('icon number → emoji and its colour', is(2, { name: 'ישראל ישראלי', phone: '0521111111', avatar_text: '🔥', avatar_color: '#E4572E', error: '', notes: [] }), row(2));
+  check('icon number → emoji and its colour', is(2, { name: 'ישראל ישראלי', phone: '0521111111', avatar_text: '🔥', avatar_color: FIRE_COLOR, error: '', notes: [] }), row(2));
   check('emoji of the list; icon before word; colour by name; phone stored as a number', is(3, { phone: '0522222222', avatar_text: '❄️', avatar_color: '#C0392B', error: '', notes: [] }), row(3));
   check('icon already chosen in the file → note, the word is used', is(5, { phone: '0523333333', avatar_text: 'לוי', avatar_color: '', error: '', notes: ['האייקון 🔥 כבר נבחר בשורה 2'] }), row(5));
   check('unknown icon and colour → notes', is(6, { avatar_text: 'אריה', error: '' }) && row(6).notes.some((n) => /250/.test(n)) && row(6).notes.some((n) => /צבע לא מוכר/.test(n)), row(6));
@@ -283,12 +284,12 @@ const byName = async (c, g, name) => (await list(c, g)).find((p) => p.name === n
 async function addPlayers(admin, A, B) {
   const g = await mk(A, 'של א');
   const add = async (...players) => (await A.post(`/api/games/${g.id}/players`, { players })).data;
-  let r = await add({ name: 'ראובן', phone: '0531111111', avatar_text: '🔥', avatar_color: '#E4572E' }, { name: 'שמעון', phone: '0532222222', avatar_text: 'שימי', avatar_color: '#123456' },
-    { name: 'לוי', phone: '0533333333', avatar_text: '🔥', avatar_color: '#E4572E' }, { name: 'יהודה', phone: '0534444444', avatar_text: 'מילה ארוכה מדי לאייקון' }, { name: 'דן', phone: '0535555555', avatar_color: 'red' },
+  let r = await add({ name: 'ראובן', phone: '0531111111', avatar_text: '🔥', avatar_color: FIRE_COLOR }, { name: 'שמעון', phone: '0532222222', avatar_text: 'שימי', avatar_color: '#123456' },
+    { name: 'לוי', phone: '0533333333', avatar_text: '🔥', avatar_color: FIRE_COLOR }, { name: 'יהודה', phone: '0534444444', avatar_text: 'מילה ארוכה מדי לאייקון' }, { name: 'דן', phone: '0535555555', avatar_color: 'red' },
     { name: 'גד', phone: '0536666666' });
   check('add with icons: duplicate in the list → added with a note', r.added === 4 && r.errors.length === 2 && r.notes.length === 1 && r.notes[0].name === 'לוי' && /🔥/.test(r.notes[0].note), r);
   let p = await byName(A, g, 'ראובן');
-  check('icon and colour are saved', p.avatar_text === '🔥' && p.avatar_color === '#E4572E' && p.waiting, p);
+  check('icon and colour are saved', p.avatar_text === '🔥' && p.avatar_color === FIRE_COLOR && p.waiting, p);
   p = await byName(A, g, 'לוי');
   check('the refused icon (and its colour) is not saved', p.avatar_text === '' && p.avatar_color === '', p);
   r = await add({ name: 'ראובן', phone: '0531111111' }, { name: 'שמעון', phone: '0532222222', avatar_color: '#654321' });
@@ -338,7 +339,7 @@ async function hostPick(admin, A, B) {
   const body = (p, more) => ({ name: p.name, phone: p.phone, avatar_text: p.avatar_text, avatar_color: p.avatar_color, ...more });
   const taken = async (c, p, game) => { const r = await c.get(`/api/players/${p.id}/icons${game ? `?game=${game.id}` : ''}`); return r.status === 200 ? r.data.taken.join() : r.status; };
 
-  let r = await admin.put(`/api/players/${p1.id}`, body(p1, { avatar_text: '🔥', avatar_color: '#E4572E' }));
+  let r = await admin.put(`/api/players/${p1.id}`, body(p1, { avatar_text: '🔥', avatar_color: FIRE_COLOR }));
   check('the host picks an icon for a player', r.status === 200 && r.data.avatar_text === '🔥', r.data);
   check('icons: taken by others, not by the player himself', await taken(admin, p2) === '🔥' && await taken(admin, p1) === '', [await taken(admin, p2), await taken(admin, p1)]);
   check('icons ?game= adds that game', await taken(admin, p1, g2) === '🐸');

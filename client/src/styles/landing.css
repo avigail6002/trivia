@@ -194,7 +194,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 /* ---------- Hero ---------- */
 .ln-hero {
   position: relative; overflow: hidden; color: var(--ln-cream); text-align: center;
-  padding-block: clamp(3rem, 9vw, 6.5rem);
+  padding-block: clamp(2rem, 4vw, 3.2rem) clamp(2.5rem, 6vw, 4.5rem);
   background:
     radial-gradient(60% 55% at 80% 10%, rgba(255, 90, 10, .28), transparent 70%),
     radial-gradient(55% 55% at 15% 95%, rgba(79, 179, 232, .25), transparent 70%),
@@ -1105,6 +1105,20 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-strip ~ #blog-teaser { background: var(--ln-paper); border-block: 1px solid var(--ln-line); }
 .pr-strip ~ .ln-more { border-top: 0; }
 
+/* טלפון: ארבעת סוגי השאלות ו"למה 7-בום" בשני טורים, כדי שהדף לא יתארך */
+@media (max-width: 600px) {
+  .ln-uniq-list[data-n] { grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .ln-root a.ln-uniq-card { padding: 1rem .9rem; }
+  .ln-uniq-card p { display: none; }
+  .ln-uniq-card h3 { font-size: 1.12rem; }
+  .ln-features[data-cols] { grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .ln-features[data-odd] > .ln-feature:last-child { grid-column: 1 / -1; }
+  .ln-feature { padding: .95rem .9rem; border-inline-start-width: 4px; }
+  .ln-feature h3 { font-size: 1.08rem; text-wrap: balance; }
+  .ln-feature h3::before { display: none; }
+  .ln-feature p { font-size: .95rem; line-height: 1.45; }
+}
+
 /* קישורים לשאר הדפים – שורה אחת דקה */
 .ln-more { padding-block: clamp(1.8rem, 4vw, 2.8rem); border-top: 1px solid var(--ln-line); }
 .ln-explore.is-slim { gap: .8rem; }
@@ -1140,3 +1154,4 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } .ln-fab:hover .ln-fab-d { animation: none; } }
 
 .ln-h1-icon { color: #fff; -webkit-text-fill-color: #fff; }
+.ln-uniq-icon, .ln-qcard-icon, .ln-qs-groups-icon { color: #F4EFE3; }
