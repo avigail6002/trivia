@@ -8,56 +8,58 @@ import Legal from './pages/Legal.jsx';
 import Blog from './pages/Blog.jsx';
 import NotFound from './pages/NotFound.jsx';
 import Layout from './components/Layout.jsx';   // לא נטען בנפרד – כדי שהתפריט העליון לא ייעלם לרגע במעבר לאזור האישי
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyPage, LoadGuard } from './lazyPage.jsx';
 
 // האתר הציבורי (נחיתה, בלוג, כניסה, מסמכים) – בחבילה הראשית. אזור הניהול ומסך ההקרנה – בקבצים נפרדים שנטענים
 // רק כשנכנסים אליהם, כך שמבקר בדף הנחיתה או בבלוג לא מוריד את כל המערכת (מהירות טעינה = גם קידום בגוגל)
-const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
-const Account = lazy(() => import('./pages/Account.jsx'));
+const named = (load, name) => lazyPage(() => load().then((m) => ({ default: m[name] })));
+const Account = lazyPage(() => import('./pages/Account.jsx'));
 const MockPay = named(() => import('./pages/Account.jsx'), 'MockPay');
-const Ideas = lazy(() => import('./pages/Ideas.jsx'));
-const Contact = lazy(() => import('./pages/Contact.jsx'));
+const Ideas = lazyPage(() => import('./pages/Ideas.jsx'));
+const Contact = lazyPage(() => import('./pages/Contact.jsx'));
 const ContactNew = named(() => import('./pages/Contact.jsx'), 'ContactNew');
 const ContactTicket = named(() => import('./pages/Contact.jsx'), 'ContactTicket');
-const Questions = lazy(() => import('./pages/Questions.jsx'));
-const Players = lazy(() => import('./pages/Players.jsx'));
-const Games = lazy(() => import('./pages/Games.jsx'));
-const GameEditor = lazy(() => import('./admin/GameEditor.jsx'));
-const GameReport = lazy(() => import('./admin/GameReport.jsx'));
-const Guide = lazy(() => import('./admin/Guide.jsx'));
-const Host = lazy(() => import('./pages/Host.jsx'));
-const Screen = lazy(() => import('./pages/Screen.jsx'));
+const Questions = lazyPage(() => import('./pages/Questions.jsx'));
+const Players = lazyPage(() => import('./pages/Players.jsx'));
+const Games = lazyPage(() => import('./pages/Games.jsx'));
+const GameEditor = lazyPage(() => import('./admin/GameEditor.jsx'));
+const GameReport = lazyPage(() => import('./admin/GameReport.jsx'));
+const Guide = lazyPage(() => import('./admin/Guide.jsx'));
+const Host = lazyPage(() => import('./pages/Host.jsx'));
+const Screen = lazyPage(() => import('./pages/Screen.jsx'));
 // סימולטור הטלפון: כלי בדיקה. בפיתוח – לכל משתמש מחובר; בייצור – למנהלת בלבד
-const Phone = lazy(() => import('./pages/Phone.jsx'));
+const Phone = lazyPage(() => import('./pages/Phone.jsx'));
 const PhoneGuard = import.meta.env.DEV ? RequireAuth : RequireAdmin;
-const Visits = lazy(() => import('./manage/Visits.jsx'));
-const Manage = lazy(() => import('./manage/Manage.jsx'));
-const Dashboard = lazy(() => import('./manage/Dashboard.jsx'));
-const Customers = lazy(() => import('./manage/Customers.jsx'));
+const Visits = lazyPage(() => import('./manage/Visits.jsx'));
+const Manage = lazyPage(() => import('./manage/Manage.jsx'));
+const Dashboard = lazyPage(() => import('./manage/Dashboard.jsx'));
+const Customers = lazyPage(() => import('./manage/Customers.jsx'));
 const CustomerDetail = named(() => import('./manage/Customers.jsx'), 'CustomerDetail');
-const Products = lazy(() => import('./manage/Products.jsx'));
-const Coupons = lazy(() => import('./manage/Coupons.jsx'));
-const IdeaPacks = lazy(() => import('./manage/IdeaPacks.jsx'));
-const ReadyBank = lazy(() => import('./manage/ReadyBank.jsx'));
+const Products = lazyPage(() => import('./manage/Products.jsx'));
+const Coupons = lazyPage(() => import('./manage/Coupons.jsx'));
+const IdeaPacks = lazyPage(() => import('./manage/IdeaPacks.jsx'));
+const ReadyBank = lazyPage(() => import('./manage/ReadyBank.jsx'));
 const IdeaPackDetail = named(() => import('./manage/IdeaPacks.jsx'), 'IdeaPackDetail');
-const Sales = lazy(() => import('./manage/Sales.jsx'));
+const Sales = lazyPage(() => import('./manage/Sales.jsx'));
 const Audit = named(() => import('./manage/Sales.jsx'), 'Audit');
-const Tickets = lazy(() => import('./manage/Tickets.jsx'));
+const Tickets = lazyPage(() => import('./manage/Tickets.jsx'));
 const TicketDetail = named(() => import('./manage/Tickets.jsx'), 'TicketDetail');
-const LandingEditor = lazy(() => import('./manage/LandingEditor.jsx'));
-const LegalEditor = lazy(() => import('./manage/LegalEditor.jsx'));
-const BlogAdmin = lazy(() => import('./manage/BlogEditor.jsx'));
+const LandingEditor = lazyPage(() => import('./manage/LandingEditor.jsx'));
+const LegalEditor = lazyPage(() => import('./manage/LegalEditor.jsx'));
+const BlogAdmin = lazyPage(() => import('./manage/BlogEditor.jsx'));
 const BlogPostEditor = named(() => import('./manage/BlogEditor.jsx'), 'BlogPostEditor');
-const MailEditor = lazy(() => import('./manage/MailEditor.jsx'));
-const MailLog = lazy(() => import('./manage/MailLog.jsx'));
-const Archive = lazy(() => import('./manage/Archive.jsx'));
-const QuestionFlow = lazy(() => import('./manage/QuestionFlow.jsx'));
-const AllGames = lazy(() => import('./manage/AllGames.jsx'));
-const AuthLog = lazy(() => import('./manage/AuthLog.jsx'));
+const MailEditor = lazyPage(() => import('./manage/MailEditor.jsx'));
+const MailLog = lazyPage(() => import('./manage/MailLog.jsx'));
+const Archive = lazyPage(() => import('./manage/Archive.jsx'));
+const QuestionFlow = lazyPage(() => import('./manage/QuestionFlow.jsx'));
+const AllGames = lazyPage(() => import('./manage/AllGames.jsx'));
+const AuthLog = lazyPage(() => import('./manage/AuthLog.jsx'));
 
 export default function App() {
   return (
     <AuthProvider>
+      <LoadGuard>
       <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
@@ -124,6 +126,7 @@ export default function App() {
         <Route path="*" element={<SoonGate><NotFound /></SoonGate>} />
       </Routes>
       </Suspense>
+      </LoadGuard>
     </AuthProvider>
   );
 }
