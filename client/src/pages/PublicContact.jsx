@@ -124,10 +124,7 @@ export default function PublicContact({ c }) {
               <textarea id="cf-body" rows={6} required maxLength={5000} value={form.body} onChange={set('body')} placeholder={c.t('contact.hints', current)} />
             </div>
             <div className="ln-field">
-              <FilePicker value={files} onChange={changeFiles} onError={setError} label={c.t('contact.form', 'files')} {...limits} />
-              <p className="ln-hint">
-                עד {limits.maxFiles} קבצים: תמונות (JPG, PNG, WEBP, GIF) או PDF, עד {Math.round(limits.maxSize / 1024 / 1024)}MB לכל קובץ.
-              </p>
+              <FilePicker value={files} onChange={changeFiles} onError={setError} label={c.t('contact.form', 'files')} {...limits} note={`עד ${limits.maxFiles} תמונות או קובצי PDF, עד ${Math.round(limits.maxSize / 1024 / 1024)}MB לקובץ`} />
             </div>
             {/* מלכודת לרובוטים: שדה שאדם לא רואה ולא מגיע אליו במקלדת. מולא – הפנייה לא נשמרת */}
             <div className="ln-hp" aria-hidden="true">
@@ -136,7 +133,7 @@ export default function PublicContact({ c }) {
             </div>
 
             <p className="ln-req-note"><span className="ln-req" aria-hidden="true">*</span> שדה חובה</p>
-            <button type="submit" className="ln-btn ln-btn-primary ln-btn-lg" disabled={busy || !cfg}>{busy ? 'שולח…' : c.t('contact.form', 'send')}</button>
+            <button type="submit" className="ln-btn ln-btn-soft" disabled={busy || !cfg}>{busy ? 'שולח…' : c.t('contact.form', 'send')}</button>
             {c.show('contact.account') && (
               <p className="ln-hint ln-contact-privacy">
                 {c.t('contact.account')} <Link to="/login" state={{ from: `/tickets/new?topic=${current}` }}>{c.t('contact.account', 'link')}</Link>

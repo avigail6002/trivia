@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useSearchParams, useParams } from 'react-router';
 import GameEditor from '../admin/GameEditor.jsx';
 import { api } from '../api.js';
 import CoverPicker from './CoverPicker.jsx';
@@ -33,7 +33,11 @@ export default function IdeaPacks() {
   const [grouping, setGrouping] = useState(null);   // {} – כותרת חדשה
   const [wait, setWait] = useState(false);   // רק מה שעוד לא מפורסם
   const navigate = useNavigate();
-  const waiting = packs.filter((p) => !p.active).length;
+  const [params, setParams] = useSearchParams();
+  const kind = params.get('show') === 'lists' ? 'list' : 'game';   // הטאב נשמר בכתובת, וחוזרים אליו אחרי עריכה
+  const show = (k) => setParams(k === 'list' ? { show: 'lists' } : {}, { replace: true });
+  const mine = packs.filter((p) => p.kind === kind);
+  const waiting = mine.filter((p) => !p.active).length;
 
   const reload = useCallback(() => Promise.all([api('/api/admin/ideas'), api('/api/admin/pack-groups')]).then(([p, g]) => { setPacks(p); setGroups(g); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
@@ -90,18 +94,25 @@ export default function IdeaPacks() {
           </p>
         </div>
         <div className="actions">
-          {packs.filter((p) => p.kind === 'game').length > 1 && <button type="button" className="btn btn-outline" onClick={() => setGrouping({})}>+ כותרת לכמה משחקים</button>}
-          <button type="button" className="btn btn-outline" onClick={() => setEditing({ ...EMPTY, active: false })}>+ רשימת שאלות</button>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY, kind: 'game', active: false })}>+ משחק מוכן חדש</button>
+          {kind === 'game' && mine.length > 1 && <button type="button" className="btn btn-outline" onClick={() => setGrouping({})}>+ כותרת לכמה משחקים</button>}
+          {kind === 'game'
+            ? <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY, kind: 'game', active: false })}>+ משחק מוכן חדש</button>
+            : <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY, active: false })}>+ רשימת שאלות חדשה</button>}
         </div>
       </div>
       {packs.length > 0 && (
-        <div className="seg pack-state" role="group" aria-label="סינון לפי פרסום">
-          <button type="button" className={wait ? '' : 'on'} aria-pressed={!wait} onClick={() => setWait(false)}>הכול ({packs.length})</button>
-          <button type="button" className={wait ? 'on' : ''} aria-pressed={wait} onClick={() => setWait(true)}>לא מפורסמים ({waiting})</button>
+        <div className="pack-bar">
+          <div className="seg pack-tabs" role="tablist" aria-label="מה להציג">
+            {[['game', 'משחקים מוכנים'], ['list', 'רשימות שאלות']].map(([k, title]) => (
+              <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => show(k)}>{title}<span className="tabs-n">{packs.filter((p) => p.kind === k).length}</span></button>
+            ))}
+          </div>
+          {waiting > 0 || wait ? (
+            <label className="pack-wait"><input type="checkbox" checked={wait} onChange={(e) => setWait(e.target.checked)} />רק מה שלא מפורסם ({waiting})</label>
+          ) : null}
         </div>
       )}
-      {groups.length > 0 && (
+      {kind === 'game' && groups.length > 0 && (
         <section className="pack-group" aria-label="כותרות משותפות">
           <h2>כותרות משותפות</h2>
           <div className="card">
@@ -121,14 +132,9 @@ export default function IdeaPacks() {
           </div>
         </section>
       )}
-      {wait && !waiting && <div className="card empty">הכול מפורסם</div>}
-      {[['game', 'משחקים מוכנים'], ['list', 'רשימות שאלות']].map(([kind, title]) => {
-        const rows = packs.filter((p) => p.kind === kind);
-        return rows.length > 0 && (
-          <PackTable key={kind} title={title} rows={wait ? rows.filter((p) => !p.active) : rows} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={groups} />
-        );
-      })}
-      {!packs.length && <div className="card empty">עוד אין רשימות</div>}
+      {wait && mine.length > 0 && !waiting && <div className="card empty">הכול מפורסם</div>}
+      <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={groups} />
+      {!mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
       <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
       <PackForm item={editing} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
@@ -440,7 +446,7 @@ export function IdeaPackDetail() {
     <>
       <div className="page-head">
         <div>
-          <Link to="/admin/ideas" className="crumbs">משחקים ושאלות מוכנים ‹</Link>
+          <Link to="/admin/ideas?show=lists" className="crumbs">רשימות שאלות ‹</Link>
           <h1>{pack.title}</h1>
           <p className="subtitle">
                         {pack.questions.length} שאלות{pack.category ? ` · ${pack.category}` : ''} · {pack.active ? 'מפורסמת' : 'לא מפורסמת'}

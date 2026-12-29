@@ -142,7 +142,7 @@ export function fileDropHandlers(value, onChange, onError, limits) {
 
 // בחירת קבצים לצירוף (תמונות / PDF). value – מערך File, onChange(מערך חדש), onError(הודעה).
 // maxFiles / maxSize – מגבלות אחרות מברירת המחדל (בטופס הציבורי: 3 קבצים של עד 5MB)
-export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ', maxFiles = MAX_FILES, maxSize = MAX_SIZE }) {
+export function FilePicker({ value, onChange, onError, label = '📎 צירוף קובץ', maxFiles = MAX_FILES, maxSize = MAX_SIZE, note = '' }) {
   const inputRef = useRef(null);
   const id = useId();
   const add = (e) => {
@@ -153,10 +153,10 @@ export function FilePicker({ value, onChange, onError, label = '📎 צירוף 
   return (
     <div className="file-picker">
       <input ref={inputRef} type="file" id={id} multiple accept={ACCEPT} onChange={add} hidden />
-      <button type="button" className="btn btn-outline btn-sm" onClick={() => inputRef.current.click()} disabled={value.length >= maxFiles}>
+      <button type="button" className="btn btn-outline" onClick={() => inputRef.current.click()} disabled={value.length >= maxFiles}>
         {label}
       </button>
-      {value.length === 0 && <span className="sub-note">אפשר גם להדביק צילום מסך (Ctrl+V) או לגרור קובץ לכאן</span>}
+      {value.length === 0 && <span className="sub-note">{note && <>{note}<br /></>}<span className="fp-paste">אפשר גם להדביק צילום מסך (Ctrl+V) או לגרור לכאן</span></span>}
       {value.length > 0 && (
         <ul className="file-picker-list">
           {value.map((f, i) => (

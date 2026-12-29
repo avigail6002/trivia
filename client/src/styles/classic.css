@@ -51,7 +51,7 @@ a { color: var(--navy); text-decoration-thickness: 1px; text-underline-offset: 4
 a:hover { text-decoration-color: currentColor; }
 [hidden] { display: none !important; }
 kbd {
-  font: 600 .72rem var(--font-body); padding: 1px 6px; border-radius: 4px; margin-inline-start: 6px;
+  font: 600 .8rem var(--font-body); padding: 1px 6px; border-radius: 4px; margin-inline-start: 6px;
   border: 1px solid currentColor; opacity: .7; line-height: 1.4;
 }
 
@@ -134,10 +134,6 @@ kbd {
   font: 600 .88rem var(--font-body); border: none; background: transparent; color: var(--muted);
   padding: 7px 14px; cursor: pointer; white-space: nowrap; transition: .15s;
 }
-.seg button + button { border-inline-start: 1px solid var(--line); }
-.seg button:hover:not(:disabled) { color: var(--navy); background: var(--gold-pale); }
-.seg button.on { background: var(--navy); color: var(--cream); }
-.seg.small button { padding: 4px 11px; font-size: .82rem; }
 
 /* ---------- טפסים ---------- */
 label { display: block; font-weight: 600; color: var(--navy); margin-bottom: 4px; font-size: .92rem; }
@@ -193,6 +189,8 @@ table.table { width: 100%; border-collapse: collapse; }
   font-size: .8rem; font-weight: 600; line-height: 1.35; padding-block: 2px; max-width: 100%;
   box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); transition: background .2s;
 }
+.heat-chip.is-soft { background: #EAF3FC !important; color: #24528F !important; }   /* במאגר: רגוע, והנכונה בגוון חם */
+.heat-chip.is-soft.is-right { background: #FFEAD2 !important; color: #8A4300 !important; }
 .heat-chip b { font-variant-numeric: tabular-nums; }
 .heat-chip-text { white-space: normal; overflow-wrap: anywhere; max-width: 22em; }
 .heat-chip-name { font-weight: 700; opacity: .92; }
@@ -249,7 +247,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .options { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px 12px; margin: 0 0 16px; }
 .options legend { font-weight: 700; color: var(--navy); padding: 0 6px; font-size: .92rem; }
 .legend-hint { font-weight: 400; color: var(--muted); }
-.heat-legend { display: flex; border-radius: 99px; overflow: hidden; margin: 2px 0 12px; font-size: .72rem; font-weight: 700; }
+.heat-legend { display: flex; border-radius: 99px; overflow: hidden; margin: 2px 0 12px; font-size: .8rem; font-weight: 700; }
 .heat-legend span { flex: 1; text-align: center; padding: 2px 0; }
 
 .qopt {
@@ -278,7 +276,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .presets { display: flex; gap: 4px; }
 .presets button {
   --c: var(--gold);
-  font: 700 .75rem var(--font-body); border: 1px solid var(--c); color: var(--navy); background: #fff;
+  font: 700 .8rem var(--font-body); border: 1px solid var(--c); color: var(--navy); background: #fff;
   border-radius: 99px; padding: 2px 8px; cursor: pointer; min-width: 36px;
 }
 .presets button:hover, .presets button.on { background: var(--c); color: #fff; }
@@ -400,7 +398,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
   border: 1px solid var(--gold-soft); background: #fff; color: var(--navy); padding: 0; cursor: default; font-family: var(--font-body);
 }
 button.flow-dot[tabindex="0"] { cursor: pointer; }
-.flow-dot .flow-n { font-size: .72rem; font-weight: 700; color: var(--muted); }
+.flow-dot .flow-n { font-size: .8rem; font-weight: 700; color: var(--muted); }
 .flow-dot.type-number { background: var(--ice-pale); border-color: #9CC3EC; }
 .flow-dot.type-boom { background: #FFE9E2; border-color: #FFB29E; }
 .flow-dot.type-poll { background: #F5F0FB; border-color: #D4C5EA; }
@@ -408,12 +406,12 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .flow-dot.played { opacity: .4; }
 .flow-dot.current { box-shadow: 0 0 0 2px var(--gold); }
 .flow-chapter {
-  font-size: .72rem; font-weight: 700; color: var(--gold); padding: 0 6px; margin-inline-start: 6px;
+  font-size: .8rem; font-weight: 700; color: var(--gold); padding: 0 6px; margin-inline-start: 6px;
   border-inline-start: 2px solid var(--gold-soft); white-space: nowrap; max-width: 20em; overflow: hidden; text-overflow: ellipsis;
 }
 .flow-strip .flow-chapter:first-child { margin-inline-start: 0; }
-.flow-strip.compact .flow-dot { width: 22px; height: 22px; border-radius: 5px; font-size: .7rem; }
-.flow-strip.compact .flow-n { font-size: .62rem; }
+.flow-strip.compact .flow-dot { width: 22px; height: 22px; border-radius: 5px; font-size: .8rem; }
+.flow-strip.compact .flow-n { font-size: .8rem; }
 .flow-card { padding: 14px 18px; margin-bottom: 18px; }
 .flow-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; color: var(--navy); }
 .flow-legend { font-size: .8rem; color: var(--muted); }
@@ -509,7 +507,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .chapter-collapsed:hover { background: var(--gold-pale); color: var(--navy); }
 .chapter-collapsed.drop-here { background: var(--gold-pale); color: var(--navy); outline: 2px dashed var(--gold); outline-offset: -4px; }
 .cc-types { letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.fin-reset { border: 1px solid #F3C9A8; background: #fff; color: #8A3A12; border-radius: 99px; padding: 0 8px; font: inherit; font-size: .78rem; cursor: pointer; }
+.fin-reset { border: 1px solid #F3C9A8; background: #fff; color: #8A3A12; border-radius: 99px; padding: 0 8px; font: inherit; font-size: .8rem; cursor: pointer; }
 .fin-reset:hover { background: #FFE3CF; }
 
 /* לוח המנחה: חיפוש שחקן */
@@ -518,7 +516,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .hp-search .hint { margin: 0; white-space: nowrap; }
 
 /* במאגר: שאלה שהנוסח שלה כבר במשחק */
-.dup-note { display: block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: .78rem; text-align: start; cursor: pointer; border: 1px solid; }
+.dup-note { display: block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: .8rem; text-align: start; cursor: pointer; border: 1px solid; }
 .dup-note.same { color: #9A2A0F; background: #FDECEA; border-color: #F2B8AE; }
 .dup-note.similar { color: #8A6A2E; background: #FBF3E2; border-color: #E9CF95; }
 .dup-note:hover { filter: brightness(.97); text-decoration: underline; }
@@ -584,7 +582,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
   cursor: pointer; padding: 0; margin: 0; position: relative; display: grid; place-items: center;
 }
 .swatch.on { box-shadow: 0 0 0 2px var(--navy); }
-.swatch.auto { width: auto; padding: 0 10px; border-radius: 99px; background: #fff; font: 600 .75rem var(--font-body); color: var(--muted); }
+.swatch.auto { width: auto; padding: 0 10px; border-radius: 99px; background: #fff; font: 600 .8rem var(--font-body); color: var(--muted); }
 .swatch.custom { background: conic-gradient(var(--boil), var(--warm), #27AE60, var(--cold), #8E44AD, var(--boil)); overflow: hidden; }
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 .swatch.custom span { color: #fff; font-weight: 900; text-shadow: 0 0 3px rgba(0,0,0,.5); pointer-events: none; }
@@ -624,7 +622,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .host-main > .card + .card { margin-top: 0; }
 
 .hs-pos { display: flex; flex-direction: column; line-height: 1.2; }
-.hs-pos small { color: var(--gold); font-weight: 700; font-size: .78rem; }
+.hs-pos small { color: var(--gold); font-weight: 700; font-size: .8rem; }
 .hs-pos b { font-family: var(--font-head); font-size: 1.3rem; color: var(--navy); }
 .hs-pos b span { color: var(--muted); font-size: .9rem; font-weight: 500; }
 .stage-badge { font-size: .85rem; }
@@ -654,7 +652,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .funnel-quota b { color: #1D4A80; font-size: 1.1rem; }
 .chapter-dots { display: flex; gap: 4px; }
 .cd {
-  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700;
   border: 1px solid var(--gold-soft); color: var(--muted); background: #fff;
 }
 .cd.done { background: var(--gold-pale); color: var(--navy); opacity: .7; }
@@ -675,7 +673,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .truth-line { margin: 12px 0 0; padding: 8px 14px; border-radius: var(--radius); background: #E7F0EA; color: var(--success); font-weight: 600; }
 .truth-line b { font-family: var(--font-head); font-size: 1.2rem; }
 .truth-line small { color: var(--muted); font-weight: 400; }
-.dist-row small { color: var(--muted); font-size: .78rem; }
+.dist-row small { color: var(--muted); font-size: .8rem; }
 
 /* תשובות השחקנים */
 .resp-wrap { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
@@ -686,7 +684,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .resp-table tr.is-gallery { opacity: .6; }
 .resp-table tr.is-out td { background: #F1F6FC; }
 .resp-player { display: inline-flex; align-items: center; gap: 6px; }
-.tag-gallery { font-size: .7rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 99px; padding: 0 6px; }
+.tag-gallery { font-size: .8rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 99px; padding: 0 6px; }
 .ok-mark { color: var(--success); font-weight: 900; font-size: 1.1rem; }
 .x-mark { color: var(--burgundy); font-weight: 900; font-size: 1.1rem; }
 .resp-empty { margin: 12px 0 0; }
@@ -701,10 +699,10 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .elim-ranking li.out { background: #DCEAF8; color: #1D4A80; }
 .elim-ranking li.out .avatar { filter: saturate(.3) brightness(1.1); }
 .elim-ranking li.cut { margin-top: 10px; position: relative; }
-.elim-ranking li.cut::before { content: '❄ קו ההדחה'; position: absolute; top: -11px; inset-inline-start: 8px; font-size: .68rem; font-weight: 700; color: var(--frozen); }
+.elim-ranking li.cut::before { content: '❄ קו ההדחה'; position: absolute; top: -11px; inset-inline-start: 8px; font-size: .8rem; font-weight: 700; color: var(--frozen); }
 .er-name { flex: 1; font-weight: 600; }
 .er-score { font-family: var(--font-head); color: var(--navy); font-variant-numeric: tabular-nums; }
-.er-tag { font-size: .72rem; font-weight: 700; color: #fff; background: var(--frozen); border-radius: 99px; padding: 0 8px; }
+.er-tag { font-size: .8rem; font-weight: 700; color: #fff; background: var(--frozen); border-radius: 99px; padding: 0 8px; }
 
 /* בום */
 .boom-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -736,7 +734,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .trend.colder { color: var(--frozen); }
 .trend.same { color: var(--muted); }
 .bc-guesses { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; direction: ltr; justify-content: flex-end; }
-.bc-guesses li { --c: var(--gold-soft); font-size: .78rem; font-weight: 700; padding: 0 6px; border-radius: 4px; border-bottom: 3px solid var(--c); background: #FBF8F1; color: var(--navy); }
+.bc-guesses li { --c: var(--gold-soft); font-size: .8rem; font-weight: 700; padding: 0 6px; border-radius: 4px; border-bottom: 3px solid var(--c); background: #FBF8F1; color: var(--navy); }
 
 /* שדה מוקשים (סוג של בום): הלוח עם הצבעים – רק אצל המנחה – ויומן החשיפות */
 .mines-now { margin: 0 0 12px; font-size: 1.05rem; }
@@ -748,7 +746,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
   position: relative; min-height: 58px; display: grid; place-items: center; padding: 14px 6px 6px; border-radius: 10px; direction: rtl;
   font-weight: 800; text-align: center; line-height: 1.15; border: 2px solid var(--line); background: #fff;
 }
-.mh-tile span { position: absolute; top: 3px; right: 7px; font-size: .75rem; font-weight: 900; color: var(--muted); }
+.mh-tile span { position: absolute; top: 3px; right: 7px; font-size: .8rem; font-weight: 900; color: var(--muted); }
 .mh-tile.ok { border-color: #FFB800; background: #FFF6DF; color: #7A3F00; }
 .mh-tile.mine { border-color: #3EC5FF; background: #E8F7FF; color: #0B4A75; }
 .mh-tile.empty { border-style: dashed; color: var(--muted); background: transparent; }
@@ -832,9 +830,9 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .hc-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .hc-tx b { font-size: .92rem; }
 .hc-tx b, .hc-tx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hc-tx small { font-size: .76rem; color: var(--muted); }
+.hc-tx small { font-size: .8rem; color: var(--muted); }
 .hc-tool.is-on .hc-tx small { color: var(--navy); font-weight: 700; }
-.hc-tool kbd { position: absolute; top: 4px; inset-inline-end: 4px; font-size: .62rem; padding: 0 4px; line-height: 1.5; }
+.hc-tool kbd { position: absolute; top: 4px; inset-inline-end: 4px; font-size: .8rem; padding: 0 4px; line-height: 1.5; }
 .hc-more { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--line); }
 .hc-more-label { font-size: .8rem; font-weight: 700; color: var(--muted); }
 /* מסך מספיק גבוה: הלוח נשאר צמוד למעלה גם כשגוללים לתשובות */
@@ -854,17 +852,15 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 }
 .btn-xl kbd { font-family: var(--font-body); }
 .ab-icon { font-size: 1.2rem; }
-.btn-xl.action-reveal, .btn-xl.action-end { background: var(--gold); border-color: var(--gold); color: #fff; }
-.btn-xl.action-reveal:hover:not(:disabled), .btn-xl.action-end:hover:not(:disabled) { background: #a7844b; }
 .btn-xl.action-close { background: var(--burgundy); border-color: var(--burgundy); }
 .btn-xl.boom { background: linear-gradient(90deg, var(--boil), var(--hot)); border-color: var(--boil); color: #fff; }
 .btn-xl.action-chapter { background: var(--success); border-color: var(--success); }
-.btn-xl:not(:disabled) { animation: nudge 2.4s ease-in-out infinite; }
+.btn-xl:not(:disabled) { animation: nudge 2.4s ease-in-out 3; }
 @keyframes nudge { 0%, 85%, 100% { box-shadow: 0 6px 18px rgba(27,42,65,.22); } 92% { box-shadow: 0 0 0 5px var(--gold-soft), 0 6px 18px rgba(27,42,65,.22); } }
 .shortcuts { margin: 0 auto 0 0; }
 
 .host-players { position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); display: flex; flex-direction: column; padding: 16px; }
-.hp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.hp-head { flex-wrap: wrap; row-gap: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .hp-counts { display: flex; gap: 10px; font-weight: 700; color: var(--navy); font-size: .9rem; }
 .hp-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; }
 .hp-list li { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--line); }
@@ -876,15 +872,15 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .st-label.st-active { color: var(--success); }
 .st-label.st-eliminated { color: #1D4A80; }
 .wins { font-size: .82rem; font-weight: 700; color: var(--gold); white-space: nowrap; }
-.rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .78rem; background: var(--gold-pale); color: var(--navy); flex: none; }
+.rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .8rem; background: var(--gold-pale); color: var(--navy); flex: none; }
 .hp-avatar { position: relative; flex: none; display: inline-flex; }
 .hp-check {
   position: absolute; bottom: -3px; inset-inline-end: -3px; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--success); color: #fff; font-size: .62rem; display: grid; place-items: center; border: 2px solid var(--paper);
+  background: var(--success); color: #fff; font-size: .8rem; display: grid; place-items: center; border: 2px solid var(--paper);
 }
 .hp-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .hp-name b { overflow-wrap: anywhere; }
-.hp-name small { display: flex; gap: 6px; font-size: .75rem; }
+.hp-name small { display: flex; gap: 6px; font-size: .8rem; }
 .hp-score { font-family: var(--font-head); color: var(--navy); font-variant-numeric: tabular-nums; }
 .hp-edit { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1rem; line-height: 1; cursor: pointer; }
 .hp-edit:hover { background: var(--gold-pale); color: var(--navy); }
@@ -946,7 +942,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .ph-me { color: #FFE4A8; text-align: left; }
 .ph-end { color: #9ab; text-align: center; font-size: .8rem; }
 .ph-wait { color: #7FE0A8; font-weight: 700; }
-.ph-raw { color: #567; font-size: .68rem; font-family: monospace; word-break: break-all; }
+.ph-raw { color: #567; font-size: .8rem; font-family: monospace; word-break: break-all; }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 6px; }
 .keypad button { height: 52px; border-radius: 26px; border: none; background: #333; color: #fff; font-size: 1.4rem; cursor: pointer; transition: .15s; }
 .keypad button.hot:not(:disabled) { background: #3d3424; box-shadow: inset 0 0 0 1px var(--gold); }
@@ -958,13 +954,13 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .phone-settings label { color: #ccc; margin-top: 8px; font-weight: 400; }
 .ph-prompt { margin-top: 10px; background: #12261C; border: 1px solid #2E5A44; border-radius: 10px; padding: 8px 10px; color: #CDEBD7; }
 .ph-prompt-text { font-weight: 700; font-size: .92rem; }
-.ph-prompt-meta { display: flex; gap: 10px; align-items: center; font-size: .78rem; color: #8FC8A8; margin-top: 4px; }
+.ph-prompt-meta { display: flex; gap: 10px; align-items: center; font-size: .8rem; color: #8FC8A8; margin-top: 4px; }
 .ph-left { font-weight: 900; color: #7FE0A8; }
 .ph-left.urgent { color: #FF8A7A; }
 .ph-typed { margin-top: 6px; text-align: center; font: 900 1.7rem var(--font-head); letter-spacing: 6px; color: #FFE4A8; min-height: 2.2rem; }
 .ph-ph { color: #3F6B55; }
 .keypad button.send:not(:disabled) { background: var(--success); }
-.ph-help { color: #999; font-size: .72rem; text-align: center; margin: -6px 0 10px; }
+.ph-help { color: #999; font-size: .8rem; text-align: center; margin: -6px 0 10px; }
 .ph-help kbd { margin-inline-start: 2px; }
 /* שאלת מילה בסימולטור: הודעות כפילות/שגיאה, תצוגת המילה, אותיות על המקשים */
 .ph-warn { color: #FFB4A8; font-weight: 700; }
@@ -974,7 +970,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .ph-word span.is-on { color: #FFE4A8; border-color: var(--gold-soft); background: #1D3528; }
 .ph-word span.is-bad { color: #FF8A7A; border-color: #8A3F36; }
 .keypad button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
-.keypad button .ph-key-l { font-size: .78rem; font-weight: 700; color: var(--gold-soft); margin-top: 2px; }
+.keypad button .ph-key-l { font-size: .8rem; font-weight: 700; color: var(--gold-soft); margin-top: 2px; }
 /* דף המנחה: סוג המשחק של השאלה + לוח האותיות */
 .badge-mode { color: var(--navy); border-color: var(--gold-soft); background: var(--gold-pale); }
 .badge-mode.is-boom { color: var(--burgundy); border-color: #DDB7BC; background: #F6E6E8; }
@@ -1123,7 +1119,7 @@ dialog.confirm-dialog { margin-top: max(60px, 22vh); }
 .confirm-in h2 { margin: 0 0 8px; font-family: var(--font-head); font-size: 26px; font-weight: 900; color: var(--navy); }
 .confirm-in p { margin: 0 0 22px; font-size: 18px; line-height: 1.5; color: #3B3F4A; white-space: pre-line; overflow-wrap: anywhere; }
 .confirm-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.confirm-foot .btn { min-width: 120px; justify-content: center; padding: 10px 18px; font-size: 17px; border-radius: 12px; }
+.confirm-foot .btn { min-width: 120px; justify-content: center; padding: 0 18px; font-size: 17px; }
 .confirm-ok { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--tone-2), var(--tone)); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); transition: transform .15s, box-shadow .15s; }
 .confirm-ok:hover { transform: translateY(-2px); box-shadow: 0 10px 22px color-mix(in srgb, var(--tone) 45%, transparent); }
 @keyframes cd-pop { from { opacity: 0; transform: translateY(24px) scale(.9); } }
@@ -1160,14 +1156,18 @@ dialog.confirm-dialog.is-danger { --tone: #C8102E; --tone-2: #F0441E; }
   --success: #1F8A55;
   --fire-grad: linear-gradient(135deg, #FFD23F, #FF8A1F 55%, #FF3B1F);
   --thermo-grad: linear-gradient(90deg, #3EC5FF, #B8F1FF 25%, #FFD23F 60%, #FF7A00 80%, #FF2E00);
+  --ring: linear-gradient(#fff, #fff) padding-box, linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8) border-box;
+  --ring-halo: -8px 3px 18px -4px rgba(47, 143, 232, .32), 8px 3px 18px -4px rgba(255, 122, 20, .34);
   --font-head: '7boom Icons', 'Heebo', 'Assistant', 'Arial', sans-serif;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(22, 27, 46, .05), 0 8px 26px rgba(22, 27, 46, .08);
 }
 body { font-size: 17px; background: var(--cream); }
 h1 { font-size: 2.1rem; font-weight: 900; letter-spacing: -.3px; }
-h2 { font-size: 1.45rem; font-weight: 800; }
-h3 { font-weight: 800; }
+h2 { font-size: 1.5rem; font-weight: 800; }
+h3 { font-size: 1.2rem; font-weight: 800; }
+:where(h1, h2, h3) { text-wrap: balance; }
+:where(p, .subtitle, .sub-note, .hint, li) { text-wrap: pretty; }
 
 /* כותרת עליונה: כהה, עם פס-מדחום מקרח לאש */
 .topbar { background: linear-gradient(180deg, #0E1120, #161B2E); border-bottom: 0; position: relative; }
@@ -1185,26 +1185,39 @@ h3 { font-weight: 800; }
 .page-head h1 { position: relative; }
 .card { border-radius: 16px; padding: 22px; border-color: var(--line); }
 
-/* כפתורים */
-.btn { font: 700 1rem var(--font-body); padding: 10px 20px; border-radius: 11px; }
-.btn-sm { padding: 5px 12px; font-size: .9rem; border-radius: 9px; }
-.btn-lg { padding: 14px 28px; font-size: 1.12rem; }
-/* הכפתור הראשי של המנחה ("פתיחת הלובי" וכו'): הכלל של .btn כאן דורס את .btn-xl שלמעלה (אותה רמת ספציפיות) –
-   בלי זה הוא נשאר בגודל של כפתור רגיל, נמתח לכל הרוחב ונראה שטוח */
-.btn.btn-xl { font: 800 1.35rem var(--font-head); padding: 14px 26px; border-radius: 14px; }
-@media (max-width: 700px) { .btn.btn-xl { font-size: 1.15rem; padding: 12px 18px; } }
-.btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--navy-2); box-shadow: 0 0 0 3px rgba(255, 122, 0, .35); }
-.btn-gold { background: var(--fire-grad); border-color: transparent; color: #2A1000; box-shadow: 0 4px 14px rgba(255, 110, 0, .28); }
-.btn-gold:hover:not(:disabled) { background: var(--fire-grad); filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255, 110, 0, .35); }
-.btn-outline { border-color: #FFB36B; color: var(--navy); }
-.btn-outline:hover:not(:disabled) { background: var(--gold-pale); border-color: var(--gold); }
+/* כפתורים: שפה אחת לאתר, לאזור האישי ולניהול. ראשי – מסגרת קרח-אש; משני – לבן עם קו עדין; שקט – בלי מסגרת; מחיקה – שקט באדום */
+.btn { font: 700 1rem var(--font-head); min-height: 44px; padding: 0 22px; border-radius: 99px; justify-content: center; transition: background .2s, box-shadow .25s, border-color .2s, color .2s; }
+.btn-sm { min-height: 34px; padding: 0 14px; font-size: .9rem; }
+.btn-lg { min-height: 50px; padding: 0 28px; font-size: 1.06rem; }
+:is(.btn-primary, .btn-gold) { border: 2px solid transparent; color: var(--navy); background: var(--ring); }
+.btn-sm:is(.btn-primary, .btn-gold) { border-width: 1.5px; }
+:is(.btn-primary, .btn-gold):hover:not(:disabled) { background: var(--ring); box-shadow: var(--ring-halo); }
+.btn-outline { background: #fff; border-color: #D5DBE7; color: var(--navy); }
+.btn-outline:hover:not(:disabled) { background: #F1F4F9; border-color: #C3CBDB; }
+.btn-ghost { padding-inline: 14px; }
+.btn-ghost:hover:not(:disabled) { background: #EBEFF6; }
+.btn-danger { padding-inline: 14px; }
 .btn-danger:hover:not(:disabled) { background: #FDE8EB; }
+.btn:disabled { opacity: 1; background: #EDF0F5; border-color: transparent; color: #7C8598; box-shadow: none; }
+/* הכפתור הראשי של המנחה: אותה צורה, גדול יותר. הצבעים של כל שלב (חשיפה, סגירה, בום) נשארים */
+.btn.btn-xl { font: 800 1.2rem var(--font-head); padding: 0 26px; min-height: 56px; border-radius: 99px; }
+.btn-xl:is(.action-reveal, .action-end) { background: linear-gradient(135deg, #F2C14E, #FF8A1F) border-box; color: #2A1000; }
+.btn-xl:is(.action-reveal, .action-end):hover:not(:disabled) { background: linear-gradient(135deg, #F2C14E, #FF8A1F) border-box; filter: brightness(1.04); }
+.btn-xl:is(.action-close, .action-chapter) { color: #fff; }
+.btn-xl.action-close, .btn-xl.action-close:hover:not(:disabled) { background: var(--burgundy); }
+.btn-xl.action-chapter, .btn-xl.action-chapter:hover:not(:disabled) { background: var(--success); }
+.btn-xl.boom, .btn-xl.boom:hover:not(:disabled) { background: linear-gradient(90deg, var(--boil), var(--hot)) border-box; color: #fff; }
 .btn:focus-visible, .icon-btn:focus-visible, .seg button:focus-visible, .nav a:focus-visible { outline: 3px solid #3EC5FF; outline-offset: 2px; }
 .icon-btn { width: 32px; height: 32px; font-size: .9rem; }
-.seg { border-color: var(--line); }
-.seg button { font-size: .95rem; padding: 8px 16px; }
-.seg button.on { background: var(--navy); color: #FFD23F; }
+/* טאבים ובחירה: מסילה בהירה, והנבחר לבן עם קו קרח-אש דק מתחת */
+.seg { gap: 2px; padding: 3px; border: 0; background: #E8ECF3; }
+.seg button { position: relative; min-height: 36px; padding: 0 16px; border-radius: 99px; font: 600 .95rem var(--font-head); color: var(--muted); }
+.seg.small button { min-height: 28px; padding: 0 12px; font-size: .86rem; }
+.seg button:hover:not(:disabled, .on) { background: rgba(255, 255, 255, .55); }
+.seg button.on { background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 1px 4px rgba(22, 27, 46, .14); }
+.seg button.on::after { content: ''; position: absolute; inset: auto 16px 3px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); }
+.seg.small button.on::after { inset: auto 12px 2px; }
+.tabs-n { margin-inline-start: 7px; font-size: .82em; font-weight: 600; color: var(--muted); }
 
 /* טפסים */
 label { font-size: .98rem; font-weight: 700; }
@@ -1354,9 +1367,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .drafts-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius); background: var(--cream); }
 .draft-type { font-size: 1.2rem; }
 .draft-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.draft-text small { color: var(--muted); font-size: .78rem; }
+.draft-text small { color: var(--muted); font-size: .8rem; }
 /* כפילויות במאגר (docs/SPEC-duplicates.md): תג ליד הנוסח, תצוגת נוסח אחד, הודעת האיחוד */
-.dup-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; padding: 1px 9px; border-radius: 99px; font: inherit; font-size: .74rem; font-weight: 600; line-height: 1.6; border: 1px solid #D9C9F0; background: #F5F0FC; color: #5B3E8C; vertical-align: middle; white-space: nowrap; }
+.dup-chip { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; padding: 1px 9px; border-radius: 99px; font: inherit; font-size: .8rem; font-weight: 600; line-height: 1.6; border: 1px solid #D9C9F0; background: #F5F0FC; color: #5B3E8C; vertical-align: middle; white-space: nowrap; }
 button.dup-chip { cursor: pointer; }
 button.dup-chip:hover { background: #EBE2F9; border-color: #B9A2E0; }
 .dup-chip.is-twin { background: var(--gold-pale); border-color: var(--gold-soft); color: var(--navy); }
@@ -1472,7 +1485,7 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .product-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: 14px; }
 .product-card {
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 18px;
-  border: 1px solid var(--gold-soft); border-radius: var(--radius); background: #fff;
+  border: 1px solid var(--line); border-radius: 14px; background: #fff;
 }
 .product-card h3 { font-family: var(--font-head); color: var(--navy); margin: 0; font-size: 1.2rem; }
 .product-price { font-family: var(--font-head); font-size: 1.8rem; font-weight: 900; color: var(--navy); }
@@ -1513,13 +1526,13 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 /* ---------- פניות (צור קשר) ---------- */
 .nav-count {
   display: inline-block; min-width: 20px; padding: 0 6px; margin-inline-start: 6px; border-radius: 99px;
-  background: var(--burgundy); color: #fff; font-size: .75rem; line-height: 20px; text-align: center; vertical-align: 1px;
+  background: var(--burgundy); color: #fff; font-size: .8rem; line-height: 20px; text-align: center; vertical-align: 1px;
 }
 .badge.ticket-open { color: #8A4B00; border-color: #FFC58F; background: #FFF1DF; }
 .badge.ticket-closed { color: var(--success); border-color: #B9CFC0; background: #E7F0EA; }
 .badge.ticket-new { margin-inline-start: 8px; color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
 /* פנייה מ"צור קשר" באתר בלי חשבון */
-.badge.ticket-guest { margin-inline-start: 6px; color: #0F4C81; background: #E6F2FB; border-color: #B9D8F0; font-size: .75rem; }
+.badge.ticket-guest { margin-inline-start: 6px; color: #0F4C81; background: #E6F2FB; border-color: #B9D8F0; font-size: .8rem; }
 .ticket-table tr.is-link { cursor: pointer; }
 .ticket-table tr.is-unread td { font-weight: 700; }
 /* טבלת הפניות נכנסת ברוחב הדף בלי גלילה: התקציר בשורה אחת ברוחב העמודה (width: 0 + min-width – לא מרחיב אותה),
@@ -1618,7 +1631,7 @@ dialog.mail-viewer { width: min(860px, 96vw); }
 a.badge.mail-gone { text-decoration: none; }
 .ticket-reply label[for] { font-weight: 700; color: var(--navy); display: block; margin-bottom: 6px; }
 .ticket-reply .hint { margin: 8px 0 0; }
-.ticket-reply-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.ticket-reply-foot { display: flex; align-items: center; justify-content: flex-start; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
 .ticket-close-check { margin: 0; }
 @media (max-width: 700px) { .ticket-msg { max-width: 100%; } }
 
@@ -1717,7 +1730,7 @@ a.badge.mail-gone { text-decoration: none; }
 .coupon-mail { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
 .coupon-mail .check-line { margin-top: 0; }
 .coupon-mail label[for] { display: block; margin-top: 10px; }
-.audit-details { font-size: .78rem; color: var(--muted); direction: ltr; unicode-bidi: plaintext; word-break: break-all; }
+.audit-details { font-size: .8rem; color: var(--muted); direction: ltr; unicode-bidi: plaintext; word-break: break-all; }
 
 /* ---------- בועה לטקסט שנחתך (overflowTip.js) ---------- */
 .overflow-tip {
@@ -1758,7 +1771,7 @@ a.badge.mail-gone { text-decoration: none; }
 /* איפה האזור מוצג (דף הבית / דף נפרד / בסוף כל הדפים), ומונה התווים של הכותרת והתיאור לגוגל */
 .le-where { margin-inline-start: 8px; padding: 2px 10px; border-radius: 99px; background: #F1F3F8; font-size: .8rem; font-weight: 600; vertical-align: middle; white-space: nowrap; }
 a.le-where { text-decoration: none; }
-.le-count { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.le-count { font-size: .8rem; font-variant-numeric: tabular-nums; }
 .le-count.is-over { color: #B42318; font-weight: 700; }
 /* צבעי הכרטיסים בעורך דף הנחיתה (פלטת חם → קר) */
 .le-block-head:has(.le-tone-pick) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -2007,7 +2020,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 @media (min-width: 961px) {
   .type-switch.five { grid-template-columns: repeat(5, 1fr); }
   .type-switch.five button { padding: 9px 10px; }
-  .type-switch.five small { font-size: .74rem; }
+  .type-switch.five small { font-size: .8rem; }
 }
 .type-badge.type-mines { color: #fff; border-color: #1B2A41; background: linear-gradient(90deg, #FF8A1F, #2F6FD6); }
 .mines-chip {
@@ -2032,7 +2045,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .mines-list.is-mine .mines-list-n { background: linear-gradient(180deg, #4FB3E8, #2F6FD6); }
 .mines-rows { display: flex; flex-direction: column; gap: 5px; max-height: 340px; overflow-y: auto; padding-inline-end: 2px; }
 .mines-row { display: flex; align-items: flex-start; gap: 6px; }
-.mines-row-n { flex: none; width: 22px; padding-top: 7px; text-align: center; font-size: .78rem; font-weight: 700; color: var(--muted); }
+.mines-row-n { flex: none; width: 22px; padding-top: 7px; text-align: center; font-size: .8rem; font-weight: 700; color: var(--muted); }
 .mines-row-in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mines-row-in input { width: 100%; min-width: 0; }
 .mines-row-in input.is-dup { border-color: #D9A441; background: #FBF3E2; }   /* אותו טקסט כמו תשובה אחרת – אזהרה בלבד */
@@ -2103,7 +2116,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
   background: #fff; border: 2px solid transparent; transition: background .2s, opacity .2s;
 }
 .tk-tile b { font: 800 1.5rem var(--font-head); color: var(--navy); line-height: 1; }
-.tk-key { position: absolute; top: 2px; left: 6px; font-size: .7rem; font-weight: 900; color: var(--muted); }
+.tk-key { position: absolute; top: 2px; left: 6px; font-size: .8rem; font-weight: 900; color: var(--muted); }
 .tk-tile.is-word { background: #FFF1E6; border-color: #FF8A1F; }
 .tk-tile.is-decoy { background: #EAF3FC; border-color: #9CC3EC; }
 .tk-tile.is-auto { background: #F3F1EC; border-color: #D9D3C6; border-style: dashed; }
@@ -2118,7 +2131,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .tk-fixed { font-size: .8rem; font-weight: 700; color: #A2470F; }   /* קוד התשובה קבוע */
 .team-code-input { font: 700 1.15rem var(--font-head) !important; letter-spacing: 4px; max-width: 12rem; text-align: left; }
 .team-code-input[aria-invalid=true] { border-color: var(--burgundy); }
-.tk-legend { display: flex; justify-content: center; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin: 0; }
+.tk-legend { display: flex; justify-content: center; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin: 0; }
 .tk-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 2px solid; vertical-align: middle; }
 .tk-sw.is-word { background: #FFF1E6; border-color: #FF8A1F; }
 .tk-sw.is-decoy { background: #EAF3FC; border-color: #9CC3EC; }
@@ -2140,11 +2153,11 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .game-kind-cards .choice { padding: 7px 10px; padding-inline-start: 32px; }
 .game-kind-cards .choice input { top: 10px; inset-inline-start: 10px; }
 .game-kind-cards .choice b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.game-kind-cards .choice small { font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
+.game-kind-cards .choice small { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
 .team-settings-note { margin: 4px 0 0; }
 
 /* לוח המנחה */
-.btn-xl.team { background: linear-gradient(90deg, #2F6FD6, #FF5A0A); border-color: #FF5A0A; color: #fff; }
+.btn-xl.team, .btn-xl.team:hover:not(:disabled) { background: linear-gradient(90deg, #2F6FD6, #FF5A0A) border-box; color: #fff; }
 .btn-xl.team:hover:not(:disabled) { filter: brightness(1.06); }
 .cd.team { border-color: #F2B68A; background: linear-gradient(90deg, #EAF3FC, #FFF1E6); }
 .cd.team.now { background: linear-gradient(90deg, #2F6FD6, #FF5A0A); border-color: #FF5A0A; color: #fff; }
@@ -2184,7 +2197,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .tr-team.is-fire .tr-team-h b { color: #A2470F; }
 .tr-team.is-ice .tr-team-h b { color: #1D4A80; }
 .tr-team-h small { margin-inline-start: auto; color: var(--muted); }
-.tr-lead { font-size: .75rem; font-weight: 800; padding: 0 8px; border-radius: 99px; background: var(--navy); color: #fff; }
+.tr-lead { font-size: .8rem; font-weight: 800; padding: 0 8px; border-radius: 99px; background: var(--navy); color: #fff; }
 .tr-best { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tr-best-v { font: 900 1.7rem var(--font-head); color: var(--navy); letter-spacing: 2px; }
 .tr-pct { color: var(--navy); }
@@ -2251,7 +2264,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .tp-move:hover:not(:disabled) { background: var(--gold-pale); }
 .tp-move:disabled { cursor: default; }
 .tp-name { font-weight: 600; font-size: .9rem; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-to-other { font-style: normal; font-size: .75rem; opacity: 0; transition: opacity .15s; }
+.tp-to-other { font-style: normal; font-size: .8rem; opacity: 0; transition: opacity .15s; }
 .tp-move:hover:not(:disabled) .tp-to-other, .tp-move:focus-visible .tp-to-other { opacity: .85; }
 .tp-x { border: none; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; padding-inline-end: 8px; font-size: 1rem; line-height: 1; }
 .tp-x:hover:not(:disabled) { color: var(--burgundy); }
@@ -2347,7 +2360,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 @keyframes mnav-in { from { opacity: 0; transform: translateY(-6px); } }
 .page-anim { animation: page-in .4s cubic-bezier(.22, .9, .32, 1) backwards; }
 .table tbody tr { transition: background .15s; }
-.btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: translateY(1px) scale(.97); }
+:is(.btn, .icon-btn, .rc-take, .mg-edit, .mg-dots):active:not(:disabled) { transform: scale(.98); }
 
 /* ============================================================
    תפריט ניהול המערכת: שורת קבוצות, ומתחתיה הדפים של הקבוצה הפתוחה (Manage.jsx)
@@ -2367,7 +2380,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .mnav-ic { font-size: 1.1rem; line-height: 1; filter: grayscale(.7); opacity: .75; transition: filter .2s, opacity .2s, transform .3s cubic-bezier(.3, .8, .35, 1.5); }
 .mnav-group:hover { background: var(--cream); color: var(--navy); }
 .mnav-group:hover .mnav-ic { filter: none; opacity: 1; transform: scale(1.15); }
-.mnav-group.is-active { background: var(--navy); color: #fff; box-shadow: 0 6px 16px rgba(22, 27, 46, .22); }
+.mnav-group.is-active { background: #EEF2F8; color: var(--navy); }
 .mnav-group.is-active .mnav-ic { filter: none; opacity: 1; }
 .mnav-group.is-active::after {
   content: ''; position: absolute; inset: auto 26% 4px; height: 3px; border-radius: 99px; background: var(--fire-grad);
@@ -2423,11 +2436,11 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .sort-pick select { min-width: 150px; }
 .sort-dir { border-color: var(--line); background: #fff; }
 .cust-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.cust-name .badge { font-size: .74rem; padding: 0 8px; }
+.cust-name .badge { font-size: .8rem; padding: 0 8px; }
 .cust-contact { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-top: 2px; font-size: .86rem; color: var(--muted); }
 .cust-contact a { color: var(--muted); text-decoration: none; }
 .cust-contact a:hover { color: var(--navy); text-decoration: underline; }
-.cust-table td .badge[class*='signup-'] { margin-top: 3px; font-size: .74rem; }
+.cust-table td .badge[class*='signup-'] { margin-top: 3px; font-size: .8rem; }
 
 /* קופונים */
 .coupon-table .clip-ltr { max-width: 24ch; }
@@ -2459,7 +2472,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
   .stack-table td, .fit-table.stack-table td { min-width: 0; padding: 0; border: 0; }
   .stack-table td:first-child, .stack-table td.row-actions { grid-column: 1 / -1; }
   .stack-table td.row-actions { text-align: start; }
-  .stack-table td[data-label]::before { content: attr(data-label); display: block; font-size: .74rem; font-weight: 700; color: var(--muted); }
+  .stack-table td[data-label]::before { content: attr(data-label); display: block; font-size: .8rem; font-weight: 700; color: var(--muted); }
   .clip-ltr, .coupon-table .clip-ltr { max-width: 100%; }
 }
 
@@ -2500,7 +2513,7 @@ button.todo-item { width: 100%; font: inherit; text-align: start; cursor: pointe
 .todo-ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; background: #fff; font-size: 1.2rem; box-shadow: 0 2px 6px rgba(22, 27, 46, .06); }
 .todo-n { font: 900 1.7rem/1 var(--font-head); color: #A2470F; }
 .todo-text { flex: 1; min-width: 0; font-weight: 700; color: var(--navy); line-height: 1.3; }
-.todo-text small { display: block; margin-top: 2px; font-weight: 400; font-size: .76rem; color: var(--muted); text-align: right; }
+.todo-text small { display: block; margin-top: 2px; font-weight: 400; font-size: .8rem; color: var(--muted); text-align: right; }
 .todo-go { color: #A2470F; font-weight: 800; transition: transform .2s; }
 .todo-item:hover .todo-go { transform: translateX(-4px); }
 .dash-calm {
@@ -2550,7 +2563,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .rv-grid:first-child { border-top-color: #CBD1DE; }
 .rv-grid span {
   position: absolute; inset-inline-end: calc(100% + 10px); top: -.75em;
-  font-size: .75rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
+  font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .rv-cols { position: absolute; inset: 0; display: flex; }
 .rv-col {
@@ -2572,7 +2585,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .rv-tip {
   position: absolute; bottom: calc(var(--h) + 10px); left: 50%; z-index: 2; transform: translate(-50%, 4px);
   display: flex; flex-direction: column; align-items: center; padding: 7px 12px; border-radius: 10px;
-  background: #14182B; color: #fff; font-size: .78rem; line-height: 1.4; white-space: nowrap;
+  background: #14182B; color: #fff; font-size: .8rem; line-height: 1.4; white-space: nowrap;
   box-shadow: 0 8px 20px rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s;
 }
 .rv-tip b { font-size: 1rem; }
@@ -2610,7 +2623,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; }
 a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
 .feed-text small { color: var(--muted); }
-.feed-when { font-size: .78rem; color: var(--muted); }
+.feed-when { font-size: .8rem; color: var(--muted); }
 .feed-amount { flex: none; font-size: .92rem; font-weight: 800; color: var(--navy); }
 
 /* מצב המערכת */
@@ -2620,9 +2633,9 @@ a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
 .health-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: #F5F6FA; }
 .health-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .health-text b { font-size: .92rem; color: var(--navy); }
-.health-text small { font-size: .78rem; color: var(--muted); }
+.health-text small { font-size: .8rem; color: var(--muted); }
 .health-value { font: 800 1.1rem var(--font-head); color: var(--navy); white-space: nowrap; }
-.health-state { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: .68rem; font-weight: 900; color: #fff; }
+.health-state { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: .8rem; font-weight: 900; color: #fff; }
 .health-state.is-ok { background: var(--success); }
 .health-state.is-warn { background: #C77700; }
 
@@ -2639,7 +2652,7 @@ a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
   .kpi-value { font-size: 1.6rem; }
   .rv-plot, .rv-axis { margin-inline-start: 54px; }
   .rv-bar { width: 18px; }
-  .rv-axis span { font-size: .72rem; }
+  .rv-axis span { font-size: .8rem; }
   .rv-col.is-current .rv-tip, .rv-col.is-current:hover .rv-tip, .rv-col.is-current:focus-visible .rv-tip { left: 0; transform: none; }   /* העמודה בקצה: הבועית לא יוצאת מהמסך */
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2753,7 +2766,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .vs-plot .rv-col { min-width: 0; padding-inline: 1px; }
 .vs-plot .rv-bar { width: min(100%, 22px); }
 .vs-axis { display: flex; margin-top: 6px; }
-.vs-axis span { flex: 1 1 0; width: 0; display: flex; justify-content: center; white-space: nowrap; font-size: .76rem; color: var(--muted); }
+.vs-axis span { flex: 1 1 0; width: 0; display: flex; justify-content: center; white-space: nowrap; font-size: .8rem; color: var(--muted); }
 .vs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 18px 0; }
 .vs-two .card + .card { margin-top: 0; }
 .vs-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -2765,7 +2778,9 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ---------- משחקים ושאלות מוכנים בניהול (manage/IdeaPacks.jsx, ReadyBank.jsx) ---------- */
 .wait-badge { background: #FFF1DC; color: #8A4B00; border-color: #F3D3A2; }
-.pack-state { margin-bottom: 4px; }
+.pack-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.pack-wait { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .95rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.pack-tabs + .pack-group { margin-top: 14px; }
 .pool-src { display: flex; margin-bottom: 8px; }
 .pool-src button { flex: 1; }
 .trial-form .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
@@ -2798,7 +2813,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .boosted-games .game-group { margin: 0 0 18px; }
 .game-group.is-boosted { border: 2px solid #FF9A2E; background: linear-gradient(200deg, #FFF3DE, #FFFDF7 55%); box-shadow: 0 10px 28px rgba(255, 138, 31, .18); }
 .game-group > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 14px; }
-.game-group > header h3 { margin: 0; font-family: var(--font-head); font-size: 1.6rem; color: var(--navy); }
+.game-group > header h3 { margin: 0; font-family: var(--font-head); font-size: 1.32rem; color: var(--navy); }
 .game-group > header p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .game-group .pack-cards { margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .game-group .pack-card { box-shadow: none; }
@@ -2841,7 +2856,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 /* ניהול: התמונה של משחק מוכן – בטבלה, ובחלון הבחירה */
 .pack-thumb { position: relative; float: inline-start; width: 92px; aspect-ratio: 360 / 176; margin-inline-end: 12px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; cursor: pointer; background: #14233F; }
 .pack-thumb img, .cover-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.pack-thumb span { position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,20,36,.78); color: #fff; font-size: .76rem; font-weight: 700; }
+.pack-thumb span { position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,20,36,.78); color: #fff; font-size: .8rem; font-weight: 700; }
 .cover-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 4px; }
 .cover-pick button { padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; color: var(--navy); box-shadow: 0 0 0 1px #D8DEE8; font: 700 .92rem var(--font-body, inherit); }
 .cover-pick img { aspect-ratio: 360 / 176; height: auto; }
@@ -2946,4 +2961,15 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   .q-table tbody td:nth-child(4) .q-text { white-space: normal; }
   .q-table tbody td.row-actions { flex-basis: 100%; order: 2; display: flex; flex-wrap: wrap; white-space: normal; }
   .q-table tbody td:is(:empty, :nth-child(2)) { display: none; }
+}
+
+/* הפניות שלי בטלפון: כרטיס לכל פנייה במקום טבלה שנחתכת */
+@media (max-width: 700px) {
+  .ticket-mine, .ticket-mine tbody { display: block; }
+  .ticket-mine thead, .ticket-mine .num, .ticket-mine .ticket-topic { display: none; }
+  .ticket-mine tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  .ticket-mine tr:last-child { border-bottom: 0; }
+  .ticket-mine td { display: block; padding: 0; border: 0; min-width: 0; }
+  .ticket-mine td:nth-child(2) { grid-column: 1 / -1; }
+  .ticket-mine td:last-child { text-align: start; order: -1; font-size: .9rem; color: var(--muted); }
 }

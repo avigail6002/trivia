@@ -88,7 +88,7 @@ export function OptionChips({ question }) {
   return (
     <div className="opt-chips">
       {hottestFirst(options.map((o, i) => ({ ...o, text: `${o.media ? KIND_ICON[o.media.kind] : ''} ${optLabel(o, i)}`.trim() }))).map((o) => (
-        <HeatChip key={o.n} percent={o.percent ?? 0} text={o.text} showName={false} />
+        <HeatChip key={o.n} percent={o.percent ?? 0} text={o.text} showName={false} className={`is-soft${o.percent >= 100 ? ' is-right' : ''}`} />
       ))}
     </div>
   );

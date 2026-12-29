@@ -37,7 +37,7 @@ export default function Contact() {
         </div>
       ) : (
         <div className="card table-wrap">
-          <table className="table ticket-table">
+          <table className="table ticket-table ticket-mine">
             <thead>
               <tr><th>#</th><th>נושא</th><th>תחום</th><th>סטטוס</th><th>עדכון אחרון</th></tr>
             </thead>
@@ -50,7 +50,7 @@ export default function Contact() {
                     {t.customer_unread && <span className="badge ticket-new">מענה חדש</span>}
                     <div className="sub-note ticket-preview">{t.preview}</div>
                   </td>
-                  <td>{t.topic_label}</td>
+                  <td className="ticket-topic">{t.topic_label}</td>
                   <td><TicketStatus status={t.status} /></td>
                   <td className="nowrap">{fmtDateTime(t.updated_at)}</td>
                 </tr>
@@ -115,8 +115,7 @@ export function ContactNew() {
             placeholder={PLACEHOLDER[form.topic] || ''} />
         </div>
         <div className="field">
-          <FilePicker value={files} onChange={setFiles} onError={setError} />
-          <p className="hint">אפשר לצרף תמונות או קובצי PDF (למשל צילום של אישור העברה), עד 5 קבצים של עד 8MB.</p>
+          <FilePicker value={files} onChange={setFiles} onError={setError} note="עד 5 תמונות או קובצי PDF (למשל אישור העברה), עד 8MB לקובץ" />
         </div>
         <div className="actions">
           <button type="submit" className="btn btn-primary" disabled={busy || !form.subject.trim() || !form.body.trim()}>{busy ? 'שולח…' : 'שליחת הפנייה'}</button>

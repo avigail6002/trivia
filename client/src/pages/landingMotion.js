@@ -1,6 +1,6 @@
 // דף הבית זז עם הגלילה (Landing.jsx קורא ל-startLandingMotion, רק בדף הבית).
 // העיצוב עצמו לא משתנה: כל אלמנט מגיע למקום ולמראה הרגילים שלו, ומרגע שהגיע – הסגנונות שהוספנו נמחקים.
-// הכול לפי מיקום הגלילה (לא לפי זמן), ולכן אפשר לגלול קדימה ואחורה. מי שביקש פחות תנועה במכשיר – מקבל את הדף הרגיל.
+// הכניסה מתקדמת עם הגלילה, ומרגע שאלמנט נפתח הוא נשאר פתוח: בגלילה חזרה למעלה רק עומק הפתיחה (הלוגו והטקסט) זז בחזרה. מי שביקש פחות תנועה במכשיר – מקבל את הדף הרגיל.
 // - המסך של ההדמיה מזדקף; הכותרות נבנות מילה אחר מילה; כרטיסי השאלות נפרשים כמו חבילת קלפים;
 //   "למה 7-בום" נחשף כמו בקו אש; "רוצים לדעת עוד" נפתח כמו תריס; הבלוג – כמו דפים שמתהפכים.
 
@@ -8,6 +8,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const out = (t) => 1 - (1 - t) ** 3;
 const back = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+const opened = new WeakSet();   // מה שכבר נפתח, גם אם התנועה מופעלת מחדש (הבלוג מגיע באיחור)
 const CLEAR = ['transform', 'opacity', 'transformOrigin', 'maskImage', 'webkitMaskImage', 'zIndex', 'willChange', 'transition', 'translate', 'scale'];
 
 // המיקום בדף בלי הזזות (offsetTop לא מושפע מ-transform)
@@ -33,11 +34,11 @@ export function startLandingMotion(root) {
   if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
   const $ = (q, el = root) => el.querySelector(q), $$ = (q, el = root) => [...el.querySelectorAll(q)];
   const undo = [], items = [], titles = [];
-  let vh = 0, vw = 0, max = 0, cur = window.scrollY, last = 0, raf = 0, hero = null;
+  let vh = 0, vw = 0, max = 0, cur = window.scrollY, last = 0, raf = 0, hero = null, up = 0;
   root.classList.add('lm');
 
   // apply(e, p): p=0 לפני הכניסה, p=1 במקום. from/to – מתי בגלילה (חלק מגובה המסך, של ראש האלמנט)
-  const item = (el, apply, opt = {}) => { if (el) items.push({ el, apply, from: 0.98, to: 0.6, late: 0, base: el, p: -1, ...opt }); };
+  const item = (el, apply, opt = {}) => { if (el) items.push({ el, apply, from: 0.98, to: 0.6, late: 0, base: el, p: -1, best: opened.has(el) ? 1 : 0, ...opt }); };
 
   // ---- כותרות: מילה אחר מילה, מכחול קר לצבע הרגיל; הקו שמתחת נמתח אחרי המילים ----
   $$('main .ln-h2').forEach((h) => {
@@ -73,7 +74,7 @@ export function startLandingMotion(root) {
       el.style.transform = m.row ? `translate(${m.dx * r}px,${r * 70 + Math.abs(turn) * r * 10}px) rotate(${-turn * 7 * r}deg)` : `translate(${(i % 2 ? -1 : 1) * r * vw * 0.5}px,${r * 40}px) rotate(${(i % 2 ? -1 : 1) * r * 9}deg)`;
       el.style.opacity = clamp(p * 5);
       const k = back(clamp((p - 0.55) / 0.45)); if (icon) icon.style.transform = p >= 1 ? '' : `scale(${mix(0.3, 1, k)}) rotate(${(1 - k) * 70}deg)`;
-      card?.classList.toggle('lm-in', p >= 1);
+      if (p >= 1 && !opened.has(li)) card?.classList.add('lm-in');
     }, { from: 0.98, to: 0.5 });
   });
   $$('.ln-uniq-more, .ln-blog-more, .ln-final .ln-cta').forEach((e) => item(e, (el, p) => { const q = out(p); el.style.opacity = q; el.style.transform = `translateY(${(1 - q) * 34}px)`; }, { from: 0.98, to: 0.78 }));
@@ -121,14 +122,17 @@ export function startLandingMotion(root) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016), y = window.scrollY; last = now;
     const prev = cur; cur += (y - cur) * (1 - Math.exp(-dt * 11)); if (Math.abs(y - cur) < 0.3) cur = y;
-    if (cur !== prev || items.some((m) => m.p < 0)) {
+    if (cur !== prev || items.some((m) => m.p < 0 || (m.best >= 0.5 && m.best < 1))) {
       for (const m of items) {
-        const p = m.forced ? 1 : clamp((cur - m.s0) / (m.s1 - m.s0)); if (p === m.p) continue;
+        // לא חוזרים אחורה; ומחצי הדרך האלמנט משלים לבד, כדי שלא יישאר חצי פתוח
+        if (m.forced) m.best = 1;
+        else if (m.best < 1) { m.best = Math.max(m.best, clamp((cur - m.s0) / (m.s1 - m.s0))); if (m.best >= 0.5) m.best = Math.min(1, m.best + dt / 0.6); }
+        const p = m.best; if (p === m.p) continue;
         m.p = p; if (p < 1) m.el.style.transition = 'none';
-        m.apply(m.el, p, m); if (p === 1) CLEAR.forEach((k) => { m.el.style[k] = ''; });
+        m.apply(m.el, p, m); if (p === 1) { opened.add(m.el); CLEAR.forEach((k) => { m.el.style[k] = ''; }); }
       }
       if (hero && screen) {
-        const p = out(clamp(cur / hero.end)), r = 1 - p, small = vw < 700; screen.style.transform = r <= 0.001 ? '' : `perspective(1300px) translateY(${r * (small ? 6 : 14)}px) rotateX(${r * (small ? 13 : 19)}deg) scale(${1 - r * 0.07})`; screen.style.transformOrigin = '50% 100%';
+        up = Math.max(up, clamp(cur / hero.end)); if (up >= 1) opened.add(screen); const p = opened.has(screen) ? 1 : out(up), r = 1 - p, small = vw < 700; screen.style.transform = r <= 0.001 ? '' : `perspective(1300px) translateY(${r * (small ? 6 : 14)}px) rotateX(${r * (small ? 13 : 19)}deg) scale(${1 - r * 0.07})`; screen.style.transformOrigin = '50% 100%';
         if (cur < vh * 1.4) depth.forEach(([el, k]) => { el.style.translate = cur > 1 ? `0 ${-cur * k}px` : ''; });
       }
     }
