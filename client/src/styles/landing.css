@@ -1146,3 +1146,32 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .pr-band { flex-wrap: wrap; gap: .6rem .9rem; padding: 1.1rem 1.2rem 1.2rem; } .pr-band .ln-btn { width: 100%; text-align: center; } }
 
 .ln-h1-icon { color: #fff; -webkit-text-fill-color: #fff; }
+
+/* ===== דף הבית זז עם הגלילה (landingMotion.js) – הכללים פעילים רק כש-.lm על הדף ===== */
+.lm main { overflow-x: clip; }
+.lm-w { display: inline-block; will-change: transform; }
+.lm .ln-h2::after { transform: scaleX(var(--lm-line, 1)); transform-origin: var(--lm-org, 100%) 50%; }
+/* קו האש שחושף את "למה 7-בום" */
+.lm-edge { position: absolute; top: -10%; bottom: -10%; width: 70px; pointer-events: none; opacity: 0; mix-blend-mode: multiply;
+  background: linear-gradient(to left, transparent, color-mix(in srgb, var(--tone) 55%, transparent) 55%, var(--tone) 80%, transparent); filter: blur(5px); }
+/* כל קלף שמגיע למקומו "חי" לרגע לפי השאלה שלו */
+.lm-in.q-boom .ln-uniq-icon { animation: lm-boom .8s ease-out; }
+.lm-in.q-mines .ln-uniq-icon { animation: lm-shake .55s linear; }
+.lm-in.q-teams .ln-uniq-icon { animation: lm-tilt .9s ease-in-out; }
+.lm-in.q-word .ln-uniq-icon { animation: lm-flip .8s ease-out; }
+@keyframes lm-boom { 30% { scale: 1.28; box-shadow: 0 0 0 4px #FFC93C, 0 0 0 5px rgba(255, 106, 0, .8), 0 0 30px 8px rgba(255, 138, 31, .8); } 100% { box-shadow: 0 0 0 22px rgba(255, 106, 0, 0), 0 0 0 30px rgba(255, 106, 0, 0), 0 0 30px 8px rgba(255, 138, 31, 0); } }
+@keyframes lm-shake { 15%, 55% { rotate: -11deg; } 35%, 75% { rotate: 11deg; } }
+@keyframes lm-tilt { 25% { translate: 5px 0; box-shadow: 0 0 22px 5px rgba(255, 106, 0, .75); } 70% { translate: -5px 0; box-shadow: 0 0 22px 5px rgba(79, 179, 232, .85); } }
+@keyframes lm-flip { from { transform: perspective(200px) rotateY(180deg); } to { transform: perspective(200px) rotateY(0); } }
+
+/* ===== דף הבית: הכהה נגמר באמצע מסך ההדגמה, ומשם הדף בהיר ===== */
+.ln-hero .ln-reel { position: relative; isolation: isolate; }
+.ln-hero .ln-reel::before { content: ''; position: absolute; z-index: -1; top: 38%; bottom: -40rem; left: 50%; width: 100vw; margin-left: -50vw;
+  background: linear-gradient(90deg, var(--ln-ice, #4FB3E8), var(--ln-warm) 50%, var(--ln-fire, #FF6A00)) top / 100% 3px no-repeat, var(--ln-cream); }
+.ln-hero .ln-reel-shots button, .ln-hero .ln-reel-play { color: var(--ln-navy); background: #fff; border-color: rgba(16, 27, 48, .16); }
+.ln-hero .ln-reel-shots button:hover, .ln-hero .ln-reel-play:hover { color: var(--ln-navy); background: #FFF6E6; }
+.ln-hero .ln-reel-shots button.is-on, .ln-hero .ln-reel-snd.is-on { color: var(--ln-navy); background: #FFEBCB; border-color: #F0A23A; }
+.ln-hero .ln-reel-frame { box-shadow: 0 26px 60px rgba(16, 27, 48, .34); }
+.ln-hero:has(.ln-reel) { padding-bottom: 1.5rem; }
+.ln-hero:has(.ln-reel) + .pr-band-wrap { margin-top: 1rem; }
+.ln-hero:has(.ln-reel) + .pr-band-wrap + .ln-section { padding-top: calc(clamp(2.5rem, 5vw, 4rem) + 4.4rem); }
