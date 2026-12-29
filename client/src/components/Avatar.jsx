@@ -2,9 +2,10 @@ import { playerIcon } from './PlayerIcon.jsx';
 
 // אייקון שחקן משותף לכל המסכים.
 // avatar = { url, text, color } כפי שמגיע מהשרת. אם אין תמונה – מוצגים ראשי תיבות של המילה/השם על רקע צבעוני.
-// BRAND – הצבע של מי שלא בחרו לו צבע (גם ב-services/players.js וב-shared/icons.json): עיגול כהה עם טבעת קרח-אש, כמו האייקונים
+// BRAND – הצבע של מי שלא בחרו לו צבע (גם ב-services/players.js וב-shared/icons.json): עיגול עדין מקרח לאש עם טבעת דקה, כמו האייקונים, וכיתוב כהה
 const BRAND = '#22365A';
-const BRAND_LOOK = 'radial-gradient(closest-side, #34528A, #22396A 88.5%, transparent 90.5%), linear-gradient(135deg, #7FD4FF, #3E8FE0 45%, #FFB03A 60%, #F0520C)';
+const BRAND_LOOK = 'linear-gradient(135deg, #A9D6F5, #F6EFE2 50%, #FFC58A) padding-box, linear-gradient(135deg, #7FD4FF, #3E8FE0 45%, #FFB03A 60%, #F0520C) border-box';
+const BRAND_INK = '#14233F';
 
 // הטקסט שבאייקון: מה שמזהה את השחקן הכי ברור – טקסט קצר במלואו (שם, כינוי, מספר או אימוג'י),
 // אחרת המילה הראשונה (השם הפרטי), ורק כשגם היא ארוכה מאוד – ראשי תיבות
@@ -69,7 +70,7 @@ export default function Avatar({ avatar = {}, name = '', size = 48, className = 
     <span
       className={`avatar ${own ? '' : 'avatar-brand'} ${className}`} title={title ?? name}
       style={{
-        ...base, background: own ? bg : BRAND_LOOK, color: '#fff', fontWeight: 700,
+        ...base, background: own ? bg : BRAND_LOOK, color: own ? '#fff' : BRAND_INK, ...(!own && { border: 'max(1px, .035em) solid transparent' }), fontWeight: 700,
         fontFamily: "'7boom Icons', 'Assistant', sans-serif", fontSize: fontFor(shown, size), lineHeight: 1, '--avk': scaleFor(shown),
         whiteSpace: 'nowrap', letterSpacing: [...shown].length > 3 ? '-0.02em' : undefined,
         ...(avatar.text && isEmoji(shown) && iconLook(bg)),

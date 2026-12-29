@@ -47,7 +47,7 @@ function draw(layers, { ink, player, flat, thin }) {
     if (c === 'live') return p('fill="#2FB36A"');
     if (c === 'a2') return p(`fill="none" ${st(player ? '#E8590C' : '#FF7A14', 2)}`);
     if (c === 'g2') return p(`fill="none" ${st('#8FA3BD', 1.2)}`);
-    if (c === 'i') { if (player) return p(`fill="none" ${st('#fff', 2.3)}`); if (flat) return p(`fill="none" ${st('#3E9BE0', 2)}`); used.add('u'); return p(`fill="none" ${st('url(#u)', 2)}`); }
+    if (c === 'i') { if (player) return p(`fill="none" ${st('#3E8FE0', 2.3)}`); if (flat) return p(`fill="none" ${st('#3E9BE0', 2)}`); used.add('u'); return p(`fill="none" ${st('url(#u)', 2)}`); }
     if (c === 'fl') return p(`fill="none" ${st('currentColor', 2)}`);
     if (c === 'a') return p(player ? `fill="${g('f')}" ${st(ink, thin ? .55 : 1.1)}` : `fill="${g('f')}"`);
     if (c === 'f') return p(`fill="${g('f')}" ${player ? st(ink, w) : st('#C2470B', 1.1)}`);
@@ -73,7 +73,7 @@ const disc = (key) => {
   const { body, defs } = draw(P[key].slice(1), { ink: '#0C1730', player: true });
   Object.assign(G, natural);
   const S = 0.72 * 48 / 24, o = (48 - 24 * S) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="z" cx=".35" cy=".25" r=".9"><stop stop-color="#43639B"/><stop offset=".85" stop-color="#22396A"/></radialGradient>${RING}${defs}</defs><circle cx="24" cy="24" r="23.5" fill="url(#z)"/><circle cx="24" cy="24" r="22.7" fill="none" stroke="url(#q)" stroke-width="2.6"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="z" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A9D6F5"/><stop offset=".5" stop-color="#F6EFE2"/><stop offset="1" stop-color="#FFC58A"/></linearGradient>${RING}${defs}</defs><circle cx="24" cy="24" r="23.5" fill="url(#z)"/><circle cx="24" cy="24" r="23.2" fill="none" stroke="url(#q)" stroke-width="1.6"/><g transform="translate(${o} ${o}) scale(${S})">${body}</g></svg>`;
 };
 const out = path.join(root, 'client/src/assets/player');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
