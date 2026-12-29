@@ -419,12 +419,19 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   background: linear-gradient(135deg, var(--ln-hot), var(--ln-boil));
   box-shadow: 0 7px 18px rgba(255, 90, 10, .38), inset 0 1px 0 rgba(255, 255, 255, .3);
 }
-/* דף המחירים: כפתור זהב אחד בלבד (ההתחלה בחינם). בחירת חבילה – קו דק שמתמלא כשמגיעים לכרטיס, ו"צרו קשר" – קישור בתוך המשפט */
-.ln-root .ln-btn-soft { background: transparent; border: 1.5px solid color-mix(in srgb, var(--ln-navy) 28%, transparent); color: var(--ln-navy); padding: .62rem 1.4rem; transition: background .25s, color .25s, border-color .25s, transform .15s; }
-.ln-root :is(.ln-price-card:hover .ln-btn-soft, .ln-btn-soft:focus-visible) { background: var(--ln-navy); border-color: var(--ln-navy); color: #fff; }
-.ln-root .ln-price-org a.ln-org-link { display: inline; padding: 0 .15rem; border-radius: 0; background: none; box-shadow: none; color: var(--ln-navy); text-decoration: underline; text-decoration-color: var(--ln-hot); text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.ln-price-org .ln-org-icon { vertical-align: -.14em; margin-inline-end: .35rem; }
-.ln-root .ln-price-org a.ln-org-link:hover { background: none; box-shadow: none; transform: none; color: #A94A06; }
+/* דף המחירים: כפתור זהב מלא אחד (ההתחלה בחינם). בחירת חבילה ו"צרו קשר" – מסגרת בצבעי הקרח-אש שלנו, שמתמלאת במעבר עכבר */
+.ln-pricing { --fi: linear-gradient(90deg, #58BDF2, #BFE6F5 26%, #FFE3A0 48%, #FFC24A 64%, #FF7A1F); --fi-soft: linear-gradient(90deg, #DDF1FC, #FFF8E6 50%, #FFE9D5); }
+.ln-root :is(.ln-btn-soft, .ln-price-org a.ln-org-link) {
+  border: 2px solid transparent; color: var(--ln-navy); box-shadow: none;
+  background: linear-gradient(var(--ln-paper), var(--ln-paper)) padding-box, var(--fi) border-box; transition: transform .15s, box-shadow .3s;
+}
+.ln-root :is(.ln-price-card:hover .ln-btn-soft, .ln-btn-soft:focus-visible, .ln-price-org a.ln-org-link:hover, .ln-price-org a.ln-org-link:focus-visible) { box-shadow: 0 8px 22px rgba(255, 150, 50, .28), 0 4px 14px rgba(60, 160, 230, .2); }
+.ln-root :is(.ln-price-card:hover .ln-btn-soft, .ln-btn-soft:focus-visible, .ln-price-org a.ln-org-link:hover, .ln-price-org a.ln-org-link:focus-visible) { background: var(--fi) border-box; }
+/* "למוסדות ולקבוצות" – פס רחב עם רקע קרח-אש עדין, הטקסט מימין והכפתור לצידו */
+.ln-pricing .ln-price-org { max-width: 48rem; padding: 1.15rem 1.6rem; border: 0; background: var(--fi-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.6rem; text-align: start; font-size: 1.12rem; }
+.ln-root .ln-price-org a.ln-org-link { margin: 0; padding: .5rem 1.5rem; font-size: 1.05rem; gap: .5rem; }
+.ln-root .ln-price-org a.ln-org-link:hover { transform: translateY(-2px); }
+@media (max-width: 600px) { .ln-pricing .ln-price-org { flex-direction: column; text-align: center; } .ln-price-org > span { text-wrap: balance; } }
 .ln-org-icon { width: 1.05em; height: 1.05em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ln-org-link:hover .ln-org-icon { animation: ln-org-wiggle .5s ease; }
 @keyframes ln-org-wiggle { 30% { transform: rotate(-12deg); } 65% { transform: rotate(8deg); } }

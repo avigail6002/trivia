@@ -306,7 +306,8 @@ function Pricing({ c, trial, freeGames = [], trialGame = null }) {
         </div>
         {c.show('pricing.org') && (
           <p className="ln-price-org">
-            {c.t('pricing.org')} <Link to="/contact?topic=org" className="ln-org-link"><MailIcon />{c.t('pricing.org', 'link')}</Link> {c.t('pricing.org', 'after')}
+            <span>{c.t('pricing.org').replace(/ –$/, '\u00a0–')} {c.t('pricing.org', 'after')}</span>
+            <Link to="/contact?topic=org" className="ln-org-link"><MailIcon />{c.t('pricing.org', 'link')}</Link>
           </p>
         )}
         {c.show('pricing.note') && <p className="ln-small">{c.t('pricing.note')}</p>}
