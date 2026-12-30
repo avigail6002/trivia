@@ -214,9 +214,17 @@ function updateIdea(id, q) {
 const deleteIdea = (id, by = null) => Boolean(require('./archive').move('idea_question', Number(id), { reason: 'admin', by }));
 
 // העתקה מהמאגר של המנהלת לרשימה
+// משחק מוכן: עד MAX_QUESTIONS שאלות, כמו כל משחק (ברשימת שאלות אין תקרה)
+const { max_questions: MAX_QUESTIONS } = require('../shared/game-limits.json');
+function checkRoom(pack, total) {
+  if (pack.kind === 'game' && total > Math.max(MAX_QUESTIONS, pack.question_count || 0)) throw fail(`אפשר עד ${MAX_QUESTIONS} שאלות במשחק אחד`);
+}
+const roomFor = (packId, more) => { const p = getPack(packId); checkRoom(p, (p.question_count || 0) + more); };
+
 function copyFromBank(packId, questionIds) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const added = [];
+  roomFor(packId, ids.length);
   for (const id of ids) {
     const q = Q.getQuestion(id);
     if (!q) continue;
@@ -232,6 +240,7 @@ function copyFromBank(packId, questionIds) {
 function addToPack(packId, questionIds) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   const have = new Set(db.prepare('SELECT * FROM idea_questions WHERE pack_id = ?').all(Number(packId)).map(sameKey));
+  const pack = getPack(packId);
   const out = { added: 0, skipped: 0 };
   inTx(() => {
     for (const id of ids) {
@@ -243,6 +252,7 @@ function addToPack(packId, questionIds) {
       insertIdea(packId, q, null, null, row.mode);
       out.added++;
     }
+    if (out.added) checkRoom(pack, (pack.question_count || 0) + out.added);
   });
   return out;
 }
@@ -317,6 +327,7 @@ function savePackEditor(id, body = {}, account = null) {
   if (!title || title.length > 120) throw fail('חסר שם למשחק (עד 120 תווים)');
   const { logo: _l, logo_view: _v, ...settings } = game.readSettings({ settings: body.settings }, null);
   if (!Array.isArray(body.items)) throw fail('חסרות שאלות');
+  checkRoom(pack, body.items.length);
   return inTx(() => {
     const map = new Map();
     const place = db.prepare('UPDATE idea_questions SET sort = ?, chapter = ?, mode = ? WHERE id = ?');
@@ -524,5 +535,5 @@ module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
   packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
-  deleteIdea, copyFromBank, addToPack, copyToBank,
+  roomFor, deleteIdea, copyFromBank, addToPack, copyToBank,
 };

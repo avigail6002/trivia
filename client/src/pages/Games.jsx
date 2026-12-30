@@ -95,28 +95,23 @@ export default function Games() {
     }
   };
 
-  const boosted = ready.filter((p) => p.boosted);   // הוקפצו בניהול – בראש הדף
-  const others = ready.filter((p) => !p.boosted);
   const card = (p, inGroup = false) => <ReadyCard key={p.id} pack={p} inGroup={inGroup} busy={taking === p.id} onTake={() => take(p)} />;
-  // משחקים עם כותרת משותפת (נקבעת בניהול) – מקטע אחד; השאר ברשת הרגילה, לפי הסדר
-  const blocks = (list) => {
-    const out = [];
-    for (const p of list) {
-      const games = p.group ? list.filter((x) => x.group?.id === p.group.id) : [];
-      if (games.length > 1) { if (games[0] === p) out.push({ group: p.group, games }); continue; }
-      if (!out.length || out[out.length - 1].group) out.push({ games: [] });
-      out[out.length - 1].games.push(p);
-    }
-    return out.map((b) => (b.group ? (
-      <section key={`g${b.group.id}`} className={`game-group ${b.games[0].boosted ? 'is-boosted' : ''}`} aria-label={b.group.title}>
+  // הסדר מהניהול (המוקפצים ראשונים). משחקים עם כותרת משותפת – מקטע אחד לרוחב, במקום של הראשון שבהם
+  const mates = (p) => (p.group ? ready.filter((x) => x.group?.id === p.group.id && x.boosted === p.boosted) : []);
+  const readyBlock = (p) => {
+    const games = mates(p);
+    if (games.length < 2) return card(p);
+    if (games[0] !== p) return null;
+    return (
+      <section key={`g${p.group.id}-${p.boosted}`} className={`game-group ${p.boosted ? 'is-boosted' : ''}`} aria-label={p.group.title}>
         <header>
-          <h3>{b.group.title}</h3>
-          {b.games[0].boosted && <BoostTag label={b.games[0].boost_label} />}
-          {b.group.text && <p>{b.group.text}</p>}
+          <h3>{p.group.title}</h3>
+          {p.boosted && <BoostTag label={p.boost_label} />}
+          {p.group.text && <p>{p.group.text}</p>}
         </header>
-        <div className="pack-cards">{b.games.map((p) => card(p, true))}</div>
+        <div className="pack-cards">{games.map((x) => card(x, true))}</div>
       </section>
-    ) : <div key={b.games[0].id} className="pack-cards">{b.games.map((p) => card(p))}</div>));
+    );
   };
 
   return (
@@ -181,8 +176,7 @@ export default function Games() {
             <h2 id="ready-title" tabIndex={-1}>משחקים מוכנים<Count n={ready.length} /></h2>
             <p className="subtitle">ערב שלם, עם שאלות, פרקים ובומים. המשחק נוסף למשחקים שלך, ואפשר לערוך בו הכול</p>
           </header>
-          {blocks(boosted)}
-          {blocks(others)}
+          <div className="pack-cards">{ready.map(readyBlock)}</div>
         </section>
       )}
     </>

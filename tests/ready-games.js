@@ -124,6 +124,46 @@ async function run() {
     check('חזרה לאוטומטי', r.status === 200 && await seen() === '', r.data);
   }
 
+  // תקרת השאלות במשחק (shared/game-limits.json)
+  {
+    const { max_questions: MAX } = require('../shared/game-limits.json');
+    const ids = [];
+    for (let i = 0; i <= MAX; i++) ids.push((await A.post('/api/questions', { text: `תקרה ${i}`, type: 'choice', options: [{ text: 'א', percent: 100 }, { text: 'ב', percent: 0 }] })).data.id);
+    const items = (n) => ids.slice(0, n).map((question_id) => ({ question_id }));
+    r = await A.post('/api/games', { name: 'ענק', items: items(MAX + 1) });
+    check('יותר מהתקרה – נדחה', r.status === 400 && r.data.error.includes(String(MAX)), r.data);
+    r = await A.post('/api/games', { name: 'מלא', items: items(MAX) });
+    check('בדיוק בתקרה – נשמר', r.status === 200, r.data);
+    const big = r.data.id;
+    r = await A.put(`/api/games/${big}`, { name: 'מלא', items: items(MAX + 1) });
+    check('הוספה מעל התקרה בעריכה – נדחית', r.status === 400, r.data);
+    {
+      const raw = new (require('node:sqlite').DatabaseSync)(ENV.DB_FILE);
+      raw.prepare('INSERT INTO game_questions (game_id, question_id, position, chapter) VALUES (?, ?, ?, 1)').run(big, ids[MAX], MAX + 1);
+      raw.close();
+    }
+    r = await A.put(`/api/games/${big}`, { name: 'ישן', items: items(MAX + 1) });
+    check('משחק ישן שכבר מעל התקרה – עדיין נשמר', r.status === 200, r.data);
+    await A.api('DELETE', `/api/games/${big}`);
+    for (const id of ids) await A.api('DELETE', `/api/questions/${id}`);
+    const full = (await admin.post('/api/admin/ideas', { title: 'משחק מלא', kind: 'game', active: false })).data;
+    const list = (await admin.post('/api/admin/ideas', { title: 'רשימה ארוכה', kind: 'list', active: false })).data;
+    {
+      const raw = new (require('node:sqlite').DatabaseSync)(ENV.DB_FILE);
+      const ins = raw.prepare(`INSERT INTO idea_questions (pack_id, text, type, options, sort, created_at) VALUES (?, ?, 'choice', '[{"text":"א","percent":100},{"text":"ב","percent":0}]', ?, '2026-01-01 00:00:00')`);
+      for (let i = 0; i < MAX; i++) { ins.run(full.id, `מ${i}`, i + 1); ins.run(list.id, `ר${i}`, i + 1); }
+      raw.close();
+    }
+    const one = { text: 'עוד אחת', type: 'choice', options: [{ text: 'א', percent: 100 }, { text: 'ב', percent: 0 }] };
+    r = [(await admin.post(`/api/admin/ideas/${full.id}/questions`, one)).status, (await admin.post(`/api/admin/ideas/${list.id}/questions`, one)).status];
+    check('משחק מוכן מלא – לא נוספת שאלה, ורשימת שאלות – בלי תקרה', r[0] === 400 && r[1] < 300, r);
+    const extra = (await admin.get(`/api/admin/ideas/${list.id}`)).data.questions.slice(0, 2).map((q) => q.id);
+    r = await admin.post(`/api/admin/ideas/${full.id}/questions`, { from_library_ids: extra });
+    check('שיוך למשחק מוכן מלא – נדחה', r.status === 400 && (await admin.get(`/api/admin/ideas/${full.id}`)).data.questions.length === MAX, r.data);
+    await admin.api('DELETE', `/api/admin/ideas/${full.id}`);
+    await admin.api('DELETE', `/api/admin/ideas/${list.id}`);
+  }
+
   // סדר והקפצה (ניהול ← רשימות רעיונות)
   const mk = async (title, extra = {}) => (await admin.post('/api/admin/ideas', { title, ...extra })).data;
   const L = [await mk('פסח'), await mk('חנוכה'), await mk('פורים'), await mk('כבוי', { active: false })];

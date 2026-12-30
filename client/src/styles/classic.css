@@ -487,6 +487,15 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .item.drop-after::after { bottom: -6px; }
 .empty-li.drop-here { border: 2px dashed var(--gold); border-radius: var(--radius); background: var(--gold-pale); color: var(--navy); }
 /* צמצום פרקים וגרירת פרק שלם */
+.game-time { display: inline-block; margin-inline-start: 12px; color: var(--muted); font: 500 .98rem var(--font-body); white-space: nowrap; }
+.game-time::before { content: ''; display: inline-block; width: 1px; height: 14px; margin-inline-end: 12px; vertical-align: -1px; background: #C9D0DC; }
+.game-long { margin: 6px 0 8px; color: #8A4B08; }
+@media (max-width: 640px) {
+  .items-head { flex-wrap: wrap; gap: 10px; }
+  .items-head h2 { flex: 1 1 100%; }
+  .game-time { display: block; margin: 2px 0 0; }
+  .game-time::before { display: none; }
+}
 .items-head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ch-handle { cursor: grab; color: var(--gold-soft); font-weight: 900; letter-spacing: -2px; padding: 4px 2px; user-select: none; }
 .ch-handle:hover { color: var(--gold); }
@@ -2188,6 +2197,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .game-kind-cards .choice input { top: 10px; inset-inline-start: 10px; }
 .game-kind-cards .choice b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-kind-cards .choice small { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
+@media (max-width: 560px) { .game-kind-cards { grid-template-columns: 1fr; } }
 .team-settings-note { margin: 4px 0 0; }
 
 /* לוח המנחה */
@@ -2848,7 +2858,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .group-row .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* ---------- כרטיס של משחק מוכן (pages/Games.jsx) ---------- */
-.pack-cards:has(> .ready-card) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
+.pack-cards:has(> :is(.ready-card, .game-group)) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
 .ready-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(20,32,58,.08), 0 12px 30px rgba(20,32,58,.1); transition: transform .28s cubic-bezier(.2,.8,.3,1), box-shadow .28s; }
 .rc-top { position: relative; aspect-ratio: 360 / 176; overflow: hidden; background: #14233F; }
 .pack-cover { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: transform .6s cubic-bezier(.2,.8,.3,1); }
@@ -2906,20 +2916,23 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .ready-games { display: grid; gap: 24px; margin-top: 46px; padding-top: 34px; border-top: 1px solid #D9DEE9; }
 .ready-games > .games-head { margin: 0; }
 .ready-games :is(.pack-cards, .game-group) { margin: 0; min-width: 0; }
+/* הכול ברשת אחת: קבוצה עם כותרת תופסת שורה שלמה, והכרטיסים שאחריה ממלאים מקום שנשאר ריק לפניה */
+.ready-games > .pack-cards { grid-auto-flow: dense; }
+.ready-games > .pack-cards > .game-group { grid-column: 1 / -1; }
 .game-group .rc-body { padding: 16px 18px 18px; }
 .games-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .games-empty p { flex: 1 1 320px; margin: 0; text-wrap: pretty; }
 
 /* משחק מוכן יחיד בשורה: כרטיס לרוחב, במקום כרטיס צר לצד שטח ריק */
 @media (min-width: 761px) {
-  .ready-games > .pack-cards:has(> .ready-card:only-child) { grid-template-columns: 1fr; }
-  .ready-games > .pack-cards > .ready-card:only-child { flex-direction: row; }
-  .ready-card:only-child .rc-top { flex: 0 0 44%; aspect-ratio: auto; min-height: 250px; }
-  .ready-card:only-child .pack-cover { position: absolute; inset: 0; object-position: 50% 60%; }
-  .ready-card:only-child .rc-top::after { inset: 0 auto 0 0; width: 4px; height: auto; background: linear-gradient(#FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8); }
-  .ready-card:only-child .rc-body { justify-content: center; padding: 26px 32px; }
-  .ready-card:only-child .rc-body h3 { font-size: 1.75rem; }
-  .ready-card:only-child .rc-take { width: auto; min-width: 230px; margin-top: 8px; }
+  .ready-games > .pack-cards > .ready-card:only-of-type { grid-column: 1 / -1; }
+  .ready-games > .pack-cards > .ready-card:only-of-type { flex-direction: row; }
+  .ready-games > .pack-cards > .ready-card:only-of-type .rc-top { flex: 0 0 44%; aspect-ratio: auto; min-height: 250px; }
+  .ready-games > .pack-cards > .ready-card:only-of-type .pack-cover { position: absolute; inset: 0; object-position: 50% 60%; }
+  .ready-games > .pack-cards > .ready-card:only-of-type .rc-top::after { inset: 0 auto 0 0; width: 4px; height: auto; background: linear-gradient(#FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8); }
+  .ready-games > .pack-cards > .ready-card:only-of-type .rc-body { justify-content: center; padding: 26px 32px; }
+  .ready-games > .pack-cards > .ready-card:only-of-type .rc-body h3 { font-size: 1.75rem; }
+  .ready-games > .pack-cards > .ready-card:only-of-type .rc-take { width: auto; min-width: 230px; margin-top: 8px; }
 }
 
 /* הכרטיס של משחק שלי (components/GameCard.jsx) */

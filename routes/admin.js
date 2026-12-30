@@ -869,6 +869,7 @@ router.post('/ideas/:id/questions', handle((req, res) => {
   const { q, errors } = Q.validate(input);
   if (errors.length) throw bad(errors.join(' · '));
   // שאלת מספר / מילה במשחק מוכן: האופן שלה (mode), וסוג קבוצתי ישן – באופן team
+  ideas.roomFor(pack.id, 1);
   const id = ideas.insertIdea(pack.id, q, null, null, input.mode ?? body.mode ?? Q.legacyType(input.type).mode);
   log(req, 'idea_question_create', `idea_pack:${pack.id}`, { id, text: q.text });
   res.status(201);

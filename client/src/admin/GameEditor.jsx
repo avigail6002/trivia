@@ -12,6 +12,8 @@ import {
 } from './heat.js';
 import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
 import LogoPicker from './LogoPicker.jsx';
+import { gameMinutes, minutesText } from './duration.js';
+import { max_questions as MAX_QUESTIONS } from '../../../shared/game-limits.json';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { EditMark } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -419,6 +421,11 @@ export default function GameEditor({ pack = false }) {
   // הוספת שאלות לפרק chKey, במקום index בתוכו (ריק = סוף הפרק). ברירת המחדל: סוף הפרק האחרון
   const addQuestions = (qs, chKey = chapters[chapters.length - 1].key, chs = chapters, index = null) => {
     if (!qs.length) return null;
+    const room = MAX_QUESTIONS - items.length;
+    if (qs.length > room) {
+      toast(room > 0 ? `אפשר עד ${MAX_QUESTIONS} שאלות במשחק. נשאר מקום ל-${room}` : `הגעתם ל-${MAX_QUESTIONS} שאלות, המספר המרבי במשחק אחד`, 'error');
+      return null;
+    }
     const added = qs.map((q) => makeItem(q, chKey, Boolean(settings.teams && chs.find((c) => c.key === chKey)?.team)));
     const chIts = items.filter((i) => i.ch === chKey);
     const at = index != null && index < chIts.length ? items.indexOf(chIts[index]) : items.length;
@@ -536,7 +543,7 @@ export default function GameEditor({ pack = false }) {
     const need = Math.max(0, ELIM_PER_CHAPTER - have);
     const picked = freeElim.slice(0, need);
     const chs = fill ? chapters : [...chapters, newChapter()];
-    addQuestions([...picked, freeBooms[0]], chs[chs.length - 1].key, chs);
+    if (!addQuestions([...picked, freeBooms[0]], chs[chs.length - 1].key, chs)) return;
     const where = fill && last.items.length ? `פרק ${last.index + 1} הושלם` : `נוסף פרק ${fill ? last.index + 1 : chapters.length + 1}`;
     if (picked.length < need) toast(`${where}, אבל היו במאגר רק ${picked.length} שאלות הדחה פנויות`, 'error');
     else toast(`${where}: ${picked.length} שאלות הדחה + בום 💥`);
@@ -755,6 +762,7 @@ export default function GameEditor({ pack = false }) {
   const flowChapters = groups.map((g) => ({ number: g.index + 1, title: g.title || '' }));
   const warnCount = groups.filter((g) => g.items.length && !g.ok).length;
 
+  const minutes = gameMinutes(items, { chapters: groups.filter((g) => g.items.length).length, autoplay: settings.autoplay });
   const toFill = items.filter((it) => it.question?.needs_edit);
 
   if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <p className="subtitle">טוען…</p>;
@@ -963,7 +971,10 @@ export default function GameEditor({ pack = false }) {
 
           <section className="card items-card">
             <div className="items-head">
-              <h2>פרקים ושאלות <small>({items.length})</small></h2>
+              <h2>
+                פרקים ושאלות <small>({items.length}{items.length > MAX_QUESTIONS * 0.8 && ` מתוך ${MAX_QUESTIONS}`})</small>
+                {minutes > 0 && <span className="game-time" title="הערכה לפי זמני המענה, סוגי השאלות והפסקות קצרות ביניהן. בפועל זה תלוי בקצב שלכם">{minutesText(minutes)}</span>}
+              </h2>
               <div className="items-head-actions">
                 {chapters.length > 1 && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={collapseAll} title="נוח לגרירת פרקים ולמבט על כל הערב">
@@ -976,6 +987,7 @@ export default function GameEditor({ pack = false }) {
                 >🎲 בניית פרק אוטומטית</button>
               </div>
             </div>
+            {minutes > 90 && <p className="game-long">זה משחק ארוך. לערב אחד מתאימים בדרך כלל 20 עד 40 שאלות, ואפשר גם לחלק לשני משחקים.</p>}
             <p className="hint">
               לכל פרק בוחרים: <b>🎯 עם הדחות</b> – בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק (מומלץ: 6 שאלות ואז בום);
               או <b>🎲 בלי הדחות</b> – כולם עונים על הכול, ולכל בום מוגרלים שחקנים. אפשר כמה בומים בפרק (בום באמצע הפרק הוא דו־קרב בונוס), ואפשר פרק בלי בום.

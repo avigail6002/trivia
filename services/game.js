@@ -107,6 +107,8 @@ const REVEAL_ANIM_MS = 8100;
 const ELIM_MS_EACH = 500, ELIM_MS_MIN = 5000, ELIM_MS_MAX = 10000;
 const elimHoldMs = (count) => Math.min(ELIM_MS_MAX, Math.max(ELIM_MS_MIN, count * ELIM_MS_EACH));
 
+const MAX_QUESTIONS = require('../shared/game-limits.json').max_questions;
+
 class GameError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -3178,10 +3180,12 @@ const foreignTo = (g) => {
   return (row) => row.owner_id !== g.owner_id && !has.has(row.id) && !isAdminAcc(row.owner_id);
 };
 // ownerId – רק שאלות של החשבון הזה. foreign – (שאלה) => true: שאלה של לקוח אחר, שאסור לשים במשחק
-function readItems(body, ownerId = null, foreign = null) {
+// have – כמה שאלות כבר יש במשחק: משחק ישן שעבר את התקרה עדיין נשמר, כל עוד לא מוסיפים לו
+function readItems(body, ownerId = null, foreign = null, have = 0) {
   let raw = Array.isArray(body.items) ? body.items : null;
   if (!raw && Array.isArray(body.question_ids)) raw = body.question_ids.map((qid) => ({ question_id: qid }));
   if (!raw) return null;
+  if (raw.length > Math.max(MAX_QUESTIONS, have)) throw new GameError(`אפשר עד ${MAX_QUESTIONS} שאלות במשחק אחד. אפשר לחלק אותן לשני משחקים`);
   const seen = new Set();
   const getQ = db.prepare('SELECT * FROM questions WHERE id = ?');
   return raw.map((r) => {
@@ -3310,7 +3314,7 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
   const titles = readChapters(body, current);
-  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current));
+  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0);
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
   if (newItems && newItems.some((it) => it.legacy_team) && (body.settings || {}).teams == null) set.teams = true;
   // ניחוש קבוצתי – רק במשחק עם קבוצות (כולל פריטים קיימים כשרק ההגדרה משתנה)
