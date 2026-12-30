@@ -2739,7 +2739,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   @starting-style { select:open::picker(select) { opacity: 0; transform: translateY(-6px); } }
   select option { padding: 9px 12px; border-radius: 9px; color: var(--navy); gap: 8px; }
   select option:hover, select option:focus-visible { background: linear-gradient(to left, #FFF1E2, #FDFAF7 50%, #E6F3FC); outline: none; }
-  select option::checkmark { color: #E8590C; }
+  select option::checkmark { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23E8590C' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); align-self: center; line-height: 0; }
   select option:disabled { color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { select::picker(select) { transition: none; } }
