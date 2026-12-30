@@ -419,29 +419,24 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .gc-summary { margin: 0; font-weight: 600; color: var(--navy); }
 
 /* פס רצף המשחק */
-.flow-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.flow-card { padding: 16px 20px 14px; margin-bottom: 18px; }
+.flow-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 12px; }
+.flow-card-head h2 { margin: 0; font-size: 1.2rem; }
+.flow-sum { color: var(--muted); }
+.flow-strip { display: grid; gap: 10px; }
+.flow-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
+.flow-chapter { display: grid; line-height: 1.35; min-width: 0; }
+.flow-chapter b { color: var(--gold); font-size: .9rem; }
+.flow-chapter span { color: var(--navy); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-dots { display: flex; flex-wrap: wrap; gap: 6px; }
 .flow-dot {
-  width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-size: .9rem;
-  border: 1px solid var(--gold-soft); background: #fff; color: var(--navy); padding: 0; cursor: default; font-family: var(--font-body);
+  width: 42px; height: 48px; padding: 5px 0 3px; display: grid; justify-items: center; align-content: space-between; border: 1px solid var(--line); border-radius: 11px;
+  background: #fff; color: var(--navy); font-family: var(--font-body); font-size: 1.1rem; line-height: 1.1; cursor: pointer; transition: var(--soft);
 }
-button.flow-dot[tabindex="0"] { cursor: pointer; }
-.flow-dot .flow-n { font-size: .8rem; font-weight: 700; color: var(--muted); }
-.flow-dot.type-number { background: var(--ice-pale); border-color: #9CC3EC; }
-.flow-dot.type-boom { background: #FFE9E2; border-color: #FFB29E; }
-.flow-dot.type-poll { background: #F5F0FB; border-color: #D4C5EA; }
-.flow-dot.type-mines { background: linear-gradient(90deg, #FFF1E6, #EAF3FC); border-color: #9CC3EC; }   /* שדה מוקשים – אש וקרח */
-.flow-dot.played { opacity: .4; }
-.flow-dot.current { box-shadow: 0 0 0 2px var(--gold); }
-.flow-chapter {
-  font-size: .8rem; font-weight: 700; color: var(--gold); padding: 0 6px; margin-inline-start: 6px;
-  border-inline-start: 2px solid var(--gold-soft); white-space: nowrap; max-width: 20em; overflow: hidden; text-overflow: ellipsis;
-}
-.flow-strip .flow-chapter:first-child { margin-inline-start: 0; }
-.flow-strip.compact .flow-dot { width: 22px; height: 22px; border-radius: 5px; font-size: .8rem; }
-.flow-strip.compact .flow-n { font-size: .8rem; }
-.flow-card { padding: 14px 18px; margin-bottom: 18px; }
-.flow-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; color: var(--navy); }
-.flow-legend { font-size: .8rem; color: var(--muted); }
+.flow-dot:hover { border-color: var(--gold-soft); box-shadow: 0 3px 10px rgba(30, 42, 68, .1); }
+.flow-dot b { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.flow-dot.played { opacity: .45; }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 0; font-size: .84rem; color: var(--muted); }
 
 /* ---------- עורך המשחק ---------- */
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
@@ -516,15 +511,11 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .item.drop-after::after { bottom: -6px; }
 .empty-li.drop-here { border: 2px dashed var(--gold); border-radius: var(--radius); background: var(--gold-pale); color: var(--navy); }
 /* צמצום פרקים וגרירת פרק שלם */
-.game-time { display: inline-block; margin-inline-start: 12px; color: var(--muted); font: 500 .98rem var(--font-body); white-space: nowrap; }
-.game-time::before { content: ''; display: inline-block; width: 1px; height: 14px; margin-inline-end: 12px; vertical-align: -1px; background: #C9D0DC; }
 .game-long { margin: 6px 0 8px; color: #8A4B08; }
 @media (max-width: 640px) {
   .items-head { flex-wrap: wrap; gap: 10px; }
   .items-head h2 { flex: 1 1 100%; }
-  .game-time { display: block; margin: 2px 0 0; }
-  .game-time::before { display: none; }
-}
+    }
 .items-head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ch-handle { cursor: grab; color: var(--gold-soft); font-weight: 900; letter-spacing: -2px; padding: 4px 2px; user-select: none; }
 .ch-handle:hover { color: var(--gold); }
@@ -1812,7 +1803,6 @@ a.badge.mail-gone { text-decoration: none; }
   .row-in-group .pack-order { padding-inline-start: 0; }
 }
 .pack-card h3 { font-size: 1.2rem; font-family: var(--font-head); color: var(--navy); margin: 0; }
-.pack-card .flow-strip { max-width: 100%; }
 .table tbody tr.row-selected { background: var(--gold-pale); }
 .table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--navy); }
 .btn-link.crumbs { text-decoration: none; padding: 0; }
@@ -2250,7 +2240,6 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .tk-sw.is-auto { background: #F3F1EC; border-color: #D9D3C6; border-style: dashed; }
 
 /* עורך המשחק */
-.flow-dot.is-team { background: linear-gradient(90deg, #EAF3FC, #FFF1E6); border-color: #F2B68A; }
 .item.is-team { border-inline-start-color: #FF8A1F; background: linear-gradient(to left, #FFF4EA, #fff 35%, #fff 75%, #EEF5FD); }
 .role-label.team { color: #A2470F; }
 .pool-list li.pool-team { background: linear-gradient(to left, #FFF4EA, #fff 50%); }
@@ -3292,3 +3281,46 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 @media (prefers-reduced-motion: reduce) { .loading i { animation: loading-in .4s ease-out .35s backwards, loading-breathe 1.8s ease-in-out .75s infinite alternate !important; } }
 @keyframes loading-breathe { to { opacity: .35; } }
 .sx-loading .loading i { width: 60px; height: 60px; }   /* מסך ההקרנה */
+
+/* ---------- עריכת משחק: שם בכותרת, שורות רגועות ---------- */
+.game-name { display: flex; align-items: center; gap: 6px; max-width: 640px; margin: 0 -11px 0 0; }
+.game-name input { flex: 0 1 auto; field-sizing: content; min-width: 7em; max-width: 100%; padding: 2px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent;
+  color: var(--navy); font: 900 2rem/1.3 var(--font-head); text-overflow: ellipsis; transition: var(--soft); }
+.game-name input:hover, .game-name input:focus, .game-name input:placeholder-shown { border-color: var(--line); background: #fff; }
+.game-name i { color: var(--muted); font-style: normal; cursor: pointer; }
+.set-card:not(.has-tags) { padding: 0; }
+.set-card:not(.has-tags) .set-fold { border: 0; border-radius: inherit; padding: 16px 20px; }
+.set-card:not(.has-tags) .set-body { padding-inline: 20px; }
+.items-help { margin: 8px 0 4px; padding: 14px 18px; display: grid; gap: 8px; list-style: none; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); font-size: .92rem; }
+.items-help b { color: var(--navy); margin-inline-end: 6px; }
+.item, .item.type-number, .item.type-poll, .item.type-mines { border-inline-start: 1px solid var(--line); background: #fff; padding: 10px 12px; }
+.item.type-boom, .item.type-mines { border-inline-start: 3px solid var(--boil); background: linear-gradient(to left, #FFF3EE, #fff 30%); }
+.item.is-team { border-inline-start: 1px solid var(--line); }
+.item.selected, .item.has-stop { background: #fff; }
+.item .drag-handle { width: auto; margin-inline-end: 2px; font-size: .8rem; }
+:is(.item, .pool-list) .type-badge { padding: 0; border: 0; background: none; color: var(--muted); font-weight: 500; }
+.item-meta { gap: 6px 14px; }
+.item-tools .icon-btn, .item .edit-btn { color: var(--muted); }
+.item-mode .cat-multi-btn { min-height: 30px; padding: 2px 10px; font-size: .84rem; border-radius: 9px; width: auto; min-width: 0; gap: 8px; }
+.item .chapter-fin { padding: 0; border: 0; background: none; color: var(--muted); font-weight: 500; }
+.mode-why { display: block; color: var(--muted); font-size: .8rem; }
+.mode-demo { display: block; margin-top: 4px; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--navy); font-size: .9rem; }
+.item .boom-settings { background: none; }
+@media (hover: hover) and (min-width: 901px) {
+  .item-tools .icon-btn, .item .edit-btn { opacity: .45; }
+  .item:hover :is(.item-tools .icon-btn, .edit-btn), .item:focus-within :is(.item-tools .icon-btn, .edit-btn) { opacity: 1; }
+}
+.editor-savebar { position: sticky; bottom: 14px; z-index: 20; justify-content: space-between; padding: 10px 12px 10px 12px; padding-inline-start: 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .95); box-shadow: 0 10px 30px rgba(30, 42, 68, .14); }
+@media (max-width: 960px) { .editor-savebar { display: none; } }
+@media (max-width: 640px) {
+  .game-name input { font-size: 1.5rem; }
+  .flow-row { grid-template-columns: minmax(0, 1fr); }
+  .flow-chapter { display: flex; gap: 8px; align-items: baseline; }
+  .item .drag-handle { display: none; }
+  .item .item-text { flex: 1 1 calc(100% - 45px); }
+  .flow-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .flow-dot { width: auto; }
+  .chapter-head :is(.chapter-title, .ch-break, .chapter-mode, .chapter-status) { order: 1; }
+  .chapter-title { flex: 1 1 100%; }
+  .chapter-tools { margin-inline-start: auto; }
+}

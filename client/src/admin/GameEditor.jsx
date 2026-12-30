@@ -144,6 +144,7 @@ export default function GameEditor({ pack = false }) {
   const [sheet, setSheet] = useState(false);    // בטלפון: "הוספת שאלות" נפתחת על כל המסך
   const pool = useMemo(() => (pack ? allPool.filter((q) => (q.id < 0) === (poolSrc === 'mine')) : allPool), [pack, allPool, poolSrc]);
   const [formQ, setFormQ] = useState(null); // טופס שאלה מתוך עורך המשחק: null = סגור, {} = חדשה, שאלה = עריכה
+  const [helpOpen, setHelpOpen] = useState(false);
   const [loaded, setLoaded] = useState(isNew);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -881,11 +882,17 @@ export default function GameEditor({ pack = false }) {
       <div className="page-head">
         <div>
           <p className="crumbs">{pack ? <Link to="/admin/ideas">משחקים מוכנים</Link> : <Link to="/games">משחקים</Link>} ‹</p>
-          <h1>{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
+          {/* שם המשחק הוא הכותרת, ועורכים אותו במקום – בלי שדה נוסף מתחת */}
+          <h1 className="sr-only">{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
+          <label className="game-name" title="לחיצה לעריכת השם">
+            <span className="sr-only">שם המשחק</span>
+            <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="איך נקרא למשחק?" />
+            <i aria-hidden="true">✎</i>
+          </label>
           <p className="subtitle">
-            {pack && <><span className={`badge ${meta.active ? 'free-badge' : 'wait-badge'}`}>{meta.active ? 'מפורסם ללקוחות' : 'לא מפורסם'}</span> · </>}
-            {!isNew && !pack && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span> · </>}
-            {modeSummary(items) || 'עוד אין שאלות'}
+            {pack && <><span className={`badge ${meta.active ? 'free-badge' : 'wait-badge'}`}>{meta.active ? 'מפורסם ללקוחות' : 'לא מפורסם'}</span></>}
+            {!isNew && !pack && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span></>}
+            {isNew && 'נותנים שם, בוחרים שאלות ושומרים'}
             {!isNew && !pack && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
         </div>
@@ -919,23 +926,23 @@ export default function GameEditor({ pack = false }) {
       {items.length > 0 && (
         <div className="card flow-card">
           <div className="flow-card-head">
-            <b>רצף הערב</b>
-            <span className="flow-legend">{GAME_TYPES.map((t) => `${QTYPES[t].icon} ${QTYPES[t].label}`).join(' · ')}{settings.teams ? ` · ${MODES.team.icon} ${MODES.team.label}` : ''} · כל פרק – עם הדחות או בלי</span>
+            <h2>רצף הערב</h2>
+            <span className="flow-sum">
+              {modeSummary(items)}{items.length > MAX_QUESTIONS * 0.8 && ` מתוך ${MAX_QUESTIONS}`}
+              {minutes > 0 && <span title="הערכה לפי זמני המענה, סוגי השאלות והפסקות קצרות ביניהן. בפועל זה תלוי בקצב שלכם"> · {minutesText(minutes)}</span>}
+            </span>
           </div>
           <FlowStrip
             items={flowItems} chapters={flowChapters}
             onPick={(i, it) => revealItem(it)}
           />
+          {minutes > 90 && <p className="game-long">זה משחק ארוך. לערב אחד מתאימים בדרך כלל 20 עד 40 שאלות, ואפשר גם לחלק לשני משחקים.</p>}
         </div>
       )}
 
       <div className="editor-grid">
         <div className="editor-main">
-          <section className="card">
-            <div className="field">
-              <label htmlFor="g_name">שם המשחק</label>
-              <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
-            </div>
+          <section className={`card set-card ${pack ? 'has-tags' : ''}`}>
             {pack && <TagFields value={tags} onChange={setTags} />}
 
             {/* ההגדרות מקופלות לשורה אחת עם תקציר – השאלות מופיעות מיד מתחת */}
@@ -1087,11 +1094,9 @@ export default function GameEditor({ pack = false }) {
 
           <section className="card items-card">
             <div className="items-head">
-              <h2>
-                פרקים ושאלות <small>({items.length}{items.length > MAX_QUESTIONS * 0.8 && ` מתוך ${MAX_QUESTIONS}`})</small>
-                {minutes > 0 && <span className="game-time" title="הערכה לפי זמני המענה, סוגי השאלות והפסקות קצרות ביניהן. בפועל זה תלוי בקצב שלכם">{minutesText(minutes)}</span>}
-              </h2>
+              <h2>פרקים ושאלות</h2>
               <div className="items-head-actions">
+                <button type="button" className="btn btn-ghost btn-sm" aria-expanded={helpOpen} aria-controls="items-help" onClick={() => setHelpOpen((o) => !o)}>איך עורכים?</button>
                 {chapters.length > 1 && (
                   <button type="button" className="btn btn-ghost btn-sm" onClick={collapseAll} title="נוח לגרירת פרקים ולמבט על כל הערב">
                     {allCollapsed ? '▾ פתיחת כל הפרקים' : '◂ צמצום כל הפרקים'}
@@ -1103,25 +1108,24 @@ export default function GameEditor({ pack = false }) {
                 >🎲 בניית פרק אוטומטית</button>
               </div>
             </div>
-            {minutes > 90 && <p className="game-long">זה משחק ארוך. לערב אחד מתאימים בדרך כלל 20 עד 40 שאלות, ואפשר גם לחלק לשני משחקים.</p>}
-            <p className="hint">
-              לכל פרק בוחרים: <b>🎯 עם הדחות</b> – בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק (מומלץ: 6 שאלות ואז בום);
-              או <b>🎲 בלי הדחות</b> – כולם עונים על הכול, ולכל בום מוגרלים שחקנים. אפשר כמה בומים בפרק (בום באמצע הפרק הוא דו־קרב בונוס), ואפשר פרק בלי בום.
-              גררו שאלות (גם בין פרקים, וגם מהמאגר למקום מסוים) או השתמשו בחיצים. ✂ ליד שאלה – פרק חדש מהשאלה הזו.
-              לחיצה על שאלה מסמנת אותה 📍 – שאלות שמוסיפים (＋ ב"הוספת שאלות" או "שאלה חדשה") ייכנסו אחריה.
-              ▾ ליד פרק – צמצום; ⋮⋮ – גרירת הפרק כולו למקום אחר.
-              {warnCount > 0 && <> · <span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></>}
-            </p>
+            <Fold id="items-help" open={helpOpen} keep>
+              <ul className="items-help">
+                <li><b>פרק עם הדחות</b> בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום. מומלץ 6 שאלות ואז בום.</li>
+                <li><b>פרק בלי הדחות</b> כולם עונים על הכול. לכל בום מוגרלים שחקנים, והמנצח בפרק נקבע לפי הניקוד.</li>
+                <li><b>שינוי הסדר</b> גוררים שאלה או פרק שלם, או לוחצים על החיצים. אפשר לגרור לכאן גם מ"הוספת שאלות".</li>
+                <li><b>הוספה באמצע</b> לוחצים על מספר השאלה, ומה שמוסיפים נכנס אחריה.</li>
+                <li><b>פיצול פרק</b> ✂ ליד שאלה פותח ממנה פרק חדש.</li>
+              </ul>
+            </Fold>
+            {warnCount > 0 && <p className="hint"><span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></p>}
 
             {groups.map((g) => {
               const chItems = g.items;
-              const last = lastBoomOf(g);
               const dropHere = dropAt?.ch === g.key ? dropAt.index : null; // מקום ההכנסה של שאלה שנגררת מהמאגר
               const isCol = collapsed.has(g.key);
               const firstNo = counter + 1; // מספר השאלה הראשונה בפרק (למצב מצומצם)
               if (isCol) counter += chItems.length; // המספור ממשיך גם כשהפרק מצומצם
               const chDropCls = chDrop?.key === g.key ? `ch-drop-${chDrop.after ? 'after' : 'before'}` : '';
-              let qNo = 0;
               return (
                 <div
                   key={g.key}
@@ -1233,17 +1237,13 @@ export default function GameEditor({ pack = false }) {
                     </button>
                   )}
                   <Fold className="chapter-body">{!isCol && <>
-                  <p className="hint chapter-explain">
+                  {/* עם / בלי הדחות מוסבר פעם אחת ב"איך עורכים?"; פרק קבוצתי שונה מהרגיל ולכן מוסבר במקום */}
+                  {(g.team || g.teamOnly) && <p className="hint chapter-explain">
                     {g.team
-                      ? <>🔥❄ <b>פרק קבוצתי</b>: כל שאלה היא סבב אש נגד קרח – ציון הקבוצה = ממוצע הנקודות של חבריה (מי שלא ענה = 0), והגבוה מנצח בסבב. אין הדחות.
-                        כל מי שענה מקבל בטבלת הערב את ציון הקבוצה שלו (לא את הנקודות האישיות). לבום / לשדה המוקשים עולים נציגים מכל קבוצה; המנצח מקבל בונוס אישי והסבב נזקף לקבוצה.</>
-                      : g.teamOnly
-                      ? <>🔥❄ <b>פרק קבוצתי</b>: רק ניחושים קבוצתיים – אין הדחות ואין מנצח בפרק. במסך סוף הפרק מוצגת תוצאת הקבוצות.</>
-                      : g.elim
-                      ? (last ? <>ההדחות מצמצמות את השחקנים עד ש-<b>{finOf(last.question_id)}</b> מגיעים לבום האחרון, והוא מכריע את המנצח בפרק.</> : 'אין בפרק שאלת בום – לא יהיו הדחות, והמנצח בפרק לפי הניקוד.')
-                      : <>אין הדחות: כולם עונים על כל השאלות. בכל בום – דו־קרב בין שחקנים מוגרלים, והזוכה מקבל בונוס. <b>המנצח בפרק – לפי הניקוד בפרק</b> (כולל בונוסי הבום).</>}
-                    {!g.teamOnly && !g.team && g.teams > 0 && <> הניחושים הקבוצתיים 🔥❄ לא מדיחים ולא נספרים בניקוד הפרק – רק בטבלת הערב.</>}
-                  </p>
+                      ? <>כל שאלה היא סבב אש נגד קרח: ציון הקבוצה הוא ממוצע הנקודות של חבריה (מי שלא ענה = 0), והגבוה מנצח בסבב. אין הדחות.
+                        כל מי שענה מקבל בטבלת הערב את ציון הקבוצה. לבום ולשדה המוקשים עולים נציגים מכל קבוצה.</>
+                      : <>רק ניחושים קבוצתיים: אין הדחות ואין מנצח בפרק. בסוף הפרק מוצגת תוצאת הקבוצות.</>}
+                  </p>}
                   {g.warnings.length > 0 && (
                     <ul className="chapter-warn">{g.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
                   )}
@@ -1254,15 +1254,13 @@ export default function GameEditor({ pack = false }) {
                       const isM = qtype(it) === 'mines';   // שדה מוקשים – סוג של בום
                       const isT = isTeamKind(qtype(it));   // ניחוש קבוצתי – לא שאלת הדחה ולא בום
                       const isOpen = isOpenKind(it.question?.type);   // שאלת מספר / מילה – בוחרים לה אופן
-                      if (!isB && !isT) qNo += 1;
                       const decider = isB && isDecider(g, it);
-                      const beforeLast = last && k < g.lastBoom;
                       const kindWord = isM ? 'שדה מוקשים' : isOpen ? `בום ${baseType(it.question?.type) === 'word' ? 'מילה' : 'מספר'}` : 'בום';
                       const role = isT
                         ? (k > g.lastBoom && g.lastBoom >= 0 && g.elim ? 'ניחוש קבוצתי · ⚠ אחרי הבום האחרון' : 'ניחוש קבוצתי · 🔥 אש נגד קרח ❄ · לא מדיח')
                         : isB
                         ? (decider ? (g.endsWithBoom ? `${kindWord} · מכריע את המנצח בפרק` : `${kindWord} · ⚠ יש אחריו שאלות – ראו אזהרה`) : g.elim ? `${kindWord} · דו־קרב בונוס (הפרק ממשיך)` : `${kindWord} · דו־קרב בין מוגרלים`)
-                        : g.elim && beforeLast ? `שאלת הדחה ${qNo} מתוך ${g.elimQs}` : `שאלה ${qNo}`;
+                        : '';   // שאלה רגילה: המספר והסוג מספיקים
                       const fin = finOf(it.question_id);
                       const def = defOf(it.question_id);
                       const finOwn = boomFin[it.question_id] != null && fin !== def && fin !== 'all'; // שונה מברירת המחדל (של המשחק / של השאלה)
@@ -1288,42 +1286,46 @@ export default function GameEditor({ pack = false }) {
                           stop={stops.has(it.question_id)} auto={settings.autoplay}
                           onStop={() => toggleStop(it.question_id)}
                           onEdit={() => editQuestion(it.question)}
-                        >
-                          {isOpen && <ModePick it={it} teams={Boolean(settings.teams)} onChange={(m) => setMode(it.key, m)} />}
-                          {isB && (
-                            <div className="boom-settings">
-                              <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : g.team ? 'כמה שחקנים עולים מכל קבוצה' : 'כמה שחקנים משתתפים בדו־קרב'}>
-                                {isM ? '💣' : '💥'} {decider ? (isM ? 'לשדה עולים' : 'לבום מגיעים') : g.team ? 'מכל קבוצה עולים' : 'בדו־קרב'}
-                                {fin === 'all' ? <b>כל השחקנים</b> : (
-                                  <input
-                                    type="number" min="1" max={finMaxOf(it.question)} value={boomFin[it.question_id] ?? def}
-                                    onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
-                                  />
-                                )}
-                                {fin === 'all' ? '' : 'שחקנים'}
-                                {isM && (
-                                  <span className="seg small" role="radiogroup" aria-label="מי משחק בשדה המוקשים" style={{ marginInlineStart: 6 }}>
-                                    <button type="button" role="radio" aria-checked={fin !== 'all'} className={fin !== 'all' ? 'on' : ''}
-                                      title="רק מספר השחקנים שנקבע (נציגים / מוגרלים)"
-                                      onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}>🎯 נציגים</button>
-                                    <button type="button" role="radio" aria-checked={fin === 'all'} className={fin === 'all' ? 'on' : ''}
-                                      title="כל השחקנים משחקים בתורות – מתאים למשחק קטן"
-                                      onClick={(e) => { e.preventDefault(); setBoomFin((m) => ({ ...m, [it.question_id]: 'all' })); }}>👥 כולם</button>
-                                  </span>
-                                )}
-                                {finOwn && (
-                                  <button
-                                    type="button" className="fin-reset" title={`חזרה לברירת המחדל ${isM ? 'של השאלה' : 'של המשחק'} (${def})`}
-                                    onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}
-                                  >↺ {def}</button>
-                                )}
-                              </label>
-                              {!decider && fin !== 'all' && (
-                                <BoomPick
-                                  d={boomDraw[it.question_id]} n={fin} noList={pack} players={allPlayers} mid={g.elim} perTeam={g.team}
-                                  onChange={(next) => setBoomDraw((m) => ({ ...m, [it.question_id]: next }))}
-                                />
+                          extra={(isOpen || isB) && (
+                            <>
+                              {isOpen && <ModePick it={it} teams={Boolean(settings.teams)} onChange={(m) => setMode(it.key, m)} />}
+                              {isB && (
+                                <label className="chapter-fin" title={decider ? `כמה שחקנים יגיעו ל${isM ? 'שדה המוקשים' : 'בום'}. ההדחות בשאלות הפרק מחושבות לפי המספר הזה` : g.team ? 'כמה שחקנים עולים מכל קבוצה' : 'כמה שחקנים משתתפים בדו־קרב'}>
+                                  {isM ? '💣' : '💥'} {decider ? (isM ? 'לשדה עולים' : 'לבום מגיעים') : g.team ? 'מכל קבוצה עולים' : 'בדו־קרב'}
+                                  {fin === 'all' ? <b>כל השחקנים</b> : (
+                                    <input
+                                      type="number" min="1" max={finMaxOf(it.question)} value={boomFin[it.question_id] ?? def}
+                                      onChange={(e) => setBoomFin((m) => ({ ...m, [it.question_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
+                                    />
+                                  )}
+                                  {fin === 'all' ? '' : 'שחקנים'}
+                                  {isM && (
+                                    <span className="seg small" role="radiogroup" aria-label="מי משחק בשדה המוקשים" style={{ marginInlineStart: 6 }}>
+                                      <button type="button" role="radio" aria-checked={fin !== 'all'} className={fin !== 'all' ? 'on' : ''}
+                                        title="רק מספר השחקנים שנקבע (נציגים / מוגרלים)"
+                                        onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}>🎯 נציגים</button>
+                                      <button type="button" role="radio" aria-checked={fin === 'all'} className={fin === 'all' ? 'on' : ''}
+                                        title="כל השחקנים משחקים בתורות – מתאים למשחק קטן"
+                                        onClick={(e) => { e.preventDefault(); setBoomFin((m) => ({ ...m, [it.question_id]: 'all' })); }}>👥 כולם</button>
+                                    </span>
+                                  )}
+                                  {finOwn && (
+                                    <button
+                                      type="button" className="fin-reset" title={`חזרה לברירת המחדל ${isM ? 'של השאלה' : 'של המשחק'} (${def})`}
+                                      onClick={(e) => { e.preventDefault(); setBoomFin((m) => { const n = { ...m }; delete n[it.question_id]; return n; }); }}
+                                    >↺ {def}</button>
+                                  )}
+                                </label>
                               )}
+                            </>
+                          )}
+                        >
+                          {isB && !decider && fin !== 'all' && (
+                            <div className="boom-settings">
+                              <BoomPick
+                                d={boomDraw[it.question_id]} n={fin} noList={pack} players={allPlayers} mid={g.elim} perTeam={g.team}
+                                onChange={(next) => setBoomDraw((m) => ({ ...m, [it.question_id]: next }))}
+                              />
                             </div>
                           )}
                         </ItemRow>
@@ -1342,10 +1344,12 @@ export default function GameEditor({ pack = false }) {
             <button type="button" className="btn btn-outline btn-sm add-chapter" onClick={addChapter}>＋ פרק חדש</button>
           </section>
 
-          <div className="editor-savebar">
-            <button className="btn btn-primary btn-lg" disabled={busy} onClick={save}>{busy ? 'שומר…' : 'שמירת המשחק'}</button>
-            {dirty && <span className="hint">יש שינויים שלא נשמרו</span>}
-          </div>
+          {(dirty || isNew) && (
+            <div className="editor-savebar">
+              <span>{isNew ? 'המשחק עוד לא נשמר' : 'יש שינויים שלא נשמרו'}</span>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'שומר…' : 'שמירה'}</button>
+            </div>
+          )}
         </div>
 
         <aside className={`card pool-card ${sheet ? 'is-open' : ''}`} aria-label="הוספת שאלות">
@@ -1579,33 +1583,30 @@ function ModePick({ it, teams, onChange }) {
     return '';
   };
   return (
-    <div className="item-mode" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', padding: '6px 12px 8px', borderTop: '1px dashed var(--line)' }}>
-      <small className="sub-note">אופן במשחק:</small>
-      <span className="seg small" role="radiogroup" aria-label="אופן השאלה במשחק">
-        {MODE_ORDER.map((m) => {
-          const why = whyOff(m);
-          const off = Boolean(why) && cur !== m;
-          return (
-            <button
-              key={m} type="button" role="radio" aria-checked={cur === m} className={cur === m ? 'on' : ''}
-              disabled={off || it.played} title={why || `${MODES[m].label} – ${MODES[m].desc}`}
-              style={off ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
-              onClick={() => { if (cur !== m) onChange(m); }}
-            >{MODES[m].icon} {MODES[m].short}</button>
-          );
-        })}
-      </span>
-      {cur && <a className="btn btn-ghost btn-sm" href={teamDemoUrl(q).replace('/screen/demo-fireice#', `/screen/demo-modes?mode=${cur}#`)} target="_blank" rel="noopener noreferrer" title={`הדמיה של השאלה על מסך ההקרנה – ${MODES[cur].label} (בחלון חדש)`}>▶ איך זה נראה</a>}
+    <>
+      <FilterMenu className="item-mode" text={<>{MODES[cur]?.icon} {MODES[cur]?.short || 'בחירת אופן'}</>} label={`איך משחקים את השאלה: ${MODES[cur]?.label || 'לא נבחר'}`} disabled={it.played} listLabel="איך משחקים את השאלה">
+        {(close) => (
+          <>
+            {MODE_ORDER.map((m) => {
+              const why = whyOff(m);
+              return (
+                <MenuRow key={m} on={cur === m} icon={MODES[m].icon} disabled={Boolean(why) && cur !== m} onClick={() => { if (cur !== m) onChange(m); close(); }}>
+                  {MODES[m].short}{why && cur !== m && <small className="mode-why">{m === 'team' ? 'רק במשחק עם קבוצות' : 'רק כשהתשובה מספר שלם'}</small>}
+                </MenuRow>
+              );
+            })}
+            {cur && <a className="mode-demo" href={teamDemoUrl(q).replace('/screen/demo-fireice#', `/screen/demo-modes?mode=${cur}#`)} target="_blank" rel="noopener noreferrer">▶ איך זה נראה על המסך</a>}
+          </>
+        )}
+      </FilterMenu>
       {cur === 'boom' && !canBoom && <small className="field-error" role="alert">⚠ בום על שאלת מספר – התשובה חייבת להיות מספר שלם (0 עד 999,999,999)</small>}
-      {cur !== 'boom' && !canBoom && <small className="sub-note">💥 בום – רק כשהתשובה מספר שלם</small>}
-      {cur !== 'team' && !teams && <small className="sub-note">🔥 קבוצתי – רק במשחק עם קבוצות</small>}
-    </div>
+    </>
   );
 }
 
 // drop: 'before' / 'after' – קו שמראה איפה תיכנס שאלה שנגררת מהמאגר.
 // selected: השאלה המסומנת – לחיצה על השורה (לא על הטקסט או הכפתורים) מסמנת / מבטלת
-function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, children }) {
+function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected, onSelect, onDragStart, onDragEnd, onDragOver, onUp, onDown, onRemove, onSplit, stop, auto, onStop, onEdit, extra, children }) {
   const q = it.question || {};
   const t = qtype(it);   // הסוג בפועל – שאלת מספר / מילה באופן בום נראית כמו בום
   const locked = it.played;
@@ -1623,7 +1624,7 @@ function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected
     >
       <div
         className="item-top" title={selTitle}
-        onClick={(e) => { if (!e.target.closest('button, input, select, a, .is-editable')) onSelect(); }}
+        onClick={(e) => { if (!e.target.closest('button, input, select, a, label, .cat-multi-pop, .is-editable')) onSelect(); }}
       >
         <span className="drag-handle" aria-hidden>{locked ? '🔒' : '⋮⋮'}</span>
         <button type="button" className="opt-num sel-btn" aria-pressed={selected} title={selTitle} onClick={onSelect}>{n}</button>
@@ -1631,9 +1632,10 @@ function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected
           <div className="pick-text is-editable" title="לחיצה לעריכת השאלה" onClick={onEdit}>{q.text || `שאלה ${it.question_id}`}</div>
           <div className="item-meta">
             <TypeBadge type={baseType(q.type)} />
-            <span className={`role-label ${isBoomKind(t) ? 'boom' : ''} ${isTeamKind(t) ? 'team' : ''}`}>{role}</span>
+            {role && <span className={`role-label ${isBoomKind(t) ? 'boom' : ''} ${isTeamKind(t) ? 'team' : ''}`}>{role}</span>}
             <EditMark q={q} />
             {hint && <small className="sub-note">{hint}</small>}
+            {extra}
             {locked && <small className="sub-note">שוחקה – נעולה</small>}
             {stop && <span className="stop-label">✋ עצירה לפני השאלה</span>}
             {selected && <span className="sel-label">📍 מסומנת – שאלות חדשות ייכנסו אחריה</span>}
@@ -1649,7 +1651,7 @@ function ItemRow({ answers = false, it, n, role, dragging, flash, drop, selected
         <button type="button" className="icon-btn edit-btn" title="עריכת השאלה" onClick={onEdit}>✎</button>
         {!locked && (
           <span className="item-tools">
-            {onSplit && <button type="button" className="icon-btn" title="פרק חדש מהשאלה הזו (פיצול הפרק)" onClick={onSplit}>✂</button>}
+            <button type="button" className="icon-btn" style={onSplit ? undefined : { visibility: 'hidden' }} title="פרק חדש מהשאלה הזו (פיצול הפרק)" onClick={onSplit || undefined}>✂</button>
             <button type="button" className="icon-btn" title="למעלה" onClick={onUp}>▲</button>
             <button type="button" className="icon-btn" title="למטה" onClick={onDown}>▼</button>
             <button type="button" className="icon-btn danger" title="הסרה מהמשחק" onClick={onRemove}>✕</button>

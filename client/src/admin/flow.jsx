@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { ELIM_PER_CHAPTER, MODES, QTYPES, baseType, isBoomKind, isOpenKind, isTeamKind, kindOf, modeOf } from './heat.js';
 
 // "הסוג בפועל" של פריט: שאלת מספר / מילה לפי האופן שלה במשחק (בום / ניחוש אישי / ניחוש קבוצתי) – docs/SPEC-modes.md §3
@@ -78,41 +77,38 @@ export function modeSummary(items = []) {
   return parts.join(' · ');
 }
 
-// פס תצוגה מקדימה של רצף המשחק: אייקון לכל פריט, מפרידים בין פרקים
-export function FlowStrip({ items = [], chapters = [], current = -1, compact = false, onPick }) {
+// רצף הערב: אריח אחיד לכל שאלה – האייקון אומר מה הסוג, והמספר זהה למספר ברשימה שמתחת.
+// לכל פרק שורה משלו, ובסוף מקרא רק לסוגים שיש במשחק הזה
+export function FlowStrip({ items = [], chapters = [], onPick }) {
   const titles = Object.fromEntries((chapters || []).map((c) => [String(c.number), c.title]));
-  // מספר פרק לכל פריט – לפי החלוקה לפרקים (השדה chapter אם קיים, אחרת לפי הבומים)
-  const withCh = groupChapters(items).flatMap((g) => g.items.map((it) => ({ it, c: g.number })));
-  let k = 0;
+  let no = 0;
+  // האייקון: בום, שדה מוקשים וניחוש קבוצתי לפי האופן; השאר לפי סוג השאלה
+  const iconOf = (it) => { const t = qtype(it); return isBoomKind(t) || isTeamKind(t) ? t : baseType(rawType(it)); };
+  const kinds = [...new Map(items.map((it) => { const k = QTYPES[iconOf(it)]; return [k?.icon, k]; })).values()].filter(Boolean);
   return (
-    <div className={`flow-strip ${compact ? 'compact' : ''}`} aria-label="רצף המשחק">
-      {withCh.map(({ it, c }, i) => {
-        const t = qtype(it);
-        const m = QTYPES[t];
-        const newChapter = i === 0 || withCh[i - 1].c !== c;
-        if (newChapter) k = 0;
-        const iconOnly = isBoomKind(t) || isTeamKind(t);   // בום / שדה מוקשים / ניחוש קבוצתי – אייקון במקום מספר
-        if (!iconOnly) k += 1;
-        const chTitle = titles[String(c)];
-        return (
-          <Fragment key={it.key ?? `${it.position}-${i}`}>
-            {newChapter && (
-              <span className="flow-chapter">
-                {compact ? `פ${c}` : (chTitle || `פרק ${c}`)}
-              </span>
-            )}
-            <button
-              type="button"
-              className={`flow-dot type-${t} ${isTeamKind(t) ? 'is-team' : ''} ${it.played ? 'played' : ''} ${i === current ? 'current' : ''}`}
-              title={`${i + 1}. ${itemLabel(it)}${it.question?.text ? ' – ' + it.question.text : ''}`}
-              onClick={onPick ? () => onPick(i, it) : undefined}
-              tabIndex={onPick ? 0 : -1}
-            >
-              {iconOnly ? m.icon : <span className="flow-n">{k}</span>}
-            </button>
-          </Fragment>
-        );
-      })}
+    <div className="flow-strip" role="group" aria-label="רצף המשחק">
+      {groupChapters(items).map((g) => (
+        <div className="flow-row" key={g.number}>
+          <span className="flow-chapter"><b>פרק {g.number}</b>{titles[String(g.chapter ?? g.number)] && <span>{titles[String(g.chapter ?? g.number)]}</span>}</span>
+          <div className="flow-dots">
+            {g.items.map((it) => {
+              no += 1;
+              const i = no - 1;
+              return (
+                <button
+                  key={it.key ?? `${it.position}-${i}`} type="button"
+                  className={`flow-dot ${it.played ? 'played' : ''}`}
+                  title={`${no}. ${itemLabel(it)}${it.question?.text ? ' – ' + it.question.text : ''}`}
+                  onClick={() => onPick?.(i, it)}
+                >
+                  <span aria-hidden="true">{QTYPES[iconOf(it)]?.icon}</span><b>{no}</b>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <p className="flow-legend">{kinds.map((k) => <span key={k.label}>{k.icon} {k.label}</span>)}</p>
     </div>
   );
 }
