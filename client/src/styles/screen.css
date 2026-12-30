@@ -643,8 +643,12 @@ html.sx-html body { background: #0B1322; overflow: hidden; }
 .sx-demo { position: absolute; z-index: 100; left: 50%; bottom: .9rem; translate: -50% 0; display: flex; align-items: center; gap: .4rem; padding: .4rem .6rem; border-radius: 1rem; background: rgba(8,13,24,.92); border: 1px solid rgba(184,149,90,.7); box-shadow: 0 .6rem 2rem rgba(0,0,0,.6); font-size: max(12px, .95rem); font-family: var(--body); opacity: .35; transition: opacity .3s; }
 .sx-demo:hover, .sx-demo:focus-within { opacity: 1; }
 .sx-demo button, .sx-demo select { font: inherit; color: var(--cream); background: rgba(255,255,255,.08); border: 1px solid rgba(217,195,154,.4); border-radius: .5rem; padding: .25rem .6rem; cursor: pointer; }
-.sx-demo select { max-width: 20em; }
-.sx-demo select option { color: #000; }
+/* כמו רשימות הבחירה באתר, בגרסה כהה */
+.sx-demo select:not([multiple], [size]) {
+  width: 14em; min-width: 9em; flex: 0 1 auto; padding-inline-end: 1.8rem; white-space: nowrap; overflow: clip; overflow-clip-margin: content-box;
+  background: rgba(255,255,255,.08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F2C14E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left .45rem center / 1rem; box-shadow: none; color: var(--cream);
+}
+.sx-demo select:not([multiple], [size]):hover:not(:disabled) { background-color: rgba(255,255,255,.16); border-color: var(--gold); }
 .sx-demo button:disabled { opacity: .35; cursor: default; }
 .sx-demo button.is-on { background: var(--gold); color: var(--navy); }
 .sx-demo-tag { font-weight: 800; color: var(--gold); padding: 0 .4rem; }
