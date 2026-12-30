@@ -38,7 +38,51 @@ const area = (ctx, W, H, edge) => {
   ctx.lineTo(W, H); ctx.closePath();
 };
 
+// קצה קרוע: סחיפה ארוכה ולא אחידה, ועליה שיניים קטנות של שבר טבעי. rough – כמה מחוספס
+const torn = (x, seed, amp, rough) => {
+  const slow = (soft(x * 0.045 + seed, seed * 3.1) - 0.5) * 2 * amp;
+  const chip = (noise(x * 0.42 + seed * 5, seed) - 0.5) * 1.1 + (noise(x * 1.15 + seed * 9, seed + 4) - 0.5) * 0.55 + (noise(x * 3.1, seed + 8) - 0.5) * 0.24 + (noise(x * 7.5, seed + 12) - 0.5) * 0.1;
+  return slow + chip * rough * mix(0.45, 1.25, noise(x * 0.13 + seed, seed + 20));   // יש קטעים חלקים ויש שבורים
+};
+
 const KINDS = {
+  // שבר קרח: קצה טבעי, קרוע ולא אחיד, עם פס קרח צפוף שעוביו משתנה, ומתחתיו שכבות זכוכית חלבית
+  shelf({ back, front, mask, W, H }) {
+    const EDGE = [], LOW = [], B1 = [], B2 = [], S1 = [], S2 = [], q = 0.05;
+    for (let i = 0; i * q <= W + 1; i++) {
+      const x = i * q, u = x / W;
+      EDGE[i] = torn(x, 3, 0.7, 0.95) - 0.1;
+      LOW[i] = EDGE[i] + Math.max(0.28, 1.55 + 1.9 * (soft(x * 0.075 + 4, 9) - 0.45) * 2 + torn(x, 17, 0.2, 1.7));
+      B1[i] = -0.9 - 3.4 * smooth(0.35, 0.8, u) * (1 - 0.5 * smooth(0.86, 1, u)) - 1.3 * smooth(0.3, 0.04, u) + torn(x, 7, 0.9, 1.25);
+      B2[i] = -0.35 - 1.5 * smooth(0.5, 0.9, u) - 2.3 * smooth(0.42, 0.1, u) + torn(x, 13, 0.8, 1.1);
+      S1[i] = 5.4 + 2.6 * u + torn(x, 23, 1.6, 1.2); S2[i] = 11.5 - 3.4 * u + torn(x, 31, 2, 1.3);
+    }
+    const at = (A, x) => A[Math.min(A.length - 1, Math.max(0, Math.round(x / q)))];
+    const grain = (x, y) => noise(x * 9, y * 9) * 0.5 + noise(x * 21, y * 21) * 0.5;
+    pixels(back, W, H, 0.05, (x, y) => {
+      const d1 = y - at(B1, x), d2 = y - at(B2, x); let a = 0;
+      if (d1 > 0) a = (0.30 * Math.exp(-d1 / 3.2) + 0.55 * Math.exp(-d1 / 0.1)) * (0.8 + 0.35 * grain(x, y));
+      if (d2 > 0) a += (0.34 * Math.exp(-d2 / 2.4) + 0.6 * Math.exp(-d2 / 0.09)) * (0.8 + 0.35 * grain(x + 9, y)) * (1 - a);
+      const t = smooth(-6, 0, y);
+      return [mix(255, 220, t), mix(238, 238, t), mix(226, 255, t), a * (1 - smooth(1, 6, y))];
+    });
+    pixels(mask, W, H, 0.05, (x, y) => [0, 0, 0, smooth(-0.03, 0.03, y - at(EDGE, x))]);
+    pixels(front, W, H, 0.05, (x, y) => {
+      const d = y - at(EDGE, x); if (d < 0) return [255, 255, 255, 0];
+      const low = y - at(LOW, x), g = grain(x, y);
+      let c = [240, 247, 255], a = 0.85 * Math.exp(-d / 0.07);
+      if (low < 0) {                                   // פס הקרח הצפוף: בועות אוויר ונקבים קטנים
+        const pit = smooth(0.74, 0.86, noise(x * 3.3 + 5, y * 3.3)) * 0.5, bub = smooth(0.8, 0.9, noise(x * 5.1, y * 5.1 + 7));
+        a = Math.max(a, 0.5 + 0.2 * (g - 0.5) * 2 - pit * 0.42 + bub * 0.32 + 0.16 * Math.exp(low / 0.12)); c = [mix(233, 250, bub), mix(243, 252, bub), 255];
+      } else {                                         // צל רך מתחת לשבר, ושכבות עמוקות יותר
+        a = Math.max(a, 0.05 * g);
+        for (const L of [S1, S2]) { const e = y - at(L, x); if (e > 0) a += (0.13 * Math.exp(-e / 2.6) + 0.2 * Math.exp(-e / 0.09)) * (0.75 + 0.5 * g); }
+        const sh = 0.34 * Math.exp(-low / 0.55); if (sh > a) return [38, 74, 122, sh];
+      }
+      return [...c, a];
+    });
+  },
+
   // צעיפי משי: קפלי זכוכית דקים ושקופים שחוצים זה את זה
   silk({ back, front, mask, W, H }) {
     const V = Array.from({ length: 11 }, (_, i) => ({ p: hash(i, 1) * 6.3, q: hash(i, 2) * 6.3, a: mix(0.5, 1.15, hash(i, 3)), s: (hash(i, 4) - 0.5) * 5, f: mix(0.7, 1.7, hash(i, 5)), k: mix(3, 10, hash(i, 6)), w: i % 3 === 0 }));
@@ -139,7 +183,7 @@ const KINDS = {
 
 };
 export const BLADES = Object.keys(KINDS);
-const kindOf = () => { try { const k = new URLSearchParams(window.location.search).get('blade'); return KINDS[k] ? k : 'silk'; } catch { return 'silk'; } };
+const kindOf = () => { try { const k = new URLSearchParams(window.location.search).get('blade'); return KINDS[k] ? k : 'shelf'; } catch { return 'shelf'; } };
 
 export default function GlassBlades({ up, left, top, width: w, height, rem }) {
   const back = useRef(null), front = useRef(null), glass = useRef(null);

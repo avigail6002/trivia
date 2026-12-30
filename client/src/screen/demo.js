@@ -48,6 +48,7 @@ const INTRO_TEXT = {
 const introOf = (type) => ({ type, ...INTRO_TEXT[type] });
 // card – בבום: כרטיס "בום!" בתחילת השלב, לפני השאלה והטיימר (כמו pre.card_ms בשרת)
 const preOf = (step, openedAt) => ({
+  ...(step.pre.tour ? { tour: step.pre.tour } : {}),
   sec: step.pre.sec, card_ms: step.pre.card || 0, ends_at: openedAt + (step.pre.card || 0) + step.pre.sec * 1000, next: step.pre.next, answers_at: null, warning: PRE_WARNING,
 });
 const preStep = (qi, stage, label, sec, next) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage, pre: { sec, next } });
@@ -309,7 +310,7 @@ function makeScenario(cfg) {
         chapter: chapter(itemNo),
         question: {
           id: it.id, number: step.qi + 1, type: it.type, scale: it.type === 'number' ? 'percent' : null, text: hideText ? '' : it.text, category: it.category, unit: it.unit ?? null,
-          options: (hideOpts ? [] : it.options || []).map(([text, pct], i) => ({ n: i + 1, text, percent: revealed && it.type === 'choice' ? pct : null })),
+          options: (hideOpts ? [] : it.options || []).map(([text, pct, media], i) => ({ n: i + 1, text, percent: revealed && it.type === 'choice' ? pct : null, ...(media ? { media } : {}) })),
           answer_value: revealed && it.type === 'number' ? it.answer : null,
           ask_option: it.ask ?? null,
           target: null,
@@ -402,10 +403,7 @@ const SPIDER_IMG = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.o
 
 const Q = (qi, stage, label) => ({ id: `q${qi + 1}-${stage}`, label, qi, stage });
 const SEEN10 = new Set(); // סוגי השאלות שכבר הוצג להם מסך הסבר
-const DEMO_10 = makeScenario({
-  seed: 20261206,
-  gameName: 'ערב 7-בום – הדגמה', joinCode: '4827',
-  chapterNo: 2, chapterTitle: 'ידע כללי', chapterCount: 3, gameFirst: 5, gameTotal: 15, guessSec: 10,
+const CAST_10 = {
   players: [
     { id: 1, name: 'משה כהן', avatar: iconAvatar('🦁', '#F6B042') },
     { id: 2, name: 'יעקב לוי', avatar: NO_AV },
@@ -419,6 +417,12 @@ const DEMO_10 = makeScenario({
     { id: 10, name: 'חיים אדלר', avatar: iconAvatar('🍎', '#3D6B4F') },
   ],
   skill: { 1: 0.9, 2: 0.55, 3: 0.82, 4: 0.45, 5: 0.7, 6: 0.38, 7: 0.62, 8: 0.5, 9: 0.42, 10: 0.76 },
+};
+const DEMO_10 = makeScenario({
+  seed: 20261206,
+  gameName: 'ערב 7-בום – הדגמה', joinCode: '4827',
+  chapterNo: 2, chapterTitle: 'ידע כללי', chapterCount: 3, gameFirst: 5, gameTotal: 15, guessSec: 10,
+  ...CAST_10,
   // הערב עד עכשיו (פרק 1 כבר שוחק)
   prevEvening: { 1: 4210, 2: 1880, 3: 5320, 4: 1210, 5: 3390, 6: 950, 7: 2760, 8: 2050, 9: 1430, 10: 3870 },
   prevWins: { 3: 1 },
@@ -537,7 +541,36 @@ const DEMO_50 = makeScenario({
   ],
 });
 
-export const SCENARIOS = { demo: DEMO_10, demo50: DEMO_50 };
+// ===== תרחיש 3: /screen/demo-media – שאלות אמריקאיות שהתשובות בהן הן תמונות, סרטונים או קטעי שמע =====
+// הצילומים: Poly Haven (CC0). הסרטונים – סיבוב מצלמה בתוך צילומי 360°, והצלצולים הופקו בקוד
+const file = (kind, name, dur) => ({ kind, url: `/demo-media/${name}`, ...(dur ? { dur } : {}) });
+const MEDIA_ITEMS = [
+  { id: 301, type: 'choice', category: 'תמונה', text: 'איזו מהתמונות צולמה מהאוויר?', options: [
+    ['', 10, file('image', 'close-1.webp')], ['', 100, file('image', 'close-2.webp')], ['', 10, file('image', 'close-3.webp')], ['', 40, file('image', 'close-4.webp')]] },
+  { id: 302, type: 'choice', category: 'וידאו', text: 'באיזה סרטון מסתתר מפל?', options: [
+    ['', 10, file('video', 'pan-3.mp4', 5)], ['', 30, file('video', 'pan-2.mp4', 5)], ['', 100, file('video', 'pan-1.mp4', 5)], ['', 40, file('video', 'pan-4.mp4', 5)]] },
+  { id: 303, type: 'choice', category: 'שמע', text: 'באיזה קטע שומעים בדיוק 7 צלצולים?', options: [
+    ['', 70, file('audio', 'bells-6.mp3', 5.7)], ['', 100, file('audio', 'bells-7.mp3', 6.4)], ['', 40, file('audio', 'bells-5.mp3', 5.1)], ['', 70, file('audio', 'bells-8.mp3', 7)]] },
+];
+// כמו optionTour בשרת: כל תשובה מתנגנת בתורה, ואז כולן יחד
+function mediaTour(it) {
+  if (!it.options.some((o) => o[2].dur)) return null;
+  let at = 900;
+  const tour = it.options.map((o) => { const x = { at, ms: Math.round(o[2].dur * 1000) }; at += x.ms + 600; return x; });
+  return { tour, sec: Math.ceil((at + 900) / 1000) };
+}
+const DEMO_MEDIA = makeScenario({
+  ...CAST_10, seed: 20261231, gameName: 'שאלות עם תמונה, וידאו ושמע', joinCode: '4827', chapterNo: 1, chapterTitle: 'רואים ושומעים', chapterCount: 1, gameFirst: 1, gameTotal: 4, guessSec: 10,
+  items: [...MEDIA_ITEMS, { id: 307, type: 'boom', category: 'בום', text: 'מצאו את המספר הסודי', target: 4271 }],
+  boomSeqs: [[5000, 4500, 4271], [2000, 4000]],
+  steps: MEDIA_ITEMS.flatMap((it, qi) => {
+    const n = ['תמונות', 'סרטונים', 'קטעי שמע'][qi], t = mediaTour(it), pre = preStep(qi, 'options', `${n} – התשובות${t ? ' אחת אחת' : ''}`, t?.sec || 4, 'open');
+    if (t) pre.pre.tour = t.tour;
+    return [preStep(qi, 'show', `${n} – השאלה`, 4, 'options'), pre, Q(qi, 'open', `${n} – עונים`), Q(qi, 'closed', `${n} – הזמן נגמר`), Q(qi, 'revealed', `${n} – חשיפה + הדחה`)];
+  }),
+});
+
+export const SCENARIOS = { demo: DEMO_10, demo50: DEMO_50, 'demo-media': DEMO_MEDIA };
 
 // ריצה עצמית: כמה זמן להשאיר כל שלב על המסך (אחרי שכל התגובות הגיעו) לפני המעבר לבא
 function holdFor(step) {

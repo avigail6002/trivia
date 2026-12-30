@@ -123,6 +123,7 @@ export default function DemoHub() {
           <a href="/screen/demo-fireice">אש נגד קרח – ניחוש קבוצתי</a>
           <a href="/screen/demo-fireice-race">אש נגד קרח – הרעיון הראשון (מירוץ, החוק הישן)</a>
           <a href="/screen/demo-mines">שדה מוקשים – רעיון</a>
+          <a href="/screen/demo-media">תשובות עם תמונה, וידאו ושמע</a>
           <a href="/screen/demo50">50 שחקנים</a>
           <a href="/screen/reel">ההדמיה המהירה של דף הבית</a>
         </div>
