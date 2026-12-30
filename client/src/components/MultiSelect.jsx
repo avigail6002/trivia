@@ -82,15 +82,12 @@ export default function MultiSelect({ options, value, onChange, all: allText, ma
     e.preventDefault();
     list[to].focus();
   };
-  const row = (key, text, on, onClick) => {
-    const some = key === '*' && !all && !none;   // חלק מסומן: קו קטן ליד "הכול"
-    return (
-      <button key={key} type="button" role="option" aria-selected={on} className={`cat-multi-opt ${key === '*' ? 'is-all' : ''} ${some ? 'is-some' : ''}`} onClick={onClick}>
-        <span className="cat-multi-box"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={some ? 'M6 12h12' : 'm5 12.5 4.5 4.5L19 7.5'} /></svg></span>
-        <span>{text}</span>
-      </button>
-    );
-  };
+  const row = (key, text, on, onClick) => (
+    <button key={key} type="button" role="option" aria-selected={on} className={`cat-multi-opt ${key === '*' ? 'is-all' : ''}`} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      <span>{text}</span>
+    </button>
+  );
 
   // הטקסט על הכפתור לפי מה שמסומן, ולא לפי הדרך שבה הגיעו לזה: רוב הרשימה מסומנת – "בלי X", מיעוט – מה שנבחר.
   // pair – שתי אפשרויות ואין אחרות: "בלי" אחת מהן הוא פשוט השנייה
