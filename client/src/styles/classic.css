@@ -1757,6 +1757,9 @@ a.badge.mail-gone { text-decoration: none; }
   .boosted-games .pack-card:only-child h3 { font-size: 1.6rem; }
   .boosted-games .pack-card:only-child > .btn { grid-area: 1 / 2 / span 6; align-self: center; margin: 0; font-size: 1.05rem; padding: 12px 26px; }
 }
+/* הטקסט נשאר בטור שלו ליד התמונה, ולא גולש אל מתחתיה */
+.pack-group .pack-name:has(> .pack-thumb) { padding-inline-start: 118px; }
+.pack-group .pack-name > .pack-thumb { margin-inline-start: -104px; }
 @media (max-width: 760px) {   /* בטלפון: כל פריט ככרטיס, בלי גלילה לצד */
   .pack-group :is(.table, tbody) { display: block; min-width: 0; }
   .pack-group thead, .pack-group .pack-extra { display: none; }
@@ -1764,11 +1767,15 @@ a.badge.mail-gone { text-decoration: none; }
   .pack-group tr > td { display: block; padding: 0; border: 0; }
   .pack-group .pack-name { grid-area: 1 / 1; }
   .pack-group .pack-order { grid-area: 1 / 2; }
+  .pack-group tr:not(.row-group, .pack-split) .pack-name { grid-area: 1 / 1 / 2 / -1; }   /* הטקסט לכל הרוחב, והסידור בשורה של "מפורסם" */
+  .pack-group tr:not(.row-group, .pack-split) .pack-order { grid-area: 2 / 2; }
   .pack-group .row-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; }
   .pack-group .row-actions .btn { margin: 0; padding-inline: 10px; }
   .row-in-group > td:first-child { box-shadow: none; }
+  .pack-group .pack-name:has(> .pack-thumb) { padding-inline-start: 104px; }
+  .pack-group .row-group .pack-name:has(> .pack-thumb) { padding: 0; }
   .pack-group .row-group .pack-name { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
-  .row-group .pack-thumb { margin: 0; }
+  .pack-group .row-group .pack-name > .pack-thumb { margin: 0; }
   .row-group .pack-boost { grid-column: 1 / -1; }
   .row-group .group-flip b { flex: 1 1 60%; line-height: 1.25; }
   .row-group .group-flip i { align-self: start; margin-top: 7px; }
