@@ -106,7 +106,7 @@ export default function LegalEditor() {
         )}
       </section>
 
-      <div className="seg lg-tabs" role="tablist" aria-label="מסמך">
+      <div className="seg lg-tabs" data-panes="" role="tablist" aria-label="מסמך">
         {meta.order.map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
             {form.docs[id].title || id}{meta.docs[id].custom ? ' •' : ''}

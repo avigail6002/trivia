@@ -236,7 +236,7 @@ export default function GameReport() {
         </div>
       )}
 
-      <div className="seg report-tabs" role="tablist">
+      <div className="seg report-tabs" data-panes="" role="tablist">
         {[['players', '👤 לפי שחקן'], ['questions', '❓ לפי שאלה'], ...(hasTeams ? [['teams', '🔥❄ קבוצות']] : []), ['presses', '📞 כל ההקשות'], ...(run ? [] : [['clean', '🧹 ניקוי']])].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}

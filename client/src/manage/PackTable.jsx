@@ -41,11 +41,12 @@ const moved = (list, from, to) => { const next = [...list]; next.splice(to, 0, .
 export default function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onCover, onBoost, onRemove, groups = [], onGroup, onUngroup }) {
   const [drag, setDrag] = useState(null);   // { block, row } – row ריק: כל הגוש
   const [shut, setShut] = useState(loadShut);
+  const [flipped, setFlipped] = useState(null);   // הכותרת שנפתחה עכשיו – השורות שלה נכנסות בהבלחה
   if (!rows.length) return null;
   const blocks = toBlocks(rows, groups);
   const live = rows.filter((p) => p.active).length;
   const firstOff = blocks.findIndex((b) => !b.active);
-  const flip = (id) => setShut((s) => { const next = s.includes(id) ? s.filter((x) => x !== id) : [...s, id]; saveShut(next); return next; });
+  const flip = (id) => { setFlipped(id); setShut((s) => { const next = s.includes(id) ? s.filter((x) => x !== id) : [...s, id]; saveShut(next); return next; }); };
 
   const canBlock = (a, b) => !fixed && a !== b && same(blocks[a], blocks[b]);
   const canRow = (b, x, y) => !fixed && x !== y && same(blocks[b].rows[x], blocks[b].rows[y]);
@@ -77,7 +78,7 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
     const dragging = drag && drag.block === b && (inside ? drag.row === r || drag.row == null : true);
     return (
       <tr key={p.id} {...dropOn(b, inside ? r : null)}
-        className={[!p.active ? 'row-off' : p.boosted && !inside && 'row-boosted', inside && 'row-in-group', inside && r === blocks[b].rows.length - 1 && 'is-last', dragging && 'is-dragging'].filter(Boolean).join(' ')}>
+        className={[!p.active ? 'row-off' : p.boosted && !inside && 'row-boosted', inside && 'row-in-group', inside && flipped === group.id && 'row-in', inside && r === blocks[b].rows.length - 1 && 'is-last', dragging && 'is-dragging'].filter(Boolean).join(' ')}>
         {order(p.title, String(p.id), { block: b, row: inside ? r : null }, up, down)}
         <td className="pack-name">
           {p.kind === 'game' && (

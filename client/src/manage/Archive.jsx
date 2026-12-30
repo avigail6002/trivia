@@ -161,7 +161,7 @@ export default function Archive() {
         </div>
       </div>
 
-      <div className="seg archive-tabs" role="tablist" aria-label="מה בארכיון">
+      <div className="seg archive-tabs" data-panes="" role="tablist" aria-label="מה בארכיון">
         {Object.entries(TABS).map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => switchTab(k)}>
             {t.label}{count(k)}

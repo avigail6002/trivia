@@ -17,7 +17,7 @@ export default function QuestionsPage() {
   const [params] = useSearchParams();
   const ready = params.get('tab') === 'ready';
   const tabs = (
-    <nav className="seg q-tabs" aria-label="שאלות">
+    <nav className="seg q-tabs" data-panes="" aria-label="שאלות">
       <Link to="/questions" className={ready ? '' : 'on'} aria-current={ready ? undefined : 'page'}>השאלות שלי</Link>
       <Link to="/questions?tab=ready" className={ready ? 'on' : ''} aria-current={ready ? 'page' : undefined}>שאלות מוכנות</Link>
     </nav>

@@ -161,7 +161,7 @@ export default function MailLog() {
       </div>
       <MailSetup st={mailSt} />
 
-      <div className="seg mail-tabs" role="tablist" aria-label="מיילים או ארכיון">
+      <div className="seg mail-tabs" data-panes="" role="tablist" aria-label="מיילים או ארכיון">
         <button type="button" role="tab" aria-selected={!archive} className={archive ? '' : 'on'} onClick={() => switchTab(false)}>✉ מיילים</button>
         <button type="button" role="tab" aria-selected={archive} className={archive ? 'on' : ''} onClick={() => switchTab(true)}>
           🗄 ארכיון{summary?.archived ? ` (${summary.archived})` : ''}

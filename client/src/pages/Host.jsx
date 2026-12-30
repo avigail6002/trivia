@@ -1,3 +1,4 @@
+import { Fold } from '../components/motion.jsx';
 import SearchField from '../components/SearchField.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
@@ -1712,7 +1713,7 @@ function TeamsPanel({ state, players, waiting, busy, act }) {
         </button>
       </div>
 
-      {open && (
+      <Fold className="tp-body">{open && (
         <>
           <div className="tp-settings">
             <div className="tp-set">
@@ -1840,7 +1841,7 @@ function TeamsPanel({ state, players, waiting, busy, act }) {
             {mode === 'draw' ? ' לפני כל פרק / שאלה קבוצתית המערכת מגרילה מחדש.' : mode === 'draw_once' ? (t.drawn_once ? ' הקבוצות הוגרלו – הן נשארות עד סוף המשחק.' : ' בפעם הראשונה שמגיעים לחלק הקבוצתי המערכת תגריל את הקבוצות.') : ''} הנקודות הקבוצתיות נכנסות לטבלת הערב בלבד.
           </p>
         </>
-      )}
+      )}</Fold>
     </div>
   );
 }

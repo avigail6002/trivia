@@ -96,7 +96,7 @@ export default function IdeaPacks() {
       ))}
     </div>
   );
-  if (kind === 'bank') return <ReadyBank tabs={<div className="pack-bar">{tabs}</div>} onChange={() => { countAll(); reload(); }} />;
+  if (kind === 'bank') return <ReadyBank tabs={<div className="pack-bar" data-panes="">{tabs}</div>} onChange={() => { countAll(); reload(); }} />;
 
   return (
     <>
@@ -116,7 +116,7 @@ export default function IdeaPacks() {
         </div>
       </div>
       {packs.length > 0 && (
-        <div className="pack-bar">
+        <div className="pack-bar" data-panes="">
           {tabs}
           {waiting > 0 || wait ? (
             <label className="pack-wait"><input type="checkbox" checked={wait} onChange={(e) => setWait(e.target.checked)} />רק מה שלא מפורסם ({waiting})</label>
@@ -501,7 +501,7 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
         <button type="submit" className="btn btn-primary" disabled={!sel.size || busy}>הוספה לרשימה{sel.size ? ` (${sel.size})` : ''}</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}>
-      <div className="seg pick-src" role="tablist" aria-label="מאיפה">
+      <div className="seg pick-src" data-panes="" role="tablist" aria-label="מאיפה">
         {[['library', 'כל השאלות המוכנות'], ['mine', 'השאלות האישיות שלי']].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={src === k} className={src === k ? 'on' : ''} onClick={() => setSrc(k)}>{l}</button>
         ))}

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { QTYPES, typeCounts } from '../admin/heat.js';
+import { useDrill } from '../components/motion.jsx';
 import BoostTag from '../components/BoostTag.jsx';
 import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
 
@@ -22,6 +23,7 @@ export default function ReadyQuestions({ tabs }) {
   const items = useMemo(() => (data?.items || []).filter((q) => !pack || q.pack_id === pack.id), [data, pack]);
   const { shown, on, filter } = useQuestionFilter(items);
   const { clear } = filter;
+  const view = useDrill(pack ? `list${pack.id}` : 'topics', pack ? 1 : 0);
   const open = (id) => {
     setSel(new Set());
     clear();
@@ -54,6 +56,7 @@ export default function ReadyQuestions({ tabs }) {
 
       <QuestionToolbar filter={filter} />
 
+      <div ref={view}>
       {pack && (
         <div className="q-list-head">
           <button type="button" className="btn-link crumbs" onClick={() => open(null)}>כל הנושאים ‹</button>
@@ -90,6 +93,7 @@ export default function ReadyQuestions({ tabs }) {
           ))}
         </div>
       )}
+      </div>
       {data && !data.packs.length && <div className="card empty">עוד אין שאלות מוכנות. אפשר לכתוב שאלות ב<Link to="/questions">"השאלות שלי"</Link>.</div>}
     </>
   );

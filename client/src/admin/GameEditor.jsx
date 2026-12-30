@@ -24,6 +24,7 @@ import { EditMark, OptionChips } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
 import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import JoinCode from '../components/JoinCode.jsx';
+import { Fold, useDrill, useGlide } from '../components/motion.jsx';
 
 let seq = 0;
 const newKey = () => `k${++seq}`;
@@ -150,6 +151,7 @@ export default function GameEditor({ pack = false }) {
   const [tags, setTags] = useState({ topic: [], who: [] });   // משחק מוכן: נושא ולמי מתאים
   const [selQid, setSelQid] = useState(null);     // השאלה המסומנת במשחק – שאלות שמוסיפים נכנסות אחריה
   const [flash, setFlash] = useState(null);
+  const glide = useGlide('.pool-list:not(.is-topics) > li, .item-list > li.item, .chapter');
   const [baseline, setBaseline] = useState(null); // JSON של המצב השמור, לזיהוי שינויים
 
   // ---------- טעינה ----------
@@ -313,6 +315,7 @@ export default function GameEditor({ pack = false }) {
     const before = items.filter((i) => i.played).map((i) => `${i.key}:${i.ch}`).join();
     const after = sorted.slice(0, playedCount).map((i) => `${i.key}:${i.ch}`).join();
     if (before !== after || sorted.slice(0, playedCount).some((i) => !i.played)) return false;
+    glide.mark();
     setItems(sorted);
     if (chs !== chapters) setChapters(chs);
     return true;
@@ -409,6 +412,7 @@ export default function GameEditor({ pack = false }) {
 
   const removeItem = (key) => {
     if (selItem?.key === key) setSelQid(null);
+    glide.mark();
     setItems((list) => list.filter((i) => i.key !== key));
   };
 
@@ -440,7 +444,7 @@ export default function GameEditor({ pack = false }) {
     const keys = new Set(added.map((i) => i.key));
     const no = chapters.findIndex((c) => c.key === chKey) + 1;
     toast(`${added.length === 1 ? 'השאלה נוספה' : `נוספו ${added.length} שאלות`}${chapters.length > 1 ? ` לפרק ${no}` : ' למשחק'}`, 'ok', {
-      label: 'ביטול', onClick: () => { setItems((list) => list.filter((i) => !keys.has(i.key))); setSelQid(null); },
+      label: 'ביטול', onClick: () => { glide.mark(); setItems((list) => list.filter((i) => !keys.has(i.key))); setSelQid(null); },
     });
   };
 
@@ -829,6 +833,7 @@ export default function GameEditor({ pack = false }) {
   }, [onReady, pool, ideas, ideaPack]);
   const free = source.filter((q) => !isIn(q));
   const pickSrc = (v) => { setPoolSrc(v); setPoolCat(ALL); setIdeaPack(null); };
+  const poolRef = useDrill(`${poolSrc}:${topics ? 'topics' : ideaPack || ''}`, !onReady ? 0 : ideaPack ? 2 : 1);
   const available = source.filter((q) => !isIn(q)
     && (!poolType || baseType(q.type) === poolType)
     && (onReady || multiMatch(poolCat, q.category))
@@ -869,7 +874,7 @@ export default function GameEditor({ pack = false }) {
   const setNum = (key) => (e) => setSettings((st) => ({ ...st, [key]: e.target.value }));
 
   return (
-    <div className="editor">
+    <div className="editor" ref={glide.root}>
       <div className="page-head">
         <div>
           <p className="crumbs">{pack ? <Link to="/admin/ideas">משחקים מוכנים</Link> : <Link to="/games">משחקים</Link>} ‹</p>
@@ -936,7 +941,7 @@ export default function GameEditor({ pack = false }) {
               <span className="set-sum">{settingsSummary}</span>
               <i className="set-chev" aria-hidden="true" />
             </button>
-            <div id="game-settings" className="set-body" hidden={!setOpen}>
+            <Fold id="game-settings" className="set-body" open={setOpen} keep>
             {!pack && <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />}
 
             <div className="settings-reset">
@@ -1074,7 +1079,7 @@ export default function GameEditor({ pack = false }) {
                 </p>
               </div>
             )}
-            </div>
+            </Fold>
           </section>
 
           <section className="card items-card">
@@ -1224,7 +1229,7 @@ export default function GameEditor({ pack = false }) {
                       ) : <span>אין שאלות</span>}
                     </button>
                   )}
-                  {!isCol && <>
+                  <Fold className="chapter-body">{!isCol && <>
                   <p className="hint chapter-explain">
                     {g.team
                       ? <>🔥❄ <b>פרק קבוצתי</b>: כל שאלה היא סבב אש נגד קרח – ציון הקבוצה = ממוצע הנקודות של חבריה (מי שלא ענה = 0), והגבוה מנצח בסבב. אין הדחות.
@@ -1327,7 +1332,7 @@ export default function GameEditor({ pack = false }) {
                       </li>
                     )}
                   </ol>
-                  </>}
+                  </>}</Fold>
                 </div>
               );
             })}
@@ -1377,7 +1382,7 @@ export default function GameEditor({ pack = false }) {
               <b>{ideas?.packs.find((p) => p.id === ideaPack)?.title}</b>
             </div>
           )}
-          <ul className={`pool-list ${topics ? 'is-topics' : ''}`}>
+          <ul ref={poolRef} className={`pool-list ${topics ? 'is-topics' : ''}`}>
             {topics && ideas?.packs.map((p) => {
               const n = ideas.items.filter((q) => q.pack_id === p.id && !isIn(q)).length;
               return (
@@ -1412,7 +1417,7 @@ export default function GameEditor({ pack = false }) {
                     {onReady
                       ? <button type="button" className="pool-text pool-peek" aria-expanded={peek === q.id} title="לחיצה מציגה את התשובות" onClick={() => setPeek(peek === q.id ? null : q.id)}>{q.text}</button>
                       : <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>}
-                    {onReady && peek === q.id && <OptionChips question={q} />}
+                    {onReady && <Fold>{peek === q.id && <OptionChips question={q} />}</Fold>}
                     <div className="pool-meta">
                       <TypeBadge type={t} />
                       <EditMark q={q} short />
