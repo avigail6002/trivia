@@ -1709,6 +1709,8 @@ a.badge.mail-gone { text-decoration: none; }
 .pack-handle { cursor: grab; padding: 4px 6px; color: var(--muted); user-select: none; }
 .pack-boost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; }
 .row-boosted { background: #FFF8EB; }
+.table .pack-split td { padding: 18px 14px 8px; color: var(--muted); font-size: .95rem; text-align: start; }
+.table .pack-split:hover { background: none; }
 .is-dragging { opacity: .45; }
 @media (hover: none) { .pack-handle { display: none; } }
 .pack-group .row-actions .btn + .btn { margin-inline-start: 6px; }

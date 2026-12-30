@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useParams } from 'react-router';
 import GameEditor from '../admin/GameEditor.jsx';
 import { api } from '../api.js';
@@ -45,7 +45,8 @@ export default function IdeaPacks() {
   const toggleActive = async (p) => {
     try {
       await api(`/api/admin/ideas/${p.id}`, { method: 'PUT', body: { active: !p.active } });
-      reload();
+      await reload();
+      toast(p.active ? 'הורד מהפרסום ועבר למטה, אל הלא מפורסמים' : 'פורסם ועבר למעלה, לצד המפורסמים');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -159,10 +160,10 @@ function promoNote(p) {
   return `${where}${p.boost_until ? ` עד ${fmtDate(`${p.boost_until}T00:00`)}` : ''}${p.active ? '' : ' · יוצג כשהוא יופעל'}`;
 }
 
-// קבוצה אחת לפי הסדר שהלקוחות רואים: המוקפצים בראש, ואחריהם השאר. מסדרים בחצים או בגרירה, בתוך כל חלק
+// קבוצה אחת לפי הסדר שהלקוחות רואים: המפורסמים למעלה (המוקפצים בראשם), ואחריהם מה שלא מפורסם. מסדרים בחצים או בגרירה, בתוך כל חלק
 function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onCover, onBoost, onRemove, groups = [] }) {
   const [drag, setDrag] = useState(null);
-  const canSwap = (a, b) => !fixed && a && b && a.id !== b.id && a.boosted === b.boosted;
+  const canSwap = (a, b) => !fixed && a && b && a.id !== b.id && a.boosted === b.boosted && a.active === b.active;
   const move = (from, to) => {
     if (!canSwap(rows[from], rows[to])) return;
     const next = [...rows];
@@ -178,8 +179,10 @@ function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, on
           <thead><tr><th>סדר</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>פרסום</th><th /></tr></thead>
           <tbody>
             {rows.map((p, i) => (
+              <Fragment key={p.id}>
+              {!p.active && rows[i - 1]?.active && <tr className="pack-split"><td colSpan={6}>עוד לא מפורסמים ({rows.length - i})</td></tr>}
               <tr
-                key={p.id} className={`${p.boosted ? 'row-boosted' : ''} ${drag === i ? 'is-dragging' : ''}`}
+                className={`${p.boosted ? 'row-boosted' : ''} ${drag === i ? 'is-dragging' : ''}`}
                 onDragOver={(e) => { if (drag != null && canSwap(rows[drag], p)) e.preventDefault(); }}
                 onDrop={(e) => { e.preventDefault(); move(drag, i); setDrag(null); }}
               >
@@ -221,6 +224,7 @@ function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, on
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => onRemove(p)}>מחיקה</button>
                 </td>
               </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>

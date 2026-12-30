@@ -53,7 +53,7 @@ function listPacks({ activeOnly = true, category = '', type = '', kind = '' } = 
   if (byCat) { where.push(byCat.sql); params.push(...byCat.params); }
   const byType = typeWhere(type, 'q.type');   // רשימה שיש בה לפחות שאלה אחת מהסוגים שנשארו
   if (byType) { where.push(`EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND ${byType.sql})`); params.push(...byType.params); }
-  return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY boosted DESC, CASE WHEN ${BOOSTED} THEN p.boost_sort END, p.sort, p.id`).all(...params).map(toPack);
+  return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY p.active DESC, boosted DESC, CASE WHEN ${BOOSTED} THEN p.boost_sort END, p.sort, p.id`).all(...params).map(toPack);
 }
 
 const getPack = (id) => toPack(db.prepare(`${PACK_SQL} WHERE p.id = ?`).get(Number(id)));

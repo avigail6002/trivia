@@ -132,6 +132,17 @@ async function run() {
   check('רשימה חדשה – בסוף הסדר', await titles() === 'פסח,חנוכה,פורים', await titles());
   r = await admin.put('/api/admin/ideas/order', { ids: [L[2].id, L[3].id, L[0].id, L[1].id] });
   check('סידור מחדש – הלקוח רואה את הסדר', r.status === 200 && await titles() === 'פורים,פסח,חנוכה', r.data);
+  {
+    // בניהול: המפורסמים תמיד למעלה, ואחריהם מה שלא מפורסם. הפעלה מעלה, כיבוי מוריד
+    const mine = async () => (await admin.get('/api/admin/ideas')).data.filter((p) => L.some((x) => x.id === p.id)).map((p) => p.title).join();
+    check('ניהול: מה שלא מפורסם – אחרי כל המפורסמים', await mine() === 'פורים,פסח,חנוכה,כבוי', await mine());
+    await admin.put(`/api/admin/ideas/${L[2].id}`, { active: false });
+    check('ניהול: כיבוי מוריד אל הלא מפורסמים', await mine() === 'פסח,חנוכה,פורים,כבוי', await mine());
+    await admin.put(`/api/admin/ideas/${L[3].id}`, { active: true });
+    check('ניהול: פרסום מעלה אל המפורסמים', await mine() === 'כבוי,פסח,חנוכה,פורים' || await mine() === 'פסח,כבוי,חנוכה,פורים' || await mine() === 'פסח,חנוכה,כבוי,פורים', await mine());
+    await admin.put(`/api/admin/ideas/${L[2].id}`, { active: true });
+    await admin.put(`/api/admin/ideas/${L[3].id}`, { active: false });
+  }
   await admin.put(`/api/admin/ideas/${L[0].id}`, { description: 'תיאור' });
   check('עריכת פרטים לא משנה את הסדר', await titles() === 'פורים,פסח,חנוכה', await titles());
   r = await admin.put(`/api/admin/ideas/${L[1].id}/boost`, { on: true, label: ' לחנוכה ', until: '2099-12-31' });
