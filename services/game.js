@@ -2152,8 +2152,10 @@ function boomShowLeft(gameId) {
 }
 
 // כמה ספרות יש למספר הסודי בבום הנוכחי (לטלפון: ההקשה נשלחת אוטומטית באורך הזה). בום מילה – אורך המילה
-function boomDigits(gameId) {
+// item – שאלת הבום הבאה, גם לפני שנפתחה (אז לפי התשובה שבשאלה)
+function boomDigits(gameId, item = null) {
   const ctx = boomContext(gameId);
+  if (!ctx && item) return isWord(item) ? wordLen(item.question) : item.question.target == null ? 4 : String(Math.abs(item.question.target)).length;
   if (ctx && isWord(ctx.item)) return wordLen(ctx.item.question);
   const t = ctx ? ctx.ch.boom_target : null;
   return t == null ? 4 : String(Math.abs(t)).length;

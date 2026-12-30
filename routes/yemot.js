@@ -440,11 +440,15 @@ function holdNumber(st, g, q, kind, digits) {
 // האם ההקשה הבאה שהשחקן יתבקש לה היא מספר (שאלה מספרית / הערכה בסקר). אז כבר ההמתנה אוספת מספר שלם,
 // כי מי שמתחיל להקיש לפני שהטלפון עבר לשאלה היה נקטע אחרי ספרה אחת.
 // נקרא רק כשהטלפון עובר להמתנה – כלומר בשאלה הפתוחה (אם יש) השחקן כבר ענה, או שאינו יכול לענות
+// שאלת בום שמנחשים בה מספר או מילה (לא שדה מוקשים)
+const isGuessBoom = (item) => Boolean(item && item.question.type === 'boom');
+// מחזיר כמה ספרות אוספים: 9 – מספר (עד סולמית), בום – בדיוק האורך שלו (נשלח מיד), 0 – לא מספר
 function nextIsNumber(g, list, item) {
-  if (g.status !== 'live') return false;
-  if (item && item.question.type === 'poll' && ['open', 'closed', 'est_show'].includes(g.q_state)) return true;   // אחרי ההצבעה – ההערכה
+  if (g.status !== 'live') return 0;
+  if (item && item.question.type === 'poll' && ['open', 'closed', 'est_show'].includes(g.q_state)) return 9;   // אחרי ההצבעה – ההערכה
   const next = item && ['idle', 'media', 'intro', 'show', 'options'].includes(g.q_state) ? item : list[g.current_q_index + 1];
-  return Boolean(next && ['number', 'word'].includes(next.question.type));   // מילה – כמה ספרות ברצף
+  if (isGuessBoom(next)) return Math.min(9, game.boomDigits(g.id, next));
+  return next && ['number', 'word'].includes(next.question.type) ? 9 : 0;   // מילה ובום – כמה ספרות ברצף
 }
 
 // מה שומע מי שהקיש כשאין שאלה פתוחה: מוקדם מדי – "לא נקלט נסה שוב". מי שלא יעזור לו לנסות שוב – תגובה אחרת
@@ -746,6 +750,29 @@ function teamEndNews(st, g, ch, out) {
   else if (r.mine === r.team) out.push(t('נקודות מקבל רק מי שניחש בסבב'));
 }
 
+// בום: הקשה שהגיעה כשהטלפון עוד לא היה בשלב הניחוש (בהמתנה, או תקוע בשאלה הקודמת).
+// ספרה שנזרקת כאן מזיזה את כל הניחושים שאחריה (123 123 → 231 23…), ולכן שומרים אותה והיא מצטרפת להמשך (st.boomHeld).
+// whole – הסתיים בסולמית. מחזיר false כשזה לא המקרה, ואז התגובה הרגילה
+function boomEarly(st, g, digits, whole, out) {
+  const item = game.currentItem(g);
+  if (!digits || g.status !== 'live' || !isGuessBoom(item)) return false;
+  if (game.playerStatus(g, st.playerId).status !== 'active') return false;
+  const held = takeBoomHeld(st, item);
+  const len = game.boomDigits(g.id, item);
+  const all = held.length + digits.length > len && digits.length === len ? digits : (held + digits).slice(0, len);   // הקישו הכול מחדש
+  const done = whole || all.length >= len;
+  const open = g.q_state === 'boom' && game.boomHoldMs(g.id) <= 0;
+  if (!done) { st.boomHeld = { qid: item.question_id, digits: all }; st.note = `boom "${all}" – waiting for more digits`; return true; }
+  if (!open) return false;                                 // ניחוש שלם לפני שהבום נפתח – מוקדם מדי
+  handleInput(st, g, { kind: 'guess', word: game.isWord(item) ? len : null }, all, out);
+  return true;
+}
+function takeBoomHeld(st, item) {
+  const h = st.boomHeld;
+  st.boomHeld = null;
+  return h && item && h.qid === item.question_id ? h.digits : '';
+}
+
 // תחילת מספר של אייקון, שממתינה להמשך שלו (הספרות מצטרפות ב-handleInput)
 function holdIcon(st, digits, sec) {
   st.iconHeld = { digits, sec };
@@ -788,15 +815,17 @@ function handleInput(st, g, expected, value, out) {
     return;
   }
   if (expected.kind === 'guess') {
-    if (empty) {
+    const held = expected.held || '';   // ספרות שהוקשו לפני שהטלפון עבר לניחוש
+    const typed = empty ? '' : String(value).replace(/\D/g, '');
+    if (!typed && !held) {
       const r = game.boomTimeout(g.id, st.playerId);
       if (r.status === 'early') st.boomKeep = r.remainingMs; // תקלה בקו – לא מדיחים, ולא מאריכים את הזמן
       if (r.status === 'out' && !QUIET) out.push(t('הזמן עבר. הודחת'));
       return;
     }
     // מספר / בום מילה – הספרות כמו שהוקשו (במילה – בדיוק אורך המילה)
-    const r = game.boomGuess(g.id, st.playerId, String(value).replace(/\D/g, ''));
-    st.note = `boom guess ${value}: ${r.status}`;
+    const r = game.boomGuess(g.id, st.playerId, held + typed);
+    st.note = `boom guess ${held + typed}${held ? ` (joined early "${held}")` : ''}: ${r.status}`;
     if (QUIET) {
       out.push(r.status === 'win' || r.status === 'ok' ? ACK : r.status === 'out' ? t('הודחת') : NACK);
       return;
@@ -822,7 +851,7 @@ function handleInput(st, g, expected, value, out) {
   if (expected.kind === 'tguess') { teamInput(st, g, expected, value, out); return; }
   if (expected.kind === 'wait') {
     // הקשה שהגיעה בזמן ההמתנה, אבל שאלה כבר פתוחה (השחקן ראה אותה על המסך לפני שהטלפון הספיק לעבור לשאלה)
-    if (empty) return;
+    if (empty) { st.boomHeld = null; return; }
     if (iconWaitPress(st, g, expected, value)) {
       if (st.iconHeld.sec) return;
       const { digits } = st.iconHeld;
@@ -843,6 +872,7 @@ function handleInput(st, g, expected, value, out) {
     }
     // המתנה שאוספת מספר שלם: קולטים מיד, אלא אם ייתכן שההקשה נקטעה באמצע
     const cut = Boolean(expected.num) && maybeCut(expected);
+    if (boomEarly(st, g, String(value).replace(/\D/g, ''), Boolean(expected.num) && !cut, out)) return;
     earlyPress(st, g, String(value).replace(/\D/g, ''), out, { whole: Boolean(expected.num) && !cut, cut });
     return;
   }
@@ -858,6 +888,7 @@ function handleInput(st, g, expected, value, out) {
   if (typed && curQ && (curQ.id !== expected.qid || (curKind && curKind !== expected.kind))
     && (!isNum || curKind === 'number' || curKind === 'estimate')) {
     const cut = isNum && maybeCut(expected);
+    if (g.q_state === 'boom' && boomEarly(st, g, typed, isNum && !cut, out)) return;
     earlyPress(st, g, typed, out, { whole: isNum && !cut, cut });
     st.note = `(asked for ${expected.name}) ${st.note}`;
     return;
@@ -1076,8 +1107,8 @@ function step(st, value) {
           st.told.add(`boomdrawn:${ch.id}:${item.index}`);
           out.push(t('עלית בהגרלה לשאלת הבום! התכוננו'));
         }
-        st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
-        return say(out) + read(SILENCE, st.expect.name, { sec: Math.max(1, Math.min(WAIT_SEC, Math.ceil(hold / 1000))) });
+        st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num: true, sec: Math.max(1, Math.min(WAIT_SEC, Math.ceil(hold / 1000))), at: Date.now(), spoken: out.length > 0 };
+        return say(out) + read(SILENCE, st.expect.name, { max: Math.min(9, game.boomDigits(g.id)), min: 1, sec: st.expect.sec, tries: 1 });
       }
       if (status === 'active') {
         const early = out.filter((m) => m === TRY_AGAIN);
@@ -1093,8 +1124,9 @@ function step(st, value) {
         } else if (!parts.length) {
           parts.push(t(wordN ? wordPrompt(wordN) : 'הקישו מספר'));
         }
+        const boomHeld = takeBoomHeld(st, item);
         const name = `boom_${q.id}_${++st.seq}`;   // מונה ייחודי לשיחה – גם אחרי אתחול שרת לא חוזר על שם ישן
-        st.expect = { kind: 'guess', name, qid: q.id, word: wordN || null };
+        st.expect = { kind: 'guess', name, qid: q.id, word: wordN || null, held: boomHeld };
         let sec = s.boom_guess_sec;
         if (st.boomKeep != null) { sec = Math.max(2, Math.ceil(st.boomKeep / 1000)); st.boomKeep = null; }
         else {
@@ -1102,7 +1134,7 @@ function step(st, value) {
           sec += Math.ceil(lead / 1000);
           game.boomPrompted(g.id, st.playerId, lead + playback([...early, ...parts]));
         }
-        const max = Math.min(9, game.boomDigits(g.id));
+        const max = Math.max(1, Math.min(9, game.boomDigits(g.id)) - boomHeld.length);
         return say(early) + read(msgs(...parts), name, { max, min: 1, sec, blockZero: false });
       }
       if (!st.told.has(`boomwatch:${ch.id}:${item.index}`) && myCp && myCp.eliminated_reason === 'draw') {
@@ -1177,7 +1209,7 @@ function step(st, value) {
     : status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
   const align = due != null && due <= win * 3000;
   const waitSec = align ? Math.max(1, Math.ceil(due / 1000)) : win;
-  st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num, sec: waitSec, at: Date.now() };
+  st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num: num > 0, sec: waitSec, at: Date.now() };
   const firstWait = st.waits++ === 0 || out.length > 0;
   let waitText;
   if (QUIET) {
@@ -1189,7 +1221,7 @@ function step(st, value) {
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
   st.expect.spoken = out.length > 0 || !QUIET;
-  return say(out) + read(waitText, st.expect.name, { ...(num ? { max: 9, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
+  return say(out) + read(waitText, st.expect.name, { ...(num ? { max: num, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
 }
 
 // הקוד נבדק בשרת (מינימום ספרה אחת): קוד קצר או # לא מפעילים את מנגנון השגיאה של ימות

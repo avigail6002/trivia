@@ -9,6 +9,7 @@
 //   - מספר בלי סולמית → נשלח אחרי חלון הקשה קצר (ולא בסוף השאלה), מחכים רגע לספרות נוספות, ונקלט
 //   - מי שלא ענה ונשאר בשאלה הקודמת כשהבאה נפתחה → ההקשה נקלטת לשאלה שעל המסך
 //   - אייקון: הספרה הראשונה הגיעה בהמתנה → מצטרפת להמשך (45 ולא 5)
+//   - בום: ספרה ראשונה שהוקשה לפני שהטלפון עבר לניחוש → מצטרפת, והניחושים הבאים לא זזים
 //   - הקשה מוקדמת מדי (לפני שהשאלה נפתחה) → "לא נקלט נסה שוב", פעם אחת; מי שהודח → "הודחת"; הזמן נגמר → צפצוף כפול
 // הפעלה: node tests/yemot-typing.js
 const fs = require('node:fs');
@@ -338,17 +339,22 @@ async function typingAndSounds() {
   r = await H.press('12');
   check('eliminated player pressing on a number question hears "הודחת"', r.includes('הודחת') && !(await got(H, 'answer')), r);
   await ctl(gid, 'reveal');
-  await all(H);
+  await all(D, E, F, H);
   await ctl(gid, 'next');
   s = await host(gid);
   r = await H.press('5');
   check('spectator pressing during the boom → double beep', s.stage === 'boom' && r.includes(DOUBLE), [s.stage, r]);
   // שחקן גמר שהקיש לפני שהטלפון עבר לבום: ההודעה פעם אחת, מחוץ להקשה עצמה (ימות חוזרת 3 פעמים על מה שבתוך read)
   const fin = [D, E, F].find((ph) => s.boom.finalists.includes(pid(ph)));
+  const guesses = async () => (await host(gid)).boom.guesses.filter((x) => x.player_id === pid(fin)).map((x) => Number(x.value));
+  check('before a boom the wait takes a whole guess', fin.wait.max === '4' && fin.lastVar.startsWith('wait_'), [fin.lastVar, fin.wait]);
+  await sleep(2100);                                     // הספרה נשלחה כי חלון ההמתנה נגמר באמצע ההקשה
   r = await fin.press('4');
-  check('boom finalist pressing too early → "לא נקלט נסה שוב" once, then the guess prompt', again(r) && fin.lastVar.startsWith('boom_'), r);
-  r = await fin.press('4000');
-  check('…and the next guess is received', one(r), r);
+  check('boom: the first digit pressed too early → kept in silence', !again(r) && fin.lastVar.startsWith('boom_') && fin.wait.max === '3' && !(await guesses()).length, [r, fin.wait]);
+  r = await fin.press('000');
+  check('…and joins the rest: 4 and then 000 → 4000', one(r) && (await guesses()).join() === '4000', [r, await guesses()]);
+  r = await fin.press('4100');
+  check('…and the next guess is not shifted', one(r) && fin.wait.max === '4' && (await guesses()).sort().join() === '4000,4100', [r, await guesses()]);
   // בחירת אייקון: הקשה לפני שהטלפון עבר לבחירה
   await ctl(gid, 'reveal');
   await all(D);
