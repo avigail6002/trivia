@@ -1635,6 +1635,18 @@ a.badge.mail-gone { text-decoration: none; }
 .pack-title:hover { text-decoration: underline; }
 .pack-card .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pack-card .btn { margin-top: auto; }
+/* כרטיס של רשימת שאלות: תיאור, כמות, סוגים. הסוגים והכפתור צמודים לתחתית, כך שהם באותו קו בכל השורה */
+.list-card { gap: 0; padding: 22px; }
+.list-card .boost-tag { margin-bottom: 10px; }
+.list-card h2 { margin: 0; line-height: 1.3; }
+.list-card .lc-text { margin: 6px 0 0; color: var(--muted); line-height: 1.5; text-wrap: pretty; }
+.list-card .lc-count { margin: 10px 0 16px; color: var(--navy); font-size: .95rem; }
+.list-card .lc-count b { font-size: 1.1rem; }
+.list-card .lc-count span { color: var(--muted); }
+.lc-types { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: auto 0 18px; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.lc-types li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #F1F4F9; color: #33475F; font-size: .86rem; }
+.lc-types b { color: var(--navy); }
+.list-card .btn { margin-top: 0; }
 /* משחקים מוכנים (בדף המשחקים) */
 /* הקפצה ופרסום: הטופס והתצוגה המקדימה */
 .promo-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 26px; align-items: start; }

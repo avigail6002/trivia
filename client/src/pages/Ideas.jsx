@@ -4,7 +4,6 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { BANK_TYPES, QTYPES, typeCounts } from '../admin/heat.js';
 import BoostTag from '../components/BoostTag.jsx';
-import { TypeBadge } from '../components/HeatChip.jsx';
 import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
@@ -59,15 +58,19 @@ export default function Ideas() {
 
       <div className="pack-cards">
         {packs.map((p) => (
-          <article key={p.id} className={`card pack-card ${p.boosted ? 'is-boosted' : ''}`}>
+          <article key={p.id} className={`card pack-card list-card ${p.boosted ? 'is-boosted' : ''}`}>
             {p.boosted && <BoostTag label={p.boost_label} />}
             <h2><button type="button" className="btn-link pack-title" onClick={() => setOpenId(p.id)}>{p.title}</button></h2>
-            <div className="gc-meta">
-              {p.category && <span className="badge badge-cat">{p.category}</span>}
-              <span>{p.question_count || 0} שאלות</span>
-              {Object.entries(typeCounts(p.type_counts)).map(([t, n]) => <TypeBadge key={t} type={t} count={n} />)}
-            </div>
-            {p.description && <p className="gc-summary">{p.description}</p>}
+            {p.description && <p className="lc-text">{p.description}</p>}
+            <p className="lc-count">
+              <b>{p.question_count || 0}</b> שאלות
+              {p.category && p.category !== p.title && <span> · {p.category}</span>}
+            </p>
+            <ul className="lc-types" aria-label="סוגי השאלות ברשימה">
+              {Object.entries(typeCounts(p.type_counts)).map(([t, n]) => (
+                <li key={t} title={QTYPES[t]?.desc}>{QTYPES[t]?.icon}<span>{QTYPES[t]?.label || t}</span><b>{n}</b></li>
+              ))}
+            </ul>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpenId(p.id)}>לעיון ובחירת שאלות</button>
           </article>
         ))}
