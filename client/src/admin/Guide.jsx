@@ -139,7 +139,7 @@ export default function Guide() {
 
           <section id="out" className="card">
             <h2>מה קורה למודחים</h2>
-            <p>בוחרים בעורך המשחק, בהגדרה "מה קורה למי שהודח?":</p>
+            <p>בוחרים בעורך המשחק, תחת "הגדרות המשחק", בשאלה "מה קורה למי שהודח?":</p>
             <div className="guide-two">
               <div>
                 <h3>🪑 יציע (מומלץ)</h3>

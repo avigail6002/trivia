@@ -3225,3 +3225,17 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .pool-add { width: 44px; height: 44px; font-size: 1.3rem; }
   .pool-peek { min-height: 44px; }
 }
+
+/* ---------- הגדרות המשחק בשורה אחת (עורך המשחק) ---------- */
+.set-fold { display: flex; align-items: center; gap: 6px 14px; width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px;
+  background: #fff; color: var(--ink); font: inherit; text-align: right; cursor: pointer; transition: background .25s; }
+.set-fold:hover { background: linear-gradient(to left, #F1F8FE, #FFF8F0); }
+.set-fold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.set-fold b { flex: none; font-size: 1rem; }
+.set-sum { flex: 1; min-width: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
+.set-chev { flex: none; width: 9px; height: 9px; margin: -4px 4px 0; border: solid #C2570C; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .25s; }
+.set-fold[aria-expanded="true"] .set-chev { transform: rotate(-135deg); margin-top: 5px; }
+.set-body { padding-top: 18px; }
+.set-body[hidden] { display: none; }
+@media (max-width: 640px) { .set-fold { flex-wrap: wrap; } .set-fold b { flex: 1; } .set-sum { order: 3; flex: 1 0 100%; } }
+@media (prefers-reduced-motion: reduce) { .set-fold, .set-chev { transition: none; } }

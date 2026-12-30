@@ -136,6 +136,7 @@ export default function GameEditor({ pack = false }) {
   const [ideas, setIdeas] = useState(null);
   const [ideaPack, setIdeaPack] = useState(null);
   const [peek, setPeek] = useState(null);       // שאלה מוכנה שהתשובות שלה פתוחות
+  const [setOpen, setSetOpen] = useState(false); // הגדרות המשחק פתוחות
   const [target, setTarget] = useState(null);   // הפרק ששאלות נכנסות לסופו (null – האחרון)
   const [sheet, setSheet] = useState(false);    // בטלפון: "הוספת שאלות" נפתחת על כל המסך
   const pool = useMemo(() => (pack ? allPool.filter((q) => (q.id < 0) === (poolSrc === 'mine')) : allPool), [pack, allPool, poolSrc]);
@@ -854,6 +855,16 @@ export default function GameEditor({ pack = false }) {
 
   if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <p className="subtitle">טוען…</p>;
 
+  // תקציר ההגדרות בשורה המקופלת: רק מה שמשפיע על הערב
+  const fins = Number(settings.finalists) || DEFAULT_SETTINGS.finalists;
+  const settingsSummary = [
+    GAME_KINDS.find((k) => k.k === gameKind)?.label,
+    gameKind !== 'fire' && (settings.eliminated_mode === 'gallery' ? 'מי שהודח עובר ליציע' : 'מי שהודח יוצא עד הפרק הבא'),
+    fins === 1 ? 'שחקן אחד בבום' : `${fins} שחקנים בבום`,
+    settings.autoplay && 'ריצה אוטומטית',
+    !pack && settings.logo && 'לוגו אישי',
+  ].filter(Boolean).join(' · ');
+
   let counter = 0;
   const setNum = (key) => (e) => setSettings((st) => ({ ...st, [key]: e.target.value }));
 
@@ -918,6 +929,14 @@ export default function GameEditor({ pack = false }) {
               <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
             </div>
             {pack && <TagFields value={tags} onChange={setTags} />}
+
+            {/* ההגדרות מקופלות לשורה אחת עם תקציר – השאלות מופיעות מיד מתחת */}
+            <button type="button" className="set-fold" aria-expanded={setOpen} aria-controls="game-settings" onClick={() => setSetOpen((o) => !o)}>
+              <b>הגדרות המשחק</b>
+              <span className="set-sum">{settingsSummary}</span>
+              <i className="set-chev" aria-hidden="true" />
+            </button>
+            <div id="game-settings" className="set-body" hidden={!setOpen}>
             {!pack && <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />}
 
             <div className="settings-reset">
@@ -1055,6 +1074,7 @@ export default function GameEditor({ pack = false }) {
                 </p>
               </div>
             )}
+            </div>
           </section>
 
           <section className="card items-card">
