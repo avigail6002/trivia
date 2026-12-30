@@ -71,6 +71,8 @@ const MAX_CODE_ATTEMPTS = 4;
 // ספרה שהוקשה בהמתנה + המשך המספר בבקשה הבאה: מחברים רק אם ההמשך הגיע תוך הזמן הזה.
 // (ביומנים: המשך הקלדה רציף הגיע תוך פחות משנייה; הקלדה מחדש של כל המספר – אחרי 3.5 שניות ויותר)
 const PREFIX_JOIN_MS = Number(process.env.YEMOT_PREFIX_JOIN_MS) || 2000;
+const ICON_DIGITS = String(game.ICONS.length).length;   // כמה ספרות יש לכל היותר במספר של אייקון
+const iconBusy = (g) => g.status === 'live' && ['open', 'est_open', 'boom', 'team'].includes(g.q_state);   // יש מה לענות – לא בוחרים עכשיו אייקון
 const KINDS = {
   answer: { prefix: 'ans' }, number: { prefix: 'num' }, word: { prefix: 'wrd' }, vote: { prefix: 'vote' }, estimate: { prefix: 'est' },
 };
@@ -744,12 +746,38 @@ function teamEndNews(st, g, ch, out) {
   else if (r.mine === r.team) out.push(t('נקודות מקבל רק מי שניחש בסבב'));
 }
 
+// תחילת מספר של אייקון, שממתינה להמשך שלו (הספרות מצטרפות ב-handleInput)
+function holdIcon(st, digits, sec) {
+  st.iconHeld = { digits, sec };
+  st.note = `icon "${digits}" – waiting for more digits`;
+}
+
+// הקשה בזמן ההמתנה, כשמסך האייקונים כבר פתוח: זה האייקון, גם אם הטלפון עוד לא עבר לשלב הבחירה.
+// ההמתנה קולטת לרוב ספרה אחת, ולכן שומרים אותה ומחכים בשקט להמשך. לפני תחילת הפרק אפשר גם להחליף אייקון שנבחר
+function iconWaitPress(st, g, expected, value) {
+  const ch = game.currentChapter(g);
+  const live = g.status === 'live' && ch && ch.status === 'live';
+  if (!game.isAvatarPick(g.id) || iconBusy(g) || (st.iconDone === g.id && live)) return false;
+  const digits = String(value).replace(/\D/g, '').slice(0, ICON_DIGITS);
+  if (!digits) return false;
+  st.iconDone = null;
+  holdIcon(st, digits, expected.num && !maybeCut(expected) ? 0 : NUM_SEC);   // 0 – הסתיים בסולמית, אין למה לחכות
+  return true;
+}
+
 function handleInput(st, g, expected, value, out) {
   if (!expected) return;
   const empty = value === undefined || value === null || value === '' || value === EMPTY;
   if (expected.kind === 'icon') {
-    const digits = empty ? '' : String(value).replace(/\D/g, '');
-    if (!digits) return;
+    const typed = empty ? '' : String(value).replace(/\D/g, '');
+    const held = expected.more ? expected.held : '';
+    if (!typed && !held) return;
+    let digits = held + typed;
+    // הקישו הכול מחדש ולא המשיכו: המספר המחובר לא קיים, או שההקשה החדשה מתחילה באותן ספרות
+    if (held && typed && ((held.length > 1 && typed.startsWith(held)) || Number(digits) > game.ICONS.length)) digits = typed;
+    // נשלח בלי סולמית כי החלון נגמר, ואולי באמצע המספר: מחכים עוד רגע לספרות נוספות
+    if (!expected.more && game.isAvatarPick(g.id) && digits.length < ICON_DIGITS && maybeCut(expected)) { holdIcon(st, digits, MORE_SEC); return; }
+    if (held && !game.isAvatarPick(g.id)) { digits = typed; if (!typed) { st.note = `icon ${held}: closed`; return; } }
     const r = game.pickIcon(g.id, st.playerId, Number(digits));
     st.note = `icon ${digits}: ${r.status}`;
     // מסך האייקונים כבר נסגר ושאלה נפתחה – ההקשה היא בעצם תשובה
@@ -795,6 +823,13 @@ function handleInput(st, g, expected, value, out) {
   if (expected.kind === 'wait') {
     // הקשה שהגיעה בזמן ההמתנה, אבל שאלה כבר פתוחה (השחקן ראה אותה על המסך לפני שהטלפון הספיק לעבור לשאלה)
     if (empty) return;
+    if (iconWaitPress(st, g, expected, value)) {
+      if (st.iconHeld.sec) return;
+      const { digits } = st.iconHeld;
+      st.iconHeld = null;
+      handleInput(st, g, { kind: 'icon', more: true, held: '' }, digits, out);
+      return;
+    }
     // שדה מוקשים: מי שתורו מתחיל ממש עכשיו (המסך כבר מציג "תורך") – ההקשה נקלטת. אחרים – "עוד לא תורך"
     if (g.q_state === 'boom' && game.minesPhone(g.id, st.playerId)) { minesPick(st, g, value, out); return; }
     // שאלה קבוצתית: בסבב החי – "נסו שוב" (הטלפון עובר מיד לסבב); לפני הסבב – מוקדם מדי; אחרי ההכרעה – לא נקלט
@@ -995,18 +1030,26 @@ function step(st, value) {
   }
 
   // 4א. מסך בחירת האייקונים פתוח (לא בזמן שאלה פתוחה או בום): מקישים את מספר האייקון וסולמית
-  const busy = ['open', 'est_open', 'boom', 'team'].includes(g.q_state) && g.status === 'live';
+  const busy = iconBusy(g);
+  const iconHeld = st.iconHeld;
+  st.iconHeld = null;
   if (!game.isAvatarPick(g.id) && st.iconDone === g.id) st.iconDone = null; // נפתח שוב בהמשך – אפשר לבחור מחדש
   if (game.isAvatarPick(g.id) && !busy && st.iconDone !== g.id) {
     const early = out.filter((m) => m === TRY_AGAIN);
     const parts = out.filter((m) => m !== TRY_AGAIN);
+    const name = `icon_${++st.seq}`;
+    // באמצע הקשה: שקט, בלי ההוראות – כדי שימשיכו את המספר ולא יתחילו מחדש
+    if (iconHeld) {
+      st.told.add('iconintro');
+      st.expect = { kind: 'icon', name, more: true, held: iconHeld.digits };
+      return say(out) + read(SILENCE, name, { max: Math.max(1, ICON_DIGITS - iconHeld.digits.length), min: 1, sec: iconHeld.sec, blockZero: false, tries: 1 });
+    }
     if (!st.told.has('iconintro')) {
       st.told.add('iconintro');
       parts.push(t('בחירת אייקון'), t('הקישו את מספר האייקון שעל המסך וסולמית'));
     }
-    const name = `icon_${++st.seq}`;
-    st.expect = { kind: 'icon', name };
-    return say(early) + read(msgs(...(parts.length ? parts : [SILENCE])), name, { max: 3, min: 1, sec: NUM_SEC, blockZero: false });
+    st.expect = { kind: 'icon', name, sec: NUM_SEC, at: Date.now(), spoken: early.length > 0 || parts.length > 0 };
+    return say(early) + read(msgs(...(parts.length ? parts : [SILENCE])), name, { max: ICON_DIGITS, min: 1, sec: NUM_SEC, blockZero: false });
   }
 
   if (g.status === 'live' && item && ch && ch.status === 'live') {

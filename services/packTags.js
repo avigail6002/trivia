@@ -2,7 +2,7 @@
 // משחק שעוד לא אושרו לו תגיות (null) – הלקוחות מוצאים אותו לפי הקטגוריה הישנה, ובניהול מוצגת הצעה (suggest) לאישור
 const MAX = 8;
 const DEFAULTS = {
-  topic: ['חגים', 'ט"ו בשבט', 'פורים', 'פסח', 'תנ"ך', 'ארץ ישראל', 'טבע', 'ידע כללי', 'ידע עולם', 'חשיבה', 'מספרים'],
+  topic: ['חגים', 'ט"ו בשבט', 'פורים', 'פסח', 'תנ"ך', 'ארץ ישראל', 'טבע', 'ידע כללי', 'ידע עולם', 'חשיבה ומספרים'],
   who: ['ילדים', 'משפחה', 'מבוגרים', 'לשניים', 'שמחות'],
 };
 
@@ -24,15 +24,19 @@ const plain = (t) => String(t).replace(/["'״׳]/g, '');
 const NAMES = new Map(Object.entries(SAME).flatMap(([name, list]) => [name, ...list].map((x) => [plain(x), name])));
 const canon = (t) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return NAMES.get(plain(s)) || s; };
 
-function clean(list) {
+// נושאים שהם בעצם אותו דבר במשחקים מוכנים: אחד בשורת הסינון ובכרטיס, במקום שניים שמובילים לאותם משחקים
+const TOPIC = { חשיבה: 'חשיבה ומספרים', מספרים: 'חשיבה ומספרים' };
+
+function clean(list, same = {}) {
   const out = [];
   for (const x of Array.isArray(list) ? list : []) {
-    const t = canon(x).slice(0, 30);
+    const name = canon(x);
+    const t = (same[name] || name).slice(0, 30);
     if (t && !out.some((y) => plain(y) === plain(t))) out.push(t);
   }
   return out.slice(0, MAX);
 }
-const read = (tags) => (tags && typeof tags === 'object' ? { topic: clean(tags.topic), who: clean(tags.who) } : null);
+const read = (tags) => (tags && typeof tags === 'object' ? { topic: clean(tags.topic, TOPIC), who: clean(tags.who) } : null);
 
 // ההצעה: משחקי הספרייה לפי השם, והשאר לפי מילים בשם, בתיאור ובקטגוריה
 const KNOWN = {
@@ -65,12 +69,12 @@ const RULES = {
 };
 function suggest(p) {
   const known = KNOWN[p.title.trim()];
-  if (known) return { topic: [...known[0]], who: [...known[1]] };
+  if (known) return { topic: clean(known[0], TOPIC), who: [...known[1]] };
   const text = plain([p.title, p.description, p.category].join(' '));
   const out = Object.fromEntries(Object.entries(RULES).map(([k, rules]) => [k, rules.filter(([, re]) => re.test(text)).map(([t]) => t)]));
   if (p.category && !out.topic.includes(p.category) && !out.who.includes(p.category)) out.topic.unshift(p.category);
   if (!out.who.length) out.who.push('משפחה');
-  return { topic: clean(out.topic), who: clean(out.who) };
+  return { topic: clean(out.topic, TOPIC), who: clean(out.who) };
 }
 
 // האפשרויות לבחירה: הקבועות, ומה שכבר משמש במשחקים

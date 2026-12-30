@@ -8,6 +8,7 @@
 //   - לפני שאלה מספרית ההמתנה אוספת מספר שלם → המספר נקלט בהקשה אחת; לפני שאלת בחירה – ספרה אחת שנשלחת מיד
 //   - מספר בלי סולמית → נשלח אחרי חלון הקשה קצר (ולא בסוף השאלה), מחכים רגע לספרות נוספות, ונקלט
 //   - מי שלא ענה ונשאר בשאלה הקודמת כשהבאה נפתחה → ההקשה נקלטת לשאלה שעל המסך
+//   - אייקון: הספרה הראשונה הגיעה בהמתנה → מצטרפת להמשך (45 ולא 5)
 //   - הקשה מוקדמת מדי (לפני שהשאלה נפתחה) → "לא נקלט נסה שוב", פעם אחת; מי שהודח → "הודחת"; הזמן נגמר → צפצוף כפול
 // הפעלה: node tests/yemot-typing.js
 const fs = require('node:fs');
@@ -77,6 +78,45 @@ async function startServer() {
 
 async function run() {
   await api('POST', '/api/login', { password: 'pw' });
+  // ---- מסך האייקונים נפתח כשהטלפון עוד בהמתנה (שקולטת ספרה אחת) ----
+  const pickQ = (await api('POST', '/api/questions', { text: 'כמה זה 1 ועוד 1?', type: 'choice', options: [{ text: '1', percent: 0 }, { text: '2', percent: 100 }], time_limit_sec: 30 })).data;
+  const IG = (await api('POST', '/api/games', { name: 'icons', items: [{ question_id: pickQ.id }] })).data;
+  const ig = IG.id;
+  await ctl(ig, 'start');
+  const iconOf = async (n) => require('../shared/icons.json').find((i) => i.n === n).e;
+  const avatar = async (name) => (await host(ig)).players.find((p) => String(p.phone || p.name || '').includes(name))?.avatar_text;
+  const pickOn = (show) => ctl(ig, 'avatars', { show });
+  const I = {};
+  for (const [k, n] of [['a', 11], ['b', 12], ['c', 13], ['d', 14], ['e', 15]]) { I[k] = new Phone(`05410000${n}`, `t-i${k}`); await I[k].send(); await I[k].press(String(IG.join_code)); }
+  check('icon: the wait takes one digit', I.a.wait.max === '1' && I.a.lastVar.startsWith('wait_'), I.a.wait);
+  await pickOn(true);
+  await I.a.press('4');
+  check('icon: first digit during the wait → kept in silence, no "try again"', I.a.lastVar.startsWith('icon_') && !I.a.last.includes('לא נקלט') && !I.a.last.includes('הקישו'), I.a.last);
+  await I.a.press('5');
+  check('icon: 4 and then 5 → icon 45, not 5', I.a.last.includes('נבחר בהצלחה') && await avatar('0541000011') === await iconOf(45), [I.a.last, await avatar('0541000011')]);
+  await I.b.press('7');
+  await I.b.press('None');
+  check('icon: 7 and # → icon 7', I.b.last.includes('נבחר בהצלחה') && await avatar('0541000012') === await iconOf(7), [I.b.last, await avatar('0541000012')]);
+  await I.c.press('4');
+  await I.c.press('46');
+  check('icon: 4 and then the whole number again (446 does not exist) → icon 46', await avatar('0541000013') === await iconOf(46), [I.c.last, await avatar('0541000013')]);
+  await I.d.press('1');
+  await I.d.press('04');
+  check('icon: three digits, 1 and then 04 → icon 104', await avatar('0541000014') === await iconOf(104), [I.d.last, await avatar('0541000014')]);
+  await I.d.press('3');
+  await I.d.press('1');
+  check('icon: already chosen, pressing again before the game → changed to 31', await avatar('0541000014') === await iconOf(31), [I.d.last, await avatar('0541000014')]);
+  await I.e.press('None');
+  check('icon: nobody pressed → the instructions', I.e.lastVar.startsWith('icon_') && I.e.last.includes('הקישו את מספר האייקון'), I.e.last);
+  await sleep(2100);   // ספרה שנשלחה כי החלון נגמר (בלי סולמית)
+  await I.e.press('2');
+  check('icon: a digit at the end of the window → waits for more digits', I.e.lastVar.startsWith('icon_') && !I.e.last.includes('נבחר'), I.e.last);
+  await I.e.press('9');
+  check('icon: …and joins them → icon 29', await avatar('0541000015') === await iconOf(29), [I.e.last, await avatar('0541000015')]);
+  await pickOn(false);
+  await ctl(ig, 'end');
+  for (const k of Object.keys(I)) { const r = await fetch(`${BASE}/yemot?ApiCallId=t-i${k}&token=tok&hangup=yes`); await r.text(); }
+
   const num = (await api('POST', '/api/questions', {
     text: 'כמה שבטים?', type: 'number', answer_value: 12, scale: 'linear', tolerance: 20, time_limit_sec: 60,
   })).data;
@@ -314,7 +354,7 @@ async function typingAndSounds() {
   await all(D);
   await ctl(gid, 'avatars', { show: true });
   r = await D.press('7');
-  check('pressing before the icon prompt → "לא נקלט נסה שוב" once, then the prompt', again(r) && D.lastVar.startsWith('icon_'), r);
+  check('pressing before the icon prompt → kept, waiting in silence for the rest of the number', !again(r) && D.lastVar.startsWith('icon_'), r);
 }
 
 (async () => {
