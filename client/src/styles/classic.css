@@ -1760,6 +1760,11 @@ a.badge.mail-gone { text-decoration: none; }
 /* הטקסט נשאר בטור שלו ליד התמונה, ולא גולש אל מתחתיה */
 .pack-group .pack-name:has(> .pack-thumb) { padding-inline-start: 118px; }
 .pack-group .pack-name > .pack-thumb { margin-inline-start: -104px; }
+@media (min-width: 1100px) {   /* במחשב יש מקום לתמונה גדולה יותר בלי להאריך את השורה */
+  .pack-group .pack-name:has(> .pack-thumb) { padding-inline-start: 166px; }
+  .pack-group .pack-name > .pack-thumb { width: 140px; margin-inline-start: -152px; }
+  .pack-group td.pack-name { min-width: 340px; }
+}
 @media (max-width: 760px) {   /* בטלפון: כל פריט ככרטיס, בלי גלילה לצד */
   .pack-group :is(.table, tbody) { display: block; min-width: 0; }
   .pack-group thead, .pack-group .pack-extra { display: none; }
