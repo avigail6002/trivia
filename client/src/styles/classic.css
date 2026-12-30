@@ -5,6 +5,17 @@
    ============================================================ */
 /* הגופנים נטענים פעם אחת ב-client/index.html (בלי @import כאן – הוא חוסם את הצגת הדף בבקשה נוספת) */
 
+/* מעבר עכבר: הגוון מגיע ברכות ולא נדלק. ‎--soft – צבעים וקווים, ‎--lift – כרטיס שמתרומם.
+   ‎--g1–3: שלושת הצבעים של הגוון המדורג (אש ← קרח). הם מוגדרים כצבע, ולכן גם מעבר צבעים נכנס בהדרגה */
+@property --g1 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --g2 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --g3 { syntax: '<color>'; inherits: false; initial-value: transparent; }
+:root {
+  --soft: background-color .28s ease-out, color .22s ease-out, border-color .28s ease-out, box-shadow .3s ease-out, opacity .25s ease-out, filter .3s ease-out, text-decoration-color .28s ease-out, transform .2s ease-out;
+  --lift: transform .42s cubic-bezier(.22, .8, .25, 1), box-shadow .42s cubic-bezier(.22, .8, .25, 1), border-color .32s ease-out;
+}
+/* ברירת מחדל לכל מה שלחיץ ואין לו מעבר משלו */
+:where(a, button, summary, select, .avatar, .group-flip b) { transition: var(--soft); }
 :root {
   --navy: #1B2A41;
   --navy-2: #26395A;
@@ -75,7 +86,7 @@ kbd {
 .nav { display: flex; gap: 4px; flex: 1; }
 .nav a, .nav span {
   color: var(--cream); text-decoration: none; padding: 8px 16px;
-  border-radius: var(--radius); font-weight: 600; opacity: .85; transition: .15s; white-space: nowrap;
+  border-radius: var(--radius); font-weight: 600; opacity: .85; transition: var(--soft); white-space: nowrap;
 }
 .nav a:hover { opacity: 1; background: var(--navy-2); }
 .nav a.active { opacity: 1; color: var(--gold-soft); box-shadow: inset 0 -2px 0 var(--gold); border-radius: 0; }
@@ -105,7 +116,7 @@ kbd {
 :where(button, select, input):disabled { cursor: default; }
 /* ה-X שמנקה את החיפוש: של האתר, ולא הכחול של הדפדפן */
 input[type=search]::-webkit-search-cancel-button {
-  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-inline: 6px -4px; border-radius: 50%; cursor: pointer; transition: background-color .15s;
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-inline: 6px -4px; border-radius: 50%; cursor: pointer; transition: background-color .25s;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6.5 6.5 11 11m0-11-11 11'/%3E%3C/svg%3E") center / 18px no-repeat;
 }
 input[type=search]::-webkit-search-cancel-button:hover { background-color: #E8ECF3; }
@@ -114,7 +125,7 @@ input[type=search]::-webkit-search-cancel-button:hover { background-color: #E8EC
 .btn {
   font: 600 .95rem var(--font-body); padding: 9px 18px; border-radius: var(--radius);
   border: 1px solid transparent; cursor: pointer; text-decoration: none;
-  display: inline-flex; align-items: center; gap: 6px; transition: .15s; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; transition: var(--soft); white-space: nowrap;
 }
 .btn-primary { background: var(--navy); color: var(--cream); border-color: var(--navy); }
 .btn-primary:hover:not(:disabled) { background: var(--navy-2); box-shadow: 0 0 0 2px var(--gold-soft); }
@@ -142,7 +153,7 @@ input[type=search]::-webkit-search-cancel-button:hover { background-color: #E8EC
 .seg { display: inline-flex; border: 1px solid var(--gold-soft); border-radius: 99px; overflow: hidden; background: #fff; flex: none; }
 .seg button {
   font: 600 .88rem var(--font-body); border: none; background: transparent; color: var(--muted);
-  padding: 7px 14px; cursor: pointer; white-space: nowrap; transition: .15s;
+  padding: 7px 14px; cursor: pointer; white-space: nowrap; transition: var(--soft);
 }
 
 /* ---------- טפסים ---------- */
@@ -150,7 +161,7 @@ label { display: block; font-weight: 600; color: var(--navy); margin-bottom: 4px
 input[type=text], input[type=password], input[type=number], input[type=search], select, textarea {
   width: 100%; font: 1rem var(--font-body); color: var(--ink);
   padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;
-  transition: border-color .15s, box-shadow .15s;
+  transition: border-color .25s, box-shadow .25s, background-color .25s;
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-pale); }
 textarea { resize: vertical; min-height: 70px; }
@@ -252,7 +263,7 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
 .type-switch button {
   display: flex; align-items: center; gap: 12px; text-align: right; padding: 12px 14px; cursor: pointer;
-  border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font: inherit; color: var(--ink); transition: .15s;
+  border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font: inherit; color: var(--ink); transition: var(--soft);
 }
 .type-switch button:hover { border-color: var(--gold-soft); }
 .type-switch button.on { border-color: var(--gold); background: var(--gold-pale); box-shadow: 0 0 0 2px var(--gold-soft); }
@@ -446,7 +457,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 .choice.on { border-color: var(--gold); background: var(--gold-pale); box-shadow: 0 0 0 2px var(--gold-soft); }
 
 .items-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.chapter { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 14px; background: #FDFBF6; transition: .15s; }
+.chapter { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 14px; background: #FDFBF6; transition: var(--soft); }
 .chapter.is-target { border-color: var(--gold-soft); box-shadow: 0 0 0 2px var(--gold-soft); }
 .chapter-head {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line);
@@ -485,7 +496,7 @@ button.flow-dot[tabindex="0"] { cursor: pointer; }
 /* שאלה מסומנת – שאלות שמוסיפים נכנסות אחריה */
 .item-top { cursor: pointer; }
 .item[draggable=true] .item-top { cursor: grab; }
-button.opt-num { padding: 0; font-size: inherit; line-height: 1; cursor: pointer; transition: .15s; }
+button.opt-num { padding: 0; font-size: inherit; line-height: 1; cursor: pointer; transition: var(--soft); }
 button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); }
 .item.selected { box-shadow: 0 0 0 2px var(--gold); }
 .item.selected.has-stop { box-shadow: inset 4px 0 0 #F59E0B, 0 0 0 2px var(--gold); }
@@ -579,14 +590,14 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .pool-card { position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); display: flex; flex-direction: column; gap: 8px; }
 .pool-card .hint { margin: 0; }
 .pool-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 120px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
-.pool-list li { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+.pool-list li { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); align-items: flex-start; background-image: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; }
 .pool-list li:last-child { border-bottom: none; }
-.pool-list li:hover { background: #FBF7EE; }
+.pool-list li:hover { --g1: #FFF6EC; --g2: #FDFBF9; --g3: #EEF6FD; }
 .pool-add {
   flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--gold); background: #fff; color: var(--navy);
   font-weight: 700; font-size: 1.1rem; cursor: pointer; line-height: 1;
 }
-.pool-add:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+.pool-add:hover { background: #FFE9D3; border-color: #F08A3C; }
 .pool-body { flex: 1; min-width: 0; }
 .pool-text { font-size: .92rem; font-weight: 600; }
 .pool-meta { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
@@ -843,7 +854,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .hc-tool {
   position: relative; display: flex; align-items: center; gap: 6px; min-height: 54px; padding: 6px 8px; padding-inline-end: 20px;
   text-align: start; cursor: pointer; font: inherit; color: var(--navy); background: #fff; border: 1px solid #D5DBE7; border-radius: 14px;
-  transition: background .15s, border-color .15s;
+  transition: var(--soft);
 }
 .hc-tool:hover:not(:disabled, .is-disabled) { border-color: var(--gold); background: var(--gold-pale); }
 .hc-tool:disabled, .hc-tool.is-disabled { opacity: .45; cursor: default; }
@@ -960,7 +971,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .ph-wait { color: #7FE0A8; font-weight: 700; }
 .ph-raw { color: #567; font-size: .8rem; font-family: monospace; word-break: break-all; }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 6px; }
-.keypad button { height: 52px; border-radius: 26px; border: none; background: #333; color: #fff; font-size: 1.4rem; cursor: pointer; transition: .15s; }
+.keypad button { height: 52px; border-radius: 26px; border: none; background: #333; color: #fff; font-size: 1.4rem; cursor: pointer; transition: var(--soft); }
 .keypad button.hot:not(:disabled) { background: #3d3424; box-shadow: inset 0 0 0 1px var(--gold); }
 .keypad button:not(:disabled):hover { background: #4a4a4a; }
 .keypad button:disabled { opacity: .3; cursor: default; }
@@ -1136,7 +1147,7 @@ dialog.confirm-dialog { margin-top: max(60px, 22vh); }
 .confirm-in p { margin: 0 0 22px; font-size: 18px; line-height: 1.5; color: #3B3F4A; white-space: pre-line; overflow-wrap: anywhere; }
 .confirm-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .confirm-foot .btn { min-width: 120px; justify-content: center; padding: 0 18px; font-size: 17px; }
-.confirm-ok { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--tone-2), var(--tone)); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); transition: transform .15s, box-shadow .15s; }
+.confirm-ok { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--tone-2), var(--tone)); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); transition: var(--lift); }
 .confirm-ok:hover { transform: translateY(-2px); box-shadow: 0 10px 22px color-mix(in srgb, var(--tone) 45%, transparent); }
 @keyframes cd-pop { from { opacity: 0; transform: translateY(24px) scale(.9); } }
 @keyframes cd-fade { from { opacity: 0; } }
@@ -1204,7 +1215,7 @@ h3 { font-size: 1.2rem; font-weight: 800; }
 
 /* כפתורים. פעולה – תכלת קרח רגוע, ובמעבר עכבר הקו שמתחת לכותרות שלנו נמתח גם מתחת לטקסט.
    המסגרת בצבעי קרח ואש שמורה לפעולה הראשית האחת של המסך. משני – לבן עם קו דק; שקט ומחיקה – בלי מסגרת */
-.btn { font: 700 1rem var(--font-head); min-height: 44px; padding: 0 22px; border-radius: 99px; justify-content: center; transition: background-color .2s, background-size .3s ease-out, box-shadow .25s, border-color .2s, color .2s; }
+.btn { font: 700 1rem var(--font-head); min-height: 44px; padding: 0 22px; border-radius: 99px; justify-content: center; transition: var(--soft), background-size .38s cubic-bezier(.22, .8, .25, 1); }
 .btn-sm { min-height: 34px; padding: 0 14px; font-size: .9rem; }
 .btn-lg { min-height: 50px; padding: 0 28px; font-size: 1.06rem; }
 :is(.btn-primary, .btn-gold, .rc-take) { border: 1px solid transparent; color: #17375E; background: var(--heat-line) no-repeat 50% calc(100% - 6px) / 0 2px #E4EFFA; }
@@ -1303,8 +1314,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .pool-head h2 { margin: 0; }
 
 /* עריכת שאלה ישירות מעורך המשחק */
-.is-editable { cursor: pointer; border-radius: 4px; transition: background .15s, color .15s; }
+.is-editable { cursor: pointer; border-radius: 4px; transition: var(--soft); }
 .is-editable:hover { background: rgba(255, 122, 0, .08); color: #b34700; text-decoration: underline dotted; text-underline-offset: 3px; }
+.pool-list .is-editable:hover { background: none; }   /* הגוון כבר בשורה כולה */
 .pool-list li { position: relative; }
 .pool-edit { flex: none; align-self: flex-start; opacity: .55; }
 .pool-list li:hover .pool-edit, .pool-edit:focus-visible { opacity: 1; }
@@ -1328,13 +1340,13 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 }
 @keyframes cat-pop { from { opacity: 0; transform: translateY(-5px); } }
 .cat-multi-opt {
-  position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; transition: background .15s; border: 0; border-radius: 9px;
-  background: none; font: inherit; color: var(--navy); text-align: start; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; border: 0; border-radius: 9px;
+  background: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); font: inherit; color: var(--navy); text-align: start; cursor: pointer;
 }
 /* כל השורות באותו עיצוב תמיד: רקע לבן ואותו עובי, ורק ה-V מופיע ונעלם */
 .cat-multi-opt svg { flex: none; color: #E8590C; opacity: 0; transition: opacity .15s; }
 .cat-multi-opt[aria-selected=true] svg { opacity: 1; }
-.cat-multi-opt:is(:hover, :focus-visible) { background: linear-gradient(to left, #FFF1E2, #FDFAF7 50%, #E6F3FC); outline: none; }   /* מאש לקרח, עדין. אותו דבר ב-select option */
+.cat-multi-opt:is(:hover, :focus-visible) { --g1: #FFF1E2; --g2: #FDFAF7; --g3: #E6F3FC; outline: none; }   /* מאש לקרח, עדין. אותו דבר ב-select option */
 .cat-multi-opt.is-all { margin-bottom: 13px; }
 .cat-multi-opt.is-all::after { content: ''; position: absolute; inset: auto 12px -7px; height: 1px; background: var(--line); }
 .cat-multi-group { display: block; padding: 10px 12px 4px; font-size: .85rem; font-weight: 700; color: var(--muted); }
@@ -1363,9 +1375,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .report-players, .report-qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .report-players button, .report-qlist button {
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px;
-  background: none; font: inherit; color: inherit; text-align: start; cursor: pointer;
+  background: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; font: inherit; color: inherit; text-align: start; cursor: pointer;
 }
-.report-players button:hover, .report-qlist button:hover { background: #FBF7EE; }
+.report-players button:hover, .report-qlist button:hover { --g1: #FFF6EC; --g2: #FDFBF9; --g3: #EEF6FD; }
 .report-players button.on, .report-qlist button.on { background: #FFF4EA; border-color: #ff7a00; }
 .rp-rank { min-width: 1.6em; font-weight: 800; color: #888; text-align: center; }
 .rp-name { flex: 1; font-weight: 700; }
@@ -1488,7 +1500,7 @@ dialog.confirm-dialog:has(.confirm-body) { width: min(560px, 94vw); margin-top: 
 input[type=email], input[type=tel], input[type=date], input[type=month] {
   width: 100%; font: 1.05rem var(--font-body); color: var(--ink);
   padding: 11px 14px; border: 1px solid #D5DAE5; border-radius: 10px; background: #fff;
-  transition: border-color .15s, box-shadow .15s;
+  transition: border-color .25s, box-shadow .25s, background-color .25s;
 }
 .nowrap { white-space: nowrap; }
 .cell-ltr { text-align: right; unicode-bidi: plaintext; }
@@ -1917,7 +1929,7 @@ a.le-where { text-decoration: none; }
 .google-auth .btn-google {   /* אותה צורה וגובה כמו הכפתור הראשי; הצבעים והסמל לפי הנחיות המותג של Google */
   display: flex; justify-content: center; gap: 12px; width: 100%; min-height: 50px; padding: 10px 20px; border-radius: 999px;
   background: #fff; color: #1F1F1F; border: 1px solid #747775; font-size: 1.05rem; font-weight: 700; text-decoration: none;
-  box-shadow: 0 2px 8px rgba(27, 42, 65, .08); transition: box-shadow .18s, transform .18s;
+  box-shadow: 0 2px 8px rgba(27, 42, 65, .08); transition: var(--lift);
 }
 .google-auth .btn-google:hover { box-shadow: 0 6px 18px rgba(27, 42, 65, .16); transform: translateY(-1px); }
 .google-auth .btn-google:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
@@ -1977,7 +1989,7 @@ a.code-chip { text-decoration: none; }
 .lg-num { font-weight: 800; color: var(--muted); min-width: 1.6em; }
 .lg-section textarea { width: 100%; }
 /* כרטיס לקוח – אריחי תמונת מצב שמובילים לחלקי הדף */
-.cust-stats .stat { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.cust-stats .stat { text-decoration: none; color: inherit; transition: border-color .25s, box-shadow .25s, background-color .25s; }
 .cust-stats .stat:hover { border-color: var(--gold-soft); box-shadow: 0 2px 10px rgba(22, 27, 46, .08); }
 .cust-stats .stat-small { font-size: 1.05rem; }
 .card-title, .card h2[id] { scroll-margin-top: calc(var(--top-h) + 16px); }
@@ -2460,7 +2472,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 @keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 @keyframes mnav-in { from { opacity: 0; transform: translateY(-6px); } }
 .page-anim { animation: page-in .4s cubic-bezier(.22, .9, .32, 1) backwards; }
-.table tbody tr { transition: background .15s; }
+.table tbody tr { transition: background-color .28s ease-out; }
 :is(.btn, .icon-btn, .rc-take, .mg-edit, .mg-dots):active:not(:disabled) { transform: scale(.98); }
 
 /* ============================================================
@@ -2476,11 +2488,11 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
   flex: 1 0 auto; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 16px; border-radius: 13px; text-decoration: none; white-space: nowrap;
   color: var(--muted); font-weight: 700; font-size: .98rem;
-  transition: background .2s, color .2s, box-shadow .2s;
+  transition: var(--soft);
 }
-.mnav-ic { font-size: 1.1rem; line-height: 1; filter: grayscale(.7); opacity: .75; transition: filter .2s, opacity .2s, transform .3s cubic-bezier(.3, .8, .35, 1.5); }
+.mnav-ic { font-size: 1.1rem; line-height: 1; filter: grayscale(.7); opacity: .75; transition: filter .2s, opacity .2s, transform .35s ease-out; }
 .mnav-group:hover { background: var(--cream); color: var(--navy); }
-.mnav-group:hover .mnav-ic { filter: none; opacity: 1; transform: scale(1.15); }
+.mnav-group:hover .mnav-ic { filter: none; opacity: 1; transform: scale(1.07); }
 .mnav-group.is-active { background: #EEF2F8; color: var(--navy); }
 .mnav-group.is-active .mnav-ic { filter: none; opacity: 1; }
 .mnav-group.is-active::after {
@@ -2494,7 +2506,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .mnav-page {
   display: inline-flex; align-items: center; padding: 6px 16px; border-radius: 99px; border: 1px solid transparent;
   text-decoration: none; color: var(--muted); font-weight: 600; font-size: .94rem; white-space: nowrap;
-  transition: background .2s, color .2s, border-color .2s;
+  transition: var(--soft);
 }
 .mnav-page:hover { color: var(--navy); background: #fff; border-color: var(--line); }
 .mnav-page.active { color: #A2470F; background: var(--gold-pale); border-color: var(--gold-soft); font-weight: 700; }
@@ -2597,7 +2609,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .todo-item {
   display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 16px; text-decoration: none; color: var(--ink);
   background: linear-gradient(135deg, #FFF7EE, #FFEBD6); border: 1px solid #FFD2A6;
-  transition: transform .2s, box-shadow .2s;
+  transition: var(--lift);
 }
 button.todo-item { width: 100%; font: inherit; text-align: start; cursor: pointer; }
 .tw-hint { margin: 0 0 12px; }
@@ -2629,7 +2641,7 @@ button.todo-item { width: 100%; font: inherit; text-align: start; cursor: pointe
 .dash-kpis .card + .card { margin-top: 0; }
 .kpi {
   position: relative; display: flex; flex-direction: column; gap: 2px; padding: 18px 18px 14px; text-decoration: none; color: inherit;
-  transition: transform .2s, box-shadow .2s, border-color .2s;
+  transition: var(--lift);
   animation: card-in .45s cubic-bezier(.22, .9, .32, 1) backwards; animation-delay: calc(var(--i, 0) * 60ms);
 }
 a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-shadow: 0 14px 30px rgba(22, 27, 46, .1); }
@@ -2669,7 +2681,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .rv-col {
   position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
   height: 100%; padding: 0; border: 0; border-radius: 10px; background: transparent; font: inherit; cursor: default;
-  transition: background .15s;
+  transition: background .28s;
 }
 .rv-col:hover, .rv-col:focus-visible { background: rgba(22, 27, 46, .035); outline: none; }
 .rv-col:focus-visible { box-shadow: inset 0 0 0 2px #3EC5FF; }
@@ -2728,8 +2740,8 @@ a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
 
 /* מצב המערכת */
 .health-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.health-list a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; text-decoration: none; color: inherit; transition: background .15s; }
-.health-list a:hover { background: #F5F6FA; }
+.health-list a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; text-decoration: none; color: inherit; background: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; }
+.health-list a:hover { --g1: #FFF6EC; --g2: #FDFBF9; --g3: #EEF6FD; }
 .health-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; background: #F5F6FA; }
 .health-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .health-text b { font-size: .92rem; color: var(--navy); }
@@ -2814,8 +2826,8 @@ select:disabled { opacity: .55; cursor: not-allowed; }
   }
   select:open::picker(select) { opacity: 1; transform: none; }
   @starting-style { select:open::picker(select) { opacity: 0; transform: translateY(-6px); } }
-  select option { padding: 9px 12px; border-radius: 9px; color: var(--navy); gap: 8px; }
-  select option:hover, select option:focus-visible { background: linear-gradient(to left, #FFF1E2, #FDFAF7 50%, #E6F3FC); outline: none; }
+  select option { padding: 9px 12px; border-radius: 9px; color: var(--navy); gap: 8px; background-image: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; }
+  select option:hover, select option:focus-visible { --g1: #FFF1E2; --g2: #FDFAF7; --g3: #E6F3FC; outline: none; }
   select option::checkmark { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23E8590C' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); align-self: center; line-height: 0; }
   select option:disabled { color: var(--muted); }
 }
@@ -2988,20 +3000,21 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .find-bar { display: flex; align-items: stretch; min-height: 56px; border: 1px solid #E3E8F1; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(20, 30, 50, .04), 0 8px 24px -8px rgba(20, 30, 50, .1); transition: border-color .2s, box-shadow .2s; }
 .find-bar:has(.find-text input:focus) { border-color: #A9CDEA; box-shadow: 0 0 0 4px rgba(79, 179, 232, .14); }
 .find-bar.no-text { width: fit-content; max-width: 100%; min-height: 52px; }
-.find-text { flex: 1 1 0; display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; padding-inline: 18px 14px; cursor: text; }
+.find-text { flex: 1 1 0; display: flex; align-items: center; gap: 12px; min-width: min(100%, 250px); margin: 0; padding-inline: 18px 14px; cursor: text; }
 .find-text svg { flex: none; color: #5B6780; }
 .find-text input, .find-text input:focus { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; background: none; box-shadow: none; font: 500 1.06rem var(--font-body); color: var(--navy); text-overflow: ellipsis; }
 .find-text input::placeholder { color: #667085; opacity: 1; }
 .find-text input::-webkit-search-cancel-button { display: none; }   /* הניקוי – בשורה שמתחת */
 .find-filters { position: relative; flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline: 10px; }
 .find-text + .find-filters::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; width: 1px; height: 24px; margin-top: -12px; background: #E0E5EE; }
-.find-filters > * { flex: none; }
-.find-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 270px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: 600 1rem var(--font-body); color: #4A5366; white-space: nowrap; cursor: pointer; transition: background .16s, color .16s; }
+.find-filters > * { flex: 0 1 auto; min-width: 0; }   /* בחירה ארוכה מתקצרת בשלוש נקודות, והפס נשאר בשורה אחת */
+.find-filters > :has(.find-check) { flex: none; }
+.find-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 270px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: 600 1rem var(--font-body); color: #4A5366; white-space: nowrap; cursor: pointer; transition: var(--soft); }
 .find-btn > span { position: relative; min-width: 0; padding-block: 6px; overflow: hidden; text-overflow: ellipsis; }
 .find-btn > span::after { content: ''; position: absolute; inset: auto 0 2px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); transform: scaleX(0); transition: transform .22s ease-out; }
 .find-btn.is-on { color: var(--navy); }
 .find-btn.is-on > span::after { transform: none; }
-.find-btn:is(:hover:enabled, [aria-expanded=true]) { background: linear-gradient(#F8FAFC, #EFF3F8); color: var(--navy); }
+.find-btn:is(:hover:enabled, [aria-expanded=true]) { background-color: #F1F4F9; color: var(--navy); }
 .find-btn:focus-visible, .find-clear:focus-visible { outline: 2px solid rgba(47, 128, 214, .45); outline-offset: 0; }
 .find-btn:disabled { opacity: .55; cursor: default; }
 .find-btn .cat-caret { flex: none; width: 14px; height: 14px; transition: transform .2s; }
@@ -3023,9 +3036,12 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .find-dates label { display: grid; gap: 4px; margin: 0; font-size: .92rem; }
 .find-dates input { width: 142px; min-height: 40px; padding: 4px 9px; }
 /* הרבה מסננים, או מקום צר: החיפוש למעלה והמסננים מתחתיו */
-.find-bar.is-two { display: block; }
-.is-two .find-filters { flex-wrap: wrap; padding-block: 6px; }
-.is-two > .find-text + .find-filters::before { inset: 0 16px auto; width: auto; height: 1px; margin: 0; background: #E8ECF3; }
+@container (max-width: 900px) {
+  .find-bar.is-two { display: block; }
+  .is-two .find-filters { flex-wrap: wrap; padding-block: 6px; }
+  .is-two .find-filters > * { flex: none; }
+  .is-two > .find-text + .find-filters::before { inset: 0 16px auto; width: auto; height: 1px; margin: 0; background: #E8ECF3; }
+}
 @container (max-width: 700px) {
   .find-bar:not(.no-text) { display: block; }
   .find-bar .find-filters { flex-wrap: wrap; gap: 0 2px; padding: 4px 8px; }
@@ -3090,8 +3106,8 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 :is(.mg-edit, .mg-dots):hover, .mg-dots[aria-expanded="true"] { background: #F1F4F9; }
 .mg-more { position: relative; }
 .mg-menu { position: absolute; z-index: 20; inset-inline-end: 0; bottom: calc(100% + 8px); min-width: 190px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #E1E5EE, 0 16px 40px rgba(20,32,58,.2); animation: page-in .16s ease-out; }
-.mg-menu > * { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 9px; background: none; color: var(--navy); font: 600 1rem var(--font-body); text-align: start; text-decoration: none; cursor: pointer; }
-.mg-menu > :hover { background: #F1F4F9; }
+.mg-menu > * { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 9px; background: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)); transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; color: var(--navy); font: 600 1rem var(--font-body); text-align: start; text-decoration: none; cursor: pointer; }
+.mg-menu > :hover { --g1: #FFF1E2; --g2: #FDFAF7; --g3: #E6F3FC; }
 .mg-menu .is-del { color: #A3203A; }
 @media (prefers-reduced-motion: reduce) { .mg-menu { animation: none; } }
 
@@ -3231,8 +3247,8 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 
 /* ---------- הגדרות המשחק בשורה אחת (עורך המשחק) ---------- */
 .set-fold { display: flex; align-items: center; gap: 6px 14px; width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px;
-  background: #fff; color: var(--ink); font: inherit; text-align: right; cursor: pointer; transition: background .25s; }
-.set-fold:hover { background: linear-gradient(to left, #F1F8FE, #FFF8F0); }
+  background: linear-gradient(to left, var(--g1), var(--g2) 50%, var(--g3)) #fff; color: var(--ink); font: inherit; text-align: right; cursor: pointer; transition: --g1 .28s ease-out, --g2 .28s ease-out, --g3 .28s ease-out; }
+.set-fold:hover { --g1: #FFF6EC; --g2: #FDFBF9; --g3: #EEF6FD; }
 .set-fold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .set-fold b { flex: none; font-size: 1rem; }
 .set-sum { flex: 1; min-width: 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }

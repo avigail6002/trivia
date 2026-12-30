@@ -2,6 +2,7 @@ import { Children, Fragment, isValidElement } from 'react';
 import FilterMenu, { InBar, MenuRow } from './FilterMenu.jsx';
 
 // שורת החיפוש והסינון של כל האתר: פס לבן אחד – החיפוש, ואחריו המסננים. מתחתיו כמה נמצאו, ניקוי, ומיון (sort).
+// במחשב הכול בשורה אחת; כשהמקום צר המסננים יורדים לשורה משלהם (is-two – יותר משלושה מסננים, יורדים קצת קודם).
 // value / onChange – טקסט החיפוש (בלי onChange – רק מסננים). on – יש סינון פעיל, onClear – ניקוי של הכול. plain – בתוך חלון או כרטיס
 const flat = (kids) => Children.toArray(kids).flatMap((k) => (isValidElement(k) && k.type === Fragment ? flat(k.props.children) : [k]));
 const foundText = (n) => (n === 0 ? 'לא נמצאו' : n === 1 ? 'נמצא 1' : `נמצאו ${n.toLocaleString('he-IL')}`);
