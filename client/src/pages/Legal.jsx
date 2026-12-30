@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { usePublicData } from '../boot.js';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import '../styles/landing.css';
+import Loading from '../components/Loading.jsx';
 
 // מסמכים משפטיים: תנאי שימוש, מדיניות פרטיות, הצהרת נגישות – עם התפריט והתחתית הרגילים של האתר.
 // הגישה אליהם מהתחתית בלבד. התוכן נערך בניהול ← מסמכים משפטיים, ומגיע בתוך הדף (services/boot.js) או מ-GET /api/public/legal/<id>.
@@ -17,7 +18,7 @@ function Doc({ id }) {
     return () => { document.title = prev; };
   }, [title]);
 
-  if (data === undefined) return null;
+  if (data === undefined) return <Loading />;
   if (!data) return <p role="alert">המסמך לא נטען. בדקו את החיבור לאינטרנט ורעננו את הדף.</p>;
   return (
     <>

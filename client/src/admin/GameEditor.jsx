@@ -132,6 +132,7 @@ export default function GameEditor({ pack = false }) {
   const [allPlayers, setAllPlayers] = useState([]);      // לבחירת שמות להגרלה
   const toggleStop = (qid) => setStops((s) => { const n = new Set(s); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
   const [allPool, setPool] = useState([]);
+  const [poolReady, setPoolReady] = useState(false);
   // מאיפה מוסיפים: mine – השאלות שלי, ready – שאלות מוכנות. במשחק של לקוח השאלות המוכנות (ideas) נטענות כשפותחים אותן,
   // וכשמוסיפים אחת – היא נשמרת גם במאגר שלו
   const [poolSrc, setPoolSrc] = useState(pack ? 'ready' : 'mine');
@@ -172,6 +173,7 @@ export default function GameEditor({ pack = false }) {
       isAdmin ? players('?owner=none') : [],
     ])).flat();
     setPool(qs.items || []);
+    setPoolReady(true);
     // אין לו שאלה פנויה – נפתח ישר בשאלות המוכנות, אם עוד אין לו שאלות בכלל
     if (!pack && !(qs.items || []).length) setPoolSrc('ready');
     setAllPlayers(ps);
@@ -1442,7 +1444,7 @@ export default function GameEditor({ pack = false }) {
                 </li>
               );
             })}
-            {!topics && !available.length && <li className="empty-li"><PoolEmpty onReady={onReady} loading={onReady && !ideas} any={source.length > 0} free={free.length > 0} searching={Boolean(s)} pack={pack} onOther={() => pickSrc(poolSrc === 'ready' ? 'mine' : 'ready')} /></li>}
+            {!topics && !available.length && <li className="empty-li"><PoolEmpty onReady={onReady} loading={onReady ? !ideas : !poolReady} any={source.length > 0} free={free.length > 0} searching={Boolean(s)} pack={pack} onOther={() => pickSrc(poolSrc === 'ready' ? 'mine' : 'ready')} /></li>}
             {topics && ideas && !ideas.packs.length && <li className="empty-li">עוד אין כאן שאלות מוכנות</li>}
             {topics && !ideas && <li className="empty-li"><Loading /></li>}
           </ul>

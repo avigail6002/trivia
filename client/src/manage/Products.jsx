@@ -227,7 +227,7 @@ export default function Products() {
             ))}
           </tbody>
         </table>
-        {!items?.length && <div className="empty">{items ? 'אין חבילות' : <Loading inline />}</div>}
+        {!items ? <Loading /> : !items.length && <div className="empty">אין חבילות</div>}
       </div>
 
       <ProductForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />

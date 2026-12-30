@@ -3276,8 +3276,10 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 }
 
 /* ---------- המתנה (components/Loading.jsx): מופיעה רק אחרי שליש שנייה, כדי שלא תהבהב בטעינה מהירה ---------- */
-.loading { display: grid; place-items: center; min-height: 150px; }
+.loading { display: grid; grid-column: 1 / -1; place-content: center; justify-items: center; gap: 12px; min-height: 150px; }
+.loading-late { font-size: 1rem; color: var(--muted); text-align: center; animation: loading-in .4s ease-out; }
 .loading i {
+  display: block;
   width: 38px; height: 38px; border-radius: 50%; background: conic-gradient(from 20deg, transparent 8%, #4FB3E8 42%, #F6CF73 70%, #FF7A1F);
   -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
   animation: loading-in .4s ease-out .35s backwards, loading-turn 1s linear infinite;
@@ -3289,3 +3291,4 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 /* הפחתת תנועה: הטבעת לא מסתובבת, רק נחלשת ומתחזקת לאט */
 @media (prefers-reduced-motion: reduce) { .loading i { animation: loading-in .4s ease-out .35s backwards, loading-breathe 1.8s ease-in-out .75s infinite alternate !important; } }
 @keyframes loading-breathe { to { opacity: .35; } }
+.sx-loading .loading i { width: 60px; height: 60px; }   /* מסך ההקרנה */

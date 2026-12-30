@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Navigate, useLocation } from 'react-router';
 import { api, setUnauthorizedHandler } from './api.js';
 import { bootValue, takeFresh } from './boot.js';
+import Loading from './components/Loading.jsx';
 
 const AuthContext = createContext(null);
 
@@ -77,7 +78,7 @@ export const useAuth = () => useContext(AuthContext);
 export function RequireAuth({ children }) {
   const { ready, account } = useAuth();
   const location = useLocation();
-  if (!ready) return null;
+  if (!ready) return <Loading />;
   if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return children;
 }
@@ -85,7 +86,7 @@ export function RequireAuth({ children }) {
 export function RequireAdmin({ children }) {
   const { ready, account, isAdmin } = useAuth();
   const location = useLocation();
-  if (!ready) return null;
+  if (!ready) return <Loading />;
   if (!account) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   // לקוח בכתובת של הניהול – לאזור שלו (‎/admin/ideas היה פעם דף של הלקוח)
   if (!isAdmin) return <Navigate to={location.pathname === '/admin/ideas' ? '/ideas' : '/games'} replace />;

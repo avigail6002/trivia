@@ -942,7 +942,7 @@ function HostMedia({ media }) {
 // ---------- יומן ימות המשיח: כל בקשה מהטלפונים ומה קרה איתה ----------
 function YemotLog({ gameId, byId }) {
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(null);   // null – בטעינה
   const [onlyBad, setOnlyBad] = useState(true);
   useEffect(() => {
     if (!open) return undefined;
@@ -954,7 +954,7 @@ function YemotLog({ gameId, byId }) {
   }, [open, gameId]);
   const pressed = (r) => r.value != null && r.value !== 'None' && r.value !== '';
   const bad = (r) => (pressed(r) && !/: ok$|: win$|icon .*: ok/.test(r.note || '')) || r.ms > 1500 || r.recovered || /error/.test(r.note || '');
-  const list = onlyBad ? rows.filter(bad) : rows.filter((r) => pressed(r) || r.note || r.ev);
+  const list = !rows ? [] : onlyBad ? rows.filter(bad) : rows.filter((r) => pressed(r) || r.note || r.ev);
   return (
     <details className="card yemot-log" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>יומן הקשות (ימות המשיח) {open && <small>· מתעדכן כל 3 שניות · <a href={`/games/${gameId}/report`} target="_blank" rel="noreferrer">היומן המלא והסבר הניקוד ↗</a></small>}</summary>
@@ -969,7 +969,8 @@ function YemotLog({ gameId, byId }) {
             <small dir="ltr">{r.method} · {r.keys} keys · {r.urlLen + (r.bodyLen || 0)}B</small>
           </div>
         ))}
-        {!list.length && <p className="hint">{onlyBad ? 'אין חריגות 👍' : 'אין עדיין בקשות'}</p>}
+        {!rows && <Loading />}
+        {rows && !list.length && <p className="hint">{onlyBad ? 'אין חריגות 👍' : 'אין עדיין בקשות'}</p>}
       </div>
     </details>
   );

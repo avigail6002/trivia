@@ -29,6 +29,7 @@ export default function IdeaPacks() {
   const toast = useToast();
   const confirm = useConfirm();
   const [packs, setPacks] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(null);
   const [covering, setCovering] = useState(null);   // משחק שבוחרים לו תמונה
   const [boosting, setBoosting] = useState(null);
@@ -42,7 +43,7 @@ export default function IdeaPacks() {
   const mine = packs.filter((p) => p.kind === kind);
   const waiting = mine.filter((p) => !p.active).length;
 
-  const reload = useCallback(() => Promise.all([api('/api/admin/ideas'), api('/api/admin/pack-groups')]).then(([p, g]) => { setPacks(p); setGroups(g); }).catch((e) => toast(e.message, 'error')), [toast]);
+  const reload = useCallback(() => Promise.all([api('/api/admin/ideas'), api('/api/admin/pack-groups')]).then(([p, g]) => { setPacks(p); setGroups(g); setLoaded(true); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
 
   const toggleActive = async (p) => {
@@ -126,7 +127,8 @@ export default function IdeaPacks() {
       )}
       {wait && mine.length > 0 && !waiting && <div className="card empty">הכול מפורסם</div>}
       <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={kind === 'game' ? groups : []} onGroup={(g, photo) => setGrouping({ ...g, photo })} onUngroup={removeGroup} />
-      {!mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
+      {!loaded && <Loading />}
+      {loaded && !mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
       <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
       <PackForm item={editing} categories={[...new Set(packs.map((p) => p.category).filter(Boolean))].sort()} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />

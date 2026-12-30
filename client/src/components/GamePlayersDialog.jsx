@@ -316,7 +316,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
               <label htmlFor="gp_q">או בחירה מהשחקנים שכבר רשומים{chosen.length > 0 && ` (${chosen.length} סומנו)`}</label>
               <FilterBar plain id="gp_q" label="חיפוש שחקן" placeholder="חיפוש שם או טלפון" value={q} onChange={setQ} found={matching.length} on={!isAll(src)} onClear={() => setSrc(ALL)}>
                 <MultiSelect options={srcOptions.map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${people(countOf(g))})` }))} value={src} onChange={setSrc}
-                  disabled={!srcOptions.length} all="כל המשחקים" many="משחקים" name={!srcGames ? 'טוען משחקים…' : srcOptions.length ? 'מאיזה משחק' : 'אין משחקים אחרים'} />
+                  disabled={!srcOptions.length} all="כל המשחקים" many="משחקים" name={!srcGames || srcOptions.length ? 'מאיזה משחק' : 'אין משחקים אחרים'} />
               </FilterBar>
               {matching.length > 0 && (
                 <label className="check-line gp-all">

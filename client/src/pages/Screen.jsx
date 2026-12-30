@@ -18,6 +18,7 @@ import { useLeft } from '../screen/hooks.js';
 import { normalizeSnapshot } from '../screen/normalize.js';
 import { sound } from '../screen/sound.js';
 import '../styles/screen.css';
+import Loading from '../components/Loading.jsx';
 
 // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
 // /screen/demo-squads – משחק קבוצות (2–12 קבוצות) · /screen/demo-solo – משחק יחידים עם שאלת סיום לבחירה · /screen/demos – כל ההדמיות
@@ -63,7 +64,7 @@ function LiveScreen({ id }) {
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-loading-in">
           <div className="sx-logo"><Logo7Boom animated="loop" height={64} /></div>
-          <p>{error || 'טוען…'}</p>
+          <p>{error || <Loading inline />}</p>
         </div>
       </div>
     );

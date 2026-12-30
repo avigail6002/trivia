@@ -8,6 +8,7 @@ import { coverId, toneOf } from '../components/PackCover.jsx';
 import PromoArt from '../components/PromoArt.jsx';
 import { openPromo } from './promoMove.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
+import Loading from '../components/Loading.jsx';
 
 // פרסום של משחקים מוכנים למבקרים: הדף ‎/ready-games (PromoPage), פרסומת הצד בשאר הדפים (PromoSide), הכרטיס (PromoCard – גם בתוך מאמר בבלוג ובתצוגה המקדימה בניהול),
 // והדף ‎/take/<מספר> שמוסיף את המשחק לאזור האישי. מה מוצג – ניהול ← רשימות רעיונות ← "הקפצה ופרסום"
@@ -246,7 +247,7 @@ export default function TakeGame() {
     <div className="pr-take">
       {error
         ? <div className="alert alert-error" role="alert"><div>{error}. <Link to="/games">לכל המשחקים</Link></div></div>
-        : <p role="status">מכינים לך את המשחק…</p>}
+        : <><Loading label="" /><p role="status">מכינים לך את המשחק…</p></>}
     </div>
   );
 }

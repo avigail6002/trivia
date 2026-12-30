@@ -42,6 +42,7 @@ export default function Coupons() {
   const toast = useToast();
   const confirm = useConfirm();
   const [items, setItems] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [products, setProducts] = useState([]);
   const [editing, setEditing] = useState(null);
   const [usesOf, setUsesOf] = useState(null);
@@ -50,7 +51,7 @@ export default function Coupons() {
   const onlyId = Number(params.get('id')) || null;              // ?id= – קישור לקופון אחד (מהמשחקים, המכירות, כרטיס הלקוח, היומן)
   const [stateFilter, setStateFilter] = useState(ALL);
 
-  const reload = useCallback(() => api('/api/admin/coupons').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
+  const reload = useCallback(() => api('/api/admin/coupons').then((l) => { setItems(l); setLoaded(true); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
   // קישור לקופון אחד – פותח מיד את רשימת השימושים שלו
   useEffect(() => {
@@ -181,7 +182,8 @@ export default function Coupons() {
             })}
           </tbody>
         </table>
-        {!shown.length && <div className="empty">{items.length ? 'אין קופונים שמתאימים לסינון' : 'אין קופונים'}</div>}
+        {!loaded && <Loading />}
+        {loaded && !shown.length && <div className="empty">{items.length ? 'אין קופונים שמתאימים לסינון' : 'אין קופונים'}</div>}
         <LoadMore {...reveal} count={reveal.items.length} />
       </div>
 

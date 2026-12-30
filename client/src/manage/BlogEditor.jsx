@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
+import Loading from '../components/Loading.jsx';
 
 // ניהול הבלוג (ניהול מערכת ← תוכן והגדרות ← בלוג):
 //   BlogAdmin       – ‎/admin/blog: הגדרות דף הבלוג, ורשימת המאמרים עם סטטוס (פורסם / טיוטה), צפייה, עריכה ומחיקה
@@ -64,7 +65,7 @@ export default function BlogAdmin() {
     put('order', { ids: posts.map((p) => p.id) });
   };
 
-  if (!data) return null;
+  if (!data) return <Loading />;
   const { posts } = data;
   const topId = posts.find((p) => p.status === 'published')?.id;   // המאמר הרחב: הראשון שמפורסם
   return (
@@ -287,7 +288,7 @@ export function BlogPostEditor() {
   useUnsaved(Boolean(dirty));
 
   const related = useMemo(() => others.filter((o) => o.slug !== form?.slug), [others, form?.slug]);
-  if (!form) return null;
+  if (!form) return <Loading />;
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const setSection = (i, patch) => setForm((f) => ({ ...f, sections: f.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) }));

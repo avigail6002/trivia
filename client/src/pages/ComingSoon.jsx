@@ -5,6 +5,7 @@ import { usePublicData } from '../boot.js';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { makeContent } from './landingContent.js';
 import '../styles/landing.css';
+import Loading from '../components/Loading.jsx';
 
 // מצב "בקרוב" (SITE_MODE=soon בשרת): הציבור רואה דף המתנה וההרשמה סגורה.
 // מי שמחובר (את) רואה את האתר המלא; הכניסה דרך /login נשארת פתוחה.
@@ -23,7 +24,7 @@ export function SoonGate({ children }) {
   const { account } = useAuth() || {};
   const cfg = usePublicData('config', '/api/public/config');
   const [preview] = useState(previewOn);
-  if (cfg === undefined) return null;
+  if (cfg === undefined) return <Loading />;
   if (cfg?.mode === 'soon' && !account && !preview) return <ComingSoon contact={cfg.contact} />;
   return children;
 }

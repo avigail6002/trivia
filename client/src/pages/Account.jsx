@@ -122,13 +122,14 @@ export default function Account() {
               )}
             </article>
           ))}
+          {!billing && <Loading />}
           {billing && !products.length && <p className="subtitle">אין כרגע חבילות זמינות.</p>}
         </div>
       </section>
 
       <section className="card table-wrap" aria-labelledby="hist-h">
         <h2 id="hist-h" className="card-title">היסטוריית רכישות</h2>
-        <PurchaseTable items={billing?.purchases || []} />
+        {billing ? <PurchaseTable items={billing.purchases || []} /> : <Loading />}
       </section>
 
       <BuyDialog
@@ -285,6 +286,7 @@ function BuyDialog({ product, initialCode = '', onClose, onDone }) {
               <button type="button" className="btn btn-outline" onClick={check} disabled={busy || !coupon.trim()}>בדיקת קוד</button>
             </div>
           </div>
+          {!quote && !error && <Loading inline />}
           {quote && (
             <div className="quote-box">
               {quote.message && (
