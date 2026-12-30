@@ -15,6 +15,7 @@ import { MailTable } from './MailLog.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { TicketStatus } from '../components/TicketThread.jsx';
+import Loading from '../components/Loading.jsx';
 
 // כל אפשרויות המיון (בתפריט "מיון לפי"). הטבלה עצמה מקבצת כמה שדות בכל עמודה, כדי שתיכנס לרוחב המסך בלי גלילה הצידה
 const SORTS = [
@@ -60,7 +61,7 @@ export default function Customers() {
       <div className="page-head">
         <div>
           <h1>לקוחות</h1>
-          <p className="subtitle">{paged.data ? `${paged.data.total} חשבונות` : 'טוען…'}</p>
+          <p className="subtitle">{paged.data ? `${paged.data.total} חשבונות` : '\u00a0'}</p>
         </div>
       </div>
       <FilterBar placeholder="חיפוש לפי שם, מייל או טלפון" value={q} onChange={setQ} found={paged.data?.total}
@@ -117,6 +118,7 @@ export default function Customers() {
             ))}
           </tbody>
         </table>
+        {!paged.data && <Loading />}
         {paged.data && !rows.length && <div className="empty">לא נמצאו לקוחות</div>}
         {paged.data && <LoadMore {...paged} count={rows.length} total={paged.data.total} />}
       </div>
@@ -143,7 +145,7 @@ export function CustomerDetail() {
   useEffect(() => { api('/api/admin/products').then(setProducts).catch(() => {}); }, []);
 
   if (error) return <div className="alert alert-error">{error}</div>;
-  if (!data) return <p className="subtitle">טוען…</p>;
+  if (!data) return <Loading />;
   const { account: a, games, purchases, entitlement: ent, auth_events: logins = [], game_pay: gamePay = {}, tickets: custTickets = [], mails = { items: [], total: 0 } } = data;
   const paidPurchases = purchases.filter((p) => ['paid', 'granted'].includes(p.status));
   const openTickets = custTickets.filter((t) => t.status === 'open').length;

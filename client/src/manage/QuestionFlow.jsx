@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
+import Loading from '../components/Loading.jsx';
 
 // עריכת "מהלך הצגת השאלות": זמני ברירת מחדל, נוסח האזהרה ומסכי ההסבר לכל סוג שאלה
 
@@ -53,7 +54,7 @@ export default function QuestionFlow() {
 
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsaved(dirty);
-  if (!form) return <p className="subtitle">טוען…</p>;
+  if (!form) return <Loading />;
   const setIntro = (id, patch) => setForm((f) => ({ ...f, intro: { ...f.intro, [id]: { ...f.intro[id], ...patch } } }));
   const defaultsForm = toForm(meta.defaults || {});
   const shown = TYPES.filter((t) => !t.opt || meta.intro?.[t.id] || meta.defaults?.intro?.[t.id]);

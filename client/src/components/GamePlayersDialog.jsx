@@ -7,6 +7,7 @@ import Modal from './Modal.jsx';
 import Avatar from './Avatar.jsx';
 import { TEAM } from '../admin/heat.js';
 import MultiSelect, { ALL, isAll, multiParam } from './MultiSelect.jsx';
+import Loading from './Loading.jsx';
 
 // הוספת שחקנים למשחק מראש, לפני שהם מתקשרים: הקלדה / הדבקה של שמות וטלפונים, ובחירה מהשחקנים שכבר רשומים.
 // games – המשחקים לבחירה (רק כשאין משחק קבוע). gameId – המשחק שנבחר מראש. fixed – המשחק קבוע (לוח המנחה)
@@ -337,7 +338,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
                     {p.name} ✓
                   </span>
                 ))}
-                {!shown.length && !already.length && <span className="hint">{!isAll(src) && !srcIds ? 'טוען…' : 'לא נמצאו שחקנים.'}</span>}
+                {!shown.length && !already.length && <span className="hint">{!isAll(src) && !srcIds ? <Loading inline /> : 'לא נמצאו שחקנים.'}</span>}
               </div>
               {already.length > 0 && (
                 <p className="hint gp-already">

@@ -8,6 +8,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
 import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
@@ -415,7 +416,7 @@ function UsesDialog({ coupon, onClose }) {
   return (
     <Modal open={Boolean(coupon)} title={coupon ? `שימושים בקופון ${coupon.code}` : ''} onClose={onClose} wide
       footer={<button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>}>
-      {!uses ? <p className="subtitle">טוען…</p> : !uses.length ? <div className="empty">עוד לא נעשה שימוש בקופון</div> : (
+      {!uses ? <Loading /> : !uses.length ? <div className="empty">עוד לא נעשה שימוש בקופון</div> : (
         <table className="table">
           <thead><tr><th>מתי</th><th>לקוח</th><th>חבילה</th><th>שולם</th><th>סטטוס</th><th>משחק</th></tr></thead>
           <tbody>

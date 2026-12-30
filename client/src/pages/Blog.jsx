@@ -6,6 +6,7 @@ import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { PromoCard } from './Promo.jsx';
 import { usePageMeta } from './Landing.jsx';
 import '../styles/landing.css';
+import Loading from '../components/Loading.jsx';
 
 // הבלוג: ‎/blog – רשימת המאמרים, ‎/blog/:slug – מאמר.
 // המאמרים במסד ונערכים בניהול מערכת ← תוכן והגדרות ← בלוג (BlogEditor.jsx). הנתונים מגיעים בדרך כלל כבר בתוך הדף
@@ -207,13 +208,13 @@ function ArticleRoute({ slug }) {
   // undefined – בטעינה; null – לא נמצא
   const post = usePublicData(preview ? `blog-preview:${slug}` : `blog:${slug}`, `/api/public/blog/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`);
   const all = usePublicData('blog', '/api/public/blog');
-  if (post === undefined) return null;
+  if (post === undefined) return <Loading />;
   return post ? <BlogArticle key={post.slug} a={post} all={all} /> : <NotFound />;
 }
 
 function IndexRoute() {
   const data = usePublicData('blog', '/api/public/blog');
-  if (data === undefined) return null;
+  if (data === undefined) return <Loading />;
   return data ? <BlogIndex data={data} /> : <p>הבלוג לא נטען. נסו לרענן את הדף.</p>;
 }
 

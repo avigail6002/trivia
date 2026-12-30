@@ -7,6 +7,7 @@ import PaymentInfo from '../components/PaymentInfo.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PAY_LABEL, fmtDateTime, shekel } from '../components/format.js';
 import MultiSelect, { ALL, isAll, multiParam } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // כל המשחקים במערכת, ואיך כל אחד "שולם": קופון (עם קישור לקופון), תשלום ידני (עם אסמכתא), סליקה, ניסיון וכו'
 const PAY_ORDER = ['coupon', 'manual', 'card', 'grant', 'free', 'trial', 'none', 'admin'];
@@ -45,7 +46,7 @@ export default function AllGames() {
       </FilterBar>
 
       <div className="card table-wrap">
-        {!data ? <p className="subtitle">טוען…</p> : !data.items.length ? <div className="empty">אין משחקים מתאימים</div> : (
+        {!data ? <Loading /> : !data.items.length ? <div className="empty">אין משחקים מתאימים</div> : (
           <table className="table">
             <thead>
               <tr><th>#</th><th>משחק</th><th>לקוח</th><th>סטטוס</th><th>נוצר</th><th>משתתפים</th><th>איך שולם</th><th>סכום</th></tr>

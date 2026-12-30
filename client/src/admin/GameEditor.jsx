@@ -25,6 +25,7 @@ import Avatar from '../components/Avatar.jsx';
 import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 import { Fold, useDrill, useGlide } from '../components/motion.jsx';
+import Loading from '../components/Loading.jsx';
 
 let seq = 0;
 const newKey = () => `k${++seq}`;
@@ -858,7 +859,7 @@ export default function GameEditor({ pack = false }) {
   const minutes = gameMinutes(items, { chapters: groups.filter((g) => g.items.length).length, autoplay: settings.autoplay });
   const toFill = items.filter((it) => it.question?.needs_edit);
 
-  if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <p className="subtitle">טוען…</p>;
+  if (!loaded) return error ? <div className="alert alert-error">{error}</div> : <Loading />;
 
   // תקציר ההגדרות בשורה המקופלת: רק מה שמשפיע על הערב
   const fins = Number(settings.finalists) || DEFAULT_SETTINGS.finalists;
@@ -1443,7 +1444,7 @@ export default function GameEditor({ pack = false }) {
             })}
             {!topics && !available.length && <li className="empty-li"><PoolEmpty onReady={onReady} loading={onReady && !ideas} any={source.length > 0} free={free.length > 0} searching={Boolean(s)} pack={pack} onOther={() => pickSrc(poolSrc === 'ready' ? 'mine' : 'ready')} /></li>}
             {topics && ideas && !ideas.packs.length && <li className="empty-li">עוד אין כאן שאלות מוכנות</li>}
-            {topics && !ideas && <li className="empty-li">טוען…</li>}
+            {topics && !ideas && <li className="empty-li"><Loading /></li>}
           </ul>
           {!topics && available.length > 1 && (!onReady || ideaPack) && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={adding.size > 0} onClick={() => addFromPool(available)}>
@@ -1492,7 +1493,7 @@ export default function GameEditor({ pack = false }) {
 
 // הרשימה שבצד ריקה – כל מצב והטקסט שלו: אין שאלות בכלל, הכול כבר במשחק, או שהסינון לא מצא
 function PoolEmpty({ onReady, loading, any, free, searching, pack, onOther }) {
-  if (loading) return 'טוען…';
+  if (loading) return <Loading />;
   const other = !pack && <button type="button" className="btn btn-outline btn-sm" onClick={onOther}>{onReady ? 'לשאלות שלי' : searching && free ? 'חיפוש בשאלות המוכנות' : 'לשאלות המוכנות'}</button>;
   if (any && !free) {
     return onReady

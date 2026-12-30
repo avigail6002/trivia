@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { AUTH_KIND, authReason, deviceOf, fmtDateTime } from '../components/format.js';
 import MultiSelect, { ALL, isAll, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // יומן כניסות והרשמות: כל כניסה, הרשמה, כניסה עם Google, יציאה ושחזור סיסמה – כולל ניסיונות שנכשלו ולמה.
 // הרשומות נשמרות 180 יום. טעינה בעמודים: עוד רשומות בגלילה לסוף הטבלה
@@ -49,7 +50,7 @@ export default function AuthLog() {
       </FilterBar>
 
       <div className="card table-wrap">
-        {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (
+        {!rows ? <Loading /> : !rows.length ? <div className="empty">אין רשומות</div> : (
           <>
             <AuthTable rows={rows} />
             <LoadMore {...paged} count={rows.length} total={total} />

@@ -8,6 +8,7 @@ import { HeatChip, TypeBadge } from './HeatChip.jsx';
 import MultiSelect, { ALL, isAll, multiMatch, optionsOf } from './MultiSelect.jsx';
 import SelectStrip from './SelectStrip.jsx';
 import BulkBar from './BulkBar.jsx';
+import Loading from './Loading.jsx';
 
 // רשימת שאלות – אותו סינון, אותה טבלה ואותה בחירה מרובה בכל המקומות:
 // המאגר האישי (pages/Questions.jsx), רשימות הרעיונות (pages/Ideas.jsx), ובניהול – המאגר הכללי, רשימת שאלות והעתקה לרשימה.
@@ -156,7 +157,7 @@ export default function QuestionTable({ items, all = items, count, loading = fal
     <div className="card table-card">
       <SelectStrip
         count={selected.length} label={selected.length === 1 ? 'שאלה אחת מסומנת' : `${selected.length} שאלות מסומנות`} onClear={clear}
-        idle={loading ? 'טוען…' : count ?? `${items.length} שאלות`} hint={hint}
+        idle={loading ? '\u00a0' : count ?? `${items.length} שאלות`} hint={loading ? '' : hint}
       >
         {(bulk || tools) && selected.length > 0 && (bulk
           ? <BulkBar selected={selected} {...bulk} onDone={() => { clear(); bulk.onDone(); }}>{tools?.(selected)}</BulkBar>
@@ -193,6 +194,7 @@ export default function QuestionTable({ items, all = items, count, loading = fal
             ))}
           </tbody>
         </table>
+        {loading && <Loading />}
         {!loading && !items.length && <div className="empty">{empty}</div>}
       </div>
       {items.length > limit && (

@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PAY_METHOD, shekel } from '../components/format.js';
+import Loading from '../components/Loading.jsx';
 
 // תשלומים ידניים (מנהלת): רישום תשלום שהתקבל מחוץ לאתר (העברה, ביט...) עם אסמכתא, וקישור רכישה למשחק
 
@@ -24,7 +25,7 @@ function useAccountGames(accountId) {
 }
 
 function GameSelect({ id, games, value, onChange, optional = true }) {
-  if (!games) return <p className="hint">טוען את המשחקים…</p>;
+  if (!games) return <Loading />;
   if (!games.length) return <p className="hint">ללקוח עוד אין משחקים.</p>;
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>

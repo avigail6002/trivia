@@ -8,6 +8,7 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { fmtDate, fmtDateTime } from '../components/format.js';
 import MAIL from '../../../shared/mail-templates.json';
 import MultiSelect, { ALL, isOnly, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // יומן המיילים שנשלחו (מנהלת): כל מייל שהמערכת שלחה – למי, מתי, מה נשלח בדיוק והאם הצליח.
 // חיפוש וסינון, ותצוגה מקובצת: שרשורים (כל פנייה היא שרשור; מיילים שלא שייכים לפנייה – לפי הנמען), לפי נמען, לפי סוג או לפי יום.
@@ -237,7 +238,7 @@ export default function MailLog() {
       </div>
 
       <div className="card table-wrap">
-        {!data ? <p className="subtitle">טוען…</p>
+        {!data ? <Loading />
           : !data.items.length ? (
             <div className="empty">
               {filtered || scoped ? 'אין מיילים שמתאימים לסינון' : archive ? 'הארכיון ריק – עוד לא נמחק חשבון של לקוח שקיבל מיילים' : 'עוד לא נשלחו מיילים'}
@@ -346,7 +347,7 @@ function GroupMails({ by, g, filter, onChanged }) {
   const paged = usePaged(`/api/admin/mails?${q}`, { onError: (m) => toast(m, 'error') });
   const { reload } = paged;
   const changed = useCallback(() => { reload(); onChanged?.(); }, [reload, onChanged]);
-  if (!paged.items) return <p className="subtitle">טוען…</p>;
+  if (!paged.items) return <Loading />;
   const hide = by === 'template' ? ['type']
     : by === 'to' || (by === 'thread' && !g.id.startsWith('ticket:')) ? ['to']
       : by === 'thread' ? ['ticket'] : [];
@@ -515,7 +516,7 @@ export function MailViewer({ id, onClose, onChanged }) {
         <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {!m ? (!error && <p className="subtitle">טוען…</p>) : (
+      {!m ? (!error && <Loading />) : (
         <>
           {m.archived_at && (
             <div className="alert alert-info">

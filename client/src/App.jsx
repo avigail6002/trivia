@@ -10,6 +10,7 @@ import NotFound from './pages/NotFound.jsx';
 import Layout from './components/Layout.jsx';   // לא נטען בנפרד – כדי שהתפריט העליון לא ייעלם לרגע במעבר לאזור האישי
 import { Suspense } from 'react';
 import { lazyPage, LoadGuard } from './lazyPage.jsx';
+import Loading from './components/Loading.jsx';
 
 // האתר הציבורי (נחיתה, בלוג, כניסה, מסמכים) – בחבילה הראשית. אזור הניהול ומסך ההקרנה – בקבצים נפרדים שנטענים
 // רק כשנכנסים אליהם, כך שמבקר בדף הנחיתה או בבלוג לא מוריד את כל המערכת (מהירות טעינה = גם קידום בגוגל)
@@ -58,7 +59,7 @@ export default function App() {
   return (
     <AuthProvider>
       <LoadGuard>
-      <Suspense fallback={null}>
+      <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
         {/* הדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq) – הכתובות ב-shared/landing-content.json */}
@@ -118,7 +119,7 @@ export default function App() {
           </Route>
         </Route>
         {/* מסך ההקרנה: עם מפתח המסך (?k=) או לבעל המשחק המחובר */}
-        <Route path="/screen/:id" element={<Screen />} />
+        <Route path="/screen/:id" element={<Suspense fallback={null}><Screen /></Suspense>} />
         <Route path="/dev/phone" element={<PhoneGuard><Phone /></PhoneGuard>} />
         {/* כתובת שלא קיימת: דף 404 (גם השרת מחזיר 404 – services/seo.js) */}
         <Route path="*" element={<SoonGate><NotFound /></SoonGate>} />

@@ -6,6 +6,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PRODUCT_KIND, shekel } from '../components/format.js';
+import Loading from '../components/Loading.jsx';
 
 const EMPTY = {
   kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0, coupon_only: true,
@@ -226,7 +227,7 @@ export default function Products() {
             ))}
           </tbody>
         </table>
-        {!items?.length && <div className="empty">{items ? 'אין חבילות' : 'טוען…'}</div>}
+        {!items?.length && <div className="empty">{items ? 'אין חבילות' : <Loading inline />}</div>}
       </div>
 
       <ProductForm item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />

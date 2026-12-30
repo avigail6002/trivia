@@ -9,6 +9,7 @@ import { CouponForm } from './Coupons.jsx';
 import Modal from '../components/Modal.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 import MultiSelect, { ALL, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // פניות לקוחות (מנהלת): חיפוש וסינון, ההתכתבות המלאה בכל פנייה, מענה (נשלח ללקוח במייל) ושליטה בסטטוס
 
@@ -37,7 +38,7 @@ export default function Tickets() {
         <div>
           <h1>פניות</h1>
           <p className="subtitle">
-            {c ? <>{c.open} פתוחות · <b>{c.waiting}</b> ממתינות למענה</> : 'טוען…'}
+            {c ? <>{c.open} פתוחות · <b>{c.waiting}</b> ממתינות למענה</> : '\u00a0'}
           </p>
         </div>
       </div>
@@ -55,7 +56,7 @@ export default function Tickets() {
       )}
 
       <div className="card table-wrap">
-        {!data ? <p className="subtitle">טוען…</p> : !data.items.length ? <div className="empty">אין פניות {filtered ? 'שמתאימות לסינון' : 'עדיין'}</div> : (
+        {!data ? <Loading /> : !data.items.length ? <div className="empty">אין פניות {filtered ? 'שמתאימות לסינון' : 'עדיין'}</div> : (
           <table className="table ticket-table">
             <thead>
               <tr><th>#</th><th>נושא</th><th>לקוח</th><th className="col-opt">תחום</th><th>סטטוס</th><th className="col-opt">הודעות</th><th>עדכון אחרון</th></tr>
@@ -210,7 +211,7 @@ export function TicketDetail() {
   };
 
   if (error) return <div className="alert alert-error">{error}</div>;
-  if (!data) return <p className="subtitle">טוען…</p>;
+  if (!data) return <Loading />;
   const t = data.ticket;
   const lastFeedback = data.messages.filter((m) => m.kind === 'feedback').at(-1);
   // קופון שעוד לא נשלח עליו מייל – יישלח כשהפנייה נסגרת (במענה שסוגר: במקום מייל המענה הרגיל)
@@ -366,7 +367,7 @@ function FeedbackDialog({ open, ticket, onClose, onSent }) {
         {' '}זה הנוסח הקבוע עם הפרטים של הלקוח – אפשר לשנות אותו כאן לפני השליחה, והשינויים חלים רק על המייל הזה.
         {' '}את הנוסח הקבוע עורכים ב<Link to="/admin/mail" target="_blank">נוסח המיילים</Link>.
       </p>
-      {!fields ? (!error && <p className="subtitle">טוען…</p>) : (
+      {!fields ? (!error && <Loading />) : (
         <div className="me-layout">
           <div>
             {fields.map((f) => {
@@ -397,7 +398,7 @@ function FeedbackDialog({ open, ticket, onClose, onSent }) {
                 <p className="me-subject"><span>נושא:</span> {preview.subject}</p>
                 <iframe title="תצוגה מקדימה של המייל" className="me-frame" srcDoc={preview.html} sandbox="" />
               </>
-            ) : <p className="subtitle">טוען תצוגה מקדימה…</p>}
+            ) : <Loading />}
           </section>
         </div>
       )}

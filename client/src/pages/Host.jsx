@@ -25,6 +25,7 @@ import { sinceText } from '../screen/OnlinePanel.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
 import { useUnlock } from '../components/Unlock.jsx';
 import JoinCode from '../components/JoinCode.jsx';
+import Loading from '../components/Loading.jsx';
 
 const DRAW_LABEL = { all: 'מכל השחקנים', top: 'מהמובילים בערב', chapter_top: 'מהמובילים בפרק', list: 'מרשימת שמות' };
 const MEDIA_MODE_LABEL = { before: 'לפני השאלה', with: 'יחד עם השאלה', after: 'אחרי השאלה' };
@@ -268,7 +269,7 @@ export default function Host() {
   }, []);
 
   if (error && !state) return <div className="alert alert-error">{error}</div>;
-  if (!state) return <p className="subtitle">טוען…</p>;
+  if (!state) return <Loading />;
 
   const { game, question: q, chapter, counts = {}, players = [], responses = [], waiting = [] } = state;   // waiting – רשומים מראש שעוד לא התקשרו
   const phase = phaseOf(state);

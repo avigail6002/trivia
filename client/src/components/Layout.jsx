@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigationType } from 'react-router';
 import SiteHeader, { ContactFab, useLanding } from '../pages/SiteHeader.jsx';
 import { useTicketBadge } from './areaNav.jsx';
 import { LockBanner, UnlockProvider } from './Unlock.jsx';
+import Loading from './Loading.jsx';
 
 // מעבר לדף אחר: הדף החדש נכנס בהבלחה עדינה (page-anim ב-CSS) ומתחיל מלמעלה.
 // אזור הניהול מנפיש את הדפים שלו בעצמו – כדי שהתפריט שלו יישאר במקום ורק התוכן יתחלף
@@ -29,7 +30,7 @@ export default function Layout() {
       <main className="container">
         <div className="page-anim" key={pageKey}>
           {/* הדפים נטענים בקבצים נפרדים (App.jsx) – בזמן הטעינה הסרגל נשאר, ורק אזור התוכן ריק לרגע */}
-          <Suspense fallback={null}><Outlet context={{ badge }} /></Suspense>
+          <Suspense fallback={<Loading />}><Outlet context={{ badge }} /></Suspense>
         </div>
       </main>
     </UnlockProvider>

@@ -12,6 +12,7 @@ import { TicketThread } from '../components/TicketThread.jsx';
 import { QTYPES } from '../admin/heat.js';
 import { MailTable } from './MailLog.jsx';
 import MultiSelect, { ALL, multiParam, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // ארכיון (מנהלת): כל מה שנמחק באתר נשמר כאן – לקוחות, משחקים, שאלות, פניות, שחקנים, קופונים, חבילות, רשימות רעיונות,
 // המיילים של לקוחות שנמחקו והתשלומים שלהם. אפשר לצפות, לשחזר (חוזר בדיוק כמו שהיה, עם אותם מזהים),
@@ -189,13 +190,13 @@ export default function Archive() {
       </FilterBar>
 
       <div className="card table-card">
-        <SelectStrip count={sel.size} label={sel.size === 1 ? 'פריט אחד מסומן' : `${sel.size} מסומנים`} idle={!data ? 'טוען…' : total === 1 ? 'פריט אחד' : `${total} פריטים`} onClear={() => setSel(new Set())}>
+        <SelectStrip count={sel.size} label={sel.size === 1 ? 'פריט אחד מסומן' : `${sel.size} מסומנים`} idle={!data ? '\u00a0' : total === 1 ? 'פריט אחד' : `${total} פריטים`} onClear={() => setSel(new Set())}>
           {sel.size < total && <button type="button" className="btn btn-ghost btn-sm" onClick={selectAll}>בחירת כל {total} התוצאות</button>}
           {canRestore && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => restore(ids)}>♻ שחזור</button>}
           <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => purge(ids)}>🗑 מחיקה לצמיתות</button>
         </SelectStrip>
       <div className="table-wrap">
-        {!data ? <p className="subtitle">טוען…</p>
+        {!data ? <Loading />
           : !items.length ? <div className="empty">{filtered || account ? 'אין תוצאות שמתאימות לסינון' : TABS[tab].empty}</div>
             : tab === 'mail' ? <MailTable rows={items} selected={sel} onToggle={toggle} onToggleAll={toggleShown} onChanged={reload} />
               : tab === 'payment' ? <PaymentTable rows={items} sel={sel} toggle={toggle} allShown={allShown} toggleShown={toggleShown} onOpen={setOpen} />
@@ -320,7 +321,7 @@ function EntryViewer({ id, onClose, busy, onRestore, onPurge, onOpen }) {
           <button type="button" className="btn btn-ghost" onClick={onClose}>סגירה</button>
         </>
       )}>
-      {error ? <div className="alert alert-error" role="alert">{error}</div> : !e ? <p className="subtitle">טוען…</p> : (
+      {error ? <div className="alert alert-error" role="alert">{error}</div> : !e ? <Loading /> : (
         <>
           <dl className="kv archive-meta">
             <dt>נמחק</dt><dd>{fmtDateTime(e.archived_at)} · {REASON[e.reason] || e.reason}{e.actor_email && e.reason !== 'account' ? <> (<span dir="ltr">{e.actor_email}</span>)</> : ''}</dd>

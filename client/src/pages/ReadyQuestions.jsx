@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Loading from '../components/Loading.jsx';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -94,6 +95,7 @@ export default function ReadyQuestions({ tabs }) {
         </div>
       )}
       </div>
+      {!data && <Loading />}
       {data && !data.packs.length && <div className="card empty">עוד אין שאלות מוכנות. אפשר לכתוב שאלות ב<Link to="/questions">"השאלות שלי"</Link>.</div>}
     </>
   );

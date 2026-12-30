@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 import { fmtDate } from '../components/format.js';
+import Loading from '../components/Loading.jsx';
 
 // עריכת המסמכים המשפטיים (תנאי שימוש, פרטיות, נגישות): פרטי העסק שמשתלבים בכל המסמכים,
 // ולכל מסמך – כותרת, פתיחה וסעיפים (כותרת + פסקאות, פסקה בכל שורה). תאריך העדכון נקבע אוטומטית בשמירה
@@ -34,7 +35,7 @@ export default function LegalEditor() {
 
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsaved(dirty);
-  if (!form) return <p className="subtitle">טוען…</p>;
+  if (!form) return <Loading />;
   const doc = form.docs[tab];
   const info = meta.docs[tab];
   const isDefault = JSON.stringify(doc) === JSON.stringify(toForm(meta.defaults[tab]));

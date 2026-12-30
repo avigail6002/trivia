@@ -14,6 +14,7 @@ import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.j
 import {
   MODES, STATUS, TEAM, TEAM_KEYS, bandOfAcc, baseType, fmt, fmtNum, isOpenKind, isTeamKind, kindOf, modeOf, pct, pointsFor, speedOf, typeOf,
 } from './heat.js';
+import Loading from '../components/Loading.jsx';
 
 // שאלת מספר / מילה: האופן שלה במשחק (בום / ניחוש אישי / ניחוש קבוצתי), ו"הסוג בפועל" לפיו – docs/SPEC-modes.md §3
 const itMode = (it) => modeOf(it?.question?.type, it?.mode ?? it?.question?.mode);
@@ -186,7 +187,7 @@ export default function GameReport() {
       </div>
     );
   }
-  if (!data || !view) return <p className="subtitle">טוען…</p>;
+  if (!data || !view) return <Loading />;
 
   const { game, players, chapters, items, answers, settings, standings } = data;
   const curPid = pid ?? players[0]?.id ?? null;
@@ -601,7 +602,7 @@ function PressesTab({ gameId, runId, view, players }) {
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
   }, [live, load]);
-  if (!rows) return <p className="subtitle">טוען…</p>;
+  if (!rows) return <Loading />;
   const s = q.trim();
   const list = rows.filter((r) => multiMatch(who, String(r.player))
     && (!onlyPress || pressed(r) || r.ev)

@@ -9,6 +9,7 @@ import PaymentInfo from '../components/PaymentInfo.jsx';
 import { TransferRequestDialog } from '../components/TransferRequest.jsx';
 import { useLanding } from './SiteHeader.jsx';
 import { PRODUCT_KIND, PURCHASE_STATUS, fmtDate, fmtDateTime, shekel, validityText } from '../components/format.js';
+import Loading from '../components/Loading.jsx';
 
 // "החשבון שלי": מצב הזכאות, היסטוריית רכישות וקנייה (עם קוד קופון).
 // חבילה בתשלום בהעברה (coupon_only): "בחירה בחבילה" פותח הסבר ובקשה (פנייה); הקוד שמתקבל אחרי האישור ממומש כאן.
@@ -55,7 +56,7 @@ export default function Account() {
 
       <section className="card" aria-labelledby="ent-h">
         <h2 id="ent-h">מה יש לי</h2>
-        {!ent ? <p className="subtitle">טוען…</p> : (
+        {!ent ? <Loading /> : (
           <div className="stat-grid">
             <div className="stat">
               <small>מנוי</small>
@@ -337,7 +338,7 @@ export function MockPay() {
         <h1 className="login-logo"><Logo7Boom height={70} animated="once" /></h1>
         <p className="subtitle">דף תשלום לבדיקה – לא מתבצע חיוב אמיתי</p>
         {error && <div className="alert alert-error" role="alert">{error}</div>}
-        {!p && !error && <p className="subtitle">טוען…</p>}
+        {!p && !error && <Loading />}
         {p && (
           <>
             <dl className="quote-box">

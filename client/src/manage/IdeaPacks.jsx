@@ -20,6 +20,7 @@ import PackGroupForm from './PackGroupForm.jsx';
 import TagFields from '../components/TagFields.jsx';
 import { PromoCard } from '../pages/Promo.jsx';
 import '../styles/landing.css';
+import Loading from '../components/Loading.jsx';
 
 const EMPTY = { title: '', description: '', category: '', active: true };
 
@@ -346,7 +347,7 @@ export function IdeaPackDetail() {
 
   const { shown, filter, on } = useQuestionFilter(pack?.questions);
   if (error) return <div className="alert alert-error">{error}</div>;
-  if (!pack) return <p className="subtitle">טוען…</p>;
+  if (!pack) return <Loading />;
   if (pack.kind === 'game') return <GameEditor key={pack.id} pack />;
   const cats = [...new Set([...categories, ...pack.questions.map((q) => q.category).filter(Boolean)])].sort();
 

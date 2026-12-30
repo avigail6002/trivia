@@ -10,6 +10,7 @@ import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { useAuth } from '../auth.jsx';
 import MultiSelect, { ALL, isAll, multiMatch, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.avatar_color };
 
@@ -260,7 +261,7 @@ export default function Players() {
       <div className="card table-card">
         <SelectStrip
           count={selected.length} label={selected.length === 1 ? 'שחקן אחד מסומן' : `${selected.length} שחקנים מסומנים`} onClear={() => setSel(new Set())}
-          idle={!list ? 'טוען…' : shown.length === 1 ? 'שחקן אחד' : `${shown.length} שחקנים`} hint={shown.length ? 'סימון שחקנים מאפשר לשייך, לאפס או למחוק כמה יחד' : ''}
+          idle={!list ? '\u00a0' : shown.length === 1 ? 'שחקן אחד' : `${shown.length} שחקנים`} hint={shown.length ? 'סימון שחקנים מאפשר לשייך, לאפס או למחוק כמה יחד' : ''}
         >
           <button type="button" className="btn btn-gold btn-sm" onClick={() => setAdding({ assign: selected })}>שיוך למשחק</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => autoIcons(selected, 'selected')}>😀 בחירת אייקונים</button>
@@ -308,7 +309,7 @@ export default function Players() {
             ))}
           </tbody>
         </table>
-        {!list ? <div className="empty">טוען…</div> : shown.length === 0 && <div className="empty">אין שחקנים להצגה.</div>}
+        {!list ? <Loading /> : shown.length === 0 && <div className="empty">אין שחקנים להצגה.</div>}
       </div>
       </div>
 

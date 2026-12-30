@@ -137,7 +137,7 @@ function MyQuestions({ tabs }) {
   if (repeats && !sameText) items = [...items].sort((a, b) => a.text.localeCompare(b.text, 'he') || a.id - b.id);
   // עותקים מיותרים בתצוגה (בנוסח אחד) / בכל המאגר
   const extra = sameText ? data.items.filter((q) => q.twin_of).length : dupSum.extra;
-  const countText = !loaded ? 'טוען…'
+  const countText = !loaded ? ''
     : sameText ? `${items.length} שאלות בנוסח הזה · ${total} בסך הכול`
     : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
     : `${total} שאלות`;
@@ -147,7 +147,7 @@ function MyQuestions({ tabs }) {
       <div className="page-head">
         <div>
           <h1>שאלות</h1>
-          <p className="subtitle">{!loaded ? 'טוען…' : total ? `${countText} · כל שאלה שכתבתם או הוספתם למשחק נשמרת כאן` : 'כאן נשמרות השאלות שלכם'}</p>
+          <p className="subtitle">{!loaded ? '\u00a0' : total ? `${countText} · כל שאלה שכתבתם או הוספתם למשחק נשמרת כאן` : 'כאן נשמרות השאלות שלכם'}</p>
         </div>
         <div className="actions">
           <a className="btn btn-ghost" href="/api/questions/template.xlsx">הורדת תבנית לאקסל</a>

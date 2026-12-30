@@ -1,4 +1,5 @@
 import FilterBar, { FilterPick, FilterToggle } from '../components/FilterBar.jsx';
+import Loading from '../components/Loading.jsx';
 import BoostTag from '../components/BoostTag.jsx';
 import PackCover from '../components/PackCover.jsx';
 import { useCallback, useEffect, useState } from 'react';
@@ -175,6 +176,7 @@ export default function Games() {
             ))}
           </div>
         )}
+        {!loaded && <Loading />}
         {loaded && games.length === 0 && (
           <div className="card games-empty">
             <p>{ready.length ? 'כאן יופיעו המשחקים שלך. אפשר לבנות משחק, או לקבל אחד מהמוכנים שלמטה ולשנות בו מה שרוצים.' : 'כאן יופיעו המשחקים שלך.'}</p>

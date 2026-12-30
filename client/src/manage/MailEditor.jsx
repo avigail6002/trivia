@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
+import Loading from '../components/Loading.jsx';
 
 // נוסח המיילים (מנהלת): הטקסטים של כל מייל שהמערכת שולחת, עם תצוגה מקדימה ושליחת דוגמה.
 // העיצוב קבוע (בקוד); נשמרים רק הטקסטים ששונו מברירת המחדל – כמו בעריכת דף הנחיתה
@@ -41,7 +42,7 @@ export default function MailEditor() {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   useUnsaved(dirty);
-  if (!templates) return <p className="subtitle">טוען…</p>;
+  if (!templates) return <Loading />;
   const tpl = templates.find((t) => t.id === current) || templates[0];
   const changedIn = (id) => Object.keys(draft).filter((k) => k.startsWith(`${id}.`)).length;
   const changedCount = Object.keys(draft).length;
@@ -162,7 +163,7 @@ export default function MailEditor() {
               <iframe title="תצוגה מקדימה של המייל" className="me-frame" srcDoc={preview.html} sandbox="" />
               <p className="hint">עם פרטים לדוגמה. במייל האמיתי הם מתמלאים לפי הלקוח והפנייה.</p>
             </>
-          ) : <p className="subtitle">טוען…</p>}
+          ) : <Loading />}
         </section>
       </div>
 

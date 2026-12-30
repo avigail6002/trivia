@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { fmtAgo, fmtDate, greeting, hebrewDate, shekel } from '../components/format.js';
+import Loading from '../components/Loading.jsx';
 
 // לוח הבקרה של ניהול המערכת: מה מחכה לטיפול, מספרי המפתח מול התקופה הקודמת, הכנסות ב-6 חודשים,
 // משחקים פעילים עכשיו, פעילות אחרונה ומצב המערכת. הכול מ-/api/admin/stats
@@ -34,7 +35,7 @@ export default function Dashboard() {
         <h1>{greeting()}{first ? `, ${first}` : ''}</h1>
       </header>
 
-      {!s ? <p className="subtitle">טוען…</p> : (
+      {!s ? <Loading /> : (
         <>
           <Attention s={s} onTransferCount={(n) => setS((x) => ({ ...x, transfer_waiting: n }))} />
           <Kpis s={s} />
@@ -145,7 +146,7 @@ function TransferWaiting({ open, onClose, onCount }) {
         </>
       )}>
       {error ? <div className="alert alert-error" role="alert">{error}</div>
-        : !items ? <p className="subtitle">טוען…</p>
+        : !items ? <Loading />
           : !items.length ? <div className="empty">אין בקשות שמחכות לאישור</div> : (
             <>
               <p className="hint tw-hint">"התעלם" מוחק את הבקשה מהרשימה הזו. הפנייה נשארת ברשימת הפניות, והלקוח לא מקבל הודעה. אם הלקוח יכתוב שוב, הבקשה תחזור לכאן.</p>

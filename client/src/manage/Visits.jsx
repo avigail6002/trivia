@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import Loading from '../components/Loading.jsx';
 
 // כניסות לאתר (services/visits.js): כמה מבקרים, מאיפה הגיעו ולאיזה דף נכנסו. בלי עוגיות ובלי רובוטים
 const num = (n) => Number(n || 0).toLocaleString('he-IL');
@@ -59,7 +60,7 @@ export default function Visits() {
           ))}
         </div>
       </div>
-      {!v ? <p className="subtitle">טוען…</p> : (
+      {!v ? <Loading /> : (
         <>
           <div className="dash-kpis">
             {tiles.map((t, i) => (

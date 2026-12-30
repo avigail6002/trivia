@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import Loading from './Loading.jsx';
 
 // רשימות ארוכות באזור הניהול: טעינה בעמודים, ועמוד נוסף אוטומטית כשגוללים לסוף הרשימה (<LoadMore />)
 
@@ -92,7 +93,7 @@ export function LoadMore({ more, loading, failed = false, loadMore, count, total
   return (
     <div ref={ref} className="table-foot load-more" aria-live="polite">
       {count != null && <span className="hint">{total != null ? `${count} מתוך ${total}` : `${count} מוצגים`}</span>}
-      {loading ? <span className="hint">טוען עוד…</span>
+      {loading ? <Loading inline label="טוען עוד…" />
         : more && <button type="button" className="btn btn-ghost btn-sm" onClick={loadMore}>{failed ? 'לנסות שוב' : 'עוד'}</button>}
     </div>
   );

@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { fmtDateTime, shekel } from '../components/format.js';
 import { FilePicker, ReplyBox, TOPICS, TicketStatus, TicketThread, fileDropHandlers, messagePayload } from '../components/TicketThread.jsx';
 import { TransferSteps } from '../components/TransferRequest.jsx';
+import Loading from '../components/Loading.jsx';
 
 // צור קשר (לקוח): הפניות שלי, פנייה חדשה וההתכתבות בכל פנייה. כל הודעה נשלחת לצוות במייל ונשמרת כאן
 
@@ -30,7 +31,7 @@ export default function Contact() {
         </div>
         <Link className="btn btn-primary" to="/tickets/new">+ פנייה חדשה</Link>
       </div>
-      {!items ? <p className="subtitle">טוען…</p> : !items.length ? (
+      {!items ? <Loading /> : !items.length ? (
         <div className="card empty">
           עוד לא שלחת פניות.
           <div style={{ marginTop: 12 }}><Link className="btn btn-primary" to="/tickets/new">כתיבת פנייה</Link></div>
@@ -147,7 +148,7 @@ export function ContactTicket() {
   };
 
   if (error) return <div className="alert alert-error">{error}</div>;
-  if (!data) return <p className="subtitle">טוען…</p>;
+  if (!data) return <Loading />;
   const t = data.ticket;
   return (
     <>

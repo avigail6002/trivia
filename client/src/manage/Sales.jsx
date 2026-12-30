@@ -7,6 +7,7 @@ import { PurchaseTable } from '../pages/Account.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
 import MultiSelect, { ALL, isAll, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import Loading from '../components/Loading.jsx';
 
 // תשלום ידני בלי ההעברות (להן יש שורה משלהן) – כדי שכל רכישה תהיה בשורה אחת
 const METHODS = { card: PAY_LABEL.card, transfer: PAY_LABEL.transfer, manual_other: 'תשלום ידני אחר', coupon: PAY_LABEL.coupon, grant: PAY_LABEL.grant, free: PAY_LABEL.free };
@@ -51,7 +52,7 @@ export default function Sales() {
         </div>
       )}
       <div className="card table-wrap">
-        {data ? <PurchaseTable items={data.items} showAccount onLinkGame={setLinking} /> : <p className="subtitle">טוען…</p>}
+        {data ? <PurchaseTable items={data.items} showAccount onLinkGame={setLinking} /> : <Loading />}
         {data && <LoadMore {...paged} count={data.items.length} total={data.totals.count} />}
       </div>
       <ManualPaymentDialog open={adding} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />
@@ -117,7 +118,7 @@ export function Audit() {
         <MultiSelect options={optionsOf(ACTION_LABEL)} value={action} onChange={setAction} all="כל הפעולות" many="פעולות" />
       </FilterBar>
       <div className="card table-wrap">
-        {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (
+        {!rows ? <Loading /> : !rows.length ? <div className="empty">אין רשומות</div> : (
           <table className="table">
             <thead><tr><th>מתי</th><th>מי</th><th>פעולה</th><th>יעד</th><th>פרטים</th></tr></thead>
             <tbody>

@@ -12,6 +12,7 @@ import { PromoPage } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
 import '../styles/landing.css';
+import Loading from '../components/Loading.jsx';
 
 // האתר הציבורי של 7-בום, מפוצל לדפים – כך שלכל נושא יש בגוגל כתובת, כותרת ותיאור משלו:
 //   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
@@ -279,7 +280,7 @@ function Pricing({ c, trial }) {
             </article>
           )}
 
-          {state.status === 'loading' && <p className="ln-price-note">טוען מחירים…</p>}
+          {state.status === 'loading' && <div className="ln-price-note"><Loading label="טוען מחירים…" /></div>}
 
           {state.status === 'ready' && state.products.map((p) => (
             <article key={p.id} className={`ln-price-card ln-price-${p.kind}`}>

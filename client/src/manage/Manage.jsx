@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router';
+import Loading from '../components/Loading.jsx';
 
 // אזור הניהול של המערכת (מנהלת בלבד): תפריט בשתי רמות – קבוצות, ומתחת הדפים של הקבוצה הפתוחה.
 // לחיצה על קבוצה פותחת את הדף הראשון שלה. badge – מונה הפניות שממתינות למענה (מהתפריט העליון)
@@ -91,7 +92,7 @@ export default function Manage() {
         )}
       </nav>
       <div className="page-anim" key={pathname}>
-        <Suspense fallback={null}><Outlet /></Suspense>
+        <Suspense fallback={<Loading />}><Outlet /></Suspense>
       </div>
     </div>
   );
