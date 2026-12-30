@@ -469,6 +469,16 @@ async function run() {
       check('חזרה לאוטומטי', (await cover()) === 'world');
       await admin.put(`/api/admin/ideas/${ids[1]}/cover`, { cover: '' });
     }
+    // החיפוש באזור האישי: גרשיים, אותיות שימוש, כמה מילים, "חינם" וקטגוריות
+    {
+      const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '../client/src/components/readySearch.js'), 'utf8');
+      const find = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+      const list = [{ title: 'שבעת המינים', description: 'הפירות של ט"ו בשבט', category: 'חגים', free_players: 0 }, { title: 'קל וכיף', category: 'ילדים', free_players: 2 }, { title: 'פורים', category: 'חגים', free_players: 0 }];
+      const hits = (q) => list.filter((p) => find.matches(find.searchText(p, ['שדה מוקשים']), q)).map((p) => p.title).join();
+      check('חיפוש: בלי גרשיים ובכל סדר', hits('בשבט טו') === 'שבעת המינים' && hits('ט״ו') === 'שבעת המינים', hits('בשבט טו'));
+      check('חיפוש: אות שימוש, חינם וסוג שאלה', hits('לילדים') === 'קל וכיף' && hits('חינם') === 'קל וכיף' && hits('מוקשים').split(',').length === 3 && hits('אאא') === '');
+      check('קטגוריות: חינם בראש, ואז הגדולה', find.categoriesOf(list).map((c) => c.label).join() === 'חינם,חגים,ילדים' && list.filter((p) => find.inCategory(p, 'חגים')).length === 2);
+    }
     // כל עיצוב שאפשר לבחור בניהול נשמר בשרת, ולעיצובים עם חפצים אמיתיים יש שתי תמונות
     {
       const fs = require('node:fs'); const path = require('node:path');

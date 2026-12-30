@@ -8,6 +8,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { STATUS, baseType } from '../admin/heat.js';
 import { useAuth } from '../auth.jsx';
 import GameCard from '../components/GameCard.jsx';
+import { categoriesOf, inCategory, matches, searchText } from '../components/readySearch.js';
 
 export { STATUS };
 
@@ -34,6 +35,8 @@ export default function Games() {
 
   // משחקים מוכנים (שהמנהלת פרסמה): קבלת משחק שלם בלחיצה
   const [ready, setReady] = useState([]);
+  const [find, setFind] = useState('');
+  const [cat, setCat] = useState('');
   const [taking, setTaking] = useState(0);
   useEffect(() => { api('/api/ideas/games').then(setReady).catch(() => {}); }, []);
   const take = async (p) => {
@@ -114,6 +117,13 @@ export default function Games() {
     );
   };
 
+  // חיפוש וקטגוריות: בזמן סינון – הכרטיסים שנמצאו ברשת אחת, בלי הכותרות המשותפות
+  const cats = categoriesOf(ready);
+  const byText = find.trim() ? ready.filter((p) => matches(searchText(p, specials(p).map((x) => x[2])), find)) : ready;
+  const found = byText.filter((p) => inCategory(p, cat));
+  const filtering = Boolean(find.trim() || cat);
+  const clear = () => { setFind(''); setCat(''); };
+
   return (
     <>
       <div className="page-head">
@@ -176,7 +186,29 @@ export default function Games() {
             <h2 id="ready-title" tabIndex={-1}>משחקים מוכנים<Count n={ready.length} /></h2>
             <p className="subtitle">ערב שלם, עם שאלות, פרקים ובומים. המשחק נוסף למשחקים שלך, ואפשר לערוך בו הכול</p>
           </header>
-          <div className="pack-cards">{ready.map(readyBlock)}</div>
+          {ready.length >= SEARCH_FROM && (
+            <div className="ready-find" role="search" aria-label="חיפוש במשחקים המוכנים">
+              <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="מה מחפשים? למשל: חגים, ילדים, משפחה" aria-label="חיפוש משחק מוכן" />
+              {cats.length > 1 && (
+                <div className="ready-cats" role="group" aria-label="קטגוריות">
+                  {[{ id: '', label: 'הכול' }, ...cats].map((x) => (
+                    <button key={x.id} type="button" aria-pressed={cat === x.id} onClick={() => setCat(x.id)}>
+                      {x.label}<small>{byText.filter((p) => inCategory(p, x.id)).length}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="sr-only" role="status">{filtering ? (found.length === 1 ? 'נמצא משחק אחד' : `נמצאו ${found.length} משחקים`) : ''}</p>
+            </div>
+          )}
+          {filtering ? found.length > 0 && <div className="pack-cards is-found">{found.map((p) => card(p))}</div>
+            : <div className="pack-cards">{ready.map(readyBlock)}</div>}
+          {filtering && !found.length && (
+            <div className="card games-empty">
+              <p>{cat && byText.length ? 'אין כאן משחק כזה, אבל יש בקטגוריות אחרות.' : 'לא מצאנו משחק כזה. אפשר לנסות מילה אחרת, או לבנות משחק משלך.'}</p>
+              <button type="button" className="btn btn-outline" onClick={cat && byText.length ? () => setCat('') : clear}>{cat && byText.length ? 'חיפוש בכל הקטגוריות' : 'לכל המשחקים המוכנים'}</button>
+            </div>
+          )}
         </section>
       )}
     </>
@@ -187,12 +219,13 @@ const Count = ({ n }) => <span className="games-n" aria-label={n === 1 ? 'משח
 
 // מה מיוחד במשחק: רק מה שיש בו בפועל
 const SPECIALS = [['boom', '💥', 'בום לסיום'], ['mines', '💣', 'שדה מוקשים'], ['word', '🔤', 'ניחוש מילה'], ['poll', '🗳', 'סקר']];
+const specials = (p) => { const types = new Set(p.flow.map((f) => baseType(f.question.type))); return SPECIALS.filter(([t]) => types.has(t)); };
+const SEARCH_FROM = 5;   // עד ארבעה משחקים רואים הכול במבט אחד
 
 // כרטיס של משחק מוכן: תמונת שער לפי הנושא, ומתחתיה הפרטים. מוקפץ (בניהול ← רשימות רעיונות) – עם הכיתוב שנבחר
 function ReadyCard({ pack: p, inGroup = false, busy, onTake }) {
-  const types = new Set(p.flow.map((f) => baseType(f.question.type)));
   const chapters = new Set(p.flow.map((f) => f.chapter ?? 1)).size;
-  const special = SPECIALS.filter(([t]) => types.has(t)).slice(0, 3);
+  const special = specials(p).slice(0, 3);
   return (
     <article className={`ready-card ${p.boosted && !inGroup ? 'is-boosted' : ''}`}>
       <div className="rc-top">
