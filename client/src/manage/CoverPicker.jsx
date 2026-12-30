@@ -4,6 +4,20 @@ import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { COVERS, NO_COVER, coverSrc, isUpload } from '../components/PackCover.jsx';
 
+// הגלריה: אוטומטי, "ללא", מה שהועלה, וכל התמונות. extra – אפשרויות נוספות אחרי האוטומטי
+export const coverOptions = (autoSrc, own, extra = [], autoName = 'אוטומטי לפי הנושא') => [
+  { id: '', name: autoName, src: autoSrc }, ...extra, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc({}, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS,
+];
+export const CoverGrid = ({ options, value, onPick }) => (
+  <div className="cover-pick" role="group" aria-label="גלריית התמונות">
+    {options.map((o) => (
+      <button key={o.id || 'auto'} type="button" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+        <img src={o.src} alt="" loading="lazy" /><span>{o.name}</span>
+      </button>
+    ))}
+  </div>
+);
+
 // בחירת התמונה של משחק מוכן: מהגלריה, אוטומטית לפי הנושא, או תמונה שמעלים
 export default function CoverPicker({ pack, onClose, onSaved }) {
   const toast = useToast();
@@ -37,7 +51,7 @@ export default function CoverPicker({ pack, onClose, onSaved }) {
     onSaved();
   });
 
-  const options = pack ? [{ id: '', name: 'אוטומטי לפי הנושא', src: coverSrc(pack, '') }, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc(pack, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS] : [];
+  const options = pack ? coverOptions(coverSrc(pack, ''), own) : [];
   return (
     <Modal open={Boolean(pack)} title={`תמונה למשחק: ${pack?.title || ''}`} onClose={onClose} onSubmit={save} wide
       footer={<>
@@ -48,13 +62,7 @@ export default function CoverPicker({ pack, onClose, onSaved }) {
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <p className="sub-note">זו התמונה שהלקוחות רואים על המשחק. לתמונה משלך: PNG או JPG לרוחב, מומלץ 720×352, עד 4MB.</p>
       <input ref={file} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} />
-      <div className="cover-pick" role="group" aria-label="גלריית התמונות">
-        {options.map((o) => (
-          <button key={o.id || 'auto'} type="button" aria-pressed={cover === o.id} onClick={() => setCover(o.id)}>
-            <img src={o.src} alt="" loading="lazy" /><span>{o.name}</span>
-          </button>
-        ))}
-      </div>
+      <CoverGrid options={options} value={cover} onPick={setCover} />
     </Modal>
   );
 }

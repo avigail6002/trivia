@@ -102,7 +102,7 @@ function readTitles(v) {
 }
 
 // ---------- סדר והקפצה ----------
-const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
+const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles', 'chess'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
 const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
@@ -160,11 +160,15 @@ function setBoost(id, { on = true, until = '', label = '', home, promo, free_pla
 
 // תמונת השער של משחק מוכן (promo.cover): שם של ציור מהגלריה, ‎/blog-images/pack-… – תמונה שהועלתה, ריק – לפי הנושא (PackCover.jsx)
 const COVER = /^(?:[a-z][a-z0-9-]{0,30}|\/blog-images\/pack-[a-f0-9]{20}\.(?:png|jpg|gif))$/;
+function coverValue(cover) {
+  const value = String(cover ?? '');
+  if (value && !COVER.test(value)) throw fail('התמונה לא נמצאה בגלריה');
+  return value;
+}
 function setCover(id, cover) {
   const pack = getPack(id);
   if (pack.kind !== 'game') throw fail('תמונה יש רק למשחק מוכן');
-  const value = String(cover ?? '');
-  if (value && !COVER.test(value)) throw fail('התמונה לא נמצאה בגלריה');
+  const value = coverValue(cover);
   const { cover: old, ...promo } = pack.promo;   // eslint-disable-line no-unused-vars
   db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify(value ? { ...promo, cover: value } : promo), pack.id);
   return getPack(pack.id);
@@ -533,7 +537,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverValue, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   roomFor, deleteIdea, copyFromBank, addToPack, copyToBank,
 };

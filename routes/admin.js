@@ -792,6 +792,14 @@ const saveGroup = (req, id) => {
   log(req, 'idea_pack_group', `pack_group:${g.id}`, { title: g.title, count: g.games.length });
   return g;
 };
+// תמונה שמעלים למשחק מוכן או לכותרת משותפת. save() – שומר ומחזיר את הכתובת שלה
+async function readPackImage(req, res) {
+  const { file, info } = await readImage(req, res, { minW: 300, minH: 150, hint: 'לפחות 300×150. מומלץ 720×352' });
+  const name = 'pack-' + crypto.createHash('sha256').update(file.buffer).digest('hex').slice(0, 20) + info.ext;
+  return { save: () => { fs.writeFileSync(path.join(BLOG_DIR, name), file.buffer); return `/blog-images/${name}`; } };
+}
+// העלאה לכותרת: מחזיר { cover }, והבחירה נשמרת עם הכותרת עצמה
+router.post('/pack-groups/cover', handle(async (req, res) => ({ cover: (await readPackImage(req, res)).save() })));
 router.get('/pack-groups', handle(() => groups.list()));
 router.post('/pack-groups', handle((req, res) => { const g = saveGroup(req, null); res.status(201); return g; }));
 router.put('/pack-groups/:id', handle((req) => saveGroup(req, Number(req.params.id))));
@@ -821,11 +829,9 @@ const saveCover = (req, cover) => {
 };
 router.put('/ideas/:id/cover', handle((req) => saveCover(req, req.body && req.body.cover)));
 router.post('/ideas/:id/cover', handle(async (req, res) => {
-  const { file, info } = await readImage(req, res, { minW: 300, minH: 150, hint: 'לפחות 300×150. מומלץ 720×352' });
+  const image = await readPackImage(req, res);
   if (mustReady(req).kind !== 'game') throw bad('תמונה יש רק למשחק מוכן');
-  const name = 'pack-' + crypto.createHash('sha256').update(file.buffer).digest('hex').slice(0, 20) + info.ext;
-  fs.writeFileSync(path.join(BLOG_DIR, name), file.buffer);
-  return saveCover(req, `/blog-images/${name}`);
+  return saveCover(req, image.save());
 }));
 
 router.put('/ideas/:id', handle((req) => {

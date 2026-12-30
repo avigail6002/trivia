@@ -7,6 +7,7 @@ import PromoArt from '../components/PromoArt.jsx';
 import almond from '../assets/season/almond.webp';
 import couple from '../assets/season/couple.webp';
 import candles from '../assets/season/candles.webp';
+import chess from '../assets/season/chess.webp';
 import noneTall from '../assets/covers-tall/none.webp';
 import noneSmall from '../assets/covers-tall/none-small.webp';
 import { coverSrc, NO_COVER } from '../components/PackCover.jsx';
@@ -129,7 +130,25 @@ const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר
 
 // פרסומת צד באתר: באנר גבוה וצר באמצע גובה המסך, עם כל המשחקים המפורסמים – מתחלפים כל כמה שניות (נעצר במעבר עכבר ובפוקוס).
 // לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הרענון או הכניסה הבאה. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
-const THEME_PHOTO = { blossom: almond, rings: couple, candles };
+export const THEME_PHOTO = { blossom: almond, rings: couple, candles, chess };
+export const THEME_COVER = 'theme';   // בכותרת משותפת: התמונה של העיצוב, גם כשלמשחקים שבה נבחרו תמונות
+// התמונה: מה שנבחר (לכותרת או למשחק), ואם לא נבחר – של העיצוב, ואם אין לו – לפי מילים בשם
+export const adPhoto = (p) => (p.cover && p.cover !== THEME_COVER ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, ''));
+export function AdSlide({ promo: p, on = true }) {
+  const days = p.theme === 'blossom' ? daysToShvat() : null;
+  return (
+    <span className={`pr-ad-slide ${on ? 'is-on' : ''}`} aria-hidden={on ? undefined : true}>
+      {p.cover === NO_COVER
+        ? <picture><source media="(max-width: 760px)" srcSet={noneSmall} /><img src={noneTall} alt="" width="440" height="1280" /></picture>
+        : <img src={adPhoto(p)} alt="" width="400" height="640" />}
+      <span className="pr-ad-body">
+        <small>{days === null ? p.label || (p.free_players > 0 ? freeText(p.free_players) : BOOST_DEFAULT) : daysText(days)}</small>
+        <b>{p.name}</b>
+        <span className="pr-ad-text">{p.games ? 'משחקי טריוויה מוכנים' : 'משחק טריוויה מוכן'}</span>
+      </span>
+    </span>
+  );
+}
 const SLIDE_MS = 5000;
 let sideOff = false;   // נסגרה ב-✕: נשארת סגורה במעבר בין דפי האתר, וחוזרת ברענון או בכניסה חדשה
 export function PromoSide({ c }) {
@@ -166,21 +185,7 @@ export function PromoSide({ c }) {
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
     >
       <Link to={`/ready-games#game-${list[cur].id}`} onClick={open}>
-        {list.map((p, i) => {
-          const days = p.theme === 'blossom' ? daysToShvat() : null;
-          return (
-            <span key={p.id} className={`pr-ad-slide ${i === cur ? 'is-on' : ''}`} aria-hidden={i === cur ? undefined : true}>
-              {p.cover === NO_COVER
-                ? <picture><source media="(max-width: 760px)" srcSet={noneSmall} /><img src={noneTall} alt="" width="440" height="1280" /></picture>
-                : <img src={p.cover ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, '')} alt="" width="400" height="640" />}
-              <span className="pr-ad-body">
-                <small>{days === null ? p.label || (p.free_players > 0 ? freeText(p.free_players) : BOOST_DEFAULT) : daysText(days)}</small>
-                <b>{p.name}</b>
-                <span className="pr-ad-text">{p.games ? 'משחקי טריוויה מוכנים' : 'משחק טריוויה מוכן'}</span>
-              </span>
-            </span>
-          );
-        })}
+        {list.map((p, i) => <AdSlide key={p.id} promo={p} on={i === cur} />)}
         <span className="pr-ad-go">{c.t('promo.chip')}</span>
       </Link>
       {n > 1 && (

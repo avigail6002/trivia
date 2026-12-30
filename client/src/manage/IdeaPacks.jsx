@@ -1,9 +1,8 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useParams } from 'react-router';
 import GameEditor from '../admin/GameEditor.jsx';
 import { api } from '../api.js';
 import CoverPicker from './CoverPicker.jsx';
-import { coverSrc } from '../components/PackCover.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
@@ -12,12 +11,12 @@ import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components
 import ReadyBank from './ReadyBank.jsx';
 import CategoryPicker from '../components/CategoryPicker.jsx';
 import { BANK_TYPES } from '../admin/heat.js';
-import BoostTag, { BOOST_DEFAULT } from '../components/BoostTag.jsx';
+import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 import { THEMES } from '../components/PromoArt.jsx';
+import PackTable from './PackTable.jsx';
 import PackGroupForm from './PackGroupForm.jsx';
 import { PromoCard } from '../pages/Promo.jsx';
 import '../styles/landing.css';
-import { fmtDate } from '../components/format.js';
 
 const EMPTY = { title: '', description: '', category: '', active: true };
 
@@ -121,115 +120,14 @@ export default function IdeaPacks() {
           ) : null}
         </div>
       )}
-      {kind === 'game' && groups.length > 0 && (
-        <section className="pack-group" aria-label="כותרות משותפות">
-          <h2>כותרות משותפות</h2>
-          <div className="card">
-            {groups.map((g) => (
-              <div key={g.id} className="group-row">
-                <div>
-                  <b>{g.title}</b>
-                  <div className="sub-note">{g.games.map((x) => `${x.title}${x.active ? '' : ' (לא מפורסם)'}`).join(' · ')}</div>
-                  <small>{[g.on && 'בראש דף המשחקים', g.home && 'בדף הבית'].filter(Boolean).join(' וגם ') || 'בלי הקפצה'}{g.until && (g.on || g.home) ? `, עד ${fmtDate(`${g.until}T00:00`)}` : ''}</small>
-                </div>
-                <div className="actions">
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setGrouping(g)}>עריכה</button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => removeGroup(g)}>ביטול הכותרת</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
       {wait && mine.length > 0 && !waiting && <div className="card empty">הכול מפורסם</div>}
-      <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={groups} />
+      <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={kind === 'game' ? groups : []} onGroup={(g, photo) => setGrouping({ ...g, photo })} onUngroup={removeGroup} />
       {!mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
       <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
       <PackForm item={editing} categories={[...new Set(packs.map((p) => p.category).filter(Boolean))].sort()} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
     </>
-  );
-}
-
-// איפה מוצג ועד מתי
-function promoNote(p) {
-  const over = p.boost_until && p.home && !p.on_home && p.active && !p.boosted;
-  const where = [p.boosted && 'בראש הרשימה', p.home && 'בדף הבית'].filter(Boolean).join(' ו');
-  if (over) return `הפרסום הסתיים ב-${fmtDate(`${p.boost_until}T00:00`)}`;
-  return `${where}${p.boost_until ? ` עד ${fmtDate(`${p.boost_until}T00:00`)}` : ''}${p.active ? '' : ' · יוצג כשהוא יופעל'}`;
-}
-
-// קבוצה אחת לפי הסדר שהלקוחות רואים: המפורסמים למעלה (המוקפצים בראשם), ואחריהם מה שלא מפורסם. מסדרים בחצים או בגרירה, בתוך כל חלק
-function PackTable({ title, rows, fixed = false, onReorder, onToggle, onEdit, onCover, onBoost, onRemove, groups = [] }) {
-  const [drag, setDrag] = useState(null);
-  const canSwap = (a, b) => !fixed && a && b && a.id !== b.id && a.boosted === b.boosted && a.active === b.active;
-  const move = (from, to) => {
-    if (!canSwap(rows[from], rows[to])) return;
-    const next = [...rows];
-    next.splice(to, 0, ...next.splice(from, 1));
-    onReorder(next);
-  };
-  if (!rows.length) return null;
-  return (
-    <section className="pack-group" aria-label={title}>
-      <h2>{title}</h2>
-      <div className="card table-wrap">
-        <table className="table">
-          <thead><tr><th>סדר</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>פרסום</th><th /></tr></thead>
-          <tbody>
-            {rows.map((p, i) => (
-              <Fragment key={p.id}>
-              {!p.active && rows[i - 1]?.active && <tr className="pack-split"><td colSpan={6}>עוד לא מפורסמים ({rows.length - i})</td></tr>}
-              <tr
-                className={`${p.boosted ? 'row-boosted' : ''} ${drag === i ? 'is-dragging' : ''}`}
-                onDragOver={(e) => { if (drag != null && canSwap(rows[drag], p)) e.preventDefault(); }}
-                onDrop={(e) => { e.preventDefault(); move(drag, i); setDrag(null); }}
-              >
-                <td className="pack-order">
-                  <span className="pack-handle" draggable title="גרירה לשינוי הסדר" aria-hidden
-                    onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(p.id)); setDrag(i); }} onDragEnd={() => setDrag(null)}>⠿</span>
-                  <button type="button" className="icon-btn" title="למעלה" aria-label={`${p.title} – למעלה`} disabled={!canSwap(p, rows[i - 1])} onClick={() => move(i, i - 1)}>▲</button>
-                  <button type="button" className="icon-btn" title="למטה" aria-label={`${p.title} – למטה`} disabled={!canSwap(p, rows[i + 1])} onClick={() => move(i, i + 1)}>▼</button>
-                </td>
-                <td className="pack-name">
-                  {p.kind === 'game' && (
-                    <button type="button" className="pack-thumb" title="שינוי התמונה" aria-label={`${p.title} – שינוי התמונה`} onClick={() => onCover(p)}>
-                      <img src={coverSrc(p, p.promo?.cover)} alt="" loading="lazy" /><span>שינוי</span>
-                    </button>
-                  )}
-                  <Link className="q-text" to={`/admin/ideas/${p.id}`}>{p.title}</Link>
-                  {(p.boosted || p.home) && (
-                    <div className="pack-boost">
-                      <BoostTag label={p.boost_label} />
-                      <small>{promoNote(p)}</small>
-                    </div>
-                  )}
-                  {groups.filter((g) => g.id === p.promo?.group).map((g) => <span key={g.id} className="badge">תחת הכותרת: {g.title}</span>)}
-                  {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
-                  {p.description && <div className="sub-note">{p.description}</div>}
-                </td>
-                <td className="pack-extra">{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
-                <td className="pack-extra">{p.question_count || 0}</td>
-                <td>
-                  <label className="switch">
-                    <input type="checkbox" checked={p.active} onChange={() => onToggle(p)} aria-label={`${p.title} – מפורסם`} />
-                    <span>{p.active ? 'מפורסם' : 'לא מפורסם'}</span>
-                  </label>
-                </td>
-                <td className="row-actions">
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => onBoost(p)}>{p.kind === 'game' ? 'הקפצה ופרסום' : 'הקפצה'}</button>
-                  <Link className="btn btn-outline btn-sm" to={`/admin/ideas/${p.id}`}>{p.kind === 'game' ? 'שאלות ועריכה' : 'שאלות'}</Link>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>שם ותיאור</button>
-                  <button type="button" className="btn btn-danger btn-sm" onClick={() => onRemove(p)}>מחיקה</button>
-                </td>
-              </tr>
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }
 

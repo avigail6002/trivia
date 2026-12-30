@@ -25,7 +25,9 @@ const view = (p) => ({
 // כמה משחקים תחת כותרת אחת – כרטיס אחד: { id: 'g1', games: [...] }
 const home = () => groups.collect(ideas.listPacks({ activeOnly: true, kind: 'game' }).filter((p) => p.on_home && p.question_count)).slice(0, HOME_MAX)
   .map((x) => (x.pack ? view(x.pack) : {
-    id: `g${x.group.id}`, title: x.group.title, name: x.group.title, text: x.group.text, theme: x.group.theme, label: x.games[0].boost_label, games: x.games.map(view), cover: x.games.find((p) => p.promo.cover)?.promo.cover || '',
+    id: `g${x.group.id}`, title: x.group.title, name: x.group.title, text: x.group.text, theme: x.group.theme, label: x.games[0].boost_label, games: x.games.map(view), 
+    // התמונה בפרסומת הצד: מה שנבחר לכותרת, ואם לא נבחר – התמונה של המשחק הראשון שנבחרה לו תמונה
+    cover: x.group.cover || x.games.find((p) => p.promo.cover)?.promo.cover || '',
   }));
 
 // משחק מוכן פעיל אחד, גם אחרי שהפרסום בדף הבית נגמר (מאמר נשאר באתר כל השנה)

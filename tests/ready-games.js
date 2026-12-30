@@ -450,6 +450,25 @@ async function run() {
     check('שניים – כרטיס אחד עם הכותרת', h.length === 1 && h[0].id === `g${g.id}` && h[0].title === 'ט"ו בשבט' && h[0].theme === 'blossom' && h[0].games.length === 2 && h[0].games[0].tease && h[0].games.map((x) => x.id).join() === ids.slice(0, 2).join(), h);
     const cust = (await A.get('/api/ideas/games')).data.filter((p) => ids.includes(p.id));
     check('אצל הלקוחות – הכותרת על כל משחק', cust.length === 2 && cust.every((p) => p.group?.title === 'ט"ו בשבט' && p.boosted && p.promo === undefined), cust);
+    // התמונה בפרסומת: אוטומטי – של המשחק הראשון שנבחרה לו תמונה; בחירה לכותרת גוברת, ונשמרת גם בעריכה שלא נוגעת בה
+    {
+      const cover = async () => mine(await pub('/api/public/promos'))[0].cover;
+      check('תמונת הכותרת – בלי בחירה ריק', (await cover()) === '', await cover());
+      await admin.put(`/api/admin/ideas/${ids[1]}/cover`, { cover: 'world' });
+      check('אוטומטי – התמונה של משחק שבכותרת', (await cover()) === 'world');
+      let s = await admin.put(`${U}/${g.id}`, { ...body, theme: 'chess', cover: 'smart' });
+      check('עיצוב שחמט ותמונה לכותרת', s.status === 200 && s.data.theme === 'chess' && (await cover()) === 'smart', s.data);
+      await admin.put(`${U}/${g.id}`, { ...body, theme: 'chess' });
+      check('עריכה בלי תמונה – הבחירה נשארת', (await cover()) === 'smart');
+      await admin.put(`${U}/${g.id}`, { ...body, cover: 'theme' });
+      check('התמונה של העיצוב', (await cover()) === 'theme');
+      check('תמונה לא תקינה נדחית', (await admin.put(`${U}/${g.id}`, { ...body, cover: '../x' })).status === 400 && (await admin.put(`${U}/${g.id}`, { ...body, cover: 'https://x.co/a.png' })).status === 400 && (await cover()) === 'theme');
+      s = await A.post(`${U}/cover`, {});
+      check('העלאת תמונה לכותרת – רק למנהלת', [401, 403].includes(s.status), s.status);
+      await admin.put(`${U}/${g.id}`, { ...body, cover: '' });
+      check('חזרה לאוטומטי', (await cover()) === 'world');
+      await admin.put(`/api/admin/ideas/${ids[1]}/cover`, { cover: '' });
+    }
     // עריכת הפרסום של משחק אחד לא מוציאה אותו מהכותרת
     await admin.put(`/api/admin/ideas/${ids[1]}/boost`, { on: true, home: true, label: 'לט"ו בשבט', promo: { title: 'שם אחר' } });
     check('עריכת משחק – נשאר בכותרת', (await admin.get(U)).data[0].games.length === 3);

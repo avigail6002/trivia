@@ -970,6 +970,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-blossom { --pr-edge: rgba(247, 188, 210, .34); background: radial-gradient(90% 80% at 0% 0%, #5B2B47 0%, transparent 72%), radial-gradient(70% 70% at 100% 100%, #1D3B36, transparent 70%), #15162A; }
 .pr-rings { --pr-edge: rgba(130, 205, 255, .3); background: radial-gradient(60% 60% at 0% 0%, rgba(255, 106, 0, .22), transparent 70%), radial-gradient(70% 60% at 60% 0%, rgba(62, 160, 255, .25), transparent 70%), #0C1222; }
 .pr-candles { background: radial-gradient(80% 60% at 20% 0%, #6A3A10, transparent 72%), #150F14; }
+.pr-chess { --pr-edge: rgba(214, 224, 240, .36); background: radial-gradient(70% 60% at 22% 0%, #33507F 0%, transparent 74%), radial-gradient(60% 50% at 100% 100%, rgba(255, 154, 46, .14), transparent 70%), #0E1526; }
 .pr-body { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; padding: clamp(1.3rem, 3vw, 2.2rem); padding-top: clamp(9.5rem, 15vw, 11.5rem); min-width: 0; }
 .ln-root .pr-title { font-weight: 900; font-size: clamp(1.6rem, 3vw, 2.2rem); color: var(--pr-ink); text-wrap: balance; }
 .pr-text { margin: 0; max-width: 34rem; text-wrap: balance; }
@@ -1055,6 +1056,11 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-candle { position: absolute; left: calc(34px + var(--i) * 48px); top: 86px; width: 15px; height: 62px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #FFF3D6, #E2B878 40%, #8E6437); box-shadow: 0 -18px 46px 12px rgba(255, 166, 50, .2); }
 .pr-candle i { position: absolute; left: 0; bottom: calc(100% + 3px); width: 15px; height: 31px; border-radius: 50% 50% 48% 48% / 72% 72% 28% 28%; background: radial-gradient(60% 45% at 50% 78%, #fff, #FFE07A 45%, #FF9A1F 78%, rgba(255, 90, 0, .5)); filter: drop-shadow(0 0 9px #FFAA33); transform-origin: 50% 100%; animation: pr-flicker 2.3s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.7s); }
 @keyframes pr-flicker { 0% { transform: scale(1, 1) rotate(-2deg); } 45% { transform: scale(.93, 1.09) rotate(2deg); } 100% { transform: scale(1.04, .95) rotate(-1deg); } }
+.pr-art.pr-art-chess img { left: 6px; top: 0; width: min(94%, 372px); filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .5)); animation: none; }
+/* אור רך שעובר על הכלים בלבד (המסכה היא אותה תמונה) */
+.pr-gleam { position: absolute; left: 6px; top: 0; width: min(94%, 372px); aspect-ratio: 1200 / 560; -webkit-mask: var(--chess) 0 0 / 100% 100%; mask: var(--chess) 0 0 / 100% 100%; background: linear-gradient(105deg, transparent 40%, rgba(255, 226, 170, .75) 50%, transparent 60%) 130% 0 / 260% 100% no-repeat; mix-blend-mode: soft-light; animation: pr-gleam 7s ease-in-out infinite; }
+@keyframes pr-gleam { 0%, 25% { background-position: 130% 0; } 75%, 100% { background-position: -30% 0; } }
+.pr-board { position: absolute; left: -12%; right: -12%; top: 84px; height: 132px; transform: perspective(260px) rotateX(56deg); background: conic-gradient(rgba(226, 235, 250, .17) 25%, transparent 0 50%, rgba(226, 235, 250, .17) 0 75%, transparent 0) 0 0 / 68px 68px; -webkit-mask: radial-gradient(60% 75% at 40% 50%, #000 20%, transparent); mask: radial-gradient(60% 75% at 40% 50%, #000 20%, transparent); }
 .pr-burst { position: absolute; left: 42px; top: 12px; width: 150px; height: 150px; background: radial-gradient(circle, #fff 8%, #FFE27A 22%, #FF8A1F 46%, #FF3B1F 72%); clip-path: polygon(50% 0, 58% 30%, 80% 10%, 71% 37%, 100% 38%, 76% 54%, 95% 76%, 66% 69%, 62% 100%, 48% 73%, 24% 93%, 31% 65%, 0 62%, 26% 47%, 8% 22%, 38% 33%); animation: pr-pulse 3.4s ease-in-out infinite alternate; }
 @keyframes pr-pulse { to { transform: scale(1.07) rotate(3deg); } }
 .pr-ember { position: absolute; left: calc(20px + var(--i) * 34px); top: 170px; width: 5px; height: 5px; border-radius: 50%; background: #FFC24D; box-shadow: 0 0 8px #FF7A00; opacity: 0; animation: pr-rise 4.5s ease-out infinite; animation-delay: calc(var(--i) * -.9s); }
@@ -1113,7 +1119,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 
 /* פרסומת צד: באנר גבוה וצר, באמצע גובה המסך (Promo.jsx – PromoSide) */
 .pr-ad { position: fixed; z-index: 39; right: 14px; top: calc(50% + 33px); translate: 0 -50%; width: clamp(144px, calc((100vw - 1152px) / 2 - 24px), 190px); height: clamp(380px, 76vh, 680px); transition: transform .45s cubic-bezier(.2, .8, .3, 1); animation: pr-ad-in .8s 1s cubic-bezier(.2, .9, .3, 1.1) both; }
-.ln-root .pr-ad a {
+.ln-root .pr-ad :is(a, .pr-ad-box) {
   position: relative; display: flex; justify-content: center; height: 100%; overflow: hidden; border-radius: 16px; color: #fff; text-align: center; text-decoration: none;
   border: 2px solid transparent; background: linear-gradient(#0E1A30, #0E1A30) padding-box, linear-gradient(180deg, #4FB3E8, #9CCFF0 30%, #FFB02A 65%, #FF5A0A) border-box; box-shadow: 0 16px 38px rgba(8, 14, 28, .34);
 }
@@ -1160,6 +1166,8 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 }
 @media (prefers-reduced-motion: reduce) { .pr-ad, .pr-ad * { animation: none !important; transition: none !important; } }
 @media print { .pr-ad { display: none; } }
+.pr-ad.is-demo { position: relative; z-index: 0; inset: auto; translate: none; width: 176px; height: 440px; animation: none; }   /* בניהול: כך הפרסומת תיראה */
+@media (max-width: 760px) { .pr-ad.is-demo { width: 270px; height: 62px; } }
 .pr-card { scroll-margin-top: 90px; }
 .pr-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem 1.4rem; margin-top: 2.4rem; text-align: center; font-size: 1.1rem; }
 .pr-more p { margin: 0; text-wrap: balance; }

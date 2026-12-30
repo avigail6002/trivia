@@ -1718,6 +1718,29 @@ a.badge.mail-gone { text-decoration: none; }
 .pack-handle { cursor: grab; padding: 4px 6px; color: var(--muted); user-select: none; }
 .pack-boost { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; }
 .row-boosted { background: #FFF8EB; }
+@media (min-width: 1100px) { .pack-group td.pack-name { min-width: 290px; } .pack-group tr:not(.row-group) > .row-actions { min-width: 262px; white-space: normal; } .pack-group .row-actions .btn { margin: 0 0 5px 6px; } .pack-group .row-actions .btn + .btn { margin-inline-start: 0; } }
+/* לא מפורסם: אפור עדין, והתמונה דהויה. כל הפעולות עובדות כרגיל */
+.table .row-off { background: #F4F5F7; }
+.table .row-off :is(.q-text, .sub-note) { color: #5F6878; }
+.table .row-off :is(.pack-thumb, .badge) { filter: grayscale(.7); opacity: .6; }
+.table .row-off .pack-thumb:is(:hover, :focus-visible) { filter: none; opacity: 1; }
+/* כותרת משותפת: שורת ראש, והמשחקים שלה תחתיה עם קו שמחבר ביניהם */
+.table .row-group { background: linear-gradient(to left, #FFF1E2, #FDFAF7 45%, #E9F3FB); }
+.table .row-group .pack-thumb { width: 92px; }
+.group-flip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 2px 0; border: 0; background: none; color: var(--navy); font: inherit; text-align: start; cursor: pointer; }
+.group-flip b { font-family: var(--font-head); font-size: 1.22rem; }
+.group-flip span { color: var(--muted); font-size: .95rem; }
+.group-flip i { align-self: center; width: 9px; height: 9px; margin: 0 3px; border: solid #E8590C; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); transition: transform .25s; }
+.group-flip[aria-expanded="true"] i { transform: translateY(-2px) rotate(-45deg); }
+.group-flip:hover b { color: #B8440A; }
+.row-in-group > td:first-child { box-shadow: inset -4px 0 0 #F3B27A; }
+.row-in-group .pack-order { padding-inline-start: 26px; }
+@media (min-width: 761px) { .table .row-group td { border-top: 1px solid #EBDCCB; } .row-in-group.is-last > td { border-bottom: 2px solid #E3E7EE; } }
+.group-photo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 26px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+.group-photo h3 { margin: 0 0 4px; }
+.group-photo .cover-pick { margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); max-height: 380px; overflow-y: auto; }
+.group-photo .ln-root { min-height: 0; background: none; }
+@media (max-width: 860px) { .group-photo { grid-template-columns: minmax(0, 1fr); } .group-photo > .ln-root { order: -1; justify-self: center; } }
 .table .pack-split td { padding: 18px 14px 8px; color: var(--muted); font-size: .95rem; text-align: start; }
 .table .pack-split:hover { background: none; }
 .is-dragging { opacity: .45; }
@@ -1738,6 +1761,14 @@ a.badge.mail-gone { text-decoration: none; }
   .pack-group .pack-order { grid-area: 1 / 2; }
   .pack-group .row-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; }
   .pack-group .row-actions .btn { margin: 0; padding-inline: 10px; }
+  .row-in-group > td:first-child { box-shadow: none; }
+  .pack-group .row-group .pack-name { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
+  .row-group .pack-thumb { margin: 0; }
+  .row-group .pack-boost { grid-column: 1 / -1; }
+  .row-group .group-flip b { flex: 1 1 60%; line-height: 1.25; }
+  .row-group .group-flip i { align-self: start; margin-top: 7px; }
+  .pack-group .row-in-group { box-shadow: inset -4px 0 0 #F3B27A; padding-inline-start: 16px; }
+  .row-in-group .pack-order { padding-inline-start: 0; }
 }
 .pack-card h3 { font-size: 1.2rem; font-family: var(--font-head); color: var(--navy); margin: 0; }
 .pack-card .flow-strip { max-width: 100%; }
@@ -2852,10 +2883,6 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .group-pick li { padding: 8px 12px; }
 .group-pick li + li { border-top: 1px solid var(--line); }
 .group-pick .check-line { justify-content: flex-start; }
-.group-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
-.group-row + .group-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.group-row b { font-size: 1.1rem; }
-.group-row .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* ---------- כרטיס של משחק מוכן (pages/Games.jsx) ---------- */
 .pack-cards:has(> :is(.ready-card, .game-group)) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
@@ -2887,9 +2914,9 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .pack-thumb img, .cover-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pack-thumb span { position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,20,36,.78); color: #fff; font-size: .8rem; font-weight: 700; }
 .cover-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 4px; }
-.cover-pick button { padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; color: var(--navy); box-shadow: 0 0 0 1px #D8DEE8; font: 700 .92rem var(--font-body, inherit); }
+.cover-pick button { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; color: var(--navy); box-shadow: 0 0 0 1px #D8DEE8; font: 700 .92rem var(--font-body, inherit); }
 .cover-pick img { aspect-ratio: 360 / 176; height: auto; }
-.cover-pick span { display: block; padding: 7px 8px 8px; }
+.cover-pick span { display: block; width: 100%; padding: 7px 8px 8px; }
 .cover-pick button[aria-pressed="true"] { box-shadow: 0 0 0 3px #FF8A1F; }
 
 /* ---------- קובץ של תשובה (תמונה / אודיו / וידאו) – OptionMedia.jsx, ולוח המנחה ---------- */
