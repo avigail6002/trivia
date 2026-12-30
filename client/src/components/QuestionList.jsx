@@ -4,7 +4,7 @@ import {
   BANK_TYPES, DIFFICULTY, MINES, MINES_TURNS, QTYPES, SCALES, baseType, fmtNum, hottestFirst, typeOf,
 } from '../admin/heat.js';
 import { HeatChip, TypeBadge } from './HeatChip.jsx';
-import CategoryMulti, { ALL_CATS, catMatch } from './CategoryMulti.jsx';
+import MultiSelect, { ALL, isAll, multiMatch, optionsOf } from './MultiSelect.jsx';
 import SelectStrip from './SelectStrip.jsx';
 import BulkBar from './BulkBar.jsx';
 
@@ -109,16 +109,16 @@ const haystack = (q) => [q.text, q.word, q.answer_value, q.unit, q.category, ...
 export function useQuestionFilter(items) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
-  const [cat, setCat] = useState(ALL_CATS);
-  const [difficulty, setDifficulty] = useState('');
+  const [cat, setCat] = useState(ALL);
+  const [difficulty, setDifficulty] = useState(ALL);
   const [open, setOpen] = useState(false);
   const cats = useMemo(() => [...new Set((items || []).map((q) => q.category).filter(Boolean))].sort(), [items]);
   const s = search.trim();
-  const shown = useMemo(() => (items || []).filter((q) => (!type || baseType(q.type) === type) && catMatch(cat, q) && (!open || q.needs_edit)
-    && (!difficulty || String(q.difficulty) === difficulty) && (!s || haystack(q).includes(s))), [items, type, cat, open, difficulty, s]);
+  const shown = useMemo(() => (items || []).filter((q) => (!type || baseType(q.type) === type) && multiMatch(cat, q.category) && (!open || q.needs_edit)
+    && multiMatch(difficulty, String(q.difficulty)) && (!s || haystack(q).includes(s))), [items, type, cat, open, difficulty, s]);
   return {
     shown,
-    on: Boolean(s || type || !cat.not || cat.list.length || difficulty || open),
+    on: Boolean(s || type || !isAll(cat) || !isAll(difficulty) || open),
     filter: { search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
   };
 }
@@ -136,11 +136,8 @@ export function QuestionToolbar({ filter: f, plain = false, children }) {
           >{l}</button>
         ))}
       </div>
-      <CategoryMulti categories={f.cats} value={f.cat} onChange={f.setCat} />
-      <select value={f.difficulty} onChange={(e) => f.setDifficulty(e.target.value)} aria-label="רמת קושי">
-        <option value="">כל רמות הקושי</option>
-        {Object.entries(DIFFICULTY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
+      <MultiSelect options={f.cats} value={f.cat} onChange={f.setCat} all="כל הקטגוריות" many="קטגוריות" />
+      <MultiSelect options={optionsOf(DIFFICULTY)} value={f.difficulty} onChange={f.setDifficulty} all="כל רמות הקושי" many="רמות" />
       {children}
       {(f.openCount > 0 || f.open) && (
         <button type="button" className={`chip-btn ${f.open ? 'is-on' : ''}`} aria-pressed={f.open} onClick={() => f.setOpen(!f.open)}

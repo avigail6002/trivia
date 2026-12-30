@@ -1,17 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-// סינון קטגוריות: הכול מסומן, ומורידים את מי שלא רוצים. לחיצה על "כל הקטגוריות" כשהכול מסומן מנקה, ואז בוחרים רק את מי שרוצים.
-// value: { not, list } – not=true: הכול חוץ מהרשימה (כולל שאלות בלי קטגוריה), not=false: רק מה שברשימה
-export const ALL_CATS = { not: true, list: [] };
+// כל מסנן באתר שיש בו "הכול": הכול מסומן, ומורידים את מי שלא רוצים. לחיצה על "הכול" כשהכול מסומן מנקה, ואז בוחרים רק את מי שרוצים.
+// value: { not, list } – not=true: הכול חוץ מהרשימה (כולל ערכים שלא מופיעים ברשימה, למשל בלי קטגוריה), not=false: רק מה שברשימה.
+// options: [ערך] או [{ value, label, group }]; all – הטקסט כשהכול מסומן; many – "קטגוריות" (בלי 2 קטגוריות)
+export const ALL = { not: true, list: [] };
 const NONE = { not: false, list: [] };
-export const catMatch = ({ not, list }, q) => list.includes(q.category) !== not;
+export const only = (...list) => ({ not: false, list });
+export const isAll = ({ not, list }) => not && !list.length;
+export const isOnly = ({ not, list }, v) => !not && list.length === 1 && list[0] === v;
+export const multiMatch = ({ not, list }, v) => list.includes(v) !== not;
+export const optionsOf = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
+// הערך כפרמטר בכתובת (בשרת: services/multi.js)
+export const multiParam = ({ not, list }) => (isAll({ not, list }) ? '' : `${not ? '!' : ''}${list.map((x) => encodeURIComponent(x).replace(/!/g, '%21')).join(',') || ','}`);
 
-export default function CategoryMulti({ categories, value, onChange, className = '' }) {
+export default function MultiSelect({ options, value, onChange, all: allText, many, pair = false, disabled = false, className = '' }) {
   const [open, setOpen] = useState(false);
+  const items = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
   const box = useRef(null);
   const pop = useRef(null);
   const { not } = value;
-  const sel = value.list.filter((c) => categories.includes(c));
+  const sel = value.list.filter((c) => items.some((o) => o.value === c));
   const all = not && !sel.length;
   const none = !not && !sel.length;
 
@@ -58,11 +66,11 @@ export default function CategoryMulti({ categories, value, onChange, className =
   }, [open]);
 
   // הרשימה נסגרה בלי שום בחירה – חוזרים להכול, ולא משאירים מסך ריק
-  useEffect(() => { if (!open && none) onChange(ALL_CATS); }, [open, none, onChange]);
+  useEffect(() => { if (!open && none) onChange(ALL); }, [open, none, onChange]);
 
   const toggle = (c) => {
     const next = sel.includes(c) ? sel.filter((x) => x !== c) : [...sel, c];
-    onChange(next.length === categories.length ? (not ? NONE : ALL_CATS) : { not, list: next });
+    onChange(next.length === items.length ? (not ? NONE : ALL) : { not, list: next });
   };
 
   // חיצים, Home ו-End ברשימה – כמו בכל רשימת בחירה
@@ -81,19 +89,27 @@ export default function CategoryMulti({ categories, value, onChange, className =
     </button>
   );
 
-  const label = all ? 'כל הקטגוריות' : !sel.length ? 'בחירת קטגוריות' : `${not ? 'בלי ' : ''}${sel.length === 1 ? sel[0] : `${sel.length} קטגוריות`}`;
+  // pair: שתי אפשרויות ואין אחרות – "בלי" אחת מהן הוא פשוט השנייה
+  const left = pair && not && sel.length === 1 ? items.find((o) => o.value !== sel[0]) : null;
+  const nameOf = (v) => items.find((o) => o.value === v).label;
+  const label = all ? allText : !sel.length ? `בחירת ${many}` : left ? left.label : `${not ? 'בלי ' : ''}${sel.length === 1 ? nameOf(sel[0]) : `${sel.length} ${many}`}`;
 
   return (
     <div className={`cat-multi ${className}`} ref={box}>
-      <button type="button" className={`cat-multi-btn ${all ? '' : 'is-on'}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+      <button type="button" className={`cat-multi-btn ${all ? '' : 'is-on'}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={`סינון: ${label}`} onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => { if (open && e.key === 'ArrowDown') { e.preventDefault(); pop.current?.querySelector('[role=option]')?.focus(); } }}>
         <span>{label}</span><svg className="cat-caret" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#C4620A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="cat-multi-pop" ref={pop} role="listbox" aria-label="קטגוריות" aria-multiselectable="true" onKeyDown={keys}>
-          {row('*', 'כל הקטגוריות', all, () => onChange(all ? NONE : ALL_CATS))}
-          {categories.map((c) => row(c, c, sel.includes(c) !== not, () => toggle(c)))}
-          {!categories.length && <span className="hint">אין קטגוריות</span>}
+        <div className="cat-multi-pop" ref={pop} role="listbox" aria-label={many} aria-multiselectable="true" onKeyDown={keys}>
+          {row('*', allText, all, () => onChange(all ? NONE : ALL))}
+          {items.map((o, i) => (
+            <Fragment key={o.value}>
+              {o.group && o.group !== items[i - 1]?.group && <span className="cat-multi-group">{o.group}</span>}
+              {row(o.value, o.label, sel.includes(o.value) !== not, () => toggle(o.value))}
+            </Fragment>
+          ))}
+          {!items.length && <span className="hint">אין {many}</span>}
         </div>
       )}
     </div>

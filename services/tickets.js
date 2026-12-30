@@ -5,6 +5,7 @@
 // אחרי אישור התשלום המנהלת יוצרת קופון אישי ומקשרת אותו לפנייה (req_coupon_id).
 // פנייה מ"צור קשר" באתר בלי חשבון (createGuest): account_id = NULL, והשם / המייל / הטלפון של הפונה ב-guest_*.
 // המענה נשלח למייל של הפונה (אין לו התכתבות באתר), ואין בה בקשת רכישה (צריך חשבון כדי לממש קופון)
+const multi = require('./multi');
 const { db } = require('../db');
 const { tx } = require('./game');
 const files = require('./ticketFiles');
@@ -299,8 +300,9 @@ function list({ q = '', status = '', topic = '', waiting = false, guest = false,
     params.push(like, like, like, like, like, like, like, like);
     if (idMatch) params.push(Number(idMatch[1]));
   }
-  if (['open', 'closed'].includes(status)) { where.push('t.status = ?'); params.push(status); }
-  if (Object.hasOwn(TOPICS, topic)) { where.push('t.topic = ?'); params.push(topic); }
+  const add = (c) => { if (c) { where.push(c.sql); params.push(...c.params); } };
+  add(multi.where(status, 't.status', (x) => x === 'open' || x === 'closed'));
+  add(multi.where(topic, 't.topic', (x) => Object.hasOwn(TOPICS, x)));
   if (waiting) where.push(`t.status = 'open' AND t.last_author = 'customer'`);
   if (guest) where.push('t.account_id IS NULL');
   if (account) { where.push('t.account_id = ?'); params.push(Number(account)); }

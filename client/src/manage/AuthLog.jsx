@@ -3,14 +3,15 @@ import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { AUTH_KIND, authReason, deviceOf, fmtDateTime } from '../components/format.js';
+import MultiSelect, { ALL, isAll, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
 // יומן כניסות והרשמות: כל כניסה, הרשמה, כניסה עם Google, יציאה ושחזור סיסמה – כולל ניסיונות שנכשלו ולמה.
 // הרשומות נשמרות 180 יום. טעינה בעמודים: עוד רשומות בגלילה לסוף הטבלה
 export default function AuthLog() {
   const toast = useToast();
   const [params] = useSearchParams();
-  const [f, setF] = useState(() => ({ kind: '', ok: '', q: params.get('q') || '', from: '', to: '' }));
-  const paged = usePaged('/api/admin/auth-events?' + new URLSearchParams({ ...f, q: f.q.trim() }),
+  const [f, setF] = useState(() => ({ kind: ALL, ok: ALL, q: params.get('q') || '', from: '', to: '' }));
+  const paged = usePaged('/api/admin/auth-events?' + new URLSearchParams({ ...f, kind: multiParam(f.kind), ok: multiParam(f.ok), q: f.q.trim() }),
     { delay: 250, onError: (m) => toast(m, 'error') });
   const rows = paged.items;
   const total = paged.data?.total ?? 0;
@@ -30,12 +31,12 @@ export default function AuthLog() {
 
       {summary && (
         <div className="stat-grid">
-          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: 'login', ok: '1' })}><small>כניסות ב-24 השעות האחרונות</small><b>{summary.logins}</b></button>
-          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: 'login', ok: '0' })}>
+          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: only('login'), ok: only('1') })}><small>כניסות ב-24 השעות האחרונות</small><b>{summary.logins}</b></button>
+          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: only('login'), ok: only('0') })}>
             <small>כניסות שנכשלו</small><b className={summary.failed_logins ? 'text-warn' : ''}>{summary.failed_logins}</b>
           </button>
-          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: 'signup', ok: '1' })}><small>הרשמות</small><b>{summary.signups}</b></button>
-          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: 'signup', ok: '0' })}>
+          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: only('signup'), ok: only('1') })}><small>הרשמות</small><b>{summary.signups}</b></button>
+          <button type="button" className="card stat stat-btn" onClick={() => quick({ kind: only('signup'), ok: only('0') })}>
             <small>הרשמות שנכשלו</small><b className={summary.failed_signups ? 'text-warn' : ''}>{summary.failed_signups}</b>
           </button>
         </div>
@@ -43,25 +44,12 @@ export default function AuthLog() {
 
       <div className="card toolbar">
         <input type="search" placeholder="חיפוש לפי מייל, שם או כתובת IP" aria-label="חיפוש ביומן" value={f.q} onChange={set('q')} />
-        <label className="field-inline">
-          <span>פעולה</span>
-          <select value={f.kind} onChange={set('kind')} aria-label="סינון לפי פעולה">
-            <option value="">הכול</option>
-            {Object.entries(AUTH_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-        </label>
-        <label className="field-inline">
-          <span>תוצאה</span>
-          <select value={f.ok} onChange={set('ok')} aria-label="סינון לפי תוצאה">
-            <option value="">הכול</option>
-            <option value="1">הצליח</option>
-            <option value="0">נכשל</option>
-          </select>
-        </label>
+        <MultiSelect options={optionsOf(AUTH_KIND)} value={f.kind} onChange={(kind) => quick({ kind })} all="כל הפעולות" many="פעולות" />
+        <MultiSelect options={[{ value: '1', label: 'הצליח' }, { value: '0', label: 'נכשל' }]} value={f.ok} onChange={(ok) => quick({ ok })} all="הצליח ונכשל" many="תוצאות" pair />
         <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>
         <label className="field-inline"><span>עד</span><input type="date" value={f.to} onChange={set('to')} aria-label="עד תאריך" /></label>
-        {(f.kind || f.ok || f.q || f.from || f.to) && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF({ kind: '', ok: '', q: '', from: '', to: '' })}>ניקוי הסינון</button>
+        {(!isAll(f.kind) || !isAll(f.ok) || f.q || f.from || f.to) && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF({ kind: ALL, ok: ALL, q: '', from: '', to: '' })}>ניקוי הסינון</button>
         )}
       </div>
 

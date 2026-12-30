@@ -10,6 +10,7 @@ import { PAY_METHOD, PRODUCT_KIND, PURCHASE_STATUS, SIGNUP_METHOD, fmtDate, fmtD
 import { TicketThread } from '../components/TicketThread.jsx';
 import { QTYPES } from '../admin/heat.js';
 import { MailTable } from './MailLog.jsx';
+import MultiSelect, { ALL, multiParam, optionsOf } from '../components/MultiSelect.jsx';
 
 // ארכיון (מנהלת): כל מה שנמחק באתר נשמר כאן – לקוחות, משחקים, שאלות, פניות, שחקנים, קופונים, חבילות, רשימות רעיונות,
 // המיילים של לקוחות שנמחקו והתשלומים שלהם. אפשר לצפות, לשחזר (חוזר בדיוק כמו שהיה, עם אותם מזהים),
@@ -38,7 +39,7 @@ const COUNT_TEXT = {
   purchases: ['תשלום אחד', 'תשלומים'], players: ['משתתף אחד', 'משתתפים'], answers: ['תשובה אחת', 'תשובות'], messages: ['הודעה אחת', 'הודעות'],
   files: ['קובץ אחד', 'קבצים'], uses: ['שימוש אחד', 'שימושים'], runs: ['ריצה שמורה', 'ריצות שמורות'],
 };
-const EMPTY = { q: '', reason: '', from: '', to: '' };
+const EMPTY = { q: '', reason: ALL, from: '', to: '' };
 const stop = (e) => e.stopPropagation();
 const countsText = (c = {}) => Object.entries(COUNT_TEXT).filter(([k]) => c[k]).map(([k, [one, many]]) => (c[k] === 1 ? one : `${c[k]} ${many}`)).join(' · ');
 
@@ -56,7 +57,7 @@ export default function Archive() {
 
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY);
-  const filter = { q: f.q.trim(), reason: f.reason, from: f.from, to: f.to, ...(account ? { account } : {}) };
+  const filter = { q: f.q.trim(), reason: multiParam(f.reason), from: f.from, to: f.to, ...(account ? { account } : {}) };
   const url = tab === 'mail'
     ? `/api/admin/mails?${new URLSearchParams({ archived: '1', q: filter.q, from: f.from, to: f.to, ...(account ? { account } : {}) })}`
     : `/api/admin/archive?${new URLSearchParams({ tab, ...filter })}`;
@@ -182,10 +183,7 @@ export default function Archive() {
       <div className="card toolbar ticket-filters">
         <input type="search" placeholder="חיפוש: שם, מייל, טקסט, קוד או מספר" aria-label="חיפוש בארכיון" value={f.q} onChange={set('q')} />
         {!['mail', 'payment'].includes(tab) && (
-          <select value={f.reason} onChange={set('reason')} aria-label="איך נמחק">
-            <option value="">כל המחיקות</option>
-            {Object.entries(REASON).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          <MultiSelect options={optionsOf(REASON)} value={f.reason} onChange={(reason) => setF((x) => ({ ...x, reason }))} all="כל המחיקות" many="סוגי מחיקה" />
         )}
         {tab !== 'payment' && (
           <>

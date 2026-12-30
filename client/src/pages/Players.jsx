@@ -8,6 +8,7 @@ import PlayerForm from '../components/PlayerForm.jsx';
 import GamePlayersDialog from '../components/GamePlayersDialog.jsx';
 import { useAutoIcons, useResetPoints } from '../components/playerBulk.jsx';
 import { useAuth } from '../auth.jsx';
+import MultiSelect, { ALL, isAll, multiMatch, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
 const avatarOf = (p) => p.avatar || { url: null, text: p.avatar_text, color: p.avatar_color };
 
@@ -21,13 +22,16 @@ export default function Players() {
   const pickIcons = useAutoIcons();
   const zeroPoints = useResetPoints();
   const [games, setGames] = useState([]);       // המשחקים שלי
-  const [view, setView] = useState(null);       // null – עד שנקבעה ברירת המחדל
+  const [scope, setScope] = useState(null);     // המשחקים שלי / ניהול (VIEW_URL). null – עד שנקבעה ברירת המחדל
+  const [inGames, setInGames] = useState(ALL);  // בתוך "המשחקים שלי": כולם, רק משחקים מסוימים, או בלי מי שהיה בהם
+  // כשמוצג משחק אחד בלבד – view הוא המזהה שלו, ואפשר לפעול עליו
+  const view = scope === 'mine' && !inGames.not && inGames.list.length === 1 ? inGames.list[0] : scope;
   const [list, setList] = useState(null);       // null – בטעינה
   const players = list || [];
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
   const [sel, setSel] = useState(() => new Set());   // השחקנים המסומנים
-  const [status, setStatus] = useState('');          // סינון: '' = הכול, 'new' = עוד לא שיחקו / התקשרו, 'old' = כן
+  const [status, setStatus] = useState(ALL);         // סינון: 'new' = עוד לא שיחקו / התקשרו, 'old' = כן
   const [adding, setAdding] = useState(null);        // חלון הוספה למשחק: {} = שחקנים חדשים, { assign } = שיוך המסומנים
   const [notice, setNotice] = useState(null);        // מי שלא נמחק ולמה
 
@@ -41,23 +45,25 @@ export default function Players() {
     loadGames().then((all) => {
       const withPlayers = all.filter((g) => countOf(g) > 0);
       const first = withPlayers.find((g) => g.status === 'live') || withPlayers[0];
-      setView(isAdmin && first ? String(first.id) : 'mine');
-    }).catch((e) => { toast(e.message, 'error'); setView('mine'); });
+      if (isAdmin && first) setInGames(only(String(first.id)));
+      setScope('mine');
+    }).catch((e) => { toast(e.message, 'error'); setScope('mine'); });
   }, [isAdmin, toast, loadGames]);
 
+  const some = scope === 'mine' && view === 'mine' && !isAll(inGames) ? multiParam(inGames) : '';
   const run = useRef(0);   // תשובה של תצוגה קודמת נזרקת
   const reload = useCallback(async () => {
     if (!view) return;
     const n = ++run.current;
     try {
-      const r = await api(VIEW_URL[view] || `/api/players?game=${view}`);
+      const r = await api(some ? `/api/players?games=${encodeURIComponent(some)}` : VIEW_URL[view] || `/api/players?game=${view}`);
       if (n === run.current) setList(r);
     } catch (e) {
       if (n === run.current) toast(e.message, 'error');
     }
-  }, [view, toast]);
+  }, [view, some, toast]);
   useEffect(() => { reload(); }, [reload]);
-  const show = (v) => { if (v !== view) { setList(null); setSel(new Set()); setStatus(''); setNotice(null); setView(v); } };
+  const show = (v, picked = ALL) => { if (v === scope && v !== 'mine') return; setList(null); setSel(new Set()); setStatus(ALL); setNotice(null); setScope(v); setInGames(picked); };
   const oneGame = Boolean(view) && !VIEW_URL[view];
   // איפוס נקודות: במשחק המוצג, או בכל המשחקים (שלי / במערכת). לרשומים שאינם באף משחק אין נקודות
   const pointsScope = oneGame ? 'game' : view === 'mine' || view === 'all' ? view : null;
@@ -111,7 +117,7 @@ export default function Players() {
   };
 
   // פעולות מרוכזות (components/playerBulk.jsx). scope: 'shown' – כל המוצגים ברשימה, 'selected' – המסומנים
-  const whoOf = (scope) => (n) => (scope === 'selected' ? `${n} השחקנים המסומנים` : s || status ? `${n} השחקנים שמוצגים ברשימה` : `כל ${n} השחקנים`);
+  const whoOf = (scope) => (n) => (scope === 'selected' ? `${n} השחקנים המסומנים` : s || some || !isAll(status) ? `${n} השחקנים שמוצגים ברשימה` : `כל ${n} השחקנים`);
   const after = (out) => { if (out === false) return; setNotice(out); refresh(); };
 
   // אייקון אקראי מהרשימה לכל שחקן – פנוי בכל המשחקים שלו (ובמשחק המוצג). מי שיש לו תמונה – נשאר עם התמונה
@@ -187,7 +193,7 @@ export default function Players() {
   const s = search.trim();
   const isNew = (p) => (oneGame ? p.waiting : !p.has_results);   // במשחק אחד: עוד לא התקשר. אחרת: עוד לא שיחק
   const shown = players.filter((p) => (!s || (p.name || '').includes(s) || (p.phone || '').includes(s)
-    || (p.avatar_text || '').includes(s)) && (!status || isNew(p) === (status === 'new')));
+    || (p.avatar_text || '').includes(s)) && multiMatch(status, isNew(p) ? 'new' : 'old'));
   // פעולות מרוכזות חלות רק על מסומנים שמוצגים כרגע – לא על מי שהסינון הסתיר
   const selected = shown.filter((p) => sel.has(p.id));
   const selWaiting = oneGame ? selected.filter((p) => p.waiting) : [];
@@ -230,27 +236,18 @@ export default function Players() {
       </div>
 
       <div className="card toolbar">
-        {view && (isAdmin || played.length > 0) && (
-          <select aria-label="אילו שחקנים להציג" value={view} onChange={(e) => show(e.target.value)}>
-            <option value="mine">כל המשחקים שלי</option>
-            {(played.length > 0 || oneGame) && (
-              <optgroup label="לפי משחק">
-                {games.filter((g) => countOf(g) > 0 || String(g.id) === view).map((g) => <option key={g.id} value={g.id}>{g.name} · {g.created_at?.slice(0, 10)} ({countOf(g)})</option>)}
-              </optgroup>
-            )}
-            {isAdmin && (
-              <optgroup label="ניהול">
-                <option value="none">רשומים שאינם באף משחק</option>
-                <option value="all">כל השחקנים במערכת (גם של הלקוחות)</option>
-              </optgroup>
-            )}
+        {scope && isAdmin && (
+          <select aria-label="אילו שחקנים להציג" value={scope} onChange={(e) => show(e.target.value)}>
+            <option value="mine">שחקנים מהמשחקים שלי</option>
+            <option value="none">רשומים שאינם באף משחק</option>
+            <option value="all">כל השחקנים במערכת (גם של הלקוחות)</option>
           </select>
         )}
-        <select aria-label="סינון לפי מצב" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">כולם</option>
-          <option value="new">{oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו'}</option>
-          <option value="old">{oneGame ? 'התקשרו' : 'שיחקו'}</option>
-        </select>
+        {scope === 'mine' && (played.length > 0 || oneGame) && (
+          <MultiSelect options={games.filter((g) => countOf(g) > 0 || inGames.list.includes(String(g.id))).map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${countOf(g)})` }))}
+            value={inGames} onChange={(v) => show('mine', v)} all="כל המשחקים שלי" many="משחקים" />
+        )}
+        <MultiSelect options={optionsOf({ new: oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו', old: oneGame ? 'התקשרו' : 'שיחקו' })} value={status} onChange={setStatus} all="כל השחקנים" many="שחקנים" pair />
         <input type="search" placeholder="חיפוש לפי שם, כינוי או טלפון…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 

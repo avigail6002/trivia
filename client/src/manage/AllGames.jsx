@@ -5,6 +5,7 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PAY_LABEL, fmtDateTime, shekel } from '../components/format.js';
+import MultiSelect, { ALL, multiParam } from '../components/MultiSelect.jsx';
 
 // כל המשחקים במערכת, ואיך כל אחד "שולם": קופון (עם קישור לקופון), תשלום ידני (עם אסמכתא), סליקה, ניסיון וכו'
 const PAY_ORDER = ['coupon', 'manual', 'card', 'grant', 'free', 'trial', 'none', 'admin'];
@@ -13,11 +14,11 @@ export default function AllGames() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(ALL);
   const [pay, setPay] = useState('');
   const [month, setMonth] = useState('');
   // טעינה בעמודים: עוד משחקים כשגוללים לסוף הטבלה. מונים וסכום כולל – לכל המשחקים שמתאימים לסינון
-  const paged = usePaged('/api/admin/games?' + new URLSearchParams({ q: q.trim(), status, pay, month }),
+  const paged = usePaged('/api/admin/games?' + new URLSearchParams({ q: q.trim(), status: multiParam(status), pay, month }),
     { delay: 250, onError: (m) => toast(m, 'error') });
   const { data } = paged;
 
@@ -49,13 +50,7 @@ export default function AllGames() {
       <div className="card toolbar">
         <input type="search" placeholder="חיפוש: שם או מספר משחק, לקוח, קוד קופון, אסמכתא" aria-label="חיפוש משחקים"
           value={q} onChange={(e) => onSearch(e.target.value)} />
-        <label className="field-inline">
-          <span>סטטוס</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="סינון לפי סטטוס">
-            <option value="">הכול</option>
-            {['draft', 'live', 'ended'].map((s) => <option key={s} value={s}>{STATUS[s] || s}</option>)}
-          </select>
-        </label>
+        <MultiSelect options={['draft', 'live', 'ended'].map((s) => ({ value: s, label: STATUS[s] || s }))} value={status} onChange={setStatus} all="כל הסטטוסים" many="סטטוסים" />
         <label className="field-inline">
           <span>חודש יצירה</span>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="סינון לפי חודש" />

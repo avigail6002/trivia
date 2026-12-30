@@ -1,5 +1,6 @@
 // רכישות וזכאות: יצירת רכישה (עם שמירת מקום בקופון בתוך טרנזקציה), אישור תשלום, מתן ידני,
 // וזכאות להפעלת משחק (מנוי בתוקף / כרטיס אירוע שלא נוצל / משחק ניסיון)
+const multi = require('./multi');
 const { db } = require('../db');
 const { tx, countPlayers } = require('./game');
 const products = require('./products');
@@ -357,7 +358,8 @@ function listGames({ q = '', status = '', pay = '', month = '', account = null, 
   const where = [];
   const params = [];
   if (account) { where.push('g.owner_id = ?'); params.push(Number(account)); }
-  if (['draft', 'live', 'ended'].includes(status)) { where.push('g.status = ?'); params.push(status); }
+  const byStatus = multi.where(status, 'g.status', (s) => ['draft', 'live', 'ended'].includes(s));
+  if (byStatus) { where.push(byStatus.sql); params.push(...byStatus.params); }
   if (/^\d{4}-\d{2}$/.test(String(month || ''))) { where.push('substr(g.created_at, 1, 7) = ?'); params.push(month); }
   const text = String(q || '').trim();
   if (text) {
@@ -516,15 +518,18 @@ function couponOffers(accountId, code) {
 function list({ status = '', month = '', account = null, method = '', page = null } = {}) {
   const where = [];
   const params = [];
-  if (status) { where.push('p.status = ?'); params.push(String(status)); }
-  // אמצעי תשלום (כמו methodOf, ב-SQL)
+  const byStatus = multi.where(status, 'p.status');
+  if (byStatus) { where.push(byStatus.sql); params.push(...byStatus.params); }
+  // אמצעי תשלום (כמו methodOf, ב-SQL). manual – כל התשלומים הידניים; manual_other – בלי ההעברות
   const METHOD_SQL = {
     manual: `p.provider = 'manual'`, grant: `p.provider = 'grant'`, transfer: `p.provider = 'manual' AND p.pay_method = 'transfer'`,
+    manual_other: `p.provider = 'manual' AND COALESCE(p.pay_method, '') <> 'transfer'`,
     coupon: `p.provider NOT IN ('manual','grant') AND p.coupon_code <> '' AND p.paid_agorot = 0`,
     free: `p.provider = 'free' AND NOT (p.coupon_code <> '' AND p.paid_agorot = 0)`,
     card: `p.provider NOT IN ('manual','grant','free') AND NOT (p.coupon_code <> '' AND p.paid_agorot = 0)`,
   };
-  if (METHOD_SQL[method]) where.push(`(${METHOD_SQL[method]})`);
+  const byMethod = multi.whereAny(method, METHOD_SQL);
+  if (byMethod) where.push(byMethod);
   if (/^\d{4}-\d{2}$/.test(String(month || ''))) { where.push(`substr(COALESCE(p.paid_at, p.created_at), 1, 7) = ?`); params.push(month); }
   if (account) { where.push('p.account_id = ?'); params.push(Number(account)); }
   const sqlWhere = where.length ? 'WHERE ' + where.join(' AND ') : '';

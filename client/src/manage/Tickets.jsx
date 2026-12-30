@@ -7,11 +7,12 @@ import { ReplyBox, TICKET_STATUS, TOPICS, TicketStatus, TicketThread, messagePay
 import { CouponForm } from './Coupons.jsx';
 import Modal from '../components/Modal.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
+import MultiSelect, { ALL, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
 // פניות לקוחות (מנהלת): חיפוש וסינון, ההתכתבות המלאה בכל פנייה, מענה (נשלח ללקוח במייל) ושליטה בסטטוס
 
 const SORTS = { updated: 'עדכון אחרון', created: 'תאריך פתיחה', oldest: 'הוותיקות קודם' };
-const EMPTY_FILTERS = { q: '', status: '', topic: '', waiting: false, guest: false, from: '', to: '', sort: 'updated' };
+const EMPTY_FILTERS = { q: '', status: ALL, topic: ALL, waiting: false, guest: false, from: '', to: '', sort: 'updated' };
 
 export default function Tickets() {
   const toast = useToast();
@@ -19,11 +20,11 @@ export default function Tickets() {
   const [params, setParams] = useSearchParams();
   const account = params.get('account') || '';   // מדף הלקוח: הפניות של לקוח אחד
   // מלוח הבקרה: ?waiting=1 (ממתינות למענה), ?topic=billing (בקשות תשלום בהעברה)
-  const [f, setF] = useState(() => ({ ...EMPTY_FILTERS, waiting: params.get('waiting') === '1', topic: params.get('topic') || '' }));
+  const [f, setF] = useState(() => ({ ...EMPTY_FILTERS, waiting: params.get('waiting') === '1', topic: params.get('topic') ? only(params.get('topic')) : ALL }));
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   // טעינה בעמודים (עוד פניות בגלילה לסוף הטבלה). חיפוש טקסט – אחרי הפסקה קצרה בהקלדה
-  const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, waiting: f.waiting ? '1' : '', guest: f.guest ? '1' : '', account }),
+  const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, status: multiParam(f.status), topic: multiParam(f.topic), waiting: f.waiting ? '1' : '', guest: f.guest ? '1' : '', account }),
     { delay: 250, onError: (m) => toast(m, 'error') });
   const { data } = paged;
 
@@ -51,14 +52,8 @@ export default function Tickets() {
 
       <div className="card toolbar ticket-filters">
         <input type="search" placeholder="חיפוש: נושא, תוכן, מייל, שם, טלפון או מספר פנייה" aria-label="חיפוש פניות" value={f.q} onChange={set('q')} />
-        <select value={f.status} onChange={set('status')} aria-label="סינון לפי סטטוס">
-          <option value="">כל הסטטוסים</option>
-          {Object.entries(TICKET_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
-        <select value={f.topic} onChange={set('topic')} aria-label="סינון לפי תחום">
-          <option value="">כל התחומים</option>
-          {Object.entries(TOPICS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        <MultiSelect options={optionsOf(TICKET_STATUS)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" pair />
+        <MultiSelect options={optionsOf(TOPICS)} value={f.topic} onChange={(topic) => setF((x) => ({ ...x, topic }))} all="כל התחומים" many="תחומים" />
         <label className="field-inline">
           <span>מתאריך</span>
           <input type="date" value={f.from} onChange={set('from')} aria-label="נפתחה מתאריך" />

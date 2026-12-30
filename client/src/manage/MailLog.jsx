@@ -6,6 +6,7 @@ import Modal from '../components/Modal.jsx';
 import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { fmtDate, fmtDateTime } from '../components/format.js';
 import MAIL from '../../../shared/mail-templates.json';
+import MultiSelect, { ALL, isOnly, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
 // יומן המיילים שנשלחו (מנהלת): כל מייל שהמערכת שלחה – למי, מתי, מה נשלח בדיוק והאם הצליח.
 // חיפוש וסינון, ותצוגה מקובצת: שרשורים (כל פנייה היא שרשור; מיילים שלא שייכים לפנייה – לפי הנמען), לפי נמען, לפי סוג או לפי יום.
@@ -57,8 +58,9 @@ const STATUS = {
   failed: { label: '✗ נכשל', cls: 'auth-fail' },
   logged: { label: 'לא נשלח בפועל', cls: '', tip: 'שליחת המיילים לא הייתה מוגדרת – המייל רק נרשם ביומן השרת' },
 };
-// pending – נכשל ועוד לא נשלח שוב (בשרת: status=failed + pending=1)
-const STATUS_FILTER = { sent: 'נשלח', failed: 'נכשל', pending: 'נכשל ועוד לא נשלח שוב', logged: 'לא נשלח בפועל (השליחה לא הוגדרה)' };
+// מה שנכשל מתחלק לשניים: עוד לא נשלח שוב (pending), או שכבר טופל (resent). בארכיון – נכשל אחד
+const STATUS_FILTER = { sent: 'נשלח', pending: 'נכשל ועוד לא נשלח שוב', resent: 'נכשל וכבר טופל', logged: 'לא נשלח בפועל (השליחה לא הוגדרה)' };
+const ARCHIVE_STATUS = { sent: 'נשלח', failed: 'נכשל', logged: STATUS_FILTER.logged };
 const VIEWS = { list: 'רשימה', thread: 'שרשורים', to: 'לפי נמען', template: 'לפי סוג', day: 'לפי יום' };
 const ARCHIVE_VIEWS = { customer: 'לפי לקוח שנמחק', ...VIEWS };
 const VIEW_HINT = {
@@ -75,7 +77,7 @@ const GROUP_FILTER = {
   customer: (id) => ({ customer: id }),
 };
 const AUTO_WHY = { ticket_admin: 'הלקוח כתב בפנייה', reset: 'הלקוח ביקש איפוס סיסמה' };
-const EMPTY = { q: '', template: '', audience: '', status: '', from: '', to: '' };
+const EMPTY = { q: '', template: ALL, audience: ALL, status: ALL, from: '', to: '' };
 const SCOPES = ['ticket', 'account', 'thread', 'email', 'customer'];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -86,8 +88,9 @@ const threadLabel = (key) => (key.startsWith('ticket:') ? `פנייה #${key.sli
 const stop = (e) => e.stopPropagation();
 export const failedText = (n) => (n === 1 ? 'אחד נכשל' : `${n} נכשלו`);
 const logUrl = (params) => `/admin/mail-log?${new URLSearchParams(params)}`;
-// הסינון מהטופס → הסינון בשרת ("נכשל ועוד לא נשלח שוב" = נכשל + pending)
-const serverFilter = (f) => ({ ...f, q: f.q.trim(), ...(f.status === 'pending' ? { status: 'failed', pending: '1' } : {}) });
+// הסינון מהטופס → הסינון בשרת
+const serverFilter = (f) => ({ ...f, q: f.q.trim(), template: multiParam(f.template), audience: multiParam(f.audience), status: multiParam(f.status) });
+const statusFrom = (s) => (s === 'failed' ? only('pending', 'resent') : STATUS_FILTER[s] ? only(s) : ALL);
 
 export default function MailLog() {
   const toast = useToast();
@@ -97,7 +100,7 @@ export default function MailLog() {
   const scope = Object.fromEntries(SCOPES.map((k) => [k, params.get(k) || '']).filter(([, v]) => v));
   const scoped = Object.keys(scope).length > 0;
   const conversation = Boolean(scope.thread || scope.ticket);   // שרשור אחד: מהישן לחדש, כמו התכתבות
-  const [f, setF] = useState(() => ({ ...EMPTY, q: params.get('q') || '', status: STATUS_FILTER[params.get('status')] ? params.get('status') : '' }));
+  const [f, setF] = useState(() => ({ ...EMPTY, q: params.get('q') || '', status: statusFrom(params.get('status')) }));
   const [picked, setView] = useState(() => (archive ? 'customer' : VIEWS[params.get('group')] ? params.get('group') : 'list'));
   const views = archive ? ARCHIVE_VIEWS : VIEWS;
   const view = views[picked] ? picked : 'list';
@@ -124,6 +127,7 @@ export default function MailLog() {
 
   const switchTab = (toArchive) => {
     setParams(toArchive ? { archive: '1' } : {});
+    setF((x) => ({ ...x, status: ALL }));   // בארכיון הסטטוסים אחרים
     setView(toArchive ? 'customer' : 'list');
   };
 
@@ -170,10 +174,10 @@ export default function MailLog() {
         </div>
       )}
 
-      {!archive && summary?.pending > 0 && f.status !== 'pending' && (
+      {!archive && summary?.pending > 0 && !isOnly(f.status, 'pending') && (
         <div className="alert alert-warn mail-pending">
           <span>⚠ <b>{summary.pending === 1 ? 'מייל אחד נכשל' : `${summary.pending} מיילים נכשלו`}</b> ועוד לא {summary.pending === 1 ? 'נשלח' : 'נשלחו'} שוב</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF({ ...EMPTY, status: 'pending' })}>הצגה</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF({ ...EMPTY, status: only('pending') })}>הצגה</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={bulk} onClick={resendAll}>
             {bulk ? 'שולח…' : `↻ שליחה שוב ${summary.pending === 1 ? 'עכשיו' : `לכל ה-${summary.pending}`}`}
           </button>
@@ -188,13 +192,13 @@ export default function MailLog() {
           <button type="button" className="card stat stat-btn" onClick={() => setF({ ...EMPTY, from: daysAgo(7) })}>
             <small>ב-7 הימים האחרונים</small><b>{summary.week}</b>
           </button>
-          <button type="button" className="card stat stat-btn" onClick={() => setF({ ...EMPTY, status: 'pending' })}>
+          <button type="button" className="card stat stat-btn" onClick={() => setF({ ...EMPTY, status: only('pending') })}>
             <small>נכשלו ועוד לא נשלחו שוב</small><b className={summary.pending ? 'text-warn' : ''}>{summary.pending}</b>
           </button>
         </div>
       )}
 
-      {f.status === 'pending' && !archive && summary?.pending > 0 && (
+      {isOnly(f.status, 'pending') && !archive && summary?.pending > 0 && (
         <div className="mail-bulk">
           <button type="button" className="btn btn-primary btn-sm" disabled={bulk} onClick={resendAll}>
             {bulk ? 'שולח…' : `↻ שליחה שוב ${summary.pending === 1 ? 'עכשיו' : `לכל ה-${summary.pending}`}`}
@@ -216,19 +220,9 @@ export default function MailLog() {
 
       <div className="card toolbar ticket-filters">
         <input type="search" placeholder="חיפוש: מייל, שם, נושא, תוכן או מספר פנייה" aria-label="חיפוש מיילים" value={f.q} onChange={set('q')} />
-        <select value={f.template} onChange={set('template')} aria-label="סוג המייל">
-          <option value="">כל סוגי המיילים</option>
-          {MAIL.templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-        </select>
-        <select value={f.audience} onChange={set('audience')} aria-label="למי">
-          <option value="">ללקוחות ואלייך</option>
-          <option value="customer">רק ללקוחות</option>
-          <option value="internal">רק אלייך (התראות ובדיקות)</option>
-        </select>
-        <select value={f.status} onChange={set('status')} aria-label="סטטוס">
-          <option value="">כל הסטטוסים</option>
-          {Object.entries(STATUS_FILTER).filter(([k]) => !(archive && k === 'pending')).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        <MultiSelect options={MAIL.templates.map((t) => ({ value: t.id, label: t.title }))} value={f.template} onChange={(template) => setF((x) => ({ ...x, template }))} all="כל סוגי המיילים" many="סוגי מיילים" />
+        <MultiSelect options={[{ value: 'customer', label: 'מיילים ללקוחות' }, { value: 'internal', label: 'מיילים אלייך (התראות ובדיקות)' }]} value={f.audience} onChange={(audience) => setF((x) => ({ ...x, audience }))} all="ללקוחות ואלייך" many="נמענים" pair />
+        <MultiSelect options={optionsOf(archive ? ARCHIVE_STATUS : STATUS_FILTER)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" />
         <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>
         <label className="field-inline"><span>עד</span><input type="date" value={f.to} onChange={set('to')} aria-label="עד תאריך" /></label>
         {filtered && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF(EMPTY)}>ניקוי הסינון</button>}

@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar.jsx';
 import { fmtDateTime } from '../components/format.js';
 import { useAuth } from '../auth.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
+import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
 import {
   MODES, STATUS, TEAM, TEAM_KEYS, bandOfAcc, baseType, fmt, fmtNum, isOpenKind, isTeamKind, kindOf, modeOf, pct, pointsFor, speedOf, typeOf,
 } from './heat.js';
@@ -587,7 +588,7 @@ const isBad = (r) => (pressed(r) && !/: ok$|: win$|icon .*: ok/.test(r.note || '
 
 function PressesTab({ gameId, runId, view, players }) {
   const [rows, setRows] = useState(null);
-  const [who, setWho] = useState('');
+  const [who, setWho] = useState(ALL);
   const [onlyPress, setOnlyPress] = useState(true);
   const [onlyBad, setOnlyBad] = useState(false);
   const [live, setLive] = useState(false);
@@ -601,17 +602,14 @@ function PressesTab({ gameId, runId, view, players }) {
   }, [live, load]);
   if (!rows) return <p className="subtitle">טוען…</p>;
   const s = q.trim();
-  const list = rows.filter((r) => (!who || String(r.player) === who)
+  const list = rows.filter((r) => multiMatch(who, String(r.player))
     && (!onlyPress || pressed(r) || r.ev)
     && (!onlyBad || isBad(r))
     && (!s || JSON.stringify(r).includes(s)));
   return (
     <div className="card">
       <div className="toolbar report-presses-bar">
-        <select value={who} onChange={(e) => setWho(e.target.value)}>
-          <option value="">כל השחקנים</option>
-          {players.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
-        </select>
+        <MultiSelect options={players.map((p) => ({ value: String(p.id), label: p.name }))} value={who} onChange={setWho} all="כל השחקנים" many="שחקנים" />
         <input type="search" placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check-line"><input type="checkbox" checked={onlyPress} onChange={(e) => setOnlyPress(e.target.checked)} /> רק הקשות ואירועים</label>
         <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק חריגות</label>

@@ -6,6 +6,7 @@ import { LoadMore, useReveal } from '../components/Paged.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
+import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
@@ -45,7 +46,7 @@ export default function Coupons() {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') || '');   // ?q= – חיפוש מוכן מראש
   const onlyId = Number(params.get('id')) || null;              // ?id= – קישור לקופון אחד (מהמשחקים, המכירות, כרטיס הלקוח, היומן)
-  const [stateFilter, setStateFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState(ALL);
 
   const reload = useCallback(() => api('/api/admin/coupons').then(setItems).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
@@ -80,11 +81,11 @@ export default function Coupons() {
   const shown = useMemo(() => {
     const text = q.trim().toLowerCase();
     if (onlyId) return items.filter((c) => c.id === onlyId);
-    return items.filter((c) => (!stateFilter || couponState(c) === stateFilter)
+    return items.filter((c) => multiMatch(stateFilter, couponState(c))
       && (!text || [c.code, c.note, ...c.allowed_emails].some((s) => String(s || '').toLowerCase().includes(text))));
   }, [items, q, stateFilter, onlyId]);
   // הרשימה כולה כבר כאן (החיפוש והסינון בדפדפן) – מציגים חלק, ועוד חלק בגלילה לסוף הטבלה
-  const reveal = useReveal(shown, `${q}|${stateFilter}|${onlyId}`);
+  const reveal = useReveal(shown, `${q}|${JSON.stringify(stateFilter)}|${onlyId}`);
 
   const copy = async (code) => {
     try { await navigator.clipboard.writeText(code); toast(`הקוד ${code} הועתק`); } catch { toast('לא ניתן להעתיק אוטומטית', 'error'); }
@@ -115,10 +116,7 @@ export default function Coupons() {
 
       <div className="card toolbar">
         <input type="search" placeholder="חיפוש לפי קוד, הערה או מייל מורשה" aria-label="חיפוש קופונים" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} aria-label="סינון לפי מצב">
-          <option value="">כל המצבים</option>
-          {Object.entries(STATE).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}
-        </select>
+        <MultiSelect options={Object.entries(STATE).map(([value, s]) => ({ value, label: s.label }))} value={stateFilter} onChange={setStateFilter} all="כל המצבים" many="מצבים" />
         <span className="sub-note">{shown.length} מתוך {items.length}</span>
         {onlyId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({})}>הצגת כל הקופונים</button>}
       </div>

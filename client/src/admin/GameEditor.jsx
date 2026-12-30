@@ -15,7 +15,7 @@ import LogoPicker from './LogoPicker.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { EditMark } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
-import CategoryMulti, { ALL_CATS, catMatch } from '../components/CategoryMulti.jsx';
+import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 
 let seq = 0;
@@ -730,13 +730,13 @@ export default function GameEditor({ pack = false }) {
   // ---------- מאגר ----------
   const [poolSearch, setPoolSearch] = useState('');
   const [poolType, setPoolType] = useState('');
-  const [poolCat, setPoolCat] = useState(ALL_CATS);
+  const [poolCat, setPoolCat] = useState(ALL);
   const inGame = new Set(items.map((i) => i.question_id));
   const cats = [...new Set(pool.map((q) => q.category).filter(Boolean))].sort();
   const s = poolSearch.trim();
   const available = pool.filter((q) => !inGame.has(q.id)
     && (!poolType || baseType(q.type) === poolType)
-    && catMatch(poolCat, q)
+    && multiMatch(poolCat, q.category)
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && isBoomKind(q.type)).length;
 
@@ -1252,7 +1252,7 @@ export default function GameEditor({ pack = false }) {
               ))}
             </div>
             {cats.length > 0 && (
-              <CategoryMulti categories={cats} value={poolCat} onChange={setPoolCat} />
+              <MultiSelect options={cats} value={poolCat} onChange={setPoolCat} all="כל הקטגוריות" many="קטגוריות" />
             )}
           </div>
           <ul className="pool-list">

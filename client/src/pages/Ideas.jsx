@@ -5,20 +5,21 @@ import { useToast } from '../components/Toast.jsx';
 import { BANK_TYPES, QTYPES, typeCounts } from '../admin/heat.js';
 import BoostTag from '../components/BoostTag.jsx';
 import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
+import MultiSelect, { ALL, isAll, multiParam } from '../components/MultiSelect.jsx';
 
 // רשימות רעיונות: עיון, סינון ובחירת שאלות – והעתקה למאגר האישי
 export default function Ideas() {
   const toast = useToast();
   const [packs, setPacks] = useState([]);
   const [loaded, setLoaded] = useState(false);
-  const [category, setCategory] = useState('');
-  const [type, setType] = useState('');
+  const [category, setCategory] = useState(ALL);
+  const [type, setType] = useState(ALL);
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
     const qs = new URLSearchParams();
-    if (category) qs.set('category', category);
-    if (type) qs.set('type', type);
+    if (!isAll(category)) qs.set('category', multiParam(category));
+    if (!isAll(type)) qs.set('type', multiParam(type));
     api('/api/ideas?' + qs).then((p) => { setPacks(p); setLoaded(true); }).catch((e) => toast(e.message, 'error'));
   }, [category, type, toast]);
 
@@ -40,20 +41,8 @@ export default function Ideas() {
       </div>
 
       <div className="card toolbar">
-        <label className="field-inline">
-          <span>קטגוריה</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="סינון לפי קטגוריה">
-            <option value="">כל הקטגוריות</option>
-            {allCats.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
-        <label className="field-inline">
-          <span>סוג שאלה</span>
-          <select value={type} onChange={(e) => setType(e.target.value)} aria-label="סינון לפי סוג שאלה">
-            <option value="">כל הסוגים</option>
-            {BANK_TYPES.map((t) => <option key={t} value={t}>{QTYPES[t].label}</option>)}
-          </select>
-        </label>
+        <MultiSelect options={allCats} value={category} onChange={setCategory} all="כל הקטגוריות" many="קטגוריות" />
+        <MultiSelect options={BANK_TYPES.map((t) => ({ value: t, label: QTYPES[t].label }))} value={type} onChange={setType} all="כל סוגי השאלות" many="סוגי שאלות" />
       </div>
 
       <div className="pack-cards">
@@ -75,7 +64,7 @@ export default function Ideas() {
           </article>
         ))}
       </div>
-      {loaded && !packs.length && <div className="card empty">לא נמצאו רשימות{category || type ? ' לפי הסינון שנבחר' : ' עדיין'}.</div>}
+      {loaded && !packs.length && <div className="card empty">לא נמצאו רשימות{!isAll(category) || !isAll(type) ? ' לפי הסינון שנבחר' : ' עדיין'}.</div>}
     </>
   );
 }
@@ -88,7 +77,7 @@ function PackView({ id, type, onBack }) {
   const [done, setDone] = useState(null);
 
   useEffect(() => {
-    api(`/api/ideas/${id}${type ? `?type=${encodeURIComponent(type)}` : ''}`).then(setPack).catch((e) => toast(e.message, 'error'));
+    api(`/api/ideas/${id}${isAll(type) ? '' : `?type=${encodeURIComponent(multiParam(type))}`}`).then(setPack).catch((e) => toast(e.message, 'error'));
   }, [id, type, toast]);
 
   const questions = useMemo(() => pack?.questions || [], [pack]);
@@ -128,7 +117,7 @@ function PackView({ id, type, onBack }) {
         </div>
       )}
       {questions.length > 0 && <QuestionToolbar filter={filter} />}
-      <QuestionTable items={shown} all={questions} loading={!pack} sel={sel} setSel={setSel} hint="סמנו שאלות, ואז לחצו למעלה על הוספה למאגר שלי" empty={questions.length ? 'אין שאלות מתאימות' : `אין שאלות ברשימה${type ? ' מהסוג שנבחר' : ''}.`} />
+      <QuestionTable items={shown} all={questions} loading={!pack} sel={sel} setSel={setSel} hint="סמנו שאלות, ואז לחצו למעלה על הוספה למאגר שלי" empty={questions.length ? 'אין שאלות מתאימות' : `אין שאלות ברשימה${isAll(type) ? '' : ' מהסוגים שנבחרו'}.`} />
     </>
   );
 }

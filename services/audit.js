@@ -1,4 +1,5 @@
 // יומן פעולות: כל פעולה של המנהלת, שימוש בקישורי איפוס וניסיונות קופון כושלים
+const multi = require('./multi');
 const { db } = require('../db');
 const paging = require('./paging');
 
@@ -13,7 +14,8 @@ function log(actor, action, target = '', details = {}) {
 function list({ limit = 200, offset = 0, action = '', actor = null } = {}) {
   const where = [];
   const params = [];
-  if (action) { where.push('action = ?'); params.push(String(action)); }
+  const byAction = multi.where(action, 'action');
+  if (byAction) { where.push(byAction.sql); params.push(...byAction.params); }
   if (actor) { where.push('actor_id = ?'); params.push(Number(actor)); }
   const page = paging.page(limit || 200, offset);
   const rows = db.prepare(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC${paging.sql(page)}`)

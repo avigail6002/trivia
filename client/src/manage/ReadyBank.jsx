@@ -9,6 +9,7 @@ import AddToPack from './AddToPack.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
 import { BANK_TYPES, QTYPES, baseType, fmtNum } from '../admin/heat.js';
+import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
 
 // התשובה בקיצור – לאישור לפני שמשאירים גרסה אחת
 function answerText(q) {
@@ -28,8 +29,8 @@ export default function ReadyBank({ tabs, onChange }) {
   const confirm = useConfirm();
   const [items, setItems] = useState(null);
   const [packs, setPacks] = useState([]);
-  const [packId, setPackId] = useState('');
-  const [state, setState] = useState('');
+  const [inPack, setInPack] = useState(ALL);
+  const [state, setState] = useState(ALL);
   const [sel, setSel] = useState(() => new Set());
   const [assign, setAssign] = useState(null);     // המסומנות שמשייכים לרשימה
   const [form, setForm] = useState(null);         // { question, pack }
@@ -39,8 +40,8 @@ export default function ReadyBank({ tabs, onChange }) {
     .then(([l, p]) => { setItems(l.items); setPacks(p); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
 
-  const inPlace = useMemo(() => (items || []).filter((q) => (!packId || q.places.some((p) => p.pack_id === Number(packId)))
-    && (!state || q.places.some((p) => p.pack_active === (state === 'on')))), [items, packId, state]);
+  const inPlace = useMemo(() => (items || []).filter((q) => q.places.some((p) => inPack.list.includes(String(p.pack_id))) !== inPack.not
+    && q.places.some((p) => multiMatch(state, p.pack_active ? 'on' : 'off'))), [items, inPack, state]);
   const { shown, filter } = useQuestionFilter(inPlace);
   const cats = useMemo(() => [...new Set((items || []).map((q) => q.category).filter(Boolean))].sort(), [items]);
   const changed = () => { reload(); onChange?.(); };
@@ -78,24 +79,16 @@ export default function ReadyBank({ tabs, onChange }) {
           <p className="subtitle">כל השאלות מהמשחקים המוכנים ומהרשימות. מסמנים שאלות ומשייכים אותן לרשימה שהלקוחות בוחרים ממנה</p>
         </div>
         <div className="actions">
-          <button type="button" className="btn btn-primary" disabled={!packs.length} onClick={() => setChoose(packId || String((packs.find((p) => p.kind === 'list') || packs[0]).id))}>+ שאלה חדשה</button>
+          <button type="button" className="btn btn-primary" disabled={!packs.length} onClick={() => setChoose((!inPack.not && inPack.list[0]) || String((packs.find((p) => p.kind === 'list') || packs[0]).id))}>+ שאלה חדשה</button>
         </div>
       </div>
 
       {tabs}
 
       <QuestionToolbar filter={filter}>
-        <select value={packId} onChange={(e) => setPackId(e.target.value)} aria-label="משחק או רשימה">
-          <option value="">כל המשחקים והרשימות</option>
-          {[['game', 'משחקים מוכנים'], ['list', 'רשימות']].map(([k, label]) => (
-            <optgroup key={k} label={label}>{packs.filter((p) => p.kind === k).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>
-          ))}
-        </select>
-        <select value={state} onChange={(e) => setState(e.target.value)} aria-label="מצב פרסום">
-          <option value="">מפורסמים ולא מפורסמים</option>
-          <option value="off">לא מפורסמים</option>
-          <option value="on">מפורסמים</option>
-        </select>
+        <MultiSelect all="כל המשחקים והרשימות" many="משחקים ורשימות" value={inPack} onChange={setInPack}
+          options={[['game', 'משחקים מוכנים'], ['list', 'רשימות']].flatMap(([k, group]) => packs.filter((p) => p.kind === k).map((p) => ({ value: String(p.id), label: p.title, group })))} />
+        <MultiSelect options={[{ value: 'on', label: 'מפורסמים' }, { value: 'off', label: 'לא מפורסמים' }]} value={state} onChange={setState} all="מפורסמים ולא מפורסמים" many="מצבים" pair />
       </QuestionToolbar>
 
       <QuestionTable

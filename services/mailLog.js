@@ -6,6 +6,7 @@
 // מיילים לא נמחקים לעולם: כשחשבון של לקוח נמחק, המיילים שלו עוברים לארכיון (archived_at – ראו accounts.remove).
 // מייל שנכשל אפשר לשלוח שוב: כל ניסיון נרשם כמייל חדש, והמייל שנכשל מצביע עליו (resent_id ← → resend_of).
 // סודות (קישור איפוס, סיסמה שנשלחה ללקוח) מוסתרים לפני השמירה
+const multi = require('./multi');
 const { db } = require('../db');
 
 const MASK = '••••••';
@@ -17,6 +18,13 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // נכשל ועוד לא נשלח שוב, ואפשר לשלוח אותו שוב (מייל עם סיסמה מוסתרת – אי אפשר; איפוס סיסמה – נשלח עם קישור חדש)
 const PENDING = `(m.status = 'failed' AND m.resent_id IS NULL AND m.archived_at IS NULL AND NOT (m.masked = 1 AND m.template <> 'reset'))`;
+// לסינון: failed – כל מה שנכשל; pending – נכשל ועוד לא נשלח שוב; resent – נכשל וכבר לא מחכה לשליחה
+const STATUS_SQL = {
+  sent: `m.status = 'sent'`, failed: `m.status = 'failed'`, logged: `m.status = 'logged'`,
+  pending: PENDING, resent: `m.status = 'failed' AND NOT ${PENDING}`,
+};
+const AUDIENCE_SQL = Object.fromEntries([['internal', 'IN'], ['customer', 'NOT IN']]
+  .map(([k, op]) => [k, `m.template ${op} (${INTERNAL.map((t) => `'${t}'`).join(',')})`]));
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hide = (str, secrets) => secrets.reduce((out, s) => out.split(s).join(MASK).split(esc(s)).join(MASK), String(str || ''));
@@ -71,13 +79,13 @@ function filters(f = {}) {
       OR m.ticket_subject LIKE ? OR m.archived_name LIKE ? OR m.archived_email LIKE ?${num ? ' OR m.ticket_id = ?' : ''})`);
     params.push(like, like, like, like, like, like, like, like, like, ...(num ? [num] : []));
   }
-  if (/^[a-z_]{1,40}$/.test(String(f.template || ''))) { where.push('m.template = ?'); params.push(String(f.template)); }
-  if (STATUSES.includes(f.status)) { where.push('m.status = ?'); params.push(f.status); }
+  const byTemplate = multi.where(f.template, 'm.template', (t) => /^[a-z_]{1,40}$/.test(t));
+  if (byTemplate) { where.push(byTemplate.sql); params.push(...byTemplate.params); }
+  const byStatus = multi.whereAny(f.status, STATUS_SQL);
+  if (byStatus) where.push(byStatus);
   if (f.pending === '1') where.push(PENDING);
-  if (f.audience === 'internal' || f.audience === 'customer') {
-    where.push(`m.template ${f.audience === 'internal' ? 'IN' : 'NOT IN'} (${INTERNAL.map(() => '?').join(',')})`);
-    params.push(...INTERNAL);
-  }
+  const byAudience = multi.whereAny(f.audience, AUDIENCE_SQL);
+  if (byAudience) where.push(byAudience);
   if (DATE.test(String(f.from || ''))) { where.push('m.at >= ?'); params.push(f.from); }
   if (DATE.test(String(f.to || ''))) { where.push(`m.at < date(?, '+1 day')`); params.push(f.to); }
   if (Number(f.account) > 0) { where.push('m.account_id = ?'); params.push(Number(f.account)); }

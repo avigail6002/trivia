@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
+const multi = require('../services/multi');
 const { avatarOf, avatarErrors, iconOf } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin, mustOwnGame } = require('../middleware/auth');
@@ -120,6 +121,7 @@ function readBody(body = {}) {
 }
 
 // ברירת המחדל לכולם (גם למנהלת): רק השחקנים מהמשחקים שלי. ?game=<מזהה> – של משחק אחד (רק לבעליו / למנהלת).
+// ?games= – המשחקים שלי, בבחירה מרובה (services/multi.js): מי שהיה באחד מהם, או כולם חוץ ממי שהיה בהם. הסיכומים – מכל המשחקים שלי.
 // למנהלת בלבד: ?owner=all (כל המערכת), ?owner=<מזהה חשבון>, ?owner=none (רשומים שאינם באף משחק)
 router.get('/', (req, res) => {
   const list = (sql, params) => res.json(db.prepare(`${sql} ORDER BY p.name`).all(...(params ? [params] : [])).map(toPlayer));
@@ -130,6 +132,11 @@ router.get('/', (req, res) => {
       if (!err.status) console.error(err);
       return res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
     }
+  }
+  const games = multi.parse(req.query.games, (x) => /^\d{1,15}$/.test(x));
+  if (games) {
+    const inGames = `EXISTS (SELECT 1 FROM ${GAMES_OF} m WHERE m.game_id IN (${games.list.map(Number).join(',')}))`;
+    return list(`${OWNED_SQL} AND ${games.not ? 'NOT ' : ''}${inGames}`, { owner: req.account.id });
   }
   const owner = isAdmin(req) ? String(req.query.owner || '') : '';
   if (owner === 'all') return list(PLAYER_SQL);

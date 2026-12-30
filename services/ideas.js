@@ -3,6 +3,7 @@
 // (השאלות מועתקות למאגר שלו), ואז יכול לערוך אותו כמו כל משחק.
 // שאלת מספר / מילה במשחק מוכן – עם האופן שלה במשחק (idea_questions.mode, כמו game_questions.mode – docs/SPEC-modes.md).
 // סוג קבוצתי ישן (team_number / team_word) – מומר ל-number / word באופן team (db.js – migrateModes; בקלט – Q.legacyType)
+const multi = require('./multi');
 const { db } = require('../db');
 const Q = require('./questions');
 const dups = require('./duplicates');
@@ -40,13 +41,18 @@ const PACK_SQL = `SELECT p.*, ${BOOSTED} AS boosted, ${ON_HOME} AS on_home, (SEL
   (SELECT json_group_object(type, n) FROM (SELECT q.type, COUNT(*) AS n FROM idea_questions q WHERE q.pack_id = p.id GROUP BY q.type)) AS type_counts
   FROM idea_packs p`;
 
+// סינון לפי סוג שאלה (services/multi.js)
+const typeWhere = (type, expr) => multi.where(type, expr, null, (t) => Q.legacyType(t).type);
+
 function listPacks({ activeOnly = true, category = '', type = '', kind = '' } = {}) {
   const where = [];
   const params = [];
   if (activeOnly) where.push('p.active = 1');
   if (kind) { where.push('p.kind = ?'); params.push(String(kind)); }
-  if (category) { where.push('p.category = ?'); params.push(String(category)); }
-  if (type) { where.push('EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND q.type = ?)'); params.push(Q.legacyType(type).type); }
+  const byCat = multi.where(category, 'p.category');
+  if (byCat) { where.push(byCat.sql); params.push(...byCat.params); }
+  const byType = typeWhere(type, 'q.type');   // רשימה שיש בה לפחות שאלה אחת מהסוגים שנשארו
+  if (byType) { where.push(`EXISTS (SELECT 1 FROM idea_questions q WHERE q.pack_id = p.id AND ${byType.sql})`); params.push(...byType.params); }
   return db.prepare(`${PACK_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY boosted DESC, CASE WHEN ${BOOSTED} THEN p.boost_sort END, p.sort, p.id`).all(...params).map(toPack);
 }
 
@@ -61,9 +67,9 @@ const toIdea = (r) => {
 };
 
 function packQuestions(packId, type = '') {
-  const rows = type
-    ? db.prepare('SELECT * FROM idea_questions WHERE pack_id = ? AND type = ? ORDER BY sort, id').all(Number(packId), Q.legacyType(type).type)
-    : db.prepare('SELECT * FROM idea_questions WHERE pack_id = ? ORDER BY sort, id').all(Number(packId));
+  const byType = typeWhere(type, 'type');
+  const rows = db.prepare(`SELECT * FROM idea_questions WHERE pack_id = ?${byType ? ` AND ${byType.sql}` : ''} ORDER BY sort, id`)
+    .all(Number(packId), ...(byType ? byType.params : []));
   return rows.map(toIdea);
 }
 

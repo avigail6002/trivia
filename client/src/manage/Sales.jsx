@@ -5,21 +5,23 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
+import MultiSelect, { ALL, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
-const METHODS = ['card', 'transfer', 'coupon', 'manual', 'grant', 'free'];
+// תשלום ידני בלי ההעברות (להן יש שורה משלהן) – כדי שכל רכישה תהיה בשורה אחת
+const METHODS = { card: PAY_LABEL.card, transfer: PAY_LABEL.transfer, manual_other: 'תשלום ידני אחר', coupon: PAY_LABEL.coupon, grant: PAY_LABEL.grant, free: PAY_LABEL.free };
 
 // מכירות: כל הרכישות, סינון לפי סטטוס, אמצעי תשלום וחודש, וסכומים. רישום תשלום ידני וקישור כרטיס למשחק
 export default function Sales() {
   const toast = useToast();
   const [params] = useSearchParams();
-  const [status, setStatus] = useState('');
-  const [method, setMethod] = useState(() => (METHODS.includes(params.get('method')) ? params.get('method') : ''));   // ?method= – מהפנייה
+  const [status, setStatus] = useState(ALL);
+  const [method, setMethod] = useState(() => (METHODS[params.get('method')] ? only(params.get('method')) : ALL));   // ?method= – מהפנייה
   const [month, setMonth] = useState('');
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState(null);
 
   // טעינה בעמודים (עוד רכישות בגלילה לסוף הטבלה). הסכומים – לכל הרכישות שמתאימות לסינון
-  const paged = usePaged('/api/admin/purchases?' + new URLSearchParams({ status, method, month }), { onError: (m) => toast(m, 'error') });
+  const paged = usePaged('/api/admin/purchases?' + new URLSearchParams({ status: multiParam(status), method: multiParam(method), month }), { onError: (m) => toast(m, 'error') });
   const { data, reload } = paged;
 
   const t = data?.totals;
@@ -35,20 +37,8 @@ export default function Sales() {
         </div>
       </div>
       <div className="card toolbar">
-        <label className="field-inline">
-          <span>סטטוס</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="סינון לפי סטטוס">
-            <option value="">הכול</option>
-            {Object.entries(PURCHASE_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-        </label>
-        <label className="field-inline">
-          <span>אמצעי תשלום</span>
-          <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="סינון לפי אמצעי תשלום">
-            <option value="">הכול</option>
-            {METHODS.map((k) => <option key={k} value={k}>{PAY_LABEL[k]}</option>)}
-          </select>
-        </label>
+        <MultiSelect options={optionsOf(PURCHASE_STATUS)} value={status} onChange={setStatus} all="כל הסטטוסים" many="סטטוסים" />
+        <MultiSelect options={optionsOf(METHODS)} value={method} onChange={setMethod} all="כל אמצעי התשלום" many="אמצעי תשלום" />
         <label className="field-inline">
           <span>חודש</span>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="סינון לפי חודש" />
@@ -113,9 +103,9 @@ function targetLink(target) {
 // יומן פעולות
 export function Audit() {
   const toast = useToast();
-  const [action, setAction] = useState('');
+  const [action, setAction] = useState(ALL);
   // טעינה בעמודים: עוד רשומות בגלילה לסוף הטבלה
-  const paged = usePaged('/api/admin/audit?' + new URLSearchParams({ action }), { onError: (m) => toast(m, 'error') });
+  const paged = usePaged('/api/admin/audit?' + new URLSearchParams({ action: multiParam(action) }), { onError: (m) => toast(m, 'error') });
   const rows = paged.items;
 
   return (
@@ -127,13 +117,7 @@ export function Audit() {
         </div>
       </div>
       <div className="card toolbar">
-        <label className="field-inline">
-          <span>פעולה</span>
-          <select value={action} onChange={(e) => setAction(e.target.value)} aria-label="סינון לפי פעולה">
-            <option value="">הכול</option>
-            {Object.entries(ACTION_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-        </label>
+        <MultiSelect options={optionsOf(ACTION_LABEL)} value={action} onChange={setAction} all="כל הפעולות" many="פעולות" />
       </div>
       <div className="card table-wrap">
         {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (

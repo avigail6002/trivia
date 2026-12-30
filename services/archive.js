@@ -6,6 +6,7 @@
 //
 // מכאן המנהלת יכולה לשחזר (אותם מזהים – כל הקישורים חוזרים) או למחוק לצמיתות, בבחירה מרובה (routes/admin.js, דף "ארכיון").
 // קבצים (תמונות שחקנים, קבצים מצורפים לפניות, אסמכתאות) נמחקים מהדיסק רק במחיקה לצמיתות.
+const multi = require('./multi');
 const fs = require('node:fs');
 const path = require('node:path');
 const { db, AVATAR_DIR, TICKET_DIR, RECEIPT_DIR, migrateModes } = require('../db');
@@ -247,7 +248,8 @@ function filters(f = {}) {
   const where = [];
   const params = [];
   if (KINDS[f.kind]) { where.push('x.kind = ?'); params.push(f.kind); }
-  if (REASONS.includes(f.reason)) { where.push('x.reason = ?'); params.push(f.reason); }
+  const byReason = multi.where(f.reason, 'x.reason', (r) => REASONS.includes(r));
+  if (byReason) { where.push(byReason.sql); params.push(...byReason.params); }
   if (/^\d+$/.test(String(f.account || ''))) { where.push('x.account_id = ?'); params.push(Number(f.account)); }
   if (/^\d+$/.test(String(f.batch || ''))) { where.push('x.batch_id = ?'); params.push(Number(f.batch)); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(f.from || ''))) { where.push('x.archived_at >= ?'); params.push(f.from); }

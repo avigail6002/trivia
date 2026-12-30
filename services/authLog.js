@@ -1,5 +1,6 @@
 // יומן כניסות והרשמות: כל כניסה, הרשמה, כניסה עם Google, יציאה ובקשת איפוס – כולל ניסיונות שנכשלו וסיבתם.
 // לא נשמרות סיסמאות. רשומות ישנות מ-180 יום נמחקות (prune – בהפעלת השרת ופעם ביום)
+const multi = require('./multi');
 const { db } = require('../db');
 
 const KEEP_DAYS = 180;
@@ -32,8 +33,9 @@ function record(req, { kind, ok = false, reason = '', email = '', account = null
 function list({ kind = '', ok = '', q = '', account = null, from = '', to = '', limit = 200, offset = 0 } = {}) {
   const where = [];
   const params = [];
-  if (KINDS.includes(kind)) { where.push('e.kind = ?'); params.push(kind); }
-  if (ok === '1' || ok === '0') { where.push('e.ok = ?'); params.push(Number(ok)); }
+  const add = (c) => { if (c) { where.push(c.sql); params.push(...c.params); } };
+  add(multi.where(kind, 'e.kind', (k) => KINDS.includes(k)));
+  add(multi.where(ok, 'e.ok', (x) => x === '1' || x === '0', Number));
   if (q) { where.push('(e.email LIKE ? OR e.ip LIKE ? OR a.name LIKE ?)'); const like = `%${String(q).trim()}%`; params.push(like, like, like); }
   if (account) { where.push('e.account_id = ?'); params.push(Number(account)); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(from)) { where.push('e.at >= ?'); params.push(from); }
