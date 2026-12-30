@@ -67,8 +67,8 @@ export default function Ideas() {
               {p.category && p.category !== p.title && <span> · {p.category}</span>}
             </p>
             <ul className="lc-types" aria-label="סוגי השאלות ברשימה">
-              {Object.entries(typeCounts(p.type_counts)).map(([t, n]) => (
-                <li key={t} title={QTYPES[t]?.desc}>{QTYPES[t]?.icon}<span>{QTYPES[t]?.label || t}</span><b>{n}</b></li>
+              {Object.entries(typeCounts(p.type_counts)).sort((a, b) => b[1] - a[1]).map(([t, n]) => (
+                <li key={t} className={`lc-${t}`} title={QTYPES[t]?.desc}>{QTYPES[t]?.icon}<span>{QTYPES[t]?.label || t}</span><b>{n}</b></li>
               ))}
             </ul>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpenId(p.id)}>לעיון ובחירת שאלות</button>

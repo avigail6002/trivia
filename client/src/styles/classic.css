@@ -1646,6 +1646,13 @@ a.badge.mail-gone { text-decoration: none; }
 .lc-types { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: auto 0 18px; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; }
 .lc-types li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #F1F4F9; color: #33475F; font-size: .86rem; }
 .lc-types b { color: var(--navy); }
+.lc-types .lc-choice { background: #FFF1E4; } .lc-types .lc-number { background: #E6F2FC; }
+.lc-types .lc-poll { background: #F2ECFA; } .lc-types .lc-word { background: #FFF6D9; }
+.lc-types .lc-boom { background: #FFE6DC; } .lc-types .lc-mines { background: #E4F3F1; }
+/* נגיעה של קרח ואש בראש הכרטיס, דוהה לתוך הלבן */
+.list-card:not(.is-boosted) {
+  background: radial-gradient(75% 120px at 100% 0, #DDEFFC, rgba(221, 239, 252, 0)), radial-gradient(60% 110px at 0 0, #FFEBD6, rgba(255, 235, 214, 0)), #fff;
+}
 .list-card .btn { margin-top: 0; }
 /* משחקים מוכנים (בדף המשחקים) */
 /* הקפצה ופרסום: הטופס והתצוגה המקדימה */
