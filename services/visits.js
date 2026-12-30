@@ -13,24 +13,38 @@ const { db } = require('../db');
 const { localDate } = require('../tz');
 const settings = require('./settings');
 const multi = require('./multi');
+const net = require('node:net');
 const { countryOf } = require('./geo');
+
+// הכתובת של הגולש, לזיהוי המדינה בלבד. שרת האחסון עלול להוסיף אחריה את הכתובות של תחנות הביניים שלו (למשל בהולנד),
+// ולכן לוקחים את הכתובת הציבורית הראשונה ברשימה. אפשר לזייף אותה – לא להשתמש בה להגבלת ניסיונות או להרשאות
+const PRIVATE = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80)/i;
+function visitorIp(req) {
+  const list = String(req.get('x-forwarded-for') || '').slice(0, 500).split(',').map((s) => s.trim().replace(/^::ffff:/i, ''));
+  return list.find((ip) => net.isIP(ip) && !PRIVATE.test(ip)) || req.ip;
+}
 const PAGES = require('../shared/visit-pages.json');
 
 const BOT = /bot|crawl|spider|slurp|preview|scan|monitor|uptime|curl|wget|python|java\/|go-http|node|axios|headless|lighthouse|facebookexternalhit|whatsapp|telegram|pingdom|^$/i;
 // שמות הבוטים המוכרים. תצוגה מקדימה = מישהו שלח קישור לאתר, והאפליקציה הכינה לו תמונה וכותרת
 const BOTS = [
-  [/Google-InspectionTool|Googlebot|GoogleOther|Storebot-Google|AdsBot-Google|Mediapartners-Google/i, 'Google'], [/bingbot|BingPreview|adidxbot/i, 'Bing'],
-  [/GPTBot|OAI-SearchBot|ChatGPT-User/i, 'ChatGPT'], [/ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai/i, 'Claude'], [/Perplexity/i, 'Perplexity'],
-  [/WhatsApp/i, 'תצוגה מקדימה ב-WhatsApp'], [/TelegramBot/i, 'Telegram, תצוגה מקדימה'], [/facebookexternalhit|meta-external/i, 'Facebook, תצוגה מקדימה'],
-  [/Applebot/i, 'Apple'], [/YandexBot|YandexImages/i, 'Yandex'], [/DuckDuckBot|DuckAssistBot/i, 'DuckDuckGo'], [/Slurp/i, 'Yahoo'], [/Amazonbot/i, 'Amazon'], [/Bytespider/i, 'ByteDance'],
+  [/Google-InspectionTool/i, 'בדיקה מ-Search Console'], [/Googlebot-Image/i, 'תמונות Google'], [/Googlebot-Video/i, 'סרטונים Google'], [/AdsBot-Google|Mediapartners-Google/i, 'פרסום Google'],
+  [/GoogleOther|Storebot-Google|Google-Read-Aloud|FeedFetcher-Google/i, 'שירות אחר של Google'], [/Googlebot/i, 'חיפוש Google'],
+  [/BingPreview/i, 'תצוגה מקדימה ב-Bing'], [/bingbot|adidxbot/i, 'חיפוש Bing'],
+  [/ChatGPT-User/i, 'מישהו שאל את ChatGPT'], [/OAI-SearchBot/i, 'חיפוש ChatGPT'], [/GPTBot/i, 'לימוד ל-ChatGPT'],
+  [/Claude-User/i, 'מישהו שאל את Claude'], [/Claude-SearchBot/i, 'חיפוש Claude'], [/ClaudeBot|anthropic-ai/i, 'לימוד ל-Claude'],
+  [/Perplexity-User/i, 'מישהו שאל את Perplexity'], [/PerplexityBot/i, 'חיפוש Perplexity'],
+  [/WhatsApp/i, 'תצוגה מקדימה ב-WhatsApp'], [/TelegramBot/i, 'תצוגה מקדימה ב-Telegram'], [/facebookexternalhit|meta-external/i, 'תצוגה מקדימה ב-Facebook'],
+  [/Applebot/i, 'חיפוש Apple'], [/YandexBot|YandexImages/i, 'חיפוש Yandex'], [/DuckDuckBot|DuckAssistBot/i, 'חיפוש DuckDuckGo'], [/Slurp/i, 'חיפוש Yahoo'],
   [/UptimeRobot|pingdom|uptime|monitor/i, 'בדיקת זמינות'], [/lighthouse|PageSpeed/i, 'בדיקת מהירות'],
   [/curl|wget|python|java\/|go-http|node|axios|headless/i, 'תוכנה אוטומטית'],
 ];
 function botOf(ua) {
   const s = String(ua || '');
-  if (!BOT.test(s)) return '';
   const known = BOTS.find(([re]) => re.test(s));
-  if (known) return known[1];
+  if (!known && !BOT.test(s)) return '';
+  // השם הטכני המדויק לידו, כמו שהבוט הציג את עצמו
+  if (known) return `${known[1]} (${s.match(known[0])[0].replace(/\/$/, '')})`;
   return s.match(/[a-z][\w.-]*(?:bot|crawler|spider|scanner)[\w-]*/i)?.[0].slice(0, 40) || 'בוט בלי שם';
 }
 const NAMES = [
@@ -185,4 +199,4 @@ function report(days = 30, today = localDate()) {
   };
 }
 
-module.exports = { record, report, list, prune, confirm, injectToken, botOf, isMine, deviceOf, sourceOf, MINE };
+module.exports = { visitorIp, record, report, list, prune, confirm, injectToken, botOf, isMine, deviceOf, sourceOf, MINE };

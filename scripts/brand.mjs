@@ -4,7 +4,7 @@
 //   client/public/favicon.svg            – אייקון הלשונית (LogoIcon)
 //   client/public/brand/logo.svg         – הלוגו כקובץ (Logo7Boom, בלי אנימציה)
 //   ואם @resvg/resvg-js מותקן, גם תמונות PNG:
-//   client/public/favicon-32.png, favicon.ico (16/32/48), apple-touch-icon.png (180), icon-512.png (תמונת השיתוף)
+//   client/public/favicon-32/96/192.png, favicon.ico (16/32/48), apple-touch-icon.png (180), icon-512.png (תמונת השיתוף)
 //
 // הלוגו שבראש המיילים לא נוצר כאן: בוחרים אותו בניהול (ניהול מערכת ← מיילים) – הטקסט "7-בום" או תמונה שמעלים.
 //
@@ -98,6 +98,8 @@ if (typeof raster !== 'function') {
 } else {
   const icon = (size) => raster(svgs.icon(size), { width: size });
   out('favicon-32.png', icon(32));
+  out('favicon-96.png', icon(96));    // גוגל: מעל 48 פיקסלים, בכפולות של 48
+  out('favicon-192.png', icon(192));
   out('apple-touch-icon.png', icon(180));
   out('icon-512.png', icon(512));
   out('favicon.ico', icoFromPngs([16, 32, 48].map((size) => ({ size, data: icon(size) }))));

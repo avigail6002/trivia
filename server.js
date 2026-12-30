@@ -246,7 +246,7 @@ app.get('/{*splat}', async (req, res) => {
   // מונה הכניסות: רק דפים ציבוריים קיימים, ובלי המנהלת. תקלה בספירה לא מפילה את הדף
   if (page.status === 200 && head && !req.session?.admin && req.method === 'GET' && !/prefetch|prerender/.test(req.get('sec-purpose') || req.get('purpose') || '')) {
     try {
-      const token = visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host'),
+      const token = visits.record({ path: head.path, ip: visits.visitorIp(req), ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host'),
         account: require('./middleware/auth').accountOf(req.session)?.id, mine: visits.isMine(req.headers.cookie) });
       html = visits.injectToken(html, token);
     } catch (err) { console.error('visits', err); }
