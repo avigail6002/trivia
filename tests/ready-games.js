@@ -265,7 +265,7 @@ async function run() {
     const pub = async (u) => { const x = await fetch(BASE + u); return { status: x.status, data: await x.json().catch(() => null) }; };
     const all = (await admin.get('/api/admin/ideas')).data;
     const tu = all.find((p) => p.title === 'טריוויה לט"ו בשבט');
-    const cp = all.find((p) => p.title === 'משחק לזוג');
+    const cp = all.find((p) => p.title === 'משחק לשניים');
     check('המשחקים המוכנים נכנסו כבויים', tu && cp && !tu.active && !cp.active && tu.question_count === 12 && cp.question_count === 10, [tu, cp]);
     check('כבוי – לא מפורסם ולא נגיש', (await pub('/api/public/promos')).data.length === 0 && (await pub(`/api/public/promos/${cp.id}`)).status === 404);
     check('בלי משחק מפורסם – אין דף משחקים', (await pub('/api/public/landing')).data.has_promos === false && (await pub('/ready-games')).status === 404);
@@ -402,11 +402,11 @@ async function run() {
 
     // דף המחירים: התנסות חינם, ומשחק מוכן שחינם לשניים
     await admin.put('/api/admin/settings', { trial_enabled: true, trial_players: 2 });
-    const cp = all.find((p) => p.title === 'משחק לזוג');
+    const cp = all.find((p) => p.title === 'משחק לשניים');
     await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
     let l = await pub('/api/public/landing');
     check('בדף המחירים כרטיס חינמי אחד: ההתנסות', l.trial_players === 2 && l.free_games === undefined, l);
-    check('המשחק לזוג נשאר חינם לשניים', (await admin.get('/api/admin/ideas')).data.find((p) => p.id === cp.id).free_players === 2);
+    check('המשחק לשניים נשאר חינם לשניים', (await admin.get('/api/admin/ideas')).data.find((p) => p.id === cp.id).free_players === 2);
   }
 
   // כותרת משותפת לכמה משחקים

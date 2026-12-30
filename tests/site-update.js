@@ -1,5 +1,5 @@
 // בדיקת: לוגו אישי למשחק (העלאה, שמירה, מסך, משחק מוכן), מפתח עוגיות אקראי בייצור, מצב ייצור ב-Railway,
-// והעדכון החד-פעמי של הבלוג (מאמר לזוגות + שבע ברכות) באתר שכבר פעל. מסד זמני ופורט 3921 – לא נוגע במסד האמיתי
+// והעדכון החד-פעמי של הבלוג (מאמר לשניים + שבע ברכות) באתר שכבר פעל. מסד זמני ופורט 3921 – לא נוגע במסד האמיתי
 // הפעלה: node tests/site-update.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -105,6 +105,10 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     db.prepare("UPDATE blog_posts SET content = ?, updated = '2026-12-26' WHERE slug = 'sheva-brachot-trivia'").run(old);
     db.prepare("DELETE FROM blog_posts WHERE slug = 'trivia-for-couples'").run();
     db.prepare("DELETE FROM app_settings WHERE key = 'blog_rev_2026_12_27'").run();
+    // ניסוח ישן בתוכן קיים (services/wording.js)
+    const pk = db.prepare("SELECT id FROM idea_packs WHERE title = 'משחק לשניים'").get().id;
+    db.prepare("UPDATE idea_packs SET title = 'משחק לזוג', promo = '{\"title\":\"חינם לזוג\",\"text\":\"הזוג שלי\"}' WHERE id = ?").run(pk);
+    db.prepare("DELETE FROM app_settings WHERE key = 'wording_two_1'").run();
     db.close();
 
     // ---------- ייצור ב-Railway בלי NODE_ENV ובלי SESSION_SECRET ----------
@@ -118,9 +122,11 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     check('the secret is never served', !(await (await fetch(`${BASE}/brand-assets/session-secret`)).text()).includes(secret));
     check('Railway without NODE_ENV → production (HSTS / warning)', child.log.includes('SESSION_SECRET'), child.log);
     const art = await (await fetch(`${BASE}/blog/trivia-for-couples`)).text();
-    check('existing site: couples article is live', art.includes('משחק לזוג'));
+    check('existing site: couples article is live', art.includes('משחק לשניים'));
     await stop();
     db = new DatabaseSync(DB);
+    const two = db.prepare('SELECT title, promo FROM idea_packs WHERE id = ?').get(pk);
+    check('existing site: wording replaced, the rest kept', two.title === 'משחק לשניים' && two.promo.includes('חינם לשניים') && two.promo.includes('הזוג שלי'), two);
     const now = db.prepare("SELECT content, updated FROM blog_posts WHERE slug = 'sheva-brachot-trivia'").get();
     check('existing site: old sentences replaced', pairs.every(([from]) => !now.content.includes(inJson(from))) && now.updated === '2026-12-27', now.updated);
     check('existing site: manual edits kept', now.content.includes('עריכה ידנית. '));

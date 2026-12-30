@@ -137,7 +137,7 @@ async function run() {
 
   // ---------- סימון בבחירה מרובה ----------
   const twoIds = inPack.filter((q) => q.type === 'choice').map((q) => q.id);
-  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'לשניים').length;   // בלי המשחק המוכן לזוג
+  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'לשניים').length;   // בלי המשחק המוכן לשניים
   r = await admin.post('/api/admin/library/bulk', { ids: twoIds, set: { needs_edit: 1 } });
   check('סימון כמה שאלות יחד', r.status === 200 && r.data.skipped_flag === 0 && (await flagged()) === 4, r.data);
   const kept = (await admin.get(`/api/admin/ideas/${pack.id}`)).data.questions.find((q) => q.id === twoIds[0]);
@@ -165,12 +165,12 @@ async function run() {
   check('חזרה לסדר לפי תאריך', (await blog()).join() === before.join());
   check('לקוח לא מסדר', (await A.put('/api/admin/blog/order', { ids: null })).status === 403);
 
-  // ---------- המשחק המוכן לזוג (shared/ready-library-3.json) ----------
+  // ---------- המשחק המוכן לשניים (shared/ready-library-3.json) ----------
   {
     const B = new Client();
     await B.post('/api/signup', { name: 'משפחת ב', email: 'b@test.local', password: 'password1', accept: true });
-    const cp = (await admin.get('/api/admin/ideas')).data.find((p) => p.title === 'כמה אנחנו מכירים? משחק לזוג');
-    check('המשחק לזוג נכנס, לא מפורסם וחינם לשניים', cp && !cp.active && cp.question_count === 14 && cp.free_players === 2, cp);
+    const cp = (await admin.get('/api/admin/ideas')).data.find((p) => p.title === 'כמה אנחנו מכירים? משחק לשניים');
+    check('המשחק לשניים נכנס, לא מפורסם וחינם לשניים', cp && !cp.active && cp.question_count === 14 && cp.free_players === 2, cp);
     check('לא מפורסם – לא מוצג ללקוח', !(await B.get('/api/ideas/games')).data.some((p) => p.id === cp.id));
     await admin.put(`/api/admin/ideas/${cp.id}`, { active: true });
     const card = (await B.get('/api/ideas/games')).data.find((p) => p.id === cp.id);

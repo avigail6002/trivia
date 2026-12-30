@@ -62,11 +62,11 @@ function seedOnce(key, seed, after) {
   });
 }
 
-// ניסיון חינם לשניים שעוד לא קיבל נוסח משלו – "משחק לזוג חינם" (נערך ב"מחירים וחבילות")
+// ניסיון חינם לשניים שעוד לא קיבל נוסח משלו – "משחק לשניים חינם" (נערך ב"מחירים וחבילות")
 function trialText() {
   const l = landing.get();
   if (settings.get('trial_players') === 2 && !l.text['pricing.trial.title'] && !l.text['pricing.trial.meta']) {
-    landing.save({ ...l, text: { ...l.text, 'pricing.trial.title': 'משחק לזוג חינם', 'pricing.trial.meta': 'לשני משתתפים' } });
+    landing.save({ ...l, text: { ...l.text, 'pricing.trial.title': 'משחק לשניים חינם', 'pricing.trial.meta': 'לשני משתתפים' } });
   }
 }
 
