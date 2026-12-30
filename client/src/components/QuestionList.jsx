@@ -4,7 +4,7 @@ import {
   BANK_TYPES, DIFFICULTY, MINES, MINES_TURNS, QTYPES, SCALES, baseType, fmtNum, hottestFirst, typeOf,
 } from '../admin/heat.js';
 import { HeatChip, TypeBadge } from './HeatChip.jsx';
-import CategoryMulti, { catMatch } from './CategoryMulti.jsx';
+import CategoryMulti, { ALL_CATS, catMatch } from './CategoryMulti.jsx';
 import SelectStrip from './SelectStrip.jsx';
 import BulkBar from './BulkBar.jsx';
 
@@ -109,7 +109,7 @@ const haystack = (q) => [q.text, q.word, q.answer_value, q.unit, q.category, ...
 export function useQuestionFilter(items) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
-  const [cat, setCat] = useState([]);
+  const [cat, setCat] = useState(ALL_CATS);
   const [difficulty, setDifficulty] = useState('');
   const [open, setOpen] = useState(false);
   const cats = useMemo(() => [...new Set((items || []).map((q) => q.category).filter(Boolean))].sort(), [items]);
@@ -118,7 +118,7 @@ export function useQuestionFilter(items) {
     && (!difficulty || String(q.difficulty) === difficulty) && (!s || haystack(q).includes(s))), [items, type, cat, open, difficulty, s]);
   return {
     shown,
-    on: Boolean(s || type || cat.length || difficulty || open),
+    on: Boolean(s || type || cat.list.length || difficulty || open),
     filter: { search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
   };
 }

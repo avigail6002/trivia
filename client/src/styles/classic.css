@@ -1305,6 +1305,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .cat-multi-opt:is(:hover, :focus-visible) { background: var(--gold-pale); outline: none; }
 .cat-multi-opt[aria-selected=true] { background: linear-gradient(to left, #FFF0DC, #EAF6FE); font-weight: 800; }
 .cat-multi-opt[aria-selected=true] svg { visibility: visible; }
+.cat-multi-opt.is-not[aria-selected=true] { background: #F4F6FA; color: var(--muted); }
+.cat-multi-mode { display: flex; margin-bottom: 6px; }
+.cat-multi-mode button { flex: 1 0 auto; }
 .cat-multi-opt:focus-visible { box-shadow: inset 0 0 0 2px #FFB36B; }
 @media (prefers-reduced-motion: reduce) { .cat-multi-pop { animation: none; } }
 

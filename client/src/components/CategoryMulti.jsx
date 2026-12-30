@@ -1,12 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-// סינון קטגוריות בבחירה מרובה. value: מערך הקטגוריות שנבחרו – מערך ריק = הכל (בלי סינון)
+// סינון קטגוריות בבחירה מרובה. value: { not, list } – not=false: רק הקטגוריות שברשימה, not=true: הכול חוץ מהן. רשימה ריקה = הכול
+export const ALL_CATS = { not: false, list: [] };
+// האם שאלה עוברת את הסינון. שאלה בלי קטגוריה מוצגת גם ב"הכול חוץ מ"
+export const catMatch = ({ not, list }, q) => !list.length || list.includes(q.category) !== not;
+
 export default function CategoryMulti({ categories, value, onChange, className = '' }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const pop = useRef(null);
-  const sel = value.filter((c) => categories.includes(c));
-  const all = sel.length === 0 || sel.length === categories.length;
+  const { not } = value;
+  const sel = value.list.filter((c) => categories.includes(c));
+  const all = sel.length === 0;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -50,11 +55,10 @@ export default function CategoryMulti({ categories, value, onChange, className =
     return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
   }, [open]);
 
-  // בלי בחירה מוצגות כולן. לחיצה על קטגוריה מציגה רק אותה, ולחיצה על עוד אחת מוסיפה אותה
+  // בלי בחירה מוצגות כולן. לחיצה על קטגוריה מציגה רק אותה (או מסתירה אותה), ולחיצה על עוד אחת מוסיפה אותה
   const toggle = (c) => {
-    const base = all ? [] : sel;
-    const next = base.includes(c) ? base.filter((x) => x !== c) : [...base, c];
-    onChange(next.length === categories.length ? [] : next);
+    const next = sel.includes(c) ? sel.filter((x) => x !== c) : [...sel, c];
+    onChange({ not, list: !not && next.length === categories.length ? [] : next });
   };
 
   // חיצים, Home ו-End ברשימה – כמו בכל רשימת בחירה
@@ -67,13 +71,13 @@ export default function CategoryMulti({ categories, value, onChange, className =
     list[to].focus();
   };
   const row = (key, text, on, onClick) => (
-    <button key={key} type="button" role="option" aria-selected={on} className="cat-multi-opt" onClick={onClick}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+    <button key={key} type="button" role="option" aria-selected={on} className={`cat-multi-opt ${not && key !== '*' ? 'is-not' : ''}`} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={not && key !== '*' ? 'M6 6l12 12M18 6 6 18' : 'm5 12.5 4.5 4.5L19 7.5'} /></svg>
       <span>{text}</span>
     </button>
   );
 
-  const label = all ? 'כל הקטגוריות' : sel.length === 1 ? sel[0] : `${sel.length} קטגוריות`;
+  const label = all ? 'כל הקטגוריות' : `${not ? 'בלי ' : ''}${sel.length === 1 ? sel[0] : `${sel.length} קטגוריות`}`;
 
   return (
     <div className={`cat-multi ${className}`} ref={box}>
@@ -83,14 +87,16 @@ export default function CategoryMulti({ categories, value, onChange, className =
       </button>
       {open && (
         <div className="cat-multi-pop" ref={pop} role="listbox" aria-label="קטגוריות" aria-multiselectable="true" onKeyDown={keys}>
-          {row('*', 'כל הקטגוריות', all, () => { onChange([]); setOpen(false); })}
-          {categories.map((c) => row(c, c, !all && sel.includes(c), () => toggle(c)))}
+          <div className="cat-multi-mode seg small" role="radiogroup" aria-label="מה להציג">
+            {[[false, 'רק'], [true, 'הכול חוץ מ…']].map(([v, t]) => (
+              <button key={t} type="button" role="radio" aria-checked={not === v} className={not === v ? 'on' : ''} onClick={() => onChange({ not: v, list: sel })}>{t}</button>
+            ))}
+          </div>
+          {row('*', 'כל הקטגוריות', all, () => { onChange({ not, list: [] }); setOpen(false); })}
+          {categories.map((c) => row(c, c, sel.includes(c), () => toggle(c)))}
           {!categories.length && <span className="hint">אין קטגוריות</span>}
         </div>
       )}
     </div>
   );
 }
-
-// האם שאלה עוברת את סינון הקטגוריות
-export const catMatch = (sel, q) => !sel.length || sel.includes(q.category);

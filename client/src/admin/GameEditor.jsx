@@ -15,7 +15,7 @@ import LogoPicker from './LogoPicker.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { EditMark } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
-import CategoryMulti, { catMatch } from '../components/CategoryMulti.jsx';
+import CategoryMulti, { ALL_CATS, catMatch } from '../components/CategoryMulti.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 
 let seq = 0;
@@ -730,7 +730,7 @@ export default function GameEditor({ pack = false }) {
   // ---------- מאגר ----------
   const [poolSearch, setPoolSearch] = useState('');
   const [poolType, setPoolType] = useState('');
-  const [poolCat, setPoolCat] = useState([]); // קטגוריות שנבחרו – ריק = הכל
+  const [poolCat, setPoolCat] = useState(ALL_CATS);
   const inGame = new Set(items.map((i) => i.question_id));
   const cats = [...new Set(pool.map((q) => q.category).filter(Boolean))].sort();
   const s = poolSearch.trim();
