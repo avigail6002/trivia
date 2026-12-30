@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -51,7 +52,7 @@ export default function Tickets() {
       </div>
 
       <div className="card toolbar ticket-filters">
-        <input type="search" placeholder="חיפוש: נושא, תוכן, מייל, שם, טלפון או מספר פנייה" aria-label="חיפוש פניות" value={f.q} onChange={set('q')} />
+        <SearchField placeholder="חיפוש: נושא, תוכן, מייל, שם, טלפון או מספר פנייה" aria-label="חיפוש פניות" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
         <MultiSelect options={optionsOf(TICKET_STATUS)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" pair />
         <MultiSelect options={optionsOf(TOPICS)} value={f.topic} onChange={(topic) => setF((x) => ({ ...x, topic }))} all="כל התחומים" many="תחומים" />
         <label className="field-inline">
@@ -115,7 +116,7 @@ export default function Tickets() {
             </tbody>
           </table>
         )}
-        {data && <LoadMore {...paged} count={data.items.length} />}
+        {data && <LoadMore {...paged} count={data.items.length} total={data.total} />}
       </div>
     </>
   );

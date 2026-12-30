@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import SelectStrip from '../components/SelectStrip.jsx';
@@ -248,7 +249,7 @@ export default function Players() {
             value={inGames} onChange={(v) => show('mine', v)} all="כל המשחקים שלי" many="משחקים" />
         )}
         <MultiSelect options={optionsOf({ new: oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו', old: oneGame ? 'התקשרו' : 'שיחקו' })} value={status} onChange={setStatus} all="כל השחקנים" many="שחקנים" pair />
-        <input type="search" placeholder="חיפוש לפי שם, כינוי או טלפון…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SearchField placeholder="חיפוש לפי שם, כינוי או טלפון…" value={search} onChange={setSearch} found={shown.length} />
       </div>
 
       {notice && (

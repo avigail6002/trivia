@@ -1,3 +1,4 @@
+import SearchField from './SearchField.jsx';
 import { useMemo, useState } from 'react';
 import { optLabel } from '../admin/optLabel.js';
 import {
@@ -119,15 +120,15 @@ export function useQuestionFilter(items) {
   return {
     shown,
     on: Boolean(s || type || !isAll(cat) || !isAll(difficulty) || open),
-    filter: { search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
+    filter: { found: shown.length, search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
   };
 }
 
-// שורת הסינון. children – מסננים נוספים של המסך (למשל משחק או רשימה)
-export function QuestionToolbar({ filter: f, plain = false, children }) {
+// שורת הסינון. found – כמה מוצגות, אם המסך מסנן עוד. children – מסננים נוספים של המסך (למשל משחק או רשימה)
+export function QuestionToolbar({ filter: f, plain = false, found, children }) {
   return (
     <div className={plain ? 'toolbar compact' : 'card toolbar'}>
-      <input type="search" placeholder="חיפוש בשאלות ובתשובות…" aria-label="חיפוש בשאלות ובתשובות" value={f.search} onChange={(e) => f.setSearch(e.target.value)} />
+      <SearchField placeholder="חיפוש בשאלות ובתשובות…" aria-label="חיפוש בשאלות ובתשובות" value={f.search} onChange={f.setSearch} found={found ?? f.found} />
       <div className="seg" role="radiogroup" aria-label="סוג">
         {[['', 'הכול'], ...BANK_TYPES.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
           <button

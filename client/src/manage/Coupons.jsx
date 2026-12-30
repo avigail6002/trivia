@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -115,7 +116,7 @@ export default function Coupons() {
       </div>
 
       <div className="card toolbar">
-        <input type="search" placeholder="חיפוש לפי קוד, הערה או מייל מורשה" aria-label="חיפוש קופונים" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchField placeholder="חיפוש לפי קוד, הערה או מייל מורשה" aria-label="חיפוש קופונים" value={q} onChange={setQ} found={shown.length} />
         <MultiSelect options={Object.entries(STATE).map(([value, s]) => ({ value, label: s.label }))} value={stateFilter} onChange={setStateFilter} all="כל המצבים" many="מצבים" />
         <span className="sub-note">{shown.length} מתוך {items.length}</span>
         {onlyId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({})}>הצגת כל הקופונים</button>}

@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
@@ -63,7 +64,7 @@ export default function Customers() {
         </div>
       </div>
       <div className="card toolbar">
-        <input type="search" placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוחות" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchField placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוחות" value={q} onChange={setQ} found={paged.data?.total} />
         <div className="field-inline sort-pick">
           <span aria-hidden="true">מיון לפי</span>
           <select value={sort.k} onChange={(e) => setSort({ k: e.target.value, dir: firstDir(e.target.value) })} aria-label="מיון הלקוחות לפי">

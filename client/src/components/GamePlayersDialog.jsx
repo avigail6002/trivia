@@ -1,3 +1,4 @@
+import SearchField from './SearchField.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -319,7 +320,7 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
                   <MultiSelect options={srcOptions.map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${people(countOf(g))})` }))} value={src} onChange={setSrc}
                     disabled={!srcOptions.length} all={!srcGames ? 'טוען משחקים…' : srcOptions.length ? 'כל המשחקים' : 'אין משחקים אחרים עם שחקנים'} many="משחקים" />
                 </div>
-                <input type="search" id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={(e) => setQ(e.target.value)} />
+                <SearchField id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={setQ} found={matching.length} />
               </div>
               {matching.length > 0 && (
                 <label className="check-line gp-all">

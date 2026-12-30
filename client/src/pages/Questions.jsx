@@ -147,7 +147,7 @@ export default function Questions() {
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setSameText(null)}>✕ חזרה לכל המאגר</button>
         </div>
       ) : (
-      <QuestionToolbar filter={filter}>
+      <QuestionToolbar filter={filter} found={items.length}>
         {(dupSum.texts > 0 || repeats) && (
           <button
             type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}

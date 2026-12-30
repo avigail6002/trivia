@@ -3,6 +3,7 @@
 // הכול בתוך המאגר של חשבון אחד, ובלי העתקים השמורים של שאלות ששוחקו (history_of – services/questions.js, keepPlayed)
 const { db } = require('../db');
 const Q = require('./questions');
+const { canon } = require('./packTags');   // קטגוריה בשם ישן ("כללי") היא אותה קטגוריה
 
 // טביעת התוכן: כל מה שנשמר בשאלה, אחרי הנרמול של השמירה – בלי מזהה, בעלים, זמן יצירה ומשחקים.
 // שתי שאלות עם אותה טביעה – זהות לגמרי (נוסח, סוג, תשובות, קטגוריה, קושי, זמנים, מדיה והגדרות)
@@ -98,8 +99,8 @@ function merge({ ownerId, ids = null, by = null, reason = 'customer' }) {
 // השאלה באותו נוסח, סוג וקטגוריה שכבר במאגר, גם אם נערכה מאז – קבלה חוזרת של משחק מוכן משתמשת בגרסה הערוכה ולא מוסיפה עותק.
 // needInt – הפריט משוחק כבום: התשובה חייבת להיות מספר שלם
 function findEdited(q, ownerId, skip = new Set(), needInt = false) {
-  const hit = db.prepare(`SELECT id, answer_value FROM questions WHERE history_of IS NULL AND owner_id IS ? AND text = ? AND type = ? AND COALESCE(category, '') = ? ORDER BY id`)
-    .all(ownerId ?? null, q.text, q.type, q.category || '').find((r) => !skip.has(r.id) && (!needInt || Number.isInteger(r.answer_value)));
+  const hit = db.prepare(`SELECT id, answer_value, category FROM questions WHERE history_of IS NULL AND owner_id IS ? AND text = ? AND type = ? ORDER BY id`)
+    .all(ownerId ?? null, q.text, q.type).find((r) => !skip.has(r.id) && canon(r.category) === canon(q.category) && (!needInt || Number.isInteger(r.answer_value)));
   return hit ? hit.id : null;
 }
 

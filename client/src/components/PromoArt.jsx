@@ -7,7 +7,7 @@ const file = (name) => FILES[`../assets/season/${name}.webp`];
 // הרקע של כרטיס פרסום, לפי העיצוב שנבחר בניהול (services/ideas.js – PROMO_THEMES). קישוט בלבד – aria-hidden
 const FAMILIES = [
   { label: 'בום ונצנצים', themes: [['spark', 'אש ובום'], ['boom', 'בום של אש וקרח'], ['sparkle', 'נצנצי זהב'], ['frost', 'נצנצי קרח'], ['stars', 'שמי כוכבים'], ['candles', 'נרות']] },
-  { label: 'לזוג', themes: [['rings', 'אש וקרח לשניים'], ['gold', 'טבעות זהב']] },
+  { label: 'לשניים', themes: [['rings', 'אש וקרח לשניים'], ['gold', 'טבעות זהב']] },
   { label: 'פרחים וטבע', themes: [['blossom', 'שקדייה פורחת'], ['tulips', 'צבעונים'], ['sea', 'זריחה בים'], ['brook', 'מפל ונחל'], ['autumn', 'סתיו'], ['snow', 'חורף לבן']] },
   { label: 'חפצים קלאסיים', themes: [['chess', 'שחמט וחשיבה'], ['books', 'ספרים לאור הנר'], ['clocks', 'נגד השעון'], ['science', 'מדע וגילויים'], ['mystery', 'תיבת החידות'], ['voyage', 'יוצאים לטיול'], ['table', 'שולחן חג'], ['party', 'שמחה ומסיבה'], ['toys', 'משחקי ילדים'], ['harvest', 'סלסלת פירות']] },
 ];

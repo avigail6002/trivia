@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -219,7 +220,7 @@ export default function MailLog() {
       )}
 
       <div className="card toolbar ticket-filters">
-        <input type="search" placeholder="חיפוש: מייל, שם, נושא, תוכן או מספר פנייה" aria-label="חיפוש מיילים" value={f.q} onChange={set('q')} />
+        <SearchField placeholder="חיפוש: מייל, שם, נושא, תוכן או מספר פנייה" aria-label="חיפוש מיילים" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
         <MultiSelect options={MAIL.templates.map((t) => ({ value: t.id, label: t.title }))} value={f.template} onChange={(template) => setF((x) => ({ ...x, template }))} all="כל סוגי המיילים" many="סוגי מיילים" />
         <MultiSelect options={[{ value: 'customer', label: 'מיילים ללקוחות' }, { value: 'internal', label: 'מיילים אלייך (התראות ובדיקות)' }]} value={f.audience} onChange={(audience) => setF((x) => ({ ...x, audience }))} all="ללקוחות ואלייך" many="נמענים" pair />
         <MultiSelect options={optionsOf(archive ? ARCHIVE_STATUS : STATUS_FILTER)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" />

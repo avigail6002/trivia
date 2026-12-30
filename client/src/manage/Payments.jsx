@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -104,7 +105,7 @@ export function ManualPaymentDialog({ open, onClose, onSaved, presetAccount = nu
         ) : (
           <div className="field">
             <label htmlFor="mp-account">לקוח</label>
-            <input type="search" placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוח" value={find} onChange={(e) => setFind(e.target.value)} />
+            <SearchField placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוח" value={find} onChange={setFind} found={matches.length} />
             <select id="mp-account" required value={f.account_id} onChange={(e) => setF((x) => ({ ...x, account_id: e.target.value, game_id: '' }))} size={Math.min(6, Math.max(matches.length, 2))}>
               {matches.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.email}</option>)}
             </select>

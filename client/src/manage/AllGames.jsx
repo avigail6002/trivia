@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
@@ -48,8 +49,8 @@ export default function AllGames() {
       )}
 
       <div className="card toolbar">
-        <input type="search" placeholder="חיפוש: שם או מספר משחק, לקוח, קוד קופון, אסמכתא" aria-label="חיפוש משחקים"
-          value={q} onChange={(e) => onSearch(e.target.value)} />
+        <SearchField placeholder="חיפוש: שם או מספר משחק, לקוח, קוד קופון, אסמכתא" aria-label="חיפוש משחקים"
+          value={q} onChange={onSearch} found={data ? (pay ? data.counts[pay] || 0 : data.total) : undefined} />
         <MultiSelect options={['draft', 'live', 'ended'].map((s) => ({ value: s, label: STATUS[s] || s }))} value={status} onChange={setStatus} all="כל הסטטוסים" many="סטטוסים" />
         <label className="field-inline">
           <span>חודש יצירה</span>

@@ -7,6 +7,7 @@ const multi = require('./multi');
 const { db } = require('../db');
 const Q = require('./questions');
 const dups = require('./duplicates');
+const packTags = require('./packTags');
 const { localDate } = require('../tz');
 
 const KINDS = ['list', 'game'];
@@ -28,6 +29,7 @@ const toPack = (r) => (r ? {
   source_game_id: r.source_game_id ?? null,
   boosted: Boolean(r.boosted), boost_until: r.boost_until ?? null, boost_label: r.boost_label || '',
   home: Boolean(r.home), on_home: Boolean(r.on_home), promo: parseObj(r.promo), free_players: r.free_players || 0,
+  tags: r.kind === 'game' ? packTags.read(parseObj(r.promo).tags) : null,
   created_at: r.created_at, question_count: r.question_count ?? undefined, ...typeCounts(r.type_counts),
 } : null);
 
@@ -80,7 +82,7 @@ function validatePack(body = {}, current = null) {
   const p = {
     title: String(pick('title', '')).trim(),
     description: String(pick('description', '') ?? '').trim().slice(0, 1000),
-    category: String(pick('category', '') ?? '').trim().slice(0, 60),
+    category: packTags.canon(pick('category', '')).slice(0, 60),
     active: pick('active', true) ? 1 : 0,
     sort: body.sort === undefined && !current ? null : Number(pick('sort', 0)) || 0,   // null – רשימה חדשה: בסוף הסדר
     kind: KINDS.includes(pick('kind', 'list')) ? pick('kind', 'list') : 'list',
@@ -176,6 +178,15 @@ function setCover(id, cover) {
   return getPack(pack.id);
 }
 
+// התגיות של כמה משחקים יחד: [{ id, topic, who }] (services/packTags.js)
+function setTags(items) {
+  const list = (Array.isArray(items) ? items : []).map((x) => ({ pack: getPack(x?.id), tags: packTags.read(x) }));
+  if (!list.length || list.some((x) => x.pack?.kind !== 'game')) throw fail('המשחק לא נמצא. רעננו את הדף ונסו שוב');
+  const save = db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?');
+  inTx(() => list.forEach(({ pack, tags }) => save.run(JSON.stringify({ ...pack.promo, tags }), pack.id)));
+  return list.length;
+}
+
 const lastSort = (kind) => db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM idea_packs WHERE kind = ?').get(kind).s;
 
 function createPack(p, { settings = {}, sourceGameId = null } = {}) {
@@ -200,7 +211,8 @@ function nextSort(packId) {
 }
 
 // mode – רק בשאלת מספר / מילה (boom | individual | team), אחרת NULL
-function insertIdea(packId, q, sort = null, chapter = null, mode = null) {
+function insertIdea(packId, item, sort = null, chapter = null, mode = null) {
+  const q = { ...item, category: packTags.canon(item.category) };
   // שאלה שנוספת לסוף משחק מוכן עם פרקים – בפרק האחרון (פריט בלי פרק היה מבטל את החלוקה)
   if (sort == null && chapter == null) chapter = db.prepare('SELECT chapter FROM idea_questions WHERE pack_id = ? ORDER BY sort DESC, id DESC LIMIT 1').get(Number(packId))?.chapter ?? null;
   const m = (q.type === 'number' || q.type === 'word') && Q.MODES.includes(mode) ? mode : null;
@@ -210,7 +222,8 @@ function insertIdea(packId, q, sort = null, chapter = null, mode = null) {
 }
 
 // עדכון הפריט (האופן שלו נשאר; שינוי לסוג שאינו מספר / מילה – האופן נמחק)
-function updateIdea(id, q) {
+function updateIdea(id, item) {
+  const q = { ...item, category: packTags.canon(item.category) };
   const changes = db.prepare(`UPDATE idea_questions SET ${Q.COLUMNS.map((c) => c + ' = ?').join(', ')} WHERE id = ?`)
     .run(...Q.valuesFor('idea_questions', id, q), Number(id)).changes;
   if (q.type !== 'number' && q.type !== 'word') db.prepare('UPDATE idea_questions SET mode = NULL WHERE id = ?').run(Number(id));
@@ -268,7 +281,7 @@ function addToPack(packId, questionIds) {
 // any – המנהלת, מתוך הניהול: גם ממשחקים מוכנים וגם ממה שעוד לא פורסם
 function copyToBank(questionIds, ownerId, { any = false } = {}) {
   const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const exists = db.prepare(`SELECT 1 FROM questions WHERE owner_id = ? AND text = ? AND COALESCE(category, '') = ? AND history_of IS NULL`);
+  const exists = db.prepare(`SELECT category FROM questions WHERE owner_id = ? AND text = ? AND history_of IS NULL`);
   const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ?${any ? '' : ` AND p.active = 1 AND p.kind = 'list'`}`);
   const out = { copied: 0, skipped: 0, ids: [] };
   db.exec('BEGIN');
@@ -277,7 +290,7 @@ function copyToBank(questionIds, ownerId, { any = false } = {}) {
       const row = src.get(id);
       if (!row) { out.skipped++; continue; }
       const { q, errors } = Q.validate(Q.toQuestion(row));
-      if (errors.length || exists.get(ownerId, q.text, q.category || '')) { out.skipped++; continue; }
+      if (errors.length || exists.all(ownerId, q.text).some((r) => packTags.canon(r.category) === packTags.canon(q.category))) { out.skipped++; continue; }
       out.ids.push(Q.insertQuestion(q, ownerId));
       out.copied++;
     }
@@ -539,7 +552,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverValue, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverValue, setTags, PROMO_THEMES,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   roomFor, deleteIdea, copyFromBank, addToPack, copyToBank,
 };

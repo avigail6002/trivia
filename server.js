@@ -139,6 +139,7 @@ const promos = require('./services/promos');
 require('./services/seasonSeed').run();   // המשחקים והמאמר לט"ו בשבט: נכנסים פעם אחת, כבויים, עד שהמנהלת מפעילה
 require('./services/pictureSeed').run();   // שאלות שהתשובות שלהן תמונות: נכנסות פעם אחת, כבויות
 require('./services/librarySeed').run();   // משחקים מוכנים ומאגר שאלות לפי נושאים: נכנסים פעם אחת, לא מפורסמים
+require('./services/packTags').run();   // פעם אחת: איחוד שמות הקטגוריות ותיוג המשחקים המוכנים הקיימים
 app.get('/api/public/promos', (req, res) => res.json(promos.home()));
 app.get('/api/public/promos/:id', (req, res) => {
   const card = promos.card(req.params.id);

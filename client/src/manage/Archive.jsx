@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -181,7 +182,7 @@ export default function Archive() {
       )}
 
       <div className="card toolbar ticket-filters">
-        <input type="search" placeholder="חיפוש: שם, מייל, טקסט, קוד או מספר" aria-label="חיפוש בארכיון" value={f.q} onChange={set('q')} />
+        <SearchField placeholder="חיפוש: שם, מייל, טקסט, קוד או מספר" aria-label="חיפוש בארכיון" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
         {!['mail', 'payment'].includes(tab) && (
           <MultiSelect options={optionsOf(REASON)} value={f.reason} onChange={(reason) => setF((x) => ({ ...x, reason }))} all="כל המחיקות" many="סוגי מחיקה" />
         )}

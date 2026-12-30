@@ -477,7 +477,30 @@ async function run() {
       const hits = (q) => list.filter((p) => find.matches(find.searchText(p, ['שדה מוקשים']), q)).map((p) => p.title).join();
       check('חיפוש: בלי גרשיים ובכל סדר', hits('בשבט טו') === 'שבעת המינים' && hits('ט״ו') === 'שבעת המינים', hits('בשבט טו'));
       check('חיפוש: אות שימוש, חינם וסוג שאלה', hits('לילדים') === 'קל וכיף' && hits('חינם') === 'קל וכיף' && hits('מוקשים').split(',').length === 3 && hits('אאא') === '');
-      check('קטגוריות: חינם בראש, ואז הגדולה', find.categoriesOf(list).map((c) => c.label).join() === 'חינם,חגים,ילדים' && list.filter((p) => find.inCategory(p, 'חגים')).length === 2);
+const T = [{ tags: { topic: ['פורים', 'חגים'], who: ['ילדים', 'משפחה'] } }, { tags: { topic: ['חגים'], who: ['משפחה'] }, free_players: 2 }, { category: 'ילדים' }, { category: 'טבע' }];
+      const n = (f) => T.filter((p) => find.fits(p, f)).length;
+      check('סינון: נושא ולמי – גם וגם', n({}) === 4 && n({ topic: 'חגים', who: 'ילדים' }) === 1 && n({ who: 'ילדים' }) === 2 && n({ topic: 'חגים', free: true }) === 1 && n({ topic: 'טבע', who: 'ילדים' }) === 0);
+      check('שורות הסינון: מהנפוצה, וקטגוריה ישנה במקומה', find.facetsOf(T, 'topic').join() === 'חגים,טבע,פורים' && find.facetsOf(T, 'who').join() === 'ילדים,משפחה');
+    }
+    // תגיות: הצעה עד לאישור, אצל הלקוח רק מה שאושר, ונשמרות גם בעריכה ובפרסום
+    {
+      const U = '/api/admin/ideas/tags';
+      const row = async () => (await admin.get('/api/admin/ideas')).data.find((p) => p.id === pack.id);
+      const cust = async () => (await A.get('/api/ideas/games')).data.find((p) => p.id === pack.id);
+      const was = await row();
+      check('תגיות: הצעה עד לאישור, והלקוח לא רואה אותה', was.tags === null && Array.isArray(was.tags_suggest.topic) && (await cust()).tags === null && !('tags_suggest' in (await cust())), was);
+      const s = await admin.put(U, { items: [{ id: pack.id, topic: ['  חגים ', 'חגים', 'ט"ו בשבט', 'טו בשבט', ''], who: ['ילדים'] }] });
+      check('תגיות: נשמרות נקיות ובלי כפילות', s.status === 200 && JSON.stringify((await row()).tags) === JSON.stringify({ topic: ['חגים', 'ט"ו בשבט'], who: ['ילדים'] }), (await row()).tags);
+      await admin.put(`/api/admin/ideas/${pack.id}/boost`, { on: false, promo: { title: 'y' } });
+      await admin.put(`/api/admin/ideas/${pack.id}`, { title: was.title });
+      check('תגיות: נשארות אחרי עריכה ופרסום, ומגיעות ללקוח', (await cust()).tags.who.join() === 'ילדים');
+      const all = (await admin.get('/api/admin/ideas')).data;
+      const lib = (await admin.get('/api/admin/library')).data.items;
+      check('תיוג: כל משחקי הספרייה מתויגים, ובלי שמות כפולים', all.filter((p) => p.kind === 'game' && p.title !== was.title && p.tags).length >= 15
+        && !all.concat(lib).some((x) => ['זוגות', 'משפחתי', 'כללי', 'בעלי חיים'].includes(x.category)), [...new Set(lib.map((q) => q.category))]);
+      await admin.put(U, { items: [{ id: pack.id, topic: ['כללי'], who: ['משפחתי', 'זוגות', 'משפחה'] }] });
+      check('תגית בשם אחר נשמרת בשם הקבוע', JSON.stringify((await row()).tags) === JSON.stringify({ topic: ['ידע כללי'], who: ['משפחה', 'לשניים'] }), (await row()).tags);
+      check('תגיות: רק למנהלת, ורק למשחק קיים', [401, 403].includes((await A.put(U, { items: [{ id: pack.id, topic: [] }] })).status) && (await admin.put(U, { items: [{ id: 99999 }] })).status === 400 && (await admin.put(U, {})).status === 400);
     }
     // שאלות שחוזרות ברשימה: רק עותק זהה לגמרי נחשב מיותר, והוותיקה נשארת
     {

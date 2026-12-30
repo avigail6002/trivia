@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
@@ -43,7 +44,7 @@ export default function AuthLog() {
       )}
 
       <div className="card toolbar">
-        <input type="search" placeholder="חיפוש לפי מייל, שם או כתובת IP" aria-label="חיפוש ביומן" value={f.q} onChange={set('q')} />
+        <SearchField placeholder="חיפוש לפי מייל, שם או כתובת IP" aria-label="חיפוש ביומן" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={paged.data?.total} />
         <MultiSelect options={optionsOf(AUTH_KIND)} value={f.kind} onChange={(kind) => quick({ kind })} all="כל הפעולות" many="פעולות" />
         <MultiSelect options={[{ value: '1', label: 'הצליח' }, { value: '0', label: 'נכשל' }]} value={f.ok} onChange={(ok) => quick({ ok })} all="הצליח ונכשל" many="תוצאות" pair />
         <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>

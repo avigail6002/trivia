@@ -162,7 +162,14 @@ textarea { resize: vertical; min-height: 70px; }
 .row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 20px; }
-.toolbar input[type=search] { flex: 1; min-width: 220px; }
+.toolbar .search-field { flex: 1; min-width: 220px; }
+/* שדה חיפוש עם מספר התוצאות (SearchField.jsx) */
+.search-field { display: flex; align-items: center; gap: 0 12px; min-width: 0; }
+.search-field input { flex: 1 1 0; width: 100%; min-width: 0; }
+.search-n { flex: none; font-size: .95rem; font-weight: 600; color: #4B586B; white-space: nowrap; }
+.search-n:empty { display: none; }
+@media (max-width: 760px) { .search-field { flex-wrap: wrap; } .search-field input { flex: 1 1 100%; } .search-n { padding: 5px 4px 0; } }   /* בטלפון: מתחת לשדה */
+.search-field.is-short { width: 240px; max-width: 100%; }
 .toolbar select { width: auto; min-width: 150px; max-width: 100%; }
 
 /* ---------- טבלה ---------- */
@@ -531,8 +538,8 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 
 /* לוח המנחה: חיפוש שחקן */
 .hp-search { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.hp-search input { flex: 1; min-width: 0; padding: 5px 10px; font-size: .88rem; }
-.hp-search .hint { margin: 0; white-space: nowrap; }
+.hp-search .search-field { flex: 1; }
+.hp-search input { padding: 5px 10px; font-size: .88rem; }
 
 /* במאגר: שאלה שהנוסח שלה כבר במשחק */
 .dup-note { display: block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: .8rem; text-align: start; cursor: pointer; border: 1px solid; }
@@ -1336,6 +1343,23 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .cat-multi-opt.is-all { margin-bottom: 13px; }
 .cat-multi-opt.is-all::after { content: ''; position: absolute; inset: auto 12px -7px; height: 1px; background: var(--line); }
 .cat-multi-group { display: block; padding: 10px 12px 4px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+/* בחירת תגיות (TagPicker.jsx): אותו כפתור ואותה רשימה, ובסופה תגית חדשה */
+.tag-pick { display: block; }
+.tag-pick .cat-multi-btn { width: 100%; max-width: none; }
+.tag-pick .is-empty > span { color: var(--muted); font-weight: 400; }
+.tag-new { display: flex; gap: 6px; margin-top: 8px; padding: 9px 6px 4px; border-top: 1px solid var(--line); }
+.tag-new input { flex: 1; min-width: 0; width: 130px; min-height: 38px; padding: 4px 10px; }
+.tags-table { display: grid; gap: 0; }
+.tags-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.tags-row.is-head { padding: 0 0 8px; border: 0; color: var(--muted); font-weight: 700; font-size: .92rem; }
+.tags-row b { color: var(--navy); }
+.tags-row small { display: block; margin-top: 2px; color: #B4530A; font-weight: 600; }
+dialog.tags-dialog { width: min(900px, 96vw); }
+@media (max-width: 700px) { .tags-row { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 14px 0; } .tags-row.is-head { display: none; } }
+.pack-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 120px; }
+.pack-tags .is-who { background: #FFF4EA; border-color: #FBD9BC; color: #8A3F07; }
+.tags-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; }
+.tags-wait p { margin: 0; }
 .cat-multi-btn:disabled { opacity: .6; cursor: default; }
 .cat-multi-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-multi { max-width: 100%; }
@@ -1752,7 +1776,9 @@ a.badge.mail-gone { text-decoration: none; }
 @media (min-width: 761px) { .table .row-group td { border-top: 1px solid #EBDCCB; } .row-in-group.is-last > td { border-bottom: 2px solid #E3E7EE; } }
 .group-photo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 26px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .group-photo h3 { margin: 0 0 4px; }
-.group-photo .cover-pick { margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); max-height: 380px; overflow-y: auto; }
+.group-photo .cover-gallery [data-group] { scroll-margin-top: 40px; }
+.group-photo .cover-gallery { margin-top: 14px; max-height: 380px; overflow-y: auto; }
+.group-photo .cover-pick { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 .group-photo .ln-root { min-height: 0; background: none; }
 @media (max-width: 860px) { .group-photo { grid-template-columns: minmax(0, 1fr); } .group-photo > .ln-root { order: -1; justify-self: center; } }
 .table .pack-split td { padding: 18px 14px 8px; color: var(--muted); font-size: .95rem; text-align: start; }
@@ -2939,6 +2965,10 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .pack-thumb { position: relative; float: inline-start; width: 92px; aspect-ratio: 360 / 176; margin-inline-end: 12px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; cursor: pointer; background: #14233F; }
 .pack-thumb img, .cover-pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pack-thumb span { position: absolute; inset: auto 0 0; padding: 1px 0 2px; background: rgba(11,20,36,.78); color: #fff; font-size: .8rem; font-weight: 700; }
+.cover-gallery h3 { margin: 22px 4px 8px; font-size: 1.08rem; }
+.cover-gallery [data-group] { scroll-margin-top: 86px; }
+.cover-jump { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; padding: 8px 4px; background: #fff; box-shadow: 0 -26px 0 #fff; }
+.cover-jump .chip-btn { flex: none; }
 .cover-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 4px; }
 .cover-pick button { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #fff; color: var(--navy); box-shadow: 0 0 0 1px #D8DEE8; font: 700 .92rem var(--font-body, inherit); }
 .cover-pick img { aspect-ratio: 360 / 176; height: auto; }
@@ -2977,19 +3007,28 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .games-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .games-empty p { flex: 1 1 320px; margin: 0; text-wrap: pretty; }
 
-/* חיפוש במשחקים המוכנים: תיבה, ומתחתיה הקטגוריות. הבחירה כמו בטאבים – לבן עם קו צבעוני */
+/* חיפוש במשחקים המוכנים: תיבה, ומתחתיה שורת נושא ושורת "למי". הבחירה כמו בטאבים – לבן עם קו צבעוני */
 .ready-find { display: grid; gap: 14px; min-width: 0; }
-.ready-find input { width: 100%; max-width: 520px; min-height: 48px; padding-inline: 46px 16px; border-radius: 99px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") right 16px center / 21px no-repeat; }
+.ready-find .search-field { flex: 0 1 520px; }
+.ready-top > .ready-cats { flex: none; }
+.ready-find input { min-height: 48px; padding-inline: 46px 16px; border-radius: 99px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") right 16px center / 21px no-repeat; }
+.ready-top { display: flex; align-items: center; gap: 12px; }
+.ready-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; }
+.ready-row > span { font: 700 1rem var(--font-head); color: var(--navy); }
 .ready-cats { display: flex; flex-wrap: wrap; gap: 6px; }
 .ready-cats button { position: relative; flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 99px; background: #E8ECF3; color: #3B4766; font: 600 .98rem var(--font-head); cursor: pointer; transition: background-color .2s; }
 .ready-cats small { margin-inline-start: 7px; font: 600 .85rem var(--font-body); color: #5B6780; }
-.ready-cats button:hover { background: #F3F5F9; }
+.ready-cats button:hover:enabled { background: #F3F5F9; }
+.ready-cats button:disabled { opacity: .42; }
 .ready-cats button[aria-pressed="true"] { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(22, 27, 46, .16); }
 .ready-cats button[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 12px 4px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); }
 .ready-cats button:focus-visible { outline: 3px solid #3EC5FF; outline-offset: 2px; }
 @media (max-width: 760px) {   /* בטלפון: שורה אחת שגוללים לצד, עד קצה המסך */
-  .ready-find input { max-width: none; }
-  .ready-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 3px 16px; }
+  .ready-find .search-field { flex: 1; }
+  .ready-top { align-items: flex-start; }
+  .ready-find .ready-top .ready-cats { margin: 0; padding: 0; }
+  .ready-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .ready-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline-end: -16px; padding: 3px 3px 4px 16px; }
 }
 
 /* משחק מוכן יחיד בשורה: כרטיס לרוחב, במקום כרטיס צר לצד שטח ריק */
@@ -3081,7 +3120,7 @@ input[type=file]::file-selector-button { min-height: 36px; margin-inline-end: 10
 
 /* אזור אישי וניהול בנייד: מסננים ברוחב מלא וכרטיסי מספרים בזוגות */
 @media (max-width: 600px) {
-  .toolbar > :is(select, .cat-multi, input[type=search]) { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .toolbar > :is(select, .cat-multi, .search-field) { flex: 1 1 100%; width: 100%; min-width: 0; }
   .toolbar .cat-multi-btn { width: 100%; max-width: none; }
   .toolbar label:has(> :is(select, input[type=date], input[type=month])) { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .toolbar label > :is(select, input[type=date], input[type=month]) { flex: none; width: 66%; min-width: 0; }

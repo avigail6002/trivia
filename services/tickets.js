@@ -287,7 +287,7 @@ const SORTS = {
 // status: open | closed. waiting: רק פניות שהלקוח כתב בהן אחרון (ממתינות למענה). topic, account, from/to (YYYY-MM-DD).
 // guest: רק פניות שנשלחו בלי חשבון.
 // page (paging.page) – עמוד אחד: מחזיר שורה אחת יותר מהעמוד (paging.result מפריד אותה). בלי page – עד 500
-function list({ q = '', status = '', topic = '', waiting = false, guest = false, account = null, from = '', to = '', sort = 'updated', page = null } = {}) {
+function list({ q = '', status = '', topic = '', waiting = false, guest = false, account = null, from = '', to = '', sort = 'updated', page = null, count = false } = {}) {
   const where = [];
   const params = [];
   const text = String(q || '').trim();
@@ -309,6 +309,7 @@ function list({ q = '', status = '', topic = '', waiting = false, guest = false,
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(from || ''))) { where.push('substr(t.created_at, 1, 10) >= ?'); params.push(from); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(to || ''))) { where.push('substr(t.created_at, 1, 10) <= ?'); params.push(to); }
   const order = SORTS[sort] || SORTS.updated;
+  if (count) return db.prepare(`SELECT COUNT(*) AS n FROM (${TICKET_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''})`).get(...params).n;
   return db.prepare(`${TICKET_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}${paging.sql(page, 500)}`)
     .all(...params).map(toTicket);
 }

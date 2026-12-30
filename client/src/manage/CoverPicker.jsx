@@ -8,15 +8,34 @@ import { COVERS, NO_COVER, coverSrc, isUpload } from '../components/PackCover.js
 export const coverOptions = (autoSrc, own, extra = [], autoName = 'אוטומטי לפי הנושא') => [
   { id: '', name: autoName, src: autoSrc }, ...extra, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc({}, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS,
 ];
-export const CoverGrid = ({ options, value, onPick }) => (
-  <div className="cover-pick" role="group" aria-label="גלריית התמונות">
-    {options.map((o) => (
-      <button key={o.id || 'auto'} type="button" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
-        <img src={o.src} alt="" loading="lazy" /><span>{o.name}</span>
-      </button>
-    ))}
-  </div>
-);
+// הגלריה בקבוצות (לפי נושא, פרחים, נוף…), ולמעלה קיצור לכל קבוצה
+export function CoverGrid({ options, value, onPick }) {
+  const box = useRef(null);
+  const groups = [...new Set(options.map((o) => o.group || ''))].map((g) => [g, options.filter((o) => (o.group || '') === g)]);
+  const names = groups.map(([g]) => g).filter(Boolean);
+  const go = (g) => box.current.querySelector(`[data-group="${g}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  return (
+    <div className="cover-gallery" ref={box}>
+      {names.length > 1 && (
+        <div className="cover-jump" role="group" aria-label="מעבר לקבוצת תמונות">
+          {names.map((g) => <button key={g} type="button" className="chip-btn" onClick={() => go(g)}>{g} <b>{options.filter((o) => o.group === g).length}</b></button>)}
+        </div>
+      )}
+      {groups.map(([g, list]) => (
+        <div key={g || 'first'} data-group={g || undefined} role="group" aria-label={g || 'גלריית התמונות'}>
+          {g && <h3>{g}</h3>}
+          <div className="cover-pick">
+            {list.map((o) => (
+              <button key={o.id || 'auto'} type="button" aria-pressed={value === o.id} onClick={() => onPick(o.id)}>
+                <img src={o.src} alt="" loading="lazy" /><span>{o.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // בחירת התמונה של משחק מוכן: מהגלריה, אוטומטית לפי הנושא, או תמונה שמעלים
 export default function CoverPicker({ pack, onClose, onSaved }) {

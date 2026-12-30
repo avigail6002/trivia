@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1232,7 +1233,7 @@ export default function GameEditor({ pack = false }) {
               ))}
             </div>
           )}
-          <input type="search" placeholder="חיפוש…" value={poolSearch} onChange={(e) => setPoolSearch(e.target.value)} />
+          <SearchField placeholder="חיפוש…" value={poolSearch} onChange={setPoolSearch} found={available.length} />
           <div className="pool-filters">
             <div className="seg small">
               {[['', 'הכול'], ...GAME_TYPES.map((t) => [t, QTYPES[t].icon])].map(([v, l]) => (
@@ -1373,7 +1374,7 @@ function BoomPick({ noList = false, d, n, players, onChange, mid = false, perTea
         </label>
       )}
       {from === 'list' && (
-        <input type="search" placeholder="חיפוש שם…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 160 }} />
+        <SearchField className="is-short" placeholder="חיפוש שם…" value={q} onChange={setQ} found={players.filter((p) => (p.name || '').includes(q.trim())).length} />
       )}
       <p className="hint">{explain}{after}</p>
       {from === 'list' && (

@@ -95,7 +95,9 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
           {p.free_players > 0 && <span className="badge free-badge">חינם, עד {p.free_players} משתתפים</span>}
           {p.description && <div className="sub-note">{p.description}</div>}
         </td>
-        <td className="pack-extra">{p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
+        <td className="pack-extra">{p.tags
+          ? <span className="pack-tags">{p.tags.topic.map((t) => <span key={t} className="badge badge-cat">{t}</span>)}{p.tags.who.map((t) => <span key={t} className="badge is-who">{t}</span>)}{!p.tags.topic.length && !p.tags.who.length && '—'}</span>
+          : p.category ? <span className="badge badge-cat">{p.category}</span> : '—'}</td>
         <td className="pack-extra">{p.question_count || 0}</td>
         <td>
           <label className="switch">
@@ -145,7 +147,7 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
       <h2>{title}</h2>
       <div className="card table-wrap">
         <table className="table">
-          <thead><tr><th>סדר</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>פרסום</th><th /></tr></thead>
+          <thead><tr><th>סדר</th><th>כותרת</th><th>{rows[0].kind === 'game' ? 'תגיות' : 'קטגוריה'}</th><th>שאלות</th><th>פרסום</th><th /></tr></thead>
           <tbody>
             {blocks.flatMap((block, b) => [
               b === 0 && firstOff !== 0 && <tr key="on" className="pack-split"><td colSpan={6}>מפורסמים ({live})</td></tr>,

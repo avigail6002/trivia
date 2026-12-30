@@ -688,7 +688,10 @@ router.post('/coupons/:id/send', handle(async (req) => {
 }));
 
 // ---------- רשימות רעיונות ----------
-router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false })));
+// משחק מוכן שעוד לא אושרו לו תגיות – עם הצעה (services/packTags.js)
+const packTags = require('../services/packTags');
+router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false }).map((p) => (p.kind === 'game' && !p.tags ? { ...p, tags_suggest: packTags.suggest(p) } : p))));
+router.get('/ideas/tags', handle(() => packTags.DEFAULTS));
 
 // משחק מוכן ממשחק קיים: { game_id }. אם כבר נוצר ממנו משחק מוכן – הוא מתעדכן
 router.post('/ideas/from-game', handle((req) => {
@@ -783,6 +786,13 @@ router.put('/ideas/order', handle((req) => {
   const out = ideas.setOrder(req.body && req.body.ids);
   log(req, 'idea_pack_order', '', { count: req.body.ids.length });
   return out;
+}));
+
+// התגיות של המשחקים המוכנים: { items: [{ id, topic: [], who: [] }] }
+router.put('/ideas/tags', handle((req) => {
+  const count = ideas.setTags(req.body && req.body.items);
+  log(req, 'idea_pack_tags', count === 1 ? `idea_pack:${Number(req.body.items[0].id)}` : '', { count });
+  return { ok: true, count };
 }));
 
 // כותרת משותפת לכמה משחקים מוכנים (services/packGroups.js)
@@ -928,11 +938,11 @@ const mustTicket = (id) => {
 
 router.get('/tickets', handle((req) => {
   const page = paging.page(req.query.limit, req.query.offset);
-  const rows = tickets.list({
+  const filters = {
     q: req.query.q, status: req.query.status, topic: req.query.topic, waiting: req.query.waiting === '1', guest: req.query.guest === '1',
-    account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort, page,
-  });
-  return { ...paging.result(rows, page), counts: tickets.counts() };
+    account: req.query.account || null, from: req.query.from, to: req.query.to, sort: req.query.sort,
+  };
+  return { ...paging.result(tickets.list({ ...filters, page }), page), total: tickets.list({ ...filters, count: true }), counts: tickets.counts() };
 }));
 
 // לוח הבקרה: בקשות התשלום בהעברה שמחכות לאישור

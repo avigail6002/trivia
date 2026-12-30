@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useAuth } from '../auth.jsx';
@@ -658,12 +659,11 @@ export default function Host() {
           </div>
           {(players.length + waiting.length > 0 || pq) && (
             <div className="hp-search">
-              <input
-                type="search" value={pq} onChange={(e) => setPq(e.target.value)}
+              <SearchField
+                value={pq} onChange={setPq} found={match ? players.filter(match).length + waiting.filter(match).length : undefined}
                 placeholder="🔍 חיפוש – שם, טלפון או מס׳ אייקון" aria-label="חיפוש שחקן"
                 onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); if (pq) setPq(''); else e.currentTarget.blur(); } }}
               />
-              {match && <small className="hint">נמצאו {players.filter(match).length + waiting.filter(match).length}</small>}
             </div>
           )}
           {picking && (

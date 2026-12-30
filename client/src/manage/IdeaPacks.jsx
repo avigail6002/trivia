@@ -16,6 +16,7 @@ import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 import { ThemePicker } from '../components/PromoArt.jsx';
 import PackTable from './PackTable.jsx';
 import PackGroupForm from './PackGroupForm.jsx';
+import PackTags, { TagFields } from './PackTags.jsx';
 import { PromoCard } from '../pages/Promo.jsx';
 import '../styles/landing.css';
 
@@ -31,6 +32,7 @@ export default function IdeaPacks() {
   const [boosting, setBoosting] = useState(null);
   const [groups, setGroups] = useState([]);
   const [grouping, setGrouping] = useState(null);   // {} – כותרת חדשה
+  const [tagging, setTagging] = useState(false);
   const [wait, setWait] = useState(false);   // רק מה שעוד לא מפורסם
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -38,6 +40,7 @@ export default function IdeaPacks() {
   const show = (k) => setParams({ list: { show: 'lists' }, bank: { show: 'questions' } }[k] || {}, { replace: true });
   const mine = packs.filter((p) => p.kind === kind);
   const waiting = mine.filter((p) => !p.active).length;
+  const untagged = kind === 'game' ? mine.filter((p) => !p.tags).length : 0;
 
   const reload = useCallback(() => Promise.all([api('/api/admin/ideas'), api('/api/admin/pack-groups')]).then(([p, g]) => { setPacks(p); setGroups(g); }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { reload(); }, [reload]);
@@ -107,6 +110,7 @@ export default function IdeaPacks() {
           </p>
         </div>
         <div className="actions">
+          {kind === 'game' && mine.length > 0 && <button type="button" className="btn btn-outline" onClick={() => setTagging(true)}>תגיות</button>}
           {kind === 'game' && mine.length > 1 && <button type="button" className="btn btn-outline" onClick={() => setGrouping({})}>+ כותרת לכמה משחקים</button>}
           {kind === 'game'
             ? <button type="button" className="btn btn-primary" onClick={() => setEditing({ ...EMPTY, kind: 'game', active: false })}>+ משחק מוכן חדש</button>
@@ -121,11 +125,18 @@ export default function IdeaPacks() {
           ) : null}
         </div>
       )}
+      {untagged > 0 && (
+        <div className="card tags-wait">
+          <p><b>{untagged === 1 ? 'למשחק אחד יש תגיות מוצעות' : `ל-${untagged} משחקים יש תגיות מוצעות`}.</b> אחרי אישור, הלקוחות ימצאו לפיהן משחקים לפי נושא ולפי למי הם מתאימים.</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setTagging(true)}>מעבר ואישור</button>
+        </div>
+      )}
       {wait && mine.length > 0 && !waiting && <div className="card empty">הכול מפורסם</div>}
       <PackTable title={kind === 'game' ? 'משחקים מוכנים' : 'רשימות שאלות'} rows={wait ? mine.filter((p) => !p.active) : mine} fixed={wait} onReorder={reorder} onToggle={toggleActive} onEdit={setEditing} onCover={setCovering} onBoost={setBoosting} onRemove={remove} groups={kind === 'game' ? groups : []} onGroup={(g, photo) => setGrouping({ ...g, photo })} onUngroup={removeGroup} />
       {!mine.length && <div className="card empty">{kind === 'game' ? 'עוד אין משחקים מוכנים' : 'עוד אין רשימות שאלות'}</div>}
       <CoverPicker pack={covering} onClose={() => setCovering(null)} onSaved={reload} />
-      <PackForm item={editing} categories={[...new Set(packs.map((p) => p.category).filter(Boolean))].sort()} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
+      <PackTags open={tagging} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setTagging(false)} onSaved={() => { setTagging(false); reload(); }} />
+      <PackForm item={editing} packs={packs} categories={[...new Set(packs.map((p) => p.category).filter(Boolean))].sort()} onClose={() => setEditing(null)} onSaved={(p) => { const isNew = !editing.id; setEditing(null); if (isNew && p?.kind === 'game') navigate(`/admin/ideas/${p.id}`); else reload(); }} />
       <PackGroupForm group={grouping} groups={groups} packs={packs.filter((p) => p.kind === 'game')} onClose={() => setGrouping(null)} onSaved={() => { setGrouping(null); reload(); }} />
       <BoostForm pack={boosting} onClose={() => setBoosting(null)} onSaved={() => { setBoosting(null); reload(); }} />
     </>
@@ -259,12 +270,12 @@ function BoostForm({ pack, onClose, onSaved }) {
   );
 }
 
-function PackForm({ item, categories, onClose, onSaved }) {
+function PackForm({ item, packs, categories, onClose, onSaved }) {
   const toast = useToast();
   const [f, setF] = useState(EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (item) { setF({ ...EMPTY, ...item }); setError(''); } }, [item]);
+  useEffect(() => { if (item) { setF({ ...EMPTY, ...item, tags: item.tags || item.tags_suggest || { topic: [], who: [] } }); setError(''); } }, [item]);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   const submit = async () => {
@@ -272,6 +283,7 @@ function PackForm({ item, categories, onClose, onSaved }) {
     setBusy(true);
     try {
       const saved = item.id ? await api(`/api/admin/ideas/${item.id}`, { method: 'PUT', body }) : await api('/api/admin/ideas', { method: 'POST', body });
+      if (f.kind === 'game') await api('/api/admin/ideas/tags', { method: 'PUT', body: { items: [{ id: saved.id, ...f.tags }] } });
       toast('נשמר');
       onSaved(saved);
     } catch (err) {
@@ -296,12 +308,12 @@ function PackForm({ item, categories, onClose, onSaved }) {
         <label htmlFor="pk-desc">תיאור</label>
         <textarea id="pk-desc" maxLength={1000} value={f.description || ''} onChange={set('description')} />
       </div>
-      <div className="row">
+      {f.kind === 'game' ? <TagFields packs={packs} value={f.tags || { topic: [], who: [] }} onChange={(tags) => setF((x) => ({ ...x, tags }))} /> : <div className="row">
         <div className="field">
           <label htmlFor="pk-cat">קטגוריה</label>
           <CategoryPicker key={item?.id || item?.kind || 'none'} id="pk-cat" value={f.category || ''} categories={categories} onChange={(category) => setF((x) => ({ ...x, category }))} />
         </div>
-      </div>
+      </div>}
       <label className="check-line">
         <input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} />
         <span>מפורסם (מוצג ללקוחות)</span>
@@ -401,7 +413,7 @@ export function IdeaPackDetail() {
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setSame(null)}>✕ חזרה לכל הרשימה</button>
         </div>
       ) : pack.questions.length > 0 && (
-        <QuestionToolbar filter={filter}>
+        <QuestionToolbar filter={filter} found={items.length}>
           {dups.texts > 0 && (
             <button type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}
               title="רק שאלות שהנוסח שלהן מופיע ברשימה יותר מפעם אחת, זו מתחת לזו">⧉ חוזרות<b>{dups.texts}</b></button>

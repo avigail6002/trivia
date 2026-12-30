@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -610,7 +611,7 @@ function PressesTab({ gameId, runId, view, players }) {
     <div className="card">
       <div className="toolbar report-presses-bar">
         <MultiSelect options={players.map((p) => ({ value: String(p.id), label: p.name }))} value={who} onChange={setWho} all="כל השחקנים" many="שחקנים" />
-        <input type="search" placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchField placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={setQ} found={list.length} />
         <label className="check-line"><input type="checkbox" checked={onlyPress} onChange={(e) => setOnlyPress(e.target.checked)} /> רק הקשות ואירועים</label>
         <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק חריגות</label>
         {!runId && <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>}

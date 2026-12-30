@@ -37,8 +37,17 @@ const NAMES = {
   vacation: 'בין הזמנים', yeshiva: 'בני ישיבה', girls: 'ערב לבנות', iq: 'אינטליגנציה', geo: 'גאוגרפיה', nature: 'טבע', science: 'מדע', music: 'נגינה',
   shabbat: 'שבת', hanuka: 'חנוכה', rosh: 'ראש השנה', trophy: 'אליפות', phone: 'טלפון',
 };
+// התמונות הכלליות, לפי קבוצות (צילומים אמיתיים). כל השאר – "לפי נושא"
+const GROUPS = [
+  ['פרחים', { roses: 'ורדים', bouquet: 'זר ורדים', peony: 'אדמונית', peonies: 'אדמוניות', magnolias: 'מגנוליה', magnolia: 'ענפי מגנוליה', pinkbloom: 'פריחה ורודה', whitebloom: 'פריחה לבנה', tulips: 'צבעונים', lavender: 'לבנדר', lavenders: 'שדה לבנדר', heather: 'פריחה בערב', pinkmeadow: 'אחו ורוד', sunflower: 'חמנייה' }],
+  ['עלים וטבע', { canopy: 'עלים ירוקים', path: 'שביל ירוק', pines: 'יער בערפל', autumn: 'עלי שלכת', willow: 'עץ זהוב', snow: 'יער מושלג' }],
+  ['נוף וים', { sea: 'זריחה בים', mist: 'זריחה בערפל', dawnlake: 'אגם בבוקר', dusk: 'הרים בשקיעה', pinksky: 'עננים ורודים', bay: 'מפרץ שקט', brook: 'מפל ונחל', rainbow: 'מפל וקשת בענן', iceberg: 'אגם קרח', snowdawn: 'שלג בזריחה', dunes: 'דיונות', hills: 'גבעות ירוקות' }],
+  ['אור ונצנצים', { sparkle: 'נצנצי זהב', rosegold: 'נצנצים ורודים', icespark: 'נצנצי קרח', stars: 'שמי כוכבים', rings: 'טבעות ונרות' }],
+];
+const GROUP_OF = Object.fromEntries(GROUPS.flatMap(([g, list]) => Object.keys(list).map((id) => [id, g])));
+Object.assign(NAMES, ...GROUPS.map(([, list]) => list));
 export const COVERS = [...new Set([...Object.keys(NAMES), ...Object.keys(FILES).map((f) => f.split('/').pop().slice(0, -5))])]
-  .filter((id) => id !== NO_COVER && fileOf(id)).map((id) => ({ id, name: NAMES[id] || id, src: fileOf(id) }));
+  .filter((id) => id !== NO_COVER && fileOf(id)).map((id) => ({ id, name: NAMES[id] || id, src: fileOf(id), group: GROUP_OF[id] || 'לפי נושא' }));
 
 // cover: מה שנבחר בניהול – שם מהגלריה או תמונה שהועלתה. ריק (או תמונה שכבר לא קיימת) – לפי הנושא
 export const isUpload = (cover) => String(cover || '').startsWith('/blog-images/');

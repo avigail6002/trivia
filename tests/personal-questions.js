@@ -133,11 +133,11 @@ async function run() {
   check('הלקוח רואה את הרשימה עם הסימון', (await A.get(`/api/ideas/${list.id}`)).data.questions.filter((q) => q.needs_edit).length === 2);
   check('לקוח לא משייך', (await A.post(`/api/admin/ideas/${list.id}/questions`, { from_library_ids: [1] })).status === 403);
   const many = await admin.post('/api/admin/library/bulk', { ids: [inPack.find((q) => q.needs_edit).id], set: { difficulty: 3 } });
-  check('שינוי מרוכז לא מוריד את הסימון', many.status === 200 && (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'זוגות').length === 2, many.data);
+  check('שינוי מרוכז לא מוריד את הסימון', many.status === 200 && (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'לשניים').length === 2, many.data);
 
   // ---------- סימון בבחירה מרובה ----------
   const twoIds = inPack.filter((q) => q.type === 'choice').map((q) => q.id);
-  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'זוגות').length;   // בלי המשחק המוכן לזוג
+  const flagged = async () => (await admin.get('/api/admin/library')).data.items.filter((q) => q.needs_edit && q.category !== 'לשניים').length;   // בלי המשחק המוכן לזוג
   r = await admin.post('/api/admin/library/bulk', { ids: twoIds, set: { needs_edit: 1 } });
   check('סימון כמה שאלות יחד', r.status === 200 && r.data.skipped_flag === 0 && (await flagged()) === 4, r.data);
   const kept = (await admin.get(`/api/admin/ideas/${pack.id}`)).data.questions.find((q) => q.id === twoIds[0]);

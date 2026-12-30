@@ -1,3 +1,4 @@
+import SearchField from '../components/SearchField.jsx';
 import BoostTag from '../components/BoostTag.jsx';
 import PackCover from '../components/PackCover.jsx';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +9,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { STATUS, baseType } from '../admin/heat.js';
 import { useAuth } from '../auth.jsx';
 import GameCard from '../components/GameCard.jsx';
-import { categoriesOf, inCategory, matches, searchText } from '../components/readySearch.js';
+import { facetsOf, fits, matches, searchText, tagsOf } from '../components/readySearch.js';
 
 export { STATUS };
 
@@ -36,7 +37,7 @@ export default function Games() {
   // משחקים מוכנים (שהמנהלת פרסמה): קבלת משחק שלם בלחיצה
   const [ready, setReady] = useState([]);
   const [find, setFind] = useState('');
-  const [cat, setCat] = useState('');
+  const [by, setBy] = useState(NO_FILTER);   // הבחירה בשורות: נושא, למי, וחינם
   const [taking, setTaking] = useState(0);
   useEffect(() => { api('/api/ideas/games').then(setReady).catch(() => {}); }, []);
   const take = async (p) => {
@@ -117,12 +118,23 @@ export default function Games() {
     );
   };
 
-  // חיפוש וקטגוריות: בזמן סינון – הכרטיסים שנמצאו ברשת אחת, בלי הכותרות המשותפות
-  const cats = categoriesOf(ready);
+  // חיפוש וסינון: הכרטיסים שנמצאו ברשת אחת, בלי הכותרות המשותפות
+  const rows = [['topic', 'נושא'], ['who', 'למי']].map(([key, label]) => ({ key, label, tags: facetsOf(ready, key) })).filter((r) => r.tags.length > 1);
   const byText = find.trim() ? ready.filter((p) => matches(searchText(p, specials(p).map((x) => x[2])), find)) : ready;
-  const found = byText.filter((p) => inCategory(p, cat));
-  const filtering = Boolean(find.trim() || cat);
-  const clear = () => { setFind(''); setCat(''); };
+  const found = byText.filter((p) => fits(p, by));
+  const picked = Boolean(by.topic || by.who || by.free);
+  const filtering = Boolean(find.trim()) || picked;
+  // כמה משחקים יהיו אחרי הבחירה, יחד עם מה שכבר נבחר בשורות האחרות
+  const countOf = (change) => byText.filter((p) => fits(p, { ...by, ...change })).length;
+  const chip = (key, value, label) => {
+    const n = countOf({ [key]: value });
+    const on = by[key] === value;
+    return (
+      <button key={String(value)} type="button" aria-pressed={on} disabled={!n && !on} onClick={() => setBy((x) => ({ ...x, [key]: on ? NO_FILTER[key] : value }))}>
+        {label}<small>{n}</small>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -188,16 +200,19 @@ export default function Games() {
           </header>
           {ready.length >= SEARCH_FROM && (
             <div className="ready-find" role="search" aria-label="חיפוש במשחקים המוכנים">
-              <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="מה מחפשים? למשל: חגים, ילדים, משפחה" aria-label="חיפוש משחק מוכן" />
-              {cats.length > 1 && (
-                <div className="ready-cats" role="group" aria-label="קטגוריות">
-                  {[{ id: '', label: 'הכול' }, ...cats].map((x) => (
-                    <button key={x.id} type="button" aria-pressed={cat === x.id} onClick={() => setCat(x.id)}>
-                      {x.label}<small>{byText.filter((p) => inCategory(p, x.id)).length}</small>
-                    </button>
-                  ))}
+              <div className="ready-top">
+                <SearchField value={find} onChange={setFind} found={found.length} placeholder="מה מחפשים? למשל: פורים, חיות, מוקשים" aria-label="חיפוש משחק מוכן" />
+                {ready.some((p) => p.free_players > 0) && <div className="ready-cats">{chip('free', true, 'חינם')}</div>}
+              </div>
+              {rows.map((r) => (
+                <div key={r.key} className="ready-row" role="group" aria-labelledby={`rf-${r.key}`}>
+                  <span id={`rf-${r.key}`}>{r.label}</span>
+                  <div className="ready-cats">
+                    {chip(r.key, '', 'הכול')}
+                    {r.tags.map((t) => chip(r.key, t, t))}
+                  </div>
                 </div>
-              )}
+              ))}
               <p className="sr-only" role="status">{filtering ? (found.length === 1 ? 'נמצא משחק אחד' : `נמצאו ${found.length} משחקים`) : ''}</p>
             </div>
           )}
@@ -205,8 +220,10 @@ export default function Games() {
             : <div className="pack-cards">{ready.map(readyBlock)}</div>}
           {filtering && !found.length && (
             <div className="card games-empty">
-              <p>{cat && byText.length ? 'אין כאן משחק כזה, אבל יש בקטגוריות אחרות.' : 'לא מצאנו משחק כזה. אפשר לנסות מילה אחרת, או לבנות משחק משלך.'}</p>
-              <button type="button" className="btn btn-outline" onClick={cat && byText.length ? () => setCat('') : clear}>{cat && byText.length ? 'חיפוש בכל הקטגוריות' : 'לכל המשחקים המוכנים'}</button>
+              <p>{picked && byText.length ? 'אין כאן משחק כזה, אבל החיפוש מצא משחקים בקטגוריות אחרות.' : 'לא מצאנו משחק כזה. אפשר לנסות מילה אחרת, או לבנות משחק משלך.'}</p>
+              {picked && byText.length
+                ? <button type="button" className="btn btn-outline" onClick={() => setBy(NO_FILTER)}>חיפוש בכל הקטגוריות</button>
+                : <button type="button" className="btn btn-outline" onClick={() => { setFind(''); setBy(NO_FILTER); }}>לכל המשחקים המוכנים</button>}
             </div>
           )}
         </section>
@@ -220,6 +237,7 @@ const Count = ({ n }) => <span className="games-n" aria-label={n === 1 ? 'משח
 // מה מיוחד במשחק: רק מה שיש בו בפועל
 const SPECIALS = [['boom', '💥', 'בום לסיום'], ['mines', '💣', 'שדה מוקשים'], ['word', '🔤', 'ניחוש מילה'], ['poll', '🗳', 'סקר']];
 const specials = (p) => { const types = new Set(p.flow.map((f) => baseType(f.question.type))); return SPECIALS.filter(([t]) => types.has(t)); };
+const NO_FILTER = { topic: '', who: '', free: false };
 const SEARCH_FROM = 5;   // עד ארבעה משחקים רואים הכול במבט אחד
 
 // כרטיס של משחק מוכן: תמונת שער לפי הנושא, ומתחתיה הפרטים. מוקפץ (בניהול ← רשימות רעיונות) – עם הכיתוב שנבחר
@@ -235,7 +253,7 @@ function ReadyCard({ pack: p, inGroup = false, busy, onTake }) {
         <div className="rc-tags">
           {p.boosted && !inGroup && <BoostTag label={p.boost_label} />}
           {p.free_players > 0 && <span className="rc-free">חינם, עד {p.free_players} משתתפים</span>}
-          {p.category && <span className="rc-cat">{p.category}</span>}
+          {[...tagsOf(p).topic.slice(0, 2), ...tagsOf(p).who.slice(0, 2)].map((t) => <span key={t} className="rc-cat">{t}</span>)}
         </div>
         <h3>{p.title}</h3>
         {p.description && <p>{p.description}</p>}
