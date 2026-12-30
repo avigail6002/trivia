@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
-import { THEMES, THEME_PHOTO, ThemePicker } from '../components/PromoArt.jsx';
-import { AdSlide, PromoGroup, THEME_COVER, adPhoto } from '../pages/Promo.jsx';
-import { coverSrc, isUpload, NO_COVER } from '../components/PackCover.jsx';
-import { CoverGrid, coverOptions } from './CoverPicker.jsx';
+import { PromoGroup } from '../pages/Promo.jsx';
+import { coverSrc } from '../components/PackCover.jsx';
+import CoverField from './CoverField.jsx';
 
-// בלי בחירה: התמונה של המשחק המפורסם הראשון שנבחרה לו תמונה, ואם אין – של העיצוב (כמו services/promos.js)
-const autoCover = (games) => games.find((p) => p.active && p.promo?.cover)?.promo.cover || '';
-export const groupPhoto = (g, games) => {
-  const cover = g.cover || autoCover(games);
-  return cover === NO_COVER ? coverSrc({}, NO_COVER) : adPhoto({ name: g.title, theme: g.theme, cover });
+// בלי בחירה: התמונה של המשחק המפורסם הראשון שנבחרה לו תמונה (כמו services/promos.js), ואם אין – לפי שם הכותרת
+const auto = (g, games) => {
+  const from = games.find((p) => p.active && p.promo?.cover)?.promo;
+  return { name: g.title, cover: from?.cover || '', cover_view: from?.cover_view || null, games };
 };
+export const groupPhoto = (g, games) => coverSrc(auto(g, games), g.cover || undefined);
 
 // כותרת משותפת לכמה משחקים מוכנים (למשל "ט"ו בשבט"): כרטיס אחד בדף הבית ומקטע אחד בדף המשחקים. group: null – סגור, {} – חדשה
 export default function PackGroupForm({ group, groups, packs, onClose, onSaved }) {
@@ -21,16 +20,13 @@ export default function PackGroupForm({ group, groups, packs, onClose, onSaved }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [teases, setTeases] = useState({});
-  const [own, setOwn] = useState('');   // תמונה שהועלתה
-  const file = useRef(null);
   const photo = useRef(null);
   useEffect(() => {
     if (!group) return;
     setError('');
-    setOwn(isUpload(group.cover) ? group.cover : '');
     setF({
-      cover: group.cover || '',
-      title: group.title || '', text: group.text || '', theme: group.theme || 'spark', label: group.label || '', until: group.until || '',
+      cover: group.cover || '', cover_view: group.cover_view || null,
+      title: group.title || '', text: group.text || '', label: group.label || '', until: group.until || '',
       on: group.id ? group.on : true, home: group.id ? group.home : true, ids: (group.games || []).map((g) => g.id),
     });
   }, [group]);
@@ -69,23 +65,12 @@ export default function PackGroupForm({ group, groups, packs, onClose, onSaved }
       setBusy(false);
     }
   };
-  const upload = async (picked) => {
-    if (!picked) return;
-    setBusy(true); setError('');
-    try {
-      const body = new FormData();
-      body.append('image', picked);
-      const { cover } = await api('/api/admin/pack-groups/cover', { method: 'POST', body });
-      setOwn(cover); setF((x) => ({ ...x, cover }));
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
-  };
   const games = packs.filter((p) => f.ids.includes(p.id));
-  const photos = coverOptions(groupPhoto({ title: f.title, theme: f.theme }, games), own,
-    THEME_PHOTO[f.theme] ? [{ id: THEME_COVER, name: `לפי העיצוב: ${THEMES.find((t) => t.id === f.theme).label}`, src: THEME_PHOTO[f.theme] }] : [], 'אוטומטי');
+  const own = auto({ title: f.title.trim() }, games);
   const hidden = games.filter((p) => !p.active);
   const preview = {
-    title: f.title.trim() || 'הכותרת', text: f.text, theme: f.theme, label: f.label.trim(), name: f.title.trim() || 'הכותרת', cover: f.cover || autoCover(games),
-    games: games.map((p) => ({ id: p.id, title: p.promo?.title || p.title, text: p.promo?.text ?? p.description, cta: p.promo?.cta || '', free_players: p.free_players, questions: p.question_count || 0, tease: teases[p.id] || null })),
+    title: f.title.trim() || 'הכותרת', text: f.text, label: f.label.trim(), name: f.title.trim() || 'הכותרת', cover: f.cover || own.cover, cover_view: f.cover ? f.cover_view : own.cover_view,
+    games: games.map((p) => ({ id: p.id, title: p.promo?.title || p.title, text: p.promo?.text ?? p.description, cta: p.promo?.cta || '', free_players: p.free_players, questions: p.question_count || 0, tease: teases[p.id] || null, name: p.title, category: p.category, about: p.description, cover: p.promo?.cover || '' })),
   };
   return (
     <Modal open wide title={group.id ? `כותרת משותפת: ${group.title}` : 'כותרת לכמה משחקים'} onClose={onClose} onSubmit={submit}
@@ -137,23 +122,14 @@ export default function PackGroupForm({ group, groups, packs, onClose, onSaved }
               <small className="hint">ריק = תמיד</small>
             </div>
           </div>
-          <ThemePicker name="pg-theme" value={f.theme} onChange={set('theme')} />
         </div>
         <div className="promo-preview">
-          <p className="hint">{games.length < 2 ? 'בחרו לפחות שני משחקים כדי לראות איך זה ייראה' : 'כך זה ייראה בדף הבית. אפשר לבחור משחק ולענות'}</p>
+          <p className="hint">{games.length < 2 ? 'בחרו לפחות שני משחקים כדי לראות איך זה ייראה' : 'כך זה ייראה בדף "משחקים מוכנים". אפשר לבחור משחק ולענות'}</p>
           {games.length > 1 && <div className="ln-root"><PromoGroup promo={preview} inert /></div>}
         </div>
       </div>
-      <section className="group-photo" ref={photo} aria-labelledby="pg-photo">
-        <div>
-          <h3 id="pg-photo">התמונה בפרסומת</h3>
-          <p className="sub-note">אוטומטי: התמונה שבחרתם למשחק המפורסם הראשון שברשימה, ואם לא בחרתם לו תמונה, זו של העיצוב.</p>
-          <input ref={file} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} />
-          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => file.current?.click()}>העלאת תמונה משלי</button>
-          <CoverGrid options={photos} value={f.cover} onPick={(cover) => setF((x) => ({ ...x, cover }))} />
-        </div>
-        <div className="ln-root"><div className="pr-ad is-demo"><div className="pr-ad-box"><AdSlide promo={preview} /><span className="pr-ad-go">מה מחכה שם?</span></div></div></div>
-      </section>
+      <CoverField innerRef={photo} auto={own} promo={preview} cover={f.cover} view={preview.cover_view} onChange={(cover, view) => setF((x) => ({ ...x, cover, cover_view: view }))}
+        autoName="אוטומטי" note="אותה תמונה מופיעה בפרסומת ובדף משחקים מוכנים. אוטומטי: התמונה שבחרתם למשחק הראשון שברשימה, ואם לא בחרתם – לפי הכותרת." />
     </Modal>
   );
 }

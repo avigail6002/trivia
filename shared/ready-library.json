@@ -5,7 +5,6 @@
    "title": "ערב משפחתי כיף",
    "description": "שאלות קלילות, סקרים וצחוק, לכל הגילאים",
    "category": "משפחה",
-   "theme": "spark",
    "difficulty": 1,
    "chapters": [
     {
@@ -130,7 +129,6 @@
    "title": "שבע ברכות",
    "description": "משחק לשולחן של שמחה: פסוקים, סקרים ובום לסיום",
    "category": "שמחות",
-   "theme": "rings",
    "difficulty": 2,
    "chapters": [
     {
@@ -255,7 +253,6 @@
    "title": "עולם וטבע",
    "description": "יבשות, בירות, חיות והפתעות מהטבע",
    "category": "ידע עולם",
-   "theme": "spark",
    "difficulty": 2,
    "chapters": [
     {
@@ -401,7 +398,6 @@
    "title": "מתוך הכתובים",
    "description": "מבראשית ועד דניאל: דמויות, מקומות ומספרים מהתנ\"ך",
    "category": "תנ\"ך",
-   "theme": "candles",
    "difficulty": 2,
    "chapters": [
     {
@@ -524,7 +520,6 @@
    "title": "משחק לאינטליגנטים",
    "description": "היגיון, חשבון וידע למי שאוהב לחשוב",
    "category": "חשיבה",
-   "theme": "spark",
    "difficulty": 3,
    "chapters": [
     {
@@ -649,7 +644,6 @@
    "title": "ארץ ישראל",
    "description": "מהחרמון ועד אילת, עם פסוקים מהדרך",
    "category": "ארץ ישראל",
-   "theme": "blossom",
    "difficulty": 2,
    "chapters": [
     {
@@ -784,7 +778,6 @@
    "title": "לקטנים ולגדולים",
    "description": "שאלות קלות שגם ילדים עונים עליהן לבד",
    "category": "ילדים",
-   "theme": "spark",
    "difficulty": 1,
    "chapters": [
     {
@@ -930,7 +923,6 @@
    "title": "מי הכי קרוב?",
    "description": "כולו שאלות של מספרים. לא חייבים לדעת, מספיק להתקרב",
    "category": "מספרים",
-   "theme": "spark",
    "difficulty": 2,
    "chapters": [
     {
@@ -1021,7 +1013,6 @@
    "title": "טריוויה לפורים",
    "description": "כל המשחק מתוך מגילת אסתר",
    "category": "חגים",
-   "theme": "candles",
    "difficulty": 2,
    "chapters": [
     {
@@ -1148,7 +1139,6 @@
    "title": "טריוויה לפסח",
    "description": "יציאת מצרים, מהסנה ועד קריעת ים סוף",
    "category": "חגים",
-   "theme": "blossom",
    "difficulty": 2,
    "chapters": [
     {

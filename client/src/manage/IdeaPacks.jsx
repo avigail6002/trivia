@@ -13,7 +13,7 @@ import CategoryPicker from '../components/CategoryPicker.jsx';
 import { BANK_TYPES } from '../admin/heat.js';
 import { findRepeats, normText } from '../admin/sameQuestion.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
-import { ThemePicker } from '../components/PromoArt.jsx';
+import CoverField from './CoverField.jsx';
 import PackTable from './PackTable.jsx';
 import PackGroupForm from './PackGroupForm.jsx';
 import TagFields from '../components/TagFields.jsx';
@@ -148,7 +148,7 @@ function BoostForm({ pack, onClose, onSaved }) {
     setF({
       on: live ? pack.boosted : true, home: live ? pack.home : false,
       label: live ? pack.boost_label : '', until: live ? pack.boost_until || '' : '',
-      title: p.title || '', text: p.text ?? pack.description ?? '', cta: p.cta || '', theme: p.theme || 'spark',
+      title: p.title || '', text: p.text ?? pack.description ?? '', cta: p.cta || '', cover: p.cover || '', view: p.cover_view || null,
       tease: p.tease_id === 0 ? '0' : p.tease_id ? String(p.tease_id) : '', free: pack.free_players || 0,
     });
     setError('');
@@ -178,13 +178,13 @@ function BoostForm({ pack, onClose, onSaved }) {
     if (!f.on && !f.home && !live && !game) { setError('בחרו איפה להבליט'); return; }
     send({
       on: f.on, label: f.label.trim(), until: f.until,
-      ...(game ? { home: f.home, free_players: Number(f.free) || 0, promo: { title: f.title, text: f.text, cta: f.cta, theme: f.theme, tease_id: f.tease === '' ? null : Number(f.tease) } } : {}),
+      ...(game ? { home: f.home, free_players: Number(f.free) || 0, promo: { title: f.title, text: f.text, cta: f.cta, cover: f.cover, cover_view: f.view, tease_id: f.tease === '' ? null : Number(f.tease) } } : {}),
     }, 'נשמר');
   };
   const picked = f.tease === '0' ? null : questions.find((q) => String(q.id) === f.tease) || questions[0];
   const top = picked ? Math.max(...picked.options.map((o) => Number(o.percent) || 0)) : 0;
   const preview = {
-    id: pack.id, name: pack.title, title: f.title.trim() || pack.title, text: f.text, cta: f.cta.trim(), theme: f.theme, label: f.label.trim(), free_players: Number(f.free) || 0, questions: pack.question_count || 0,
+    id: pack.id, name: pack.title, title: f.title.trim() || pack.title, text: f.text, cta: f.cta.trim(), cover: f.cover, category: pack.category, about: pack.description, label: f.label.trim(), free_players: Number(f.free) || 0, questions: pack.question_count || 0,
     tease: picked ? { text: picked.text, options: picked.options.map((o) => o.text), right: picked.options.findIndex((o) => (Number(o.percent) || 0) === top) } : null,
   };
 
@@ -246,16 +246,16 @@ function BoostForm({ pack, onClose, onSaved }) {
                 <option value="0">בלי שאלה</option>
               </select>
             </div>
-            <ThemePicker name="bs-theme" value={f.theme} onChange={set('theme')} />
           </>)}
         </div>
         {game && (
           <div className="promo-preview">
-            <p className="hint">כך זה ייראה בדף הבית. אפשר לענות ולבדוק</p>
+            <p className="hint">כך זה ייראה בדף "משחקים מוכנים". אפשר לענות ולבדוק</p>
             <div className="ln-root"><PromoCard promo={preview} inert /></div>
           </div>
         )}
       </div>
+      {game && <CoverField auto={pack} promo={preview} cover={f.cover} view={f.view} onChange={(cover, view) => setF((x) => ({ ...x, cover, view }))} />}
     </Modal>
   );
 }

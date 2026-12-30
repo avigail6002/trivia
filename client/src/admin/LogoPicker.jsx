@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api.js';
 import GameLogo, { autoView, fitZoom, LogoImage } from '../components/GameLogo.jsx';
+import usePanZoom from '../components/usePanZoom.js';
 import { useToast } from '../components/Toast.jsx';
 
 // לוגו אישי למשחק (settings.logo + settings.logo_view): מופיע במסך ההקרנה בתוך עיגול לאורך כל המשחק, ובגדול במסכים המרכזיים.
@@ -14,7 +15,6 @@ export default function LogoPicker({ value, view, onChange }) {
   const input = useRef(null);
   const box = useRef(null);
   const now = useRef(null);
-  const pointers = useRef(new Map());
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const [auto, setAuto] = useState(null);
@@ -53,39 +53,7 @@ export default function LogoPicker({ value, view, onChange }) {
     set({ x: c.x - dx / (d * Math.max(c.r, 1)), y: c.y - dy / (d * Math.max(1 / c.r, 1)) });
   };
   const zoom = (f) => set({ z: now.current.z * f });
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
-
-  // גלגלת – מאזין ישיר, כדי שהדף לא ייגלל בזמן ההגדלה
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return undefined;
-    const onWheel = (e) => { e.preventDefault(); if (now.current) zoomRef.current(Math.exp(-e.deltaY * 0.0015)); };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [value]);
-
-  const gap = () => { const [a, b] = [...pointers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const down = (e) => {
-    if (!v) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  };
-  const move = (e) => {
-    const last = pointers.current.get(e.pointerId);
-    if (!last) return;
-    const two = pointers.current.size === 2;
-    const before = two ? gap() : 0;
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (two) { if (before) zoom(gap() / before); } else pan(e.clientX - last.x, e.clientY - last.y);
-  };
-  const up = (e) => pointers.current.delete(e.pointerId);
-  const key = (e) => {
-    const step = e.shiftKey ? 12 : 3;
-    const act = { ArrowLeft: () => pan(-step, 0), ArrowRight: () => pan(step, 0), ArrowUp: () => pan(0, -step), ArrowDown: () => pan(0, step),
-      '+': () => zoom(1.06), '=': () => zoom(1.06), '-': () => zoom(1 / 1.06) }[e.key];
-    if (act && v) { e.preventDefault(); act(); }
-  };
+  const handlers = usePanZoom(box, { on: Boolean(value && v), pan, zoom });
 
   const drop = {
     onDragOver: (e) => { e.preventDefault(); setOver(true); },
@@ -100,7 +68,7 @@ export default function LogoPicker({ value, view, onChange }) {
           <div
             ref={box} className="logo-focus" tabIndex={0} role="group"
             aria-label="מיקוד הלוגו בעיגול: גרירה או חצים להזזה, פלוס ומינוס לגודל"
-            onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
+            {...handlers}
           >
             <span className="logo-focus-ghost" aria-hidden="true">
               <LogoImage key={value} file={value} view={v} onLoad={(e) => setAuto(autoView(e.currentTarget))} />

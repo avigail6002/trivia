@@ -1714,19 +1714,9 @@ a.badge.mail-gone { text-decoration: none; }
 /* משחקים מוכנים (בדף המשחקים) */
 /* הקפצה ופרסום: הטופס והתצוגה המקדימה */
 .promo-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 26px; align-items: start; }
-.promo-where, .promo-themes { border: 0; padding: 0; margin: 0 0 16px; }
-.promo-where legend, .promo-themes legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
-.theme-family { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.theme-family > b { grid-column: 1 / -1; font-size: .88rem; font-weight: 600; color: #5B6780; margin-bottom: -4px; }
-.promo-themes label { position: relative; overflow: hidden; margin: 0; cursor: pointer; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px #D8DEE8; font-size: .92rem; font-weight: 700; color: var(--navy); }
-.promo-themes label > span:last-child { display: block; padding: 6px 8px 8px; line-height: 1.25; text-align: center; }
-.promo-themes label.is-on { box-shadow: 0 0 0 3px #FF8A1F; }
-.theme-mini { display: block; position: relative; height: 66px; overflow: hidden; }   /* הכרטיס האמיתי, מוקטן */
-.theme-mini .pr-card { position: absolute; left: 0; top: 0; width: 560px; height: 200px; border: 0; border-radius: 0; box-shadow: none; transform: scale(.35); transform-origin: 0 0; }
-.theme-mini :is(*, *::before, *::after) { animation: none !important; }
-.promo-themes label:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
+.promo-where { border: 0; padding: 0; margin: 0 0 16px; }
+.promo-where legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
 /* בתוך התווית (relative) – אחרת הדפדפן גולל את כל החלון אל הכפתור הנסתר, והכותרת נחתכת */
-.promo-themes input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
 .promo-preview { position: sticky; top: 0; }
 .promo-preview .ln-root { min-height: 0; background: none; }
 .promo-preview .pr-go .ln-btn { cursor: default; }
@@ -1769,10 +1759,13 @@ a.badge.mail-gone { text-decoration: none; }
 .group-photo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 26px; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
 .group-photo h3 { margin: 0 0 4px; }
 .group-photo .cover-gallery [data-group] { scroll-margin-top: 40px; }
-.group-photo .cover-gallery { margin-top: 14px; max-height: 380px; overflow-y: auto; }
+.group-photo .cover-gallery { margin-top: 14px; max-height: 560px; overflow-y: auto; }
 .group-photo .cover-pick { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+.group-photo:first-child { margin-top: 0; padding-top: 0; border: 0; }
+.ad-focus { position: sticky; top: 8px; align-self: start; display: grid; justify-items: center; gap: 8px; width: 190px; }
+.ad-focus .hint { margin: 0; } .ad-focus .logo-zoom { width: 100%; }
 .group-photo .ln-root { min-height: 0; background: none; }
-@media (max-width: 860px) { .group-photo { grid-template-columns: minmax(0, 1fr); } .group-photo > .ln-root { order: -1; justify-self: center; } }
+@media (max-width: 860px) { .group-photo { grid-template-columns: minmax(0, 1fr); } .group-photo > .ad-focus { position: static; order: -1; width: auto; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; justify-items: start; } .ad-focus > .ln-root { grid-row: 1 / 4; zoom: .56; } .ad-focus .hint { align-self: end; } .ad-focus .btn { align-self: start; } }
 .table .pack-split td { padding: 18px 14px 8px; color: var(--muted); font-size: .95rem; text-align: start; }
 .table .pack-split:hover { background: none; }
 .is-dragging { opacity: .45; }

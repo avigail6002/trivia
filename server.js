@@ -140,6 +140,7 @@ require('./services/seasonSeed').run();   // המשחקים והמאמר לט"ו
 require('./services/pictureSeed').run();   // שאלות שהתשובות שלהן תמונות: נכנסות פעם אחת, כבויות
 require('./services/librarySeed').run();   // משחקים מוכנים ומאגר שאלות לפי נושאים: נכנסים פעם אחת, לא מפורסמים
 require('./services/packTags').run();   // פעם אחת: איחוד שמות הקטגוריות ותיוג המשחקים המוכנים הקיימים
+require('./services/promoCovers').run();   // פעם אחת: גלריית תמונות אחת למשחקים ולפרסומת
 require('./services/wording').run();   // פעם אחת: "לשניים" במקום "לזוג" בתוכן הקיים
 app.get('/api/public/promos', (req, res) => res.json(promos.home()));
 app.get('/api/public/promos/:id', (req, res) => {

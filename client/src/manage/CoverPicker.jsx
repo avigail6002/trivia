@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { COVERS, NO_COVER, coverSrc, isUpload } from '../components/PackCover.jsx';
+import { COVERS, NO_COVER, coverSrc } from '../components/PackCover.jsx';
+import CoverField from './CoverField.jsx';
 
-// הגלריה: אוטומטי, "ללא", מה שהועלה, וכל התמונות. extra – אפשרויות נוספות אחרי האוטומטי
-export const coverOptions = (autoSrc, own, extra = [], autoName = 'אוטומטי לפי הנושא') => [
-  { id: '', name: autoName, src: autoSrc }, ...extra, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc({}, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS,
+// הגלריה: אוטומטי, "ללא", מה שהועלה, וכל התמונות
+export const coverOptions = (autoSrc, own, autoName = 'אוטומטי לפי הנושא') => [
+  { id: '', name: autoName, src: autoSrc }, { id: NO_COVER, name: 'ללא (רקע 7-בום)', src: coverSrc({}, NO_COVER) }, ...(own ? [{ id: own, name: 'התמונה שלי', src: own }] : []), ...COVERS,
 ];
 // הגלריה בקבוצות (לפי נושא, פרחים, נוף…), ולמעלה קיצור לכל קבוצה
 export function CoverGrid({ options, value, onPick }) {
@@ -37,51 +38,33 @@ export function CoverGrid({ options, value, onPick }) {
   );
 }
 
-// בחירת התמונה של משחק מוכן: מהגלריה, אוטומטית לפי הנושא, או תמונה שמעלים
+// התמונה של משחק מוכן, בלחיצה על התמונה שברשימה
 export default function CoverPicker({ pack, onClose, onSaved }) {
   const toast = useToast();
-  const file = useRef(null);
-  const [cover, setCover] = useState('');
-  const [own, setOwn] = useState('');
+  const [f, setF] = useState({ cover: '', view: null });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!pack) return;
-    const cur = pack.promo?.cover || '';
-    setCover(cur); setOwn(isUpload(cur) ? cur : ''); setError('');
+    setF({ cover: pack.promo?.cover || '', view: pack.promo?.cover_view || null }); setError('');
   }, [pack]);
-
-  const run = async (fn) => {
+  const save = async () => {
     setBusy(true); setError('');
-    try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); }
+    try {
+      await api(`/api/admin/ideas/${pack.id}/cover`, { method: 'PUT', body: { cover: f.cover, cover_view: f.view } });
+      toast('התמונה נשמרה');
+      onSaved();
+      onClose();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  const save = () => run(async () => {
-    await api(`/api/admin/ideas/${pack.id}/cover`, { method: 'PUT', body: { cover } });
-    toast('התמונה נשמרה');
-    onSaved();
-    onClose();
-  });
-  const upload = (f) => f && run(async () => {
-    const body = new FormData();
-    body.append('image', f);
-    const saved = await api(`/api/admin/ideas/${pack.id}/cover`, { method: 'POST', body });
-    setCover(saved.promo.cover); setOwn(saved.promo.cover);
-    toast('התמונה הועלתה ונבחרה');
-    onSaved();
-  });
-
-  const options = pack ? coverOptions(coverSrc(pack, ''), own) : [];
   return (
     <Modal open={Boolean(pack)} title={`תמונה למשחק: ${pack?.title || ''}`} onClose={onClose} onSubmit={save} wide
       footer={<>
         <button type="submit" className="btn btn-primary" disabled={busy}>שמירה</button>
-        <button type="button" className="btn btn-outline" disabled={busy} onClick={() => file.current?.click()}>העלאת תמונה משלי</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>ביטול</button>
       </>}>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <p className="sub-note">זו התמונה שהלקוחות רואים על המשחק. לתמונה משלך: PNG או JPG לרוחב, מומלץ 720×352, עד 4MB.</p>
-      <input ref={file} type="file" accept="image/png,image/jpeg,image/gif" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} />
-      <CoverGrid options={options} value={cover} onPick={setCover} />
+      {pack && <CoverField key={pack.id} auto={pack} promo={{ name: pack.title, label: pack.boost_label, free_players: pack.free_players }} cover={f.cover} view={f.view} onChange={(cover, view) => setF({ cover, view })} title="" />}
     </Modal>
   );
 }

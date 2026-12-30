@@ -274,9 +274,9 @@ async function run() {
     check('יש משחק מפורסם – יש דף משחקים', (await pub('/api/public/landing')).data.has_promos === true && (await pub('/ready-games')).status === 200);
     check('הופעל – מופיע בדף הבית, עם שאלת טעימה', r.data.length === 1 && r.data[0].free_players === 2 && r.data[0].tease.options[r.data[0].tease.right] === 'ים המלח', r.data);
     const boost = (b) => admin.put(`/api/admin/ideas/${cp.id}/boost`, b);
-    r = await boost({ on: false, home: true, label: 'חדש', promo: { title: 'כותרת', cta: 'קדימה', theme: 'nope', tease_id: 0 } });
+    r = await boost({ on: false, home: true, label: 'חדש', promo: { title: 'כותרת', cta: 'קדימה', cover: 'sea', cover_view: { x: 0.3, y: 2, z: 1.5, r: 2.05 }, tease_id: 0 } });
     const c1 = (await pub('/api/public/promos')).data[0];
-    check('עריכת הפרסום', c1.title === 'כותרת' && c1.cta === 'קדימה' && c1.label === 'חדש' && c1.theme === 'spark' && c1.tease === null && c1.free_players === 2, c1);
+    check('עריכת הפרסום', c1.title === 'כותרת' && c1.cta === 'קדימה' && c1.label === 'חדש' && c1.cover === 'sea' && JSON.stringify(c1.cover_view) === '{"x":0.3,"y":1,"z":1.5,"r":2.05}' && c1.tease === null && c1.free_players === 2, c1);
     check('מספר חינם לא תקין – נדחה', (await boost({ on: false, home: true, free_players: 500 })).status === 400);
     const t1 = (await A.post(`/api/ideas/games/${cp.id}/take`, { once: true })).data;
     const t2 = (await A.post(`/api/ideas/games/${cp.id}/take`, { once: true })).data;
@@ -432,7 +432,7 @@ async function run() {
         await admin.api('DELETE', `${U}/${seeded[0].id}`);
       }
     }
-    const body = { title: 'ט"ו בשבט', text: 'שלושה משחקים', theme: 'blossom', label: 'לט"ו בשבט', until: '2099-01-20', on: true, home: true, ids };
+    const body = { title: 'ט"ו בשבט', text: 'שלושה משחקים', label: 'לט"ו בשבט', until: '2099-01-20', on: true, home: true, ids };
     check('כותרת – רק למנהלת', [401, 403].includes((await A.post(U, body)).status) && [401, 403].includes((await A.get(U)).status));
     check('כותרת – קלט לא תקין', (await admin.post(U, { ...body, title: '' })).status === 400 && (await admin.post(U, { ...body, ids: ids.slice(0, 1) })).status === 400
       && (await admin.post(U, { ...body, ids: [ids[0], 999999] })).status === 400 && (await admin.post(U, { ...body, until: '2020-01-01' })).status === 400);
@@ -447,7 +447,7 @@ async function run() {
     check('משחק מפורסם אחד – כרטיס רגיל', h.length === 1 && h[0].id === ids[0] && !h[0].games, h);
     await admin.put(`/api/admin/ideas/${ids[1]}`, { active: true });
     h = mine(await pub('/api/public/promos'));
-    check('שניים – כרטיס אחד עם הכותרת', h.length === 1 && h[0].id === `g${g.id}` && h[0].title === 'ט"ו בשבט' && h[0].theme === 'blossom' && h[0].games.length === 2 && h[0].games[0].tease && h[0].games.map((x) => x.id).join() === ids.slice(0, 2).join(), h);
+    check('שניים – כרטיס אחד עם הכותרת', h.length === 1 && h[0].id === `g${g.id}` && h[0].title === 'ט"ו בשבט' && h[0].games.length === 2 && h[0].games[0].tease && h[0].games.map((x) => x.id).join() === ids.slice(0, 2).join(), h);
     const cust = (await A.get('/api/ideas/games')).data.filter((p) => ids.includes(p.id));
     check('אצל הלקוחות – הכותרת על כל משחק', cust.length === 2 && cust.every((p) => p.group?.title === 'ט"ו בשבט' && p.boosted && p.promo === undefined), cust);
     // התמונה בפרסומת: אוטומטי – של המשחק הראשון שנבחרה לו תמונה; בחירה לכותרת גוברת, ונשמרת גם בעריכה שלא נוגעת בה
@@ -456,13 +456,14 @@ async function run() {
       check('תמונת הכותרת – בלי בחירה ריק', (await cover()) === '', await cover());
       await admin.put(`/api/admin/ideas/${ids[1]}/cover`, { cover: 'world' });
       check('אוטומטי – התמונה של משחק שבכותרת', (await cover()) === 'world');
-      let s = await admin.put(`${U}/${g.id}`, { ...body, theme: 'chess', cover: 'smart' });
-      check('עיצוב שחמט ותמונה לכותרת', s.status === 200 && s.data.theme === 'chess' && (await cover()) === 'smart', s.data);
-      await admin.put(`${U}/${g.id}`, { ...body, theme: 'chess' });
+      let s = await admin.put(`${U}/${g.id}`, { ...body, cover: 'smart', cover_view: { x: 0.4, y: 0.5, z: 1, r: 2.05 } });
+      check('תמונה ומיקום לכותרת', s.status === 200 && s.data.cover_view.x === 0.4 && (await cover()) === 'smart', s.data);
+      await admin.put(`${U}/${g.id}`, { ...body });
       check('עריכה בלי תמונה – הבחירה נשארת', (await cover()) === 'smart');
-      await admin.put(`${U}/${g.id}`, { ...body, cover: 'theme' });
-      check('התמונה של העיצוב', (await cover()) === 'theme');
-      check('תמונה לא תקינה נדחית', (await admin.put(`${U}/${g.id}`, { ...body, cover: '../x' })).status === 400 && (await admin.put(`${U}/${g.id}`, { ...body, cover: 'https://x.co/a.png' })).status === 400 && (await cover()) === 'theme');
+      check('מיקום לא תקין נדחה', (await admin.put(`${U}/${g.id}`, { ...body, cover: 'smart', cover_view: { x: 'a', y: 0, z: 1, r: 2 } })).status === 400);
+      s = await admin.put(`${U}/${g.id}`, { ...body, cover: 't-chess' });
+      check('תמונה אחרת – המיקום מתאפס', (await cover()) === 't-chess' && s.data.cover_view === null);
+      check('תמונה לא תקינה נדחית', (await admin.put(`${U}/${g.id}`, { ...body, cover: '../x' })).status === 400 && (await admin.put(`${U}/${g.id}`, { ...body, cover: 'https://x.co/a.png' })).status === 400 && (await cover()) === 't-chess', await cover());
       s = await A.post(`${U}/cover`, {});
       check('העלאת תמונה לכותרת – רק למנהלת', [401, 403].includes(s.status), s.status);
       await admin.put(`${U}/${g.id}`, { ...body, cover: '' });
@@ -515,17 +516,17 @@ const T = [{ tags: { topic: ['פורים', 'חגים'], who: ['ילדים', 'מ�
       check('כפולים ברשימה: זיהוי וקיבוץ', r.texts === 2 && r.byId.get(3).same.map((x) => x.id).join() === '2,3,9' && !r.byId.has(4));
       check('כפולים ברשימה: רק עותק זהה לגמרי נמחק, והוותיקה נשארת', r.extra.map((x) => x.id).join() === '9' && r.byId.get(9).twinOf === 2 && r.byId.get(6).diff.join() === 'קושי', r.extra);
     }
-    // כל עיצוב שאפשר לבחור בניהול נשמר בשרת, ולעיצובים עם חפצים אמיתיים יש שתי תמונות
+    // כל תמונה בגלריה נשמרת בשרת, ויש לה גוון לכרטיס; לחפצים הקלאסיים יש גם שורה ותמונה גבוהה
     {
       const fs = require('node:fs'); const path = require('node:path');
-      const src = fs.readFileSync(path.join(__dirname, '../client/src/components/PromoArt.jsx'), 'utf8');
-      const themes = [...src.matchAll(/\['([a-z]+)', '/g)].map((m) => m[1]);
-      const saved = [];
-      for (const theme of themes) saved.push((await admin.put(`${U}/${g.id}`, { ...body, theme })).data.theme);
-      check('כל העיצובים נשמרים', themes.length >= 24 && saved.join() === themes.join(), saved);
-      const has = (n) => fs.existsSync(path.join(__dirname, '../client/src/assets/season', `${n}.webp`));
-      check('לכל עיצוב חפצים – שורה ותמונה גבוהה', themes.filter((t) => !['spark', 'blossom', 'rings', 'candles'].includes(t)).every((t) => has(t) && (has(`${t}-row`) || has(`${t}-wide`))));
-      await admin.put(`${U}/${g.id}`, body);
+      const dir = (d) => fs.readdirSync(path.join(__dirname, '../client/src/assets', d)).filter((n) => n.endsWith('.webp')).map((n) => n.slice(0, -5));
+      const covers = dir('covers'); const season = dir('season');
+      const tones = require('../client/src/assets/covers/tones.json');
+      const bad = [];
+      for (const cover of covers) if ((await admin.put(`${U}/${g.id}`, { ...body, cover })).data.cover !== cover || !/^#[0-9a-f]{6}$/.test(tones[cover])) bad.push(cover);
+      check('כל התמונות בגלריה נשמרות, ולכל אחת גוון', covers.length >= 80 && !bad.length, bad);
+      check('לחפצים הקלאסיים שורה ותמונה גבוהה', covers.filter((c) => /^t-(?!boom)/.test(c)).every((c) => season.includes(c.slice(2)) && season.includes(`${c.slice(2)}-row`)));
+      await admin.put(`${U}/${g.id}`, { ...body, cover: '' });
     }
     // עריכת הפרסום של משחק אחד לא מוציאה אותו מהכותרת
     await admin.put(`/api/admin/ideas/${ids[1]}/boost`, { on: true, home: true, label: 'לט"ו בשבט', promo: { title: 'שם אחר' } });

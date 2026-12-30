@@ -32,8 +32,8 @@ function list() {
   });
 }
 
-// cover – התמונה בפרסומת הצד: שם מהגלריה, 'theme' (התמונה של העיצוב), תמונה שהועלתה, או ריק – אוטומטי (promos.js). לא נשלח – נשאר מה שהיה
-// { title, text, theme, cover, ids, on, home, until, label } – id ריק: כותרת חדשה. ההקפצה, דף הבית, התאריך והתגית חלים על כל המשחקים שבה.
+// cover – התמונה, מאותה גלריה של המשחקים: שם, תמונה שהועלתה, או ריק – אוטומטי (promos.js). cover_view – המיקום בפרסומת. לא נשלח – נשאר מה שהיה
+// { title, text, cover, cover_view, ids, on, home, until, label } – id ריק: כותרת חדשה. ההקפצה, דף הבית, התאריך והתגית חלים על כל המשחקים שבה.
 // משחק שיצא מהכותרת יורד גם מההקפצה ומדף הבית (אחרת הוא היה נשאר שם לבדו)
 function save(id, body = {}) {
   const cur = id ? get(id) : null;
@@ -47,8 +47,7 @@ function save(id, body = {}) {
   const groups = all();
   const g = {
     id: cur ? cur.id : Math.max(0, ...groups.map((x) => x.id)) + 1, title, text: text(body.text, 200),
-    theme: ideas.PROMO_THEMES.includes(body.theme) ? body.theme : ideas.PROMO_THEMES[0],
-    cover: body.cover === undefined ? cur?.cover || '' : ideas.coverValue(body.cover),
+    ...(body.cover === undefined ? { cover: cur?.cover || '', cover_view: cur?.cover_view || null } : ideas.coverPair(body.cover, body.cover_view)),
   };
   const boost = { on: Boolean(body.on), home: Boolean(body.home), until: body.until, label: body.label };
   require('./game').tx(() => {

@@ -819,7 +819,7 @@ router.delete('/pack-groups/:id', handle((req) => {
   return { ok: true };
 }));
 
-// הקפצה לראש ופרסום בדף הבית: { on, until, label, home, promo: {title, text, cta, theme, tease_id}, free_players }
+// הקפצה לראש ופרסום בדף הבית: { on, until, label, home, promo: {title, text, cta, cover, cover_view, tease_id}, free_players }
 router.put('/ideas/:id/boost', handle((req) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur) throw nf('הרשימה לא נמצאה');
@@ -830,14 +830,14 @@ router.put('/ideas/:id/boost', handle((req) => {
 
 
 // תמונת השער של משחק מוכן: { cover } – ציור מהגלריה, או '' – לפי הנושא. POST (multipart: image) – העלאת תמונה, נבחרת מיד
-const saveCover = (req, cover) => {
+const saveCover = (req, cover, view) => {
   const cur = ideas.getPack(req.params.id);
   if (!cur) throw nf('המשחק לא נמצא');
-  const updated = ideas.setCover(cur.id, cover);
+  const updated = ideas.setCover(cur.id, cover, view);
   log(req, 'idea_pack_cover', `idea_pack:${cur.id}`, { title: cur.title, cover: cover || 'auto' });
   return updated;
 };
-router.put('/ideas/:id/cover', handle((req) => saveCover(req, req.body && req.body.cover)));
+router.put('/ideas/:id/cover', handle((req) => saveCover(req, req.body?.cover, req.body?.cover_view)));
 router.post('/ideas/:id/cover', handle(async (req, res) => {
   const image = await readPackImage(req, res);
   if (mustReady(req).kind !== 'game') throw bad('תמונה יש רק למשחק מוכן');

@@ -104,9 +104,6 @@ function readTitles(v) {
 }
 
 // ---------- סדר והקפצה ----------
-const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles', 'chess',
-  'books', 'clocks', 'science', 'mystery', 'voyage', 'table', 'party', 'toys', 'harvest',
-  'boom', 'sparkle', 'frost', 'stars', 'gold', 'tulips', 'sea', 'brook', 'autumn', 'snow'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
 const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 
@@ -139,7 +136,7 @@ function setBoost(id, { on = true, until = '', label = '', home, promo, free_pla
   const next = { ...pack.promo };
   if (game && promo && typeof promo === 'object') {
     for (const [k, max] of Object.entries(PROMO_TEXT)) if (promo[k] !== undefined) next[k] = String(promo[k] ?? '').trim().slice(0, max);
-    if (promo.theme !== undefined) next.theme = PROMO_THEMES.includes(promo.theme) ? promo.theme : PROMO_THEMES[0];
+    if (promo.cover !== undefined) Object.assign(next, coverPair(promo.cover, promo.cover_view));
     // השאלה לטעימה: מזהה, 0 – בלי, null – השאלה האמריקאית הראשונה
     if (promo.tease_id !== undefined) next.tease_id = promo.tease_id === null ? null : Number(promo.tease_id) || 0;
   }
@@ -169,12 +166,26 @@ function coverValue(cover) {
   if (value && !COVER.test(value)) throw fail('התמונה לא נמצאה בגלריה');
   return value;
 }
-function setCover(id, cover) {
+// המיקום של התמונה בפרסומת הצד: { x, y } – הנקודה שבמרכז (0 עד 1), z – גודל, r – יחס רוחב לגובה (client: AdPhoto.jsx)
+function coverView(v) {
+  if (!v || typeof v !== 'object') return null;
+  const num = (n, min, max) => {
+    const x = Number(n);
+    if (!Number.isFinite(x)) throw fail('מיקום התמונה אינו תקין');
+    return Math.round(Math.min(max, Math.max(min, x)) * 1e4) / 1e4;
+  };
+  return { x: num(v.x, 0, 1), y: num(v.y, 0, 1), z: num(v.z, 0.02, 4), r: num(v.r, 0.05, 20) };
+}
+// תמונה והמיקום שלה תמיד יחד: תמונה אחרת – מיקום חדש. אוטומטי ו"ללא" – בלי מיקום
+const coverPair = (cover, view) => {
+  const value = coverValue(cover);
+  return { cover: value, cover_view: value && value !== 'none' ? coverView(view) : null };
+};
+
+function setCover(id, cover, view) {
   const pack = getPack(id);
   if (pack.kind !== 'game') throw fail('תמונה יש רק למשחק מוכן');
-  const value = coverValue(cover);
-  const { cover: old, ...promo } = pack.promo;   // eslint-disable-line no-unused-vars
-  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify(value ? { ...promo, cover: value } : promo), pack.id);
+  db.prepare('UPDATE idea_packs SET promo = ? WHERE id = ?').run(JSON.stringify({ ...pack.promo, ...coverPair(cover, view) }), pack.id);
   return getPack(pack.id);
 }
 
@@ -556,7 +567,7 @@ function gameFromPack(packId, ownerId, { once = false, any = false } = {}) {
 
 module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
-  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverValue, setTags, PROMO_THEMES,
+  packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverPair, setTags,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
   roomFor, deleteIdea, copyFromBank, addToPack, copyToBank,
 };

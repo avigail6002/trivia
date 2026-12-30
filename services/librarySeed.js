@@ -50,7 +50,7 @@ function seedOnce(key, seed, after) {
       const personal = g.chapters.some((c) => c.questions.some((s) => s.fill));
       ideas.setBoost(pack.id, {
         on: false, home: false, label: g.label || '', free_players: g.free_players || 0,
-        promo: { title: g.title, text: g.promo_text || g.description, theme: g.theme, ...(personal ? { tease_id: 0 } : {}) },
+        promo: { title: g.title, text: g.promo_text || g.description, ...(personal ? { tease_id: 0 } : {}) },
       });
     }
     for (const l of seed.lists) {
@@ -80,7 +80,7 @@ function seasonGroup(g, ids) {
   if (old?.promo.group) return;
   const ended = Boolean(old?.boost_until && old.boost_until < today);   // ההבלטה של הקיים נגמרה – לא מחדשים אותה
   groups.save(null, {
-    title: g.title, text: g.text, theme: g.theme, label: old?.boost_label || g.label, until: old && !ended ? old.boost_until || '' : g.until,
+    title: g.title, text: g.text, label: old?.boost_label || g.label, until: old && !ended ? old.boost_until || '' : g.until,
     on: old ? old.boosted : true, home: old ? old.home && !ended : true, ids: [...(old ? [old.id] : []), ...g.keys.map((k) => ids[k])],
   });
 }

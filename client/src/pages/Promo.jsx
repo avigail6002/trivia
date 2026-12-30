@@ -3,10 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
-import PromoArt, { THEME_PHOTO } from '../components/PromoArt.jsx';
-import noneTall from '../assets/covers-tall/none.webp';
-import noneSmall from '../assets/covers-tall/none-small.webp';
-import { coverSrc, NO_COVER } from '../components/PackCover.jsx';
+import AdPhoto from '../components/AdPhoto.jsx';
+import { coverId, toneOf } from '../components/PackCover.jsx';
+import PromoArt from '../components/PromoArt.jsx';
 import { openPromo } from './promoMove.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 
@@ -56,8 +55,8 @@ export function PromoCard({ promo: p, cta, as: H = 'h3', inert = false }) {
   const free = p.free_players > 0;
   const button = p.cta || cta || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article id={`game-${p.id}`} className={`pr-card pr-${p.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
-      <PromoArt theme={p.theme} />
+    <article id={`game-${p.id}`} style={{ '--pr-tone': toneOf(coverId(p)) }} className={`pr-card pr-${coverId(p)} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
+      <PromoArt id={coverId(p)} />
       <div className="pr-body">
         <span className="pr-tag">{p.label || (free ? freeText(p.free_players) : BOOST_DEFAULT)}</span>
         <H className="pr-title">{p.title}</H>
@@ -81,9 +80,9 @@ export function PromoGroup({ promo: g, c = null, inert = false }) {
   const free = p.free_players > 0;
   const button = p.cta || c?.t('promo.cta', free ? 'free' : 'text') || (free ? 'לשחק בחינם' : 'אני רוצה את המשחק');
   return (
-    <article id={`game-${g.id}`} className={`pr-card pr-group pr-${g.theme} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
+    <article id={`game-${g.id}`} style={{ '--pr-tone': toneOf(coverId(g)) }} className={`pr-card pr-group pr-${coverId(g)} ${hot === null ? '' : `is-answered ${hot ? 'is-hot' : 'is-cold'}`}`}>
       <div className="pr-body">
-        <PromoArt theme={g.theme} />
+        <PromoArt id={coverId(g)} />
         <span className="pr-tag">{g.label || `${g.games.length} משחקים מוכנים`}</span>
         <h3 className="pr-title">{g.title}</h3>
         {g.text && <p className="pr-text">{g.text}</p>}
@@ -126,16 +125,11 @@ const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר
 
 // פרסומת צד באתר: באנר גבוה וצר באמצע גובה המסך, עם כל המשחקים המפורסמים – מתחלפים כל כמה שניות (נעצר במעבר עכבר ובפוקוס).
 // לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הרענון או הכניסה הבאה. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
-export const THEME_COVER = 'theme';   // בכותרת משותפת: התמונה של העיצוב, גם כשלמשחקים שבה נבחרו תמונות
-// התמונה: מה שנבחר (לכותרת או למשחק), ואם לא נבחר – של העיצוב, ואם אין לו – לפי מילים בשם
-export const adPhoto = (p) => (p.cover && p.cover !== THEME_COVER ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, ''));
 export function AdSlide({ promo: p, on = true }) {
-  const days = p.theme === 'blossom' ? daysToShvat() : null;
+  const days = /שבט/.test(p.name) ? daysToShvat() : null;
   return (
     <span className={`pr-ad-slide ${on ? 'is-on' : ''}`} aria-hidden={on ? undefined : true}>
-      {p.cover === NO_COVER
-        ? <picture><source media="(max-width: 760px)" srcSet={noneSmall} /><img src={noneTall} alt="" width="440" height="1280" /></picture>
-        : <img src={adPhoto(p)} alt="" width="400" height="640" />}
+      <AdPhoto id={coverId(p)} view={p.cover_view} />
       <span className="pr-ad-body">
         <small>{days === null ? p.label || (p.free_players > 0 ? freeText(p.free_players) : BOOST_DEFAULT) : daysText(days)}</small>
         <b>{p.name}</b>

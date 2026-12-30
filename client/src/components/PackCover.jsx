@@ -1,4 +1,6 @@
 // תמונת השער של משחק מוכן: מה שנבחר בניהול, ואם לא נבחר – תמונה לפי נושא המשחק (צילומים וסריקות של חפצים אמיתיים, tools/covers)
+import TONES from '../assets/covers/tones.json';
+
 const FILES = import.meta.glob('../assets/covers/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
 
 // הנושא נקבע לפי מילים בשם, ואם אין – לפי הקטגוריה והתיאור. הראשון שמתאים
@@ -39,10 +41,11 @@ const NAMES = {
 };
 // התמונות הכלליות, לפי קבוצות (צילומים אמיתיים). כל השאר – "לפי נושא"
 const GROUPS = [
+  ['חפצים קלאסיים', { 't-chess': 'שחמט', 't-books': 'ספרים לאור הנר', 't-clocks': 'נגד השעון', 't-science': 'מדע וגילויים', 't-mystery': 'תיבת החידות', 't-voyage': 'יוצאים לטיול', 't-table': 'שולחן חג', 't-party': 'שמחה ומסיבה', 't-toys': 'משחקי ילדים', 't-harvest': 'סלסלת פירות' }],
   ['פרחים', { roses: 'ורדים', bouquet: 'זר ורדים', peony: 'אדמונית', peonies: 'אדמוניות', magnolias: 'מגנוליה', magnolia: 'ענפי מגנוליה', pinkbloom: 'פריחה ורודה', whitebloom: 'פריחה לבנה', tulips: 'צבעונים', lavender: 'לבנדר', lavenders: 'שדה לבנדר', heather: 'פריחה בערב', pinkmeadow: 'אחו ורוד', sunflower: 'חמנייה' }],
   ['עלים וטבע', { canopy: 'עלים ירוקים', path: 'שביל ירוק', pines: 'יער בערפל', autumn: 'עלי שלכת', willow: 'עץ זהוב', snow: 'יער מושלג' }],
   ['נוף וים', { sea: 'זריחה בים', mist: 'זריחה בערפל', dawnlake: 'אגם בבוקר', dusk: 'הרים בשקיעה', pinksky: 'עננים ורודים', bay: 'מפרץ שקט', brook: 'מפל ונחל', rainbow: 'מפל וקשת בענן', iceberg: 'אגם קרח', snowdawn: 'שלג בזריחה', dunes: 'דיונות', hills: 'גבעות ירוקות' }],
-  ['אור ונצנצים', { sparkle: 'נצנצי זהב', rosegold: 'נצנצים ורודים', icespark: 'נצנצי קרח', stars: 'שמי כוכבים', rings: 'טבעות ונרות' }],
+  ['אור ונצנצים', { 't-boom': 'בום של אש וקרח', sparkle: 'נצנצי זהב', rosegold: 'נצנצים ורודים', icespark: 'נצנצי קרח', stars: 'שמי כוכבים', rings: 'טבעות ונרות' }],
 ];
 const GROUP_OF = Object.fromEntries(GROUPS.flatMap(([g, list]) => Object.keys(list).map((id) => [id, g])));
 Object.assign(NAMES, ...GROUPS.map(([, list]) => list));
@@ -51,7 +54,18 @@ export const COVERS = [...new Set([...Object.keys(NAMES), ...Object.keys(FILES).
 
 // cover: מה שנבחר בניהול – שם מהגלריה או תמונה שהועלתה. ריק (או תמונה שכבר לא קיימת) – לפי הנושא
 export const isUpload = (cover) => String(cover || '').startsWith('/blog-images/');
-export const coverSrc = (pack, cover = pack.cover) => (isUpload(cover) ? cover : fileOf(cover) || fileOf(coverOf(pack)));
+// התמונה שמוצגת בפועל, אותה אחת בכל המקומות: שם מהגלריה או כתובת של תמונה שהועלתה.
+// p – משחק מוכן, או פרסום (services/promos.js: name, about). כותרת משותפת בלי תמונה – לפי השם שלה, ואז לפי המשחק הראשון
+export const coverId = (p, cover = p.cover) => {
+  if (isUpload(cover) || fileOf(cover)) return cover;
+  const title = p.name || p.title || '';
+  if (p.games?.length) return topicOf([title]) || coverId(p.games[0]);
+  return coverOf({ title, category: p.category, description: p.about ?? p.description });
+};
+export const srcOf = (id) => (isUpload(id) ? id : fileOf(id));
+export const coverSrc = (pack, cover = pack.cover) => srcOf(coverId(pack, cover));
+export const isTopic = (id) => Boolean(fileOf(id)) && !GROUP_OF[id];   // תמונת חפצים על רקע בהיר ונקי
+export const toneOf = (id) => TONES[id] || '#14192e';                 // גוון כהה של התמונה, לרקע כרטיס הפרסום
 
 export default function PackCover({ pack }) {
   return <img className="pack-cover" src={coverSrc(pack)} alt="" loading="lazy" draggable={false} />;

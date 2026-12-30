@@ -109,6 +109,12 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     const pk = db.prepare("SELECT id FROM idea_packs WHERE title = 'משחק לשניים'").get().id;
     db.prepare("UPDATE idea_packs SET title = 'משחק לזוג', promo = '{\"title\":\"חינם לזוג\",\"text\":\"הזוג שלי\"}' WHERE id = ?").run(pk);
     db.prepare("DELETE FROM app_settings WHERE key = 'wording_two_1'").run();
+    // עיצוב ישן של פרסומת (services/promoCovers.js): משחק מפורסם עם עיצוב, ואחד שנבחרה לו תמונה
+    const [ga, gb] = db.prepare("SELECT id FROM idea_packs WHERE kind = 'game' AND id <> ? ORDER BY id LIMIT 2").all(pk).map((r) => r.id);
+    db.prepare("UPDATE idea_packs SET home = 1, promo = '{\"theme\":\"chess\"}' WHERE id = ?").run(ga);
+    db.prepare("UPDATE idea_packs SET home = 1, promo = '{\"theme\":\"sea\",\"cover\":\"roses\"}' WHERE id = ?").run(gb);
+    db.prepare("INSERT INTO app_settings (key, value) VALUES ('pack_groups', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify([{ id: 1, title: 'א', theme: 'blossom' }, { id: 2, title: 'ב', theme: 'gold', cover: 'theme' }]));
+    db.prepare("DELETE FROM app_settings WHERE key = 'promo_covers_1'").run();
     db.close();
 
     // ---------- ייצור ב-Railway בלי NODE_ENV ובלי SESSION_SECRET ----------
@@ -127,6 +133,9 @@ const file = (buf, name) => { const f = new FormData(); f.append('logo', new Blo
     db = new DatabaseSync(DB);
     const two = db.prepare('SELECT title, promo FROM idea_packs WHERE id = ?').get(pk);
     check('existing site: wording replaced, the rest kept', two.title === 'משחק לשניים' && two.promo.includes('חינם לשניים') && two.promo.includes('הזוג שלי'), two);
+    const promo = (id) => JSON.parse(db.prepare('SELECT promo FROM idea_packs WHERE id = ?').get(id).promo);
+    const gr = JSON.parse(db.prepare("SELECT value FROM app_settings WHERE key = 'pack_groups'").get().value);
+    check('existing site: ad designs became gallery images', promo(ga).cover === 't-chess' && promo(gb).cover === 'roses' && !('theme' in promo(ga)) && gr.map((g) => g.cover).join() === 'shvat,rings', [promo(ga), promo(gb), gr]);
     const now = db.prepare("SELECT content, updated FROM blog_posts WHERE slug = 'sheva-brachot-trivia'").get();
     check('existing site: old sentences replaced', pairs.every(([from]) => !now.content.includes(inJson(from))) && now.updated === '2026-12-27', now.updated);
     check('existing site: manual edits kept', now.content.includes('עריכה ידנית. '));

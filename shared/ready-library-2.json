@@ -3,7 +3,6 @@
  "group": {
   "title": "ט\"ו בשבט",
   "text": "משחקים מוכנים לשולחן החג. בוחרים אחד ומתחילים.",
-  "theme": "blossom",
   "label": "לט\"ו בשבט",
   "until": "2027-01-24",
   "with": "טריוויה לט\"ו בשבט",
@@ -19,7 +18,6 @@
    "description": "הפירות, האילנות והפסוקים של ט\"ו בשבט",
    "category": "חגים",
    "question_category": "ט\"ו בשבט",
-   "theme": "blossom",
    "difficulty": 2,
    "chapters": [
     {
@@ -166,7 +164,6 @@
    "description": "פירות, עצים וחיוכים. שאלות קלות שגם ילדים עונים עליהן לבד",
    "category": "חגים",
    "question_category": "ט\"ו בשבט",
-   "theme": "blossom",
    "difficulty": 1,
    "chapters": [
     {
@@ -316,7 +313,6 @@
    "title": "עצים ופרחים",
    "description": "סודות מהיער, מהשדה ומהגינה",
    "category": "טבע",
-   "theme": "blossom",
    "difficulty": 2,
    "chapters": [
     {
@@ -466,7 +462,6 @@
    "title": "עולם החי",
    "description": "זיקיות, תמנונים, ינשופים ועוד הפתעות עם כנפיים",
    "category": "טבע",
-   "theme": "spark",
    "difficulty": 2,
    "chapters": [
     {
@@ -592,7 +587,6 @@
    "title": "אלופי הידע הכללי",
    "description": "קצת מהכול: עולם, מדע, מספרים ומילים",
    "category": "ידע כללי",
-   "theme": "spark",
    "difficulty": 2,
    "chapters": [
     {
