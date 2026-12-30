@@ -82,17 +82,23 @@ export default function MultiSelect({ options, value, onChange, all: allText, ma
     e.preventDefault();
     list[to].focus();
   };
-  const row = (key, text, on, onClick) => (
-    <button key={key} type="button" role="option" aria-selected={on} className={`cat-multi-opt ${not && key !== '*' ? 'is-not' : ''}`} onClick={onClick}>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-      <span>{text}</span>
-    </button>
-  );
+  const row = (key, text, on, onClick) => {
+    const some = key === '*' && !all && !none;   // חלק מסומן: קו קטן ליד "הכול"
+    return (
+      <button key={key} type="button" role="option" aria-selected={on} className={`cat-multi-opt ${key === '*' ? 'is-all' : ''} ${some ? 'is-some' : ''}`} onClick={onClick}>
+        <span className="cat-multi-box"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={some ? 'M6 12h12' : 'm5 12.5 4.5 4.5L19 7.5'} /></svg></span>
+        <span>{text}</span>
+      </button>
+    );
+  };
 
-  // pair: שתי אפשרויות ואין אחרות – "בלי" אחת מהן הוא פשוט השנייה
-  const left = pair && not && sel.length === 1 ? items.find((o) => o.value !== sel[0]) : null;
-  const nameOf = (v) => items.find((o) => o.value === v).label;
-  const label = all ? allText : !sel.length ? `בחירת ${many}` : left ? left.label : `${not ? 'בלי ' : ''}${sel.length === 1 ? nameOf(sel[0]) : `${sel.length} ${many}`}`;
+  // הטקסט על הכפתור לפי מה שמסומן, ולא לפי הדרך שבה הגיעו לזה: רוב הרשימה מסומנת – "בלי X", מיעוט – מה שנבחר.
+  // pair – שתי אפשרויות ואין אחרות: "בלי" אחת מהן הוא פשוט השנייה
+  const on = items.filter((o) => sel.includes(o.value) !== not);
+  const off = items.filter((o) => !on.includes(o));
+  const without = off.length < on.length || (not && on.length === 1 && !pair && off.length === 1);
+  const named = without ? off : on;
+  const label = all ? allText : none ? `בחירת ${many}` : `${without ? 'בלי ' : ''}${named.length === 1 ? named[0].label : `${named.length} ${many}`}`;
 
   return (
     <div className={`cat-multi ${className}`} ref={box}>
