@@ -339,9 +339,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       <Field items={items} className={`${(inField ? field.crowd : crowd) ? 'is-crowd' : ''} ${revealed ? 'is-sized' : ''}`}>
         {ph >= 2 && <FireLine left={galW} />}
         {caption && <div key={caption} className="sx-caption" style={{ left: `${(galW + (W - PANEL_W * rem)) / 2}px` }}>{caption}</div>}
-        {iceY != null && soft && ['back', 'front'].map((part) => (
-          <GlassBlades key={part} part={part} up={showIce} left={galW} top={iceY} width={W - galW - (PANEL_W + 0.6) * rem} height={H} rem={rem} />
-        ))}
+        {iceY != null && soft && <GlassBlades up={showIce} left={galW} top={iceY} width={W - galW - (PANEL_W + 0.6) * rem} height={H} rem={rem} />}
         {iceY != null && !soft && (
           <div className={`sx-ice ${showIce ? 'is-up' : ''}`} style={{ left: galW, top: `${iceY}px` }}>
             <i className="sx-ice-edge" />

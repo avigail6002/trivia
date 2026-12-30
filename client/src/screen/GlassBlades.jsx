@@ -1,79 +1,167 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
-// סמן ההדחה במראה הערפילי: אשכול של פלטות זכוכית חלבית חתוכות באלכסון, בגבהים וברוחבים שונים ולא סימטרי, שעולות זו אחר זו.
-// הגבוהות עוברות מאחורי השחקנים, והלוח הקדמי – שהקצה החתוך שלו על קו ההדחה – מכסה את המודחים ומטשטש אותם.
-// [מרכז (0–1), חצי רוחב, גובה, כתף ימין, כתף שמאל (rem מעל הקו), מיקום הפסגה ‎-1..1, השהיה, עוצמה]
-const SHARDS = [
-  [0.900, 4.6, 5.6, 3.4, 1.2, 0.55, 0.30, 0.55], [0.645, 4.4, 7.4, 2.6, 5.4, -0.45, 0.22, 0.6], [0.105, 5.2, 6.6, 1.4, 4.8, -0.35, 0.36, 0.6],
-  [0.770, 5.8, 13.0, 7.2, 9.6, -0.30, 0.10, 1], [0.250, 3.6, 3.6, 0.6, 2.6, -0.5, 0.44, 0.5], [0.030, 4.0, 3.8, 2.2, 3.2, -0.2, 0.50, 0.65],
-  [0.838, 3.4, 9.0, 4.2, 7.4, -0.55, 0.0, 0.85], [0.705, 3.0, 9.8, 8.4, 5.0, 0.5, 0.16, 0.9], [0.565, 3.8, 4.2, 3.6, 1.0, 0.4, 0.34, 0.6],
-  [0.175, 3.2, 8.2, 3.8, 6.4, -0.4, 0.28, 0.8], [0.440, 4.2, 2.2, 0.4, 1.6, -0.6, 0.5, 0.45], [0.955, 3.0, 3.0, 0.6, 2.0, -0.3, 0.4, 0.6],
-];
-// הקצה החתוך של הלוח הקדמי: [x, גובה ב-rem]. כל זוג שכן הוא פלטה, והקפיצות ביניהן הן החיתוך
-const EDGE = [[0, -0.5], [0.085, 0.4], [0.087, -0.9], [0.205, -0.1], [0.33, -1.3], [0.332, 0.1], [0.47, -0.9], [0.56, -0.4], [0.562, 0.5], [0.69, -1.2], [0.692, 0.3], [0.735, 0.5], [0.86, -1.0], [0.862, -0.2], [0.955, 0.3], [0.985, -1.6]];
-const HEAD = 15;   // rem מעל קו ההדחה שהציור תופס
+// סמן ההדחה במראה הערפילי: זכוכית חלבית מעוצבת שעולה מלמטה, לא סימטרית. כמה סקיצות לבחירה (‎?blade=).
+// לכל סקיצה שתי שכבות: אחורית (מאחורי השחקנים) וקדמית, שמכסה את המודחים ומטשטשת אותם.
+// יחידות הציור: rem. y=0 הוא קו ההדחה, למעלה שלילי
+const HEAD = 15;
 
-const P = (list) => list.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L');
-
-function Shard({ s: [c, hw, top, r, l, tip, t, a], w, h, rem, up }) {
-  const x = c * w, d = hw * rem, y = (v) => (HEAD - v) * rem;
-  const apex = [x + tip * d, y(top)], R = [x + d * 0.94, y(r)], L = [x - d * 0.94, y(l)];
-  const foot = [x + tip * d * 0.2, h];
-  // האור מגיע מלמעלה מימין: הפאה הימנית בהירה והשמאלית בצל
-  return (
-    <g className={`ms-shard ${up ? 'is-up' : ''}`} style={{ '--t': `${t}s`, opacity: a }}>
-      <path d={`M${P([apex, R, [x + d, h], foot])} Z`} fill="url(#ms-lit)" />
-      <path d={`M${P([apex, L, [x - d, h], foot])} Z`} fill="url(#ms-shade)" />
-      <path d={`M${P([apex, foot])}`} stroke="url(#ms-seam)" strokeWidth={rem * 0.09} />
-      <path d={`M${P([L, apex, R])}`} stroke="url(#ms-rim)" strokeWidth={rem * 0.17} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-    </g>
-  );
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  return mix(mix(hash(i, j), hash(i + 1, j), a), mix(hash(i, j + 1), hash(i + 1, j + 1), a), b);
 }
+const soft = (x, y) => noise(x, y) * 0.78 + noise(x * 2.1 + 7, y * 2.1 + 3) * 0.22;
+// קו הרקיע: שתי פסגות שונות, גבוהה משמאל לאמצע-ימין ונמוכה בצד השני (u: 0–1)
+const hump = (u, c, w) => Math.exp(-(((u - c) / w) ** 2));
+const skyline = (u) => 9.5 * hump(u, 0.77, 0.12) + 5.5 * hump(u, 0.13, 0.09) + 2.2 * hump(u, 0.46, 0.1);
 
-// part: 'back' – הפלטות שמאחורי השחקנים, 'front' – הלוח שמכסה את המודחים
-export default function GlassBlades({ part, up, left, top, width: w, height, rem }) {
-  const y0 = top - HEAD * rem, h = height - y0;
-  const front = part === 'front';
-  const e = useMemo(() => {
-    if (!front) return null;
-    const pts = EDGE.map(([x, v]) => [x * w, (HEAD - v) * rem]);
-    return { clip: `path("M${P([[0, h], ...pts, [w, h]])} Z")`, rim: `M${P([...pts, [w, h]])}`, pts };
-  }, [front, w, h, rem]);
-  if (w < 50 || h < 50) return null;
+// ציור לפי נקודות: f(x, y, u) מחזירה [r, g, b, alpha 0–1]
+function pixels(ctx, W, H, step, f) {
+  const n = Math.ceil(W / step), m = Math.ceil((H + HEAD) / step);
+  const c = document.createElement('canvas'); c.width = n; c.height = m;
+  const g = c.getContext('2d'), img = g.createImageData(n, m);
+  for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < n; i++, k += 4) {
+    const p = f(i * step, j * step - HEAD, (i * step) / W);
+    img.data[k] = p[0]; img.data[k + 1] = p[1]; img.data[k + 2] = p[2]; img.data[k + 3] = 255 * clamp(p[3]);
+  }
+  g.putImageData(img, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, 0, -HEAD, n * step, m * step);
+}
+const area = (ctx, W, H, edge) => {
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 0.1; x += 0.2) ctx.lineTo(x, edge(x));
+  ctx.lineTo(W, H); ctx.closePath();
+};
+
+const KINDS = {
+  // צעיפי משי: קפלי זכוכית דקים ושקופים שחוצים זה את זה
+  silk({ back, front, mask, W, H }) {
+    const V = Array.from({ length: 11 }, (_, i) => ({ p: hash(i, 1) * 6.3, q: hash(i, 2) * 6.3, a: mix(0.5, 1.15, hash(i, 3)), s: (hash(i, 4) - 0.5) * 5, f: mix(0.7, 1.7, hash(i, 5)), k: mix(3, 10, hash(i, 6)), w: i % 3 === 0 }));
+    const top = (v, u) => -(skyline(u + v.s * 0.012) * v.a) + 1.3 * Math.sin(u * 6.3 * v.f + v.p) + 0.6 * Math.sin(u * 15 * v.f + v.q) + v.s * 0.35 + 0.8;
+    pixels(back, W, H, 0.07, (x, y, u) => {
+      let a = 0, warm = 0;
+      for (const v of V) {
+        const d = y - top(v, u);
+        if (d < 0) continue;
+        const fold = 0.65 + 0.35 * Math.sin(u * 22 * v.f + v.p + d * 0.25);
+        a += (0.2 * Math.exp(-d / v.k * 1.6) * fold + 0.5 * Math.exp(-d / 0.16)) * (1 - a);
+        if (v.w) warm += 0.12 * Math.exp(-d / 3);
+      }
+      const t = smooth(-9, 1, y);
+      return [mix(255, 214, t), mix(232, 234, t) + warm * 10, mix(214, 255, t), a * (1 - smooth(1, 8, y))];
+    });
+    const edge = (x) => 0.7 * Math.sin((x / W) * 9 + 0.6) + 0.35 * Math.sin((x / W) * 21) - 0.3;
+    area(mask, W, H, edge); mask.fill();
+    pixels(front, W, H, 0.08, (x, y, u) => {
+      let a = 0; const e = edge(x);
+      if (y < e) return [255, 255, 255, 0];
+      a += 0.75 * Math.exp(-(y - e) / 0.13);
+      for (let i = 0; i < 6; i++) { const v = V[i], d = y - (e + 1.4 + i * 2.6 + 1.5 * Math.sin(u * 5 * v.f + v.p) + 0.8 * Math.sin(u * 13 + v.q)); if (d > 0) a += 0.09 * Math.exp(-d / 2.4) + 0.13 * Math.exp(-d / 0.12); }
+      return [240, 248, 255, a];
+    });
+  },
+
+  // אגת: שכבות דקות וזורמות, כמו פרוסת אבן אגת מוארת מאחור
+  agate({ back, front, mask, W, H }) {
+    const warp = (x, y) => { const a = soft(x * 0.05 + 3, y * 0.06), b = soft(x * 0.05 + 9, y * 0.07 + 5); return soft(x * 0.045 + a * 1.9, y * 0.07 + b * 1.6); };
+    const field = (x, y, u) => y + skyline(u) * 0.9 + (warp(x, y) - 0.5) * 12;
+    const bands = (f) => {
+      const n = f * 1.25 + 0.6 * noise(f * 0.8, 4), i = Math.floor(n), t = n - i, tone = hash(i, 8);
+      return { tone, line: Math.exp(-t / 0.1) + Math.exp(-(1 - t) / 0.05) * 0.5, i };
+    };
+    pixels(back, W, H, 0.07, (x, y, u) => {
+      const f = field(x, y, u);
+      if (f < -0.05) return [255, 255, 255, 0];
+      const b = bands(f), t = smooth(-8, 2, y), edge = Math.exp(-Math.max(0, f) / 0.14);
+      return [mix(255, 200, t), mix(226, 226, t), mix(205, 255, t), (0.07 + 0.26 * b.tone + 0.22 * b.line) * smooth(-0.05, 0.05, f) + 0.6 * edge];
+    });
+    const inFront = (x, y, u) => y + 0.6 + (warp(x + 30, y) - 0.5) * 5;
+    pixels(mask, W, H, 0.08, (x, y, u) => [0, 0, 0, smooth(-0.06, 0.06, inFront(x, y, u))]);
+    pixels(front, W, H, 0.08, (x, y, u) => {
+      const f = inFront(x, y, u); if (f < -0.05) return [255, 255, 255, 0];
+      const b = bands(y * 0.42 + (warp(x, y) - 0.5) * 11 + 40), fade = 1 - smooth(4, 20, y) * 0.65;
+      return [236, 246, 255, (0.13 * b.tone + 0.13 * b.line) * fade + 0.7 * Math.exp(-Math.max(0, f) / 0.12)];
+    });
+  },
+
+  // פסיפס: חלוקי זכוכית שנצמדים זה לזה, וככל שעולים הם מתפזרים ונעלמים
+  mosaic({ back, front, mask, W, H }) {
+    const S = 3.3;
+    const cell = (x, y) => {
+      const gx = Math.floor(x / S), gy = Math.floor(y / S); let d1 = 99, d2 = 99, c = null;
+      for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) {
+        const cx = (i + 0.12 + 0.76 * hash(i, j + 50)) * S, cy = (j + 0.12 + 0.76 * hash(i + 70, j)) * S, d = Math.hypot(x - cx, y - cy);
+        if (d < d1) { d2 = d1; d1 = d; c = [i, j, cx, cy]; } else if (d < d2) d2 = d;
+      }
+      return { gap: d2 - d1, c };
+    };
+    const seen = (c, part) => {
+      const h = hash(c[0] + 5, c[1] + 9);
+      if (part === 'front') return c[3] > 0.6 + (h - 0.5) * 1.6 ? 1 : 0;
+      const over = -c[3] - skyline(c[2] / W) * 1.0;          // כמה מעל קו הרקיע
+      return over < -1.5 ? 1 : h > smooth(-1.5, 3.2, over) * 1.1 ? 1 - smooth(-1.5, 3.4, over) * 0.75 : 0;
+    };
+    const paint = (part, k) => (x, y) => {
+      const { gap, c } = cell(x, y), on = seen(c, part);
+      if (!on) return [255, 255, 255, 0];
+      const body = smooth(0.14, 0.24, gap), rim = body * Math.exp(-(gap - 0.2) / 0.16), tone = hash(c[0] + 2, c[1] + 31);
+      const lit = clamp(0.5 - ((x - c[2]) * -0.35 + (y - c[3]) * 0.6) / S), t = smooth(-9, 1, y);
+      return [mix(255, 208, t), mix(230, 232, t), mix(210, 255, t), on * body * k * (0.1 + 0.26 * tone + 0.3 * lit * lit + 0.55 * rim * (0.35 + lit))];
+    };
+    pixels(back, W, H, 0.065, (x, y) => (y > 3 ? [0, 0, 0, 0] : paint('back', 0.95)(x, y)));
+    pixels(mask, W, H, 0.08, (x, y) => { const { gap, c } = cell(x, y); return [0, 0, 0, seen(c, 'front') * (y > 2.5 ? 1 : smooth(0.06, 0.18, gap))]; });
+    pixels(front, W, H, 0.07, (x, y) => paint('front', 0.5 * (1 - smooth(1, 16, y) * 0.75))(x, y));
+  },
+
+  // זכוכית מפוספסת: צינורות זכוכית מעוגלים ברוחב ובגובה משתנים
+  reeds({ back, front, mask, W, H }) {
+    const r = rng(29);
+    const tube = (g, x, w, top, a) => {
+      const l = g.createLinearGradient(x, 0, x + w, 0);
+      [[0, 0.10], [0.1, 0.55], [0.2, 0.20], [0.55, 0.08], [0.82, 0.30], [0.93, 0.62], [1, 0.12]].forEach(([p, o]) => l.addColorStop(p, `rgba(${p > 0.6 ? '255,240,228' : '226,241,255'},${o * a})`));
+      g.fillStyle = l; g.beginPath(); g.roundRect(x, top, w, H - top + 4, [w / 2, w / 2, 0, 0]); g.fill();
+      g.lineWidth = 0.09; const s = g.createLinearGradient(0, top, 0, top + w * 1.6); s.addColorStop(0, `rgba(255,255,255,${a})`); s.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = s; g.stroke();
+    };
+    for (let row = 0; row < 2; row++) for (let x = -r() * 1.5; x < W;) {
+      const w = mix(1.6, 4.4, r() ** 1.5), u = (x + w / 2) / W;
+      tube(back, x, w, -(skyline(u) * mix(0.55, 1.15, r()) + r() * 2.6) + (row ? 0.6 : -0.4), row ? 0.8 : 0.5); x += w + (row ? 0.08 : 0.3);
+    }
+    for (let x = -0.4; x < W;) {
+      const w = mix(2.2, 5.4, r()), top = mix(-1.1, 0.9, r());
+      tube(front, x, w, top, 0.42); mask.beginPath(); mask.roundRect(x, top, w + 0.02, H - top + 4, [w / 2, w / 2, 0, 0]); mask.fill(); x += w;
+    }
+  },
+
+};
+export const BLADES = Object.keys(KINDS);
+const kindOf = () => { try { const k = new URLSearchParams(window.location.search).get('blade'); return KINDS[k] ? k : 'silk'; } catch { return 'silk'; } };
+
+export default function GlassBlades({ up, left, top, width: w, height, rem }) {
+  const back = useRef(null), front = useRef(null), glass = useRef(null);
+  const y0 = top - HEAD * rem, h = height - y0, kind = kindOf();
+  const ok = w > 50 && h > 50;
+  useLayoutEffect(() => {
+    if (!ok) return;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const open = (c) => { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); const g = c.getContext('2d'); g.setTransform(rem * dpr, 0, 0, rem * dpr, 0, HEAD * rem * dpr); g.lineCap = 'round'; return g; };
+    const m = document.createElement('canvas');
+    KINDS[kind]({ back: open(back.current), front: open(front.current), mask: open(m), W: w / rem, H: h / rem - HEAD });
+    const url = `url(${m.toDataURL()})`;
+    glass.current.style.maskImage = url; glass.current.style.webkitMaskImage = url;
+  }, [ok, kind, Math.round(w), Math.round(h), rem]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ok) return null;
+  const box = { left, top: y0, width: w, height: h };
   return (
-    <div className={`ms-blades is-${part}`} style={{ left, top: y0, width: w, height: h }}>
-      {front && (
-        <div className={`ms-front ${up ? 'is-up' : ''}`}>
-          <div className="ms-front-glass" style={{ clipPath: e.clip }} />
-          <svg width={w} height={h} fill="none">
-            <defs>
-              <linearGradient id="ms-edge" x1="0" x2={w} y1="0" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="#E4F2FF" stopOpacity=".55" /><stop offset=".3" stopColor="#fff" stopOpacity=".95" /><stop offset=".5" stopColor="#E4F2FF" stopOpacity=".6" /><stop offset=".78" stopColor="#fff" /><stop offset="1" stopColor="#E4F2FF" stopOpacity=".3" />
-              </linearGradient>
-              <linearGradient id="ms-facet" x1="0" x2="0" y1={HEAD * rem} y2={(HEAD + 15) * rem} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff" stopOpacity=".17" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-            </defs>
-            {/* הפאות: משולשי אור עדינים שיורדים מכל חיתוך אל תוך הזכוכית */}
-            {e.pts.slice(0, -1).map((p, i) => {
-              const q = e.pts[i + 1];
-              if (q[0] - p[0] < rem) return null;
-              const lean = (i % 3 - 1) * 3.4 * rem;
-              return <path key={i} d={`M${P([p, q, [p[0] + (q[0] - p[0]) * (i % 2 ? 0.28 : 0.72) + lean, (HEAD + 9 + (i * 5) % 7) * rem]])} Z`} fill="url(#ms-facet)" opacity={i % 2 ? 0.55 : 1} />;
-            })}
-            <path d={e.rim} stroke="url(#ms-edge)" strokeWidth={rem * 0.2} strokeLinejoin="round" />
-          </svg>
-        </div>
-      )}
-      {!front && (
-        <svg width={w} height={h} fill="none">
-          <defs>
-            <linearGradient id="ms-lit" x1="0" x2="0" y1="0" y2={(HEAD + 6) * rem} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#FFF1E2" stopOpacity=".52" /><stop offset=".5" stopColor="#E6F3FF" stopOpacity=".34" /><stop offset="1" stopColor="#BFE0FF" stopOpacity=".05" /></linearGradient>
-            <linearGradient id="ms-shade" x1="0" x2="0" y1="0" y2={(HEAD + 6) * rem} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#CFE4FA" stopOpacity=".30" /><stop offset=".55" stopColor="#8FBCEB" stopOpacity=".20" /><stop offset="1" stopColor="#6FA6E0" stopOpacity=".04" /></linearGradient>
-            <linearGradient id="ms-rim" x1="0" x2="0" y1="0" y2={(HEAD + 1) * rem} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#FFE9D2" /><stop offset=".6" stopColor="#fff" stopOpacity=".9" /><stop offset="1" stopColor="#DCEEFF" stopOpacity=".5" /></linearGradient>
-            <linearGradient id="ms-seam" x1="0" x2="0" y1="0" y2={(HEAD + 4) * rem} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#fff" stopOpacity=".7" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-          </defs>
-          {SHARDS.map((s) => <Shard key={s[0]} s={s} w={w} h={h} rem={rem} up={up} />)}
-        </svg>
-      )}
-    </div>
+    <>
+      <div className="ms-blades is-back" style={box}><canvas ref={back} className={`ms-rise ${up ? 'is-up' : ''}`} style={{ '--t': '0s' }} /></div>
+      <div className="ms-blades is-front" style={box}>
+        <div className={`ms-rise ms-front ${up ? 'is-up' : ''}`} style={{ '--t': '.25s' }}><div ref={glass} className="ms-front-glass" /><canvas ref={front} /></div>
+      </div>
+    </>
   );
 }

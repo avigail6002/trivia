@@ -40,19 +40,17 @@
 .is-mist .sx-fireline-bar { top: -.06rem; height: .12rem; opacity: 1; background: linear-gradient(90deg, transparent, var(--warmline) 16% 84%, transparent); box-shadow: 0 0 1.6rem .1rem rgba(255,150,70,.45); }
 .is-mist .sx-fireline-tag { background: none; border: 0; box-shadow: none; color: #FFE2C2; text-shadow: 0 0 1rem rgba(0,0,0,.8); translate: 0 -100%; }
 
-/* ---------- סמן ההדחה: פלטות זכוכית חלבית חתוכות באלכסון, שעולות מלמטה זו אחר זו (GlassBlades.jsx) ---------- */
+/* ---------- סמן ההדחה: זכוכית חלבית מעוצבת שעולה מלמטה (GlassBlades.jsx) ---------- */
 .is-mist .ms-blades { position: absolute; overflow: hidden; pointer-events: none; z-index: 0; }
 .is-mist .ms-blades.is-front { z-index: 6; }
-.is-mist .ms-blades svg { position: absolute; inset: 0; }
-.is-mist :is(.ms-shard, .ms-front) { transform: translateY(102%); transition: transform 1.9s cubic-bezier(.2,.75,.2,1) var(--t, .3s); }
-.is-mist .ms-shard { transform: translateY(70rem); }
-.is-mist :is(.ms-shard, .ms-front).is-up { transform: none; }
+.is-mist .ms-blades canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.is-mist .ms-rise { transform: translateY(102%); transition: transform 1.9s cubic-bezier(.2,.75,.2,1) var(--t, 0s); }
+.is-mist .ms-rise.is-up { transform: none; }
 .is-mist .ms-front { position: absolute; inset: 0; }
-/* בלי מסכה או שקיפות על ההורה – הן מבטלות את הטשטוש של מה שמאחור */
+/* המסכה על הזכוכית עצמה ולא על ההורה – על ההורה היא מבטלת את הטשטוש של מה שמאחור */
 .is-mist .ms-front-glass {
-  position: absolute; inset: 0;
-  background: var(--grain), linear-gradient(112deg, rgba(255,255,255,0) 22%, rgba(255,255,255,.12) 34%, rgba(255,255,255,.02) 46%, rgba(255,255,255,.09) 58%, rgba(255,255,255,0) 72%),
-    linear-gradient(180deg, rgba(240,248,255,.44) 14rem, rgba(206,229,250,.26) 20rem, rgba(150,192,232,.22) 70%, rgba(130,176,222,.28));
+  position: absolute; inset: 0; mask-size: 100% 100%; -webkit-mask-size: 100% 100%;
+  background: linear-gradient(180deg, rgba(240,248,255,.36) 14rem, rgba(206,229,250,.22) 21rem, rgba(150,192,232,.2) 70%, rgba(130,176,222,.26));
   -webkit-backdrop-filter: blur(.26rem) saturate(.8) brightness(1.06); backdrop-filter: blur(.26rem) saturate(.8) brightness(1.06);
 }
 /* המודח: הצבע דועך כשהלוח מכסה אותו (‎--fz‎). הזכוכית עצמה עושה את השאר */
