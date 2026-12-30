@@ -1,5 +1,7 @@
-// מונה הכניסות לאתר (ניהול מערכת ← כניסות לאתר). בלי עוגיות, בלי שירות חיצוני ובלי לשמור מי נכנס:
-// נשמרים רק סיכומים ליום – לפי הדף שבו נכנסו ולפי המקור (גוגל, אתר אחר, ישיר).
+// מונה הכניסות לאתר (ניהול מערכת ← כניסות לאתר). בלי עוגיות למבקרים ובלי שירות חיצוני:
+// - סיכומים ליום – לפי הדף שבו נכנסו ולפי המקור (גוגל, אתר אחר, ישיר).
+// - רשימת הכניסות (visit_log): שעה, דף, מקור, מדינה (services/geo.js) וסוג המכשיר, והחשבון אם המבקר מחובר. בלי כתובת IP, ונמחקת אחרי 30 יום.
+//   "המכשיר שלי": עוגייה שהמנהלת מדליקה בדפדפן שלה (MINE) – הכניסות ממנו מסומנות ברשימה ולא נספרות בסיכומים.
 // "מבקרים" = אנשים שונים באותו יום. הזיהוי: גיבוב של ה-IP והדפדפן עם מפתח אקראי שמתחלף ונמחק כל יום,
 // ולכן אי אפשר לחזור ממנו לכתובת ולא לעקוב אחרי אדם מיום ליום.
 // לא נספרים: רובוטים וסורקים, המנהלת עצמה, והאזור האישי. מעבר בין דפים בתוך האתר לא נספר ככניסה נוספת
@@ -7,6 +9,9 @@ const crypto = require('node:crypto');
 const { db } = require('../db');
 const { localDate } = require('../tz');
 const settings = require('./settings');
+const multi = require('./multi');
+const { countryOf } = require('./geo');
+const PAGES = require('../shared/visit-pages.json');
 
 const BOT = /bot|crawl|spider|slurp|preview|scan|monitor|uptime|curl|wget|python|java\/|go-http|node|axios|headless|lighthouse|facebookexternalhit|whatsapp|telegram|pingdom|^$/i;
 const NAMES = [
@@ -15,6 +20,9 @@ const NAMES = [
 ];
 const DIRECT = 'ישיר';
 const OTHER = 'אחר';
+const MINE = 'vs_mine';
+const KEEP_DAYS = 30;
+const MAX_LOG = 50000;     // שורות ברשימה – כדי שהצפה לא תמלא את המסד
 const MAX_SOURCES = 100;   // ביום – כדי שכתובות מפנות מזויפות לא ימלאו את המסד
 
 // מאיפה הגיעו: utm_source של קישור שפורסם, או האתר המפנה. מחזיר null כשהמעבר הוא מתוך האתר עצמו
@@ -41,20 +49,79 @@ function saltOf(day) {
   return salt.key;
 }
 
-function record({ path, ip, ua, referrer, utm, host }, day = localDate()) {
+// סוג המכשיר והדפדפן בלבד – פרטי הדפדפן המלאים לא נשמרים
+function deviceOf(ua) {
+  const s = String(ua);
+  const device = /iPad|Tablet|Android(?!.*Mobile)/i.test(s) ? 'tablet' : /Mobi|iPhone|Android/i.test(s) ? 'phone' : 'computer';
+  const names = [[/Edg/, 'Edge'], [/SamsungBrowser/, 'Samsung'], [/OPR\//, 'Opera'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']];
+  return { device, browser: names.find(([re]) => re.test(s))?.[1] || '' };
+}
+const isMine = (cookie) => new RegExp(`(?:^|;\\s*)${MINE}=1(?:;|$)`).test(String(cookie || ''));
+
+function log({ path, source, ua, ip, account, mine }) {
+  const { device, browser } = deviceOf(ua);
+  const id = db.prepare('INSERT INTO visit_log (path, source, device, browser, country, account_id, mine) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(path, source, device, browser, countryOf(ip), account || null, mine ? 1 : 0).lastInsertRowid;
+  db.prepare('DELETE FROM visit_log WHERE id <= ?').run(Number(id) - MAX_LOG);
+}
+
+const prune = () => db.prepare(`DELETE FROM visit_log WHERE at < datetime(il_now(), '-${KEEP_DAYS} days')`).run().changes;
+
+// הרשימה לניהול: q (דף, מקור, שם או מייל), device, who (guest / account / mine), from / to (YYYY-MM-DD)
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+function list({ q = '', device = '', who = '', from: since = '', to = '', limit = 50, offset = 0 } = {}) {
+  const parts = [`v.at >= datetime(il_now(), '-${KEEP_DAYS} days')`];
+  const params = [];
+  const text = String(q || '').trim();
+  if (text) {
+    const like = `%${text}%`;
+    const named = Object.keys(PAGES).filter((p) => PAGES[p].includes(text));   // חיפוש לפי שם הדף בעברית
+    parts.push(`(v.path LIKE ? OR v.source LIKE ? OR a.email LIKE ? OR a.name LIKE ?${' OR v.path = ?'.repeat(named.length)})`);
+    params.push(like, like, like, like, ...named);
+  }
+  const dev = multi.where(device, 'v.device', (x) => ['phone', 'tablet', 'computer'].includes(x));
+  if (dev) { parts.push(dev.sql); params.push(...dev.params); }
+  const whoSql = multi.whereAny(who, { guest: 'v.mine = 0 AND a.id IS NULL', account: 'v.mine = 0 AND a.id IS NOT NULL', mine: 'v.mine = 1' });
+  if (whoSql) parts.push(whoSql);
+  if (isDay(since)) { parts.push('v.at >= ?'); params.push(since); }
+  if (isDay(to)) { parts.push("v.at < date(?, '+1 day')"); params.push(to); }
+  const where = parts.join(' AND ');
+  const n = Math.min(Math.max(Math.trunc(Number(limit)) || 50, 1), 200);
+  const skip = Math.max(Math.trunc(Number(offset)) || 0, 0);
+  const from = `FROM visit_log v LEFT JOIN accounts a ON a.id = v.account_id WHERE ${where}`;
+  const items = db.prepare(`SELECT v.id, v.at, v.path, v.source, v.device, v.browser, v.country, v.mine, a.id AS account_id, a.email, a.name ${from} ORDER BY v.id DESC LIMIT ? OFFSET ?`)
+    .all(...params, n, skip).map((r) => ({ ...r, mine: Boolean(r.mine) }));
+  const { total } = db.prepare(`SELECT COUNT(*) AS total ${from}`).get(...params);
+  return { items, total, more: skip + items.length < total };
+}
+
+function record({ path, ip, ua, referrer, utm, host, account = null, mine = false }, day = localDate()) {
   if (BOT.test(String(ua || ''))) return false;
   let source = sourceOf({ referrer, utm, host });
   if (source === null) return false;
+  if (mine) { log({ path, source, ua, ip, account, mine }); return true; }
   const hash = crypto.createHash('sha256').update(`${saltOf(day)}|${ip}|${ua}`).digest('hex').slice(0, 24);
   const fresh = db.prepare('INSERT OR IGNORE INTO visit_seen (day, hash) VALUES (?, ?)').run(day, hash).changes ? 1 : 0;
   if (!db.prepare('SELECT 1 FROM visits WHERE day = ? AND source = ? LIMIT 1').get(day, source)
     && db.prepare('SELECT COUNT(DISTINCT source) AS n FROM visits WHERE day = ?').get(day).n >= MAX_SOURCES) source = OTHER;
   db.prepare(`INSERT INTO visits (day, path, source, views, visitors) VALUES (?, ?, ?, 1, ?)
     ON CONFLICT(day, path, source) DO UPDATE SET views = views + 1, visitors = visitors + excluded.visitors`).run(day, path, source, fresh);
+  log({ path, source, ua, ip, account, mine });
   return true;
 }
 
 const shift = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+// שעות ביממה ומדינות – מתוך רשימת הכניסות, ולכן עד 30 יום אחורה
+function detail(n) {
+  const days = Math.min(n, KEEP_DAYS);
+  const where = `WHERE mine = 0 AND at >= date(il_now(), '-${days - 1} days')`;
+  const by = Object.fromEntries(db.prepare(`SELECT CAST(substr(at, 12, 2) AS INTEGER) AS h, COUNT(*) AS n FROM visit_log ${where} GROUP BY h`).all().map((r) => [r.h, r.n]));
+  return {
+    detail_days: days, hours: Array.from({ length: 24 }, (_, h) => by[h] || 0),
+    countries: db.prepare(`SELECT country AS name, COUNT(*) AS views FROM visit_log ${where} GROUP BY country ORDER BY views DESC, name LIMIT 8`).all(),
+  };
+}
 
 // הדוח לניהול: days הימים האחרונים (כולל היום), מול אותו מספר ימים לפניהם
 function report(days = 30, today = localDate()) {
@@ -68,8 +135,8 @@ function report(days = 30, today = localDate()) {
     since: db.prepare('SELECT MIN(day) AS d FROM visits').get().d,
     signups: db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE role = 'owner' AND substr(created_at, 1, 10) >= ?").get(from).n,
     series: Array.from({ length: n }, (_, i) => shift(from, i)).map((d) => ({ day: d, visitors: by[d]?.visitors || 0, views: by[d]?.views || 0 })),
-    pages: top('path'), sources: top('source'),
+    pages: top('path'), sources: top('source'), ...detail(n),
   };
 }
 
-module.exports = { record, report, sourceOf };
+module.exports = { record, report, list, prune, isMine, deviceOf, sourceOf, MINE };

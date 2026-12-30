@@ -33,7 +33,7 @@ export default function AllGames() {
     <>
       <div className="page-head">
         <div>
-          <h1>משחקים</h1>
+          <h1>משחקי לקוחות</h1>
           <p className="subtitle">כל המשחקים של כל הלקוחות, ואיך כל משחק שולם{data ? ` · ${data.total} משחקים` : ''}</p>
         </div>
       </div>

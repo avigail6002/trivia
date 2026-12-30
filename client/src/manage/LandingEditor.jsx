@@ -86,7 +86,7 @@ export default function LandingEditor() {
     <form onSubmit={save} className="landing-editor">
       <div className="page-head">
         <div>
-          <h1>דף הנחיתה</h1>
+          <h1>דפי האתר</h1>
           <p className="subtitle">
             הטקסטים והאזורים של דף הבית, של הדפים הנפרדים (איך זה עובד, השאלות המיוחדות, מחירים, שאלות נפוצות, צור קשר),
             של התפריט והתחתית, של דפי הכניסה וההרשמה ושל דף "בקרוב". {changedCount ? `${changedCount} שינויים מברירת המחדל` : 'הכול בברירת המחדל'}

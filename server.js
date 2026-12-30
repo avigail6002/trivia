@@ -79,7 +79,8 @@ setInterval(() => { try { purchases.expireStale(); } catch (err) { console.error
 // יומן הכניסות: מחיקת רשומות ישנות (בהפעלה ופעם ביום)
 const authLog = require('./services/authLog');
 authLog.prune();
-setInterval(() => { try { authLog.prune(); } catch (err) { console.error('authLog.prune', err); } }, 24 * 60 * 60 * 1000).unref();
+require('./services/visits').prune();
+setInterval(() => { try { authLog.prune(); require('./services/visits').prune(); } catch (err) { console.error('authLog.prune', err); } }, 24 * 60 * 60 * 1000).unref();
 
 // קבצים שמשתמשים העלו: לעולם לא רצים כדף באתר – nosniff + CSP sandbox, ורק סיומות מדיה מוכרות מוגשות
 // (שכבת הגנה שנייה – ההעלאה עצמה כבר מקבלת רק מדיה אמיתית, ראו services/mediaType)
@@ -239,7 +240,8 @@ app.get('/{*splat}', async (req, res) => {
   // מונה הכניסות: רק דפים ציבוריים קיימים, ובלי המנהלת. תקלה בספירה לא מפילה את הדף
   if (page.status === 200 && head && !req.session?.admin && req.method === 'GET' && !/prefetch|prerender/.test(req.get('sec-purpose') || req.get('purpose') || '')) {
     try {
-      visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host') });
+      visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host'),
+        account: require('./middleware/auth').accountOf(req.session)?.id, mine: visits.isMine(req.headers.cookie) });
     } catch (err) { console.error('visits', err); }
   }
   res.status(page.status).set('Cache-Control', 'no-store').type('html').send(html);

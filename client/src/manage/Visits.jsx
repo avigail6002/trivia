@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api.js';
+import FilterBar, { DateFilter } from '../components/FilterBar.jsx';
+import MultiSelect, { ALL, isAll, multiParam, optionsOf } from '../components/MultiSelect.jsx';
+import { LoadMore, usePaged } from '../components/Paged.jsx';
+import { fmtDateTime } from '../components/format.js';
 import { useToast } from '../components/Toast.jsx';
+import PAGES from '../../../shared/visit-pages.json';
 import Loading from '../components/Loading.jsx';
 
 // כניסות לאתר (services/visits.js): כמה מבקרים, מאיפה הגיעו ולאיזה דף נכנסו. בלי עוגיות ובלי רובוטים
@@ -9,24 +15,110 @@ const dayName = (d, opts = { day: 'numeric', month: 'numeric' }) => new Date(`${
 const RANGES = [[7, 'שבוע'], [30, '30 יום'], [90, '90 יום']];
 
 function pathName(p) {
-  if (p === '/') return 'דף הבית';
+  if (PAGES[p]) return PAGES[p];
   try { return decodeURIComponent(p); } catch { return p; }
 }
 
-function TopList({ id, title, rows, name, ltr = false }) {
+function TopList({ id, title, rows, name, ltr = false, sub }) {
   const max = Math.max(1, ...rows.map((r) => r.views));
   return (
     <section className="card dash-card" aria-labelledby={id}>
-      <div className="dash-card-head"><h2 id={id}>{title}</h2></div>
+      <div className="dash-card-head"><h2 id={id}>{title}</h2>{sub && <span className="dash-card-sub">{sub}</span>}</div>
       {!rows.length ? <p className="subtitle">עוד אין נתונים</p> : (
         <ul className="vs-list">
           {rows.map((r) => (
             <li key={r.name} style={{ '--w': `${(r.views / max) * 100}%` }}>
-              <span className="vs-name"><bdi dir={ltr && r.name !== '/' ? 'ltr' : undefined}>{name(r.name)}</bdi></span><b>{num(r.views)}</b>
+              <span className="vs-name"><bdi dir={ltr && !PAGES[r.name] ? 'ltr' : undefined}>{name(r.name)}</bdi></span><b>{num(r.views)}</b>
             </li>
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+const DEVICE = { phone: 'טלפון', tablet: 'טאבלט', computer: 'מחשב' };
+const WHO = { guest: 'אורחים', account: 'לקוחות מחוברים', mine: 'המכשיר שלי' };
+const regions = new Intl.DisplayNames(['he'], { type: 'region' });
+function countryName(cc) {
+  if (!cc) return 'לא ידוע';
+  if (cc === 'PS') return 'הרשות הפלסטינית';
+  try { return regions.of(cc); } catch { return cc; }
+}
+
+// באיזו שעה ביממה נכנסים: עמודה לכל שעה
+function Hours({ hours, days }) {
+  const max = Math.max(1, ...hours);
+  const hh = (h) => `${String(h % 24).padStart(2, '0')}:00`;
+  return (
+    <section className="card dash-card" aria-labelledby="vs-hr">
+      <div className="dash-card-head"><h2 id="vs-hr">באיזו שעה נכנסים</h2><span className="dash-card-sub">{days} הימים האחרונים</span></div>
+      {!hours.some(Boolean) ? <p className="subtitle">עוד אין נתונים</p> : (
+        <>
+          <div className="vs-plot is-low">
+            {hours.map((n, h) => (
+              <button key={h} type="button" className="rv-col" style={{ '--h': `${(n / max) * 100}%` }} aria-label={`${hh(h)} עד ${hh(h + 1)}: ${num(n)} כניסות`}>
+                <span className="rv-bar" />
+                <span className="rv-tip" aria-hidden="true"><b>{num(n)} כניסות</b><span dir="ltr">{hh(h)}–{hh(h + 1)}</span></span>
+              </button>
+            ))}
+          </div>
+          <div className="vs-axis" aria-hidden="true">{hours.map((_, h) => <span key={h}>{h % 4 === 0 ? hh(h) : ''}</span>)}</div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// רשימת הכניסות: שורה לכל כניסה, 30 יום אחורה
+const CLEAN = { q: '', device: ALL, who: ALL, from: '', to: '' };
+function VisitList({ mine, onMine }) {
+  const toast = useToast();
+  const [f, setF] = useState(CLEAN);
+  const quick = (patch) => setF((x) => ({ ...x, ...patch }));
+  const paged = usePaged('/api/admin/visits/list?' + new URLSearchParams({ ...f, q: f.q.trim(), device: multiParam(f.device), who: multiParam(f.who) }),
+    { delay: 250, onError: (m) => toast(m, 'error') });
+  const rows = paged.items;
+  const toggle = () => {
+    const on = !mine;
+    api('/api/admin/visits/mine', { method: 'POST', body: { on } })
+      .then(() => { onMine(on); toast(on ? 'מעכשיו הכניסות מהדפדפן הזה לא נספרות' : 'הכניסות מהדפדפן הזה נספרות שוב'); })
+      .catch((err) => toast(err.message, 'error'));
+  };
+  return (
+    <section className="vs-log" aria-labelledby="vs-log-h">
+      <div className="vs-log-head">
+        <h2 id="vs-log-h">כל הכניסות</h2><span className="dash-card-sub">נשמר 30 יום</span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={toggle}>{mine ? 'לספור שוב את המכשיר שלי' : 'לא לספור את המכשיר שלי'}</button>
+      </div>
+      <FilterBar placeholder="חיפוש לפי דף, אתר מפנה או לקוח" value={f.q} onChange={(q) => quick({ q })} found={paged.data?.total}
+        on={!isAll(f.device) || !isAll(f.who) || Boolean(f.from || f.to)} onClear={() => setF(CLEAN)}>
+        <MultiSelect options={optionsOf(WHO)} value={f.who} onChange={(who) => quick({ who })} all="כל המבקרים" many="מבקרים" />
+        <MultiSelect options={optionsOf(DEVICE)} value={f.device} onChange={(device) => quick({ device })} all="כל המכשירים" many="מכשירים" />
+        <DateFilter from={f.from} to={f.to} onChange={quick} />
+      </FilterBar>
+      <div className="card table-wrap">
+        {!rows ? <Loading /> : !rows.length ? <div className="empty">אין כניסות להצגה</div> : (
+          <>
+            <table className="table">
+              <thead><tr><th>מתי</th><th>דף</th><th>מאיפה הגיעו</th><th>מדינה</th><th>מכשיר</th><th>מי</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="nowrap">{fmtDateTime(r.at)}</td>
+                    <td className="vs-path"><bdi dir={PAGES[r.path] ? undefined : 'ltr'}>{pathName(r.path)}</bdi></td>
+                    <td>{r.source}</td>
+                    <td>{countryName(r.country)}</td>
+                    <td className="nowrap">{[DEVICE[r.device], r.browser].filter(Boolean).join(' · ')}</td>
+                    <td>{r.mine ? 'המכשיר שלי' : r.account_id ? <Link to={`/admin/customers/${r.account_id}`}>{r.name || r.email}</Link> : 'אורח'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <LoadMore {...paged} count={rows.length} total={paged.data?.total ?? 0} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -91,8 +183,11 @@ export default function Visits() {
           <div className="vs-two">
             <TopList id="vs-src" title="מאיפה הגיעו" rows={v.sources} name={(s) => s} />
             <TopList id="vs-pg" title="לאיזה דף נכנסו" rows={v.pages} name={pathName} ltr />
+            <Hours hours={v.hours} days={v.detail_days} />
+            <TopList id="vs-cc" title="מאיזו מדינה" sub={`${v.detail_days} הימים האחרונים`} rows={v.countries} name={countryName} />
           </div>
-          <p className="subtitle">מבקר נספר פעם אחת ביום. „ישיר” – הקלידו את הכתובת, או הגיעו מקישור במייל או בהודעה.</p>
+          <VisitList mine={v.mine} onMine={(mine) => setV((x) => ({ ...x, mine }))} />
+          <p className="subtitle">מבקר נספר פעם אחת ביום. „ישיר” – הקלידו את הכתובת, או הגיעו מקישור במייל או בהודעה. המדינה לפי ספק האינטרנט, ולכן היא לא תמיד מדויקת.</p>
         </>
       )}
     </div>

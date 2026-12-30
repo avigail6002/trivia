@@ -25,7 +25,7 @@ export default function AuthLog() {
     <>
       <div className="page-head">
         <div>
-          <h1>כניסות והרשמות</h1>
+          <h1>התחברויות והרשמות</h1>
           <p className="subtitle">כל ניסיון כניסה והרשמה – גם אלה שנכשלו, ולמה. נשמר 180 יום</p>
         </div>
       </div>

@@ -25,7 +25,7 @@ import Loading from '../components/Loading.jsx';
 // /screen/demo-modes?q=number|word&mode=boom|individual|team – שאלה אחת, שלושה אופנים (ציבורי: דף "השאלות המיוחדות" ו"איך זה נראה" בעורך)
 // /screen/demo-fireice(-word) – ניחוש קבוצתי (ניחוש אחד לשחקן, ממוצע הקבוצה) – אותה הדמיה, גם עם ‎#q= מהניהול
 const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS, ...MODE_SCENARIOS };
-// הדמיות התפיסה החדשה (יחידים / קבוצות מרובות) – כרגע למנהלת בלבד. הקישור: ניהול מערכת ← תוכן והגדרות ← הדמיות מסך.
+// הדמיות התפיסה החדשה (יחידים / קבוצות מרובות) – כרגע למנהלת בלבד. הקישור: ניהול מערכת ← משחקים ← הדמיות מסך.
 // לא מחובר/ת – לדף הכניסה (ומשם חזרה לכאן); לקוח – לאזור האישי
 const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
 // הרעיון הראשון של "אש נגד קרח" (מירוץ: מנחשים שוב ושוב, פגיעה מנצחת) – עצמאית, בלי שרת. החוק בפועל – demo-fireice

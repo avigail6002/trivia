@@ -31,7 +31,7 @@ export default function Sales() {
     <>
       <div className="page-head">
         <div>
-          <h1>מכירות</h1>
+          <h1>רכישות</h1>
           <p className="subtitle">כל הרכישות במערכת</p>
         </div>
         <div className="actions">

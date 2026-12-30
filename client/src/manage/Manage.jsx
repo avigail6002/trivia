@@ -4,42 +4,44 @@ import Loading from '../components/Loading.jsx';
 
 // אזור הניהול של המערכת (מנהלת בלבד): תפריט בשתי רמות – קבוצות, ומתחת הדפים של הקבוצה הפתוחה.
 // לחיצה על קבוצה פותחת את הדף הראשון שלה. badge – מונה הפניות שממתינות למענה (מהתפריט העליון)
+// הסדר: מה שעובדים איתו כל יום קודם, אחר כך מה שמגדירים מדי פעם, ובסוף מה שרק בודקים
 const GROUPS = [
-  { key: 'home', icon: '📊', label: 'לוח בקרה', pages: [{ to: '/admin', label: 'לוח בקרה', end: true }, { to: '/admin/visits', label: 'כניסות לאתר' }] },
+  { key: 'home', icon: '📊', label: 'לוח בקרה', pages: [{ to: '/admin', label: 'לוח בקרה', end: true }] },
   {
-    key: 'people', icon: '👥', label: 'לקוחות ופניות', pages: [
+    key: 'people', icon: '👥', label: 'לקוחות', pages: [
       { to: '/admin/customers', label: 'לקוחות' },
       { to: '/admin/tickets', label: 'פניות', badge: true },
-      { to: '/admin/games', label: 'כל המשחקים' },
+      { to: '/admin/mail-log', label: 'מיילים שנשלחו' },
     ],
   },
   {
     key: 'sales', icon: '💰', label: 'מכירות', pages: [
-      { to: '/admin/sales', label: 'מכירות והכנסות' },
-      { to: '/admin/products', label: 'מחירים וחבילות' },
+      { to: '/admin/sales', label: 'רכישות' },
       { to: '/admin/coupons', label: 'קופונים' },
     ],
   },
   {
-    key: 'content', icon: '🎨', label: 'תוכן והגדרות', pages: [
-      { to: '/admin/landing', label: 'דף הנחיתה' },
-      { to: '/admin/blog', label: 'בלוג' },
+    key: 'games', icon: '🎮', label: 'משחקים', pages: [
       { to: '/admin/ideas', label: 'משחקים מוכנים' },
-      { to: '/admin/flow', label: 'מהלך הצגת השאלות' },
-      { to: '/admin/legal', label: 'מסמכים משפטיים' },
+      { to: '/admin/games', label: 'משחקי לקוחות' },
+      { to: '/admin/flow', label: 'מהלך השאלות' },
       // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)
       { href: '/screen/demos', label: 'הדמיות מסך ↗' },
     ],
   },
   {
-    key: 'mail', icon: '✉️', label: 'מיילים', pages: [
-      { to: '/admin/mail-log', label: 'מיילים שנשלחו' },
+    key: 'content', icon: '🎨', label: 'תוכן והגדרות', pages: [
+      { to: '/admin/landing', label: 'דפי האתר' },
+      { to: '/admin/products', label: 'מחירים וחבילות' },
+      { to: '/admin/blog', label: 'בלוג' },
       { to: '/admin/mail', label: 'נוסח המיילים' },
+      { to: '/admin/legal', label: 'מסמכים משפטיים' },
     ],
   },
   {
-    key: 'logs', icon: '🛡️', label: 'יומנים וארכיון', pages: [
-      { to: '/admin/logins', label: 'כניסות והרשמות' },
+    key: 'logs', icon: '📈', label: 'מעקב', pages: [
+      { to: '/admin/visits', label: 'כניסות לאתר' },
+      { to: '/admin/logins', label: 'התחברויות והרשמות' },
       { to: '/admin/audit', label: 'יומן פעולות' },
       { to: '/admin/archive', label: 'ארכיון' },
     ],

@@ -90,7 +90,7 @@ export default function QuestionFlow() {
     <form onSubmit={save} className="landing-editor legal-editor">
       <div className="page-head">
         <div>
-          <h1>מהלך הצגת השאלות</h1>
+          <h1>מהלך השאלות</h1>
           <p className="subtitle">כך מוצגת כל שאלה: מסך הסבר (בפעם הראשונה של כל סוג בכל משחק), השאלה, האפשרויות, ואז המענה.</p>
         </div>
         <div className="actions">

@@ -119,7 +119,16 @@ router.get('/stats', handle(() => {
 }));
 
 // ---------- כניסות לאתר ----------
-router.get('/visits', handle((req) => require('../services/visits').report(req.query.days)));
+const visits = require('../services/visits');
+router.get('/visits', handle((req) => ({ ...visits.report(req.query.days), mine: visits.isMine(req.headers.cookie) })));
+router.get('/visits/list', handle((req) => visits.list(req.query)));
+// "המכשיר שלי": עוגייה בדפדפן של המנהלת בלבד
+router.post('/visits/mine', (req, res) => {
+  const on = req.body?.on === true;
+  const opt = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' };
+  if (on) res.cookie(visits.MINE, '1', { ...opt, maxAge: 365 * 24 * 60 * 60 * 1000 }); else res.clearCookie(visits.MINE, opt);
+  res.json({ mine: on });
+});
 
 // ---------- יומן כניסות והרשמות ----------
 router.get('/auth-events', handle((req) => ({
