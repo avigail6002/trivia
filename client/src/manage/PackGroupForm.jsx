@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/Modal.jsx';
-import { THEMES } from '../components/PromoArt.jsx';
-import { AdSlide, PromoGroup, THEME_COVER, THEME_PHOTO, adPhoto } from '../pages/Promo.jsx';
+import { THEMES, THEME_PHOTO, ThemePicker } from '../components/PromoArt.jsx';
+import { AdSlide, PromoGroup, THEME_COVER, adPhoto } from '../pages/Promo.jsx';
 import { coverSrc, isUpload, NO_COVER } from '../components/PackCover.jsx';
 import { CoverGrid, coverOptions } from './CoverPicker.jsx';
 
@@ -137,15 +137,7 @@ export default function PackGroupForm({ group, groups, packs, onClose, onSaved }
               <small className="hint">ריק = תמיד</small>
             </div>
           </div>
-          <fieldset className="promo-themes">
-            <legend>עיצוב</legend>
-            {THEMES.map((t) => (
-              <label key={t.id} className={f.theme === t.id ? 'is-on' : ''}>
-                <input type="radio" name="pg-theme" value={t.id} checked={f.theme === t.id} onChange={set('theme')} />
-                <span>{t.label}</span>
-              </label>
-            ))}
-          </fieldset>
+          <ThemePicker name="pg-theme" value={f.theme} onChange={set('theme')} />
         </div>
         <div className="promo-preview">
           <p className="hint">{games.length < 2 ? 'בחרו לפחות שני משחקים כדי לראות איך זה ייראה' : 'כך זה ייראה בדף הבית. אפשר לבחור משחק ולענות'}</p>

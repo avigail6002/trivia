@@ -1,5 +1,8 @@
 import branch from '../assets/season/blossom.webp';
-import chessRow from '../assets/season/chess-row.webp';
+
+// העיצובים עם חפצים אמיתיים: לכל אחד שורה שקופה לכרטיס (‎<שם>-row.webp) ותמונה גבוהה לפרסומת הצד (‎<שם>.webp). הצילום – tools/covers/sc6.py
+const FILES = import.meta.glob('../assets/season/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
+const file = (name) => FILES[`../assets/season/${name}.webp`];
 
 // הרקע של כרטיס פרסום, לפי העיצוב שנבחר בניהול (services/ideas.js – PROMO_THEMES). קישוט בלבד – aria-hidden
 export const THEMES = [
@@ -8,11 +11,39 @@ export const THEMES = [
   { id: 'rings', label: 'אש וקרח לשניים' },
   { id: 'candles', label: 'נרות' },
   { id: 'chess', label: 'שחמט וחשיבה' },
+  { id: 'books', label: 'ספרים לאור הנר' },
+  { id: 'clocks', label: 'נגד השעון' },
+  { id: 'science', label: 'מדע וגילויים' },
+  { id: 'mystery', label: 'תיבת החידות' },
+  { id: 'voyage', label: 'יוצאים לטיול' },
+  { id: 'table', label: 'שולחן חג' },
+  { id: 'party', label: 'שמחה ומסיבה' },
+  { id: 'toys', label: 'משחקי ילדים' },
+  { id: 'harvest', label: 'סלסלת פירות' },
 ];
+// התמונה הגבוהה של העיצוב, לפרסומת הצד. לאש ובום אין
+export const THEME_PHOTO = { blossom: file('almond'), rings: file('couple'), candles: file('candles'), ...Object.fromEntries(THEMES.filter((t) => file(`${t.id}-row`)).map((t) => [t.id, file(t.id)])) };
 
 export default function PromoArt({ theme }) {
-  const Art = { blossom: Blossom, rings: Rings, candles: Candles, chess: Chess }[theme] || Spark;
-  return <div className={`pr-art pr-art-${theme}`} aria-hidden="true"><Art /></div>;
+  const Art = { blossom: Blossom, rings: Rings, candles: Candles }[theme] || Spark;
+  const row = file(`${theme}-row`);
+  return <div className={`pr-art pr-art-${theme} ${row ? 'is-still' : ''}`} aria-hidden="true">{row ? <Still src={row} /> : <Art />}</div>;
+}
+
+// בחירת עיצוב בניהול: כל עיצוב כמו שהוא נראה בכרטיס, בקטן
+export function ThemePicker({ name, value, onChange }) {
+  return (
+    <fieldset className="promo-themes">
+      <legend>עיצוב</legend>
+      {THEMES.map((t) => (
+        <label key={t.id} className={value === t.id ? 'is-on' : ''}>
+          <input type="radio" name={name} value={t.id} checked={value === t.id} onChange={onChange} />
+          <span className="theme-mini" aria-hidden="true"><span className={`pr-card pr-${t.id}`}><PromoArt theme={t.id} /></span></span>
+          <span>{t.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 // ---------- שקדייה: ענף פורח ועלי כותרת שנושרים לאט ----------
@@ -29,8 +60,8 @@ const Rings = () => <><b className="pr-ring is-fire" /><b className="pr-ring is-
 // ---------- נרות ----------
 const Candles = () => <>{[0, 1, 2, 3, 4].map((i) => <span key={i} className="pr-candle" style={{ '--i': i }}><i /></span>)}</>;
 
-// ---------- שחמט: כלים אמיתיים, אור שעובר עליהם לאט ולוח שנעלם לתוך הכהה ----------
-const Chess = () => <><i className="pr-board" /><img src={chessRow} alt="" width="1200" height="560" draggable={false} /><i className="pr-gleam" style={{ '--chess': `url(${chessRow})` }} /></>;
+// ---------- חפצים אמיתיים: אור שעובר עליהם לאט, על משטח שנעלם לתוך הכהה (בשחמט – לוח) ----------
+const Still = ({ src }) => <><i className="pr-floor" /><img src={src} alt="" width="1200" height="560" draggable={false} /><i className="pr-gleam" style={{ '--row': `url(${src})` }} /></>;
 
 // ---------- אש ובום ----------
 const Spark = () => <><b className="pr-burst" />{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} className="pr-ember" style={{ '--i': i }} />)}</>;

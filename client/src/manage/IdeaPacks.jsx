@@ -12,7 +12,7 @@ import ReadyBank from './ReadyBank.jsx';
 import CategoryPicker from '../components/CategoryPicker.jsx';
 import { BANK_TYPES } from '../admin/heat.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
-import { THEMES } from '../components/PromoArt.jsx';
+import { ThemePicker } from '../components/PromoArt.jsx';
 import PackTable from './PackTable.jsx';
 import PackGroupForm from './PackGroupForm.jsx';
 import { PromoCard } from '../pages/Promo.jsx';
@@ -244,15 +244,7 @@ function BoostForm({ pack, onClose, onSaved }) {
                 <option value="0">בלי שאלה</option>
               </select>
             </div>
-            <fieldset className="promo-themes">
-              <legend>עיצוב</legend>
-              {THEMES.map((t) => (
-                <label key={t.id} className={f.theme === t.id ? 'is-on' : ''}>
-                  <input type="radio" name="bs-theme" value={t.id} checked={f.theme === t.id} onChange={set('theme')} />
-                  <span>{t.label}</span>
-                </label>
-              ))}
-            </fieldset>
+            <ThemePicker name="bs-theme" value={f.theme} onChange={set('theme')} />
           </>)}
         </div>
         {game && (

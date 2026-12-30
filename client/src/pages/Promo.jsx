@@ -3,11 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
-import PromoArt from '../components/PromoArt.jsx';
-import almond from '../assets/season/almond.webp';
-import couple from '../assets/season/couple.webp';
-import candles from '../assets/season/candles.webp';
-import chess from '../assets/season/chess.webp';
+import PromoArt, { THEME_PHOTO } from '../components/PromoArt.jsx';
 import noneTall from '../assets/covers-tall/none.webp';
 import noneSmall from '../assets/covers-tall/none-small.webp';
 import { coverSrc, NO_COVER } from '../components/PackCover.jsx';
@@ -130,7 +126,6 @@ const daysText = (n) => (n === 0 ? 'היום ט"ו בשבט' : n === 1 ? 'מחר
 
 // פרסומת צד באתר: באנר גבוה וצר באמצע גובה המסך, עם כל המשחקים המפורסמים – מתחלפים כל כמה שניות (נעצר במעבר עכבר ובפוקוס).
 // לחיצה – הדף ‎/ready-games, ישר למשחק שהוצג. ✕ סוגר עד הרענון או הכניסה הבאה. בחלון שאין בו מקום לצד התוכן הבאנר מתקפל בגלילה לקצה המסך, ובטלפון זה פס נמוך בתחתית
-export const THEME_PHOTO = { blossom: almond, rings: couple, candles, chess };
 export const THEME_COVER = 'theme';   // בכותרת משותפת: התמונה של העיצוב, גם כשלמשחקים שבה נבחרו תמונות
 // התמונה: מה שנבחר (לכותרת או למשחק), ואם לא נבחר – של העיצוב, ואם אין לו – לפי מילים בשם
 export const adPhoto = (p) => (p.cover && p.cover !== THEME_COVER ? coverSrc({ title: p.name }, p.cover) : THEME_PHOTO[p.theme] || coverSrc({ title: p.name }, ''));

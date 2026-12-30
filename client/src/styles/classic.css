@@ -1691,9 +1691,13 @@ a.badge.mail-gone { text-decoration: none; }
 .promo-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 26px; align-items: start; }
 .promo-where, .promo-themes { border: 0; padding: 0; margin: 0 0 16px; }
 .promo-where legend, .promo-themes legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
-.promo-themes { display: flex; flex-wrap: wrap; gap: 8px; }
-.promo-themes label { position: relative; cursor: pointer; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
-.promo-themes label.is-on { border-color: var(--hot); background: var(--gold-pale); }
+.promo-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.promo-themes label { position: relative; overflow: hidden; margin: 0; cursor: pointer; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px #D8DEE8; font-size: .92rem; font-weight: 700; color: var(--navy); }
+.promo-themes label > span:last-child { display: block; padding: 6px 8px 8px; line-height: 1.25; text-align: center; }
+.promo-themes label.is-on { box-shadow: 0 0 0 3px #FF8A1F; }
+.theme-mini { display: block; position: relative; height: 66px; overflow: hidden; }   /* הכרטיס האמיתי, מוקטן */
+.theme-mini .pr-card { position: absolute; left: 0; top: 0; width: 560px; height: 200px; border: 0; border-radius: 0; box-shadow: none; transform: scale(.35); transform-origin: 0 0; }
+.theme-mini :is(*, *::before, *::after) { animation: none !important; }
 .promo-themes label:focus-within { outline: 3px solid var(--hot); outline-offset: 2px; }
 /* בתוך התווית (relative) – אחרת הדפדפן גולל את כל החלון אל הכפתור הנסתר, והכותרת נחתכת */
 .promo-themes input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }

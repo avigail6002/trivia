@@ -469,6 +469,18 @@ async function run() {
       check('חזרה לאוטומטי', (await cover()) === 'world');
       await admin.put(`/api/admin/ideas/${ids[1]}/cover`, { cover: '' });
     }
+    // כל עיצוב שאפשר לבחור בניהול נשמר בשרת, ולעיצובים עם חפצים אמיתיים יש שתי תמונות
+    {
+      const fs = require('node:fs'); const path = require('node:path');
+      const src = fs.readFileSync(path.join(__dirname, '../client/src/components/PromoArt.jsx'), 'utf8');
+      const themes = [...src.matchAll(/\{ id: '([a-z]+)', label:/g)].map((m) => m[1]);
+      const saved = [];
+      for (const theme of themes) saved.push((await admin.put(`${U}/${g.id}`, { ...body, theme })).data.theme);
+      check('כל העיצובים נשמרים', themes.length >= 14 && saved.join() === themes.join(), saved);
+      const has = (n) => fs.existsSync(path.join(__dirname, '../client/src/assets/season', `${n}.webp`));
+      check('לכל עיצוב חפצים – שורה ותמונה גבוהה', themes.filter((t) => !['spark', 'blossom', 'rings', 'candles'].includes(t)).every((t) => has(t) && has(`${t}-row`)));
+      await admin.put(`${U}/${g.id}`, body);
+    }
     // עריכת הפרסום של משחק אחד לא מוציאה אותו מהכותרת
     await admin.put(`/api/admin/ideas/${ids[1]}/boost`, { on: true, home: true, label: 'לט"ו בשבט', promo: { title: 'שם אחר' } });
     check('עריכת משחק – נשאר בכותרת', (await admin.get(U)).data[0].games.length === 3);
