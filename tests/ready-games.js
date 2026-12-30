@@ -482,13 +482,17 @@ const T = [{ tags: { topic: ['פורים', 'חגים'], who: ['ילדים', 'מ�
       check('סינון: נושא ולמי – גם וגם', n({}) === 4 && n({ topic: 'חגים', who: 'ילדים' }) === 1 && n({ who: 'ילדים' }) === 2 && n({ topic: 'חגים', free: true }) === 1 && n({ topic: 'טבע', who: 'ילדים' }) === 0);
       check('שורות הסינון: מהנפוצה, וקטגוריה ישנה במקומה', find.facetsOf(T, 'topic').join() === 'חגים,טבע,פורים' && find.facetsOf(T, 'who').join() === 'ילדים,משפחה');
     }
-    // תגיות: הצעה עד לאישור, אצל הלקוח רק מה שאושר, ונשמרות גם בעריכה ובפרסום
+    // תגיות: אוטומטיות למשחק חדש, נשמרות מהעורך, גם בעריכה ובפרסום
     {
       const U = '/api/admin/ideas/tags';
       const row = async () => (await admin.get('/api/admin/ideas')).data.find((p) => p.id === pack.id);
       const cust = async () => (await A.get('/api/ideas/games')).data.find((p) => p.id === pack.id);
       const was = await row();
-      check('תגיות: הצעה עד לאישור, והלקוח לא רואה אותה', was.tags === null && Array.isArray(was.tags_suggest.topic) && (await cust()).tags === null && !('tags_suggest' in (await cust())), was);
+      check('תגיות: משחק מוכן חדש מתויג לבד', was.tags.who.length > 0 && !('tags_suggest' in was), was);
+      const ed = (await admin.get(`/api/admin/ideas/${pack.id}/editor`)).data;
+      const put = await admin.put(`/api/admin/ideas/${pack.id}/editor`, { ...ed, tags: { topic: ['חנוכה', 'חגים'], who: ['ילדים'] } });
+      const kept = await admin.put(`/api/admin/ideas/${pack.id}/editor`, { ...ed, tags: undefined });
+      check('תגיות: נשמרות מעריכת המשחק, ובלי תגיות בשמירה לא נמחקות', put.status === 200 && kept.status === 200 && (await row()).tags.topic.join() === 'חנוכה,חגים' && (await admin.get(U)).data.topic.includes('חנוכה'), [put.data, (await row()).tags]);
       const s = await admin.put(U, { items: [{ id: pack.id, topic: ['  חגים ', 'חגים', 'ט"ו בשבט', 'טו בשבט', ''], who: ['ילדים'] }] });
       check('תגיות: נשמרות נקיות ובלי כפילות', s.status === 200 && JSON.stringify((await row()).tags) === JSON.stringify({ topic: ['חגים', 'ט"ו בשבט'], who: ['ילדים'] }), (await row()).tags);
       await admin.put(`/api/admin/ideas/${pack.id}/boost`, { on: false, promo: { title: 'y' } });

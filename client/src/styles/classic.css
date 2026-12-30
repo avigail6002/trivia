@@ -1349,17 +1349,9 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .tag-pick .is-empty > span { color: var(--muted); font-weight: 400; }
 .tag-new { display: flex; gap: 6px; margin-top: 8px; padding: 9px 6px 4px; border-top: 1px solid var(--line); }
 .tag-new input { flex: 1; min-width: 0; width: 130px; min-height: 38px; padding: 4px 10px; }
-.tags-table { display: grid; gap: 0; }
-.tags-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
-.tags-row.is-head { padding: 0 0 8px; border: 0; color: var(--muted); font-weight: 700; font-size: .92rem; }
-.tags-row b { color: var(--navy); }
-.tags-row small { display: block; margin-top: 2px; color: #B4530A; font-weight: 600; }
-dialog.tags-dialog { width: min(900px, 96vw); }
-@media (max-width: 700px) { .tags-row { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 14px 0; } .tags-row.is-head { display: none; } }
+@media (max-width: 600px) { .row.tag-fields { display: block; } }
 .pack-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 120px; }
 .pack-tags .is-who { background: #FFF4EA; border-color: #FBD9BC; color: #8A3F07; }
-.tags-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; }
-.tags-wait p { margin: 0; }
 .cat-multi-btn:disabled { opacity: .6; cursor: default; }
 .cat-multi-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-multi { max-width: 100%; }

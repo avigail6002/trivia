@@ -1,3 +1,4 @@
+import TagFields from '../components/TagFields.jsx';
 import SearchField from '../components/SearchField.jsx';
 import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
@@ -131,6 +132,7 @@ export default function GameEditor({ pack = false }) {
   const [dragKey, setDragKey] = useState(null);
   const [poolDrag, setPoolDrag] = useState(null); // שאלה מהמאגר שנגררת לתוך המשחק
   const [dropAt, setDropAt] = useState(null);     // {ch, index} – איפה תיכנס השאלה הנגררת מהמאגר
+  const [tags, setTags] = useState({ topic: [], who: [] });   // משחק מוכן: נושא ולמי מתאים
   const [selQid, setSelQid] = useState(null);     // השאלה המסומנת במשחק – שאלות שמוסיפים נכנסות אחריה
   const [flash, setFlash] = useState(null);
   const [baseline, setBaseline] = useState(null); // JSON של המצב השמור, לזיהוי שינויים
@@ -155,6 +157,7 @@ export default function GameEditor({ pack = false }) {
     if (g) {
       setMeta({ status: g.status, join_code: g.join_code, id: g.id, active: g.active });
       setName(g.name || '');
+      if (pack) setTags(g.tags);
       const s = g.settings || {};
       setSettings({
         eliminated_mode: s.eliminated_mode === 'out' ? 'out' : 'gallery',
@@ -228,6 +231,7 @@ export default function GameEditor({ pack = false }) {
   const finOf = (qid) => (boomFin[qid] === 'all' ? 'all' : boomFin[qid] == null || boomFin[qid] === '' ? defOf(qid) : clampFin(boomFin[qid], defOf(qid), finMaxOf(qOfId(qid))));
   const body = useMemo(() => ({
     name: name.trim(),
+    ...(pack ? { tags } : {}),
     settings: {
       eliminated_mode: settings.eliminated_mode,
       exact_bonus: Number(settings.exact_bonus) || 0,
@@ -260,7 +264,7 @@ export default function GameEditor({ pack = false }) {
     chapters: groups.filter((g) => g.number != null).map((g) => ({ number: g.number, title: (g.title || '').trim() })),
     items: groups.flatMap((g) => g.items.map((it) => ({ question_id: it.question_id, chapter: g.number, mode: modeOf(it.question?.type, it.mode) }))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [name, settings, groups, items, stops, boomFin, boomDraw]);
+  }), [name, tags, pack, settings, groups, items, stops, boomFin, boomDraw]);
 
   const bodyJson = JSON.stringify(body);
   useEffect(() => { if (loaded && baseline === null) setBaseline(bodyJson); }, [loaded, baseline, bodyJson]);
@@ -807,6 +811,7 @@ export default function GameEditor({ pack = false }) {
               <label htmlFor="g_name">שם המשחק</label>
               <input type="text" id="g_name" autoFocus={isNew} value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: ערב חנוכה במשפחה" />
             </div>
+            {pack && <TagFields value={tags} onChange={setTags} />}
             {!pack && <LogoPicker value={settings.logo} view={settings.logo_view} onChange={(logo, logo_view) => setSettings((st) => ({ ...st, logo, logo_view }))} />}
 
             <div className="settings-reset">

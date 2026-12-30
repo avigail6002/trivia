@@ -21,7 +21,7 @@ export default function useFloatingList(open, setOpen, box, pop) {
     if (free) pop.current.showPopover();
     const dialog = box.current?.closest('dialog');
     const place = (e) => {
-      if (e?.target && pop.current?.contains(e.target)) return;   // גלילה בתוך הרשימה עצמה
+      if (e?.target instanceof Node && pop.current?.contains(e.target)) return;   // גלילה בתוך הרשימה עצמה
       const el = pop.current;
       const b = box.current?.getBoundingClientRect();
       if (!el || !b) return;

@@ -178,7 +178,7 @@ function setCover(id, cover) {
   return getPack(pack.id);
 }
 
-// התגיות של כמה משחקים יחד: [{ id, topic, who }] (services/packTags.js)
+// התגיות של משחקים מוכנים: [{ id, topic, who }] (services/packTags.js)
 function setTags(items) {
   const list = (Array.isArray(items) ? items : []).map((x) => ({ pack: getPack(x?.id), tags: packTags.read(x) }));
   if (!list.length || list.some((x) => x.pack?.kind !== 'game')) throw fail('המשחק לא נמצא. רעננו את הדף ונסו שוב');
@@ -194,7 +194,10 @@ function createPack(p, { settings = {}, sourceGameId = null } = {}) {
     + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(p.title, p.description, p.category, p.active, p.sort ?? lastSort(p.kind || 'list') + 1, p.kind || 'list', JSON.stringify(p.chapter_titles || {}),
       JSON.stringify(settings || {}), sourceGameId);
-  return getPack(Number(r.lastInsertRowid));
+  const pack = getPack(Number(r.lastInsertRowid));
+  if (pack.kind !== 'game') return pack;
+  setTags([{ id: pack.id, ...packTags.suggest(pack) }]);   // משחק חדש מתויג לבד, ומשנים בעריכה שלו
+  return getPack(pack.id);
 }
 
 function updatePack(id, p) {
@@ -329,7 +332,7 @@ function packEditor(id) {
   const s = { ...game.DEFAULT_SETTINGS, ...own };
   const teams = Boolean(s.teams) || list.some((q) => q.mode === 'team');
   return {
-    id: pack.id, name: pack.title, status: 'draft', join_code: '', active: pack.active, category: pack.category, source_game_id: pack.source_game_id,
+    id: pack.id, name: pack.title, status: 'draft', join_code: '', active: pack.active, category: pack.category, tags: pack.tags || packTags.suggest(pack), source_game_id: pack.source_game_id,
     settings: { ...s, teams },
     chapters: [...new Set(numbers)].map((number) => ({ number, title: pack.chapter_titles[number] || '', with_elim: !(s.no_elim || []).includes(number) })),
     items: list.map((q, i) => ({ position: i + 1, question_id: q.id, chapter: numbers[i], type: q.type, mode: q.mode, question: q, played: false })),
@@ -373,6 +376,7 @@ function savePackEditor(id, body = {}, account = null) {
     for (const q of packQuestions(pack.id)) if (!keep.has(q.id)) deleteIdea(q.id, account);
     db.prepare('UPDATE idea_packs SET title = ?, settings = ?, chapter_titles = ? WHERE id = ?')
       .run(title, JSON.stringify(mapSettings(settings, map)), JSON.stringify(readTitles(game.readChapters(body, null))), pack.id);
+    if (body.tags) setTags([{ id: pack.id, topic: body.tags.topic, who: body.tags.who }]);
     return packEditor(pack.id);
   });
 }

@@ -108,7 +108,7 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
         <td className="row-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={() => onBoost(p)}>{p.kind === 'game' ? 'הקפצה ופרסום' : 'הקפצה'}</button>
           <Link className="btn btn-outline btn-sm" to={`/admin/ideas/${p.id}`}>{p.kind === 'game' ? 'שאלות ועריכה' : 'שאלות'}</Link>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>שם ותיאור</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(p)}>{p.kind === 'game' ? 'פרטים ותגיות' : 'שם ותיאור'}</button>
           <button type="button" className="btn btn-danger btn-sm" onClick={() => onRemove(p)}>מחיקה</button>
         </td>
       </tr>

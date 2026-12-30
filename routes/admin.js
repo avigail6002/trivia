@@ -688,10 +688,10 @@ router.post('/coupons/:id/send', handle(async (req) => {
 }));
 
 // ---------- רשימות רעיונות ----------
-// משחק מוכן שעוד לא אושרו לו תגיות – עם הצעה (services/packTags.js)
+// התגיות של המשחקים המוכנים (services/packTags.js)
 const packTags = require('../services/packTags');
-router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false }).map((p) => (p.kind === 'game' && !p.tags ? { ...p, tags_suggest: packTags.suggest(p) } : p))));
-router.get('/ideas/tags', handle(() => packTags.DEFAULTS));
+router.get('/ideas', handle(() => ideas.listPacks({ activeOnly: false })));
+router.get('/ideas/tags', handle(() => packTags.options()));
 
 // משחק מוכן ממשחק קיים: { game_id }. אם כבר נוצר ממנו משחק מוכן – הוא מתעדכן
 router.post('/ideas/from-game', handle((req) => {

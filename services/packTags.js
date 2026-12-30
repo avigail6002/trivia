@@ -73,6 +73,12 @@ function suggest(p) {
   return { topic: clean(out.topic), who: clean(out.who) };
 }
 
+// האפשרויות לבחירה: הקבועות, ומה שכבר משמש במשחקים
+function options() {
+  const used = require('./ideas').listPacks({ activeOnly: false, kind: 'game' }).map((p) => p.tags).filter(Boolean);
+  return Object.fromEntries(Object.entries(DEFAULTS).map(([k, list]) => [k, [...new Set([...list, ...used.flatMap((t) => t[k])])]]));
+}
+
 // פעם אחת: שמות הקטגוריות של התוכן המוכן מתאחדים, וכל המשחקים המוכנים שכבר קיימים מקבלים את התגיות המוצעות.
 // השאלות האישיות של הלקוחות ושל המנהלת לא משתנות
 function run() {
@@ -91,4 +97,4 @@ function run() {
   });
 }
 
-module.exports = { DEFAULTS, canon, read, suggest, run };
+module.exports = { DEFAULTS, canon, read, suggest, options, run };
