@@ -3123,13 +3123,24 @@ input[type=file]::file-selector-button { min-height: 36px; margin-inline-end: 10
   .switch { white-space: normal; }
 }
 
+/* ===== צבעי הטבלאות: הכותרות שקטות ואחידות, והצבע נשאר רק במה שנושא מידע (סוג שאלה, רמת קושי, מצב) ===== */
+.table th { background: #F7F9FC; color: #4B586B; border-bottom: 1px solid var(--line); }
+.table tbody tr:hover { background: #FAFBFD; }
+.table tr.is-selected td { background: #F1F6FC; }
+.table tr.is-selected .row-actions .btn { background: #fff; }
+.q-table .badge-cat { background: #F2F4F8; border-color: transparent; color: #3E4A5C; }
+.q-table :is(.badge-d1, .badge-d2, .badge-d3) { padding-inline: 0; border: 0; background: none; color: #3E4A5C; }
+.q-table :is(.badge-d1, .badge-d2, .badge-d3)::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-inline-end: 7px; border-radius: 50%; background: #4FB3E8; }
+.q-table .badge-d2::before { background: #F2A93B; }
+.q-table .badge-d3::before { background: #F0512B; }
+
 /* ===== טבלה עם סימון שורות: הפס שבראש הטבלה תמיד במקום ובאותו גובה (components/SelectStrip.jsx) ===== */
 .table-card { padding: 0; }
 .sel-strip {
   position: sticky; top: var(--top-h); z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 58px;
   padding: 8px 16px; border-radius: 16px 16px 0 0; border-bottom: 1px solid var(--line); background: #fff; color: var(--navy); transition: background .2s;
 }
-.sel-strip.is-on { background: #E4EFFA; }
+.sel-strip.is-on { background: #F1F6FC; }
 .sel-strip > b { font-size: 1rem; margin-inline-end: 6px; }
 .sel-strip > .btn-outline { background: #fff; }
 .sel-hint { color: var(--muted); font-size: .92rem; }
@@ -3161,9 +3172,10 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .sel-clear { margin-inline-start: 0; }
   .sel-hint { flex-basis: 100%; }
   .be-list .be-pic { display: none; }
-  .q-table tbody tr.is-selected { background: #FFFAE6; }
+  .q-table tbody tr.is-selected { background: #F1F6FC; }
   .q-table tbody tr.is-selected td { background: none; }
   .q-table tbody tr { padding-inline: 10px; }
+  .q-table:not(.is-none) thead { display: block; }
   .q-table th.sel { width: 100%; box-sizing: border-box; }
 }
 
