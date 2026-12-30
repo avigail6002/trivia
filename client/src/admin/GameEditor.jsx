@@ -15,7 +15,7 @@ import {
   DEFAULT_SETTINGS, ELIM_PER_CHAPTER, GAME_TYPES, MINES, MODES, MODE_ORDER, QTYPES, STATUS, TEAM_MODES, TEAM_WHO,
   baseType, boomReady, fmtNum, hottestFirst, isBoomKind, isOpenKind, isTeamKind, kindOf, modeOf, teamDemoUrl, typeOf,
 } from './heat.js';
-import { FlowStrip, chapterStatus, modeSummary } from './flow.jsx';
+import { FlowDots, chapterStatus, modeSummary } from './flow.jsx';
 import LogoPicker from './LogoPicker.jsx';
 import { gameMinutes, minutesText } from './duration.js';
 import { max_questions as MAX_QUESTIONS } from '../../../shared/game-limits.json';
@@ -856,7 +856,6 @@ export default function GameEditor({ pack = false }) {
     const m = gameByText.get(normText(q.text));
     return m ? { ...m, diff: questionDiff(q, m.it.question || {}) } : null;
   };
-  const flowChapters = groups.map((g) => ({ number: g.index + 1, title: g.title || '' }));
   const warnCount = groups.filter((g) => g.items.length && !g.ok).length;
 
   const minutes = gameMinutes(items, { chapters: groups.filter((g) => g.items.length).length, autoplay: settings.autoplay });
@@ -892,9 +891,15 @@ export default function GameEditor({ pack = false }) {
           <p className="subtitle">
             {pack && <><span className={`badge ${meta.active ? 'free-badge' : 'wait-badge'}`}>{meta.active ? 'מפורסם ללקוחות' : 'לא מפורסם'}</span></>}
             {!isNew && !pack && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span></>}
-            {isNew && 'נותנים שם, בוחרים שאלות ושומרים'}
+            {isNew && !items.length && 'נותנים שם, בוחרים שאלות ושומרים'}
             {!isNew && !pack && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
+          {items.length > 0 && (
+            <p className="game-sum">
+              {modeSummary(items)}{items.length > MAX_QUESTIONS * 0.8 && ` מתוך ${MAX_QUESTIONS}`}
+              {minutes > 0 && <span title="הערכה לפי זמני המענה, סוגי השאלות והפסקות קצרות ביניהן. בפועל זה תלוי בקצב שלכם"> · {minutesText(minutes)}</span>}
+            </p>
+          )}
         </div>
         <div className="actions">
           {!isNew && !pack && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
@@ -920,23 +925,6 @@ export default function GameEditor({ pack = false }) {
         <div className="alert alert-info">
           המשחק {meta.status === 'live' ? 'פעיל' : 'כבר שוחק'}: {playedCount} שאלות ששוחקו נעולות 🔒. אפשר לשנות את השם, ההגדרות, כותרות הפרקים
           ואת השאלות שעוד לא שוחקו – וגם להוסיף שאלות ופרקים.
-        </div>
-      )}
-
-      {items.length > 0 && (
-        <div className="card flow-card">
-          <div className="flow-card-head">
-            <h2>רצף הערב</h2>
-            <span className="flow-sum">
-              {modeSummary(items)}{items.length > MAX_QUESTIONS * 0.8 && ` מתוך ${MAX_QUESTIONS}`}
-              {minutes > 0 && <span title="הערכה לפי זמני המענה, סוגי השאלות והפסקות קצרות ביניהן. בפועל זה תלוי בקצב שלכם"> · {minutesText(minutes)}</span>}
-            </span>
-          </div>
-          <FlowStrip
-            items={flowItems} chapters={flowChapters}
-            onPick={(i, it) => revealItem(it)}
-          />
-          {minutes > 90 && <p className="game-long">זה משחק ארוך. לערב אחד מתאימים בדרך כלל 20 עד 40 שאלות, ואפשר גם לחלק לשני משחקים.</p>}
         </div>
       )}
 
@@ -1117,6 +1105,7 @@ export default function GameEditor({ pack = false }) {
                 <li><b>פיצול פרק</b> ✂ ליד שאלה פותח ממנה פרק חדש.</li>
               </ul>
             </Fold>
+            {minutes > 90 && <p className="game-long">זה משחק ארוך. לערב אחד מתאימים בדרך כלל 20 עד 40 שאלות, ואפשר גם לחלק לשני משחקים.</p>}
             {warnCount > 0 && <p className="hint"><span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></p>}
 
             {groups.map((g) => {
@@ -1229,8 +1218,7 @@ export default function GameEditor({ pack = false }) {
                     >
                       {dropHere != null ? <b>שחררו כאן – השאלה תיכנס לסוף הפרק</b> : chItems.length ? (
                         <>
-                          <span>{chItems.length === 1 ? `שאלה ${firstNo}` : `שאלות ${firstNo}–${firstNo + chItems.length - 1}`}</span>
-                          <span className="cc-types" aria-hidden>{chItems.map((it) => QTYPES[qtype(it)]?.icon || '').join('')}</span>
+                          <FlowDots items={chItems} from={firstNo} />
                           {selItem?.ch === g.key && <span title="השאלה המסומנת בפרק הזה">📍</span>}
                         </>
                       ) : <span>אין שאלות</span>}

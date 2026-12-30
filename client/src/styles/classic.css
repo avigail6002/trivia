@@ -419,24 +419,14 @@ dialog::backdrop { background: rgba(27, 42, 65, .55); }
 .gc-summary { margin: 0; font-weight: 600; color: var(--navy); }
 
 /* פס רצף המשחק */
-.flow-card { padding: 16px 20px 14px; margin-bottom: 18px; }
-.flow-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 12px; }
-.flow-card-head h2 { margin: 0; font-size: 1.2rem; }
-.flow-sum { color: var(--muted); }
-.flow-strip { display: grid; gap: 10px; }
-.flow-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
-.flow-chapter { display: grid; line-height: 1.35; min-width: 0; }
-.flow-chapter b { color: var(--gold); font-size: .9rem; }
-.flow-chapter span { color: var(--navy); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flow-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-sum { margin: 6px 0 0; font-size: 1.05rem; color: var(--navy); }
+.flow-dots { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; }
 .flow-dot {
   width: 42px; height: 48px; padding: 5px 0 3px; display: grid; justify-items: center; align-content: space-between; border: 1px solid var(--line); border-radius: 11px;
-  background: #fff; color: var(--navy); font-family: var(--font-body); font-size: 1.1rem; line-height: 1.1; cursor: pointer; transition: var(--soft);
+  background: #fff; color: var(--navy); font-family: var(--font-body); font-size: 1.1rem; line-height: 1.1;
 }
-.flow-dot:hover { border-color: var(--gold-soft); box-shadow: 0 3px 10px rgba(30, 42, 68, .1); }
 .flow-dot b { font-size: .78rem; font-weight: 700; color: var(--muted); }
 .flow-dot.played { opacity: .45; }
-.flow-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 0; font-size: .84rem; color: var(--muted); }
 
 /* ---------- עורך המשחק ---------- */
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
@@ -530,12 +520,11 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .chapter.ch-drop-before::before { top: -10px; }
 .chapter.ch-drop-after::after { bottom: -10px; }
 .chapter-collapsed {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border: 0; border-top: 1px dashed var(--line);
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-top: 1px dashed var(--line);
   background: none; font: inherit; font-size: .85rem; color: var(--muted); text-align: start; cursor: pointer;
 }
 .chapter-collapsed:hover { background: var(--gold-pale); color: var(--navy); }
 .chapter-collapsed.drop-here { background: var(--gold-pale); color: var(--navy); outline: 2px dashed var(--gold); outline-offset: -4px; }
-.cc-types { letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fin-reset { border: 1px solid #F3C9A8; background: #fff; color: #8A3A12; border-radius: 99px; padding: 0 8px; font: inherit; font-size: .8rem; cursor: pointer; }
 .fin-reset:hover { background: #FFE3CF; }
 
@@ -3314,8 +3303,6 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 @media (max-width: 960px) { .editor-savebar { display: none; } }
 @media (max-width: 640px) {
   .game-name input { font-size: 1.5rem; }
-  .flow-row { grid-template-columns: minmax(0, 1fr); }
-  .flow-chapter { display: flex; gap: 8px; align-items: baseline; }
   .item .drag-handle { display: none; }
   .item .item-text { flex: 1 1 calc(100% - 45px); }
   .flow-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }

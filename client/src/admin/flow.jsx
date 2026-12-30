@@ -77,38 +77,19 @@ export function modeSummary(items = []) {
   return parts.join(' · ');
 }
 
-// רצף הערב: אריח אחיד לכל שאלה – האייקון אומר מה הסוג, והמספר זהה למספר ברשימה שמתחת.
-// לכל פרק שורה משלו, ובסוף מקרא רק לסוגים שיש במשחק הזה
-export function FlowStrip({ items = [], chapters = [], onPick }) {
-  const titles = Object.fromEntries((chapters || []).map((c) => [String(c.number), c.title]));
-  let no = 0;
-  // האייקון: בום, שדה מוקשים וניחוש קבוצתי לפי האופן; השאר לפי סוג השאלה
-  const iconOf = (it) => { const t = qtype(it); return isBoomKind(t) || isTeamKind(t) ? t : baseType(rawType(it)); };
-  const kinds = [...new Map(items.map((it) => { const k = QTYPES[iconOf(it)]; return [k?.icon, k]; })).values()].filter(Boolean);
+// מבט על פרק מצומצם: אריח אחיד לכל שאלה – האייקון אומר מה הסוג, והמספר זהה למספר ברשימה. from – מספר השאלה הראשונה
+export function FlowDots({ items = [], from = 1 }) {
   return (
-    <div className="flow-strip" role="group" aria-label="רצף המשחק">
-      {groupChapters(items).map((g) => (
-        <div className="flow-row" key={g.number}>
-          <span className="flow-chapter"><b>פרק {g.number}</b>{titles[String(g.chapter ?? g.number)] && <span>{titles[String(g.chapter ?? g.number)]}</span>}</span>
-          <div className="flow-dots">
-            {g.items.map((it) => {
-              no += 1;
-              const i = no - 1;
-              return (
-                <button
-                  key={it.key ?? `${it.position}-${i}`} type="button"
-                  className={`flow-dot ${it.played ? 'played' : ''}`}
-                  title={`${no}. ${itemLabel(it)}${it.question?.text ? ' – ' + it.question.text : ''}`}
-                  onClick={() => onPick?.(i, it)}
-                >
-                  <span aria-hidden="true">{QTYPES[iconOf(it)]?.icon}</span><b>{no}</b>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      <p className="flow-legend">{kinds.map((k) => <span key={k.label}>{k.icon} {k.label}</span>)}</p>
-    </div>
+    <span className="flow-dots">
+      {items.map((it, i) => {
+        const t = qtype(it);
+        const icon = QTYPES[isBoomKind(t) || isTeamKind(t) ? t : baseType(rawType(it))]?.icon;
+        return (
+          <span key={it.key ?? i} className={`flow-dot ${it.played ? 'played' : ''}`} title={`${from + i}. ${itemLabel(it)}${it.question?.text ? ' – ' + it.question.text : ''}`}>
+            <span aria-hidden="true">{icon}</span><b>{from + i}</b>
+          </span>
+        );
+      })}
+    </span>
   );
 }
