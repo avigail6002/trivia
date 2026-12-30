@@ -39,6 +39,29 @@ const check = (name, ok, d) => { if (!ok) failed++; console.log(`${ok ? 'PASS' :
     check('pages', r.pages.map((p) => p.name).sort().join() === '/,/blog,/faq', r.pages);
     check('7 days in the chart, today last', r.series.length === 7 && r.series[6].visitors === 2, r.series);
     check('closed to visitors', (await go('/api/admin/visits')).status === 401);
+    // בוטים: מי שמזדהה נרשם בשם ולא נספר, ומי שהאתר לא נפתח אצלו – "כנראה בוט"
+    const rows = async (q = '') => (await (await fetch(`${BASE}/api/admin/visits/list?${q}`, { headers: { cookie } })).json());
+    let b = await rows('who=bot');
+    check('a bot that names itself: in the list, by name, not in the totals', b.total === 1 && b.items[0].bot === 'Google' && r.today.views === 3 && r.bots[0]?.name === 'Google' && r.bots[0].views === 1, [b, r.bots]);
+    check('new entries are not suspected for the first minutes', (await rows('who=suspect')).total === 0 && r.suspects === 0);
+    const html = await (await go('/blog', { 'user-agent': `${UA} C` })).text();
+    const token = html.match(/<meta name="visit" content="([^"]+)">/)?.[1];
+    const say = (t, auto) => fetch(BASE + '/api/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t, auto }) });
+    check('a bot gets no token', !(await (await go('/', { 'user-agent': 'GPTBot/1.2' })).text()).includes('name="visit"'));
+    const { DatabaseSync: Db } = require('node:sqlite');
+    const real = () => { const c = new Db(DB, { readOnly: true }); const x = c.prepare("SELECT real FROM visit_log WHERE bot = '' ORDER BY id DESC LIMIT 1").get().real; c.close(); return x; };
+    await say(token, true); const auto = real();
+    await say(token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))); await say('x'); const fake = real();
+    const ans = await say(token);
+    check('confirmed only by the signed token, and not by an automated browser', token && auto === 0 && fake === 0 && ans.status === 204 && real() === 1, [token, auto, fake, ans.status, real()]);
+    const old = new Db(DB); old.exec("PRAGMA busy_timeout = 3000; UPDATE visit_log SET at = datetime(at, '-5 minutes')"); old.close();
+    b = await rows('who=suspect');
+    check('the page never opened → probably a bot; the confirmed one is not', b.total === 3 && b.items.every((x) => x.suspect) && (await rows('who=guest')).total === 1, b);
+    const clean = new Db(DB); clean.exec("PRAGMA busy_timeout = 3000; DELETE FROM visit_log WHERE bot <> '' OR real = 1; UPDATE visit_log SET real = NULL; DELETE FROM visits WHERE path = '/blog' AND source = 'ישיר'; DELETE FROM visit_seen WHERE rowid = (SELECT MAX(rowid) FROM visit_seen)"); clean.close();
+    process.env.DB_FILE = DB;
+    const { botOf } = require('../services/visits');
+    const names = ['WhatsApp/2.23.20 A', 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)', 'curl/8.4', '', UA, 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile/15E148 Safari/604.1'].map(botOf);
+    check('bot names', names.join('|') === 'תצוגה מקדימה ב-WhatsApp|AhrefsBot|תוכנה אוטומטית|בוט בלי שם||', names);
     // רשימת הכניסות
     const post = (u, body, h = {}) => fetch(BASE + u, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA, ...h }, body: JSON.stringify(body) });
     const listOf = async (q = '') => (await fetch(`${BASE}/api/admin/visits/list?${q}`, { headers: { cookie } })).json();

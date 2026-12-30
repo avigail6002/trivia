@@ -189,6 +189,12 @@ app.get('/api/health', (req, res) => {
   }
 });
 
+// האתר נפתח בדפדפן של המבקר (client/src/main.jsx) – כך מבדילים אנשים מבוטים. auto = הדפדפן אומר שתוכנה מפעילה אותו
+app.post('/api/public/visit', (req, res) => {
+  try { if (req.body?.auto !== true) require('./services/visits').confirm(req.body?.t); } catch (err) { console.error('visit', err); }
+  res.status(204).end();
+});
+
 // כתובת API שלא קיימת מחזירה שגיאה ברורה ולא את דף האתר
 app.use('/api', (req, res) => res.status(404).json({ error: 'כתובת לא קיימת' }));
 
@@ -240,8 +246,9 @@ app.get('/{*splat}', async (req, res) => {
   // מונה הכניסות: רק דפים ציבוריים קיימים, ובלי המנהלת. תקלה בספירה לא מפילה את הדף
   if (page.status === 200 && head && !req.session?.admin && req.method === 'GET' && !/prefetch|prerender/.test(req.get('sec-purpose') || req.get('purpose') || '')) {
     try {
-      visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host'),
+      const token = visits.record({ path: head.path, ip: req.ip, ua: req.get('user-agent'), referrer: req.get('referer'), utm: req.query.utm_source, host: req.get('host'),
         account: require('./middleware/auth').accountOf(req.session)?.id, mine: visits.isMine(req.headers.cookie) });
+      html = visits.injectToken(html, token);
     } catch (err) { console.error('visits', err); }
   }
   res.status(page.status).set('Cache-Control', 'no-store').type('html').send(html);

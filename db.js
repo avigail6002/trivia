@@ -510,7 +510,9 @@ const SCHEMA = {
     browser    TEXT NOT NULL DEFAULT '',
     country    TEXT NOT NULL DEFAULT '',                -- קוד המדינה בשתי אותיות, לפי הכתובת (הכתובת עצמה לא נשמרת)
     account_id INTEGER,                                 -- החשבון המחובר, אם היה
-    mine       INTEGER NOT NULL DEFAULT 0               -- 1 = מכשיר שהמנהלת סימנה "המכשיר שלי"
+    mine       INTEGER NOT NULL DEFAULT 0,              -- 1 = מכשיר שהמנהלת סימנה "המכשיר שלי"
+    bot        TEXT NOT NULL DEFAULT '',                -- שם הבוט, למי שמזדהה בעצמו (Googlebot…)
+    real       INTEGER                                  -- 1 = האתר נפתח בדפדפן, 0 = עוד לא, NULL = לא נבדק (כניסות ישנות ובוטים)
   )`,
 };
 const TABLES = Object.keys(SCHEMA);
@@ -737,6 +739,7 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_auth_events_at ON auth_events (at);
   CREATE INDEX IF NOT EXISTS idx_auth_events_account ON auth_events (account_id);
   CREATE INDEX IF NOT EXISTS idx_visit_log_at ON visit_log (at);
+  CREATE INDEX IF NOT EXISTS idx_visit_log_bot ON visit_log (id) WHERE bot <> '';
   CREATE INDEX IF NOT EXISTS idx_mail_log_at ON mail_log (at);
   CREATE INDEX IF NOT EXISTS idx_mail_log_account ON mail_log (account_id);
   CREATE INDEX IF NOT EXISTS idx_mail_log_ticket ON mail_log (ticket_id);

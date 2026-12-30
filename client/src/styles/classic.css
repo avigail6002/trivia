@@ -3312,6 +3312,11 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 /* כניסות לאתר: שעות ורשימת הכניסות */
 .vs-two > .card { display: flex; flex-direction: column; }
 .vs-plot.is-low { flex: 1 0 150px; height: auto; }
+.vs-bots { grid-column: 1 / -1; }
+.vs-bots .vs-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 4px 18px; }
+.vs-suspects { margin: 14px 0 0; color: var(--muted); }
+.vs-suspects b { color: var(--ink); }
+.vs-log tr.is-bot td { color: var(--muted); }
 .vs-log-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 30px 0 12px; }
 .vs-log-head h2 { margin: 0; }
 .vs-log-head .btn { margin-inline-start: auto; }
@@ -3323,6 +3328,7 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .vs-log .table tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
   .vs-log .table td { display: block; padding: 0; border: 0; font-size: .9rem; min-width: 0; color: var(--muted); }
   .vs-log .table td:nth-child(1) { order: 1; }
+  .vs-log .table td:empty { display: none; }
   .vs-log .table td.vs-path { order: 0; flex: 1 1 55%; max-width: none; font-weight: 700; color: var(--ink); }
   .vs-log .table td:nth-child(n + 3) { order: 2; }
 }

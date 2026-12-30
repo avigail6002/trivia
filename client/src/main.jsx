@@ -14,6 +14,12 @@ installOverflowTip();
 installFieldErrors();
 installTabMotion();
 
+// אישור שהאתר נפתח אצל אדם ולא נקרא על ידי בוט (services/visits.js)
+const visit = document.querySelector('meta[name="visit"]')?.content;
+if (visit) {
+  fetch('/api/public/visit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: visit, auto: navigator.webdriver === true }) }).catch(() => {});
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>

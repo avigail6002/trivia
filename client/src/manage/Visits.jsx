@@ -9,7 +9,7 @@ import { useToast } from '../components/Toast.jsx';
 import PAGES from '../../../shared/visit-pages.json';
 import Loading from '../components/Loading.jsx';
 
-// כניסות לאתר (services/visits.js): כמה מבקרים, מאיפה הגיעו ולאיזה דף נכנסו. בלי עוגיות ובלי רובוטים
+// כניסות לאתר (services/visits.js): כמה מבקרים, מאיפה הגיעו ולאיזה דף נכנסו. בלי עוגיות. בוטים מופיעים ברשימה ובכרטיס משלהם
 const num = (n) => Number(n || 0).toLocaleString('he-IL');
 const dayName = (d, opts = { day: 'numeric', month: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString('he-IL', opts);
 const RANGES = [[7, 'שבוע'], [30, '30 יום'], [90, '90 יום']];
@@ -19,12 +19,12 @@ function pathName(p) {
   try { return decodeURIComponent(p); } catch { return p; }
 }
 
-function TopList({ id, title, rows, name, ltr = false, sub }) {
+function TopList({ id, title, rows, name, ltr = false, sub, className = '', empty = 'עוד אין נתונים', children }) {
   const max = Math.max(1, ...rows.map((r) => r.views));
   return (
-    <section className="card dash-card" aria-labelledby={id}>
+    <section className={`card dash-card ${className}`} aria-labelledby={id}>
       <div className="dash-card-head"><h2 id={id}>{title}</h2>{sub && <span className="dash-card-sub">{sub}</span>}</div>
-      {!rows.length ? <p className="subtitle">עוד אין נתונים</p> : (
+      {!rows.length ? <p className="subtitle">{empty}</p> : (
         <ul className="vs-list">
           {rows.map((r) => (
             <li key={r.name} style={{ '--w': `${(r.views / max) * 100}%` }}>
@@ -33,12 +33,13 @@ function TopList({ id, title, rows, name, ltr = false, sub }) {
           ))}
         </ul>
       )}
+      {children}
     </section>
   );
 }
 
 const DEVICE = { phone: 'טלפון', tablet: 'טאבלט', computer: 'מחשב' };
-const WHO = { guest: 'אורחים', account: 'לקוחות מחוברים', mine: 'המכשיר שלי' };
+const WHO = { guest: 'אורחים', account: 'לקוחות מחוברים', mine: 'המכשיר שלי', suspect: 'כנראה בוטים', bot: 'בוטים' };
 const regions = new Intl.DisplayNames(['he'], { type: 'region' });
 function countryName(cc) {
   if (!cc) return 'לא ידוע';
@@ -91,7 +92,7 @@ function VisitList({ mine, onMine }) {
         <h2 id="vs-log-h">כל הכניסות</h2><span className="dash-card-sub">נשמר 30 יום</span>
         <button type="button" className="btn btn-ghost btn-sm" onClick={toggle}>{mine ? 'לספור שוב את המכשיר שלי' : 'לא לספור את המכשיר שלי'}</button>
       </div>
-      <FilterBar placeholder="חיפוש לפי דף, אתר מפנה או לקוח" value={f.q} onChange={(q) => quick({ q })} found={paged.data?.total}
+      <FilterBar placeholder="חיפוש לפי דף, אתר מפנה, לקוח או בוט" value={f.q} onChange={(q) => quick({ q })} found={paged.data?.total}
         on={!isAll(f.device) || !isAll(f.who) || Boolean(f.from || f.to)} onClear={() => setF(CLEAN)}>
         <MultiSelect options={optionsOf(WHO)} value={f.who} onChange={(who) => quick({ who })} all="כל המבקרים" many="מבקרים" />
         <MultiSelect options={optionsOf(DEVICE)} value={f.device} onChange={(device) => quick({ device })} all="כל המכשירים" many="מכשירים" />
@@ -104,13 +105,13 @@ function VisitList({ mine, onMine }) {
               <thead><tr><th>מתי</th><th>דף</th><th>מאיפה הגיעו</th><th>מדינה</th><th>מכשיר</th><th>מי</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={r.bot || r.suspect ? 'is-bot' : undefined}>
                     <td className="nowrap">{fmtDateTime(r.at)}</td>
                     <td className="vs-path"><bdi dir={PAGES[r.path] ? undefined : 'ltr'}>{pathName(r.path)}</bdi></td>
                     <td>{r.source}</td>
                     <td>{countryName(r.country)}</td>
                     <td className="nowrap">{[DEVICE[r.device], r.browser].filter(Boolean).join(' · ')}</td>
-                    <td>{r.mine ? 'המכשיר שלי' : r.account_id ? <Link to={`/admin/customers/${r.account_id}`}>{r.name || r.email}</Link> : 'אורח'}</td>
+                    <td>{r.bot ? <><span className="badge">בוט</span> <bdi>{r.bot}</bdi></> : r.suspect ? 'כנראה בוט' : r.mine ? 'המכשיר שלי' : r.account_id ? <Link to={`/admin/customers/${r.account_id}`}>{r.name || r.email}</Link> : 'אורח'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -144,7 +145,7 @@ export default function Visits() {
       <div className="page-head">
         <div>
           <h1>כניסות לאתר</h1>
-          <p className="subtitle">בלי רובוטים ובלי הכניסות של המנהלת{v?.since ? `. הספירה התחילה ב-${dayName(v.since, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>
+          <p className="subtitle">הסיכומים בלי בוטים שמזדהים ובלי הכניסות של המנהלת{v?.since ? `. הספירה התחילה ב-${dayName(v.since, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}</p>
         </div>
         <div className="vs-range" role="group" aria-label="תקופה">
           {RANGES.map(([n, label]) => (
@@ -185,6 +186,9 @@ export default function Visits() {
             <TopList id="vs-pg" title="לאיזה דף נכנסו" rows={v.pages} name={pathName} ltr />
             <Hours hours={v.hours} days={v.detail_days} />
             <TopList id="vs-cc" title="מאיזו מדינה" sub={`${v.detail_days} הימים האחרונים`} rows={v.countries} name={countryName} />
+            <TopList id="vs-bots" className="vs-bots" title="בוטים" sub={`${v.detail_days} הימים האחרונים`} rows={v.bots} name={(s) => s} empty="עוד לא נרשמו בוטים">
+              <p className="vs-suspects"><b>{num(v.suspects)}</b> כניסות נוספות הן כנראה בוטים: הדף נשלח, אבל האתר לא נפתח בדפדפן. לפעמים זה אדם שסגר מהר, ולכן הן כן נספרות בסיכומים.</p>
+            </TopList>
           </div>
           <VisitList mine={v.mine} onMine={(mine) => setV((x) => ({ ...x, mine }))} />
           <p className="subtitle">מבקר נספר פעם אחת ביום. „ישיר” – הקלידו את הכתובת, או הגיעו מקישור במייל או בהודעה. המדינה לפי ספק האינטרנט, ולכן היא לא תמיד מדויקת.</p>
