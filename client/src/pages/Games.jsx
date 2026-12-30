@@ -14,14 +14,6 @@ import { facetsOf, fits, matches, searchText, tagsOf } from '../components/ready
 
 export { STATUS };
 
-// התגיות על הכרטיס, בשורה אחת: לצד "מומלץ עכשיו" – נושא אחד ולמי מתאים, ובלעדיו עוד אחת
-const cardTags = (p) => {
-  const { topic, who } = tagsOf(p);
-  const list = [topic[0], who[0]].filter(Boolean);
-  const more = topic[1] || who[1];
-  return p.boosted || !more ? list : topic[1] ? [topic[0], topic[1], who[0]].filter(Boolean) : [...list, more];
-};
-
 export default function Games() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -133,7 +125,6 @@ export default function Games() {
   const found = byText.filter((p) => fits(p, by));
   const picked = Boolean(by.topic || by.who || by.free);
   const filtering = Boolean(find.trim()) || picked;
-  // ברשימה מופיע רק מה שיש בו משחקים. בלי מספרים ליד כל נושא: משחק אחד שייך לכמה נושאים, והסכום מבלבל
   // כמה משחקים יהיו אחרי הבחירה, יחד עם מה שכבר נבחר בשורות האחרות
   const countOf = (change) => byText.filter((p) => fits(p, { ...by, ...change })).length;
 
@@ -203,8 +194,8 @@ export default function Games() {
           {ready.length >= SEARCH_FROM && (
             <FilterBar placeholder="חיפוש משחק: פורים, חיות, מוקשים" label="חיפוש משחק מוכן" value={find} onChange={setFind} found={found.length} on={picked} onClear={() => setBy(NO_FILTER)}>
               {rows.map((r) => (
-                <FilterPick key={r.key} name={r.label} all={r.all} value={by[r.key]} onChange={(v) => setBy((x) => ({ ...x, [r.key]: v }))}
-                  options={r.tags.filter((t) => t === by[r.key] || countOf({ [r.key]: t })).map((t) => ({ value: t, label: t }))} />
+                <FilterPick key={r.key} name={r.label} all={r.all} total={countOf({ [r.key]: '' })} value={by[r.key]} onChange={(v) => setBy((x) => ({ ...x, [r.key]: v }))}
+                  options={r.tags.map((t) => ({ value: t, label: t, count: countOf({ [r.key]: t }) }))} />
               ))}
               {ready.some((p) => p.free_players > 0) && <FilterToggle disabled={!countOf({ free: true })} on={by.free} onChange={(free) => setBy((x) => ({ ...x, free }))}>חינם</FilterToggle>}
             </FilterBar>
@@ -246,7 +237,7 @@ function ReadyCard({ pack: p, inGroup = false, busy, onTake }) {
         <div className="rc-tags">
           {p.boosted && !inGroup && <BoostTag label={p.boost_label} />}
           {p.free_players > 0 && <span className="rc-free">חינם, עד {p.free_players} משתתפים</span>}
-          {cardTags(p).map((t) => <span key={t} className="rc-cat">{t}</span>)}
+          {[...tagsOf(p).topic.slice(0, 2), ...tagsOf(p).who.slice(0, 2)].map((t) => <span key={t} className="rc-cat">{t}</span>)}
         </div>
         <h3>{p.title}</h3>
         {p.description && <p>{p.description}</p>}
