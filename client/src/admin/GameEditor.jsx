@@ -1,5 +1,6 @@
 import TagFields from '../components/TagFields.jsx';
 import SearchField from '../components/SearchField.jsx';
+import FilterMenu, { MenuRow } from '../components/FilterMenu.jsx';
 import FilterBar, { FilterPick } from '../components/FilterBar.jsx';
 import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
@@ -19,7 +20,7 @@ import LogoPicker from './LogoPicker.jsx';
 import { gameMinutes, minutesText } from './duration.js';
 import { max_questions as MAX_QUESTIONS } from '../../../shared/game-limits.json';
 import QuestionForm from '../components/QuestionForm.jsx';
-import { EditMark } from '../components/QuestionList.jsx';
+import { EditMark, OptionChips } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
 import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import JoinCode from '../components/JoinCode.jsx';
@@ -46,6 +47,11 @@ function makeItem(q, ch, teamCh = false) {
   const mode = modeOf(q.type, null);
   return { key: newKey(), question_id: q.id, question: q, played: false, ch, mode: mode && teamCh ? 'team' : mode };
 }
+
+// השרת מחזיר את השאלה כפי שהיא משוחקת (שאלת מספר באופן בום – type: 'boom'). בעורך צריך את השאלה כמו במאגר והאופן בנפרד,
+// אחרת בשמירה האופן היה הולך לאיבוד והבום היה הופך לשאלה רגילה
+const bankForm = (it) => (it.question && it.type && it.question.type !== it.type
+  ? { ...it.question, type: it.type, ...(it.mode === 'boom' ? { target: null, target_prime: 0 } : {}) } : it.question);
 
 // סוג המשחק (כרטיסים בראש ההגדרות)
 const GAME_KINDS = [
@@ -124,7 +130,14 @@ export default function GameEditor({ pack = false }) {
   const [allPlayers, setAllPlayers] = useState([]);      // לבחירת שמות להגרלה
   const toggleStop = (qid) => setStops((s) => { const n = new Set(s); if (n.has(qid)) n.delete(qid); else n.add(qid); return n; });
   const [allPool, setPool] = useState([]);
-  const [poolSrc, setPoolSrc] = useState('ready');       // בעורך משחק מוכן: ready – שאלות מוכנות, mine – המאגר האישי
+  // מאיפה מוסיפים: mine – השאלות שלי, ready – שאלות מוכנות. במשחק של לקוח השאלות המוכנות (ideas) נטענות כשפותחים אותן,
+  // וכשמוסיפים אחת – היא נשמרת גם במאגר שלו
+  const [poolSrc, setPoolSrc] = useState(pack ? 'ready' : 'mine');
+  const [ideas, setIdeas] = useState(null);
+  const [ideaPack, setIdeaPack] = useState(null);
+  const [peek, setPeek] = useState(null);       // שאלה מוכנה שהתשובות שלה פתוחות
+  const [target, setTarget] = useState(null);   // הפרק ששאלות נכנסות לסופו (null – האחרון)
+  const [sheet, setSheet] = useState(false);    // בטלפון: "הוספת שאלות" נפתחת על כל המסך
   const pool = useMemo(() => (pack ? allPool.filter((q) => (q.id < 0) === (poolSrc === 'mine')) : allPool), [pack, allPool, poolSrc]);
   const [formQ, setFormQ] = useState(null); // טופס שאלה מתוך עורך המשחק: null = סגור, {} = חדשה, שאלה = עריכה
   const [loaded, setLoaded] = useState(isNew);
@@ -141,10 +154,11 @@ export default function GameEditor({ pack = false }) {
   // ---------- טעינה ----------
   const load = useCallback(async () => {
     const players = (q) => api(`/api/players${q}`).catch(() => []);
+    const game = pack ? api(`/api/admin/ideas/${id}/editor`) : isNew ? Promise.resolve(null) : api(`/api/games/${id}`);
     const [qs, g, tm] = await Promise.all([
       // שאלה מהמאגר האישי – עם מזהה שלילי, כדי שלא תתבלבל עם שאלה מוכנה
-      pack ? Promise.all([api('/api/admin/library'), api('/api/questions')]).then(([lib, mine]) => ({ items: [...lib.items.map((q) => ({ ...q, ...q.places.find((p) => p.pack_id === Number(id)) })), ...(mine.items || []).map((q) => ({ ...q, id: -q.id }))] })) : api('/api/questions'),
-      pack ? api(`/api/admin/ideas/${id}/editor`) : isNew ? Promise.resolve(null) : api(`/api/games/${id}`),
+      pack ? Promise.all([api('/api/admin/library'), api('/api/questions')]).then(([lib, mine]) => ({ items: [...lib.items.map((q) => ({ ...q, ...q.places.find((p) => p.pack_id === Number(id)) })), ...(mine.items || []).map((q) => ({ ...q, id: -q.id }))] })) : game.then((x) => api(`/api/questions${isAdmin && x?.owner_id ? `?owner=${x.owner_id}` : ''}`)),   // המאגר של בעל המשחק
+      game,
       api('/api/questions/timing').catch(() => null),
     ]);
     setTiming(tm);
@@ -154,6 +168,8 @@ export default function GameEditor({ pack = false }) {
       isAdmin ? players('?owner=none') : [],
     ])).flat();
     setPool(qs.items || []);
+    // אין לו שאלה פנויה – נפתח ישר בשאלות המוכנות, אם עוד אין לו שאלות בכלל
+    if (!pack && !(qs.items || []).length) setPoolSrc('ready');
     setAllPlayers(ps);
     if (g) {
       setMeta({ status: g.status, join_code: g.join_code, id: g.id, active: g.active });
@@ -193,8 +209,8 @@ export default function GameEditor({ pack = false }) {
       const keyOf = (n) => (chs.find((c) => c.number === n) || chs[chs.length - 1]).key;
       setChapters(chs.map(({ number, ...c }) => c));
       setItems((g.items || []).map((it) => ({
-        key: newKey(), question_id: it.question_id, question: it.question, played: Boolean(it.played), ch: keyOf(Number(it.chapter)),
-        mode: modeOf(it.question?.type ?? it.type, it.mode),
+        key: newKey(), question_id: it.question_id, question: bankForm(it), played: Boolean(it.played), ch: keyOf(Number(it.chapter)),
+        mode: modeOf(it.type ?? it.question?.type, it.mode),
       })));
     }
     setBaseline(null);
@@ -418,16 +434,50 @@ export default function GameEditor({ pack = false }) {
     flashOn(added[added.length - 1].key);
     return added;
   };
+  // הודעה אחרי הוספה מהרשימה שבצד, עם ביטול
+  const toastAdded = (added, chKey) => {
+    const keys = new Set(added.map((i) => i.key));
+    const no = chapters.findIndex((c) => c.key === chKey) + 1;
+    toast(`${added.length === 1 ? 'השאלה נוספה' : `נוספו ${added.length} שאלות`}${chapters.length > 1 ? ` לפרק ${no}` : ' למשחק'}`, 'ok', {
+      label: 'ביטול', onClick: () => { setItems((list) => list.filter((i) => !keys.has(i.key))); setSelQid(null); },
+    });
+  };
 
-  // ＋ מהמאגר / שאלה חדשה: אחרי השאלה המסומנת; בלי סימון – לסוף הפרק האחרון.
+  // ＋ מהמאגר / שאלה חדשה: אחרי השאלה המסומנת; בלי סימון – לסוף הפרק שנבחר (target), וכברירת מחדל הפרק האחרון.
   // הסימון עובר לשאלה האחרונה שנוספה, כך שהבאות נכנסות אחריה לפי הסדר
+  const targetCh = chapters.find((c) => c.key === target) || chapters[chapters.length - 1];
   const addHere = (qs) => {
-    if (!selItem) return addQuestions(qs);
+    if (!selItem) {
+      // הפרק נגמר בבום – שאלה רגילה נכנסת לפניו, כדי שהבום יישאר הסיום של הפרק
+      const its = items.filter((i) => i.ch === targetCh.key);
+      const end = its[its.length - 1];
+      const before = end && !end.played && isBoomKind(qtype(end)) && !qs.some((q) => isBoomKind(q.type));
+      return addQuestions(qs, targetCh.key, chapters, before ? its.length - 1 : null);
+    }
     const index = items.filter((i) => i.ch === selItem.ch).indexOf(selItem) + 1;
     const added = addQuestions(qs, selItem.ch, chapters, index);
     if (added) setSelQid(added[added.length - 1].question_id);
     return added;
   };
+
+  // בטלפון: כשהרשימה פתוחה על כל המסך – הדף שמאחוריה לא נגלל, ו-Esc או "חזרה" סוגרים אותה ולא יוצאים מהמשחק
+  useEffect(() => {
+    if (!sheet) return undefined;
+    const root = document.documentElement;
+    root.classList.add('has-sheet');
+    window.history.pushState(window.history.state, '');
+    let back = false;
+    const onPop = () => { back = true; setSheet(false); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open], .cat-multi-pop')) setSheet(false); };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      root.classList.remove('has-sheet');
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('keydown', onKey);
+      if (!back) window.history.back();
+    };
+  }, [sheet]);
 
   // ---------- גרירה מהמאגר ----------
   // מקום ההכנסה בפרק לפי גובה העכבר: לפני השאלה הראשונה שמרכזה מתחת לעכבר (ואף פעם לא לפני שאלה ששוחקה)
@@ -440,14 +490,49 @@ export default function GameEditor({ pack = false }) {
     }
     return Math.max(at, g.items.filter((i) => i.played).length);
   };
+  // הוספה מהרשימה שבצד. שאלה מוכנה עוברת קודם למאגר של בעל המשחק, ואז נכנסת כמו כל שאלה.
+  // הלחיצות נכנסות לתור, כדי שגם לחיצות מהירות ייכנסו לפי הסדר; hereRef – הפונקציות עם המצב העדכני אחרי ההמתנה
+  const hereRef = useRef({});
+  hereRef.current = { addHere, addQuestions, toastAdded, inGame: new Map(items.map((i) => [i.question_id, i])), room: MAX_QUESTIONS - items.length };
+  const queue = useRef(Promise.resolve());
+  const [adding, setAdding] = useState(() => new Set());
+  const addFromPool = (qs, at = null) => {
+    if (pack || poolSrc === 'mine') {
+      const added = at ? addQuestions(qs, at.ch, chapters, at.index) : addHere(qs);
+      if (added) toastAdded(added, added[0].ch);
+      return;
+    }
+    const ids = qs.map((q) => q.id).filter((x) => !adding.has(x));
+    if (!ids.length) return;
+    setAdding((s) => new Set([...s, ...ids]));
+    queue.current = queue.current.then(async () => {
+      try {
+        if (ids.length > hereRef.current.room) { hereRef.current.addQuestions(qs); return; }   // מציג את הודעת המגבלה, לפני שנשמר משהו
+        const r = await api('/api/ideas/use', { method: 'POST', body: { question_ids: ids, ...(isNew ? {} : { game_id: Number(id) }) } });
+        const got = r.items.map((x) => x.question);
+        const newIds = new Set(got.map((q) => q.id));
+        setPool((list) => [...got, ...list.filter((x) => !newIds.has(x.id))]);
+        const now = hereRef.current;
+        const fresh = got.filter((q) => !now.inGame.has(q.id));
+        const added = fresh.length ? (at ? now.addQuestions(fresh, at.ch, undefined, at.index) : now.addHere(fresh)) : null;
+        if (added) now.toastAdded(added, added[0].ch);
+        else if (!fresh.length) toast(r.items.length ? 'השאלה כבר במשחק' : 'השאלה כבר לא זמינה', 'error');
+        await new Promise((ok) => { setTimeout(ok, 30); });
+      } catch (err) {
+        toast(err.message || 'השאלה לא נוספה. נסו שוב', 'error');
+      } finally {
+        setAdding((s) => { const n = new Set(s); ids.forEach((x) => n.delete(x)); return n; });
+      }
+    });
+  };
   const endPoolDrag = () => { setPoolDrag(null); setDropAt(null); };
 
   // ---------- פרקים ----------
   const setChapter = (key, patch) => setChapters((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   const addChapter = () => {
     setChapters((cs) => [...cs, newChapter(cs.length && cs[cs.length - 1].team ? { elim: false, team: true } : {})]);
-    setSelQid(null); // כדי ששאלות מהמאגר ייכנסו לפרק החדש ולא אחרי שאלה מסומנת
-    toast('נוסף פרק חדש בסוף – שאלות שמוסיפים מהמאגר נכנסות אליו');
+    setSelQid(null); setTarget(null); // כדי ששאלות מהמאגר ייכנסו לפרק החדש ולא אחרי שאלה מסומנת
+    toast('נוסף פרק חדש בסוף – שאלות שמוסיפים נכנסות אליו');
   };
   // פיצול: מהשאלה הזו ועד סוף הפרק – פרק חדש מיד אחריו
   const splitAt = (key) => {
@@ -517,7 +602,7 @@ export default function GameEditor({ pack = false }) {
     const free = pool.filter((q) => !used.has(q.id));
     const freeBooms = shuffle(free.filter((q) => typeOf(q.type) === 'boom'));
     const freeElim = shuffle(free.filter((q) => !isBoomKind(q.type) && !isTeamKind(q.type)));   // שאלה קבוצתית אינה שאלת הדחה
-    if (!freeBooms.length) { toast('אין במאגר שאלת בום פנויה – הוסיפו שאלת בום למאגר', 'error'); return; }
+    if (!freeBooms.length) { toast('אין ב"שאלות שלי" שאלת בום פנויה – הוסיפו שאלת בום', 'error'); return; }
     const last = groups[groups.length - 1];
     // הפרק האחרון ריק, או בלי בום – משלימים אותו; אחרת פרק חדש
     const fill = !last.items.length || !last.booms;
@@ -527,7 +612,7 @@ export default function GameEditor({ pack = false }) {
     const chs = fill ? chapters : [...chapters, newChapter()];
     if (!addQuestions([...picked, freeBooms[0]], chs[chs.length - 1].key, chs)) return;
     const where = fill && last.items.length ? `פרק ${last.index + 1} הושלם` : `נוסף פרק ${fill ? last.index + 1 : chapters.length + 1}`;
-    if (picked.length < need) toast(`${where}, אבל היו במאגר רק ${picked.length} שאלות הדחה פנויות`, 'error');
+    if (picked.length < need) toast(`${where}, אבל היו ב"שאלות שלי" רק ${picked.length} שאלות הדחה פנויות`, 'error');
     else toast(`${where}: ${picked.length} שאלות הדחה + בום 💥`);
   };
 
@@ -723,9 +808,29 @@ export default function GameEditor({ pack = false }) {
   const inGame = new Set(items.map((i) => i.question_id));
   const cats = [...new Set(pool.map((q) => q.category).filter(Boolean))].sort();
   const s = poolSearch.trim();
-  const available = pool.filter((q) => !inGame.has(q.id)
+  const onReady = !pack && poolSrc === 'ready';
+  useEffect(() => {
+    if (onReady && !ideas) api('/api/ideas/questions').then(setIdeas).catch((e) => toast(e.message, 'error'));
+  }, [onReady, ideas, toast]);
+  // שאלה מוכנה שכבר במשחק – לפי הנוסח והסוג (במשחק נמצא העותק שלה, אולי ערוך)
+  const inGameText = new Set(items.map((i) => `${baseType(i.question?.type)}|${normText(i.question?.text)}`));
+  const isIn = (q) => (onReady ? inGameText.has(`${baseType(q.type)}|${normText(q.text)}`) : inGame.has(q.id));
+  // בלי חיפוש וסינון השאלות המוכנות מוצגות לפי נושאים; חיפוש – בכל הנושאים יחד, וכל שאלה פעם אחת
+  const topics = onReady && !ideaPack && !s && !poolType;
+  const source = useMemo(() => {
+    if (!onReady) return pool;
+    const seen = new Set();
+    return (ideas?.items || []).filter((q) => {
+      if (ideaPack) return q.pack_id === ideaPack;
+      const k = `${baseType(q.type)}|${normText(q.text)}`;
+      return !seen.has(k) && seen.add(k);
+    });
+  }, [onReady, pool, ideas, ideaPack]);
+  const free = source.filter((q) => !isIn(q));
+  const pickSrc = (v) => { setPoolSrc(v); setPoolCat(ALL); setIdeaPack(null); };
+  const available = source.filter((q) => !isIn(q)
     && (!poolType || baseType(q.type) === poolType)
-    && multiMatch(poolCat, q.category)
+    && (onReady || multiMatch(poolCat, q.category))
     && (!s || q.text.includes(s) || (q.category || '').includes(s) || q.options?.some((o) => o.text.includes(s))));
   const freeBoomCount = pool.filter((q) => !inGame.has(q.id) && isBoomKind(q.type)).length;
 
@@ -975,7 +1080,7 @@ export default function GameEditor({ pack = false }) {
               לכל פרק בוחרים: <b>🎯 עם הדחות</b> – בכל שאלה יוצאים המדויקים פחות, עד שנשארים שחקני הבום האחרון בפרק (מומלץ: 6 שאלות ואז בום);
               או <b>🎲 בלי הדחות</b> – כולם עונים על הכול, ולכל בום מוגרלים שחקנים. אפשר כמה בומים בפרק (בום באמצע הפרק הוא דו־קרב בונוס), ואפשר פרק בלי בום.
               גררו שאלות (גם בין פרקים, וגם מהמאגר למקום מסוים) או השתמשו בחיצים. ✂ ליד שאלה – פרק חדש מהשאלה הזו.
-              לחיצה על שאלה מסמנת אותה 📍 – שאלות שמוסיפים (＋ במאגר או "שאלה חדשה") ייכנסו אחריה.
+              לחיצה על שאלה מסמנת אותה 📍 – שאלות שמוסיפים (＋ ב"הוספת שאלות" או "שאלה חדשה") ייכנסו אחריה.
               ▾ ליד פרק – צמצום; ⋮⋮ – גרירת הפרק כולו למקום אחר.
               {warnCount > 0 && <> · <span className="warn-inline">{warnCount === 1 ? 'פרק אחד דורש' : `${warnCount} פרקים דורשים`} תשומת לב</span></>}
             </p>
@@ -1022,7 +1127,7 @@ export default function GameEditor({ pack = false }) {
                       return;
                     }
                     if (poolDrag) {
-                      addQuestions([poolDrag], g.key, chapters, dropIndex(e, g));
+                      addFromPool([poolDrag], { ch: g.key, index: dropIndex(e, g) });
                       endPoolDrag();
                       return;
                     }
@@ -1215,36 +1320,53 @@ export default function GameEditor({ pack = false }) {
           </div>
         </div>
 
-        <aside className="card pool-card">
+        <aside className={`card pool-card ${sheet ? 'is-open' : ''}`} aria-label="הוספת שאלות">
           <div className="pool-head">
-            <h2>{pack ? 'שאלות להוספה' : 'מאגר השאלות'}</h2>
+            <h2>הוספת שאלות</h2>
             <button
               type="button" className="btn btn-primary btn-sm" onClick={() => setFormQ({})}
-              title={pack ? 'השאלה תיכנס למשחק המוכן' : selItem ? `השאלה תישמר במאגר ותיכנס למשחק אחרי שאלה ${selNo}` : 'השאלה תישמר במאגר (לסמן שאלה במשחק – כדי שתיכנס אחריה)'}
+              title={pack ? 'השאלה תיכנס למשחק המוכן' : 'השאלה תיכנס למשחק ותישמר גם ב"שאלות שלי"'}
             >+ שאלה חדשה</button>
+            <button type="button" className="icon-btn pool-close" onClick={() => setSheet(false)} aria-label="סגירה">✕</button>
           </div>
-          {selItem ? (
-            <p className="hint pool-target">
-              📍 שאלות שמוסיפים נכנסות אחרי <b>שאלה {selNo}</b>
-              {' '}<span className="pool-target-text">„{selItem.question?.text || ''}”</span>
-              {' '}· <button type="button" className="link-btn" onClick={() => setSelQid(null)}>ביטול הסימון</button>
-            </p>
-          ) : (
-            <p className="hint">גררו שאלה למקום הרצוי במשחק, או לחצו ＋ (לסוף הפרק האחרון). לחיצה על שאלה במשחק מסמנת אותה – ואז ＋ ו"שאלה חדשה" מוסיפים אחריה.</p>
-          )}
-          {pack && (
-            <div className="seg small pool-src" role="group" aria-label="מאיפה השאלות">
-              {[['ready', 'שאלות מוכנות'], ['mine', 'המאגר האישי שלי']].map(([v, l]) => (
-                <button key={v} type="button" className={poolSrc === v ? 'on' : ''} aria-pressed={poolSrc === v} onClick={() => { setPoolSrc(v); setPoolCat(ALL); }}>{l}</button>
-              ))}
+          {(selItem || chapters.length > 1) && (
+            <div className="pool-target">
+              מוסיפים
+              <FilterMenu text={selItem ? `אחרי שאלה ${selNo}` : `לפרק ${chapters.indexOf(targetCh) + 1}`} label="לאן נכנסות שאלות שמוסיפים">
+                {(close) => (
+                  <>
+                    {selItem && <MenuRow on onClick={() => close()}>אחרי שאלה {selNo}</MenuRow>}
+                    {chapters.map((c, i) => <MenuRow key={c.key} on={!selItem && c.key === targetCh.key} onClick={() => { setSelQid(null); setTarget(c.key); close(); }}>לפרק {i + 1}{c.title ? ` · ${c.title}` : ''}</MenuRow>)}
+                  </>
+                )}
+              </FilterMenu>
             </div>
           )}
-          <FilterBar plain placeholder="חיפוש שאלה" value={poolSearch} onChange={setPoolSearch} found={available.length} on={Boolean(poolType) || !isAll(poolCat)} onClear={() => { setPoolType(''); setPoolCat(ALL); }}>
+          <div className="seg small pool-src" role="group" aria-label="מאיפה השאלות">
+            {[['mine', 'השאלות שלי'], ['ready', 'שאלות מוכנות']].map(([v, l]) => (
+              <button key={v} type="button" className={poolSrc === v ? 'on' : ''} aria-pressed={poolSrc === v} onClick={() => pickSrc(v)}>{l}</button>
+            ))}
+          </div>
+          <FilterBar plain placeholder={onReady ? 'חיפוש בכל השאלות המוכנות' : 'חיפוש שאלה'} value={poolSearch} onChange={(v) => { setPoolSearch(v); if (v.trim()) setIdeaPack(null); }} found={available.length} on={Boolean(poolType) || !isAll(poolCat)} onClear={() => { setPoolType(''); setPoolCat(ALL); }}>
             <FilterPick name="סוג שאלה" all="כל הסוגים" value={poolType} onChange={setPoolType} options={GAME_TYPES.map((t) => ({ value: t, label: QTYPES[t].label, icon: QTYPES[t].icon }))} />
-            {cats.length > 0 && <MultiSelect options={cats} value={poolCat} onChange={setPoolCat} all="כל הקטגוריות" many="קטגוריות" />}
+            {cats.length > 0 && !onReady && <MultiSelect options={cats} value={poolCat} onChange={setPoolCat} all="כל הקטגוריות" many="קטגוריות" />}
           </FilterBar>
-          <ul className="pool-list">
-            {available.map((q) => {
+          {onReady && ideaPack && (
+            <div className="pool-topic">
+              <button type="button" className="link-btn" onClick={() => setIdeaPack(null)}>כל הנושאים ‹</button>
+              <b>{ideas?.packs.find((p) => p.id === ideaPack)?.title}</b>
+            </div>
+          )}
+          <ul className={`pool-list ${topics ? 'is-topics' : ''}`}>
+            {topics && ideas?.packs.map((p) => {
+              const n = ideas.items.filter((q) => q.pack_id === p.id && !isIn(q)).length;
+              return (
+                <li key={p.id}>
+                  <button type="button" onClick={() => setIdeaPack(p.id)}><span>{p.title}</span><small>{n || 'הכול במשחק'}</small></button>
+                </li>
+              );
+            })}
+            {!topics && available.map((q) => {
               const t = baseType(q.type);
               const hot = t === 'choice' ? hottestFirst(q.options)[0] : null;
               const hint = answerHint(q);
@@ -1263,17 +1385,20 @@ export default function GameEditor({ pack = false }) {
                   onDragEnd={endPoolDrag}
                 >
                   <button
-                    type="button" className="pool-add" onClick={() => addHere([q])}
-                    title={selItem ? `הוספה למשחק אחרי שאלה ${selNo}` : 'הוספה לסוף הפרק האחרון'}
+                    type="button" className="pool-add" aria-disabled={adding.has(q.id)} onClick={() => addFromPool([q])}
+                    title={selItem ? `הוספה למשחק אחרי שאלה ${selNo}` : `הוספה לפרק ${chapters.indexOf(targetCh) + 1}`} aria-label={`הוספה למשחק: ${q.text}`}
                   >+</button>
                   <div className="pool-body">
-                    <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>
+                    {onReady
+                      ? <button type="button" className="pool-text pool-peek" aria-expanded={peek === q.id} title="לחיצה מציגה את התשובות" onClick={() => setPeek(peek === q.id ? null : q.id)}>{q.text}</button>
+                      : <div className="pool-text is-editable" title="לחיצה לעריכה" onClick={() => editQuestion(q)}>{q.text}</div>}
+                    {onReady && peek === q.id && <OptionChips question={q} />}
                     <div className="pool-meta">
                       <TypeBadge type={t} />
                       <EditMark q={q} short />
-                      {q.category && <span className="badge badge-cat">{q.category}</span>}
-                      {q.pack_title && <span className="badge">{q.pack_title}</span>}
-                      {hot && <HeatChip percent={hot.percent ?? 0} text={hot.text} showName={false} />}
+                      {q.category && !ideaPack && <span className="badge badge-cat">{q.category}</span>}
+                      {pack && q.pack_title && <span className="badge">{q.pack_title}</span>}
+                      {hot && peek !== q.id && <HeatChip percent={hot.percent ?? 0} text={hot.text} showName={false} />}
                       {hint && <span className="badge">{hint}</span>}
                     </div>
                     {dup && (
@@ -1287,25 +1412,33 @@ export default function GameEditor({ pack = false }) {
                       </button>
                     )}
                   </div>
-                  {(!pack || q.pack_id === Number(id)) && <button type="button" className="icon-btn pool-edit" onClick={() => editQuestion(q)} title="עריכת השאלה">✎</button>}
+                  {!onReady && (!pack || q.pack_id === Number(id)) && <button type="button" className="icon-btn pool-edit" onClick={() => editQuestion(q)} title="עריכת השאלה">✎</button>}
                 </li>
               );
             })}
-            {!available.length && <li className="empty-li">{pool.length ? 'אין שאלות מתאימות' : 'המאגר ריק – הוסיפו שאלות בעמוד "מאגר שאלות"'}</li>}
+            {!topics && !available.length && <li className="empty-li"><PoolEmpty onReady={onReady} loading={onReady && !ideas} any={source.length > 0} free={free.length > 0} searching={Boolean(s)} pack={pack} onOther={() => pickSrc(poolSrc === 'ready' ? 'mine' : 'ready')} /></li>}
+            {topics && ideas && !ideas.packs.length && <li className="empty-li">עוד אין כאן שאלות מוכנות</li>}
+            {topics && !ideas && <li className="empty-li">טוען…</li>}
           </ul>
-          {available.length > 1 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => addHere(available)}>
-              הוספת כל המוצגות ({available.length})
+          {!topics && available.length > 1 && (!onReady || ideaPack) && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={adding.size > 0} onClick={() => addFromPool(available)}>
+              {onReady ? `הוספת כל ${available.length} השאלות` : `הוספת כל המוצגות (${available.length})`}
             </button>
           )}
+          <button type="button" className="btn btn-primary pool-done" onClick={() => setSheet(false)}>סיום</button>
         </aside>
+      </div>
+
+      <div className="editor-bar">
+        <button type="button" className="btn btn-primary" onClick={() => setSheet(true)}>+ הוספת שאלות</button>
+        <button type="button" className="btn btn-outline" disabled={busy || (!dirty && !isNew)} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
       </div>
 
       {/* שאלה חדשה: נשמרת במאגר הכללי. אם יש שאלה מסומנת במשחק – נכנסת מיד אחריה; אחרת לסוף הפרק האחרון.
           עריכה: נשמרת מיד במאגר, ומתעדכנת גם ברשימת המשחק (בלי לשנות את המשחק עצמו) */}
       <QuestionForm
         question={formQ} categories={cats} types={GAME_TYPES} canFlag={pack}
-        {...(pack ? { endpoint: `${packUrl}/questions`, allowDraft: false } : {})}
+        {...(pack ? { endpoint: `${packUrl}/questions`, allowDraft: false } : { createAt: isNew ? '' : `/api/questions?game=${id}` })}
         onClose={() => setFormQ(null)}
         onSaved={(created, q) => {
           setFormQ(null);
@@ -1322,14 +1455,27 @@ export default function GameEditor({ pack = false }) {
             return;
           }
           if (!selItem) {
-            if (addHere([q])) toast('השאלה נוספה לסוף המשחק ונשמרה גם במאגר – לא לשכוח "שמירת המשחק"');
+            if (addHere([q])) toast('השאלה נוספה למשחק ונשמרה גם ב"שאלות שלי"');
             return;
           }
-          if (addHere([q])) toast(`השאלה נשמרה במאגר ונוספה למשחק אחרי שאלה ${selNo} – לא לשכוח "שמירת המשחק"`);
+          if (addHere([q])) toast(`השאלה נוספה למשחק אחרי שאלה ${selNo}, ונשמרה גם ב"שאלות שלי"`);
         }}
       />
     </div>
   );
+}
+
+// הרשימה שבצד ריקה – כל מצב והטקסט שלו: אין שאלות בכלל, הכול כבר במשחק, או שהסינון לא מצא
+function PoolEmpty({ onReady, loading, any, free, searching, pack, onOther }) {
+  if (loading) return 'טוען…';
+  const other = !pack && <button type="button" className="btn btn-outline btn-sm" onClick={onOther}>{onReady ? 'לשאלות שלי' : searching && free ? 'חיפוש בשאלות המוכנות' : 'לשאלות המוכנות'}</button>;
+  if (any && !free) {
+    return onReady
+      ? <><b>כל השאלות בנושא הזה כבר במשחק</b></>
+      : <><b>כל השאלות שלכם כבר במשחק</b><span>אפשר להוסיף עוד בלחיצה על "שאלה חדשה"{pack ? '' : ', או לבחור מהשאלות המוכנות'}</span>{other}</>;
+  }
+  if (any) return <><b>לא נמצאו שאלות</b><span>אפשר לנסות מילה אחרת או לנקות את הסינון</span>{!onReady && other}</>;
+  return onReady ? 'עוד אין כאן שאלות מוכנות' : <><b>עוד אין לכם שאלות</b><span>כתבו שאלה בלחיצה על "שאלה חדשה"{pack ? '' : ', או בחרו מהשאלות המוכנות'}</span>{other}</>;
 }
 
 // בחירת אופן ההגעה לבום: הדחות (רגיל) או הגרלה – מכולם / מהמובילים / מרשימת שמות

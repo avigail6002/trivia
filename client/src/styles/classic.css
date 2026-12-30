@@ -491,8 +491,10 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .item.selected.has-stop { box-shadow: inset 4px 0 0 #F59E0B, 0 0 0 2px var(--gold); }
 .item.selected button.opt-num { background: var(--gold); border-color: var(--gold); color: #fff; }
 .sel-label { font-size: .8em; font-weight: 700; color: var(--gold); }
-.pool-target { background: var(--gold-pale); border: 1px solid var(--gold-soft); border-radius: var(--radius); padding: 6px 10px; color: var(--navy); }
-.pool-target-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--muted); }
+.pool-target { display: flex; align-items: center; gap: 4px; margin: -2px 0; font-size: .92rem; color: var(--muted); }
+.pool-target .cat-multi { width: auto; min-width: 0; flex: none; }
+.pool-target .cat-multi-btn { width: auto; min-width: 0; min-height: 32px; padding: 0 10px; border: 0; background: none; box-shadow: none; font-size: .92rem; font-weight: 600; color: var(--navy); }
+.pool-target .cat-multi-btn:hover { background: #EFF3F8; }
 
 /* גרירה מהמאגר: קו שמראה איפה השאלה תיכנס */
 .item.drop-before, .item.drop-after { position: relative; }
@@ -3174,4 +3176,52 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .q-table tbody tr.is-selected td { background: none; }
   .q-table tbody tr { padding-inline: 10px; }
   .q-table th.sel { width: 100%; box-sizing: border-box; }
+}
+
+/* ---------- שאלות: עמוד אחד עם שתי לשוניות, והוספה מתוך עורך המשחק ---------- */
+.q-tabs { width: max-content; max-width: 100%; margin: 0 0 16px; }
+.q-tabs a { position: relative; display: grid; place-items: center; min-height: 38px; padding: 0 20px; border-radius: 99px; font: 600 .98rem var(--font-head); color: var(--muted); text-decoration: none; }
+.q-tabs a:hover:not(.on) { background: rgba(255, 255, 255, .55); }
+.q-tabs a.on { background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 1px 4px rgba(22, 27, 46, .14); }
+.q-tabs a.on::after { content: ''; position: absolute; inset: auto 20px 4px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); }
+.q-list-head { margin: 4px 0 14px; }
+.q-list-head h2 { margin: 2px 0 0; }
+.q-from { font-size: .84rem; }
+
+#toast button { margin-inline-start: 14px; padding: 6px 4px; border: 0; background: none; color: #FFD27A; font: inherit; cursor: pointer; pointer-events: auto; text-decoration: underline; text-underline-offset: 3px; }
+.pool-src { margin-bottom: 0; }
+.pool-card .find { margin-bottom: 0; }
+.pool-card .find-foot:not(:has(.find-clear)) { display: none; }
+.pool-src button { min-height: 34px; }
+.pool-topic { display: grid; gap: 2px; justify-items: start; }
+.pool-topic b { font: 700 1.08rem var(--font-head); }
+.pool-list.is-topics li { padding: 0; }
+.pool-list.is-topics li > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border: 0; background: none; font: 600 .98rem var(--font-body, inherit); color: var(--navy); text-align: start; cursor: pointer; }
+.pool-list.is-topics small { color: var(--muted); font-weight: 400; }
+.pool-list.is-topics li > button::after { content: ''; order: 3; flex: none; width: 7px; height: 7px; border: solid #C4620A; border-width: 0 0 2px 2px; rotate: 45deg; }
+.pool-list.is-topics small { margin-inline-start: auto; }
+.pool-peek { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: start; cursor: pointer; }
+.pool-list .opt-chips { margin-top: 6px; }
+.pool-add[aria-disabled=true] { opacity: .4; }
+.pool-list .empty-li { display: grid; justify-items: center; gap: 8px; padding: 28px 18px; text-align: center; color: var(--muted); }
+.pool-list .empty-li:hover { background: none; }
+.pool-list .empty-li b { color: var(--navy); }
+.pool-close, .pool-done, .editor-bar { display: none; }
+@media (max-width: 960px) {
+  /* בטלפון: פס קבוע למטה, ו"הוספת שאלות" נפתחת על כל המסך ונשארת פתוחה בין הוספה להוספה */
+  .editor-bar { position: sticky; bottom: 0; z-index: 30; display: grid; grid-template-columns: 1fr auto; gap: 10px; margin: 20px -16px 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .94); border-top: 1px solid var(--line); backdrop-filter: blur(10px); }
+  .editor-bar .btn { min-height: 48px; }
+  body:has(.editor-bar) .ln-fab { display: none; }
+  .has-sheet, .has-sheet body { overflow: hidden; }
+  #toast { width: max-content; }
+  body:has(.editor-bar) #toast { bottom: 88px; }
+  .editor-grid .pool-card { display: none; }
+  .editor-grid .pool-card.is-open { position: fixed; inset: 0; z-index: 55; display: flex; max-height: none; margin: 0; padding: 14px 16px max(14px, env(safe-area-inset-bottom)); border: 0; border-radius: 0; }
+  .pool-card.is-open .pool-list { max-height: none; }
+  .pool-head h2 { margin-inline-end: auto; }
+  .pool-close { display: inline-grid; place-items: center; width: 44px; height: 44px; }
+  .pool-done { display: block; min-height: 48px; }
+  .pool-card .pool-src button, .pool-target .cat-multi-btn { min-height: 44px; }
+  .pool-add { width: 44px; height: 44px; font-size: 1.3rem; }
+  .pool-peek { min-height: 44px; }
 }

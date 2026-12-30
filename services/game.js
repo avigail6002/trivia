@@ -3181,7 +3181,8 @@ const foreignTo = (g) => {
 };
 // ownerId – רק שאלות של החשבון הזה. foreign – (שאלה) => true: שאלה של לקוח אחר, שאסור לשים במשחק
 // have – כמה שאלות כבר יש במשחק: משחק ישן שעבר את התקרה עדיין נשמר, כל עוד לא מוסיפים לו
-function readItems(body, ownerId = null, foreign = null, have = 0) {
+// kept – שאלות שכבר במשחק: נשארות גם אם הן של המנהלת, אחרת הלקוח לא היה יכול לשמור משחק שהיא הוסיפה לו שאלה
+function readItems(body, ownerId = null, foreign = null, have = 0, kept = new Set()) {
   let raw = Array.isArray(body.items) ? body.items : null;
   if (!raw && Array.isArray(body.question_ids)) raw = body.question_ids.map((qid) => ({ question_id: qid }));
   if (!raw) return null;
@@ -3191,7 +3192,7 @@ function readItems(body, ownerId = null, foreign = null, have = 0) {
   return raw.map((r) => {
     const qid = Number(r && typeof r === 'object' ? r.question_id : r);
     const row = getQ.get(qid);
-    const question = ownerId != null && row && row.owner_id !== ownerId ? null : toQuestion(row);
+    const question = ownerId != null && row && row.owner_id !== ownerId && !kept.has(qid) ? null : toQuestion(row);
     if (!question) throw new GameError(`השאלה ${qid} לא נמצאה במאגר`);
     if (foreign && foreign(row)) throw new GameError(`השאלה "${question.text}" שייכת למאגר של לקוח אחר, ולכן אי אפשר להוסיף אותה למשחק הזה`);
     if (seen.has(qid)) throw new GameError('אותה שאלה יכולה להופיע רק פעם אחת במשחק');
@@ -3314,7 +3315,7 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
   const titles = readChapters(body, current);
-  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0);
+  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0, new Set(current ? items(id).map((it) => Number(it.question_id)) : []));
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
   if (newItems && newItems.some((it) => it.legacy_team) && (body.settings || {}).teams == null) set.teams = true;
   // ניחוש קבוצתי – רק במשחק עם קבוצות (כולל פריטים קיימים כשרק ההגדרה משתנה)

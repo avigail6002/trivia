@@ -16,7 +16,6 @@ import { lazyPage, LoadGuard } from './lazyPage.jsx';
 const named = (load, name) => lazyPage(() => load().then((m) => ({ default: m[name] })));
 const Account = lazyPage(() => import('./pages/Account.jsx'));
 const MockPay = named(() => import('./pages/Account.jsx'), 'MockPay');
-const Ideas = lazyPage(() => import('./pages/Ideas.jsx'));
 const Contact = lazyPage(() => import('./pages/Contact.jsx'));
 const ContactNew = named(() => import('./pages/Contact.jsx'), 'ContactNew');
 const ContactTicket = named(() => import('./pages/Contact.jsx'), 'ContactTicket');
@@ -80,7 +79,7 @@ export default function App() {
         <Route path="/take/:id" element={<TakeGame />} />
         <Route element={<RequireAuth><Layout /></RequireAuth>}>
           <Route path="/questions" element={<Questions />} />
-          <Route path="/ideas" element={<Ideas />} />
+          <Route path="/ideas" element={<Navigate to="/questions?tab=ready" replace />} />
           <Route path="/players" element={<Players />} />
           <Route path="/games" element={<Games />} />
           <Route path="/games/new" element={<GameEditor key="new" />} />

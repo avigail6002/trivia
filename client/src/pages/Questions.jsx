@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from 'react-router';
+import ReadyQuestions from './ReadyQuestions.jsx';
 import { FilterToggle } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
@@ -10,7 +12,20 @@ import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components
 import { removeDraft, useDrafts } from '../components/drafts.js';
 import { BANK_TYPES, QTYPES, baseType, minesDemoUrl, teamDemoUrl, typeOf } from '../admin/heat.js';
 
-export default function Questions() {
+// "שאלות": השאלות שלי (המאגר האישי) ושאלות מוכנות (הרשימות של המערכת) – באותו עמוד. הלשונית בכתובת (‎?tab=ready)
+export default function QuestionsPage() {
+  const [params] = useSearchParams();
+  const ready = params.get('tab') === 'ready';
+  const tabs = (
+    <nav className="seg q-tabs" aria-label="שאלות">
+      <Link to="/questions" className={ready ? '' : 'on'} aria-current={ready ? undefined : 'page'}>השאלות שלי</Link>
+      <Link to="/questions?tab=ready" className={ready ? 'on' : ''} aria-current={ready ? 'page' : undefined}>שאלות מוכנות</Link>
+    </nav>
+  );
+  return ready ? <ReadyQuestions tabs={tabs} /> : <MyQuestions tabs={tabs} />;
+}
+
+function MyQuestions({ tabs }) {
   const toast = useToast();
   const confirm = useConfirm();
   const { isAdmin } = useAuth();
@@ -74,7 +89,7 @@ export default function Questions() {
     const root = editing?.twin_of || editing?.id;
     const ids = !isNew && editing?.twins > 0 ? data.items.filter((x) => x.id !== editing.id && (x.twin_of || x.id) === root).map((x) => x.id) : [];
     setEditing(null);
-    toast(isNew ? 'השאלה נוספה למאגר' : 'השאלה עודכנה');
+    toast(isNew ? 'השאלה נוספה' : 'השאלה עודכנה');
     if (ids.length && saved && await confirm({
       title: ids.length === 1 ? 'לשאלה הזו היה עוד עותק זהה' : `לשאלה הזו היו עוד ${ids.length} עותקים זהים`,
       text: 'להשאיר במאגר רק את השאלה המעודכנת? העותקים הישנים יעברו לארכיון, ומשחקים שעוד לא שוחקו יקבלו את העדכון.',
@@ -123,16 +138,16 @@ export default function Questions() {
   // עותקים מיותרים בתצוגה (בנוסח אחד) / בכל המאגר
   const extra = sameText ? data.items.filter((q) => q.twin_of).length : dupSum.extra;
   const countText = !loaded ? 'טוען…'
-    : sameText ? `${items.length} שאלות בנוסח הזה · ${total} במאגר`
+    : sameText ? `${items.length} שאלות בנוסח הזה · ${total} בסך הכול`
     : items.length !== total ? `מוצגות ${items.length} מתוך ${total} שאלות`
-    : `${total} שאלות במאגר`;
+    : `${total} שאלות`;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>מאגר השאלות</h1>
-          <p className="subtitle">{countText}</p>
+          <h1>שאלות</h1>
+          <p className="subtitle">{!loaded ? 'טוען…' : total ? `${countText} · כל שאלה שכתבתם או הוספתם למשחק נשמרת כאן` : 'כאן נשמרות השאלות שלכם'}</p>
         </div>
         <div className="actions">
           <a className="btn btn-ghost" href="/api/questions/template.xlsx">הורדת תבנית לאקסל</a>
@@ -142,10 +157,12 @@ export default function Questions() {
         </div>
       </div>
 
+      {tabs}
+
       {sameText ? (
         <div className="card toolbar dup-view">
           <span className="dup-view-t">⧉ כל השאלות בנוסח: <b>«{sameText}»</b></span>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setSameText(null)}>✕ חזרה לכל המאגר</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setSameText(null)}>✕ חזרה לכל השאלות</button>
         </div>
       ) : (
       <QuestionToolbar filter={filter} found={items.length} on={repeats} onClear={() => setRepeats(false)}>
@@ -158,7 +175,7 @@ export default function Questions() {
       {loaded && extra > 0 && (
         <div className="card dup-card">
           <div>
-            <b>⧉ {extra === 1 ? 'עותק אחד מיותר' : `${extra} עותקים מיותרים`} של שאלות זהות לגמרי{sameText ? ' בנוסח הזה' : ' במאגר'}</b>
+            <b>⧉ {extra === 1 ? 'עותק אחד מיותר' : `${extra} עותקים מיותרים`} של שאלות זהות לגמרי{sameText ? ' בנוסח הזה' : ' אצלכם'}</b>
             <small>אותו נוסח, אותן תשובות, אותה קטגוריה ואותן הגדרות – כנראה ממשחק מוכן שהתקבל יותר מפעם אחת.</small>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => mergeTwins(extra)}>איחוד העותקים</button>
@@ -190,6 +207,7 @@ export default function Questions() {
       <QuestionTable
         items={items} all={data.items} count={countText} loading={!loaded} sel={sel} setSel={setSel}
         hint="סימון שאלות מאפשר לשנות כמה יחד"
+        empty={total ? 'לא נמצאו שאלות.' : <>עוד אין לכם שאלות. כתבו שאלה חדשה, או בחרו מה<Link className="link-btn" to="/questions?tab=ready">שאלות המוכנות</Link>.</>}
         bulk={{ categories, canFlag: isAdmin, onDone: reload }}
         marks={(q) => (
           <>

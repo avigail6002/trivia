@@ -316,6 +316,33 @@ function copyToBank(questionIds, ownerId, { any = false } = {}) {
   return out;
 }
 
+// כל השאלות מהרשימות שמפורסמות – לחיפוש בכל הרשימות יחד (עמוד "שאלות" ועורך המשחק). משחקים מוכנים ומה שלא פורסם – לא כאן
+function readyQuestions() {
+  const packs = listPacks({ activeOnly: true, kind: 'list' });
+  return { packs, items: packs.flatMap((p) => packQuestions(p.id).map((q) => ({ ...q, pack_id: p.id, pack_title: p.title }))) };
+}
+
+// הוספה ישר למשחק, מתוך עורך המשחק: לכל שאלה מוכנה – השאלה המתאימה במאגר של החשבון. שאלה שכבר יש לו (גם אם ערך אותה)
+// – בשימוש כמו שהיא, אחרת נוסף עותק. מחזיר לפי הסדר [{ source_id, reused, question }], ו-unavailable: מה שלא מפורסם או לא קיים
+function useQuestions(questionIds, ownerId) {
+  const ids = [...new Set((questionIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const src = db.prepare(`SELECT q.* FROM idea_questions q JOIN idea_packs p ON p.id = q.pack_id WHERE q.id = ? AND p.active = 1 AND p.kind = 'list'`);
+  const out = { items: [], unavailable: [] };
+  const used = new Set();
+  inTx(() => {
+    for (const id of ids) {
+      const row = src.get(id);
+      const { q, errors } = row ? Q.validate(Q.toQuestion(row)) : { errors: ['x'] };
+      if (errors.length) { out.unavailable.push(id); continue; }
+      const had = dups.findTwin(q, ownerId, used) ?? dups.findEdited(q, ownerId, used);
+      const qid = had ?? Q.insertQuestion(q, ownerId);
+      used.add(qid);
+      out.items.push({ source_id: id, reused: had != null, question: Q.getQuestion(qid) });
+    }
+  });
+  return out;
+}
+
 // טרנזקציה – זו של שירות המשחקים (saveGame נכנס אליה בלי לפתוח טרנזקציה מקוננת)
 const inTx = (fn) => require('./game').tx(fn);
 
@@ -569,5 +596,5 @@ module.exports = {
   updateEverywhere, withTwins, removeMany, removeEverywhere, unify,
   packFromGame, gameFromPack, packEditor, savePackEditor, library, setOrder, setBoost, setCover, coverPair, setTags,
   listPacks, getPack, packQuestions, getIdea, validatePack, createPack, updatePack, deletePack, insertIdea, updateIdea,
-  roomFor, deleteIdea, copyFromBank, addToPack, copyToBank,
+  roomFor, deleteIdea, copyFromBank, addToPack, copyToBank, readyQuestions, useQuestions,
 };

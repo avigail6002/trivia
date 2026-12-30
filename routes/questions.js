@@ -15,7 +15,7 @@ const archive = require('../services/archive');
 const dups = require('../services/duplicates');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
-const { isAdmin } = require('../middleware/auth');
+const { isAdmin, mustOwnGame } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -315,7 +315,12 @@ router.get('/export.xlsx', (req, res) => {
 router.post('/', (req, res) => {
   const { q, errors } = Q.validate(req.body || {});
   if (errors.length) return res.status(400).json({ error: errors.join(' · ') });
-  const id = Q.insertQuestion(q, req.account.id);
+  // שאלה חדשה מתוך עורך המשחק (?game=): למאגר של בעל המשחק – גם כשהמנהלת עורכת משחק של לקוח
+  let owner = req.account.id;
+  if (req.query.game) {
+    try { owner = mustOwnGame(req, req.query.game).owner_id; } catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
+  }
+  const id = Q.insertQuestion(q, owner);
   res.status(201).json(Q.getQuestion(id));
 });
 

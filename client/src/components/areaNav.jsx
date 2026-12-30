@@ -6,8 +6,7 @@ import { api } from '../api.js';
 // מוצגים בתפריט העליון (SiteHeader.jsx) במקום דפי האתר. "החשבון שלי" הוא הכפתור שבצד הסרגל
 const NAV = [
   { to: '/games', label: 'משחקים' },
-  { to: '/questions', label: 'מאגר שאלות' },
-  { to: '/ideas', label: 'רשימות רעיונות' },
+  { to: '/questions', label: 'שאלות' },
   { to: '/players', label: 'שחקנים' },
   { to: '/guide', label: 'מדריך' },
   { to: '/tickets', label: 'צור קשר', customerOnly: true },

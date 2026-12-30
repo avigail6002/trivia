@@ -97,7 +97,7 @@ function SaveError({ err, at, when = true }) {
 // endpoint: כתובת השמירה (ברירת מחדל – המאגר האישי; רשימות רעיונות משתמשות בכתובת אחרת). allowDraft: כפתור "שמירה כטיוטה"
 // canFlag: המנהלת – אפשר לסמן שהלקוח צריך להשלים את התשובה (needs_edit). אצל הלקוח השמירה עצמה מסירה את הסימון
 // types: הסוגים שאפשר לבחור (ברירת מחדל – ארבעת הסוגים הראשונים). במאגר השאלות, בעורך המשחק וברשימות הרעיונות – כל הסוגים (BANK_TYPES / GAME_TYPES)
-export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', allowDraft = true, types = TYPE_ORDER, canFlag = false }) {
+export default function QuestionForm({ question, categories, onClose, onSaved, endpoint = '/api/questions', createAt = '', allowDraft = true, types = TYPE_ORDER, canFlag = false }) {
   const [form, setForm] = useState(EMPTY);
   // שגיאת שמירה: { msg, at, id, seq } – at: איפה בטופס מוצגת ההודעה, id: השדה שמסומן ומקבל את הסמן,
   // seq: מתחלף בכל ניסיון שמירה (גלילה אל ההודעה). בלי at (למשל שגיאה מהשרת) – ההודעה בראש הטופס
@@ -351,7 +351,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       // השאלה השמורה חוזרת מהשרת – כדי שמי שפתח את הטופס (למשל עורך המשחק) יוכל להשתמש בה מיד
       const saved = isEdit
         ? await api(`${endpoint}/${question.id}`, { method: 'PUT', body })
-        : await api(endpoint, { method: 'POST', body });
+        : await api(createAt || endpoint, { method: 'POST', body });
       removeDraft(draftId.current);
       draftId.current = null;
       onSaved(!isEdit, saved);
@@ -371,7 +371,7 @@ export default function QuestionForm({ question, categories, onClose, onSaved, e
       form: { ...rest, options: options.map(({ key, ...o }) => o) },
     });
     draftId.current = did;
-    toast?.('נשמר כטיוטה – אפשר להמשיך ממנה בעמוד "מאגר השאלות"');
+    toast?.('נשמר כטיוטה – אפשר להמשיך ממנה בעמוד "שאלות"');
     onClose();
   };
 
