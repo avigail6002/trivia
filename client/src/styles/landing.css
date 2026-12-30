@@ -798,7 +798,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-footer-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .ln-footer-nav { display: flex; gap: 1.25rem; flex-wrap: wrap; }
 .ln-root .ln-footer-nav a { color: var(--ln-cream); text-decoration: none; }
-.ln-root .ln-footer-nav a:hover { color: #fff; text-decoration: underline 1px; }
+.ln-root .ln-footer-nav a:hover { color: #fff; }
 .ln-copy { margin: 0; font-size: .9rem; }
 
 /* ---------- הבלוג (Blog.jsx, ובשרת – services/blog.js) ---------- */
@@ -806,7 +806,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-crumbs ol { display: flex; flex-wrap: wrap; gap: .2rem; margin: 0 0 1.2rem; padding: 0; list-style: none; font-size: .92rem; color: var(--ln-muted); }
 .ln-crumbs li + li::before { content: '‹'; margin-inline: .35rem; color: var(--ln-gold); }
 .ln-root .ln-crumbs a { color: inherit; text-decoration: none; }
-.ln-root .ln-crumbs a:hover { color: var(--ln-navy); text-decoration: underline 1px; }
+.ln-root .ln-crumbs a:hover { color: var(--ln-navy); }
 .ln-blog-title { color: var(--ln-navy); font-size: clamp(1.8rem, 4.2vw, 2.6rem); }
 .ln-blog-meta { margin: .5rem 0 0; color: var(--ln-muted); font-size: .95rem; }
 .ln-blog-list { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1.25rem; grid-auto-rows: 1fr; }
@@ -1260,3 +1260,5 @@ dialog.pay-how { width: min(33rem, calc(100vw - 2rem)); }
 dialog.pay-how .transfer-steps.is-grid li p { display: block; }
 /* פרסומת הצד לא מכסה את תוכן הדפים (כמו בבלוג) */
 @media (min-width: 901px) and (max-width: 1559px) { .ln-root:has(.pr-ad) :is(#how, #boom) > .ln-wrap { width: min(1120px, 100% - 190px); margin-inline: 172px auto; } }
+.ln-root :is(.ln-footer-nav, .ln-crumbs) a { text-decoration: underline 1px transparent; }
+.ln-root :is(.ln-footer-nav, .ln-crumbs) a:hover { text-decoration-color: currentColor; }

@@ -128,9 +128,7 @@ input[type=search]::-webkit-search-cancel-button:hover { background-color: #E8EC
   display: inline-flex; align-items: center; gap: 6px; transition: var(--soft); white-space: nowrap;
 }
 .btn-primary { background: var(--navy); color: var(--cream); border-color: var(--navy); }
-.btn-primary:hover:not(:disabled) { background: var(--navy-2); box-shadow: 0 0 0 2px var(--gold-soft); }
 .btn-gold { background: var(--gold); color: #fff; border-color: var(--gold); }
-.btn-gold:hover:not(:disabled) { background: #a7844b; }
 .btn-outline { background: transparent; color: var(--navy); border-color: var(--gold); }
 .btn-outline:hover:not(:disabled) { background: var(--gold-pale); }
 .btn-ghost { background: transparent; color: var(--muted); }
@@ -537,7 +535,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .dup-note { display: block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: .8rem; text-align: start; cursor: pointer; border: 1px solid; }
 .dup-note.same { color: #9A2A0F; background: #FDECEA; border-color: #F2B8AE; }
 .dup-note.similar { color: #8A6A2E; background: #FBF3E2; border-color: #E9CF95; }
-.dup-note:hover { filter: brightness(.97); text-decoration: underline; }
+.dup-note:hover { filter: brightness(.97); }
 .pool-list li.pool-dup .pool-text { color: var(--muted); }
 
 .pool-list li[draggable=true] { cursor: grab; }
@@ -1195,11 +1193,11 @@ h3 { font-size: 1.2rem; font-weight: 800; }
 
 /* כפתורים. פעולה – תכלת קרח רגוע, ובמעבר עכבר הקו שמתחת לכותרות שלנו נמתח גם מתחת לטקסט.
    המסגרת בצבעי קרח ואש שמורה לפעולה הראשית האחת של המסך. משני – לבן עם קו דק; שקט ומחיקה – בלי מסגרת */
-.btn { font: 700 1rem var(--font-head); min-height: 44px; padding: 0 22px; border-radius: 99px; justify-content: center; transition: var(--soft), background-size .38s cubic-bezier(.22, .8, .25, 1); }
+.btn { font: 700 1rem var(--font-head); min-height: 44px; padding: 0 22px; border-radius: 99px; justify-content: center; transition: var(--soft); }
 .btn-sm { min-height: 34px; padding: 0 14px; font-size: .9rem; }
 .btn-lg { min-height: 50px; padding: 0 28px; font-size: 1.06rem; }
-:is(.btn-primary, .btn-gold, .rc-take) { border: 1px solid transparent; color: #17375E; background: var(--heat-line) no-repeat 50% calc(100% - 6px) / 0 2px #E4EFFA; }
-:is(.btn-primary, .btn-gold, .rc-take):hover:not(:disabled) { background-color: #D8E8F8; background-size: 38px 2px; }
+:is(.btn-primary, .btn-gold, .rc-take) { border: 1px solid transparent; color: #17375E; background: #E4EFFA; }
+:is(.btn-primary, .btn-gold, .rc-take):hover:not(:disabled) { background: #D8E8F8; box-shadow: 0 0 0 2px var(--gold-soft); }
 :is(.page-head > .btn-primary, .page-head .actions > .btn-primary:not(.btn-sm), .ticket-new-form .btn-primary, .ticket-reply .btn-primary):not(:disabled) { border: 2px solid transparent; color: var(--navy); background: var(--ring); }
 :is(.page-head > .btn-primary, .page-head .actions > .btn-primary:not(.btn-sm), .ticket-new-form .btn-primary, .ticket-reply .btn-primary):hover:not(:disabled) { background: var(--ring); box-shadow: var(--ring-halo); }
 .btn-outline { background: #fff; border-color: #D5DBE7; color: var(--navy); }
@@ -1295,7 +1293,7 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 
 /* עריכת שאלה ישירות מעורך המשחק */
 .is-editable { cursor: pointer; border-radius: 4px; transition: var(--soft); }
-.is-editable:hover { background: rgba(255, 122, 0, .08); color: #b34700; text-decoration: underline dotted; text-underline-offset: 3px; }
+.is-editable:hover { background: rgba(255, 122, 0, .08); color: #b34700; }
 .pool-list .is-editable:hover { background: none; }   /* הגוון כבר בשורה כולה */
 .pool-list li { position: relative; }
 .pool-edit { flex: none; align-self: flex-start; opacity: .55; }
@@ -1610,7 +1608,6 @@ dialog.feedback-dialog { width: min(1100px, 96vw); }
 .mail-types { display: flex; flex-wrap: wrap; gap: 4px; }
 .mail-table tr.is-failed td { background: #FDF3F2; }
 .mail-subject { text-align: start; font-weight: 600; text-decoration: none; }
-.mail-subject:hover { text-decoration: underline; }
 .mail-preview { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-ticket-subject { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mail-groups td.mail-caret-cell { width: 32px; padding-inline-end: 0; }
@@ -1673,7 +1670,6 @@ a.badge.mail-gone { text-decoration: none; }
 .pack-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .pack-card h2 { font-size: 1.25rem; }
 .pack-title { text-decoration: none; color: var(--navy); font-family: var(--font-head); font-weight: 700; padding: 0; text-align: right; }
-.pack-title:hover { text-decoration: underline; }
 .pack-card .gc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pack-card .btn { margin-top: auto; }
 /* כרטיס של רשימת שאלות: תיאור, כמות, סוגים. הסוגים והכפתור צמודים לתחתית, כך שהם באותו קו בכל השורה */
@@ -1802,7 +1798,6 @@ a.badge.mail-gone { text-decoration: none; }
 
 /* אזור הניהול (התפריט – .mnav, בסוף הקובץ) */
 .th-sort { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.th-sort:hover { text-decoration: underline; }
 .row-muted td { opacity: .6; }
 .detail-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 18px; }
 .detail-grid .card + .card { margin-top: 0; }
@@ -2529,7 +2524,7 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .cust-name .badge { font-size: .8rem; padding: 0 8px; }
 .cust-contact { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-top: 2px; font-size: .86rem; color: var(--muted); }
 .cust-contact a { color: var(--muted); text-decoration: none; }
-.cust-contact a:hover { color: var(--navy); text-decoration: underline; }
+.cust-contact a:hover { color: var(--navy); }
 .cust-table td .badge[class*='signup-'] { margin-top: 3px; font-size: .8rem; }
 
 /* קופונים */
@@ -2641,7 +2636,6 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .dash-card-sub { color: var(--muted); font-size: .88rem; font-weight: 600; }
 .dash-count { min-width: 26px; padding: 0 8px; border-radius: 99px; background: var(--fire-grad); color: #2A1000; font-weight: 800; text-align: center; }
 .dash-more { align-self: flex-start; margin-top: auto; padding-top: 12px; font-size: .88rem; font-weight: 700; color: var(--navy); text-decoration: none; }
-.dash-more:hover { text-decoration: underline 1px; }
 .dash-empty { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px 10px; text-align: center; color: var(--muted); }
 .dash-empty > span { margin-bottom: 4px; font-size: 2rem; }
 .dash-empty b { color: var(--navy); }
@@ -2696,7 +2690,6 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .live-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-list li { padding: 10px 12px; border-radius: 12px; border: 1px solid #FFE0C2; background: linear-gradient(to left, #FFF4E8, #FFFFFF); }
 .live-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--navy); text-decoration: none; }
-.live-name:hover { text-decoration: underline 1px; }
 .live-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: .8rem; color: var(--muted); }
 .live-meta a { color: var(--muted); }
 
@@ -2711,7 +2704,7 @@ a.kpi:hover { transform: translateY(-3px); border-color: var(--gold-soft); box-s
 .feed li.is-ticket .feed-ic { background: #F4F1FB; }
 .feed-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); text-decoration: none; }
-a.feed-text:hover { color: var(--navy); text-decoration: underline 1px; }
+a.feed-text:hover { color: var(--navy); }
 .feed-text small { color: var(--muted); }
 .feed-when { font-size: .8rem; color: var(--muted); }
 .feed-amount { flex: none; font-size: .92rem; font-weight: 800; color: var(--navy); }
@@ -2902,7 +2895,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 /* ---------- כרטיס של משחק מוכן (pages/Games.jsx) ---------- */
 .pack-cards:has(> :is(.ready-card, .game-group)) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 22px; }
 .ready-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(20,32,58,.08), 0 12px 30px rgba(20,32,58,.1); transition: transform .28s cubic-bezier(.2,.8,.3,1), box-shadow .28s; }
-.rc-top { position: relative; aspect-ratio: 360 / 176; overflow: hidden; background: #14233F; }
+.rc-top { position: relative; aspect-ratio: 360 / 176; overflow: hidden; background: #EEF1F6; }   /* בהיר: רקע כהה מציץ כקו בקצה התמונה כשהכרטיס זז */
 .pack-cover { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: transform .6s cubic-bezier(.2,.8,.3,1); }
 .rc-top::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: linear-gradient(270deg, #FF5A0A, #FFB02A 40%, #9CCFF0 70%, #2F8FE8); }
 .rc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2916,7 +2909,7 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .rc-count b { font: 800 1.15rem var(--font-head); }
 .rc-count i { width: 1px; height: 14px; margin: 0 7px; background: #C9D0DC; align-self: center; }
 .rc-special { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; font-size: .95rem; font-weight: 600; color: var(--navy); }
-.rc-take { width: 100%; min-height: 44px; margin-top: auto; border-radius: 99px; cursor: pointer; font: 700 1.02rem var(--font-head); transition: background-color .2s, background-size .3s ease-out; }
+.rc-take { width: 100%; min-height: 44px; margin-top: auto; border-radius: 99px; cursor: pointer; font: 700 1.02rem var(--font-head); transition: var(--soft); }
 .rc-body > :nth-last-child(2) { margin-bottom: 8px; }
 .rc-take:disabled { opacity: .6; cursor: default; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -3006,7 +2999,6 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .find-foot { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 6px 6px 0; font-size: .96rem; color: #4B586B; }
 .find-foot > span { font-weight: 600; }
 .find-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; font: 600 .96rem var(--font-body); color: #1F64A8; cursor: pointer; }
-.find-clear:hover { text-decoration: underline; text-underline-offset: 4px; }
 .find-sort { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
 .find-sort .find-btn { min-height: 34px; font-size: .96rem; }
 .find-sort .check-line { margin: 0; }
@@ -3311,3 +3303,8 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .chapter-title { flex: 1 1 100%; }
   .chapter-tools { margin-inline-start: auto; }
 }
+
+/* קו תחתון שמופיע במעבר עכבר: הקו תמיד שם ושקוף, ורק הצבע שלו מתחלף – כך הוא מגיע והולך ברכות ולא נדלק */
+.dup-note, .is-editable, button.mail-subject, button.pack-title, button.th-sort, .cust-contact a, a.dash-more, .live-name, a.feed-text, .find-clear { text-decoration: underline 1px transparent; text-underline-offset: 4px; transition: var(--soft); }
+.is-editable { text-decoration-style: dotted; }
+:is(.dup-note, .is-editable, button.mail-subject, button.pack-title, button.th-sort, .cust-contact a, a.dash-more, .live-name, a.feed-text, .find-clear):hover { text-decoration-color: currentColor; }
