@@ -829,4 +829,4 @@ if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'trial_enabled'`).get())
   upsert.run('trial_players', String(n > 0 ? n : 5));
 }
 
-module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR, BLOG_DIR, migrateModes };
+module.exports = { db, DB_FILE, DATA_DIR, AVATAR_DIR, MEDIA_DIR, RECEIPT_DIR, BRAND_DIR, TICKET_DIR, BLOG_DIR, migrateModes, backup };

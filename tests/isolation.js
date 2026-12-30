@@ -183,6 +183,7 @@ async function run() {
   await start();
   r = await B.get('/api/players');
   check('old data: B stops seeing the name and photo of A', r.data.length === 1 && r.data[0].name === 'שחקן 1111' && !r.text.includes(pic), r.data);
+  check('old data: the database is backed up first', fs.readdirSync(TMP).some((f) => /^backup-.*\.db$/.test(f)) || /backup-.*\.db/.test(child.log), child.log.slice(-400));
   check('old data: A keeps them', (await A.get('/api/players')).data[0].name.includes(SOD) && (await A.get('/api/players')).data[0].avatar.url === pic);
   const runs = await B.get(`/api/games/${b.g.id}/runs`);
   const saved = await B.get(`/api/games/${b.g.id}/runs/${runs.data[0]?.id}`);

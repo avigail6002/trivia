@@ -119,6 +119,8 @@ function separate() {
     JOIN games g ON g.id = x.game_id WHERE g.owner_id IS NOT NULL GROUP BY 1, 2`).all();
   for (const r of runs) for (const p of r.report.players || []) if (one(p.id)) links.push({ owner: r.owner_id, id: p.id, t: r.started_at });
   links.sort((a, b) => String(a.t || '').localeCompare(String(b.t || '')));
+  const first = !db.prepare(`SELECT 1 FROM app_settings WHERE key = 'player_names_runs'`).get();
+  if (first && links.length && !db.isTransaction) require('../db').backup();   // לפני שמשנים נתונים קיימים
   const tx = db.isTransaction ? null : db.exec('BEGIN IMMEDIATE') || true;
   try {
     for (const { owner, id } of links) {
