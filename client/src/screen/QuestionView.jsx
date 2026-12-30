@@ -6,6 +6,7 @@ import { FireLine, FireWord, GalleryStrip, HeatWord, LetterPad, OptionCard, Ques
 import { OptionPreload, OptionTour, MediaOptions, hasOptMedia, isPlayable } from './OptionMedia.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
 import { useMist } from './RealScene.jsx';
+import GlassBlades from './GlassBlades.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
 
 // מידות בעיצוב (rem) – תואמות לבלוק "קריאות במקרן" ב-screen.css
@@ -272,8 +273,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       if (outMode) cls += ' is-fall';
       else return; // עובר ליציע – מוצג ברשימת היציע
     }
-    // fz: מתי קו ההדחה, שנכנס מצד שמאל, מגיע לשחקן
-    const fz = isElim && inField ? 0.25 + 1.05 * Math.max(0, Math.min(1, (x - galW) / (W - PANEL_W * rem - galW))) : undefined;
+    // fz: מתי לוח ההדחה, שעולה מלמטה, מגיע לשחקן (שניות)
+    const fz = isElim && inField && field.iceY != null ? 0.15 + 0.95 * Math.max(0, Math.min(1, (H - y) / Math.max(1, H - field.iceY))) : undefined;
     items.push({ fz, p, x, y, av: inField ? field.av : av, k, cls, delay, z, badge, tag, name: true, nw: pt.nw });
   });
 
@@ -338,7 +339,10 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       <Field items={items} className={`${(inField ? field.crowd : crowd) ? 'is-crowd' : ''} ${revealed ? 'is-sized' : ''}`}>
         {ph >= 2 && <FireLine left={galW} />}
         {caption && <div key={caption} className="sx-caption" style={{ left: `${(galW + (W - PANEL_W * rem)) / 2}px` }}>{caption}</div>}
-        {iceY != null && (
+        {iceY != null && soft && ['back', 'front'].map((part) => (
+          <GlassBlades key={part} part={part} up={showIce} left={galW} top={iceY} width={W - galW - (PANEL_W + 0.6) * rem} height={H} rem={rem} />
+        ))}
+        {iceY != null && !soft && (
           <div className={`sx-ice ${showIce ? 'is-up' : ''}`} style={{ left: galW, top: `${iceY}px` }}>
             <i className="sx-ice-edge" />
           </div>
