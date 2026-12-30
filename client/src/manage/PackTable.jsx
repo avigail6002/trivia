@@ -43,6 +43,7 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
   const [shut, setShut] = useState(loadShut);
   if (!rows.length) return null;
   const blocks = toBlocks(rows, groups);
+  const live = rows.filter((p) => p.active).length;
   const firstOff = blocks.findIndex((b) => !b.active);
   const flip = (id) => setShut((s) => { const next = s.includes(id) ? s.filter((x) => x !== id) : [...s, id]; saveShut(next); return next; });
 
@@ -147,7 +148,8 @@ export default function PackTable({ title, rows, fixed = false, onReorder, onTog
           <thead><tr><th>סדר</th><th>כותרת</th><th>קטגוריה</th><th>שאלות</th><th>פרסום</th><th /></tr></thead>
           <tbody>
             {blocks.flatMap((block, b) => [
-              b === firstOff && b > 0 && <tr key="split" className="pack-split"><td colSpan={6}>עוד לא מפורסמים ({blocks.slice(b).reduce((n, x) => n + x.rows.length, 0)})</td></tr>,
+              b === 0 && firstOff !== 0 && <tr key="on" className="pack-split"><td colSpan={6}>מפורסמים ({live})</td></tr>,
+              b === firstOff && <tr key="off" className="pack-split"><td colSpan={6}>עוד לא מפורסמים ({rows.length - live})</td></tr>,
               block.group && groupRow(block, b),
               ...(block.group && shut.includes(block.group.id) ? [] : block.rows.map((p, r) => packRow(p, b, r, block.group))),
             ])}
