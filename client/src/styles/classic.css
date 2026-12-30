@@ -855,8 +855,6 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .btn-xl.action-close { background: var(--burgundy); border-color: var(--burgundy); }
 .btn-xl.boom { background: linear-gradient(90deg, var(--boil), var(--hot)); color: #fff; }
 .btn-xl.action-chapter { background: var(--success); border-color: var(--success); }
-.btn-xl:not(:disabled) { animation: nudge 2.4s ease-in-out 3; }
-@keyframes nudge { 0%, 85%, 100% { box-shadow: 0 6px 18px rgba(27,42,65,.22); } 92% { box-shadow: 0 0 0 5px var(--gold-soft), 0 6px 18px rgba(27,42,65,.22); } }
 .shortcuts { margin: 0 auto 0 0; }
 
 .host-players { position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); display: flex; flex-direction: column; padding: 16px; }
@@ -1206,6 +1204,17 @@ h3 { font-size: 1.2rem; font-weight: 800; }
 .btn.btn-xl { font: 800 1.2rem var(--font-head); padding: 0 26px; min-height: 56px; border-radius: 99px; }
 .btn.btn-xl:not(:disabled) { border: 2px solid transparent; color: var(--navy); background: var(--ring); }
 .btn.btn-xl:hover:not(:disabled) { box-shadow: var(--ring-halo); }
+/* "פתיחת הלובי": הילה רכה מאש לקרח שעוברת לאט מתחת לכפתור (שכבה נפרדת, כדי שהמעבר עם העכבר לא יתנגש איתה) */
+.hc-main { isolation: isolate; }
+.btn.btn-xl.action-start:not(:disabled) { position: relative; box-shadow: none; }
+.btn.btn-xl.action-start:not(:disabled)::after {
+  content: ''; position: absolute; z-index: -1; inset: 10px 14px -7px; border-radius: 99px; pointer-events: none;
+  background: linear-gradient(270deg, #FF7A1F, #FFC46B 25%, #8CCBF2 50%, #FFC46B 75%, #FF7A1F) 0 0 / 200% 100%;
+  filter: blur(13px); opacity: .42; transition: opacity .5s; animation: lobby-glow 9s linear infinite;
+}
+.btn.btn-xl.action-start:hover:not(:disabled)::after { opacity: .68; }
+@keyframes lobby-glow { to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) { .btn.btn-xl.action-start::after { animation: none; } }
 .btn.btn-xl:is(.action-reveal, .action-end):not(:disabled) { background: linear-gradient(135deg, #F2C14E, #FF8A1F) border-box; color: #2A1000; }
 .btn.btn-xl:is(.action-reveal, .action-end):hover:not(:disabled) { background: linear-gradient(135deg, #F2C14E, #FF8A1F) border-box; filter: brightness(1.04); }
 .btn.btn-xl:is(.action-close, .action-chapter):not(:disabled) { color: #fff; }

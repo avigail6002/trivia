@@ -30,7 +30,7 @@ const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX, optionTour } = require('./questions');
 const mines = require('./mines');
 const teams = require('./teams');
-const { avatarOf } = require('./players');
+const { avatarOf, ownName, seenBy, setOwnName, byName } = require('./players');
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 
@@ -560,7 +560,7 @@ function playerRows(g, list = null, ch = undefined) {
       (SELECT COUNT(*) FROM chapters c WHERE c.game_id = gp.game_id AND (c.winner_id = p.id
         OR EXISTS (SELECT 1 FROM chapter_players w WHERE w.chapter_id = c.id AND w.player_id = p.id AND w.final_rank = 1))) AS chapter_wins
     FROM game_players gp JOIN players p ON p.id = gp.player_id
-    WHERE gp.game_id = ?`).all(g.id);
+    WHERE gp.game_id = ?`).all(g.id).map((r) => seenBy(g.owner_id, r));
   const cps = new Map(ch ? cpRows(ch.id).map((r) => [r.player_id, r]) : []);
   const scores = ch ? chapterScores(g.id, list, ch.number) : new Map();
   for (const r of rows) {
@@ -1630,11 +1630,13 @@ function pickIcon(gameId, playerId, n) {
   if (!isAvatarPick(gameId)) return { status: 'closed' };
   const icon = ICONS.find((i) => i.n === Number(n));
   if (!icon) return { status: 'invalid' };
-  const taken = db.prepare(`SELECT p.id FROM players p JOIN game_players gp ON gp.player_id = p.id
-    WHERE gp.game_id = ? AND p.avatar_text = ? AND p.avatar_file IS NULL AND p.id <> ? LIMIT 1`).get(gameId, icon.e, playerId);
+  const owner = getGame(gameId).owner_id;
+  const taken = db.prepare(`SELECT p.* FROM players p JOIN game_players gp ON gp.player_id = p.id WHERE gp.game_id = ? AND p.id <> ?`)
+    .all(gameId, playerId).map((p) => seenBy(owner, p)).some((p) => p.avatar_text === icon.e && !p.avatar_file);
   if (taken) return { status: 'taken', icon };
-  db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = NULL WHERE id = ?')
-    .run(icon.e, icon.c, playerId);
+  const own = ownName(owner, playerId);
+  if (own) setOwnName(owner, playerId, { ...own, avatar_text: icon.e, avatar_color: icon.c });
+  else db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = NULL WHERE id = ?').run(icon.e, icon.c, playerId);
   notify(gameId);
   return { status: 'ok', icon };
 }
@@ -1678,7 +1680,11 @@ function reset(id, by = null) {
     db.prepare(`UPDATE players SET avatar_text = '', avatar_color = ''
       WHERE avatar_file IS NULL
         AND avatar_text IN (${emojis.map(() => '?').join(',')})
-        AND id IN (SELECT player_id FROM game_players WHERE game_id = ?)`).run(...emojis, id);
+        AND id IN (SELECT player_id FROM game_players WHERE game_id = ?)
+        AND id NOT IN (SELECT player_id FROM player_names WHERE owner_id = ?)`).run(...emojis, id, getGame(id).owner_id);
+    db.prepare(`UPDATE player_names SET avatar_text = '', avatar_color = ''
+      WHERE owner_id = ? AND avatar_text IN (${emojis.map(() => '?').join(',')})
+        AND player_id IN (SELECT player_id FROM game_players WHERE game_id = ?)`).run(getGame(id).owner_id, ...emojis, id);
     db.prepare('DELETE FROM game_players WHERE game_id = ?').run(id);
     // הקבוצות: נשארות רק לרשומים מראש (השיבוץ המוקדם של המנחה); תוצאות הסבבים נמחקות
     db.prepare(`DELETE FROM game_teams WHERE game_id = ? AND player_id NOT IN (SELECT player_id FROM game_invites WHERE game_id = ?)`).run(id, id);
@@ -2806,7 +2812,7 @@ function teamsSnap(g, list, rows, tmap, ts, s, host) {
   if (host) {
     out.waiting = db.prepare(`SELECT p.* FROM game_invites i JOIN players p ON p.id = i.player_id
       WHERE i.game_id = $g AND NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = $g AND player_id = p.id)
-      ORDER BY p.name`).all({ g: g.id }).map((p) => ({ id: p.id, name: p.name, avatar: avatarOf(p), team: tmap.get(p.id) || null }));
+      `).all({ g: g.id }).map((p) => seenBy(g.owner_id, p)).sort(byName).map((p) => ({ id: p.id, name: p.name, avatar: avatarOf(p), team: tmap.get(p.id) || null }));
   }
   return out;
 }
@@ -2995,7 +3001,7 @@ function teamReport(gameId) {
   const list = items(gameId);
   const ts = teamStateOf(g);
   const names = new Map(db.prepare(`SELECT p.id, p.name FROM players p JOIN game_players gp ON gp.player_id = p.id WHERE gp.game_id = ?`)
-    .all(gameId).map((p) => [p.id, p.name]));
+    .all(gameId).map((p) => [p.id, seenBy(g.owner_id, p).name]));
   const team_rounds = Object.entries(ts.rounds).map(([k, r]) => {
     const it = list[Number(k)];
     return {

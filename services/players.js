@@ -2,6 +2,7 @@
 // שחקן בלי אייקון ובלי צבע שבחרו לו: העיגול של 7-בום, כמו האייקונים (הטבעת מצוירת ב-Avatar.jsx)
 const PALETTE = ['#22365A'];
 
+const { db } = require('../db');
 const ICONS = require('../shared/icons.json');
 
 const avatarUrl = (file) => (file ? '/avatars/' + file : null);
@@ -52,4 +53,20 @@ function normPhone(raw) {
   return d;
 }
 
-module.exports = { PALETTE, avatarOf, avatarUrl, initials, defaultColor, normPhone, iconOf, avatarErrors, AVATAR_TEXT_MAX };
+// ---------- שם ואייקון לפי חשבון (טבלת player_names) ----------
+// השחקן (שורה מטבלת players) כמו שהחשבון owner רואה אותו. בלי שורה משלו – הפרטים הכלליים.
+// התמונה הכללית לא מוצגת לו: היא הועלתה אצל חשבון אחר
+const ownName = (owner, id) => (owner == null ? null
+  : db.prepare('SELECT name, avatar_text, avatar_color FROM player_names WHERE owner_id = ? AND player_id = ?').get(owner, id) || null);
+function seenBy(owner, p) {
+  const own = p && ownName(owner, p.id);
+  return own ? { ...p, ...own, avatar_file: null, own_name: true } : p;
+}
+function setOwnName(owner, id, { name, avatar_text = '', avatar_color = '' }) {
+  db.prepare(`INSERT INTO player_names (owner_id, player_id, name, avatar_text, avatar_color) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (owner_id, player_id) DO UPDATE SET name = excluded.name, avatar_text = excluded.avatar_text, avatar_color = excluded.avatar_color`)
+    .run(owner, id, name, avatar_text, avatar_color);
+}
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+module.exports = { ownName, seenBy, setOwnName, byName, PALETTE, avatarOf, avatarUrl, initials, defaultColor, normPhone, iconOf, avatarErrors, AVATAR_TEXT_MAX };

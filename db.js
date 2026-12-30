@@ -130,6 +130,15 @@ const SCHEMA = {
     created_at TEXT DEFAULT (il_now()),
     PRIMARY KEY (game_id, player_id)
   )`,
+  // שחקן נשמר פעם אחת לפי הטלפון. מי שרשום גם אצל חשבון אחר – השם והאייקון שלו אצל החשבון הזה (services/players.js – seenBy)
+  player_names: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    owner_id     INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    player_id    INTEGER NOT NULL REFERENCES players(id)  ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    avatar_text  TEXT NOT NULL DEFAULT '',
+    avatar_color TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (owner_id, player_id)
+  )`,
   // שאלות קבוצתיות (אש נגד קרח): הקבוצה של כל שחקן במשחק – גם של מי שנרשם מראש (game_invites) ועוד לא התקשר
   game_teams: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,

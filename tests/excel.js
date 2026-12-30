@@ -318,7 +318,8 @@ async function addPlayers(admin, A, B) {
   // ---------- פרטיות ----------
   const gB = await mk(B, 'של ב');
   r = await B.post(`/api/games/${gB.id}/players`, { players: [{ name: 'ניחוש', phone: '0531111111', avatar_text: '🐼', avatar_color: '#000000' }] });
-  check('B cannot touch a player of A', r.data.added === 0 && r.data.errors.length === 1 && !r.data.notes.length && (await byName(A, g, 'ראובן')).avatar_text === '🦁', r.data);
+  check('B adds the same number: the player of A is not touched', r.data.added === 1 && !r.data.errors.length && !r.data.notes.length && (await byName(A, g, 'ראובן')).avatar_text === '🦁', r.data);
+  check('B sees only what B typed', (await byName(B, gB, 'ניחוש'))?.avatar_text === '🐼');
   // השחקן של א מתקשר גם למשחק של המנהלת – מעכשיו הוא משותף
   const gM = await mk(admin, 'של המנהלת');
   await admin.post(`/api/games/${gM.id}/start`);

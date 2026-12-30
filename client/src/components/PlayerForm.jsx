@@ -115,6 +115,7 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
       const body = { ...form, name: form.name.trim(), phone: form.phone.trim(), avatar_text: iconText };
       if (dropImage) body.remove_image = true;
       if (gameId) body.game_id = Number(gameId);
+      else if (player.own_name) body.own_name = true;
       const saved = isEdit
         ? await api(`/api/players/${player.id}`, { method: 'PUT', body })
         : await api('/api/players', { method: 'POST', body });

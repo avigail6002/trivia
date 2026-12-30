@@ -6,7 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
 const multi = require('../services/multi');
-const { avatarOf, avatarErrors, iconOf } = require('../services/players');
+const { avatarOf, avatarErrors, iconOf, ownName, seenBy, setOwnName, byName } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin, mustOwnGame } = require('../middleware/auth');
 const roster = require('../services/roster');
@@ -70,6 +70,7 @@ function toPlayer(row) {
     avatar_color: row.avatar_color || '',
     games_count: row.games_count ?? 0,
     has_results: Boolean(row.has_results),
+    own_name: Boolean(row.own_name),   // השם והאייקון של החשבון הזה בלבד (המספר רשום גם אצל חשבון אחר)
     waiting: Boolean(row.waiting),   // ברשימה של משחק אחד: נרשם מראש ועוד לא התקשר
     total_points: row.total_points ?? 0,
     created_at: row.created_at,
@@ -81,7 +82,7 @@ const OWNED_SQL = scopedSql('g.owner_id = $owner');
 const GAME_SQL = scopedSql('g.id = $game', 'NOT EXISTS (SELECT 1 FROM game_players WHERE game_id = $game AND player_id = p.id) AS waiting,');
 
 const getPlayer = (id) => toPlayer(db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id));
-const getOwnedPlayer = (id, owner) => toPlayer(db.prepare(`${OWNED_SQL} AND p.id = $id`).get({ owner, id }));
+const getOwnedPlayer = (id, owner) => toPlayer(seenBy(owner, db.prepare(`${OWNED_SQL} AND p.id = $id`).get({ owner, id })));
 const viewPlayer = (req, id) => (isAdmin(req) ? getPlayer(id) : getOwnedPlayer(id, req.account.id));
 
 // לקוח רשאי לשנות / למחוק שחקן רק אם השחקן השתתף במשחקים שלו (אחרת 404), ורק אם לא השתתף במשחקים של אחרים (409)
@@ -90,7 +91,7 @@ function guardPlayer(req, res, id) {
   const owner = req.account.id;
   const { mine, shared } = roster.relationOf(id, owner);
   if (!mine) { res.status(404).json({ error: 'השחקן לא נמצא' }); return false; }
-  if (shared) { res.status(409).json({ error: 'השחקן משתתף גם במשחקים של חשבונות אחרים ולכן אי אפשר לשנות אותו' }); return false; }
+  if (shared) { res.status(409).json({ error: 'השחקן משתתף גם במשחקים של חשבונות אחרים, ולכן אי אפשר להעלות לו תמונה. אפשר לבחור לו אייקון' }); return false; }
   return true;
 }
 
@@ -124,10 +125,12 @@ function readBody(body = {}) {
 // ?games= – המשחקים שלי, בבחירה מרובה (services/multi.js): מי שהיה באחד מהם, או כולם חוץ ממי שהיה בהם. הסיכומים – מכל המשחקים שלי.
 // למנהלת בלבד: ?owner=all (כל המערכת), ?owner=<מזהה חשבון>, ?owner=none (רשומים שאינם באף משחק)
 router.get('/', (req, res) => {
-  const list = (sql, params) => res.json(db.prepare(`${sql} ORDER BY p.name`).all(...(params ? [params] : [])).map(toPlayer));
+  // seen – השמות והאייקונים כמו שהחשבון הזה רואה אותם (null = הפרטים הכלליים)
+  const list = (sql, params, seen = null) => res.json(db.prepare(sql).all(...(params ? [params] : [])).map((p) => seenBy(seen, p)).sort(byName).map(toPlayer));
   if (req.query.game) {
     try {
-      return list(GAME_SQL, { game: mustOwnGame(req, req.query.game).id });
+      const g = mustOwnGame(req, req.query.game);
+      return list(GAME_SQL, { game: g.id }, g.owner_id);
     } catch (err) {
       if (!err.status) console.error(err);
       return res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
@@ -136,12 +139,13 @@ router.get('/', (req, res) => {
   const games = multi.parse(req.query.games, (x) => /^\d{1,15}$/.test(x));
   if (games) {
     const inGames = `EXISTS (SELECT 1 FROM ${GAMES_OF} m WHERE m.game_id IN (${games.list.map(Number).join(',')}))`;
-    return list(`${OWNED_SQL} AND ${games.not ? 'NOT ' : ''}${inGames}`, { owner: req.account.id });
+    return list(`${OWNED_SQL} AND ${games.not ? 'NOT ' : ''}${inGames}`, { owner: req.account.id }, req.account.id);
   }
   const owner = isAdmin(req) ? String(req.query.owner || '') : '';
   if (owner === 'all') return list(PLAYER_SQL);
   if (owner === 'none') return list(`${PLAYER_SQL} WHERE NOT EXISTS (SELECT 1 FROM ${GAMES_OF})`);
-  list(OWNED_SQL, { owner: /^\d+$/.test(owner) ? Number(owner) : req.account.id });
+  const of = /^\d+$/.test(owner) ? Number(owner) : req.account.id;
+  list(OWNED_SQL, { owner: of }, of);
 });
 
 // ---------- שחקנים מאקסל ----------
@@ -190,14 +194,29 @@ router.post('/', (req, res) => {
   res.status(201).json(getPlayer(Number(r.lastInsertRowid)));
 });
 
-// remove_image: true – מסיר את התמונה באותה שמירה. game_id (לא חובה) – לבדוק שהאייקון פנוי גם במשחק הזה
+// החשבון שהשם והאייקון אצלו הם אלה שעורכים: לקוח – הוא עצמו; מנהלת – בעל המשחק (game_id), או היא עצמה כשערכה שורה עם own_name
+function editScope(req) {
+  if (!isAdmin(req)) return req.account.id;
+  if (req.body?.game_id) return mustOwnGame(req, req.body.game_id).owner_id;
+  return req.body?.own_name === true ? req.account.id : null;
+}
+
+// remove_image: true – מסיר את התמונה באותה שמירה. game_id (לא חובה) – לבדוק שהאייקון פנוי גם במשחק הזה.
+// שחקן שרשום גם אצל חשבון אחר: השם והאייקון נשמרים רק אצל החשבון שעורך (player_names), והטלפון לא משתנה
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
-  if (!guardPlayer(req, res, id)) return;
+  let scope;
+  try { scope = editScope(req); } catch (err) { return sendError(res, err); }
+  const rel = roster.relationOf(id, req.account.id);
+  if (!isAdmin(req) && !rel.mine) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  const own = Boolean(ownName(scope, id)) || (!isAdmin(req) && rel.shared);
   const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
   if (error) return res.status(400).json({ error });
-  const old = db.prepare('SELECT * FROM players WHERE id = ?').get(id);
+  const old = seenBy(scope, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
   if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
+  if (own && !isAdmin(req) && phone !== old.phone) {
+    return res.status(409).json({ error: 'השחקן רשום גם אצל חשבון אחר, ולכן אפשר לשנות אצלך רק את השם והאייקון ולא את הטלפון' });
+  }
   const removeImage = req.body?.remove_image === true && Boolean(old.avatar_file);
   if (db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
     return res.status(409).json({ error: 'מספר הטלפון כבר רשום לשחקן אחר' });
@@ -212,9 +231,14 @@ router.put('/:id', (req, res) => {
     }
     if (holder) return res.status(409).json({ error: `האייקון כבר נבחר על ידי ${holder}. בחרו אייקון אחר` });
   }
-  db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
-    .run(phone, name, avatar_text, avatar_color, removeImage ? null : old.avatar_file, id);
-  if (removeImage) removeAvatarFile(old.avatar_file);
+  if (own) {
+    setOwnName(scope, id, { name, avatar_text, avatar_color });
+    if (phone !== old.phone) db.prepare('UPDATE players SET phone = ? WHERE id = ?').run(phone, id);
+  } else {
+    db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
+      .run(phone, name, avatar_text, avatar_color, removeImage ? null : old.avatar_file, id);
+    if (removeImage) removeAvatarFile(old.avatar_file);
+  }
   notifyPlayerGames(id);
   res.json(viewPlayer(req, id));
 });
@@ -299,7 +323,7 @@ router.post('/reset-icons', (req, res) => {
 router.post('/auto-icons', (req, res) => {
   try {
     const gameId = req.body?.game_id ? mustOwnGame(req, req.body.game_id).id : null;
-    res.json(roster.autoIcons(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, gameId, replace: req.body?.replace === true }));
+    res.json(roster.autoIcons(req.body?.ids, { owner: isAdmin(req) ? null : req.account.id, gameId, replace: req.body?.replace === true, view: req.account.id }));
   } catch (err) {
     sendError(res, err);
   }
