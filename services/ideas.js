@@ -103,7 +103,8 @@ function readTitles(v) {
 
 // ---------- סדר והקפצה ----------
 const PROMO_THEMES = ['spark', 'blossom', 'rings', 'candles', 'chess',
-  'books', 'clocks', 'science', 'mystery', 'voyage', 'table', 'party', 'toys', 'harvest'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
+  'books', 'clocks', 'science', 'mystery', 'voyage', 'table', 'party', 'toys', 'harvest',
+  'boom', 'sparkle', 'frost', 'stars', 'gold', 'tulips', 'sea', 'brook', 'autumn', 'snow'];   // העיצובים של כרטיס הפרסום (client/src/components/PromoArt.jsx)
 const PROMO_TEXT = { title: 80, text: 200, cta: 40 };
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 

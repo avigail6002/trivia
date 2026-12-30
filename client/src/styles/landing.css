@@ -980,6 +980,16 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-party { --pr-edge: rgba(255, 200, 150, .34); --pr-lamp: rgba(255, 200, 150, .3); background: radial-gradient(74% 62% at 22% 0%, #62304A 0%, transparent 74%), radial-gradient(60% 50% at 100% 100%, rgba(255, 200, 150, .1), transparent 70%), #140D1A; }
 .pr-toys { --pr-edge: rgba(255, 206, 120, .34); --pr-lamp: rgba(255, 206, 120, .3); background: radial-gradient(74% 62% at 22% 0%, #2D5590 0%, transparent 74%), radial-gradient(60% 50% at 100% 100%, rgba(255, 206, 120, .1), transparent 70%), #0E1730; }
 .pr-harvest { --pr-edge: rgba(255, 176, 110, .34); --pr-lamp: rgba(255, 176, 110, .3); background: radial-gradient(74% 62% at 22% 0%, #3F5A2C 0%, transparent 74%), radial-gradient(60% 50% at 100% 100%, rgba(255, 176, 110, .1), transparent 70%), #0F1614; }
+.pr-boom { --pr-edge: rgba(255, 170, 110, .36); background: #0C1430; }
+.pr-sparkle { --pr-edge: rgba(255, 214, 140, .36); background: #0E1228; }
+.pr-frost { --pr-edge: rgba(170, 216, 255, .36); background: #0A1430; }
+.pr-stars { --pr-edge: rgba(150, 190, 255, .36); background: #0A1230; }
+.pr-gold { --pr-edge: rgba(255, 200, 120, .36); background: #1A1216; }
+.pr-tulips { --pr-edge: rgba(255, 176, 176, .36); background: #0C2A26; }
+.pr-sea { --pr-edge: rgba(255, 196, 140, .36); background: #101C38; }
+.pr-brook { --pr-edge: rgba(150, 226, 214, .36); background: #08231F; }
+.pr-autumn { --pr-edge: rgba(255, 184, 90, .36); background: #231408; }
+.pr-snow { --pr-edge: rgba(200, 224, 255, .36); background: #14233F; }
 .pr-body { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; padding: clamp(1.3rem, 3vw, 2.2rem); padding-top: clamp(9.5rem, 15vw, 11.5rem); min-width: 0; }
 .ln-root .pr-title { font-weight: 900; font-size: clamp(1.6rem, 3vw, 2.2rem); color: var(--pr-ink); text-wrap: balance; }
 .pr-text { margin: 0; max-width: 34rem; text-wrap: balance; }
@@ -1070,6 +1080,11 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .pr-gleam { position: absolute; left: 6px; top: 0; width: min(94%, 372px); aspect-ratio: 1200 / 560; -webkit-mask: var(--row) 0 0 / 100% 100%; mask: var(--row) 0 0 / 100% 100%; background: linear-gradient(105deg, transparent 40%, rgba(255, 226, 170, .75) 50%, transparent 60%) 130% 0 / 260% 100% no-repeat; mix-blend-mode: soft-light; animation: pr-gleam 7s ease-in-out infinite; }
 @keyframes pr-gleam { 0%, 25% { background-position: 130% 0; } 75%, 100% { background-position: -30% 0; } }
 .pr-floor { position: absolute; left: 0; top: 142px; width: min(100%, 400px); height: 46px; background: radial-gradient(50% 50% at 46% 40%, var(--pr-lamp, rgba(255, 186, 110, .3)), transparent); }
+.pr-art.is-photo img { left: 0; top: 0; width: 100%; height: 250px; object-fit: cover; filter: none; transform-origin: 50% 40%; -webkit-mask: linear-gradient(#000 48%, transparent); mask: linear-gradient(#000 48%, transparent); animation: pr-breathe 16s ease-in-out infinite alternate; }
+@keyframes pr-breathe { to { transform: scale(1.07); } }
+.pr-art-boom img { animation-duration: 5s !important; }
+.pr-art:is(.pr-art-stars, .pr-art-sparkle, .pr-art-frost, .pr-art-boom) .pr-twinkle { position: absolute; inset: 0 0 auto; height: 170px; background: radial-gradient(circle, #fff 0 1px, transparent 2.4px) 12px 22px / 97px 83px, radial-gradient(circle, #FFE9BE 0 1.4px, transparent 3px) 61px 8px / 139px 101px; animation: pr-twinkle 3.6s ease-in-out infinite alternate; }
+@keyframes pr-twinkle { from { opacity: .08; } to { opacity: .75; } }
 .pr-art-chess .pr-floor { width: auto; position: absolute; left: -12%; right: -12%; top: 84px; height: 132px; transform: perspective(260px) rotateX(56deg); background: conic-gradient(rgba(226, 235, 250, .17) 25%, transparent 0 50%, rgba(226, 235, 250, .17) 0 75%, transparent 0) 0 0 / 68px 68px; -webkit-mask: radial-gradient(60% 75% at 40% 50%, #000 20%, transparent); mask: radial-gradient(60% 75% at 40% 50%, #000 20%, transparent); }
 .pr-burst { position: absolute; left: 42px; top: 12px; width: 150px; height: 150px; background: radial-gradient(circle, #fff 8%, #FFE27A 22%, #FF8A1F 46%, #FF3B1F 72%); clip-path: polygon(50% 0, 58% 30%, 80% 10%, 71% 37%, 100% 38%, 76% 54%, 95% 76%, 66% 69%, 62% 100%, 48% 73%, 24% 93%, 31% 65%, 0 62%, 26% 47%, 8% 22%, 38% 33%); animation: pr-pulse 3.4s ease-in-out infinite alternate; }
 @keyframes pr-pulse { to { transform: scale(1.07) rotate(3deg); } }
