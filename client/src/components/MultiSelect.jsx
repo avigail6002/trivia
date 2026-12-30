@@ -26,22 +26,26 @@ export default function MultiSelect({ options, value, onChange, all: allText, ma
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); } };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc, true); };
   }, [open]);
 
-  // הרשימה צפה מעל הדף ולא נחתכת: נפתחת מהצד הפנוי, ובתוך חלון קופץ נשארת בגבולות החלון.
+  // הרשימה צפה מעל הכול, גם מעל חלון קופץ ומחוץ לגבולותיו (popover), ולכן לא נחתכת כשהחלון מתכווץ. נפתחת לצד הפנוי במסך.
+  // בדפדפן ישן בלי popover – נשארת בגבולות החלון.
   // left/top נמדדים ומתוקנים אחרי הציור – בחלון עם אנימציה נקודת האפס היא של החלון ולא של המסך
   useLayoutEffect(() => {
     if (!open) return undefined;
+    const free = Boolean(pop.current?.showPopover);
+    if (free) pop.current.showPopover();
+    const dialog = box.current?.closest('dialog');
     const place = (e) => {
-      if (e && pop.current?.contains(e.target)) return;   // גלילה בתוך הרשימה עצמה
+      if (e?.target && pop.current?.contains(e.target)) return;   // גלילה בתוך הרשימה עצמה
       const el = pop.current;
       const b = box.current?.getBoundingClientRect();
       if (!el || !b) return;
-      const dlg = box.current.closest('dialog')?.getBoundingClientRect();
+      const dlg = free ? null : dialog?.getBoundingClientRect();
       const min = Math.max(0, dlg?.left ?? 0) + 8;
       const max = Math.min(window.innerWidth, dlg?.right ?? Infinity) - 8;
       const floor = Math.min(window.innerHeight, dlg?.bottom ?? Infinity) - 8;
@@ -62,7 +66,10 @@ export default function MultiSelect({ options, value, onChange, all: allText, ma
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
-    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+    // הסינון משנה את גובה החלון, והכפתור זז איתו
+    const watch = new ResizeObserver(() => place());
+    if (dialog) watch.observe(dialog);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); watch.disconnect(); };
   }, [open]);
 
   // הרשימה נסגרה בלי שום בחירה – חוזרים להכול, ולא משאירים מסך ריק
@@ -104,7 +111,7 @@ export default function MultiSelect({ options, value, onChange, all: allText, ma
         <span>{label}</span><svg className="cat-caret" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#C4620A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="cat-multi-pop" ref={pop} role="listbox" aria-label={many} aria-multiselectable="true" onKeyDown={keys}>
+        <div className="cat-multi-pop" popover="manual" ref={pop} role="listbox" aria-label={many} aria-multiselectable="true" onKeyDown={keys}>
           {row('*', allText, all, () => onChange(all ? NONE : ALL))}
           {items.map((o, i) => (
             <Fragment key={o.value}>

@@ -479,6 +479,15 @@ async function run() {
       check('חיפוש: אות שימוש, חינם וסוג שאלה', hits('לילדים') === 'קל וכיף' && hits('חינם') === 'קל וכיף' && hits('מוקשים').split(',').length === 3 && hits('אאא') === '');
       check('קטגוריות: חינם בראש, ואז הגדולה', find.categoriesOf(list).map((c) => c.label).join() === 'חינם,חגים,ילדים' && list.filter((p) => find.inCategory(p, 'חגים')).length === 2);
     }
+    // שאלות שחוזרות ברשימה: רק עותק זהה לגמרי נחשב מיותר, והוותיקה נשארת
+    {
+      const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '../client/src/admin/sameQuestion.js'), 'utf8').replace(/^import .*$/m, 'const baseType = (t) => t;');
+      const { findRepeats } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+      const q = (id, text, x = {}) => ({ id, text, type: 'choice', category: 'א', difficulty: 1, options: [{ text: '5', percent: 100 }, { text: '6', percent: 0 }], ...x });
+      const r = findRepeats([q(9, 'כמה ספרים?'), q(2, 'כמה ספרים?'), q(3, 'כמה  ספרים'), q(4, 'אחרת'), q(5, 'קושי', { difficulty: 1 }), q(6, 'קושי', { difficulty: 3 })]);
+      check('כפולים ברשימה: זיהוי וקיבוץ', r.texts === 2 && r.byId.get(3).same.map((x) => x.id).join() === '2,3,9' && !r.byId.has(4));
+      check('כפולים ברשימה: רק עותק זהה לגמרי נמחק, והוותיקה נשארת', r.extra.map((x) => x.id).join() === '9' && r.byId.get(9).twinOf === 2 && r.byId.get(6).diff.join() === 'קושי', r.extra);
+    }
     // כל עיצוב שאפשר לבחור בניהול נשמר בשרת, ולעיצובים עם חפצים אמיתיים יש שתי תמונות
     {
       const fs = require('node:fs'); const path = require('node:path');

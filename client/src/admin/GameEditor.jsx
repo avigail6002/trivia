@@ -1,3 +1,4 @@
+import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -76,31 +77,6 @@ function shuffle(list) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-// נוסח שאלה להשוואה: בלי סימני פיסוק, רווחים כפולים והבדלי אותיות גדולות/קטנות
-const normText = (t) => String(t || '').replace(/[\u200e\u200f]/g, '').replace(/[?!.,:;"'״׳()\-–—]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-
-// מה שונה בין שתי שאלות באותו נוסח (תוכן והגדרות)
-const DIFF_FIELDS = [
-  ['ניסוח', (q) => String(q.text || '').replace(/\s+/g, ' ').trim()],
-  ['סוג', (q) => baseType(q.type)],
-  ['אפשרויות', (q) => (q.options || []).map((o) => [String(o.text || '').trim(), o.media?.file || ''].filter(Boolean).join(' '))],
-  ['אחוזים', (q) => (q.options || []).map((o) => o.percent ?? null)],
-  ['תשובה', (q) => [q.answer_value ?? null, q.unit || '']],
-  ['טווח הדיוק', (q) => [q.scale ?? null, q.tolerance ?? null]],
-  ['שואלים על', (q) => q.ask_option ?? null],
-  ['יעד הבום', (q) => [q.target ?? null, Boolean(q.target_prime)]],
-  ['טווח לרמז', (q) => [q.range_min ?? null, q.range_max ?? null]],
-  ['המילה', (q) => [q.word || '', q.decoys || '', q.code || '']],
-  ['זמן מענה', (q) => q.time_limit_sec ?? null],
-  ['זמני הצגה', (q) => [q.show_sec ?? null, q.options_sec ?? null]],
-  ['מדיה', (q) => (q.media || []).map((m) => [m.file, m.mode, m.sec || 0, m.caption || ''])],
-  ['קטגוריה', (q) => q.category || ''],
-];
-function questionDiff(a, b) {
-  const diff = DIFF_FIELDS.filter(([, f]) => JSON.stringify(f(a)) !== JSON.stringify(f(b))).map(([label]) => label);
-  return diff.includes('סוג') ? ['סוג'] : diff; // סוג אחר – כל השאר ממילא שונה
 }
 
 // תקציר קצר של התשובה, לשורת פריט ולמאגר

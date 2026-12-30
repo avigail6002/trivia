@@ -11,6 +11,7 @@ import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components
 import ReadyBank from './ReadyBank.jsx';
 import CategoryPicker from '../components/CategoryPicker.jsx';
 import { BANK_TYPES } from '../admin/heat.js';
+import { findRepeats, normText } from '../admin/sameQuestion.js';
 import { BOOST_DEFAULT } from '../components/BoostTag.jsx';
 import { ThemePicker } from '../components/PromoArt.jsx';
 import PackTable from './PackTable.jsx';
@@ -335,11 +336,49 @@ export function IdeaPackDetail() {
     }
   };
 
+  // שאלות שחוזרות ברשימה (admin/sameQuestion.js), כמו במאגר: repeats – רק הן, מקובצות; same – רק הנוסח של השאלה הזו
+  const [repeats, setRepeats] = useState(false);
+  const [same, setSame] = useState(null);
+  const dups = useMemo(() => findRepeats(pack?.questions), [pack]);
+
   const { shown, filter, on } = useQuestionFilter(pack?.questions);
   if (error) return <div className="alert alert-error">{error}</div>;
   if (!pack) return <p className="subtitle">טוען…</p>;
   if (pack.kind === 'game') return <GameEditor key={pack.id} pack />;
   const cats = [...new Set([...categories, ...pack.questions.map((q) => q.category).filter(Boolean)])].sort();
+
+  // הכפילות טופלה (נמחקה או נערכה) – חוזרים לכל הרשימה
+  const group = same ? dups.byId.get(same.id)?.same || pack.questions.map((q) => dups.byId.get(q.id)).find((d) => d && normText(d.same[0].text) === normText(same.text))?.same : null;
+  const onlyRepeats = !group && repeats && dups.texts > 0;
+  const items = group || (onlyRepeats
+    ? shown.filter((q) => dups.byId.has(q.id)).sort((a, b) => normText(a.text).localeCompare(normText(b.text), 'he') || a.id - b.id)
+    : shown);
+  const extra = group ? dups.extra.filter((q) => group.includes(q)) : dups.extra;
+
+  const removeMany = async (list, done) => {
+    try {
+      await api(`/api/admin/ideas/${id}/questions/bulk-delete`, { method: 'POST', body: { ids: list.map((q) => q.id) } });
+      toast(done);
+      setSel(new Set());
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const removeExtra = async () => {
+    if (await confirm({
+      title: 'למחוק את העותקים הזהים?', ok: 'מחיקת העותקים', tone: 'danger',
+      text: `${extra.length === 1 ? 'עותק אחד יעבור' : `${extra.length} עותקים יעברו`} לארכיון, ומכל שאלה תישאר אחת.`,
+    })) removeMany(extra, extra.length === 1 ? 'נמחק עותק אחד' : `נמחקו ${extra.length} עותקים`);
+  };
+  const others = (q) => dups.byId.get(q.id)?.same.filter((x) => x.id !== q.id) || [];
+  const keepThis = async (q) => {
+    const list = others(q);
+    if (await confirm({
+      title: 'להשאיר רק את הגרסה הזו?', ok: 'להשאיר רק אותה', tone: 'danger',
+      text: `${list.length === 1 ? 'הגרסה השנייה תעבור' : `${list.length} הגרסאות האחרות יעברו`} לארכיון.`,
+    })) removeMany(list, 'נשארה שאלה אחת');
+  };
 
   return (
     <>
@@ -356,17 +395,49 @@ export function IdeaPackDetail() {
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ category: pack.category || '' })}>+ שאלה חדשה</button>
         </div>
       </div>
-      {pack.questions.length > 0 && <QuestionToolbar filter={filter} />}
+      {group ? (
+        <div className="card toolbar dup-view">
+          <span className="dup-view-t">⧉ כל השאלות בנוסח: <b>«{group[0].text}»</b></span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setSame(null)}>✕ חזרה לכל הרשימה</button>
+        </div>
+      ) : pack.questions.length > 0 && (
+        <QuestionToolbar filter={filter}>
+          {dups.texts > 0 && (
+            <button type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}
+              title="רק שאלות שהנוסח שלהן מופיע ברשימה יותר מפעם אחת, זו מתחת לזו">⧉ חוזרות<b>{dups.texts}</b></button>
+          )}
+        </QuestionToolbar>
+      )}
+      {extra.length > 0 && (
+        <div className="card dup-card">
+          <div>
+            <b>⧉ {extra.length === 1 ? 'עותק אחד מיותר' : `${extra.length} עותקים מיותרים`} של שאלות זהות לגמרי</b>
+            <small>אותו נוסח, אותן תשובות ואותן הגדרות. מכל שאלה תישאר אחת.</small>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={removeExtra}>מחיקת העותקים</button>
+        </div>
+      )}
       <QuestionTable
-        items={shown} all={pack.questions} sel={sel} setSel={setSel}
-        count={on ? `מוצגות ${shown.length} מתוך ${pack.questions.length} שאלות` : `${pack.questions.length} שאלות`}
+        items={items} all={pack.questions} sel={sel} setSel={setSel}
+        count={group ? `${items.length} שאלות בנוסח הזה` : on || onlyRepeats ? `מוצגות ${items.length} מתוך ${pack.questions.length} שאלות` : `${pack.questions.length} שאלות`}
         hint="סימון שאלות מאפשר לשנות כמה יחד"
         bulk={{
           categories: cats, canFlag: true, endpoint: `/api/admin/ideas/${id}/questions/bulk`, onDone: reload,
           remove: { endpoint: `/api/admin/ideas/${id}/questions/bulk-delete`, text: 'המחיקה היא רק מהרשימה הזו, והכול עובר לארכיון. מה שלקוחות כבר העתיקו נשאר אצלם.' },
         }}
+        marks={(q) => {
+          const d = dups.byId.get(q.id);
+          return d && (
+            <>
+              {!group && <button type="button" className="dup-chip" onClick={() => { setSame(q); window.scrollTo({ top: 0, behavior: 'smooth' }); }} title={`יש ברשימה ${d.same.length} שאלות בנוסח הזה. לחיצה מציגה את כולן`}>⧉ {d.same.length} פעמים</button>}
+              {d.twinOf && <span className="dup-chip is-twin">עותק זהה</span>}
+              {d.diff.length > 0 && (group || onlyRepeats) && <span className="dup-chip is-twin">שונה: {d.diff.join(', ')}</span>}
+            </>
+          );
+        }}
         actions={(q) => (
           <>
+            {(group || onlyRepeats) && others(q).length > 0 && <button type="button" className="btn btn-primary btn-sm" onClick={() => keepThis(q)}>להשאיר רק את זו</button>}
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(q)}>עריכה</button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(q)}>מחיקה</button>
           </>
@@ -383,8 +454,6 @@ export function IdeaPackDetail() {
     </>
   );
 }
-
-const normText = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
 // הוספת שאלות קיימות לרשימה: מהמאגר הכללי (כל המשחקים המוכנים והרשימות) או מהשאלות האישיות של המנהלת
 function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {

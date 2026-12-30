@@ -100,6 +100,16 @@ kbd {
 .card + .card { margin-top: 18px; }
 .ornament { text-align: center; color: var(--gold); letter-spacing: 8px; font-size: .9rem; }
 
+/* סמן יד על כל מה שלוחצים עליו. :where – כל כלל אחר גובר (למשל כפתור מושבת או גרירה) */
+:where(a[href], button, select, summary, label:has(> input:is([type=checkbox], [type=radio], [type=file])), input:is([type=checkbox], [type=radio], [type=file], [type=color], [type=range], [type=date], [type=time]), [role=button], [role=tab], [role=option]) { cursor: pointer; }
+:where(button, select, input):disabled { cursor: default; }
+/* ה-X שמנקה את החיפוש: של האתר, ולא הכחול של הדפדפן */
+input[type=search]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-inline: 6px -4px; border-radius: 50%; cursor: pointer; transition: background-color .15s;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6.5 6.5 11 11m0-11-11 11'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+input[type=search]::-webkit-search-cancel-button:hover { background-color: #E8ECF3; }
+
 /* ---------- כפתורים ---------- */
 .btn {
   font: 600 .95rem var(--font-body); padding: 9px 18px; border-radius: var(--radius);
@@ -1310,7 +1320,7 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .cat-multi-btn.is-on { border-color: #FF7A00; background: #FFF4EA; }
 .cat-multi-btn svg { flex: none; }
 .cat-multi-pop {   /* המיקום – MultiSelect.jsx */
-  position: fixed; z-index: 60; box-sizing: border-box; width: max-content; padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  position: fixed; inset: auto; margin: 0; z-index: 60; box-sizing: border-box; width: max-content; height: auto; padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 44px rgba(22, 27, 46, .2);
   font: 600 1rem/1.4 var(--font-body); animation: cat-pop .15s;
 }
@@ -1556,7 +1566,7 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
 .badge.ticket-new { margin-inline-start: 8px; color: #fff; background: var(--burgundy); border-color: var(--burgundy); }
 /* פנייה מ"צור קשר" באתר בלי חשבון */
 .badge.ticket-guest { margin-inline-start: 6px; color: #0F4C81; background: #E6F2FB; border-color: #B9D8F0; font-size: .8rem; }
-.ticket-table tr.is-link { cursor: pointer; }
+tr.is-link { cursor: pointer; }
 .ticket-table tr.is-unread td { font-weight: 700; }
 /* טבלת הפניות נכנסת ברוחב הדף בלי גלילה: התקציר בשורה אחת ברוחב העמודה (width: 0 + min-width – לא מרחיב אותה),
    המייל נשבר בכל מקום, ועמודות התחום וההודעות מוסתרות במסך צר */
@@ -1598,7 +1608,6 @@ dialog.feedback-dialog { width: min(1100px, 96vw); }
 .badge.mail-type { color: var(--navy); background: #EEF5FD; border-color: #C9DDF2; }
 .badge.mail-type.is-internal { color: #5A4520; background: var(--gold-pale); border-color: var(--gold-soft); }
 .mail-types { display: flex; flex-wrap: wrap; gap: 4px; }
-.mail-table tr.is-link, .mail-groups tr.is-link { cursor: pointer; }
 .mail-table tr.is-failed td { background: #FDF3F2; }
 .mail-subject { text-align: start; font-weight: 600; text-decoration: none; }
 .mail-subject:hover { text-decoration: underline; }
@@ -3098,6 +3107,7 @@ input[type=file]::file-selector-button { min-height: 36px; margin-inline-end: 10
 .table-more { padding: 14px; text-align: center; border-top: 1px solid var(--line); }
 .pick-dialog .sel-strip { top: -22px; }   /* הריפוד של גוף החלון */
 dialog.pick-dialog { width: min(1120px, 96vw); }
+.pick-dialog[open] > form { height: calc(100dvh - 26px); }   /* גובה קבוע: החלון לא קופץ כשהסינון משנה את מספר השאלות */
 .pick-dialog .toolbar { margin: 12px 0; }
 .q-places { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .q-places a.badge { text-decoration: none; }
