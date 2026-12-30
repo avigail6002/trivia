@@ -79,6 +79,8 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
   };
 
   // השרת לא ענה – מציגים את כל הרשימה (תפוס ייחסם בשמירה)
+  // המשחק / החשבון שהפרטים שייכים אליו (למנהלת; ללקוח – תמיד הפרטים שלו)
+  const scopeQ = gameId ? `?game=${gameId}` : player?.own_name ? '?own=1' : '';
   const loadTaken = () => api(`/api/players/${player.id}/icons${gameId ? `?game=${gameId}` : ''}`)
     .then((r) => new Set(Array.isArray(r.taken) ? r.taken : [])).catch(() => new Set());
   useEffect(() => {
@@ -145,7 +147,7 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
     setBusy(true);
     setError('');
     try {
-      const updated = await api(`/api/players/${player.id}/avatar`, { method: 'POST', body: fd });
+      const updated = await api(`/api/players/${player.id}/avatar${scopeQ}`, { method: 'POST', body: fd });
       // מוסיפים חותמת זמן כדי לעקוף מטמון אם שם הקובץ לא השתנה
       const url = updated?.avatar?.url;
       setImageUrl(url ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : null);
@@ -163,7 +165,7 @@ export default function PlayerForm({ player, gameId = null, pointsGame = gameId,
   const removeImage = async () => {
     setBusy(true);
     try {
-      await api(`/api/players/${player.id}/avatar`, { method: 'DELETE' });
+      await api(`/api/players/${player.id}/avatar${scopeQ}`, { method: 'DELETE' });
       setImageUrl(null);
       toast('התמונה הוסרה');
       onChanged();

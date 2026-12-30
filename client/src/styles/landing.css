@@ -192,6 +192,16 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-btn-sm { min-height: 40px; padding: 0 1.15rem; font-size: .95rem; }
 .ln-btn-lg { min-height: 52px; padding: 0 1.9rem; font-size: 1.08rem; }
 
+/* הכפתור הכתום הגדול (כניסה למשחק / הרשמה): גדל בעדינות מהמרכז במעבר עכבר. לא בכפתורים הקטנים, בטפסים ובמשניים.
+   scale (לא transform) – כדי לא להתנגש עם הלחיצה ועם ההבזק שאחרי התשובה */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ln-btn-primary:not(.ln-btn-sm, button), .pr-ad-go { transition: scale .18s ease-out, box-shadow .25s; }
+  .ln-root .ln-btn-primary:not(.ln-btn-sm, button):hover { scale: 1.045; box-shadow: 0 9px 25px rgba(255, 138, 31, .46); }
+  .ln-root .pr-ad a:is(:hover, :focus-visible) .pr-ad-go { scale: 1.05; box-shadow: 0 7px 20px rgba(255, 138, 31, .5); }
+  .ln-root .ln-btn-primary:not(.ln-btn-sm, button):hover, .ln-root .pr-ad a:is(:hover, :focus-visible) .pr-ad-go { transition: scale .3s cubic-bezier(.34, 1.5, .64, 1), box-shadow .25s; }
+  .ln-root .ln-btn-primary:not(.ln-btn-sm, button):active { scale: 1; transition-duration: .08s; }
+}
+
 /* ---------- Hero ---------- */
 .ln-hero {
   position: relative; overflow: hidden; color: var(--ln-cream); text-align: center;

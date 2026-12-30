@@ -130,13 +130,15 @@ const SCHEMA = {
     created_at TEXT DEFAULT (il_now()),
     PRIMARY KEY (game_id, player_id)
   )`,
-  // שחקן נשמר פעם אחת לפי הטלפון. מי שרשום גם אצל חשבון אחר – השם והאייקון שלו אצל החשבון הזה (services/players.js – seenBy)
+  // הפרדה בין לקוחות: המתקשר מזוהה פעם אחת לפי הטלפון (players), אבל השם, האייקון והתמונה שלו נשמרים לכל חשבון בנפרד.
+  // חשבון רואה רק את השורה שלו (services/players.js – seenBy). players.name / avatar_* – לתצוגה של המנהלת בלבד
   player_names: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     owner_id     INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     player_id    INTEGER NOT NULL REFERENCES players(id)  ON DELETE CASCADE,
     name         TEXT NOT NULL,
     avatar_text  TEXT NOT NULL DEFAULT '',
     avatar_color TEXT NOT NULL DEFAULT '',
+    avatar_file  TEXT,
     PRIMARY KEY (owner_id, player_id)
   )`,
   // שאלות קבוצתיות (אש נגד קרח): הקבוצה של כל שחקן במשחק – גם של מי שנרשם מראש (game_invites) ועוד לא התקשר
@@ -712,6 +714,7 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_answers_player_game ON answers (player_i
 db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_questions_owner ON questions (owner_id);
   CREATE INDEX IF NOT EXISTS idx_game_players_player ON game_players (player_id);
+  CREATE INDEX IF NOT EXISTS idx_player_names_player ON player_names (player_id);
   CREATE INDEX IF NOT EXISTS idx_game_invites_player ON game_invites (player_id);
   CREATE INDEX IF NOT EXISTS idx_purchases_account ON purchases (account_id);
   CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires);

@@ -905,7 +905,7 @@ function step(st, value) {
     if (expected && expected.kind === 'code') {
       let g = value && value !== EMPTY ? game.findLiveGameByCode(value) : null;
       if (!g && value && value !== EMPTY) {
-        g = game.findLiveGameByPartialCode(value);
+        g = game.findLiveGameByPartialCode(value, [st.phone, st.rawPhone]);
         if (g) st.note = `partial code "${value}" → game ${g.id}`;
       }
       // משחק בטיוטה שבעליו עוד לא שילם / הזין קופון – כאילו הקוד שגוי

@@ -325,7 +325,8 @@ async function addPlayers(admin, A, B) {
   await admin.post(`/api/games/${gM.id}/start`);
   await new Phone('0531111111', 'x1').join((await admin.get(`/api/games/${gM.id}`)).data.join_code);
   r = await add({ name: 'ראובן', phone: '0531111111', avatar_text: '🐼', avatar_color: '#000000' });
-  check('a shared player is left as is, with a note', r.already === 1 && r.notes.length === 1 && (await byName(A, g, 'ראובן')).avatar_text === '🦁', r);
+  check('a shared player: A sets an icon for A only', r.already === 1 && !r.notes.length && (await byName(A, g, 'ראובן')).avatar_text === '🐼'
+    && (await admin.get(`/api/games/${gM.id}/host`)).data.players[0].avatar_text === '', r);
   await admin.post(`/api/games/${gM.id}/end`);
   return g;
 }

@@ -152,7 +152,10 @@ async function run() {
   check('B renames only for B', r.status === 200 && r.data.name === 'ניחוש חדש' && r.data.avatar_text === '🔥', r);
   const seenA = (await list(A)).find((p) => p.id === pa.id);
   check('A is not affected by B edit', seenA.name === pa.name && seenA.avatar_text === '', seenA);
-  check('B cannot change a shared phone', (await B.put(`/api/players/${pa.id}`, { name: 'x', phone: '0539999999' })).status === 409);
+  r = await B.put(`/api/players/${pa.id}`, { name: 'ניחוש חדש', phone: '0539999999' });
+  check('B corrects the phone: only for B', r.status === 200 && (await list(B)).map((p) => p.phone).join() === '0539999999' && (await list(A)).some((p) => p.phone === pa.phone), r);
+  r = await B.put(`/api/players/${r.data.id}`, { name: 'ניחוש חדש', phone: pa.phone });
+  check('B moves to a number that A has: works, no hint', r.status === 200 && r.data.phone === pa.phone && !JSON.stringify(r.data).includes('של א'), r);
   r = await B.post('/api/players/auto-icons', { ids: [pa.id], replace: true });
   check('auto icons for B stay with B', r.data.assigned === 1 && (await list(A)).find((p) => p.id === pa.id).avatar_text === '', r);
   r = await B.post('/api/players/bulk-delete', { ids: [pa.id], with_results: true });

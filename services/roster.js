@@ -5,12 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { db, AVATAR_DIR } = require('../db');
 const game = require('./game');
-const { avatarOf, normPhone, iconOf, avatarErrors, ownName, seenBy, setOwnName, byName } = require('./players');
+const { avatarOf, normPhone, iconOf, avatarErrors, seenBy, setLook, ensureOwn, isAutoName, dropFiles, byName } = require('./players');
 const ICONS = require('../shared/icons.json');
 
 const { GameError } = game;
 const MAX_INVITES = 500;                                 // רשומים מראש במשחק אחד
-const isAutoName = (name) => /^שחקן \d{1,4}$/.test(name); // השם שנקבע בהתקשרות ראשונה (game.playerByPhone)
 
 // המשחקים של שחקן: כאלה שהצטרף אליהם (joined) או שרק נרשם אליהם מראש
 const gamesOf = (playerId) => db.prepare(`
@@ -54,9 +53,8 @@ function takenIcons(playerId, { owner = null, gameId = null } = {}) {
 const idsOf = (v) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
 
 // השחקן לפי שורה של שם וטלפון: קיים או חדש. מחזיר { id, avatar: { text, color } } או { error }
-// avatar.locked – השחקן נמצא גם במשחקים של חשבון אחר, ולכן לא משנים לו את האייקון
-// owner – החשבון שמוסיף; null = מנהלת (בלי הגבלות). gameOwner – בעל המשחק: השם והאייקון נשמרים אצלו אם המספר רשום גם אצל אחרים
-function playerFromRow(row, owner, gameOwner) {
+// owner – בעל המשחק: השם והאייקון נשמרים אצלו בלבד. מספר שרשום גם אצל חשבון אחר נוסף כרגיל, ולא מגלים על כך דבר
+function playerFromRow(row, owner) {
   const name = String(row?.name || '').trim().replace(/\s+/g, ' ');
   const phone = normPhone(row?.phone);
   if (!/^0\d{8,9}$/.test(phone)) return { error: 'מספר הטלפון לא תקין' };
@@ -66,29 +64,23 @@ function playerFromRow(row, owner, gameOwner) {
   const [badAvatar] = avatarErrors(avatar.text, avatar.color);
   if (badAvatar) return { error: badAvatar };
   const p = db.prepare('SELECT * FROM players WHERE phone = ?').get(phone);
-  if (!p) return { id: Number(db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, name).lastInsertRowid), avatar };
-
-  const rel = relationOf(p.id, gameOwner);
-  if (gameOwner != null && !rel.mine && rel.shared) {
-    // רשום אצל חשבון אחר: מקבל אצל החשבון הזה שם ואייקון משלו. לא מגלים את הפרטים שנקבעו שם, ולא משנים אותם
-    setOwnName(gameOwner, p.id, { name });
-    return { id: p.id, avatar };
+  const id = p ? p.id : Number(db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, name).lastInsertRowid);
+  if (owner == null) return { id, avatar };
+  if (!p || (!relationOf(id, owner).mine && !(isAdminAccount(owner) && !relationOf(id, owner).shared))) {
+    // חדש אצל החשבון (או שכל המשחקים שלו נמחקו): נרשם בשם שהוקלד, בלי פרטים קודמים
+    const old = p && seenBy(owner, p).avatar_file;
+    setLook(owner, id, { name, avatar_text: '', avatar_color: '', avatar_file: null });
+    return { id, oldAvatar: old, avatar };
   }
-  if (owner != null && !rel.mine) {
-    // לא נמצא באף משחק (למשל משחק שנמחק): נרשם מחדש בשם שהוקלד, בלי הפרטים הקודמים
-    db.prepare(`UPDATE players SET name = ?, avatar_text = '', avatar_color = '', avatar_file = NULL WHERE id = ?`).run(name, p.id);
-    db.prepare('DELETE FROM player_names WHERE owner_id = ? AND player_id = ?').run(owner, p.id);
-    return { id: p.id, oldAvatar: p.avatar_file, avatar };
-  }
-  const own = ownName(gameOwner, p.id);
-  if (own) return own.name === name ? { id: p.id, avatar } : { id: p.id, keptName: own.name, avatar };
-  avatar.locked = owner != null && rel.shared;
-  if (isAutoName(p.name) && (owner == null || !rel.shared)) db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, p.id);
-  else if (p.name !== name) return { id: p.id, keptName: p.name, avatar };
-  return { id: p.id, avatar };
+  ensureOwn(owner, id);
+  const known = seenBy(owner, p).name;
+  if (isAutoName(known)) setLook(owner, id, { name });
+  else if (known !== name) return { id, keptName: known, avatar };
+  return { id, avatar };
 }
+const isAdminAccount = (id) => db.prepare('SELECT role FROM accounts WHERE id = ?').get(id)?.role === 'admin';
 
-// האייקונים והצבעים מקובץ השחקנים: wants – [{ id, name, phone, text, color, locked }] (ריק = לא לשנות).
+// האייקונים והצבעים מקובץ השחקנים: wants – [{ id, name, phone, text, color }] (ריק = לא לשנות).
 // אייקון שתפוס אצל שחקן אחר במשחק לא ניתן (הערה ב-notes). מחזיר { changed: מזהי השחקנים ששונו, files: תמונות שהוחלפו באייקון }
 function applyAvatars(gameId, wants, notes) {
   const owner = ownerOf(gameId);
@@ -97,7 +89,6 @@ function applyAvatars(gameId, wants, notes) {
   const byIcon = new Map();   // אימוג'י → מי שמבקש אותו
   for (const w of wants) {
     if (!w.text && !w.color) continue;
-    if (w.locked) { note(w, 'השחקן משתתף גם במשחקים של חשבונות אחרים, ולכן האייקון שלו לא שונה'); continue; }
     list.push(w);
     const icon = iconOf(w.text);
     if (!icon) continue;
@@ -128,17 +119,10 @@ function applyAvatars(gameId, wants, notes) {
   const files = [];
   for (const w of list) {
     if (!w.text && !w.color) continue;
-    const own = ownName(owner, w.id);
-    if (own) {
-      setOwnName(owner, w.id, { name: own.name, avatar_text: w.text || own.avatar_text, avatar_color: w.color || own.avatar_color });
-      changed.push(w.id);
-      continue;
-    }
-    const p = db.prepare('SELECT avatar_text, avatar_color, avatar_file FROM players WHERE id = ?').get(w.id);
+    const p = seenBy(owner, db.prepare('SELECT * FROM players WHERE id = ?').get(w.id));
     const file = iconOf(w.text) ? null : p.avatar_file;   // אייקון מהרשימה מחליף תמונה
     if (p.avatar_file && !file) files.push(p.avatar_file);
-    db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
-      .run(w.text || p.avatar_text || '', w.color || p.avatar_color || '', file, w.id);
+    setLook(owner, w.id, { avatar_text: w.text || p.avatar_text || '', avatar_color: w.color || p.avatar_color || '', avatar_file: file || null });
     changed.push(w.id);
   }
   return { changed, files };
@@ -172,10 +156,10 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
     for (const id of chosen) {
       const exists = db.prepare('SELECT 1 FROM players WHERE id = ?').get(id);
       if (!exists || (owner != null && !relationOf(id, owner).mine)) out.errors.push({ name: '', phone: '', error: 'השחקן לא נמצא' });
-      else { invite(id); placeTeam(id, team); }
+      else { ensureOwn(g.owner_id, id); invite(id); placeTeam(id, team); }
     }
     for (const row of list) {
-      const r = playerFromRow(row, owner, g.owner_id);
+      const r = playerFromRow(row, g.owner_id);
       const name = String(row?.name || '').trim();
       const phone = String(row?.phone || '').trim();
       if (r.error) { out.errors.push({ name, phone, error: r.error }); continue; }
@@ -191,7 +175,7 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM game_invites WHERE game_id = ?').get(g.id);
     if (n > MAX_INVITES) throw new GameError(`אפשר לרשום מראש עד ${MAX_INVITES} שחקנים במשחק`);
   });
-  removeAvatars(oldAvatars);
+  dropFiles(oldAvatars);
   game.wakeDraft(g.id);   // הוספת שחקנים = פעילות במשחק
   for (const id of new Set([g.id, ...changed.flatMap((p) => gamesOf(p).map((x) => x.id))])) game.notify(id);
   return out;
@@ -215,10 +199,10 @@ function removeFromGame(g, ids) {
 // בחירת אייקונים אוטומטית: לכל שחקן ב-ids – אייקון אקראי מהרשימה שפנוי בכל המשחקים שלו (כמו בחירה ידנית).
 // מי שיש לו תמונה – נשאר עם התמונה. replace=false – מי שכבר יש לו אייקון מהרשימה שומר עליו; true – מקבל אייקון חדש.
 // מעדיפים אייקון שאינו בשימוש גם במשחקים שהסתיימו, כדי שגם בדוחות לא יהיו שני שחקנים עם אותו אייקון.
-// owner: null = מנהלת. gameId – המשחק שמוצג (האייקון יהיה פנוי גם בו). view – החשבון שרואים את השמות שלו. מחזיר { assigned, kept, image, locked, full }
+// owner: null = מנהלת. gameId – המשחק שמוצג (האייקון יהיה פנוי גם בו). view – החשבון שרואים את השמות שלו. מחזיר { assigned, kept, image, full }
 function autoIcons(ids, { owner = null, gameId = null, replace = false, view = owner } = {}) {
   const names = gameId ? ownerOf(gameId) : view;
-  const out = { assigned: 0, kept: 0, image: 0, locked: 0, full: 0 };
+  const out = { assigned: 0, kept: 0, image: 0, full: 0 };
   const changed = new Set();
   game.tx(() => {
     const targets = [];
@@ -226,15 +210,13 @@ function autoIcons(ids, { owner = null, gameId = null, replace = false, view = o
       const p = seenBy(names, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
       if (!p) continue;
       const rel = relationOf(id, owner);
-      if (owner != null && (!rel.mine || (rel.shared && !p.own_name))) { if (rel.mine) out.locked += 1; continue; }
+      if (owner != null && !rel.mine) continue;
       if (p.avatar_file) { out.image += 1; continue; }
       if (!replace && iconOf(p.avatar_text)) { out.kept += 1; continue; }
-      targets.push({ id, own: Boolean(p.own_name), games: p.own_name ? rel.games.filter((x) => x.owner_id === names) : rel.games });
+      targets.push({ id, games: names == null ? rel.games : rel.games.filter((x) => x.owner_id === names) });
     }
     // החלפה: קודם משחררים את האייקונים הקיימים, כדי שלא יחסמו זה את זה
-    const general = db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ? WHERE id = ?');
-    const set = (t, text, color) => (t.own
-      ? setOwnName(names, t.id, { name: ownName(names, t.id).name, avatar_text: text, avatar_color: color }) : general.run(text, color, t.id));
+    const set = (t, text, color) => setLook(names, t.id, { avatar_text: text, avatar_color: color });
     if (replace) for (const t of targets) set(t, '', '');
     for (const t of shuffle(targets)) {
       const taken = takenIcons(t.id, { owner, gameId });
@@ -289,10 +271,6 @@ function shuffle(arr) {
   return a;
 }
 
-function removeAvatars(files) {
-  for (const f of files) if (f) fs.rm(path.join(AVATAR_DIR, path.basename(f)), { force: true }, () => {});
-}
-
 // מחיקה מרובה של שחקנים. withResults – גם מי ששיחק (התשובות והניקוד שלו יוצאים מהמשחקים). owner: null = מנהלת
 // מי שבאמצע משחק פעיל או בשיחה לא נמחק – המחיקה הייתה משבשת את המשחק.
 // מחיקה = העברה לארכיון של המנהלת, עם ההשתתפות והתשובות (services/archive.js); התמונה נשארת בדיסק עד מחיקה לצמיתות.
@@ -305,26 +283,54 @@ function deletePlayers(ids, { owner = null, withResults = false, by = null } = {
       const p = db.prepare('SELECT * FROM players WHERE id = ?').get(id);
       const rel = relationOf(id, owner);
       if (!p || (owner != null && !rel.mine)) { out.skipped.push({ id, name: '', reason: 'השחקן לא נמצא' }); continue; }
-      const skip = (reason) => out.skipped.push({ id, name: p.name, reason });
-      // רשום גם אצל חשבון אחר ועוד לא התקשר למשחקים של החשבון הזה: יוצא רק מהם
-      const mine = rel.games.filter((g) => g.owner_id === owner);
-      if (owner != null && rel.shared && !mine.some((g) => g.joined)) {
-        for (const g of mine) { removeFromGame(g, [id]); changed.add(g.id); }
-        db.prepare('DELETE FROM player_names WHERE owner_id = ? AND player_id = ?').run(owner, id);
-        out.deleted += 1;
-        continue;
-      }
-      if (owner != null && rel.shared) { skip('משתתף גם במשחקים של חשבונות אחרים'); continue; }
-      if (rel.games.some((g) => g.joined && g.status === 'live')) { skip('משתתף במשחק פעיל. אפשר למחוק אחרי סיום המשחק'); continue; }
-      if (rel.games.some((g) => game.onlineOf(g.id).has(id))) { skip('נמצא עכשיו בשיחה'); continue; }
-      if (!withResults && db.prepare('SELECT 1 FROM answers WHERE player_id = ? LIMIT 1').get(id)) { skip('שיחק, והתוצאות שלו שמורות'); continue; }
-      archivePlayer(id, { reason: owner == null ? 'admin' : 'customer', by, owner: owner == null ? null : by });
+      const skip = (reason) => out.skipped.push({ id, name: seenBy(owner, p).name, reason });
+      // הלקוח רואה (ומוחק) רק את מה שאצלו; משחקים של חשבונות אחרים לא נוגעים ולא נזכרים
+      const games = owner == null ? rel.games : rel.games.filter((g) => g.owner_id === owner);
+      if (games.some((g) => g.joined && g.status === 'live')) { skip('משתתף במשחק פעיל. אפשר למחוק אחרי סיום המשחק'); continue; }
+      if (games.some((g) => game.onlineOf(g.id).has(id))) { skip('נמצא עכשיו בשיחה'); continue; }
+      if (!withResults && games.some((g) => db.prepare('SELECT 1 FROM answers WHERE player_id = ? AND game_id = ? LIMIT 1').get(id, g.id))) { skip('שיחק, והתוצאות שלו שמורות'); continue; }
+      archivePlayer(owner != null && rel.shared ? detach(id, owner) : id, { reason: owner == null ? 'admin' : 'customer', by, owner: owner == null ? null : by });
       out.deleted += 1;
-      for (const g of rel.games) changed.add(g.id);
+      for (const g of games) changed.add(g.id);
     }
   });
   for (const gid of changed) game.notify(gid);
   return out;
+}
+
+// שחקן שמוכר גם אצל חשבון אחר: מה שיש לו במשחקים של owner עובר לשחקן נפרד, שאותו מוחקים. מחזיר את המזהה שלו
+function detach(id, owner) {
+  const p = seenBy(owner, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
+  const copy = Number(db.prepare('INSERT INTO players (phone, name, avatar_text, avatar_color, avatar_file) VALUES (?, ?, ?, ?, ?)')
+    .run(`${p.phone}#${id}-${owner}-${Date.now()}`, p.name, p.avatar_text || '', p.avatar_color || '', p.avatar_file || null).lastInsertRowid);
+  relink(id, copy, owner);
+  return copy;
+}
+// כל הקישורים של שחקן במשחקים של owner (הצטרפות, הזמנה, קבוצה, פרקים, תשובות, ניצחונות, השם) → שחקן אחר
+function relink(from, to, owner) {
+  const mine = '(SELECT id FROM games WHERE owner_id = ?)';
+  for (const t of ['game_players', 'game_invites', 'game_teams', 'answers']) {
+    db.prepare(`UPDATE ${t} SET player_id = ? WHERE player_id = ? AND game_id IN ${mine}`).run(to, from, owner);
+  }
+  db.prepare(`UPDATE chapter_players SET player_id = ? WHERE player_id = ? AND chapter_id IN (SELECT id FROM chapters WHERE game_id IN ${mine})`).run(to, from, owner);
+  db.prepare(`UPDATE chapters SET winner_id = ? WHERE winner_id = ? AND game_id IN ${mine}`).run(to, from, owner);
+  db.prepare('DELETE FROM player_names WHERE owner_id = ? AND player_id = ?').run(owner, to);
+  db.prepare('UPDATE player_names SET player_id = ? WHERE owner_id = ? AND player_id = ?').run(to, owner, from);
+}
+// לקוח מתקן טלפון של שחקן שעוד לא שיחק אצלו. מספר שמוכר כבר לאתר ממקום אחר – עובד בדיוק אותו דבר. מחזיר את מזהה השחקן
+function changePhone(id, phone, owner) {
+  if (gamesOf(id).some((g) => g.joined && g.owner_id === owner)) {
+    throw new GameError('השחקן כבר התקשר מהמספר הזה, ולכן אי אפשר לשנות אותו. אפשר להוסיף שחקן עם המספר הנכון');
+  }
+  const other = db.prepare('SELECT id FROM players WHERE phone = ?').get(phone);
+  if (other && relationOf(other.id, owner).mine) throw Object.assign(new GameError('מספר הטלפון כבר רשום לשחקן אחר'), { status: 409 });
+  const others = db.prepare('SELECT 1 FROM player_names WHERE player_id = ? AND owner_id <> ? LIMIT 1').get(id, owner) || relationOf(id, owner).shared;
+  if (!other && !others) { db.prepare('UPDATE players SET phone = ? WHERE id = ?').run(phone, id); return id; }
+  const p = seenBy(owner, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
+  const to = other ? other.id : Number(db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, p.name).lastInsertRowid);
+  ensureOwn(owner, id);
+  relink(id, to, owner);
+  return to;
 }
 
 // שחקן לארכיון: ההשתתפות, התשובות והרישום מראש נמחקים איתו (ON DELETE CASCADE) ונשמרים בעותק.
@@ -336,4 +342,4 @@ function archivePlayer(id, opts) {
   return archiveId;
 }
 
-module.exports = { gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, archivePlayer, autoIcons, resetPoints };
+module.exports = { changePhone, gamesOf, relationOf, takenIcons, waiting, addToGame, removeFromGame, deletePlayers, archivePlayer, autoIcons, resetPoints };

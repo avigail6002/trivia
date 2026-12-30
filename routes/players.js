@@ -6,7 +6,7 @@ const express = require('express');
 const multer = require('multer');
 const { db, AVATAR_DIR } = require('../db');
 const multi = require('../services/multi');
-const { avatarOf, avatarErrors, iconOf, ownName, seenBy, setOwnName, byName } = require('../services/players');
+const { avatarOf, avatarErrors, iconOf, seenBy, setLook, dropFiles, byName } = require('../services/players');
 const { sniffMedia, readHead } = require('../services/mediaType');
 const { isAdmin, mustOwnGame } = require('../middleware/auth');
 const roster = require('../services/roster');
@@ -64,7 +64,7 @@ function toPlayer(row) {
   return {
     id: row.id,
     name: row.name,
-    phone: row.phone,
+    phone: String(row.phone || '').split('#')[0],
     avatar: avatarOf(row),
     avatar_text: row.avatar_text || '',
     avatar_color: row.avatar_color || '',
@@ -85,14 +85,11 @@ const getPlayer = (id) => toPlayer(db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).ge
 const getOwnedPlayer = (id, owner) => toPlayer(seenBy(owner, db.prepare(`${OWNED_SQL} AND p.id = $id`).get({ owner, id })));
 const viewPlayer = (req, id) => (isAdmin(req) ? getPlayer(id) : getOwnedPlayer(id, req.account.id));
 
-// לקוח רשאי לשנות / למחוק שחקן רק אם השחקן השתתף במשחקים שלו (אחרת 404), ורק אם לא השתתף במשחקים של אחרים (409)
+// לקוח רשאי לשנות שחקן רק אם השחקן נמצא במשחקים שלו (אחרת 404). השינוי נשמר רק אצלו (player_names)
 function guardPlayer(req, res, id) {
-  if (isAdmin(req)) return true;
-  const owner = req.account.id;
-  const { mine, shared } = roster.relationOf(id, owner);
-  if (!mine) { res.status(404).json({ error: 'השחקן לא נמצא' }); return false; }
-  if (shared) { res.status(409).json({ error: 'השחקן משתתף גם במשחקים של חשבונות אחרים, ולכן אי אפשר להעלות לו תמונה. אפשר לבחור לו אייקון' }); return false; }
-  return true;
+  if (isAdmin(req) || roster.relationOf(id, req.account.id).mine) return true;
+  res.status(404).json({ error: 'השחקן לא נמצא' });
+  return false;
 }
 
 function adminOnly(req, res) {
@@ -101,11 +98,7 @@ function adminOnly(req, res) {
   return false;
 }
 
-function removeAvatarFile(file) {
-  if (!file) return;
-  const full = path.join(AVATAR_DIR, path.basename(file));
-  fs.rm(full, { force: true }, () => {});
-}
+const dropFile = (file) => dropFiles([file]);
 
 function readBody(body = {}) {
   const phone = String(body.phone || '').replace(/\D/g, '');
@@ -197,28 +190,24 @@ router.post('/', (req, res) => {
 // החשבון שהשם והאייקון אצלו הם אלה שעורכים: לקוח – הוא עצמו; מנהלת – בעל המשחק (game_id), או היא עצמה כשערכה שורה עם own_name
 function editScope(req) {
   if (!isAdmin(req)) return req.account.id;
-  if (req.body?.game_id) return mustOwnGame(req, req.body.game_id).owner_id;
-  return req.body?.own_name === true ? req.account.id : null;
+  const from = req.body?.game_id || req.query.game;
+  if (from) return mustOwnGame(req, from).owner_id;
+  return req.body?.own_name === true || req.query.own === '1' ? req.account.id : null;
 }
 
 // remove_image: true – מסיר את התמונה באותה שמירה. game_id (לא חובה) – לבדוק שהאייקון פנוי גם במשחק הזה.
-// שחקן שרשום גם אצל חשבון אחר: השם והאייקון נשמרים רק אצל החשבון שעורך (player_names), והטלפון לא משתנה
+// הטלפון אצל לקוח: roster.changePhone
 router.put('/:id', (req, res) => {
-  const id = Number(req.params.id);
+  let id = Number(req.params.id);
+  if (!guardPlayer(req, res, id)) return;
   let scope;
   try { scope = editScope(req); } catch (err) { return sendError(res, err); }
-  const rel = roster.relationOf(id, req.account.id);
-  if (!isAdmin(req) && !rel.mine) return res.status(404).json({ error: 'השחקן לא נמצא' });
-  const own = Boolean(ownName(scope, id)) || (!isAdmin(req) && rel.shared);
   const { phone, name, avatar_text, avatar_color, error } = readBody(req.body);
   if (error) return res.status(400).json({ error });
   const old = seenBy(scope, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
   if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
-  if (own && !isAdmin(req) && phone !== old.phone) {
-    return res.status(409).json({ error: 'השחקן רשום גם אצל חשבון אחר, ולכן אפשר לשנות אצלך רק את השם והאייקון ולא את הטלפון' });
-  }
   const removeImage = req.body?.remove_image === true && Boolean(old.avatar_file);
-  if (db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
+  if (isAdmin(req) && db.prepare('SELECT 1 FROM players WHERE phone = ? AND id <> ?').get(phone, id)) {
     return res.status(409).json({ error: 'מספר הטלפון כבר רשום לשחקן אחר' });
   }
   // אייקון מהרשימה (חדש, או כזה שהתמונה הסתירה עד עכשיו) – רק אם הוא פנוי אצל שאר השחקנים במשחק
@@ -231,16 +220,16 @@ router.put('/:id', (req, res) => {
     }
     if (holder) return res.status(409).json({ error: `האייקון כבר נבחר על ידי ${holder}. בחרו אייקון אחר` });
   }
-  if (own) {
-    setOwnName(scope, id, { name, avatar_text, avatar_color });
-    if (phone !== old.phone) db.prepare('UPDATE players SET phone = ? WHERE id = ?').run(phone, id);
-  } else {
-    db.prepare('UPDATE players SET phone = ?, name = ?, avatar_text = ?, avatar_color = ?, avatar_file = ? WHERE id = ?')
-      .run(phone, name, avatar_text, avatar_color, removeImage ? null : old.avatar_file, id);
-    if (removeImage) removeAvatarFile(old.avatar_file);
-  }
+  try {
+    if (phone !== old.phone) {
+      if (isAdmin(req)) db.prepare('UPDATE players SET phone = ? WHERE id = ?').run(phone, id);
+      else archive.tx(() => { id = roster.changePhone(id, phone, req.account.id); });
+    }
+  } catch (err) { return sendError(res, err); }
+  setLook(scope, id, { name, avatar_text, avatar_color, ...(removeImage ? { avatar_file: null } : {}) });
+  if (removeImage) dropFile(old.avatar_file);
   notifyPlayerGames(id);
-  res.json(viewPlayer(req, id));
+  res.json(isAdmin(req) ? toPlayer(seenBy(scope, db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id))) : viewPlayer(req, id));
 });
 
 // העלאת תמונת אייקון (שדה file)
@@ -249,7 +238,7 @@ router.post('/:id/avatar', (req, res) => {
   if (!guardPlayer(req, res, id)) return;
   upload.single('file')(req, res, (err) => {
     if (err) {
-      if (req.file) removeAvatarFile(req.file.filename);
+      if (req.file) dropFile(req.file.filename);
       const message = err.code === 'LIMIT_FILE_SIZE' ? 'התמונה גדולה מדי (עד 3MB)'
         : err.code === 'BAD_TYPE' ? 'אפשר להעלות רק תמונה מסוג png, jpg, webp או gif'
         : 'שגיאה בהעלאת התמונה';
@@ -260,7 +249,7 @@ router.post('/:id/avatar', (req, res) => {
     let sniffed = null;
     try { sniffed = sniffMedia(readHead(req.file.path)); } catch { sniffed = null; }
     if (!sniffed || !MIME_EXT[sniffed.mime]) {
-      removeAvatarFile(req.file.filename);
+      dropFile(req.file.filename);
       return res.status(400).json({ error: 'אפשר להעלות רק תמונה מסוג png, jpg, webp או gif' });
     }
     // הסיומת לפי התוכן (למשל JPG שהדפדפן סימן כ-PNG)
@@ -270,31 +259,35 @@ router.post('/:id/avatar', (req, res) => {
         fs.renameSync(path.join(AVATAR_DIR, req.file.filename), path.join(AVATAR_DIR, fixed));
         req.file.filename = fixed;
       } catch {
-        removeAvatarFile(req.file.filename);
+        dropFile(req.file.filename);
         return res.status(500).json({ error: 'שגיאה בהעלאת התמונה' });
       }
     }
-    const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
+    let scope;
+    try { scope = editScope(req); } catch (e) { dropFile(req.file.filename); return sendError(res, e); }
+    const old = seenBy(scope, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
     if (!old) {
-      removeAvatarFile(req.file.filename);
+      dropFile(req.file.filename);
       return res.status(404).json({ error: 'השחקן לא נמצא' });
     }
-    db.prepare('UPDATE players SET avatar_file = ? WHERE id = ?').run(req.file.filename, id);
-    removeAvatarFile(old.avatar_file);
+    setLook(scope, id, { avatar_file: req.file.filename });
+    dropFile(old.avatar_file);
     notifyPlayerGames(id);
-    res.json(viewPlayer(req, id));
+    res.json(isAdmin(req) ? toPlayer(seenBy(scope, db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id))) : viewPlayer(req, id));
   });
 });
 
 router.delete('/:id/avatar', (req, res) => {
   const id = Number(req.params.id);
   if (!guardPlayer(req, res, id)) return;
-  const old = db.prepare('SELECT avatar_file FROM players WHERE id = ?').get(id);
+  let scope;
+  try { scope = editScope(req); } catch (e) { return sendError(res, e); }
+  const old = seenBy(scope, db.prepare('SELECT * FROM players WHERE id = ?').get(id));
   if (!old) return res.status(404).json({ error: 'השחקן לא נמצא' });
-  db.prepare('UPDATE players SET avatar_file = NULL WHERE id = ?').run(id);
-  removeAvatarFile(old.avatar_file);
+  setLook(scope, id, { avatar_file: null });
+  dropFile(old.avatar_file);
   notifyPlayerGames(id);
-  res.json(viewPlayer(req, id));
+  res.json(isAdmin(req) ? toPlayer(seenBy(scope, db.prepare(`${PLAYER_SQL} WHERE p.id = ?`).get(id))) : viewPlayer(req, id));
 });
 
 // שם / אייקון ששונו מופיעים מיד במסך ההקרנה ובלוח המנחה של המשחקים שהשחקן בהם
@@ -312,9 +305,10 @@ function notifyLiveGames() {
 // איפוס האייקונים של כל השחקנים: תמונות, מילים וצבעים – כולם חוזרים לאייקון האוטומטי (לפי השם)
 router.post('/reset-icons', (req, res) => {
   if (!adminOnly(req, res)) return;
-  const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL').all();
+  const files = db.prepare('SELECT avatar_file FROM players WHERE avatar_file IS NOT NULL UNION SELECT avatar_file FROM player_names WHERE avatar_file IS NOT NULL').all();
   const r = db.prepare(`UPDATE players SET avatar_text = '', avatar_color = '', avatar_file = NULL`).run();
-  for (const f of files) removeAvatarFile(f.avatar_file);
+  db.exec(`UPDATE player_names SET avatar_text = '', avatar_color = '', avatar_file = NULL`);
+  for (const f of files) dropFile(f.avatar_file);
   notifyLiveGames();
   res.json({ ok: true, changed: r.changes });
 });

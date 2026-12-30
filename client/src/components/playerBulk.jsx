@@ -50,7 +50,6 @@ export function useAutoIcons() {
       toast(r.assigned === 1 ? 'נבחר אייקון לשחקן אחד' : `נבחרו אייקונים ל-${r.assigned} שחקנים`, r.assigned ? 'ok' : 'error');
       const lines = [
         r.full > 0 && `${r.full === 1 ? 'לשחקן אחד' : `ל-${r.full} שחקנים`} לא נשאר אייקון פנוי – יש ${ICONS.length} אייקונים, ובאותו משחק אין שני שחקנים עם אותו אייקון`,
-        r.locked > 0 && `${r.locked === 1 ? 'שחקן אחד משתתף' : `${r.locked} שחקנים משתתפים`} גם במשחקים של חשבונות אחרים, ולכן האייקון לא שונה`,
       ].filter(Boolean);
       return lines.length ? { title: 'חלק מהשחקנים לא קיבלו אייקון:', lines } : null;
     } catch (err) {

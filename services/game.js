@@ -30,7 +30,7 @@ const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX, optionTour } = require('./questions');
 const mines = require('./mines');
 const teams = require('./teams');
-const { avatarOf, ownName, seenBy, setOwnName, byName } = require('./players');
+const { avatarOf, seenBy, setLook, ensureOwn, autoName, byName } = require('./players');
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 
@@ -1634,9 +1634,7 @@ function pickIcon(gameId, playerId, n) {
   const taken = db.prepare(`SELECT p.* FROM players p JOIN game_players gp ON gp.player_id = p.id WHERE gp.game_id = ? AND p.id <> ?`)
     .all(gameId, playerId).map((p) => seenBy(owner, p)).some((p) => p.avatar_text === icon.e && !p.avatar_file);
   if (taken) return { status: 'taken', icon };
-  const own = ownName(owner, playerId);
-  if (own) setOwnName(owner, playerId, { ...own, avatar_text: icon.e, avatar_color: icon.c });
-  else db.prepare('UPDATE players SET avatar_text = ?, avatar_color = ?, avatar_file = NULL WHERE id = ?').run(icon.e, icon.c, playerId);
+  setLook(owner, playerId, { avatar_text: icon.e, avatar_color: icon.c, avatar_file: null });
   notify(gameId);
   return { status: 'ok', icon };
 }
@@ -1677,14 +1675,11 @@ function reset(id, by = null) {
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
     // אייקונים שהשחקנים בחרו במסך הבחירה מתאפסים (תמונות שהועלו ואייקונים שהוגדרו ידנית – לא)
     const emojis = ICONS.map((i) => i.e);
-    db.prepare(`UPDATE players SET avatar_text = '', avatar_color = ''
-      WHERE avatar_file IS NULL
-        AND avatar_text IN (${emojis.map(() => '?').join(',')})
-        AND id IN (SELECT player_id FROM game_players WHERE game_id = ?)
-        AND id NOT IN (SELECT player_id FROM player_names WHERE owner_id = ?)`).run(...emojis, id, getGame(id).owner_id);
-    db.prepare(`UPDATE player_names SET avatar_text = '', avatar_color = ''
-      WHERE owner_id = ? AND avatar_text IN (${emojis.map(() => '?').join(',')})
-        AND player_id IN (SELECT player_id FROM game_players WHERE game_id = ?)`).run(getGame(id).owner_id, ...emojis, id);
+    const own = getGame(id).owner_id;
+    for (const { player_id: pid } of db.prepare('SELECT player_id FROM game_players WHERE game_id = ?').all(id)) {
+      const p = seenBy(own, db.prepare('SELECT * FROM players WHERE id = ?').get(pid));
+      if (!p.avatar_file && emojis.includes(p.avatar_text)) setLook(own, pid, { avatar_text: '', avatar_color: '' });
+    }
     db.prepare('DELETE FROM game_players WHERE game_id = ?').run(id);
     // הקבוצות: נשארות רק לרשומים מראש (השיבוץ המוקדם של המנחה); תוצאות הסבבים נמחקות
     db.prepare(`DELETE FROM game_teams WHERE game_id = ? AND player_id NOT IN (SELECT player_id FROM game_invites WHERE game_id = ?)`).run(id, id);
@@ -3175,7 +3170,15 @@ function readChapters(body, current) {
 // ownerId: רק שאלות מהמאגר של בעל המשחק (null = ללא בדיקה, למנהלת).
 // לכל פריט: { question_id, chapter, mode } – mode (boom | individual | team) רק לשאלת מספר / מילה (חסר = individual;
 // שאלה מסוג ישן team_number / team_word – team). מחזיר גם type = הסוג בפועל (לחלוקה לפרקים: בום סוגר פרק)
-function readItems(body, ownerId = null) {
+// המנהלת עורכת משחק של לקוח: שאלה חדשה – רק מהמאגר שלו או של המנהלת, לא של לקוח אחר
+const foreignTo = (g) => {
+  const isAdminAcc = (id) => id == null || db.prepare('SELECT role FROM accounts WHERE id = ?').get(id)?.role === 'admin';
+  if (!g || isAdminAcc(g.owner_id)) return null;
+  const has = new Set(db.prepare('SELECT question_id FROM game_questions WHERE game_id = ?').all(g.id).map((r) => r.question_id));
+  return (row) => row.owner_id !== g.owner_id && !has.has(row.id) && !isAdminAcc(row.owner_id);
+};
+// ownerId – רק שאלות של החשבון הזה. foreign – (שאלה) => true: שאלה של לקוח אחר, שאסור לשים במשחק
+function readItems(body, ownerId = null, foreign = null) {
   let raw = Array.isArray(body.items) ? body.items : null;
   if (!raw && Array.isArray(body.question_ids)) raw = body.question_ids.map((qid) => ({ question_id: qid }));
   if (!raw) return null;
@@ -3186,6 +3189,7 @@ function readItems(body, ownerId = null) {
     const row = getQ.get(qid);
     const question = ownerId != null && row && row.owner_id !== ownerId ? null : toQuestion(row);
     if (!question) throw new GameError(`השאלה ${qid} לא נמצאה במאגר`);
+    if (foreign && foreign(row)) throw new GameError(`השאלה "${question.text}" שייכת למאגר של לקוח אחר, ולכן אי אפשר להוסיף אותה למשחק הזה`);
     if (seen.has(qid)) throw new GameError('אותה שאלה יכולה להופיע רק פעם אחת במשחק');
     seen.add(qid);
     const chapter = Number(r && typeof r === 'object' ? r.chapter : null);
@@ -3306,7 +3310,7 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
   const titles = readChapters(body, current);
-  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null);
+  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current));
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
   if (newItems && newItems.some((it) => it.legacy_team) && (body.settings || {}).teams == null) set.teams = true;
   // ניחוש קבוצתי – רק במשחק עם קבוצות (כולל פריטים קיימים כשרק ההגדרה משתנה)
@@ -3424,13 +3428,17 @@ const findLiveGameByCode = (code) => db.prepare(`SELECT * FROM games
   .find((g) => !isDormant(g));
 
 // קוד שנקלט חלקית (ספרות ראשונות "נבלעו" בזמן ההודעה): לפחות 2 ספרות שמופיעות ברצף בקוד של משחק פעיל
-// אחד בלבד. כשיש כמה משחקים מתאימים – לא מנחשים
-function findLiveGameByPartialCode(code) {
+// אחד בלבד. כשיש כמה משחקים מתאימים – לא מנחשים.
+// רק למי שכבר רשום במשחק (הצטרף, או שהמנחה הוסיף אותו): מתקשר זר שטעה בקוד לא נכנס למשחק של משפחה אחרת
+function findLiveGameByPartialCode(code, phones = []) {
   const part = String(code ?? '').replace(/\D/g, '');
   if (part.length < 2) return null;
   const rows = db.prepare(`SELECT * FROM games WHERE status IN ('live','draft')`).all()
     .filter((g) => String(g.join_code).includes(part) && !isDormant(g));
-  return rows.length === 1 ? rows[0] : null;
+  if (rows.length !== 1) return null;
+  const known = db.prepare(`SELECT 1 FROM players p WHERE p.phone = $p AND (EXISTS (SELECT 1 FROM game_players WHERE game_id = $g AND player_id = p.id)
+    OR EXISTS (SELECT 1 FROM game_invites WHERE game_id = $g AND player_id = p.id))`);
+  return phones.some((p) => p && known.get({ p, g: rows[0].id })) ? rows[0] : null;
 }
 
 // שחזור שיחה אחרי אתחול השרת: השחקן לפי הטלפון, והמשחק הפעיל האחרון שהוא רשום בו
@@ -3451,8 +3459,7 @@ function playerByPhone(phone, alt = []) {
   let p = find.get(phone);
   for (const a of alt) if (!p && a && a !== phone) p = find.get(a);
   if (!p) {
-    const digits = phone.replace(/\D/g, '');
-    const name = digits ? `שחקן ${digits.slice(-4)}` : 'שחקן אנונימי';
+    const name = autoName(phone);
     const r = db.prepare('INSERT INTO players (phone, name) VALUES (?, ?)').run(phone, name);
     p = db.prepare('SELECT * FROM players WHERE id = ?').get(Number(r.lastInsertRowid));
   }
@@ -3473,6 +3480,7 @@ function joinGame(gameId, playerId) {
   }
   const r = db.prepare('INSERT OR IGNORE INTO game_players (game_id, player_id) VALUES (?, ?)').run(gameId, playerId);
   const g = getGame(gameId);
+  if (g) ensureOwn(g.owner_id, playerId);   // השם שלו אצל בעל המשחק הזה – לא מחשבון אחר
   const ch = g && g.status === 'live' ? currentChapter(g) : null;
   let changed = r.changes > 0;
   if (ch && ch.status === 'live') {

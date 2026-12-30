@@ -89,7 +89,9 @@ async function run() {
   const A = new Phone('0541000001', 't-a');
   await A.send();
   await A.press(code.slice(-2));
-  check('partial code (last 2 digits of the only live game) → joined', A.lastVar && A.lastVar.startsWith('wait_'), [A.lastVar, A.last]);
+  check('partial code from an unknown caller → not joined, asked again', A.lastVar && A.lastVar.startsWith('code_'), [A.lastVar, A.last]);
+  await A.press(code);
+  check('…and the full code then joins', A.lastVar && A.lastVar.startsWith('wait_'), [A.lastVar, A.last]);
   const X = new Phone('0541000009', 't-x');
   await X.send();
   await X.press(code.slice(-1));

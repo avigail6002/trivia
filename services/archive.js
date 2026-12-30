@@ -194,7 +194,7 @@ function describe(kind, row, snap, owner) {
   } else if (kind === 'player') {
     Object.assign(d, { title: row.name, info: row.phone, account: owner || null });
     d.counts = { games: n('game_players'), answers: n('answers') };
-    if (row.avatar_file) d.files = [['avatars', row.avatar_file]];
+    d.files = [...new Set([row, ...(snap.rows.player_names || [])].map((x) => x.avatar_file).filter(Boolean))].map((f) => ['avatars', f]);
   } else if (kind === 'coupon') {
     Object.assign(d, { title: row.code, info: row.note || '' });
     d.counts = { uses: row.used_count || 0 };
@@ -207,6 +207,7 @@ function describe(kind, row, snap, owner) {
     const pack = db.prepare('SELECT title FROM idea_packs WHERE id = ?').get(row.pack_id);
     Object.assign(d, { title: row.text, info: pack ? pack.title : '' });
   }
+  if (kind === 'account') d.files = [...(d.files || []), ...(snap.rows.player_names || []).filter((x) => x.avatar_file).map((x) => ['avatars', x.avatar_file])];
   if (owner && !d.account) d.account = owner;
   d.title = String(d.title || '').slice(0, 300);
   return d;
@@ -353,6 +354,7 @@ function restoreOne(e) {
   checkRestorable(e, row);
   if (row.google_sub && db.prepare('SELECT 1 FROM accounts WHERE google_sub = ?').get(row.google_sub)) row.google_sub = null;
   const skipped = insertRows(snap);
+  if (['player', 'game'].includes(e.kind)) require('./players').separate();   // עותק מלפני ההפרדה בין לקוחות
   // עותק מלפני שאלת המספר / המילה באופנים (docs/SPEC-modes.md): שאלות קבוצתיות שחזרו מומרות כמו בהפעלת השרת
   migrateModes();
   if (e.kind === 'game') {
@@ -402,7 +404,7 @@ function restore(list) {
 
 // ---------- מחיקה לצמיתות ----------
 function removeFiles(files) {
-  const users = { avatars: 'SELECT 1 FROM players WHERE avatar_file = ?', tickets: 'SELECT 1 FROM ticket_files WHERE file = ?',
+  const users = { avatars: 'SELECT 1 FROM players WHERE avatar_file = ?1 UNION SELECT 1 FROM player_names WHERE avatar_file = ?1', tickets: 'SELECT 1 FROM ticket_files WHERE file = ?',
     receipts: 'SELECT 1 FROM purchases WHERE receipt_file = ?' };
   for (const [dir, file] of files) {
     const base = DIRS[dir];
