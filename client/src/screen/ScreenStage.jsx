@@ -132,7 +132,8 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   // הרקע הערפילי: כמה חם, כמה חזק, וכמה שקט מאחורי הטקסט – לפי מה שקורה במשחק
   const mistOf = {
     dir: teamScene || teamTint ? 1 : 0,
-    bal: boomLike ? 0.12 : boomTint ? 0.08 : 0,
+    // המעבר בין האש לקרח יושב מעט מתחת לאמצע, כמו בלוח המקורי. בקבוצתי (אש מול קרח) – חצי בדיוק
+    bal: teamScene || teamTint ? 0 : boomLike ? 0.34 : stage === 'revealed' ? 0.31 : 0.26,
     power: boomLike ? 0.75 : stage === 'revealed' ? 0.7 : 0.4,
     dim: showScene === 'question' && stage === 'revealed' ? 0.25 : boomLike ? 0.3 : 0.7,
   };
