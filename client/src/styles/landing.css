@@ -447,13 +447,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-pricing :is(.ln-btn, a.ln-org-link):focus-visible { outline: 3px solid var(--ln-navy); outline-offset: 3px; border-radius: 999px; }
 .ln-pricing .ln-price-card .ln-price-head { gap: .8rem; }
 .ln-pricing .ln-price-desc { margin-bottom: 1.2rem; }
-/* "למוסדות ולקבוצות" – פס בהיר ונקי ברוחב שתי חבילות, הטקסט מימין והכפתור לצידו */
-.ln-pricing .ln-price-org { max-width: 46rem; padding: 1.1rem 1.6rem; border: 1px solid var(--ln-line); background: var(--ln-paper); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem 1.6rem; text-align: start; font-size: 1.12rem; }
-.ln-root .ln-price-org a.ln-org-link { margin: 0; padding: .5rem 1.5rem; font-size: 1.05rem; gap: .5rem; }
-@media (max-width: 600px) { .ln-pricing .ln-price-org { flex-direction: column; text-align: center; } .ln-price-org > span { text-wrap: balance; } }
 .ln-org-icon { width: 1.05em; height: 1.05em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.ln-org-link:hover .ln-org-icon { animation: ln-org-wiggle .5s ease; }
-@keyframes ln-org-wiggle { 30% { transform: rotate(-12deg); } 65% { transform: rotate(8deg); } }
 
 /* ---------- צור קשר (בלי להתחבר) ---------- */
 .ln-contact-in { max-width: 44rem; }
@@ -763,7 +757,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .is-open .ln-faq-icon::before { transform: rotate(180deg); }
 .is-open .ln-faq-icon::after { transform: rotate(180deg); opacity: 0; }
 /* התשובה: גובה מ-0 לגובה התוכן (grid 0fr → 1fr) עם שקיפות והחלקה קלה */
-.ln-faq-a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.22, .8, .25, 1); }
+.ln-faq-a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s cubic-bezier(.22, .8, .25, 1); }
 .is-open .ln-faq-a { grid-template-rows: 1fr; }
 .ln-faq-a-in { overflow: hidden; min-height: 0; }
 .ln-faq-a p {
@@ -947,11 +941,6 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-soon-login:hover, .ln-soon-login:focus-visible { color: #fff; }
 
 /* חבילה בתשלום בהעברה בנקאית */
-.ln-transfer-note { margin: .2rem 0 0; font-weight: 700; color: #0F4C81; font-size: .95rem; }
-.ln-transfer { text-align: start; margin: .2rem 0 .6rem; font-size: .92rem; color: var(--ln-muted); }
-.ln-transfer summary { cursor: pointer; text-align: center; color: var(--ln-navy); font-weight: 700; text-decoration: underline; }
-.ln-transfer ol { margin: .6rem 0 0; padding-inline-start: 1.2rem; display: grid; gap: .35rem; }
-.ln-transfer b { color: var(--ln-navy); }
 
 /* ============================================================
    פרסום משחקים מוכנים (pages/Promo.jsx) – קידומת pr-
@@ -1223,3 +1212,51 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @keyframes pr-move-out { to { opacity: 0; } }
 @keyframes pr-move-in { from { opacity: 0; } }
 @keyframes pr-move-bg { from { background: #F7F1E8; } }
+
+/* ---------- מחירים: רק "חינם" בצבע מלא; בחירת חבילה שקטה, והמסגרת הצבעונית מופיעה במעבר עכבר ---------- */
+.ln-root .ln-pricing a.ln-btn-soft { position: relative; border: 1px solid #D8D2C4; background: transparent; box-shadow: none; transition: var(--soft); }
+.ln-pricing a.ln-btn-soft::before { content: ''; position: absolute; inset: -1px; padding: 2px; border-radius: inherit; background: var(--fi); opacity: 0; transition: opacity .28s ease-out; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ln-pricing a.ln-btn-soft:focus-visible::before { opacity: 1; }
+@media (hover: hover) { .ln-pricing a.ln-btn-soft:hover::before { opacity: 1; } }
+.ln-pricing .ln-price-card:hover { transform: none; }
+.ln-pay-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: .2rem .8rem; margin: 2rem 0 0; color: var(--ln-navy); font-size: 1.06rem; }
+.ln-root :is(.ln-pay-line button, a.ln-price-org-link) { padding: .4rem 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--ln-navy); cursor: pointer; text-decoration: underline 1px color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 5px; transition: var(--soft); }
+.ln-root :is(.ln-pay-line button, a.ln-price-org-link):hover { color: #B4530A; text-decoration-color: currentColor; }
+.ln-pricing .ln-price-org { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: .1rem .8rem; max-width: none; margin: .5rem 0 0; padding: 0; border: 0; background: none; font-size: 1.06rem; font-weight: 400; text-wrap: balance; }
+dialog.pay-how { width: min(33rem, calc(100vw - 2rem)); }
+
+/* ---------- מעבר בין דפי האתר (pageMotion.jsx): הסרגל עומד, והדף החדש מתגלה מעל הקודם ---------- */
+.is-page-move .ln-header { view-transition-name: site-header; }
+.is-page-move::view-transition { pointer-events: none; }
+.is-page-move::view-transition-group(site-header) { z-index: 3; animation: none; }
+.is-page-move::view-transition-old(site-header) { display: none; }
+.is-page-move::view-transition-new(site-header) { animation: none; }
+.is-page-move::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+.is-page-move::view-transition-new(root) { animation: page-in .36s cubic-bezier(.22, .8, .25, 1) both; mix-blend-mode: normal; }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+.is-page-move::view-transition-group(page-cover) { z-index: 2; overflow: hidden; border-radius: var(--ln-radius, 16px); animation-duration: .46s; animation-timing-function: cubic-bezier(.45, .05, .15, 1); }
+.is-page-move::view-transition-old(page-cover) { display: none; }
+.is-page-move::view-transition-new(page-cover) { width: 100%; height: 100%; object-fit: cover; animation: none; }
+/* הדף הנוכחי בתפריט: קו דק שגולש אל הדף החדש */
+@media (min-width: 981px) {
+  .ln-root .ln-nav-pages > a[aria-current='page'] { position: relative; }
+  .ln-nav-pages > a[aria-current='page']::after { content: ''; position: absolute; inset: auto calc(50% - min(50%, 19px)) 0; height: 2px; border-radius: 2px; background: var(--fi); }
+  .is-page-move .ln-nav-pages > a[aria-current='page']::after { view-transition-name: nav-mark; }
+  .is-page-move::view-transition-group(nav-mark) { z-index: 4; animation-duration: .4s; animation-timing-function: cubic-bezier(.45, .05, .15, 1); }
+}
+/* איך זה עובד: קו אחד שנמשך בין השלבים ומראה את הסדר, פעם אחת */
+@media (min-width: 900px) {
+  .ln-steps:has(> :nth-child(3):last-child) { position: relative; }
+  .ln-steps:has(> :nth-child(3):last-child)::before { content: ''; position: absolute; z-index: 1; top: calc(3.85rem - 1px); inset-inline: calc((100% - 3rem) / 6); height: 2px;
+    background: linear-gradient(to left, var(--ln-hot), var(--ln-warm), var(--ln-cold)); transform-origin: 100% 50%; animation: step-line .9s .35s cubic-bezier(.45, .05, .15, 1) backwards; }
+  .ln-steps:has(> :nth-child(3):last-child) .ln-step-n { position: relative; z-index: 2; }
+}
+@keyframes step-line { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ln-steps::before, .ln-contact-done { animation: none !important; } }
+.ln-contact-done { animation: page-in .4s cubic-bezier(.22, .8, .25, 1); }
+@media (hover: hover) { .ln-root .ln-pricing a.ln-btn-soft:hover { box-shadow: none; } }
+.ln-root .ln-pricing a.ln-btn-soft:is(:focus-visible, :active) { box-shadow: none; background: transparent; }
+dialog.pay-how .transfer-steps.is-grid li p { display: block; }
+/* פרסומת הצד לא מכסה את תוכן הדפים (כמו בבלוג) */
+@media (min-width: 901px) and (max-width: 1559px) { .ln-root:has(.pr-ad) :is(#how, #boom) > .ln-wrap { width: min(1120px, 100% - 190px); margin-inline: 172px auto; } }

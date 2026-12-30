@@ -1,18 +1,21 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
 import ReelShowcase from './ReelShowcase.jsx';
-import { MailIcon, Questions, UniqueStrip } from './LandingQuestions.jsx';
+import { Questions, UniqueStrip } from './LandingQuestions.jsx';
 import { startLandingMotion } from './landingMotion.js';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
 import { PromoPage } from './Promo.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
-import { TRANSFER_STEPS } from '../components/TransferRequest.jsx';
+import { TransferSteps } from '../components/TransferRequest.jsx';
+import Modal from '../components/Modal.jsx';
+import { createPortal } from 'react-dom';
 import '../styles/landing.css';
 import Loading from '../components/Loading.jsx';
+import { useNavType } from '../navType.js';
 
 // האתר הציבורי של 7-בום, מפוצל לדפים – כך שלכל נושא יש בגוגל כתובת, כותרת ותיאור משלו:
 //   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
@@ -85,20 +88,19 @@ function featureGrid(n) {
   return { cols, rem: n % cols, odd: n % 2 === 1 && n > 1 };
 }
 
-// חבילה בתשלום בהעברה: "בחירה בחבילה" מוביל לבקשה בדף "החשבון שלי" (דרך הכניסה, אם צריך), ו"איך זה עובד?" נפתח בכרטיס
-function TransferCta({ c, product, label }) {
-  const to = `/account?request=${product.id}`;
+// תשלום בהעברה: שורה אחת מתחת לכל החבילות, וההסבר נפתח בחלון – הכרטיסים לא משנים גובה
+function TransferLine({ c }) {
+  const [open, setOpen] = useState(false);
   return (
-    <>
-      <p className="ln-transfer-note">{c.t('pricing.transfer', 'note')}</p>
-      <details className="ln-transfer">
-        <summary>{c.t('pricing.transfer', 'how')}</summary>
-        <ol>
-          {TRANSFER_STEPS.map((s) => <li key={s.title}><b>{s.title}</b> – {s.text}</li>)}
-        </ol>
-      </details>
-      <Link to={to} rel="nofollow" className="ln-btn ln-btn-soft" aria-label={`${label}: ${product.name}`}>{label}</Link>
-    </>
+    <p className="ln-pay-line">
+      <span>{c.t('pricing.transfer', 'note')}</span>
+      <button type="button" onClick={() => setOpen(true)}>{c.t('pricing.transfer', 'how')}</button>
+      {createPortal(
+        <Modal open={open} title="איך משלמים בהעברה?" className="pay-how" onClose={() => setOpen(false)}
+          onSubmit={() => setOpen(false)} footer={<button type="submit" className="btn btn-outline">הבנתי</button>}>
+          <TransferSteps grid />
+        </Modal>, document.body)}
+    </p>
   );
 }
 
@@ -292,16 +294,15 @@ function Pricing({ c, trial }) {
                 {validityText(p) && <span className="ln-price-per"> {validityText(p)}</span>}
               </p>
               {p.description && <p className="ln-price-desc">{p.description}</p>}
-              {p.coupon_only
-                ? <TransferCta c={c} product={p} label={c.t('pricing.cta')} />
-                : <Link to={`/account?buy=${p.id}`} rel="nofollow" className="ln-btn ln-btn-soft" aria-label={`${c.t('pricing.cta')}: ${p.name}`}>{c.t('pricing.cta')}</Link>}
+              <Link to={`/account?${p.coupon_only ? 'request' : 'buy'}=${p.id}`} rel="nofollow" className="ln-btn ln-btn-soft" aria-label={`${c.t('pricing.cta')}: ${p.name}`}>{c.t('pricing.cta')}</Link>
             </article>
           ))}
         </div>
+        {state.products.some((p) => p.coupon_only) && <TransferLine c={c} />}
         {c.show('pricing.org') && (
           <p className="ln-price-org">
             <span>{c.t('pricing.org').replace(/ –$/, '\u00a0–')} {c.t('pricing.org', 'after')}</span>
-            <Link to="/contact?topic=org" className="ln-org-link"><MailIcon />{c.t('pricing.org', 'link')}</Link>
+            <Link to="/contact?topic=org" className="ln-price-org-link">{c.t('pricing.org', 'link')}</Link>
           </p>
         )}
         {c.show('pricing.note') && <p className="ln-small">{c.t('pricing.note')}</p>}
@@ -377,7 +378,8 @@ export default function Landing({ page = null }) {
   usePageMeta(ready ? c.t(metaKey, 'title') : '', ready ? c.t(metaKey, 'description') : '', path);
 
   // מעבר לדף אחר – מתחילת הדף (אלא אם הכתובת מפנה למקום מסוים בו)
-  useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [page]);
+  const navType = useNavType();
+  useLayoutEffect(() => { if (navType !== 'POP' && !window.location.hash) window.scrollTo(0, 0); }, [page]);   // חזרה אחורה – pageMotion.jsx
 
   // דף הבית: האלמנטים נכנסים תוך כדי גלילה (landingMotion.js). מתחיל מחדש כשהבלוג נטען
   const root = useRef(null);
@@ -412,7 +414,7 @@ export default function Landing({ page = null }) {
           <Explore c={c} />
           <BlogTeaser c={c} onCount={setBlogCount} />
         </>)}
-        {page !== 'contact' && <Final c={c} />}
+        {page !== 'contact' && page !== 'pricing' && <Final c={c} />}
       </main>
 
       <SiteFooter c={c} />

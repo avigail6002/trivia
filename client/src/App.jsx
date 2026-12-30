@@ -1,4 +1,5 @@
-import { Navigate, Routes, Route } from 'react-router';
+import { Navigate, Route } from 'react-router';
+import PageRoutes from './pageMotion.jsx';
 import TakeGame from './pages/Promo.jsx';
 import { AuthProvider, RequireAuth, RequireAdmin } from './auth.jsx';
 import Login, { Signup, Forgot, Reset } from './pages/Login.jsx';
@@ -60,7 +61,7 @@ export default function App() {
     <AuthProvider>
       <LoadGuard>
       <Suspense fallback={<Loading />}>
-      <Routes>
+      <PageRoutes>
         <Route path="/" element={<SoonGate><Landing /></SoonGate>} />
         {/* הדפים הנפרדים של דף הנחיתה (‎/how-it-works, ‎/boom, ‎/pricing, ‎/faq) – הכתובות ב-shared/landing-content.json */}
         {LANDING_PAGES.map((p) => <Route key={p.id} path={p.path} element={<SoonGate><Landing page={p.id} /></SoonGate>} />)}
@@ -123,7 +124,7 @@ export default function App() {
         <Route path="/dev/phone" element={<PhoneGuard><Phone /></PhoneGuard>} />
         {/* כתובת שלא קיימת: דף 404 (גם השרת מחזיר 404 – services/seo.js) */}
         <Route path="*" element={<SoonGate><NotFound /></SoonGate>} />
-      </Routes>
+      </PageRoutes>
       </Suspense>
       </LoadGuard>
     </AuthProvider>

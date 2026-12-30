@@ -1,15 +1,16 @@
 import { Suspense, useEffect } from 'react';
-import { Outlet, useLocation, useNavigationType } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import SiteHeader, { ContactFab, useLanding } from '../pages/SiteHeader.jsx';
 import { useTicketBadge } from './areaNav.jsx';
 import { LockBanner, UnlockProvider } from './Unlock.jsx';
 import Loading from './Loading.jsx';
+import { useNavType } from '../navType.js';
 
 // מעבר לדף אחר: הדף החדש נכנס בהבלחה עדינה (page-anim ב-CSS) ומתחיל מלמעלה.
 // אזור הניהול מנפיש את הדפים שלו בעצמו – כדי שהתפריט שלו יישאר במקום ורק התוכן יתחלף
 function usePageKey() {
   const { pathname } = useLocation();
-  const navType = useNavigationType();
+  const navType = useNavType();
   useEffect(() => {
     if (navType !== 'POP') window.scrollTo(0, 0);   // חזרה אחורה – הדפדפן מחליט
   }, [pathname, navType]);

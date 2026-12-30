@@ -1,12 +1,13 @@
-import { Fragment, useEffect } from 'react';
+import { Fragment, useLayoutEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { inline } from '../../../shared/blogMarkup.mjs';
-import { usePublicData } from '../boot.js';
+import { prefetchPublic, usePublicData } from '../boot.js';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { PromoCard } from './Promo.jsx';
 import { usePageMeta } from './Landing.jsx';
 import '../styles/landing.css';
 import Loading from '../components/Loading.jsx';
+import { useNavType } from '../navType.js';
 
 // הבלוג: ‎/blog – רשימת המאמרים, ‎/blog/:slug – מאמר.
 // המאמרים במסד ונערכים בניהול מערכת ← תוכן והגדרות ← בלוג (BlogEditor.jsx). הנתונים מגיעים בדרך כלל כבר בתוך הדף
@@ -67,6 +68,12 @@ function Meta({ a }) {
   );
 }
 
+// המאמר נטען כבר כשעומדים על הכרטיס, כדי שהמעבר אליו יהיה מיידי
+const PostLink = ({ a }) => {
+  const warm = () => prefetchPublic(`blog:${a.slug}`, `/api/public/blog/${encodeURIComponent(a.slug)}`);
+  return <Link to={`/blog/${a.slug}`} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}>{a.title}</Link>;
+};
+
 const Thumb = ({ a, first = false }) => (a.image
   ? <img className="ln-blog-thumb" src={a.image} alt="" loading={first ? 'eager' : 'lazy'} width={a.image_w || undefined} height={a.image_h || undefined} />
   : null);
@@ -76,7 +83,7 @@ function IndexCard({ a, top = false }) {
   return (
     <article className={`ln-blog-card ${top ? 'is-top' : ''}`}>
       <Thumb a={a} first={top} />
-      <h2><Link to={`/blog/${a.slug}`}>{a.title}</Link></h2>
+      <h2><PostLink a={a} /></h2>
       <p>{a.excerpt}</p>
       <p className="ln-blog-meta">{a.published && <><time dateTime={a.published}>{dateHe(a.published)}</time> · </>}{a.minutes} דקות קריאה</p>
     </article>
@@ -180,7 +187,7 @@ function BlogArticle({ a, all }) {
               <li key={r.slug}>
                 <article className="ln-blog-card">
                   <Thumb a={r} />
-                  <h3><Link to={`/blog/${r.slug}`}>{r.title}</Link></h3>
+                  <h3><PostLink a={r} /></h3>
                   <p>{r.excerpt}</p>
                 </article>
               </li>
@@ -223,7 +230,8 @@ export default function Blog() {
   const { c, ready } = useLanding();
 
   // מעבר בין מאמרים – מתחילת הדף (אלא אם הכתובת מפנה לפרק מסוים)
-  useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [slug]);
+  const navType = useNavType();
+  useLayoutEffect(() => { if (navType !== 'POP' && !window.location.hash) window.scrollTo(0, 0); }, [slug]);
 
   return (
     <div className="ln-root" dir="rtl" lang="he">
