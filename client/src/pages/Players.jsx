@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { FilterPick } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import SelectStrip from '../components/SelectStrip.jsx';
@@ -236,21 +236,18 @@ export default function Players() {
         </div>
       </div>
 
-      <div className="card toolbar">
+      <FilterBar placeholder="חיפוש לפי שם, כינוי או טלפון" value={search} onChange={setSearch} found={list ? shown.length : undefined}
+        on={!isAll(status) || (scope === 'mine' && !isAll(inGames)) || scope === 'none' || scope === 'all'} onClear={() => { setStatus(ALL); show('mine', ALL); }}>
         {scope && isAdmin && (
-          <select aria-label="אילו שחקנים להציג" value={scope} onChange={(e) => show(e.target.value)}>
-            <option value="mine">שחקנים מהמשחקים שלי</option>
-            <option value="none">רשומים שאינם באף משחק</option>
-            <option value="all">כל השחקנים במערכת (גם של הלקוחות)</option>
-          </select>
+          <FilterPick name="אילו שחקנים" value={scope} onChange={(v) => show(v)} on={scope !== 'mine'} options={[
+            { value: 'mine', label: 'מהמשחקים שלי' }, { value: 'none', label: 'רשומים שאינם באף משחק' }, { value: 'all', label: 'כל השחקנים במערכת (גם של הלקוחות)' }]} />
         )}
         {scope === 'mine' && (played.length > 0 || oneGame) && (
           <MultiSelect options={games.filter((g) => countOf(g) > 0 || inGames.list.includes(String(g.id))).map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${countOf(g)})` }))}
             value={inGames} onChange={(v) => show('mine', v)} all="כל המשחקים שלי" many="משחקים" />
         )}
-        <MultiSelect options={optionsOf({ new: oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו', old: oneGame ? 'התקשרו' : 'שיחקו' })} value={status} onChange={setStatus} all="כל השחקנים" many="שחקנים" pair />
-        <SearchField placeholder="חיפוש לפי שם, כינוי או טלפון…" value={search} onChange={setSearch} found={shown.length} />
-      </div>
+        <MultiSelect options={optionsOf({ new: oneGame ? 'עוד לא התקשרו' : 'עוד לא שיחקו', old: oneGame ? 'התקשרו' : 'שיחקו' })} value={status} onChange={setStatus} all="כל השחקנים" many="שחקנים" name={oneGame ? 'מי התקשר' : 'מי שיחק'} pair />
+      </FilterBar>
 
       {notice && (
         <div className="alert alert-error">

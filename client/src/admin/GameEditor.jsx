@@ -1,5 +1,6 @@
 import TagFields from '../components/TagFields.jsx';
 import SearchField from '../components/SearchField.jsx';
+import FilterBar, { FilterPick } from '../components/FilterBar.jsx';
 import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,7 @@ import { max_questions as MAX_QUESTIONS } from '../../../shared/game-limits.json
 import QuestionForm from '../components/QuestionForm.jsx';
 import { EditMark } from '../components/QuestionList.jsx';
 import Avatar from '../components/Avatar.jsx';
-import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 
 let seq = 0;
@@ -1234,21 +1235,14 @@ export default function GameEditor({ pack = false }) {
           {pack && (
             <div className="seg small pool-src" role="group" aria-label="מאיפה השאלות">
               {[['ready', 'שאלות מוכנות'], ['mine', 'המאגר האישי שלי']].map(([v, l]) => (
-                <button key={v} type="button" className={poolSrc === v ? 'on' : ''} aria-pressed={poolSrc === v} onClick={() => { setPoolSrc(v); setPoolCat([]); }}>{l}</button>
+                <button key={v} type="button" className={poolSrc === v ? 'on' : ''} aria-pressed={poolSrc === v} onClick={() => { setPoolSrc(v); setPoolCat(ALL); }}>{l}</button>
               ))}
             </div>
           )}
-          <SearchField placeholder="חיפוש…" value={poolSearch} onChange={setPoolSearch} found={available.length} />
-          <div className="pool-filters">
-            <div className="seg small">
-              {[['', 'הכול'], ...GAME_TYPES.map((t) => [t, QTYPES[t].icon])].map(([v, l]) => (
-                <button key={v} type="button" title={v ? `${QTYPES[v].label}${isOpenKind(v) ? ' – במשחק: בום / ניחוש אישי / ניחוש קבוצתי' : ''}` : 'הכול'} className={poolType === v ? 'on' : ''} onClick={() => setPoolType(v)}>{l}</button>
-              ))}
-            </div>
-            {cats.length > 0 && (
-              <MultiSelect options={cats} value={poolCat} onChange={setPoolCat} all="כל הקטגוריות" many="קטגוריות" />
-            )}
-          </div>
+          <FilterBar plain placeholder="חיפוש שאלה" value={poolSearch} onChange={setPoolSearch} found={available.length} on={Boolean(poolType) || !isAll(poolCat)} onClear={() => { setPoolType(''); setPoolCat(ALL); }}>
+            <FilterPick name="סוג שאלה" all="כל הסוגים" value={poolType} onChange={setPoolType} options={GAME_TYPES.map((t) => ({ value: t, label: QTYPES[t].label, icon: QTYPES[t].icon }))} />
+            {cats.length > 0 && <MultiSelect options={cats} value={poolCat} onChange={setPoolCat} all="כל הקטגוריות" many="קטגוריות" />}
+          </FilterBar>
           <ul className="pool-list">
             {available.map((q) => {
               const t = baseType(q.type);

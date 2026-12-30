@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { DateFilter } from '../components/FilterBar.jsx';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -109,7 +109,7 @@ export default function MailLog() {
   // מעבר לשרשור אחד (למשל מ"לכל השרשור" במייל) – רשימה
   useEffect(() => { if (conversation) setView('list'); }, [conversation, scope.thread, scope.ticket]);
 
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const put = (patch) => setF((x) => ({ ...x, ...patch }));
   const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY);
   const filter = { ...serverFilter(f), ...scope, ...(archive ? { archived: '1' } : {}) };
   const query = new URLSearchParams({
@@ -219,15 +219,12 @@ export default function MailLog() {
         </div>
       )}
 
-      <div className="card toolbar ticket-filters">
-        <SearchField placeholder="חיפוש: מייל, שם, נושא, תוכן או מספר פנייה" aria-label="חיפוש מיילים" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
-        <MultiSelect options={MAIL.templates.map((t) => ({ value: t.id, label: t.title }))} value={f.template} onChange={(template) => setF((x) => ({ ...x, template }))} all="כל סוגי המיילים" many="סוגי מיילים" />
-        <MultiSelect options={[{ value: 'customer', label: 'מיילים ללקוחות' }, { value: 'internal', label: 'מיילים אלייך (התראות ובדיקות)' }]} value={f.audience} onChange={(audience) => setF((x) => ({ ...x, audience }))} all="ללקוחות ואלייך" many="נמענים" pair />
-        <MultiSelect options={optionsOf(archive ? ARCHIVE_STATUS : STATUS_FILTER)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" />
-        <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>
-        <label className="field-inline"><span>עד</span><input type="date" value={f.to} onChange={set('to')} aria-label="עד תאריך" /></label>
-        {filtered && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF(EMPTY)}>ניקוי הסינון</button>}
-      </div>
+      <FilterBar placeholder="חיפוש: מייל, שם, נושא, תוכן או מספר פנייה" value={f.q} onChange={(q) => put({ q })} found={data?.total} on={Boolean(filtered)} onClear={() => setF(EMPTY)}>
+        <MultiSelect options={MAIL.templates.map((t) => ({ value: t.id, label: t.title }))} value={f.template} onChange={(template) => put({ template })} all="כל סוגי המיילים" many="סוגי מיילים" />
+        <MultiSelect options={[{ value: 'customer', label: 'מיילים ללקוחות' }, { value: 'internal', label: 'מיילים אלייך (התראות ובדיקות)' }]} value={f.audience} onChange={(audience) => put({ audience })} all="ללקוחות ואלייך" many="נמענים" pair />
+        <MultiSelect options={optionsOf(archive ? ARCHIVE_STATUS : STATUS_FILTER)} value={f.status} onChange={(status) => put({ status })} all="כל הסטטוסים" many="סטטוסים" />
+        <DateFilter from={f.from} to={f.to} onChange={put} />
+      </FilterBar>
 
       <div className="mail-views">
         <span className="hint">תצוגה:</span>

@@ -1,3 +1,4 @@
+import { FilterToggle } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams, useParams } from 'react-router';
 import GameEditor from '../admin/GameEditor.jsx';
@@ -403,10 +404,9 @@ export function IdeaPackDetail() {
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setSame(null)}>✕ חזרה לכל הרשימה</button>
         </div>
       ) : pack.questions.length > 0 && (
-        <QuestionToolbar filter={filter} found={items.length}>
+        <QuestionToolbar filter={filter} found={items.length} on={repeats} onClear={() => setRepeats(false)}>
           {dups.texts > 0 && (
-            <button type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}
-              title="רק שאלות שהנוסח שלהן מופיע ברשימה יותר מפעם אחת, זו מתחת לזו">⧉ חוזרות<b>{dups.texts}</b></button>
+            <FilterToggle on={repeats} onChange={setRepeats} count={dups.texts} title="רק שאלות שהנוסח שלהן מופיע ברשימה יותר מפעם אחת, זו מתחת לזו">חוזרות</FilterToggle>
           )}
         </QuestionToolbar>
       )}

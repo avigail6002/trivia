@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -7,7 +7,7 @@ import { LoadMore, useReveal } from '../components/Paged.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
-import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
@@ -115,12 +115,9 @@ export default function Coupons() {
         </div>
       </div>
 
-      <div className="card toolbar">
-        <SearchField placeholder="חיפוש לפי קוד, הערה או מייל מורשה" aria-label="חיפוש קופונים" value={q} onChange={setQ} found={shown.length} />
+      <FilterBar placeholder="חיפוש לפי קוד, הערה או מייל מורשה" value={q} onChange={setQ} found={shown.length} on={!isAll(stateFilter) || Boolean(onlyId)} onClear={() => { setStateFilter(ALL); if (onlyId) setParams({}); }}>
         <MultiSelect options={Object.entries(STATE).map(([value, s]) => ({ value, label: s.label }))} value={stateFilter} onChange={setStateFilter} all="כל המצבים" many="מצבים" />
-        <span className="sub-note">{shown.length} מתוך {items.length}</span>
-        {onlyId && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setParams({})}>הצגת כל הקופונים</button>}
-      </div>
+      </FilterBar>
 
       {/* כמה פרטים בכל עמודה (הקוד עם ההערה, ההנחה עם החבילות וכו') – כדי שהטבלה תיכנס לרוחב המסך בלי גלילה הצידה */}
       <div className="card table-wrap">

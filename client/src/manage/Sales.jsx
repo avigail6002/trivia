@@ -1,3 +1,4 @@
+import FilterBar, { MonthFilter } from '../components/FilterBar.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
@@ -5,7 +6,7 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 import { PurchaseTable } from '../pages/Account.jsx';
 import { LinkGameDialog, ManualPaymentDialog } from './Payments.jsx';
 import { PAY_LABEL, PURCHASE_STATUS, fmtDateTime, shekel } from '../components/format.js';
-import MultiSelect, { ALL, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiParam, only, optionsOf } from '../components/MultiSelect.jsx';
 
 // תשלום ידני בלי ההעברות (להן יש שורה משלהן) – כדי שכל רכישה תהיה בשורה אחת
 const METHODS = { card: PAY_LABEL.card, transfer: PAY_LABEL.transfer, manual_other: 'תשלום ידני אחר', coupon: PAY_LABEL.coupon, grant: PAY_LABEL.grant, free: PAY_LABEL.free };
@@ -36,15 +37,11 @@ export default function Sales() {
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>＋ רישום תשלום ידני</button>
         </div>
       </div>
-      <div className="card toolbar">
+      <FilterBar found={t?.count} on={!isAll(status) || !isAll(method) || Boolean(month)} onClear={() => { setStatus(ALL); setMethod(ALL); setMonth(''); }}>
         <MultiSelect options={optionsOf(PURCHASE_STATUS)} value={status} onChange={setStatus} all="כל הסטטוסים" many="סטטוסים" />
         <MultiSelect options={optionsOf(METHODS)} value={method} onChange={setMethod} all="כל אמצעי התשלום" many="אמצעי תשלום" />
-        <label className="field-inline">
-          <span>חודש</span>
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="סינון לפי חודש" />
-        </label>
-        {month && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMonth('')}>כל החודשים</button>}
-      </div>
+        <MonthFilter value={month} onChange={setMonth} />
+      </FilterBar>
       {t && (
         <div className="stat-grid">
           <div className="card stat"><small>רכישות ברשימה</small><b>{t.count}</b></div>
@@ -116,9 +113,9 @@ export function Audit() {
           <p className="subtitle">פעולות באזור הניהול, שימוש בקישורי איפוס וניסיונות קופון כושלים</p>
         </div>
       </div>
-      <div className="card toolbar">
+      <FilterBar found={paged.data?.total} on={!isAll(action)} onClear={() => setAction(ALL)}>
         <MultiSelect options={optionsOf(ACTION_LABEL)} value={action} onChange={setAction} all="כל הפעולות" many="פעולות" />
-      </div>
+      </FilterBar>
       <div className="card table-wrap">
         {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (
           <table className="table">

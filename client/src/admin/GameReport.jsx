@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { FilterToggle } from '../components/FilterBar.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -10,7 +10,7 @@ import Avatar from '../components/Avatar.jsx';
 import { fmtDateTime } from '../components/format.js';
 import { useAuth } from '../auth.jsx';
 import { TypeBadge } from '../components/HeatChip.jsx';
-import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import {
   MODES, STATUS, TEAM, TEAM_KEYS, bandOfAcc, baseType, fmt, fmtNum, isOpenKind, isTeamKind, kindOf, modeOf, pct, pointsFor, speedOf, typeOf,
 } from './heat.js';
@@ -609,14 +609,12 @@ function PressesTab({ gameId, runId, view, players }) {
     && (!s || JSON.stringify(r).includes(s)));
   return (
     <div className="card">
-      <div className="toolbar report-presses-bar">
+      <FilterBar plain placeholder="חיפוש: מספר, טלפון או הערה" value={q} onChange={setQ} found={list.length} on={!isAll(who) || onlyPress || onlyBad} onClear={() => { setWho(ALL); setOnlyPress(false); setOnlyBad(false); }}
+        sort={!runId && <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>}>
         <MultiSelect options={players.map((p) => ({ value: String(p.id), label: p.name }))} value={who} onChange={setWho} all="כל השחקנים" many="שחקנים" />
-        <SearchField placeholder="חיפוש (מספר, טלפון, הערה…)" value={q} onChange={setQ} found={list.length} />
-        <label className="check-line"><input type="checkbox" checked={onlyPress} onChange={(e) => setOnlyPress(e.target.checked)} /> רק הקשות ואירועים</label>
-        <label className="check-line"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} /> רק חריגות</label>
-        {!runId && <label className="check-line"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> עדכון חי</label>}
-        <span className="hint">{list.length} מתוך {rows.length}</span>
-      </div>
+        <FilterToggle on={onlyPress} onChange={setOnlyPress}>רק הקשות ואירועים</FilterToggle>
+        <FilterToggle on={onlyBad} onChange={setOnlyBad}>רק חריגות</FilterToggle>
+      </FilterBar>
       <div className="table-wrap">
         <table className="table report-table presses-table">
           <thead><tr><th>זמן</th><th>שחקן</th><th>משתנה</th><th>הקשה</th><th>מה קרה</th><th>שיחה</th></tr></thead>

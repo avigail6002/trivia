@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { DateFilter, FilterToggle, SortPick } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -22,14 +22,14 @@ export default function Tickets() {
   const account = params.get('account') || '';   // מדף הלקוח: הפניות של לקוח אחד
   // מלוח הבקרה: ?waiting=1 (ממתינות למענה), ?topic=billing (בקשות תשלום בהעברה)
   const [f, setF] = useState(() => ({ ...EMPTY_FILTERS, waiting: params.get('waiting') === '1', topic: params.get('topic') ? only(params.get('topic')) : ALL }));
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const put = (patch) => setF((x) => ({ ...x, ...patch }));
 
   // טעינה בעמודים (עוד פניות בגלילה לסוף הטבלה). חיפוש טקסט – אחרי הפסקה קצרה בהקלדה
   const paged = usePaged('/api/admin/tickets?' + new URLSearchParams({ ...f, status: multiParam(f.status), topic: multiParam(f.topic), waiting: f.waiting ? '1' : '', guest: f.guest ? '1' : '', account }),
     { delay: 250, onError: (m) => toast(m, 'error') });
   const { data } = paged;
 
-  const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY_FILTERS) || account;
+  const filtered = JSON.stringify({ ...f, sort: '' }) !== JSON.stringify({ ...EMPTY_FILTERS, sort: '' }) || account;
   const c = data?.counts;
   return (
     <>
@@ -40,38 +40,16 @@ export default function Tickets() {
             {c ? <>{c.open} פתוחות · <b>{c.waiting}</b> ממתינות למענה</> : 'טוען…'}
           </p>
         </div>
-        <div className="actions">
-          <button type="button" className={`btn btn-sm ${f.waiting ? 'btn-gold' : 'btn-outline'}`} onClick={() => setF((x) => ({ ...x, waiting: !x.waiting }))}>
-            ממתינות למענה{c?.waiting ? ` (${c.waiting})` : ''}
-          </button>
-          <button type="button" className={`btn btn-sm ${f.guest ? 'btn-gold' : 'btn-outline'}`} onClick={() => setF((x) => ({ ...x, guest: !x.guest }))}
-            title='פניות שנשלחו מ"צור קשר" באתר בלי להתחבר'>
-            בלי חשבון
-          </button>
-        </div>
       </div>
 
-      <div className="card toolbar ticket-filters">
-        <SearchField placeholder="חיפוש: נושא, תוכן, מייל, שם, טלפון או מספר פנייה" aria-label="חיפוש פניות" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
-        <MultiSelect options={optionsOf(TICKET_STATUS)} value={f.status} onChange={(status) => setF((x) => ({ ...x, status }))} all="כל הסטטוסים" many="סטטוסים" pair />
-        <MultiSelect options={optionsOf(TOPICS)} value={f.topic} onChange={(topic) => setF((x) => ({ ...x, topic }))} all="כל התחומים" many="תחומים" />
-        <label className="field-inline">
-          <span>מתאריך</span>
-          <input type="date" value={f.from} onChange={set('from')} aria-label="נפתחה מתאריך" />
-        </label>
-        <label className="field-inline">
-          <span>עד</span>
-          <input type="date" value={f.to} onChange={set('to')} aria-label="נפתחה עד תאריך" />
-        </label>
-        <select value={f.sort} onChange={set('sort')} aria-label="מיון">
-          {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>מיון: {l}</option>)}
-        </select>
-        {filtered && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setF(EMPTY_FILTERS); if (account) setParams({}); }}>
-            ניקוי הסינון
-          </button>
-        )}
-      </div>
+      <FilterBar placeholder="חיפוש: נושא, תוכן, מייל, שם, טלפון או מספר פנייה" value={f.q} onChange={(q) => put({ q })} found={data?.total} on={Boolean(filtered)} onClear={() => { setF((x) => ({ ...EMPTY_FILTERS, sort: x.sort })); if (account) setParams({}); }}
+        sort={<SortPick options={optionsOf(SORTS)} value={f.sort} onChange={(sort) => put({ sort })} />}>
+        <FilterToggle on={f.waiting} onChange={(waiting) => put({ waiting })} count={c?.waiting || undefined}>ממתינות למענה</FilterToggle>
+        <MultiSelect options={optionsOf(TICKET_STATUS)} value={f.status} onChange={(status) => put({ status })} all="כל הסטטוסים" many="סטטוסים" pair />
+        <MultiSelect options={optionsOf(TOPICS)} value={f.topic} onChange={(topic) => put({ topic })} all="כל התחומים" many="תחומים" />
+        <DateFilter from={f.from} to={f.to} onChange={put} />
+        <FilterToggle on={f.guest} onChange={(guest) => put({ guest })} title='פניות שנשלחו מ"צור קשר" באתר בלי להתחבר'>בלי חשבון</FilterToggle>
+      </FilterBar>
       {account && data?.items[0] && (
         <p className="hint">מוצגות רק הפניות של {data.items[0].account_name || data.items[0].email}</p>
       )}

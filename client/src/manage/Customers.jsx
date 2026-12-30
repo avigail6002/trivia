@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { SortPick } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
@@ -63,19 +63,16 @@ export default function Customers() {
           <p className="subtitle">{paged.data ? `${paged.data.total} חשבונות` : 'טוען…'}</p>
         </div>
       </div>
-      <div className="card toolbar">
-        <SearchField placeholder="חיפוש לפי שם, מייל או טלפון" aria-label="חיפוש לקוחות" value={q} onChange={setQ} found={paged.data?.total} />
-        <div className="field-inline sort-pick">
-          <span aria-hidden="true">מיון לפי</span>
-          <select value={sort.k} onChange={(e) => setSort({ k: e.target.value, dir: firstDir(e.target.value) })} aria-label="מיון הלקוחות לפי">
-            {SORTS.map((s) => <option key={s.k} value={s.k}>{s.label}</option>)}
-          </select>
-          <button type="button" className="icon-btn sort-dir" onClick={() => setSort((s) => ({ ...s, dir: -s.dir }))}
-            aria-label={sort.dir > 0 ? 'סדר עולה – להפוך' : 'סדר יורד – להפוך'} title="הפיכת הסדר">
-            {sort.dir > 0 ? '▲' : '▼'}
-          </button>
-        </div>
-      </div>
+      <FilterBar placeholder="חיפוש לפי שם, מייל או טלפון" value={q} onChange={setQ} found={paged.data?.total}
+        sort={(
+          <>
+            <SortPick options={SORTS.map((s) => ({ value: s.k, label: s.label }))} value={sort.k} onChange={(k) => setSort({ k, dir: firstDir(k) })} />
+            <button type="button" className="icon-btn sort-dir" onClick={() => setSort((s) => ({ ...s, dir: -s.dir }))}
+              aria-label={sort.dir > 0 ? 'סדר עולה – להפוך' : 'סדר יורד – להפוך'} title="הפיכת הסדר">
+              {sort.dir > 0 ? '▲' : '▼'}
+            </button>
+          </>
+        )} />
       <div className="card table-wrap">
         <table className="table fit-table stack-table cust-table">
           <thead>

@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { FilterPick, MonthFilter } from '../components/FilterBar.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
@@ -6,7 +6,7 @@ import { LoadMore, usePaged } from '../components/Paged.jsx';
 import PaymentInfo from '../components/PaymentInfo.jsx';
 import { STATUS } from '../admin/heat.js';
 import { PAY_LABEL, fmtDateTime, shekel } from '../components/format.js';
-import MultiSelect, { ALL, multiParam } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiParam } from '../components/MultiSelect.jsx';
 
 // כל המשחקים במערכת, ואיך כל אחד "שולם": קופון (עם קישור לקופון), תשלום ידני (עם אסמכתא), סליקה, ניסיון וכו'
 const PAY_ORDER = ['coupon', 'manual', 'card', 'grant', 'free', 'trial', 'none', 'admin'];
@@ -37,27 +37,12 @@ export default function AllGames() {
         </div>
       </div>
 
-      {data && (
-        <div className="pay-filter" role="group" aria-label="סינון לפי אופן התשלום">
-          <button type="button" className={`chip-btn ${!pay ? 'is-on' : ''}`} onClick={() => setPay('')}>הכול <b>{data.total}</b></button>
-          {PAY_ORDER.filter((k) => data.counts[k]).map((k) => (
-            <button key={k} type="button" className={`chip-btn ${pay === k ? 'is-on' : ''}`} onClick={() => setPay(pay === k ? '' : k)}>
-              {PAY_LABEL[k]} <b>{data.counts[k]}</b>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="card toolbar">
-        <SearchField placeholder="חיפוש: שם או מספר משחק, לקוח, קוד קופון, אסמכתא" aria-label="חיפוש משחקים"
-          value={q} onChange={onSearch} found={data ? (pay ? data.counts[pay] || 0 : data.total) : undefined} />
+      <FilterBar placeholder="חיפוש: שם או מספר משחק, לקוח, קוד קופון, אסמכתא" value={q} onChange={onSearch}
+        found={data ? (pay ? data.counts[pay] || 0 : data.total) : undefined} on={!isAll(status) || Boolean(pay || month)} onClear={() => { setStatus(ALL); setPay(''); setMonth(''); }}>
+        <FilterPick name="אופן התשלום" all="כל אופני התשלום" total={data?.total} value={pay} onChange={setPay} options={PAY_ORDER.filter((k) => data?.counts[k] || k === pay).map((k) => ({ value: k, label: PAY_LABEL[k], count: data?.counts[k] || 0 }))} />
         <MultiSelect options={['draft', 'live', 'ended'].map((s) => ({ value: s, label: STATUS[s] || s }))} value={status} onChange={setStatus} all="כל הסטטוסים" many="סטטוסים" />
-        <label className="field-inline">
-          <span>חודש יצירה</span>
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="סינון לפי חודש" />
-        </label>
-        {month && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMonth('')}>כל החודשים</button>}
-      </div>
+        <MonthFilter name="חודש יצירה" value={month} onChange={setMonth} />
+      </FilterBar>
 
       <div className="card table-wrap">
         {!data ? <p className="subtitle">טוען…</p> : !data.items.length ? <div className="empty">אין משחקים מתאימים</div> : (

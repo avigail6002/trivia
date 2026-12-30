@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { FilterPick, FilterToggle } from '../components/FilterBar.jsx';
 import BoostTag from '../components/BoostTag.jsx';
 import PackCover from '../components/PackCover.jsx';
 import { useCallback, useEffect, useState } from 'react';
@@ -119,22 +119,13 @@ export default function Games() {
   };
 
   // חיפוש וסינון: הכרטיסים שנמצאו ברשת אחת, בלי הכותרות המשותפות
-  const rows = [['topic', 'נושא'], ['who', 'למי']].map(([key, label]) => ({ key, label, tags: facetsOf(ready, key) })).filter((r) => r.tags.length > 1);
+  const rows = [['topic', 'נושא', 'כל הנושאים'], ['who', 'למי מתאים', 'לכולם']].map(([key, label, all]) => ({ key, label, all, tags: facetsOf(ready, key) })).filter((r) => r.tags.length > 1);
   const byText = find.trim() ? ready.filter((p) => matches(searchText(p, specials(p).map((x) => x[2])), find)) : ready;
   const found = byText.filter((p) => fits(p, by));
   const picked = Boolean(by.topic || by.who || by.free);
   const filtering = Boolean(find.trim()) || picked;
   // כמה משחקים יהיו אחרי הבחירה, יחד עם מה שכבר נבחר בשורות האחרות
   const countOf = (change) => byText.filter((p) => fits(p, { ...by, ...change })).length;
-  const chip = (key, value, label) => {
-    const n = countOf({ [key]: value });
-    const on = by[key] === value;
-    return (
-      <button key={String(value)} type="button" aria-pressed={on} disabled={!n && !on} onClick={() => setBy((x) => ({ ...x, [key]: on ? NO_FILTER[key] : value }))}>
-        {label}<small>{n}</small>
-      </button>
-    );
-  };
 
   return (
     <>
@@ -199,22 +190,13 @@ export default function Games() {
             <p className="subtitle">ערב שלם, עם שאלות, פרקים ובומים. המשחק נוסף למשחקים שלך, ואפשר לערוך בו הכול</p>
           </header>
           {ready.length >= SEARCH_FROM && (
-            <div className="ready-find" role="search" aria-label="חיפוש במשחקים המוכנים">
-              <div className="ready-top">
-                <SearchField value={find} onChange={setFind} found={found.length} placeholder="מה מחפשים? למשל: פורים, חיות, מוקשים" aria-label="חיפוש משחק מוכן" />
-                {ready.some((p) => p.free_players > 0) && <div className="ready-cats">{chip('free', true, 'חינם')}</div>}
-              </div>
+            <FilterBar placeholder="חיפוש משחק: פורים, חיות, מוקשים" label="חיפוש משחק מוכן" value={find} onChange={setFind} found={found.length} on={picked} onClear={() => setBy(NO_FILTER)}>
               {rows.map((r) => (
-                <div key={r.key} className="ready-row" role="group" aria-labelledby={`rf-${r.key}`}>
-                  <span id={`rf-${r.key}`}>{r.label}</span>
-                  <div className="ready-cats">
-                    {chip(r.key, '', 'הכול')}
-                    {r.tags.map((t) => chip(r.key, t, t))}
-                  </div>
-                </div>
+                <FilterPick key={r.key} name={r.label} all={r.all} total={countOf({ [r.key]: '' })} value={by[r.key]} onChange={(v) => setBy((x) => ({ ...x, [r.key]: v }))}
+                  options={r.tags.map((t) => ({ value: t, label: t, count: countOf({ [r.key]: t }) }))} />
               ))}
-              <p className="sr-only" role="status">{filtering ? (found.length === 1 ? 'נמצא משחק אחד' : `נמצאו ${found.length} משחקים`) : ''}</p>
-            </div>
+              {ready.some((p) => p.free_players > 0) && <FilterToggle disabled={!countOf({ free: true })} on={by.free} onChange={(free) => setBy((x) => ({ ...x, free }))}>חינם</FilterToggle>}
+            </FilterBar>
           )}
           {filtering ? found.length > 0 && <div className="pack-cards is-found">{found.map((p) => card(p))}</div>
             : <div className="pack-cards">{ready.map(readyBlock)}</div>}

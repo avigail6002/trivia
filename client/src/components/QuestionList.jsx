@@ -1,4 +1,4 @@
-import SearchField from './SearchField.jsx';
+import FilterBar, { FilterPick, FilterToggle } from './FilterBar.jsx';
 import { useMemo, useState } from 'react';
 import { optLabel } from '../admin/optLabel.js';
 import {
@@ -120,31 +120,20 @@ export function useQuestionFilter(items) {
   return {
     shown,
     on: Boolean(s || type || !isAll(cat) || !isAll(difficulty) || open),
-    filter: { found: shown.length, search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
+    filter: { on: Boolean(s || type || !isAll(cat) || !isAll(difficulty) || open), clear: () => { setSearch(''); setType(''); setCat(ALL); setDifficulty(ALL); setOpen(false); }, found: shown.length, search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
   };
 }
 
-// שורת הסינון. found – כמה מוצגות, אם המסך מסנן עוד. children – מסננים נוספים של המסך (למשל משחק או רשימה)
-export function QuestionToolbar({ filter: f, plain = false, found, children }) {
+// שורת הסינון. found – כמה מוצגות, אם המסך מסנן עוד. children – מסננים נוספים של המסך (למשל משחק או רשימה), on / onClear – שלהם
+export function QuestionToolbar({ filter: f, plain = false, found, on = false, onClear, children }) {
   return (
-    <div className={plain ? 'toolbar compact' : 'card toolbar'}>
-      <SearchField placeholder="חיפוש בשאלות ובתשובות…" aria-label="חיפוש בשאלות ובתשובות" value={f.search} onChange={f.setSearch} found={found ?? f.found} />
-      <div className="seg" role="radiogroup" aria-label="סוג">
-        {[['', 'הכול'], ...BANK_TYPES.map((t) => [t, `${QTYPES[t].icon} ${QTYPES[t].label}`])].map(([v, l]) => (
-          <button
-            key={v} type="button" role="radio" aria-checked={f.type === v} className={f.type === v ? 'on' : ''} onClick={() => f.setType(v)}
-            title={v === 'number' || v === 'word' ? 'שאלה אחת – במשחק בוחרים לה בום / ניחוש אישי / ניחוש קבוצתי' : undefined}
-          >{l}</button>
-        ))}
-      </div>
+    <FilterBar plain={plain} placeholder="חיפוש בשאלות ובתשובות" value={f.search} onChange={f.setSearch} found={found ?? f.found} on={f.on || on} onClear={() => { f.clear(); onClear?.(); }}>
+      <FilterPick name="סוג שאלה" all="כל הסוגים" value={f.type} onChange={f.setType} options={BANK_TYPES.map((t) => ({ value: t, label: QTYPES[t].label, icon: QTYPES[t].icon }))} />
       <MultiSelect options={f.cats} value={f.cat} onChange={f.setCat} all="כל הקטגוריות" many="קטגוריות" />
-      <MultiSelect options={optionsOf(DIFFICULTY)} value={f.difficulty} onChange={f.setDifficulty} all="כל רמות הקושי" many="רמות" />
+      <MultiSelect options={optionsOf(DIFFICULTY)} value={f.difficulty} onChange={f.setDifficulty} all="כל רמות הקושי" many="רמות" name="רמת קושי" />
       {children}
-      {(f.openCount > 0 || f.open) && (
-        <button type="button" className={`chip-btn ${f.open ? 'is-on' : ''}`} aria-pressed={f.open} onClick={() => f.setOpen(!f.open)}
-          title="רק שאלות אישיות שמחכות לתשובה">✎ להשלמה<b>{f.openCount}</b></button>
-      )}
-    </div>
+      {(f.openCount > 0 || f.open) && <FilterToggle on={f.open} onChange={f.setOpen} count={f.openCount} title="רק שאלות אישיות שמחכות לתשובה">להשלמה</FilterToggle>}
+    </FilterBar>
   );
 }
 

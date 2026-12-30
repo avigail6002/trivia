@@ -661,7 +661,7 @@ export default function Host() {
             <div className="hp-search">
               <SearchField
                 value={pq} onChange={setPq} found={match ? players.filter(match).length + waiting.filter(match).length : undefined}
-                placeholder="🔍 חיפוש – שם, טלפון או מס׳ אייקון" aria-label="חיפוש שחקן"
+                placeholder="חיפוש: שם, טלפון או מס׳ אייקון" aria-label="חיפוש שחקן"
                 onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); if (pq) setPq(''); else e.currentTarget.blur(); } }}
               />
             </div>

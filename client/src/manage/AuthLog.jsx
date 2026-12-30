@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { DateFilter } from '../components/FilterBar.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useToast } from '../components/Toast.jsx';
@@ -18,7 +18,6 @@ export default function AuthLog() {
   const total = paged.data?.total ?? 0;
   const summary = paged.data?.summary;
 
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const quick = (patch) => setF((x) => ({ ...x, ...patch }));
 
   return (
@@ -43,16 +42,11 @@ export default function AuthLog() {
         </div>
       )}
 
-      <div className="card toolbar">
-        <SearchField placeholder="חיפוש לפי מייל, שם או כתובת IP" aria-label="חיפוש ביומן" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={paged.data?.total} />
+      <FilterBar placeholder="חיפוש לפי מייל, שם או כתובת IP" value={f.q} onChange={(q) => quick({ q })} found={paged.data?.total} on={!isAll(f.kind) || !isAll(f.ok) || Boolean(f.from || f.to)} onClear={() => setF({ kind: ALL, ok: ALL, q: '', from: '', to: '' })}>
         <MultiSelect options={optionsOf(AUTH_KIND)} value={f.kind} onChange={(kind) => quick({ kind })} all="כל הפעולות" many="פעולות" />
         <MultiSelect options={[{ value: '1', label: 'הצליח' }, { value: '0', label: 'נכשל' }]} value={f.ok} onChange={(ok) => quick({ ok })} all="הצליח ונכשל" many="תוצאות" pair />
-        <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>
-        <label className="field-inline"><span>עד</span><input type="date" value={f.to} onChange={set('to')} aria-label="עד תאריך" /></label>
-        {(!isAll(f.kind) || !isAll(f.ok) || f.q || f.from || f.to) && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF({ kind: ALL, ok: ALL, q: '', from: '', to: '' })}>ניקוי הסינון</button>
-        )}
-      </div>
+        <DateFilter from={f.from} to={f.to} onChange={quick} />
+      </FilterBar>
 
       <div className="card table-wrap">
         {!rows ? <p className="subtitle">טוען…</p> : !rows.length ? <div className="empty">אין רשומות</div> : (

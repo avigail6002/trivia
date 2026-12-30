@@ -1,3 +1,4 @@
+import FilterBar from '../components/FilterBar.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
@@ -40,10 +41,10 @@ export default function Ideas() {
         </div>
       </div>
 
-      <div className="card toolbar">
+      <FilterBar found={packs.length} on={!isAll(category) || !isAll(type)} onClear={() => { setCategory(ALL); setType(ALL); }}>
         <MultiSelect options={allCats} value={category} onChange={setCategory} all="כל הקטגוריות" many="קטגוריות" />
         <MultiSelect options={BANK_TYPES.map((t) => ({ value: t, label: QTYPES[t].label }))} value={type} onChange={setType} all="כל סוגי השאלות" many="סוגי שאלות" />
-      </div>
+      </FilterBar>
 
       <div className="pack-cards">
         {packs.map((p) => (

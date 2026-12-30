@@ -9,7 +9,7 @@ import AddToPack from './AddToPack.jsx';
 import Modal from '../components/Modal.jsx';
 import QuestionTable, { QuestionToolbar, useQuestionFilter } from '../components/QuestionList.jsx';
 import { BANK_TYPES, QTYPES, baseType, fmtNum } from '../admin/heat.js';
-import MultiSelect, { ALL, multiMatch } from '../components/MultiSelect.jsx';
+import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 
 // התשובה בקיצור – לאישור לפני שמשאירים גרסה אחת
 function answerText(q) {
@@ -85,10 +85,10 @@ export default function ReadyBank({ tabs, onChange }) {
 
       {tabs}
 
-      <QuestionToolbar filter={filter}>
+      <QuestionToolbar filter={filter} on={!isAll(inPack) || !isAll(state)} onClear={() => { setInPack(ALL); setState(ALL); }}>
         <MultiSelect all="כל המשחקים והרשימות" many="משחקים ורשימות" value={inPack} onChange={setInPack}
           options={[['game', 'משחקים מוכנים'], ['list', 'רשימות']].flatMap(([k, group]) => packs.filter((p) => p.kind === k).map((p) => ({ value: String(p.id), label: p.title, group })))} />
-        <MultiSelect options={[{ value: 'on', label: 'מפורסמים' }, { value: 'off', label: 'לא מפורסמים' }]} value={state} onChange={setState} all="מפורסמים ולא מפורסמים" many="מצבים" pair />
+        <MultiSelect options={[{ value: 'on', label: 'מפורסמים' }, { value: 'off', label: 'לא מפורסמים' }]} value={state} onChange={setState} all="מפורסמים ולא מפורסמים" many="מצבים" name="פרסום" pair />
       </QuestionToolbar>
 
       <QuestionTable

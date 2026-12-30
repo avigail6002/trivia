@@ -1,4 +1,4 @@
-import SearchField from '../components/SearchField.jsx';
+import FilterBar, { DateFilter } from '../components/FilterBar.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../api.js';
@@ -56,7 +56,7 @@ export default function Archive() {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);   // תוצאות שחזור עם פריטים שלא חזרו
 
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const put = (patch) => setF((x) => ({ ...x, ...patch }));
   const filtered = JSON.stringify(f) !== JSON.stringify(EMPTY);
   const filter = { q: f.q.trim(), reason: multiParam(f.reason), from: f.from, to: f.to, ...(account ? { account } : {}) };
   const url = tab === 'mail'
@@ -181,19 +181,12 @@ export default function Archive() {
         </div>
       )}
 
-      <div className="card toolbar ticket-filters">
-        <SearchField placeholder="חיפוש: שם, מייל, טקסט, קוד או מספר" aria-label="חיפוש בארכיון" value={f.q} onChange={(q) => setF((x) => ({ ...x, q }))} found={data?.total} />
+      <FilterBar placeholder="חיפוש: שם, מייל, טקסט, קוד או מספר" value={f.q} onChange={(q) => put({ q })} found={data?.total} on={Boolean(filtered)} onClear={() => setF(EMPTY)}>
         {!['mail', 'payment'].includes(tab) && (
-          <MultiSelect options={optionsOf(REASON)} value={f.reason} onChange={(reason) => setF((x) => ({ ...x, reason }))} all="כל המחיקות" many="סוגי מחיקה" />
+          <MultiSelect options={optionsOf(REASON)} value={f.reason} onChange={(reason) => put({ reason })} all="כל המחיקות" many="סוגי מחיקה" />
         )}
-        {tab !== 'payment' && (
-          <>
-            <label className="field-inline"><span>מתאריך</span><input type="date" value={f.from} onChange={set('from')} aria-label="מתאריך" /></label>
-            <label className="field-inline"><span>עד</span><input type="date" value={f.to} onChange={set('to')} aria-label="עד תאריך" /></label>
-          </>
-        )}
-        {filtered && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setF(EMPTY)}>ניקוי הסינון</button>}
-      </div>
+        {tab !== 'payment' && <DateFilter from={f.from} to={f.to} onChange={put} />}
+      </FilterBar>
 
       <div className="card table-card">
         <SelectStrip count={sel.size} label={sel.size === 1 ? 'פריט אחד מסומן' : `${sel.size} מסומנים`} idle={!data ? 'טוען…' : total === 1 ? 'פריט אחד' : `${total} פריטים`} onClear={() => setSel(new Set())}>

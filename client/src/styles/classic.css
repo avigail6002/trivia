@@ -162,15 +162,14 @@ textarea { resize: vertical; min-height: 70px; }
 .row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 20px; }
-.toolbar .search-field { flex: 1; min-width: 220px; }
 /* שדה חיפוש עם מספר התוצאות (SearchField.jsx) */
 .search-field { display: flex; align-items: center; gap: 0 12px; min-width: 0; }
 .search-field input { flex: 1 1 0; width: 100%; min-width: 0; }
+.search-field input { min-height: 46px; padding-inline: 42px 14px; border-color: #D9DFEA; border-radius: 14px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") right 13px center / 20px no-repeat; }
 .search-n { flex: none; font-size: .95rem; font-weight: 600; color: #4B586B; white-space: nowrap; }
 .search-n:empty { display: none; }
 @media (max-width: 760px) { .search-field { flex-wrap: wrap; } .search-field input { flex: 1 1 100%; } .search-n { padding: 5px 4px 0; } }   /* בטלפון: מתחת לשדה */
 .search-field.is-short { width: 240px; max-width: 100%; }
-.toolbar select { width: auto; min-width: 150px; max-width: 100%; }
 
 /* ---------- טבלה ---------- */
 .table-wrap { padding: 0; overflow-x: auto; }
@@ -539,7 +538,7 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 /* לוח המנחה: חיפוש שחקן */
 .hp-search { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .hp-search .search-field { flex: 1; }
-.hp-search input { padding: 5px 10px; font-size: .88rem; }
+.hp-search .search-field input { min-height: 36px; padding: 5px 34px 5px 10px; border-radius: 10px; background-position: right 9px center; background-size: 17px; font-size: .88rem; }
 
 /* במאגר: שאלה שהנוסח שלה כבר במשחק */
 .dup-note { display: block; margin-top: 5px; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: .8rem; text-align: start; cursor: pointer; border: 1px solid; }
@@ -577,8 +576,6 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 
 .pool-card { position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); display: flex; flex-direction: column; gap: 8px; }
 .pool-card .hint { margin: 0; }
-.pool-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.pool-filters select { width: auto; flex: 1; padding: 4px 8px; font-size: .85rem; }
 .pool-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 120px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .pool-list li { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); align-items: flex-start; }
 .pool-list li:last-child { border-bottom: none; }
@@ -929,16 +926,9 @@ button.opt-num:hover { border-color: var(--gold); background: var(--gold-pale); 
 .boom-pick.gp-pick { display: block; background: none; padding: 0; border: 0; }
 .gp-known { max-height: 190px; overflow-y: auto; margin-top: 8px; }
 /* סינון השחקנים הרשומים לפי משחק + חיפוש, באותה שורה (במסך צר – זה מתחת לזה). הבחירה בגודל של שדה החיפוש, לא הקטן של .boom-pick */
-.gp-pick-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-.gp-pick-bar input { flex: 1 1 220px; width: auto; min-width: 0; }
 /* סינון לפי משחק – עם כותרת לצד הבחירה, כדי שלא ייראה כמו עוד שדה סתמי */
-.gp-src { flex: 1 1 300px; display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: .95rem; }
-.gp-src > span { flex: none; white-space: nowrap; }
-.gp-src .cat-multi { flex: 1; min-width: 0; }
-.gp-src .cat-multi-btn { width: 100%; }
 .boom-pick .name-chip.done { cursor: default; opacity: .6; background: #F1F3F8; border-style: dashed; }
 .gp-already { margin: 6px 0 0; }
-.boom-pick .gp-pick-bar select { padding: 11px 14px; font-size: 1.05rem; }
 .gp-all { margin-top: 8px; font-size: .9rem; }
 .gp-names { font-weight: 600; max-height: 160px; overflow-y: auto; }
 /* העלאת שחקנים מאקסל */
@@ -1398,7 +1388,6 @@ dialog::backdrop { background: rgba(14, 17, 32, .55); backdrop-filter: blur(3px)
 .rt-vote td, .rt-gallery td { background: #FAFAFA; }
 .rt-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
 .report-key { margin: 8px 0 0; }
-.report-presses-bar { padding: 0 0 12px; }
 .presses-table tr.is-bad td { background: #FFF1F0; }
 .presses-table tr.is-hidden td { color: #8A8F98; background: #F6F7F9; }   /* נוקה ביומן – הלקוח לא רואה (רק אצל המנהלת) */
 .report-clean { display: grid; gap: 12px; max-width: 900px; }
@@ -1496,7 +1485,6 @@ input[type=email], input[type=tel], input[type=date], input[type=month] {
   padding: 11px 14px; border: 1px solid #D5DAE5; border-radius: 10px; background: #fff;
   transition: border-color .15s, box-shadow .15s;
 }
-.toolbar input[type=month] { width: auto; }
 .nowrap { white-space: nowrap; }
 .cell-ltr { text-align: right; unicode-bidi: plaintext; }
 .muted { color: var(--muted); font-weight: 400; }
@@ -1592,7 +1580,6 @@ tr.is-link { cursor: pointer; }
 .ticket-table td.ticket-status { white-space: nowrap; }
 @media (max-width: 900px) { .ticket-table .col-opt { display: none; } }
 .ticket-waiting { color: var(--burgundy); font-weight: 600; }
-.ticket-filters input[type=date] { width: auto; }
 .ticket-customer { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 18px; }
 .ticket-new-form { max-width: 760px; }
 .ticket-thread { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -1816,7 +1803,6 @@ a.badge.mail-gone { text-decoration: none; }
 .pick-list li { padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .pick-list li:last-child { border-bottom: none; }
 .pick-list .check-line { margin: 0; font-weight: 400; }
-.toolbar.compact { padding: 0; }
 
 /* אזור הניהול (התפריט – .mnav, בסוף הקובץ) */
 .th-sort { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
@@ -1949,10 +1935,8 @@ a.le-where { text-decoration: none; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 /* ---------- משחקים ותשלומים ---------- */
-.pay-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chip-btn { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .chip-btn b { margin-inline-start: 4px; }
-.chip-btn.is-on { background: #E4EFFA; border-color: #BFD8EF; color: #17375E; font-weight: 700; }
 .pay-info { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .pay-info .sub-note { flex-basis: 100%; }
 .pay-label { font-weight: 700; }
@@ -2544,9 +2528,8 @@ dialog.is-closing[open]::backdrop { animation: dlg-bg-out .2s ease-in both; }
 .clip-2, .fit-table .clip-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 24ch; }
 
 /* לקוחות */
-.sort-pick { flex: none; gap: 6px; font-weight: 600; color: var(--muted); }
-.sort-pick select { min-width: 150px; }
-.sort-dir { border-color: var(--line); background: #fff; }
+.sort-dir { width: 36px; height: 36px; border: 0; background: none; color: #C4620A; }
+.sort-dir:hover { background: #EFF3F8; }
 .cust-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cust-name .badge { font-size: .8rem; padding: 0 8px; }
 .cust-contact { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin-top: 2px; font-size: .86rem; color: var(--muted); }
@@ -2992,29 +2975,67 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .games-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .games-empty p { flex: 1 1 320px; margin: 0; text-wrap: pretty; }
 
-/* חיפוש במשחקים המוכנים: תיבה, ומתחתיה שורת נושא ושורת "למי". הבחירה כמו בטאבים – לבן עם קו צבעוני */
-.ready-find { display: grid; gap: 14px; min-width: 0; }
-.ready-find .search-field { flex: 0 1 520px; }
-.ready-top > .ready-cats { flex: none; }
-.ready-find input { min-height: 48px; padding-inline: 46px 16px; border-radius: 99px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6780' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E") right 16px center / 21px no-repeat; }
-.ready-top { display: flex; align-items: center; gap: 12px; }
-.ready-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; }
-.ready-row > span { font: 700 1rem var(--font-head); color: var(--navy); }
-.ready-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-.ready-cats button { position: relative; flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 99px; background: #E8ECF3; color: #3B4766; font: 600 .98rem var(--font-head); cursor: pointer; transition: background-color .2s; }
-.ready-cats small { margin-inline-start: 7px; font: 600 .85rem var(--font-body); color: #5B6780; }
-.ready-cats button:hover:enabled { background: #F3F5F9; }
-.ready-cats button:disabled { opacity: .42; }
-.ready-cats button[aria-pressed="true"] { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(22, 27, 46, .16); }
-.ready-cats button[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 12px 4px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); }
-.ready-cats button:focus-visible { outline: 3px solid #3EC5FF; outline-offset: 2px; }
-@media (max-width: 760px) {   /* בטלפון: שורה אחת שגוללים לצד, עד קצה המסך */
-  .ready-find .search-field { flex: 1; }
-  .ready-top { align-items: flex-start; }
-  .ready-find .ready-top .ready-cats { margin: 0; padding: 0; }
-  .ready-row { grid-template-columns: 44px minmax(0, 1fr); }
-  .ready-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline-end: -16px; padding: 3px 3px 4px 16px; }
+/* ===== חיפוש וסינון בכל האתר (components/FilterBar.jsx): פס לבן אחד, בלי תיבות בתוכו. מסנן פעיל – קו מקרח לאש מתחת לשם ===== */
+.find { container-type: inline-size; width: 100%; min-width: 0; margin-bottom: 4px; }
+.ready-games > .find { margin-bottom: -14px; }   /* הרווח של הרשת כבר שם */
+.find:has(> .no-text) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-bottom: 18px; }
+.find:has(> .no-text) .find-foot { padding-top: 0; }
+.find-bar { display: flex; align-items: stretch; min-height: 56px; border: 1px solid #E3E8F1; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgba(20, 30, 50, .04), 0 8px 24px -8px rgba(20, 30, 50, .1); transition: border-color .2s, box-shadow .2s; }
+.find-bar:has(.find-text input:focus) { border-color: #A9CDEA; box-shadow: 0 0 0 4px rgba(79, 179, 232, .14); }
+.find-bar.no-text { width: fit-content; max-width: 100%; min-height: 52px; }
+.find-text { flex: 1 1 0; display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; padding-inline: 18px 14px; cursor: text; }
+.find-text svg { flex: none; color: #5B6780; }
+.find-text input, .find-text input:focus { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; background: none; box-shadow: none; font: 500 1.06rem var(--font-body); color: var(--navy); text-overflow: ellipsis; }
+.find-text input::placeholder { color: #667085; opacity: 1; }
+.find-text input::-webkit-search-cancel-button { display: none; }   /* הניקוי – בשורה שמתחת */
+.find-filters { position: relative; flex: 0 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline: 10px; }
+.find-text + .find-filters::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; width: 1px; height: 24px; margin-top: -12px; background: #E0E5EE; }
+.find-filters > * { flex: none; }
+.find-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 270px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: 600 1rem var(--font-body); color: #4A5366; white-space: nowrap; cursor: pointer; transition: background .16s, color .16s; }
+.find-btn > span { position: relative; min-width: 0; padding-block: 6px; overflow: hidden; text-overflow: ellipsis; }
+.find-btn > span::after { content: ''; position: absolute; inset: auto 0 2px; height: 2px; border-radius: 2px; background: linear-gradient(270deg, #FF7A1F, #F6CF73 50%, #4FB3E8); transform: scaleX(0); transition: transform .22s ease-out; }
+.find-btn.is-on { color: var(--navy); }
+.find-btn.is-on > span::after { transform: none; }
+.find-btn:is(:hover:enabled, [aria-expanded=true]) { background: linear-gradient(#F8FAFC, #EFF3F8); color: var(--navy); }
+.find-btn:focus-visible, .find-clear:focus-visible { outline: 2px solid rgba(47, 128, 214, .45); outline-offset: 0; }
+.find-btn:disabled { opacity: .55; cursor: default; }
+.find-btn .cat-caret { flex: none; width: 14px; height: 14px; transition: transform .2s; }
+.find-btn[aria-expanded=true] .cat-caret { transform: rotate(180deg); }
+.find-check { display: grid; place-items: center; flex: none; width: 17px; height: 17px; border: 1.5px solid #A9B4C6; border-radius: 50%; color: #fff; transition: background .18s, border-color .18s; }
+.find-check svg { opacity: 0; transition: opacity .18s; }
+.is-on > .find-check { border-color: #E8590C; background: #E8590C; }
+.is-on > .find-check svg { opacity: 1; }
+.find-btn small { font-size: .88rem; font-weight: 600; color: #5B6475; }
+/* השורה שמתחת שמורה תמיד, כדי שהדף לא יקפוץ כשמתחילים לסנן */
+.find-foot { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 6px 6px 0; font-size: .96rem; color: #4B586B; }
+.find-foot > span { font-weight: 600; }
+.find-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; font: 600 .96rem var(--font-body); color: #1F64A8; cursor: pointer; }
+.find-clear:hover { text-decoration: underline; text-underline-offset: 4px; }
+.find-sort { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
+.find-sort .find-btn { min-height: 34px; font-size: .96rem; }
+.find-sort .check-line { margin: 0; }
+.find-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; padding: 12px 10px 8px; border-top: 1px solid var(--line); }
+.find-dates label { display: grid; gap: 4px; margin: 0; font-size: .92rem; }
+.find-dates input { width: 142px; min-height: 40px; padding: 4px 9px; }
+/* הרבה מסננים, או מקום צר: החיפוש למעלה והמסננים מתחתיו */
+.find-bar.is-two { display: block; }
+.is-two .find-filters { flex-wrap: wrap; padding-block: 6px; }
+.is-two > .find-text + .find-filters::before { inset: 0 16px auto; width: auto; height: 1px; margin: 0; background: #E8ECF3; }
+@container (max-width: 700px) {
+  .find-bar:not(.no-text) { display: block; }
+  .find-bar .find-filters { flex-wrap: wrap; gap: 0 2px; padding: 4px 8px; }
+  .find-clear { min-height: 44px; }
+  .find-foot:has(.find-clear) { min-height: 40px; padding-top: 0; }
+  .find-text + .find-filters { border-top: 1px solid #E8ECF3; }
+  .find-bar > .find-text + .find-filters::before { display: none; }
+  .find-btn { min-height: 44px; max-width: 220px; padding-inline: 10px; }
+  .find-sort .find-btn { min-height: 40px; }
 }
+.is-plain { margin-bottom: 8px; }
+.is-plain .find-bar { box-shadow: none; border-color: #D9DFEA; }
+.cat-multi-opt small { margin-inline-start: auto; padding-inline-start: 18px; font-size: .9rem; font-weight: 500; color: #5B6475; }
+.cat-multi-opt i { margin-inline-end: 8px; font-style: normal; }
+.cat-multi-opt:disabled { opacity: .45; cursor: default; background: none; }
 
 /* משחק מוכן יחיד בשורה: כרטיס לרוחב, במקום כרטיס צר לצד שטח ריק */
 @media (min-width: 761px) {
@@ -3105,10 +3126,6 @@ input[type=file]::file-selector-button { min-height: 36px; margin-inline-end: 10
 
 /* אזור אישי וניהול בנייד: מסננים ברוחב מלא וכרטיסי מספרים בזוגות */
 @media (max-width: 600px) {
-  .toolbar > :is(select, .cat-multi, .search-field) { flex: 1 1 100%; width: 100%; min-width: 0; }
-  .toolbar .cat-multi-btn { width: 100%; max-width: none; }
-  .toolbar label:has(> :is(select, input[type=date], input[type=month])) { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .toolbar label > :is(select, input[type=date], input[type=month]) { flex: none; width: 66%; min-width: 0; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .le-toc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .le-toc a { flex: none; }
@@ -3130,9 +3147,9 @@ input[type=file]::file-selector-button { min-height: 36px; margin-inline-end: 10
 .table-card .table th { padding-block: 9px; }
 .table-more { padding: 14px; text-align: center; border-top: 1px solid var(--line); }
 .pick-dialog .sel-strip { top: -22px; }   /* הריפוד של גוף החלון */
+.pick-src { margin-bottom: 14px; }
 dialog.pick-dialog { width: min(1120px, 96vw); }
 .pick-dialog[open] > form { height: calc(100dvh - 26px); }   /* גובה קבוע: החלון לא קופץ כשהסינון משנה את מספר השאלות */
-.pick-dialog .toolbar { margin: 12px 0; }
 .q-places { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .q-places a.badge { text-decoration: none; }
 .q-places a.badge:hover { border-color: #9DB6D3; color: var(--navy); }
@@ -3146,7 +3163,7 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 .fill-alert ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .fill-alert li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 6px 12px; border-radius: 10px; background: #fff; }
 .be-list { margin-top: 18px; padding: 0; }
-.pack-bar + .toolbar { margin-top: 14px; }
+.pack-bar + .find { margin-top: 14px; }
 @media (max-width: 760px) {
   .sel-strip { position: static; padding: 10px 12px; }
   .sel-strip.is-on > b { flex-basis: 100%; }

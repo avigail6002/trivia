@@ -1,4 +1,4 @@
-import SearchField from './SearchField.jsx';
+import FilterBar from './FilterBar.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -313,15 +313,10 @@ export default function GamePlayersDialog({ open, games = [], gameId = null, fix
           {choices.length > 0 && (
             <div className="field boom-pick gp-pick">
               <label htmlFor="gp_q">או בחירה מהשחקנים שכבר רשומים{chosen.length > 0 && ` (${chosen.length} סומנו)`}</label>
-              <div className="gp-pick-bar">
-                {/* תמיד מוצג, עם כותרת – כדי שיהיה ברור שאפשר לסנן לפי משחק (גם כשאין עדיין משחק אחר עם שחקנים) */}
-                <div className="gp-src">
-                  <span>🎮 סינון לפי משחק</span>
-                  <MultiSelect options={srcOptions.map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${people(countOf(g))})` }))} value={src} onChange={setSrc}
-                    disabled={!srcOptions.length} all={!srcGames ? 'טוען משחקים…' : srcOptions.length ? 'כל המשחקים' : 'אין משחקים אחרים עם שחקנים'} many="משחקים" />
-                </div>
-                <SearchField id="gp_q" placeholder="חיפוש שם או טלפון…" value={q} onChange={setQ} found={matching.length} />
-              </div>
+              <FilterBar plain id="gp_q" label="חיפוש שחקן" placeholder="חיפוש שם או טלפון" value={q} onChange={setQ} found={matching.length} on={!isAll(src)} onClear={() => setSrc(ALL)}>
+                <MultiSelect options={srcOptions.map((g) => ({ value: String(g.id), label: `${g.name} · ${g.created_at?.slice(0, 10)} (${people(countOf(g))})` }))} value={src} onChange={setSrc}
+                  disabled={!srcOptions.length} all="כל המשחקים" many="משחקים" name={!srcGames ? 'טוען משחקים…' : srcOptions.length ? 'מאיזה משחק' : 'אין משחקים אחרים'} />
+              </FilterBar>
               {matching.length > 0 && (
                 <label className="check-line gp-all">
                   <input type="checkbox" ref={allRef} checked={allOn} onChange={toggleAll} />

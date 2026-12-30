@@ -1,3 +1,4 @@
+import { FilterToggle } from '../components/FilterBar.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -147,12 +148,9 @@ export default function Questions() {
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setSameText(null)}>✕ חזרה לכל המאגר</button>
         </div>
       ) : (
-      <QuestionToolbar filter={filter} found={items.length}>
+      <QuestionToolbar filter={filter} found={items.length} on={repeats} onClear={() => setRepeats(false)}>
         {(dupSum.texts > 0 || repeats) && (
-          <button
-            type="button" className={`chip-btn ${repeats ? 'is-on' : ''}`} aria-pressed={repeats} onClick={() => setRepeats((v) => !v)}
-            title="רק שאלות שהנוסח שלהן מופיע במאגר יותר מפעם אחת, מקובצות לפי הנוסח"
-          >⧉ חוזרות<b>{dupSum.texts}</b></button>
+          <FilterToggle on={repeats} onChange={setRepeats} count={dupSum.texts} title="רק שאלות שהנוסח שלהן מופיע במאגר יותר מפעם אחת, מקובצות לפי הנוסח">חוזרות</FilterToggle>
         )}
       </QuestionToolbar>
       )}
