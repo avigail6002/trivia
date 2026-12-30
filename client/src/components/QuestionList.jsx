@@ -118,7 +118,7 @@ export function useQuestionFilter(items) {
     && (!difficulty || String(q.difficulty) === difficulty) && (!s || haystack(q).includes(s))), [items, type, cat, open, difficulty, s]);
   return {
     shown,
-    on: Boolean(s || type || cat.list.length || difficulty || open),
+    on: Boolean(s || type || !cat.not || cat.list.length || difficulty || open),
     filter: { search, setSearch, type, setType, cat, setCat, cats, difficulty, setDifficulty, open, setOpen, openCount: (items || []).filter((q) => q.needs_edit).length },
   };
 }
