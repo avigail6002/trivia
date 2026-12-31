@@ -3,7 +3,6 @@ import { CountUp, usePhase } from '../hooks.js';
 import { confetti } from '../confetti.js';
 import { sound } from '../sound.js';
 import { fmtPts, squadName } from '../squads.js';
-import { WinCard } from './EventMoments.jsx';
 import { Say, Status, markOf } from './Race.jsx';
 
 // ===== מי מובילה ומי ניצחה: טבלת הערב והפודיום של סוף המשחק =====
@@ -86,13 +85,13 @@ export function Standings({ state, sq, list, vp }) {
   );
 }
 
-// ---------- סוף הערב: מקום שלישי, מקום שני, רגע של מתח – ואז "בום" עם שם המנצחת על כל המסך, והפודיום ----------
-const THIRD = 1, SECOND = 2, HUSH = 3, FIRE = 4, FINAL = 5;
+// ---------- סוף הערב: מקום שלישי, מקום שני, רגע של חושך – ואז האור נדלק עם קונפטי על המקום הראשון ----------
+const THIRD = 1, SECOND = 2, HUSH = 3, FINAL = 4;
 export function Podium({ state, sq, list }) {
   const all = useMemo(() => list.map((s, i) => ({ ...s, i })), [list]);
   const order = ranked(all, (s) => s.total);
   const n = order.length;
-  const phase = usePhase('podium', n > 2 ? [900, 3900, 6900, 9000, 11900] : [0, 900, 3900, 6000, 8900]);
+  const phase = usePhase('podium', n > 2 ? [900, 3900, 6900, 8300] : [0, 900, 3900, 5300]);
   const wins = order.filter((x) => x.rank === 1);
   const tie = wins.length > 1;
   const first = order[0];
@@ -101,16 +100,16 @@ export function Podium({ state, sq, list }) {
     if (phase === THIRD && n > 2) sound.play('land');
     if (phase === SECOND) sound.play('points');
     if (phase === HUSH) sound.play('drum');
-    if (phase === FINAL) { confetti({ x: 0.5, y: 0.35, count: 220, spread: 120 }); setTimeout(() => confetti({ rain: true, count: 180 }), 700); }
+    if (phase === FINAL) { sound.play('fanfare'); confetti({ x: 0.5, y: 0.35, count: 220, spread: 120 }); setTimeout(() => confetti({ rain: true, count: 180 }), 700); }
   }, [phase, n]);
   const on = (at) => (at === 0 ? phase >= FINAL : at === 1 ? phase >= SECOND : phase >= THIRD);
   const say = (x) => <Say id={`p${x.at}`} sub={<><b>{fmtPts(x.s.total)}</b> נקודות</>}>{`מקום ${x.rank === 1 ? 'ראשון' : x.rank === 2 ? 'שני' : 'שלישי'}: ${x.s.name}`}</Say>;
   return (
-    <div className={`ev-pod ${phase === HUSH || phase === FIRE ? 'is-hush' : ''} ${phase >= FINAL ? 'is-won' : ''}`} style={{ '--win': first?.s.color }}>
+    <div className={`ev-pod ${phase === HUSH ? 'is-hush' : ''} ${phase >= FINAL ? 'is-won' : ''}`} style={{ '--win': first?.s.color }}>
       <Status state={state} />
       <div className={`ev-panel is-said ${phase >= FINAL ? 'is-win' : ''}`}>
         {phase >= FINAL ? <Say id="win">{sq.title || (tie ? (names.length > 2 ? 'תיקו בצמרת!' : `תיקו! ${names.join(' ו')}`) : `${squadName(first.s)} ניצחה בערב!`)}</Say>
-          : phase >= HUSH ? <Say id="who">ובמקום הראשון…</Say>
+          : phase === HUSH ? <Say id="who">ובמקום הראשון…</Say>
             : phase === SECOND && n > 1 ? say(order[1])
               : phase === THIRD && n > 2 ? say(order[2])
                 : <Say id="start">התוצאות של הערב</Say>}
@@ -137,7 +136,6 @@ export function Podium({ state, sq, list }) {
           {order.slice(3).map((x) => <span key={x.s.key} style={{ '--sq': x.s.color }}><b>{x.rank}</b>{markOf(x.s)}<strong>{x.s.name}</strong><em>{fmtPts(x.s.total)}</em></span>)}
         </div>
       )}
-      {phase >= FIRE && <WinCard name={tie ? 'תיקו!' : first.s.name} sub={tie ? (names.length > 2 ? 'כמה קבוצות במקום הראשון' : names.join(' ו')) : 'מקום ראשון!'} color={first.s.color} />}
     </div>
   );
 }

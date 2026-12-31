@@ -352,7 +352,7 @@
 .ev-rank.is-many .ev-rk { gap: 1rem; padding: 0 1.2rem 0 1.4rem; border-radius: 1.4rem; }
 
 .ev-pod::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 75% at 50% 62%, color-mix(in srgb, var(--win) 46%, transparent), transparent), rgba(4,8,16,.35); opacity: 0; transition: opacity 1.2s; } .ev-pod.is-won::before { opacity: 1; }
-.ev-pod::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse 34% 60% at 50% 50%, transparent, rgba(2,4,10,.86) 75%); opacity: 0; transition: opacity .7s; } .ev-pod.is-hush::after { opacity: 1; } .is-hush .ev-panel { z-index: 6; }
+.ev-pod::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse 34% 60% at 50% 50%, transparent, rgba(2,4,10,.86) 75%); opacity: 0; transition: opacity .5s; } .ev-pod.is-hush::after { opacity: 1; } .is-hush .ev-panel { z-index: 6; }
 .ev-steps { position: absolute; z-index: 2; left: 12rem; right: 12rem; bottom: 13rem; display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; gap: 1.6rem; }
 .ev-step { min-width: 0; text-align: center; color: #fff; }
 .ev-step-who { position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; padding-bottom: 1.4rem; opacity: 0; transform: translateY(5rem) scale(.7); transition: opacity .5s .35s, transform .9s .35s var(--ease); } .is-on .ev-step-who { opacity: 1; transform: none; }
@@ -374,11 +374,6 @@
 .ev-steps.is-duo { grid-template-columns: 1fr 1.2fr; left: 26rem; right: 26rem; }
 .ev-steps.is-high { bottom: 19rem; } .is-high .is-p1 .ev-step-box { height: 10rem; } .is-high .is-p2 .ev-step-box { height: 7.4rem; } .is-high .ev-step-box { height: 5.4rem; } .is-high .ev-step .ev-step-box b { font-size: 5rem; } .is-high .ev-step-who > strong { font-size: 3.8rem; } .is-high .is-p1 .ev-step-who > strong { font-size: 5rem; } .is-high .ev-step-who > img { width: 5.4rem; height: 5.4rem; } .is-high .ev-crown { font-size: 4.4rem; }
 .ev-rest.is-tiny { left: 1.6rem; right: 1.6rem; } .ev-rest.is-tiny span { height: 2.8rem; font-size: 1.55rem; }
-
-/* המנצחת: הכרטיס של "בום!", בצבע הקבוצה */
-.ev-bang.is-win-card { z-index: 40; background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--sq) 42%, #14060a) 0%, #12060c 58%, #050206 100%); }
-.is-win-card .sx-boomtxt { font-size: min(24rem, calc(112rem / (var(--len) * .56))) !important; white-space: nowrap; }
-.ev-bang.is-win-card .sx-intro-sub { font-family: var(--head); font-size: 7rem; font-weight: 900; }
 
 /* "הזמן נגמר": אותו עשן, אותו גל ואותה חותמת – גדולים יותר, עם נגיעה של אש וקרח בעשן */
 .ev-root .sx-timeup-dim { background: radial-gradient(ellipse at 50% 46%, rgba(8,12,22,.80), rgba(5,8,16,.94)); }

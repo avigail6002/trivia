@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { bandOf, fmt, guessWord, heatColor, isLatinWord, keysOf, unit01, wordLetters } from '../heat.js';
 import { useNow, usePhase } from '../hooks.js';
 import Field from '../Field.jsx';
@@ -46,6 +46,29 @@ function useBoomData(state, finale) {
 const LINE_Y = 7.6;     // קו האש (rem): כמעט בראש המסך, וכל הגובה שמתחתיו הוא של העלייה והירידה
 const SIDE = 27.4;      // הלוח של השאלה מימין, עם הרווח שלידו
 const NEAR_TOP = 0.95;
+const SNUG = 0.7;       // הרווח (rem) בין הכיתוב של הנציג, כשהוא הכי למטה, לחלון של הקבוצה
+// כמה מקום תופס בפועל מה שמתחת לכדור (השם והתגית). מודדים, כי שם יכול להיות בשורה או בשתיים,
+// והתגית של "ממתין" נמוכה מהתגית של ניחוש. כך הנציגים יושבים צמוד לחלונות, ולא נשאר שטח ריק
+const below = (ft) => {
+  const tag = ft.querySelector('.sx-ft-tag');
+  const face = ft.querySelector('.sx-tok-av');
+  if (!tag || !face) return 0;
+  const topIn = (el) => { let y = 0; for (let e = el; e && e !== ft; e = e.offsetParent) { if (!ft.contains(e)) break; y += e.offsetTop; } return y; };
+  return topIn(tag) + tag.offsetHeight - topIn(face) - face.offsetHeight / 2;
+};
+function useRoom(rem) {
+  const [room, setRoom] = useState({ wait: 0, guess: 0, foot: 0 });
+  useLayoutEffect(() => {
+    const stage = document.querySelector('.ev-v-boom');
+    if (!stage) return;
+    const max = (sel) => Math.max(0, ...[...stage.querySelectorAll('.sx-ft.is-boom')].filter((x) => x.querySelector(sel)).map(below)) / rem;
+    const feet = [...stage.querySelectorAll('.ev-foot')].map((x) => x.getBoundingClientRect().top);
+    const box = stage.getBoundingClientRect();
+    const next = { wait: max('.sx-ft-tag.is-none') || room.wait, guess: max('.sx-ft-tag.is-guess') || room.guess, foot: feet.length ? (box.bottom - Math.min(...feet)) / rem : room.foot };
+    if (Object.keys(next).some((k) => Math.abs(next[k] - room[k]) > 0.15)) setRoom(next);
+  });
+  return room;
+}
 function useField(state, finalists, vp) {
   const all = state.squads.list;
   const list = all.length > PER_ROW ? all.filter((s) => finalists.some((p) => p.squad?.key === s.key)) : all;
@@ -60,15 +83,18 @@ function useField(state, finalists, vp) {
     const m = mates(p);
     return W - (1.6 + SIDE + i * (g.w + g.gap) + ((m.indexOf(p) + 0.5) / m.length) * g.w) * rem;
   };
-  const foot = 3.8 + (nameSizes(list, g.w).stack || g.w < 12 ? 9.6 : 8);
-  const y1 = H - (foot + 13.8 + av * 0.5) * rem;   // מתחת לכדור: השם והניחוש, עד החלון של הקבוצה
+  const room = useRoom(rem);
+  const foot = room.foot || 3.8 + (nameSizes(list, g.w).stack || g.w < 12 ? 9.6 : 8);
+  const lowest = (need) => H - (foot + SNUG + need) * rem;
+  const wait = room.wait || 8.9 + av * 0.5;
+  const y1 = lowest(room.guess || wait + 3.6);   // הניחוש הכי רחוק
   const yOf = (v) => LINE_Y * rem + (1 - (v >= 1 ? 1 : v * NEAR_TOP)) * (y1 - LINE_Y * rem);
-  return { list, g, av, xOf, yOf, slot: g.w / most, mid: (W - SIDE * rem) / 2 };
+  return { list, g, av, xOf, yOf, yWait: Math.max(y1, lowest(wait)), slot: g.w / most, mid: (W - SIDE * rem) / 2 };
 }
 
 function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf, lenOf, exactOf, exactHit }) {
   const { boom, winnerId, hit, byPlayer, finalists, outSet } = d;
-  const { list, g, av, xOf, yOf, slot } = f;
+  const { list, g, av, xOf, yOf, yWait, slot } = f;
   const { rem, w: W, h: H } = vp;
   const [flat, setFlat] = useState(false);   // מחשב בלי תלת-ממד: עיגול רגיל במקום הכדור
   const narrow = slot < 9;
@@ -82,7 +108,7 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
     const isOut = outSet.has(p.id);
     const h = isWin && hit ? 1 : heatOf(last);
     const x = xOf(p);
-    const y = yOf(h);
+    const y = last || (isWin && hit) ? yOf(h) : yWait;
     const champ = isWin && phase >= 3;
     const color = heatColor(h * 100);
     const mine = { '--sq': p.squad?.color };
