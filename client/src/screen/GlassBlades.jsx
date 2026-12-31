@@ -73,6 +73,27 @@ const KINDS = {
       const a = 0.9 * Math.exp(-d / 0.06) + 0.5 * near * near * g + 0.34 * fern(x, y, d) * Math.exp(-d / (L * 1.5)) + light;
       return [mix(222, 250, near), mix(236, 253, near), 255, a * (0.82 + 0.18 * Math.cos((u - 0.3) * 5))];
     });
+    // עובי הלוח: שפה שנייה, עמומה, שמלווה את הקצה מלמטה – כך רואים שזה גוש ולא קו
+    front.lineJoin = 'round'; front.beginPath();
+    for (let x = 0; x <= W; x += 0.15) front.lineTo(x, at(EDGE, x) + 0.85 + 0.5 * soft(x * 0.2 + 7, 3) + 0.16 * (noise(x * 1.7, 5) - 0.5));
+    front.lineWidth = 0.07; front.strokeStyle = 'rgba(236,247,255,.42)'; front.stroke();
+    // סדקים: קווי שבר דקים ומסתעפים שיורדים מהקצה, ומשטח שבור לצד כל אחד תופס מעט אור
+    const r = rng(41);
+    const crack = (x, y, ang, len, wd, depth) => {
+      const pts = [[x, y]]; let a = ang, left = len;
+      while (left > 0) {
+        const st = Math.min(left, 0.7 + 1.9 * r()); a += (r() - 0.5) * 0.85; a += (ang - a) * 0.35;
+        x += Math.sin(a) * st; y += Math.cos(a) * st; pts.push([x, y]); left -= st;
+        if (depth < 2 && left > 1.5 && r() < 0.42) crack(x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + 0.55 * r()), left * (0.35 + 0.3 * r()), wd * 0.62, depth + 1);
+      }
+      const [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1];
+      const fade = (al) => { const l = front.createLinearGradient(x0, y0, x1, y1); l.addColorStop(0, `rgba(244,250,255,${al})`); l.addColorStop(0.55, `rgba(214,234,255,${al * 0.55})`); l.addColorStop(1, 'rgba(200,226,255,0)'); return l; };
+      const path = (dx) => { front.beginPath(); pts.forEach(([px, py]) => front.lineTo(px + dx, py)); };
+      if (depth === 0) { path(0); for (let i = pts.length - 1; i >= 0; i--) front.lineTo(pts[i][0] + 1.5 * (1 - i / pts.length) + 0.25, pts[i][1] + 0.2); front.closePath(); front.fillStyle = fade(0.17); front.fill(); }
+      path(0.09); front.lineWidth = wd * 1.5; front.strokeStyle = 'rgba(20,48,92,.30)'; front.stroke();
+      path(0); front.lineWidth = wd; front.strokeStyle = fade(depth ? 0.6 : 0.85); front.stroke();
+    };
+    for (const [u, len, ang] of [[0.07, 9, 0.35], [0.21, 5, -0.4], [0.345, 14, 0.12], [0.49, 6.5, 0.5], [0.63, 11, -0.28], [0.77, 5, 0.3], [0.885, 9.5, -0.42]]) crack(u * W, at(EDGE, u * W), ang, len, 0.095, 0);
   },
 
   // שבר קרח: קצה טבעי, קרוע ולא אחיד, עם פס קרח צפוף שעוביו משתנה, ומתחתיו שכבות זכוכית חלבית

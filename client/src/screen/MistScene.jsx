@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MIST } from './mistGl.js';
 import { program } from './realGl.js';
 import '../styles/mist.css';
+import '../styles/mist-games.css';
 
 // הרקע הערפילי של מסך המשחק. dir 1 – אש מימין וקרח משמאל · bal ‎-1..1‎ – כמה קר או חם · power – עוצמת האור · dim – הכהיה מאחורי טקסט · speed – קצב הערפל (0 = קפא)
 export default function MistScene({ dir = 0, bal = 0, power = 0.4, dim = 0, speed = 1 }) {

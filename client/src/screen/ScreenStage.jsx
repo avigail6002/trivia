@@ -140,7 +140,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   };
   // הרגעים הגדולים: בסוף הזמן האור נסוג, ובהקפאה הערפל מתקרר ונעצר
   if (state.paused) Object.assign(mistOf, { bal: 0.12, power: 0.2, dim: 0.9, speed: 0.04 });
-  else if (timeUp && !state.all_answered) Object.assign(mistOf, { power: 0, dim: 1, speed: 0.35 });
+  else if (timeUp && !state.all_answered) Object.assign(mistOf, { power: 0.1, dim: 1, speed: 0.35 });
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',

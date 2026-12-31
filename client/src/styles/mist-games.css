@@ -1,0 +1,144 @@
+/* ==========================================================================
+   המראה הערפילי בשאר המשחקים: אש נגד קרח, שדה מוקשים, בום מילה, משחק קבוצות וטבלת הערב.
+   אותה זכוכית כמו במסך השאלה (mist.css); הצבע מופיע רק כגוון של קבוצה או של חום וקור
+   ========================================================================== */
+.is-mist {
+  --dusk: linear-gradient(rgba(14,17,34,.46), rgba(14,17,34,.46));
+  --key: linear-gradient(180deg, #fff, #DCE8F6);
+  --hotglass: linear-gradient(180deg, rgba(255,176,116,.86), rgba(246,108,48,.82));
+  --iceglass: linear-gradient(165deg, rgba(246,251,255,.88), rgba(160,206,246,.66));
+  --halo: 0 .2rem 1.8rem rgba(10,6,20,.75), 0 0 .5rem rgba(10,6,20,.4);
+}
+
+/* לוחות: זכוכית חלבית אחת */
+.is-mist :is(.fi-qbox, .sx-lb-panel, .sq-rhead, .mn-panel, .fi-sres-col) { background: var(--grain), var(--milk2); border: 0; border-radius: 2.8rem; box-shadow: var(--rim), var(--lift); }
+.is-mist :is(.fi-cap, .fi-score, .fi-waiting, .fi-chend-r, .mn-caption, .mn-thermo, .sq-join, .sq-hint, .sq-ctl-x, .wb-legend, .wb-word-keys, .wb-ring-t, .fi-chstrip) {
+  background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05)), var(--dusk); border-color: transparent; color: #fff; box-shadow: var(--rim), 0 .8rem 2.4rem rgba(3,6,18,.24);
+}
+.is-mist :is(.fi-cap b, .mn-caption b, .fi-cap b.fi-once, .sq-join b, .sq-hint b, .sq-rule b, .fi-rules b, .wb-last, .wb-pad-h, .wb-word small, .fi-secret small, .fi-answer small, .fi-result.is-ice .fi-answer small, .sq-truth :is(small, b), .sq-top-note, .sq-table-h span, .sq-pick-sub, .sq-scale-pts, .sq-bb-h, .sq-hero-t :is(small, span), .fi-rules li, .fi-t-mid, .fi-dots em, .fi-team-h em, .mn-thermo small, .mn-result-sub, .fi-final-hint, .fi-final-tie, .mn-final-hint, .fi-chend-r small, .sq-podium-mem em, .sq-frow-h) { color: #fff; }
+.is-mist .fi-cap.is-fire, .is-mist .mn-caption.is-fire { background: linear-gradient(180deg, rgba(255,150,84,.52), rgba(230,92,36,.34)), var(--dusk); color: #fff; }
+.is-mist .fi-cap.is-ice, .is-mist .mn-caption.is-ice { background: linear-gradient(180deg, rgba(190,224,255,.46), rgba(110,170,232,.28)), var(--dusk); color: #fff; }
+.is-mist .fi-cap.is-ice b, .is-mist .mn-caption.is-ice b { color: #fff; }
+
+/* מקשים, ספרות ואותיות: אותו מקש בהיר בכל המשחקים */
+.is-mist :is(.fi-key, .mn-key, .mn-order-n, .sq-chip, .fi-team-n) { background: var(--key); color: #1B2440; box-shadow: 0 .3rem 1rem rgba(3,6,18,.28); }
+.is-mist :is(.fi-slot, .sq-wsq span, .wb-word-sq span.is-q) { background: rgba(255,255,255,.12); border-color: transparent; color: rgba(255,255,255,.82); box-shadow: var(--rim); }
+.is-mist :is(.sq-wsq.is-on span, .wb-word-sq span.is-on, .fi-fly) { background: var(--key); color: #1B2440; box-shadow: 0 .8rem 2.2rem rgba(3,6,18,.32), 0 0 2.6rem rgba(255,190,130,.35); }
+.is-mist :is(.fi-tile, .wb-tile, .sq-ptile, .mn-tile) { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08)), var(--dusk); border-color: transparent; border-radius: 1.8rem; box-shadow: var(--rim), 0 .8rem 2rem rgba(3,6,18,.24); }
+.is-mist :is(.wb-tile-k, .sq-ptile small) { color: rgba(255,255,255,.86); }
+.is-mist :is(.fi-tile-l, .mn-tile-t) { text-shadow: 0 .1rem 1rem rgba(6,8,22,.45); }
+.is-mist .wb-tile.is-gone { background: rgba(10,13,30,.30); box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.10); }
+.is-mist :is(.fi-tile.is-used, .wb-tile.is-word) { background: var(--hotglass); box-shadow: var(--rim), 0 0 2.6rem rgba(255,140,70,.45); }
+.is-mist :is(.fi-tile.is-used .fi-tile-l, .wb-tile.is-word b, .wb-tile.is-word .wb-tile-k) { color: #fff; text-shadow: 0 .1rem .8rem rgba(90,26,4,.55); }
+.is-mist .fi-tile.is-used .fi-key { background: #fff; color: #B8400A; }
+
+/* ---------- טבלת הערב ---------- */
+.is-mist .sx-lb { background: radial-gradient(ellipse 80% 80% at 50% 50%, rgba(8,10,24,.52), rgba(8,10,24,.16)); }
+.is-mist > .sx-main:has(~ .sx-lb) { opacity: 0; }
+.is-mist .sx-lb-panel { -webkit-backdrop-filter: blur(2.4rem) saturate(1.3); backdrop-filter: blur(2.4rem) saturate(1.3); }
+.is-mist .sx-lb-title { color: #fff; } .is-mist .sx-lb-title span { display: none; }
+.is-mist :is(.sx-lb-sub, .sx-lb-cols) { color: rgba(255,255,255,.80); }
+.is-mist .sx-lb-in { background: rgba(255,255,255,.08); border-color: transparent; border-radius: 1.6rem; box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.12); }
+.is-mist :is(.sx-lb-rank, .sx-lb-in:is(.is-r1, .is-r2, .is-r3) .sx-lb-rank, .sx-lb-score) { color: #fff; }
+.is-mist .sx-lb-in.is-r1 { background: linear-gradient(270deg, rgba(255,150,84,.50), rgba(255,150,84,.12)); }
+.is-mist .sx-lb-in.is-r2 { background: linear-gradient(270deg, rgba(255,204,160,.30), rgba(255,204,160,.08)); }
+.is-mist .sx-lb-in.is-r3 { background: linear-gradient(270deg, rgba(160,206,246,.30), rgba(160,206,246,.08)); }
+.is-mist .sx-lb-tag { background: rgba(255,255,255,.92); color: #1B2440; }
+.is-mist .sx-champ-chips span { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)), var(--dusk); border: 0; color: #fff; box-shadow: var(--rim); } .is-mist :is(.sx-champ-chips b, .sx-champ-mname) { color: #fff; }
+
+/* ---------- אש נגד קרח ---------- */
+.is-mist { --f: #FF8E50; --i: #8CC4F2; }
+.is-mist :is(.fi-team, .fi-sres-col, .fi-pl).is-fire { --tc: var(--f); --tl: #FFC59C; --tg: rgba(255,130,60,.6); }
+.is-mist :is(.fi-team, .fi-sres-col, .fi-pl).is-ice { --tc: var(--i); --tl: #CFE7FF; --tg: rgba(130,195,250,.6); }
+.is-mist .fi-sres-col:not(.is-ice) { --tc: var(--f); --tl: #FFC59C; }
+.is-mist :is(.fi-team, .fi-sres-col) { background: var(--grain), linear-gradient(180deg, color-mix(in srgb, var(--tc) 40%, transparent), color-mix(in srgb, var(--tc) 12%, transparent)), var(--dusk); border-radius: 2.4rem; box-shadow: var(--rim), var(--lift); }
+.is-mist .fi-sres-col.is-win { box-shadow: var(--rim), 0 0 0 .2rem color-mix(in srgb, var(--tc) 70%, #fff), 0 0 4rem color-mix(in srgb, var(--tc) 45%, transparent); }
+.is-mist :is(.fi-team-h b, .fi-sres-h b) { color: #fff; }
+.is-mist :is(.fi-team-best, .fi-sres-h span, .fi-sres-sub) { color: rgba(255,255,255,.86); }
+.is-mist :is(.fi-team-bar, .fi-avgbar) { background: rgba(255,255,255,.16); }
+.is-mist .fi-team:is(.is-fire, .is-ice) .fi-team-bar i { background: linear-gradient(270deg, #fff, var(--tc)); box-shadow: none; }
+.is-mist .fi-avgbar i { background: linear-gradient(90deg, #6FA3EA, #BFE0FF 28%, #FFE0C2 55%, #FF8E50); }
+.is-mist .fi-dots i.is-fire { background: var(--f); border-color: #FFD9BE; } .is-mist .fi-dots i.is-ice { background: var(--i); border-color: #E6F3FF; }
+.is-mist .fi-badge { border-width: .12rem; }
+.is-mist .fi-badge.is-fire { background: linear-gradient(180deg, #FFB27C, #EE6A2C); box-shadow: 0 .2rem .8rem rgba(3,6,18,.4); }
+.is-mist .fi-badge.is-ice { background: linear-gradient(180deg, #B9DEFF, #5D9BE0); box-shadow: 0 .2rem .8rem rgba(3,6,18,.4); text-shadow: none; }
+.is-mist :is(.fi-feed-row.is-fire, .fi-feed-row.is-ice) { border: 0; box-shadow: var(--rim); border-radius: 1.6rem; }
+.is-mist .fi-feed-row.is-fire { background: linear-gradient(270deg, rgba(255,142,80,.42), rgba(255,142,80,.08)), var(--dusk); }
+.is-mist .fi-feed-row.is-ice { background: linear-gradient(270deg, rgba(140,196,242,.42), rgba(140,196,242,.08)), var(--dusk); }
+.is-mist .fi-t-fire { background: linear-gradient(180deg, #fff 18%, #FFC79A 58%, #FF8E50); -webkit-background-clip: text; background-clip: text; }
+.is-mist .fi-t-ice { background: linear-gradient(180deg, #fff 18%, #CFE7FF 58%, #8CC4F2); -webkit-background-clip: text; background-clip: text; }
+.is-mist .fi-rules li:is(.is-fire, .is-ice) :is(b, q) { text-shadow: none; } .is-mist .fi-rules li.is-fire :is(b, q) { color: #FFC59C; } .is-mist .fi-rules li.is-ice :is(b, q) { color: #CFE7FF; }
+/* סוף סבב: הערפל נשאר, והאור של הקבוצה המנצחת ממלא את המסך */
+.is-mist .fi-result { background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(8,10,24,.66), rgba(8,10,24,.40)); }
+.is-mist .fi-result.is-fire { background: radial-gradient(ellipse 70% 66% at 50% 46%, rgba(26,8,6,.72), rgba(120,40,10,.50) 70%, rgba(190,72,20,.44)); }
+.is-mist .fi-result.is-ice { background: radial-gradient(ellipse 70% 66% at 50% 46%, rgba(6,14,34,.72), rgba(20,62,118,.54) 70%, rgba(60,124,196,.46)); }
+.is-mist :is(.fi-result, .mn-result) .sx-intro-kicker, .is-mist .fi-result.is-ice .sx-intro-kicker { color: #fff; letter-spacing: 0; }
+.is-mist :is(.fi-result-title, .mn-result-title) { background: linear-gradient(180deg, #fff 42%, #FFE6CC 74%, #FFC596); -webkit-background-clip: text; background-clip: text; font-weight: 800; letter-spacing: -.02em; filter: drop-shadow(0 .3rem 1.8rem rgba(10,6,20,.6)); }
+.is-mist :is(.fi-result.is-ice .fi-result-title, .mn-result.is-none .mn-result-title) { background: linear-gradient(180deg, #fff 42%, #E4F2FF 74%, #A9D3F8); -webkit-background-clip: text; background-clip: text; }
+.is-mist :is(.fi-result-who span, .fi-result.is-ice .fi-result-who span, .mn-result-pts) { background: rgba(255,255,255,.92); border: 0; color: #1B2440; box-shadow: var(--lift); }
+.is-mist :is(.fi-result-extra span, .fi-result.is-ice .fi-result-extra span) { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.06)), var(--dusk); border: 0; color: #fff; box-shadow: var(--rim); } .is-mist .fi-result-extra b, .is-mist .fi-result.is-ice .fi-result-extra b { color: #fff; }
+.is-mist :is(.fi-result-av, .fi-final-p, .mn-result-p) .sx-av { box-shadow: 0 0 0 calc(var(--av) * .045) rgba(255,255,255,.92), 0 0 4rem rgba(255,160,90,.6) !important; }
+.is-mist .is-ice :is(.fi-result-av, .fi-final-p) .sx-av { box-shadow: 0 0 0 calc(var(--av) * .045) rgba(255,255,255,.92), 0 0 4rem rgba(130,195,250,.65) !important; }
+.is-mist :is(.fi-score .is-fire, .fi-c-fire, .fi-totals .is-fire, .fi-chstrip .is-fire) { color: #FFB98C !important; } .is-mist :is(.fi-score .is-ice, .fi-c-ice, .fi-totals .is-ice, .fi-chstrip .is-ice) { color: #BFE0FF !important; }
+.is-mist .fi-chend-r.is-fire { background: linear-gradient(180deg, rgba(255,142,80,.44), rgba(255,142,80,.16)), var(--dusk); } .is-mist .fi-chend-r.is-ice { background: linear-gradient(180deg, rgba(140,196,242,.44), rgba(140,196,242,.16)), var(--dusk); }
+.is-mist .fi-sres-row { background: linear-gradient(270deg, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%), rgba(255,255,255,.08); border: 0; border-radius: 1.4rem; } .is-mist .fi-sres-pts { color: #fff; }
+.is-mist .fi-tile:is(.is-fire, .is-ice) { opacity: .72; } .is-mist .fi-tile.is-ice { background: var(--iceglass); }
+
+/* ---------- שדה מוקשים ---------- */
+.is-mist .mn-tile.is-fire { background: var(--hotglass); color: #fff; box-shadow: var(--rim), 0 0 3.2rem rgba(255,130,60,.45); }
+.is-mist .mn-tile.is-fire .mn-tile-t { text-shadow: 0 .1rem 1rem rgba(90,26,4,.6); }
+.is-mist .mn-tile.is-ice { background: var(--iceglass); color: #14305A; box-shadow: var(--rim), 0 0 3.2rem rgba(150,205,250,.45); }
+.is-mist :is(.mn-tile.is-fire, .mn-tile.is-ice) .mn-key { background: rgba(255,255,255,.92); color: #1B2440; }
+.is-mist .mn-tile.is-ice::before, .is-mist .mn-tile.is-ice::after { opacity: .5; }
+.is-mist .mn-tile.is-picking { box-shadow: var(--rim), 0 0 0 .3rem rgba(255,255,255,.75), 0 0 3rem rgba(255,190,140,.5); }
+.is-mist .mn-tile.is-fresh::after { box-shadow: 0 0 0 .2rem rgba(255,255,255,.85), 0 0 2.4rem rgba(255,210,170,.7); }
+.is-mist .mn-tile.is-fire-shown { background: linear-gradient(180deg, rgba(255,142,80,.40), rgba(255,142,80,.16)), var(--dusk); } .is-mist .mn-tile.is-ice-shown { background: linear-gradient(180deg, rgba(150,205,250,.40), rgba(150,205,250,.16)), var(--dusk); }
+.is-mist .mn-tile:is(.is-fire-shown, .is-ice-shown) .mn-tile-t { color: #fff; }
+.is-mist .mn-tile.is-empty { background: rgba(255,255,255,.05); border-color: transparent; box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.10); }
+.is-mist :is(.mn-tile-by, .mn-tile:is(.is-fire, .is-ice) .mn-tile-by) { background: rgba(255,255,255,.94); border: 0; color: #1B2440; box-shadow: 0 .3rem 1rem rgba(3,6,18,.3); }
+.is-mist .mn-thermo-tube { background: rgba(255,255,255,.12); box-shadow: var(--rim); } .is-mist .mn-thermo-tube i { background: linear-gradient(0deg, #6FA3EA, #CFE7FF); box-shadow: 0 0 1.4rem rgba(150,205,250,.6); } .is-mist .mn-thermo b { color: #fff; }
+.is-mist .mn-tok.is-turn .sx-av { box-shadow: 0 0 0 calc(var(--av) * .07) #fff, 0 0 2.6rem rgba(255,170,100,.85) !important; }
+.is-mist .mn-tok-badge { background: var(--key); color: #1B2440; border: 0; }
+.is-mist .mn-result { background: radial-gradient(ellipse 70% 66% at 50% 46%, rgba(20,8,10,.70), rgba(20,8,10,.34)); } .is-mist .mn-result.is-none { background: radial-gradient(ellipse 70% 66% at 50% 46%, rgba(6,14,34,.72), rgba(30,80,140,.42)); }
+.is-mist .mn-final-list li { background: rgba(255,255,255,.09); border: 0; border-radius: 1.6rem; box-shadow: var(--rim); } .is-mist :is(.mn-final-n, .mn-final-list em) { color: #fff; }
+
+/* ---------- בום מילה ---------- */
+.is-mist .wb-legend span { background: color-mix(in srgb, var(--c) 34%, transparent); color: #fff; }
+.is-mist .wb-pad-h b { background: rgba(255,255,255,.14); color: #fff; }
+.is-mist .wb-pl-tag { background: linear-gradient(color-mix(in srgb, var(--c) 44%, transparent), color-mix(in srgb, var(--c) 30%, transparent)), rgba(12,15,32,.78); box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.28); } .is-mist .wb-pl-tag small { color: #fff; }
+.is-mist .wb-near { background: var(--hotglass); color: #fff; box-shadow: 0 0 1.8rem rgba(255,130,60,.5); }
+.is-mist .wb-word.is-ice .wb-word-sq span.is-on { background: var(--iceglass); }
+.is-mist .wb-pl.is-champ .sx-av { opacity: 1 !important; box-shadow: 0 0 0 calc(var(--av) * .05) rgba(255,255,255,.95), 0 0 4rem rgba(255,150,80,.8) !important; }
+
+/* ---------- משחק קבוצות: הגוון של כל קבוצה בתוך הזכוכית, בלי מסגרות ניאון ---------- */
+.is-mist :is(.sq-card, .sq-pcard, .sq-pt, .sq-rb, .sq-bar, .sq-hero, .sq-lane-id, .sq-podium-rest > span, .sq-mines-board > span) {
+  background: var(--grain), linear-gradient(200deg, color-mix(in srgb, var(--sq) 46%, transparent), color-mix(in srgb, var(--sq) 10%, transparent) 75%), linear-gradient(rgba(14,17,34,.40), rgba(14,17,34,.40)); border-color: transparent; box-shadow: var(--rim), 0 1rem 2.8rem rgba(3,6,18,.24);
+}
+.is-mist :is(.sq-card, .sq-pcard) { border-radius: 2.6rem; } .is-mist :is(.sq-pt, .sq-bar, .sq-hero, .sq-lane-id) { border-radius: 2rem; }
+.is-mist .sq-pt.is-full { box-shadow: var(--rim), 0 0 0 .2rem color-mix(in srgb, var(--sq) 60%, #fff); }
+.is-mist :is(.sq-rb.is-lead, .sq-bar.is-lead, .sq-lane.is-top .sq-lane-id, .sq-hero) { box-shadow: var(--rim), 0 0 0 .16rem rgba(255,255,255,.62), 0 1rem 2.8rem rgba(3,6,18,.24); }
+.is-mist :is(.sq-rb-pts, .sq-pt-t > span b, .sq-bar-val, .sq-lane-pts b.is-on, .sq-lane.is-top .sq-lane-pts b, .sq-pod-pts, .sq-podium-rest small, .sq-podium-team > span, .sq-card-t > span, .sq-pslot small, .sq-pb.is-ask, .sq-pb.is-ask b, .sq-mres-team, .sq-bb-val) { color: #fff; }
+.is-mist .sq-bar-d { color: #C9F2D6; }
+.is-mist :is(.sq-logo, .sq-badge) { background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 74%, #fff), color-mix(in srgb, var(--sq) 86%, #12172C)); box-shadow: 0 0 0 .14rem rgba(255,255,255,.75), 0 .4rem 1.2rem rgba(3,6,18,.34); }
+.is-mist :is(.sq-bar-track, .sq-pb-bar, .sq-bb-bar) { background: rgba(255,255,255,.12); }
+.is-mist .sq-bar-track i { background: linear-gradient(270deg, color-mix(in srgb, var(--sq) 30%, #fff), color-mix(in srgb, var(--sq) 82%, #fff)); box-shadow: none; }
+.is-mist .sq-pb.is-ask .sq-pb-bar i { background: linear-gradient(270deg, #fff, #FFC59C); box-shadow: none; }
+.is-mist .sq-track-bg { background: linear-gradient(to left, rgba(120,176,236,.34), rgba(190,214,240,.16) 40%, rgba(255,206,164,.20) 62%, rgba(255,128,62,.50)), rgba(14,17,34,.34); border-color: transparent; border-radius: 1.8rem; box-shadow: var(--rim); }
+.is-mist .sq-track-bg::after { background: #FFE9D2; box-shadow: 0 0 1.2rem .1rem rgba(255,130,60,.8); }
+.is-mist .sq-avg > i { background: rgba(255,255,255,.85); box-shadow: 0 0 1rem color-mix(in srgb, var(--sq) 60%, transparent); }
+.is-mist .sq-avg > b { background: rgba(255,255,255,.92); color: #1B2440; }
+.is-mist .sq-scale .is-cold { color: #CFE7FF; } .is-mist .sq-scale .is-fire { color: #FFD2B2; }
+.is-mist .sq-lane-pts, .is-mist .sq-lane.is-top .sq-lane-pts { background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05)), var(--dusk); border-radius: 1.8rem; box-shadow: var(--rim); }
+.is-mist .sq-truth { background: linear-gradient(180deg, rgba(255,150,84,.44), rgba(255,150,84,.18)); border: 0; box-shadow: var(--rim); }
+.is-mist .sq-bb-row { background: linear-gradient(270deg, color-mix(in srgb, var(--sq) 34%, transparent), transparent 80%), rgba(255,255,255,.08); border: 0; border-radius: 1.4rem; box-shadow: var(--rim); } .is-mist .sq-bb-row.is-win { box-shadow: var(--rim), 0 0 0 .16rem rgba(255,255,255,.62); }
+.is-mist .sq-pod-block { background: var(--grain), linear-gradient(180deg, color-mix(in srgb, var(--sq) 62%, transparent), color-mix(in srgb, var(--sq) 14%, transparent)), linear-gradient(rgba(14,18,34,.34), rgba(14,18,34,.34)); border: 0; border-radius: 2.6rem 2.6rem 0 0; box-shadow: var(--rim), var(--lift); }
+.is-mist .sq-frow-h, .is-mist .sq-podium-team > span { text-shadow: var(--halo); }
+
+/* הכרזה על כל המסך: מה שמתחתיה יורד, והערפל נשאר */
+.is-mist :has(> :is(.fi-result, .mn-result, .sx-intro.is-persist)) > :not(.fi-result, .mn-result, .sx-intro) { opacity: 0 !important; transition: opacity .45s; }
+.is-mist .sx-intro.is-persist { background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(10,8,20,.58), rgba(10,8,20,.12)); }
+.is-mist .sx-intro .sx-intro-kicker { color: rgba(255,255,255,.92); letter-spacing: 0 !important; }
+.is-mist :is(.sx-intro-sub, .mn-panel-pool, .mn-panel-pool b, .mn-qcard .sx-intro-sub) { color: #fff; }
+/* טבעות המרחק בבום מילה: משטחים רכים בלי קו מקווקו */
+.is-mist .wb-rings ellipse { stroke-dasharray: none; stroke-opacity: .30; stroke-width: .08rem; }
+.is-mist .wb-rings ellipse:last-child { stroke: #FFE9D2; stroke-opacity: .75; stroke-width: .16rem; }
