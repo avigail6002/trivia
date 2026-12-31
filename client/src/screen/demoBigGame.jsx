@@ -136,7 +136,7 @@ function buildGame(data, count) {
     if (def.kind === 'word') def.board = { length: sim.ans.length, tiles: sim.tiles };
     if (def.kind === 'poll') s('vote', 'הצבעה', ansDur(def.voteSec), { view: 'answer', q, poll: 'vote' });
     s('open', def.kind === 'poll' ? 'הערכה' : 'עונים בטלפון', ansDur(def.sec), { view: 'answer', q, poll: def.kind === 'poll' ? 'est' : null });
-    s('rev', 'התשובה', 18, { view: 'reveal', q });
+    s('rev', 'התשובה', def.kind === 'choice' ? 16 : 12.5, { view: 'reveal', q });
     if (def.flow?.media.after) s('after', 'המדיה אחרי התשובה', 8, { after: true, q, c: c + 1 });
     const nx = items[n + 1];
     if (c + 1 - tableAt >= TABLE_EVERY || !nx || nx.def.boom || nx.chapter !== chapter) {

@@ -239,8 +239,7 @@
 @keyframes ev-drift { from { transform: translate(-.13rem, -.22rem); } to { transform: translate(.13rem, .22rem); } }
 @keyframes ev-drift2 { from { transform: translate(.15rem, -.16rem); } to { transform: translate(-.12rem, .2rem); } }
 @keyframes ev-light { from { scale: .5; box-shadow: 0 0 1.6rem .5rem var(--sq); } 40% { scale: 1.16; } }
-.is-reveal .ev-beam { transition-duration: .35s; transition-delay: 0s; } .is-reveal.is-close .ev-beam { transition-duration: 1.4s; }
-.is-stop .ev-val b { animation: ev-land .5s var(--ease); }
+.is-reveal .ev-beam { transition-duration: 1.4s; transition-delay: 0s; }
 
 /* החלון הקבוע של הקבוצה */
 .ev-plate { flex: none; height: var(--plate); display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0 .8rem; border-radius: 2rem; background: rgba(8,13,22,.55); box-shadow: inset 0 -.4rem 0 var(--sq); color: #fff; }

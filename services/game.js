@@ -112,7 +112,7 @@ const AUTO_MS = {
 // אחרי החשיפה: אנימציית החשיפה על המסך עד שהמודחים נופלים (REVEAL_SCHEDULE במסך, שלב 4),
 // ואז המתנה על ההדחה – חצי שנייה לכל מודח, לפחות 5 שניות ולכל היותר 10
 const REVEAL_ANIM_MS = 8100;
-const BIG_REVEAL_MS = 20000;   // משחק מוסד: המרוץ בין הקבוצות והמשפט שבסוף (EventAsk במסך)
+const BIG_REVEAL_MS = 16500;   // משחק מוסד: התוצאות של הקבוצות והמשפט שבסוף (EventAsk במסך)
 const ELIM_MS_EACH = 500, ELIM_MS_MIN = 5000, ELIM_MS_MAX = 10000;
 const elimHoldMs = (count) => Math.min(ELIM_MS_MAX, Math.max(ELIM_MS_MIN, count * ELIM_MS_EACH));
 

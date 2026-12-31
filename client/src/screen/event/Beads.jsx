@@ -57,22 +57,19 @@ function places(members, w, h) {
     key, r,
     rest: spread(members.map((m) => ({ id: m.id, to: 0.02 + 0.2 * hash01(`r${m.id}`) })), r, w, h),   // לפני החשיפה: כולם מחכים למטה
     at: spread(members.map((m) => ({ id: m.id, to: m.acc || 0 })), r, w, h),
-    right: members.filter((m) => m.acc === 1).sort((a, b) => hash01(`o${a.id}`) - hash01(`o${b.id}`)).map((m) => m.id),
   };
   memo.set(members, v);
   return v;
 }
 
-// lit – כמה מהצודקים כבר עלו במרוץ; all – כולם כבר בגובה שלהם; fill – גובה הטור
-export function floating(members, { lit, all, fill }, w, h) {
+// up – כל אחד כבר בגובה הדיוק שלו; fill – גובה הטור
+export function floating(members, { up, fill }, w, h) {
   const v = places(members, w, h);
-  const up = new Set(v.right.slice(0, lit));
   return {
     r: v.r, fill, float: true,
     list: members.map((m) => {
-      const there = all || up.has(m.id);
-      const p = (there ? v.at : v.rest).get(m.id);
-      return { id: m.id, x: p.x, y: p.y, cls: !there ? 'is-wait' : m.acc > 0 ? 'is-up' : 'is-low', on: Math.round((0.5 + 0.5 * (m.acc || 0) ** 2) * 100) / 100 };
+      const p = (up ? v.at : v.rest).get(m.id);
+      return { id: m.id, x: p.x, y: p.y, cls: !up ? 'is-wait' : m.acc > 0 ? 'is-up' : 'is-low', on: Math.round((0.5 + 0.5 * (m.acc || 0) ** 2) * 100) / 100 };
     }),
   };
 }

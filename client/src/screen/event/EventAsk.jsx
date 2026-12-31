@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { TIMED, isLatinWord, wordLetters } from '../heat.js';
 import { CountUp, usePhase } from '../hooks.js';
 import { QuestionText, TimedMedia, TimerRing } from '../parts.jsx';
@@ -82,62 +82,39 @@ export function EventAsk({ state, left, serverNow, vp }) {
 
 // ---------- חשיפה ----------
 // בכל רגע דבר אחד. אמריקאית: כמה בחרו בכל תשובה, השגויות נופלות אחת אחת, הנכונה נדלקת.
-// ואז המרוץ: מי שהצליח מרחף למעלה, אחד אחרי השני בכל הקבוצות יחד, וקבוצה שנגמרו לה – נעצרת. הטור מתמלא עד הממוצע. בסוף הנקודות, ומשפט אחד גדול.
-// במספר, סקר ומילה קודם עולים מי שקלעו בול, ואחריהם כל אחד לגובה הדיוק שלו והטור לממוצע
-const RACE = 18;   // שלבים מ-0 ל-100%
-function script(sq, choice) {
-  const share = sq.teams.map((t) => t.members.filter((m) => m.acc === 1).length / Math.max(1, t.members.length)).sort((a, b) => b - a);
-  const steps = Math.ceil((share[0] || 0) * RACE - 1e-9);
-  const calm = (share[2] ?? 0) * RACE;   // כשנשארו שתי קבוצות אחרונות – מאטים
-  let t = choice ? 7100 : 3300;
-  const times = choice ? [400, 1900, 4700, 6500] : [300, 900, 1500, 2700];
-  for (let k = 1; k <= steps; k++) { times.push(t); t += k > calm ? 330 : 140; }
-  const near = times.length + 1;
-  if (!choice) { times.push(t + 900); t += 2000; }
-  const paid = times.length + 1;
-  times.push(t + 900, t + 2700);
-  return { times, near, paid, last: near - 1 };
-}
+// ואז ישר התוצאות: כל אחד מרחף לגובה הדיוק שלו והטור מתמלא עד הממוצע. בסוף הנקודות, ומשפט אחד גדול.
+const TIMES = { choice: [400, 1900, 4700, 6500, 7000, 10200, 12000], other: [300, 900, 1500, 2700, 3200, 6400, 8200] };
+const UP = 4, NEAR = 5, PAID = 6;   // הטורים עולים · התוצאות · הנקודות
 export function EventReveal({ state, sq, list, g, vp }) {
   const { q, kind } = sq;
   const choice = kind === 'choice';
-  const at = useMemo(() => script(sq, choice), [sq.no]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const ph = usePhase(`rev:${sq.no}`, at.times);
+  const ph = usePhase(`rev:${sq.no}`, choice ? TIMES.choice : TIMES.other);
   const [ref, nowTop] = useTop(vp);
   const keep = useRef(nowTop);   // הטורים לא זזים ולא משנים גודל כשהמשפט הגדול מחליף את השאלה
   const teams = new Map(sq.teams.map((t) => [t.key, t]));
   const best = Math.max(0, ...sq.teams.map((t) => t.points));
   useEffect(() => {
-    const s = ph > 4 && ph <= at.last ? 'tick' : ph === at.paid ? 'points' : ph === at.paid + 1 ? 'crown' : !choice && ph === at.near ? 'swoosh' : [null, 'swoosh', null, 'reveal', 'whoosh'][ph];
+    const s = [null, 'swoosh', null, 'reveal', 'whoosh', 'swoosh', 'points', 'crown'][ph];
     if (s) sound.play(s);
-    if (ph === at.paid + 1 && best > 0) confetti.burst?.(vp.w / 2, vp.h * 0.3, 90);
+    if (ph === PAID + 1 && best > 0) confetti.burst?.(vp.w / 2, vp.h * 0.3, 90);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ph]);
-  const up = ph >= 4;
-  const done = ph >= at.last;
-  const near = !choice && ph >= at.near;
-  const paid = ph >= at.paid;
-  const step = Math.max(0, Math.min(ph, at.last) - 4);
+  const up = ph >= UP;
+  const near = ph >= NEAR;
+  const paid = ph >= PAID;
   const ask = (q.ask || 1) - 1;
-  const exact = (key) => (teams.get(key)?.members || []).filter((m) => m.acc === 1);
-  const hits = sq.teams.flatMap((t) => exact(t.key));
-  const all = sq.teams.reduce((a, t) => a + t.members.length, 0);
   const wins = best > 0 ? list.filter((s) => teams.get(s.key)?.points === best) : [];
-  const names = hits.length <= 2 ? hits.map((m) => state.players.find((p) => p.id === m.id)?.name).filter(Boolean) : [];
-  const verb = choice ? 'צדקו' : 'קלעו בול';
-  const how = names.length ? `${choice ? 'צדקו' : 'בול'}: ${names.join(' וגם ')}` : hits.length ? `${hits.length} מתוך ${all} ${verb}` : 'אף אחד לא קלע בול';
   const answer = choice ? q.options.filter((o) => o.percent === 100).map(textOf).join(' או ') : kind === 'poll' ? `${q.percents?.[ask] ?? 0}%` : kind === 'word' ? q.word : `${fmtPts(q.answer)} ${q.unit || ''}`.trim();
-  const said = ph > at.paid && wins.length > 0;
+  const said = ph > PAID && wins.length > 0;
   if (!said) keep.current = nowTop;
   const top = keep.current;
-  const litOf = (key) => Math.min(exact(key).length, Math.ceil((step / RACE) * (teams.get(key)?.members.length || 0) - 1e-9));
-  const fillOf = (s) => (near || (choice && done) ? teams.get(s.key)?.avg || 0 : litOf(s.key) / Math.max(1, teams.get(s.key)?.members.length || 0));
+  const fillOf = (s) => (near ? teams.get(s.key)?.avg || 0 : 0);
   return (
     <>
       <Status state={state} no={sq.no} of={sq.of} />
       <div className={`ev-panel is-${kind} ${said ? 'is-said' : ''}`} ref={ref}>
         {said ? (
-          <Say id="say" sub={<>{answer && <>התשובה: <b>{answer}</b> · </>}{how}</>}>
+          <Say id="say" sub={answer && <>התשובה: <b>{answer}</b></>}>
             {wins.length === 1 ? `${squadName(wins[0])} לוקחת את השאלה!` : wins.length < 4 ? `תיקו! ${wins.map((s) => s.name).join(' ו')}` : 'תיקו בצמרת!'}
           </Say>
         ) : (
@@ -154,12 +131,12 @@ export function EventReveal({ state, sq, list, g, vp }) {
       </div>
       {choice && <Rows sq={sq} ph={ph} />}
       <Race
-        list={list} g={g} vp={vp} top={top} className={`is-reveal ${choice ? '' : 'is-close'} ${up ? '' : 'is-hidden'} ${said ? 'is-ranked' : ''}`}
+        list={list} g={g} vp={vp} top={top} className={`is-reveal ${up ? '' : 'is-hidden'} ${said ? 'is-ranked' : ''}`}
         level={fillOf}
-        beads={(s, m) => floating(teams.get(s.key)?.members || [], { lit: litOf(s.key), all: near || (choice && done), fill: fillOf(s) }, m.w, m.h)}
-        num={(s) => (paid ? <Points key="p" to={teams.get(s.key)?.points || 0} /> : near ? <><CountUp key="a" to={Math.round((teams.get(s.key)?.avg || 0) * 100)} dur={1100} />%</> : litOf(s.key))}
-        note={() => (paid ? 'כולל בונוס' : near ? 'דיוק' : verb)}
-        cls={(s) => (said && wins.includes(s) ? 'is-best' : up && !near && !paid && step > 0 && litOf(s.key) >= exact(s.key).length ? 'is-stop' : '')}
+        beads={(s, m) => floating(teams.get(s.key)?.members || [], { up: near, fill: fillOf(s) }, m.w, m.h)}
+        num={(s) => (paid ? <Points key="p" to={teams.get(s.key)?.points || 0} /> : near ? <><CountUp key="a" to={Math.round((teams.get(s.key)?.avg || 0) * 100)} dur={1100} />%</> : null)}
+        note={() => (paid ? 'כולל בונוס' : near ? 'דיוק' : null)}
+        cls={(s) => (said && wins.includes(s) ? 'is-best' : '')}
       />
     </>
   );
