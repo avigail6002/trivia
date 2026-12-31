@@ -109,7 +109,7 @@ function cantResend(m) {
   if (m.status !== 'failed') return 'אפשר לשלוח שוב רק מייל שנכשל';
   if (m.resent_id) return 'המייל כבר נשלח שוב';
   if (m.archived_at) return 'המייל בארכיון – החשבון של הלקוח נמחק';
-  if (m.template === 'game_share') return 'שולחים הזמנה חדשה מדף המשחק, ברשימת מי שיכול לערוך';
+  if (m.template === 'area_invite') return 'שולחים הזמנה חדשה מהאזור של המוסד';
   if (m.masked && m.template !== 'reset') {
     return 'במייל הייתה סיסמה, והיא לא נשמרת ביומן. כדי לשלוח שוב – קובעים ללקוח סיסמה חדשה מכרטיס הלקוח';
   }

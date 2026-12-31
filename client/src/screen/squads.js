@@ -24,7 +24,9 @@ export const FINALISTS_MAX = 16;     // שחקני גמר בבום, מכל הק�
 // בבום מילה (מעגל סביב המילה) ובשדה מוקשים (שורת תורות) – מעל 12 השמות כבר נדחסים
 export const finalistsMax = (boom) => (boom === 'number' ? FINALISTS_MAX : 12);
 
-export const squadName = (s) => (s ? `קבוצת ה${s.name}` : '');
+// own – קבוצה עם שם שבחרו במוסד ("הנשרים", "קבוצה 5"): השם כמו שהוא
+export const squadName = (s) => (!s ? '' : !s.own ? `קבוצת ה${s.name}` : /^קבוצ[הת]\s/.test(s.name) ? s.name : `קבוצת ${s.name}`);
+export const squadMark = (s) => (s && !s.own ? s.logo : '');
 
 // ---- סידור אריחים ברשת: כמה עמודות לכמה פריטים, כך שיהיו הכי גדולים שאפשר בשטח W×H ----
 // aspect – יחס רוחב/גובה רצוי לאריח

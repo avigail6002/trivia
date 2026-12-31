@@ -150,10 +150,30 @@ const SCHEMA = {
     set_at     INTEGER,                                -- מילישניות
     PRIMARY KEY (game_id, player_id)
   )`,
+  // אזור של מוסד: המשחקים שהמנהלת יצרה עבורו, והאנשים שיכולים להיכנס אליו (services/bigGames.js)
+  institutions: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    created_at TEXT DEFAULT (il_now())
+  )`,
+  // הכניסה לאזור נכנסת לתוקף רק כשנכנסים מהקישור שנשלח למייל (account_id), כי כתובת המייל לא נבדקת בהרשמה
+  institution_members: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    institution_id INTEGER NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
+    email          TEXT NOT NULL,                      -- באותיות קטנות
+    token_hash     TEXT NOT NULL,
+    account_id     INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    sent_at        INTEGER NOT NULL,                   -- מילישניות
+    joined_at      TEXT,
+    UNIQUE (institution_id, email)
+  )`,
   // משחק מורחב (מאות שחקנים בקבוצות) – רק המנהלת יוצרת (services/bigGames.js). שורה כאן = המשחק מורחב
   big_games: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    institution_id INTEGER REFERENCES institutions(id) ON DELETE SET NULL,
     capacity   INTEGER NOT NULL DEFAULT 300,           -- עד כמה שחקנים
+    open       INTEGER NOT NULL DEFAULT 0,             -- פתוח לעריכה אצל המוסד (המנהלת פותחת)
+    open_until TEXT,                                   -- עד סוף היום הזה (YYYY-MM-DD), ריק – בלי הגבלה
     created_at TEXT DEFAULT (il_now())
   )`,
   game_groups: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
@@ -171,18 +191,6 @@ const SCHEMA = {
     name      TEXT NOT NULL DEFAULT '',
     group_id  INTEGER REFERENCES game_groups(id) ON DELETE SET NULL,
     PRIMARY KEY (game_id, player_id)
-  )`,
-  // מי שקיבל הרשאת עריכה למשחק מורחב. ההרשאה נכנסת לתוקף רק כשנכנסים מהקישור שנשלח למייל (account_id),
-  // כי כתובת המייל לא נבדקת בהרשמה
-  game_editors: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
-    email      TEXT NOT NULL,                          -- באותיות קטנות
-    token_hash TEXT NOT NULL,
-    account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
-    sent_at    INTEGER NOT NULL,                       -- מילישניות
-    joined_at  TEXT,
-    UNIQUE (game_id, email)
   )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

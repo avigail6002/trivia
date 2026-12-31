@@ -151,6 +151,7 @@ app.get('/api/public/promos/:id', (req, res) => {
 });
 app.use('/api/questions', requireAccount, require('./routes/questions'));
 app.use('/api/players', requireAccount, require('./routes/players'));
+app.use('/api/institutions', requireAccount, require('./routes/institutions'));
 app.use('/api/big', requireAccount, require('./routes/bigGames'));
 app.use('/api/games', requireAccount, require('./routes/games'));
 app.use('/api/billing', require('./routes/billing'));

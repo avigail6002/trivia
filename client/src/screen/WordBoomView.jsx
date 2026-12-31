@@ -1,3 +1,4 @@
+import { squadName, squadMark } from './squads.js';
 import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
@@ -309,7 +310,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
               <b>{winner.name}</b>
               <span>
                 {exact ? 'ניחש/ה את המילה' : boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? 500)}
-                {wsq && <> לקבוצת ה{wsq.name} {wsq.logo}</>}
+                {wsq && <> ל{squadName(wsq)} {squadMark(wsq)}</>}
               </span>
               {boom.final === false && state.stage === 'boom_end' && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
             </div>

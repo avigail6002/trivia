@@ -4,12 +4,15 @@ import '../styles/squads.css';
 
 // ===== סימן הקבוצה (משחק קבוצות) על אייקון של שחקן: טבעת בצבע הקבוצה + הלוגו בפינה =====
 // squad = { key, name, logo, color } (players[i].squad). מוצג רק כשיש. mini – לאייקונים קטנים
+// קבוצה של מוסד: התמונה שהעלו, ובלי תמונה – המספר שלה
+const Mark = ({ squad }) => (squad.file ? <img className="sq-img" src={`/brand-assets/${encodeURIComponent(squad.file)}`} alt="" /> : squad.own ? <b className="sq-num">{squad.logo}</b> : squad.logo);
+
 export function SquadBadge({ squad, mini = false }) {
   if (!squad) return null;
   return (
     <>
       <span className="sq-ring" style={{ '--sq': squad.color }} aria-hidden />
-      <span className={`sq-badge${mini ? ' is-mini' : ''}`} style={{ '--sq': squad.color }} aria-hidden>{squad.logo}</span>
+      <span className={`sq-badge${mini ? ' is-mini' : ''}`} style={{ '--sq': squad.color }} aria-hidden><Mark squad={squad} /></span>
     </>
   );
 }
@@ -17,7 +20,7 @@ export function SquadBadge({ squad, mini = false }) {
 // הלוגו של קבוצה בעיגול בצבע שלה (כרטיסים, טבלאות, מסלולים)
 export function SquadLogo({ squad, className = '', style }) {
   if (!squad) return null;
-  return <span className={`sq-logo ${className}`} style={{ '--sq': squad.color, ...style }} aria-hidden>{squad.logo}</span>;
+  return <span className={`sq-logo ${className}`} style={{ '--sq': squad.color, ...style }} aria-hidden><Mark squad={squad} /></span>;
 }
 
 const ARROW = { warmer: '▲', colder: '▼', same: '●' };

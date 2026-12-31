@@ -1,5 +1,5 @@
-// משחקים מורחבים: מאות שחקנים בקבוצות. רק המנהלת יוצרת (routes/bigGames.js), ואפשר לתת הרשאת עריכה לכתובות מייל.
-// כאן – ההכנה: הקבוצות, השחקנים שבהן ומי יכול לערוך. השאלות – בעורך המשחקים הרגיל
+// משחקים מורחבים: מאות שחקנים בקבוצות. רק המנהלת יוצרת, בתוך אזור של מוסד, ופותחת כל משחק לעריכה עד תאריך.
+// כאן – האזורים של המוסדות, וההכנה של המשחק: הקבוצות והשחקנים שבהן. השאלות – בעורך המשחקים הרגיל
 const crypto = require('node:crypto');
 const { db } = require('../db');
 const game = require('./game');
@@ -9,7 +9,7 @@ const { normPhone, autoName } = require('./players');
 const COLORS = require('../shared/group-colors.json').map((x) => x.c);
 
 const { GameError, tx } = game;
-const LIMITS = { min: 101, max: 1000, groups: 12, editors: 20 };
+const LIMITS = { min: 101, max: 1000, groups: 12, members: 20 };
 const LINK_DAYS = 30;                                    // תוקף של הזמנה שעוד לא נכנסו ממנה
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const clean = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
@@ -30,57 +30,117 @@ const groupsOf = (id) => db.prepare(`SELECT id, position, name, color, file,
   (SELECT COUNT(*) FROM big_players m WHERE m.group_id = game_groups.id AND m.player_id IN (${IN_GAME})) AS count
   FROM game_groups WHERE game_id = $g ORDER BY position, id`).all({ g: id });
 
-// ---------- יצירה ורשימה ----------
-function create({ name, capacity, groups } = {}, account) {
-  const cap = Number(capacity);
-  const n = Number(groups);
-  if (!clean(name)) throw new GameError('חסר שם למשחק');
-  if (!Number.isInteger(cap) || cap < LIMITS.min || cap > LIMITS.max) throw new GameError(`מספר השחקנים צריך להיות בין ${LIMITS.min} ל-${LIMITS.max}`);
-  if (!Number.isInteger(n) || n < 2 || n > LIMITS.groups) throw new GameError(`מספר הקבוצות צריך להיות בין 2 ל-${LIMITS.groups}`);
-  // רקע ניטרלי ובלי הדחות: אין כאן אש וקרח
-  const id = game.saveGame(null, { name: clean(name), settings: { backdrop: 'silk' } }, { ownerId: account.id });
-  tx(() => {
-    db.prepare('INSERT INTO big_games (game_id, capacity) VALUES (?, ?)').run(id, cap);
-    for (let i = 1; i <= n; i++) insertGroup(id, `קבוצה ${i}`);
-  });
-  return id;
+// ---------- האזור של המוסד ----------
+const mustArea = (id) => {
+  const a = db.prepare('SELECT * FROM institutions WHERE id = ?').get(Number(id));
+  if (!a) throw notFound('האזור לא נמצא');
+  return a;
+};
+const readTitle = (v, what) => {
+  const name = clean(v);
+  if (!name) throw new GameError(`חסר שם ל${what}`);
+  if (name.length > 80) throw new GameError('השם ארוך מדי');
+  return name;
+};
+const createArea = (name) => Number(db.prepare('INSERT INTO institutions (name) VALUES (?)').run(readTitle(name, 'מוסד')).lastInsertRowid);
+const renameArea = (id, name) => { mustArea(id); db.prepare('UPDATE institutions SET name = ? WHERE id = ?').run(readTitle(name, 'מוסד'), Number(id)); };
+function removeArea(id) {
+  mustArea(id);
+  if (db.prepare('SELECT 1 FROM big_games WHERE institution_id = ?').get(Number(id))) throw new GameError('יש באזור משחקים. מוחקים קודם אותם');
+  // משחק שנמחק וחוזר מהארכיון צריך את האזור שלו
+  if (db.prepare("SELECT 1 FROM archive WHERE kind = 'game' AND json_extract(data, '$.rows.big_games[0].institution_id') = ?").get(Number(id))) {
+    throw new GameError('בארכיון יש משחק מהאזור הזה. מוחקים אותו משם לצמיתות, ואז את האזור');
+  }
+  db.prepare('DELETE FROM institutions WHERE id = ?').run(Number(id));
 }
+const inArea = (areaId, accountId) => Boolean(db.prepare('SELECT 1 FROM institution_members WHERE institution_id = ? AND account_id = ?').get(Number(areaId), accountId));
 
-const SUMMARY = `SELECT g.id, g.name, g.status, g.created_at, b.capacity,
+// access: closed – המוסד לא רואה את המשחק · open – פתוח לעריכה · expired – התאריך עבר (רואים שהיה, בלי כניסה)
+const ACCESS = `CASE WHEN b.open = 0 THEN 'closed' WHEN b.open_until IS NOT NULL AND b.open_until < date(il_now()) THEN 'expired' ELSE 'open' END`;
+const gamesOf = (areaId, admin) => db.prepare(`SELECT g.id, g.name, g.status, b.capacity, b.open_until, ${ACCESS} AS access,
   (SELECT COUNT(*) FROM game_groups WHERE game_id = g.id) AS groups,
   (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS questions
-  FROM games g JOIN big_games b ON b.game_id = g.id`;
-const summary = (rows) => rows.map((g) => ({ ...g, players: playerCount(g.id) }));
-const listAll = () => summary(db.prepare(`${SUMMARY} ORDER BY g.id DESC`).all())
-  .map((g) => ({ ...g, editors: db.prepare('SELECT email, (account_id IS NOT NULL) AS joined FROM game_editors WHERE game_id = ? ORDER BY id').all(g.id).map((e) => ({ email: e.email, joined: Boolean(e.joined) })) }));
-const listShared = (accountId) => summary(db.prepare(`${SUMMARY} JOIN game_editors e ON e.game_id = g.id WHERE e.account_id = ? ORDER BY g.id DESC`).all(accountId));
+  FROM games g JOIN big_games b ON b.game_id = g.id WHERE b.institution_id = ? ORDER BY g.id DESC`).all(Number(areaId))
+  .filter((g) => admin || g.access !== 'closed')
+  .map((g) => (admin || g.access === 'open' ? { ...g, players: playerCount(g.id) } : { id: g.id, name: g.name, access: g.access, open_until: g.open_until }));
 
-// שינוי שם המשחק ומספר השחקנים – המנהלת
-function update(id, { name, capacity } = {}) {
-  const g = mustBig(id);
-  if (name !== undefined) {
-    if (!clean(name)) throw new GameError('חסר שם למשחק');
-    db.prepare('UPDATE games SET name = ? WHERE id = ?').run(clean(name), id);
-  }
-  if (capacity !== undefined) {
-    const cap = Number(capacity);
-    if (!Number.isInteger(cap) || cap < LIMITS.min || cap > LIMITS.max) throw new GameError(`מספר השחקנים צריך להיות בין ${LIMITS.min} ל-${LIMITS.max}`);
-    if (cap < playerCount(id)) throw new GameError(`כבר רשומים ${playerCount(id)} שחקנים`);
-    db.prepare('UPDATE big_games SET capacity = ? WHERE game_id = ?').run(cap, g.id);
-  }
+function area(id, admin) {
+  const a = mustArea(id);
+  return { id: a.id, name: a.name, admin, limits: LIMITS, games: gamesOf(a.id, admin), ...(admin ? { members: membersOf(a.id) } : {}) };
+}
+const listAreas = () => db.prepare('SELECT id, name FROM institutions ORDER BY id DESC').all().map((a) => {
+  const games = gamesOf(a.id, true);
+  return { ...a, games: games.length, open: games.filter((g) => g.access === 'open').length, members: membersOf(a.id).map((m) => m.email) };
+});
+const myAreas = (accountId) => db.prepare('SELECT i.id, i.name FROM institutions i JOIN institution_members m ON m.institution_id = i.id WHERE m.account_id = ? ORDER BY i.id DESC').all(accountId)
+  .map((a) => ({ ...a, games: gamesOf(a.id, false).filter((g) => g.access === 'open').length }));
+
+// ---------- יצירת משחק ופתיחה שלו ----------
+const readCap = (v) => {
+  const cap = Number(v);
+  if (!Number.isInteger(cap) || cap < LIMITS.min || cap > LIMITS.max) throw new GameError(`מספר השחקנים צריך להיות בין ${LIMITS.min} ל-${LIMITS.max}`);
+  return cap;
+};
+function create({ institution_id, name, capacity, groups } = {}, account) {
+  const a = mustArea(institution_id);
+  const title = readTitle(name, 'משחק');
+  const cap = readCap(capacity);
+  const n = Number(groups);
+  if (!Number.isInteger(n) || n < 2 || n > LIMITS.groups) throw new GameError(`מספר הקבוצות צריך להיות בין 2 ל-${LIMITS.groups}`);
+  return tx(() => {
+    // רקע ניטרלי: אין כאן אש וקרח
+    const id = game.saveGame(null, { name: title, settings: { backdrop: 'silk' } }, { ownerId: account.id });
+    db.prepare('INSERT INTO big_games (game_id, institution_id, capacity) VALUES (?, ?, ?)').run(id, a.id, cap);
+    for (let i = 1; i <= n; i++) insertGroup(id, `קבוצה ${i}`);
+    return id;
+  });
 }
 
-// כל מה שדף ההכנה צריך. admin – גם מי יכול לערוך
-function view(id, { admin = false } = {}) {
+// שם, מספר שחקנים, ופתיחה למוסד: { open, open_until: 'YYYY-MM-DD' | '' }
+function update(id, { name, capacity, open, open_until } = {}) {
   const g = mustBig(id);
+  tx(() => {
+    if (name !== undefined) db.prepare('UPDATE games SET name = ? WHERE id = ?').run(readTitle(name, 'משחק'), g.id);
+    if (capacity !== undefined) {
+      const cap = readCap(capacity);
+      if (cap < playerCount(g.id)) throw new GameError(`כבר רשומים ${playerCount(g.id)} שחקנים`);
+      db.prepare('UPDATE big_games SET capacity = ? WHERE game_id = ?').run(cap, g.id);
+    }
+    if (open !== undefined) {
+      const until = String(open_until || '') || null;
+      if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || new Date(`${until}T00:00:00Z`).toISOString().slice(0, 10) !== until)) throw new GameError('התאריך לא תקין');
+      if (open && until && until < db.prepare('SELECT date(il_now()) AS d').get().d) throw new GameError('התאריך כבר עבר');
+      db.prepare('UPDATE big_games SET open = ?, open_until = ? WHERE game_id = ?').run(open ? 1 : 0, until, g.id);
+    }
+  });
+  return g;
+}
+
+// כל מה שדף ההכנה צריך
+function view(id) {
+  const g = mustBig(id);
+  const b = db.prepare(`SELECT b.institution_id, i.name AS institution, b.open_until, ${ACCESS} AS access FROM big_games b LEFT JOIN institutions i ON i.id = b.institution_id WHERE b.game_id = ?`).get(g.id);
   const players = db.prepare(`SELECT p.id, p.phone, m.name, m.group_id, EXISTS (SELECT 1 FROM game_players WHERE game_id = $g AND player_id = p.id) AS joined
     FROM players p LEFT JOIN big_players m ON m.game_id = $g AND m.player_id = p.id WHERE p.id IN (${IN_GAME})`).all({ g: g.id })
     .map((p) => ({ id: p.id, name: p.name || autoName(p.phone), phone: String(p.phone).split('#')[0], group_id: p.group_id ?? null, joined: Boolean(p.joined) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'he', { numeric: true }));
   return {
-    id: g.id, name: g.name, status: g.status, capacity: g.capacity, limits: LIMITS, can_share: admin,
+    id: g.id, name: g.name, status: g.status, capacity: g.capacity, limits: LIMITS, ...b,
     questions: db.prepare('SELECT COUNT(*) AS n FROM game_questions WHERE game_id = ?').get(g.id).n,
-    groups: groupsOf(g.id), players, ...(admin ? { editors: editorsOf(g.id) } : {}),
+    groups: groupsOf(g.id), players,
+  };
+}
+
+// ---------- הדמיה: המשחק כמו שהוא עכשיו, למסך ההדמיה (client/src/screen/demoBigGame.jsx) ----------
+function simulation(id) {
+  const g = mustBig(id);
+  const v = view(id);
+  const d = game.gameDetail(id);
+  return {
+    id: g.id, name: g.name, backdrop: d.settings.backdrop || '', logo: d.settings.logo || null, logo_view: d.settings.logo_view || null,
+    groups: v.groups.map((x) => ({ key: `g${x.id}`, name: x.name, color: x.color, file: x.file, logo: String(x.position), players: v.players.filter((p) => p.group_id === x.id).map((p) => p.name) })),
+    chapters: d.chapters.map((c) => ({ number: c.number, title: c.title })),
+    items: d.items.map((it) => ({ chapter: it.chapter, type: it.type, mode: it.mode, question: it.question })),
   };
 }
 
@@ -248,55 +308,56 @@ function sheetData(gameId) {
   return { groups: v.groups.map((x) => x.name), players: v.players.map((p) => ({ ...p, group: names.get(p.group_id) || '' })) };
 }
 
-// ---------- הרשאת עריכה ----------
+// ---------- מי יכול להיכנס לאזור ----------
 const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const fresh = (at) => Date.now() - at < LINK_DAYS * 86400e3;
-const editorsOf = (id) => db.prepare(`SELECT e.id, e.email, e.sent_at, e.joined_at, a.name FROM game_editors e
-  LEFT JOIN accounts a ON a.id = e.account_id WHERE e.game_id = ? ORDER BY e.id`).all(id)
-  .map((e) => ({ id: e.id, email: e.email, name: e.name || '', joined: Boolean(e.joined_at), expired: !e.joined_at && !fresh(e.sent_at) }));
+const membersOf = (id) => db.prepare(`SELECT m.id, m.email, m.sent_at, m.joined_at, a.name FROM institution_members m
+  LEFT JOIN accounts a ON a.id = m.account_id WHERE m.institution_id = ? ORDER BY m.id`).all(id)
+  .map((m) => ({ id: m.id, email: m.email, name: m.name || '', joined: Boolean(m.joined_at), expired: !m.joined_at && !fresh(m.sent_at) }));
 
 // emails → [{ email, token }] לשליחה. כתובת שכבר ברשימה ועוד לא נכנסה – קישור חדש
 function invite(id, emails) {
-  const g = mustBig(id);
+  const a = mustArea(id);
   const list = [...new Set((Array.isArray(emails) ? emails : []).flatMap((x) => String(x).split(/[\s,;]+/)).map(accounts.normEmail).filter(Boolean))];
   if (!list.length) throw new GameError('כתבו כתובת מייל');
   const bad = list.filter((x) => !EMAIL_RE.test(x) || x.length > 200);
   if (bad.length) throw new GameError(`הכתובת לא תקינה: ${bad.join(', ')}`);
   return tx(() => {
-    const have = new Map(db.prepare('SELECT * FROM game_editors WHERE game_id = ?').all(g.id).map((e) => [e.email, e]));
-    if (new Set([...have.keys(), ...list]).size > LIMITS.editors) throw new GameError(`אפשר לשתף עם עד ${LIMITS.editors} כתובות`);
+    const have = new Map(db.prepare('SELECT * FROM institution_members WHERE institution_id = ?').all(a.id).map((e) => [e.email, e]));
+    if (new Set([...have.keys(), ...list]).size > LIMITS.members) throw new GameError(`אפשר לתת כניסה לעד ${LIMITS.members} כתובות`);
     const out = [];
     for (const email of list) {
       if (accounts.byLoginEmail(email)?.role === 'admin') throw new GameError('הכתובת הזו כבר של חשבון הניהול');
       if (have.get(email)?.account_id) continue;
       const token = crypto.randomBytes(24).toString('hex');
-      db.prepare(`INSERT INTO game_editors (game_id, email, token_hash, sent_at) VALUES (?, ?, ?, ?)
-        ON CONFLICT (game_id, email) DO UPDATE SET token_hash = excluded.token_hash, sent_at = excluded.sent_at`).run(g.id, email, hash(token), Date.now());
+      db.prepare(`INSERT INTO institution_members (institution_id, email, token_hash, sent_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (institution_id, email) DO UPDATE SET token_hash = excluded.token_hash, sent_at = excluded.sent_at`).run(a.id, email, hash(token), Date.now());
       out.push({ email, token });
     }
     return out;
   });
 }
-const uninvite = (gameId, id) => {
-  const e = db.prepare('SELECT * FROM game_editors WHERE id = ? AND game_id = ?').get(Number(id), Number(gameId));
-  if (e) db.prepare('DELETE FROM game_editors WHERE id = ?').run(e.id);
+const uninvite = (areaId, id) => {
+  const e = db.prepare('SELECT * FROM institution_members WHERE id = ? AND institution_id = ?').get(Number(id), Number(areaId));
+  if (e) db.prepare('DELETE FROM institution_members WHERE id = ?').run(e.id);
   return e;
 };
 
 // כניסה מהקישור: רק בחשבון של אותה כתובת מייל. מכאן ההרשאה של החשבון
 function accept(token, account) {
-  const e = db.prepare('SELECT * FROM game_editors WHERE token_hash = ?').get(hash(token || ''));
-  if (e && account.role === 'admin') return e.game_id;
+  const e = db.prepare('SELECT * FROM institution_members WHERE token_hash = ?').get(hash(token || ''));
+  if (e && account.role === 'admin') return e.institution_id;
   if (!e || (e.account_id ? e.account_id !== account.id : !fresh(e.sent_at))) throw notFound('הקישור כבר לא פעיל. בקשו ממי ששלח אותו לשלוח הזמנה חדשה');
-  if (e.account_id) return e.game_id;
+  if (e.account_id) return e.institution_id;
   if (accounts.normEmail(account.email) !== e.email) {
     throw Object.assign(new GameError('ההזמנה נשלחה לכתובת מייל אחרת. היכנסו עם הכתובת שאליה הגיע המייל'), { status: 403 });
   }
-  db.prepare('UPDATE game_editors SET account_id = ?, joined_at = il_now() WHERE id = ?').run(account.id, e.id);
-  return e.game_id;
+  db.prepare('UPDATE institution_members SET account_id = ?, joined_at = il_now() WHERE id = ?').run(account.id, e.id);
+  return e.institution_id;
 }
 
 module.exports = {
-  isBig, create, update, view, listAll, listShared, addGroup, updateGroup, removeGroup, mustGroup, move, split, preview, addPlayers,
-  renamePlayer, removePlayers, sheetData, invite, uninvite, accept, LIMITS,
+  isBig, create, update, view, simulation, addGroup, updateGroup, removeGroup, mustGroup, move, split, preview, addPlayers,
+  renamePlayer, removePlayers, sheetData, LIMITS,
+  createArea, renameArea, removeArea, inArea, area, listAreas, myAreas, invite, uninvite, accept,
 };

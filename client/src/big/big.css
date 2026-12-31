@@ -1,4 +1,4 @@
-/* משחקים מורחבים (big/): קבוצות, שחקנים והרשאות */
+/* משחקים מורחבים (big/): האזורים של המוסדות, קבוצות ושחקנים */
 .gdisc { display: grid; place-items: center; flex: none; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; border: calc(var(--s) * .045 + 1px) solid var(--g);
   background: radial-gradient(circle at 35% 25%, #fff, color-mix(in srgb, var(--g) 26%, #fff)); }
 .gdisc img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -45,6 +45,10 @@
 
 .big-q { display: grid; justify-items: center; gap: 10px; padding: 44px 20px; text-align: center; }
 .big-q :is(h2, p) { margin: 0; }
+.big-access { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.big-access :is(select, input) { width: auto; }
+.big-access small { flex-basis: 100%; color: var(--burgundy); font-size: .95rem; }
+.big .my-games + .big-editors, .big .games-empty + .big-editors { margin-top: 28px; }
 .big-editors form { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .big-editors form input { flex: 1 1 240px; text-align: left; }
 .big-editors ul { margin: 20px 0 0; padding: 0; list-style: none; }
@@ -54,7 +58,9 @@
 .big-editors li small { color: var(--muted); font-size: .92rem; }
 .big-who { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .big-who span + span::before { content: ' · '; }
-.mine-games + .mine-games { margin-top: 34px; }
+.area-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 28px; }
+.area-link :is(h2, p) { margin: 0; }
+.area-link p { color: var(--muted); }
 .big-card button.mg-edit { border: 0; font: inherit; cursor: pointer; }
 .big-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
@@ -89,8 +95,6 @@
 .up-bad li { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 8px 2px; border-top: 1px solid var(--line); }
 
 @media (max-width: 700px) {
-  .big-tabs { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
-  .big-tabs.is-three { grid-template-columns: repeat(3, 1fr); }
   .big-groups { grid-template-columns: 1fr 1fr; gap: 12px; }
   .big-add { grid-template-columns: 1fr 1fr; }
   .big-add label:first-child { grid-column: 1 / -1; }

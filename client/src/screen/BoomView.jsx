@@ -1,3 +1,4 @@
+import { squadName, squadMark } from './squads.js';
 import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
@@ -242,7 +243,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
               <b>{winner.name}</b>
               <span>
                 {squads ? 'פגע/ה בבום' : boom.final === false ? 'ניצח/ה בבום' : 'מנצח/ת בפרק'} · ‎+{fmt(boom.bonus ?? state.game.settings?.boom_bonus ?? 500)}
-                {squads && winner.squad && <> לקבוצת ה{winner.squad.name} {winner.squad.logo}</>}
+                {squads && winner.squad && <> ל{squadName(winner.squad)} {squadMark(winner.squad)}</>}
               </span>
               {boom.final === false && state.stage === 'boom_end' && state.next_item?.same_chapter && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
             </div>

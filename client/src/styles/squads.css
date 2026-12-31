@@ -31,6 +31,34 @@
 .sq-logo.is-big { --lg: 5.2rem; }
 .sq-logo.is-huge { --lg: 11rem; }
 
+/* קבוצה של מוסד: תמונה או מספר במקום הלוגו */
+.sq-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.sq-num { font: 800 .82em/1 var(--body); color: #fff; }
+
+/* הסרגל של הדמיית משחק של מוסד (demoBigGame.jsx): שטח משלו מתחת למסך. הגבהים – גם ב-screen/hooks.js */
+html.sx-has-bar { --bar: 58px; }
+html.sx-html.sx-has-bar { font-size: min(.83333vw, calc((100vh - var(--bar)) * .0148148)); }
+html.sx-has-bar .sx-root { bottom: var(--bar); }
+.big-demo-bar { position: fixed; inset: auto 0 0; z-index: 100; display: flex; justify-content: center; align-items: center; gap: 8px; height: var(--bar); padding: 0 14px; background: #101B30; color: #F3EFE6; font: 500 16px/1.3 '7boom Icons', 'Assistant', 'Arial', sans-serif; }
+.big-demo-bar :is(button, a, select) { min-height: 38px; padding: 5px 14px; border: 0; border-radius: 999px; background-color: rgba(255, 255, 255, .1); color: inherit; font: inherit; text-decoration: none; cursor: pointer; transition: background-color .25s; }
+.big-demo-bar :is(button, a, select):hover { background-color: rgba(255, 255, 255, .2); }
+.big-demo-bar a { display: grid; place-items: center; }
+.big-demo-bar .is-main { min-width: 84px; font-weight: 700; }
+.big-demo-bar button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentcolor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.big-demo-bar select { width: 250px; }
+.big-demo-bar option { color: #14203A; }
+.big-demo-bar > span { padding-inline: 8px; color: #C9D3E6; }
+.big-turn { display: none; }
+@media (max-width: 1000px) { .big-demo-bar > span { display: none; } }
+@media (max-width: 760px) {
+  html.sx-has-bar { --bar: 104px; }
+  .big-demo-bar { flex-wrap: wrap; align-content: center; gap: 6px; font-size: 15px; }
+  .big-demo-bar select { order: 1; width: min(100%, 330px); }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .big-turn { display: block; position: fixed; inset: auto 0 calc(var(--bar) + 18px); z-index: 99; margin: 0; text-align: center; color: #DCE4F2; font: 500 17px/1.4 'Assistant', 'Arial', sans-serif; }
+}
+
 /* ---------- לוח "הקבוצות בגמר" (בפאנל של הבום) ---------- */
 .sq-bb { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .6rem; }
 .sq-bb-h { flex: none; font-size: 1.9rem; font-weight: 800; color: #FFE3A3; }
@@ -335,6 +363,7 @@
 }
 .sq-rhead > .sx-qtext { flex: 1 1 0; min-width: 0; text-align: start; }
 .sq-rhead .sx-qtext.sx-l1 { font-size: 3.2rem; } .sq-rhead .sx-qtext.sx-l2 { font-size: 2.7rem; } .sq-rhead .sx-qtext.sx-l3 { font-size: 2.2rem; }
+.sq-opts:not(.is-mini) > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - .8rem); }
 .sq-opts.is-mini { flex: 0 0 64rem; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .8rem; }
 .sq-opts.is-mini .sx-opt { min-height: 0; height: 3.5rem; font-size: 2rem; gap: .6rem; padding: 0 .5rem 0 .9rem; border-radius: 1rem; border-width: .12rem; animation-delay: calc(var(--i) * 90ms); }
 .sq-opts.is-mini .sx-opt-n { width: 2.6rem; height: 2.6rem; font-size: 1.6rem; }

@@ -21,8 +21,11 @@ export function useBox() {
 }
 
 // גודל rem בפיקסלים – תואם לנוסחה ב-screen.css (html.sx-html)
-const remNow = () => Math.min(window.innerWidth * 0.0083333, window.innerHeight * 0.0148148);
-const vpNow = () => ({ w: window.innerWidth, h: window.innerHeight, rem: remNow() });
+// הדמיה של משחק של מוסד: הסרגל תופס שטח משלו מתחת למסך (sx-has-bar, styles/squads.css) ולא מכסה אותו
+const barH = () => (document.documentElement.classList.contains('sx-has-bar') ? (window.innerWidth <= 760 ? 104 : 58) : 0);
+const highNow = () => window.innerHeight - barH();
+const remNow = () => Math.min(window.innerWidth * 0.0083333, highNow() * 0.0148148);
+const vpNow = () => ({ w: window.innerWidth, h: highNow(), rem: remNow() });
 export function useRem() {
   return useViewport().rem;
 }

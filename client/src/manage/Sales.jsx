@@ -64,7 +64,7 @@ export default function Sales() {
 const ACTION_LABEL = {
   account_block: 'חסימת חשבון', account_unblock: 'שחרור חשבון', reset_link: 'קישור איפוס', password_reset_used: 'שימוש בקישור איפוס',
   grant: 'מתן ידני', product_create: 'חבילה חדשה', product_update: 'עדכון חבילה', product_delete: 'מחיקת חבילה',
-  settings_update: 'עדכון הגדרות', game_share: 'הרשאת עריכה למשחק', game_unshare: 'ביטול הרשאת עריכה', coupon_create: 'קופון חדש', coupon_update: 'עדכון קופון', coupon_delete: 'מחיקת קופון',
+  settings_update: 'עדכון הגדרות', area_invite: 'הזמנה לאזור מוסד', area_uninvite: 'ביטול כניסה לאזור מוסד', area_delete: 'מחיקת אזור מוסד', game_open: 'פתיחת משחק למוסד', coupon_create: 'קופון חדש', coupon_update: 'עדכון קופון', coupon_delete: 'מחיקת קופון',
   coupon_send: 'שליחת קופון במייל', coupon_fail: 'ניסיון קופון כושל', idea_pack_create: 'רשימת רעיונות חדשה', idea_pack_update: 'עדכון רשימת רעיונות',
   idea_pack_delete: 'מחיקת רשימת רעיונות', idea_pack_cover: 'תמונה של משחק מוכן', idea_pack_pricing: 'כרטיס משחק בדף המחירים', blog_order: 'סידור הבלוג', blog_pin: 'המאמר שבראש הבלוג', idea_pack_order: 'סידור הרשימות והמשחקים המוכנים', idea_pack_tags: 'תגיות של משחקים מוכנים', idea_pack_boost: 'הקפצה ופרסום', idea_pack_unboost: 'ביטול הקפצה ופרסום', idea_pack_group: 'כותרת משותפת למשחקים', idea_pack_ungroup: 'ביטול כותרת משותפת', idea_question_create: 'שאלה חדשה ברשימה', idea_question_update: 'עדכון שאלה ברשימה',
   idea_question_delete: 'מחיקת שאלה מרשימה', idea_questions_copy: 'העתקת שאלות לרשימה',
@@ -86,6 +86,7 @@ const TARGET_LINKS = {
   idea_pack: (id) => ['/admin/ideas/' + id, 'רשימת רעיונות'],
   product: () => ['/admin/products', 'חבילה'],
   purchase: () => ['/admin/sales', 'רכישה'],
+  institution: (id) => ['/area/' + id, 'מוסד'],
   game: (id) => ['/admin/games?q=' + id, 'משחק'],
 };
 

@@ -1,3 +1,4 @@
+import { squadName, squadMark } from './squads.js';
 import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import { OwnLogo, QuestionText } from './parts.jsx';
@@ -457,7 +458,7 @@ function Result({ result, points, final, P }) {
             <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /><TeamBadge team={P(pid).team} /></span>
             <b>{P(pid).name}</b>
             <span className="mn-result-pts" dir="ltr">+{pts(share)}</span>
-            {P(pid).squad && <small className="sq-mres-team">לקבוצת ה{P(pid).squad.name} {P(pid).squad.logo}</small>}
+            {P(pid).squad && <small className="sq-mres-team">ל{squadName(P(pid).squad)} {squadMark(P(pid).squad)}</small>}
           </div>
         ))}
       </div>

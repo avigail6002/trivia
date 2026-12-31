@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { boomHeat, pointsFor, speedOf } from '../admin/heat.js';
 import { PER_MAX, finalistsMax, SQUADS, SQUADS_MAX, lettersOf, withFinal, wordHeat } from './squads.js';
 import {
-  MINES_DECK, gaussR, minesAt, mulberry32, numberBoomAt, shuffleR, simMines, simNumberBoom, simWordBoom, wordBoomAt,
+  MINES_DECK, gaussR, minesAt, mulberry32, numberBoomAt, shuffleR, simMines, simNumberBoom, simWordBoom, wordBoard, wordBoomAt,
 } from './demoBooms.js';
 import '../styles/squads.css';
 
@@ -51,14 +51,16 @@ const INTRO_MS = 3400;   // כרטיס "בום!" בכניסה לגמר
 const HIT_LEAD = 1200;   // בשלב "הפגיעה": כמה זמן לפני הפגיעה הוא מתחיל
 // kind – number | word | mines · finalists – ids לפי הסדר · winner – מי פוגע (במוקשים: מי אמור לשרוד)
 // opt: q – שאלה אחרת ({ text, target } / { text, word, decoys, code }) · fail – אף אחד לא מפצח (בום מילה)
+//      deck – שדה מוקשים אחר ({ text, safe, mines }) · qid, no – מזהה ומספר השאלה
 //      teams – { [pid]: 'fire' | 'ice' } במשחק עם קבוצות (תג הקבוצה על שחקני הגמר)
 // מחזיר: משכי השלבים, מי מקבל את הבונוס, ו-at(hit, stepAt, now) – החלק של ה-snapshot ברגע now
 export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
   const n = finalists.length;
-  const qid = 905;
+  const qid = opt.qid || 905;
+  const no = opt.no || 5;
   const teams = opt.teams || null;
   if (kind === 'mines') {
-    const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: 1000 });
+    const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: 1000, deck: opt.deck || MINES_DECK });
     const share = Math.round(sim.points / Math.max(1, sim.survivors.length));
     return {
       kind, sim, liveDur: (INTRO_MS + sim.endAt - 1500) / 1000, hitDur: 1.5 + 2.6 + 9,
@@ -67,7 +69,7 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
         const boardAt = hit ? stepAt + 1500 - sim.endAt : stepAt + INTRO_MS;
         return {
           stage: 'boom', opened_at: boardAt, mines: { ...minesAt(sim, boardAt, now), ...(teams ? { teams } : {}) },
-          question: { id: qid, number: 5, type: 'mines', text: BOOM_Q.mines.text, category: 'הגמר', options: [] },
+          question: { id: qid, number: no, type: 'mines', text: opt.deck?.text || BOOM_Q.mines.text, category: 'הגמר', options: [] },
         };
       },
     };
@@ -79,7 +81,7 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
     ? simWordBoom({ finalists, winner, word: Q.word, decoys: Q.decoys, code: Q.code, seed: seed + 7, hitAt: 40000 + n * 600, fail })
     : simNumberBoom({ finalists, winner, target: Q.target, seed: seed + 7, hitAt: 26000 + n * 700 });
   const board = word ? { tiles: sim.board.tiles, length: sim.board.length, latin: sim.board.latin } : null;
-  const question = { id: qid, number: 5, type: 'boom', base: kind, mode: 'boom', text: Q.text, category: 'הגמר', options: [], unit: Q.unit ?? null, ...(board ? { board } : {}) };
+  const question = { id: qid, number: no, type: 'boom', base: kind, mode: 'boom', text: Q.text, category: 'הגמר', options: [], unit: Q.unit ?? null, ...(board ? { board } : {}) };
   return {
     kind, sim, fail, board, liveDur: (INTRO_MS + sim.hitAt - HIT_LEAD) / 1000, hitDur: 9.5,
     gains: new Map(fail ? [] : [[winner, bonus]]), winners: fail ? [] : [winner], share: bonus,
@@ -97,7 +99,7 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
 }
 
 // ---- השאלות הקבוצתיות (כל שחקן עונה פעם אחת; הניקוד של הקבוצה = הממוצע של החברים בה, מי שלא ענה – 0) ----
-const QS = [
+export const QS = [
   { no: 1, kind: 'choice', sec: 10, text: 'כמה רגליים יש לחרק?', options: [['8', 50], ['6', 100], ['10', 10], ['4', 30]] },
   { no: 2, kind: 'poll', voteSec: 8, sec: 10, text: 'מה הכי כיף בחנוכה?', options: ['סופגניות', 'לביבות', 'הדלקת נרות', 'סביבון'], weights: [36, 17, 35, 12], ask: 1 },
   { no: 3, kind: 'number', sec: 12, text: 'כמה דקות יש ביממה?', answer: 1440, unit: 'דקות' },
@@ -110,7 +112,7 @@ const pick1 = (weights, R) => {
 };
 
 // תגובה של כל שחקן: { at (ms מפתיחת השאלה), acc (0–1), pts, value }
-function simQ(def, players, skill, R) {
+export function simQ(def, players, skill, R) {
   const timeOf = (s, sec) => Math.round(1000 + (sec * 1000 - 1900) * Math.pow(R(), 1.35 - s * 0.7));
   const skip = (s) => R() < 0.03 + (1 - s) * 0.09;
   const resp = new Map();
@@ -119,7 +121,7 @@ function simQ(def, players, skill, R) {
     resp.set(p.id, { at, acc, value, pts: Math.round(pointsFor(acc, speedOf(at, def.sec), 200)) });
   };
   if (def.kind === 'choice') {
-    const right = def.options.findIndex((o) => o[1] === 100);
+    const right = def.options.reduce((b, o, i) => (o[1] > def.options[b][1] ? i : b), 0);
     players.forEach((p) => {
       const s = skill.get(p.id);
       if (skip(s)) return;
@@ -154,12 +156,13 @@ function simQ(def, players, skill, R) {
     });
     return { resp };
   }
-  // מילה: 9 אותיות על הלוח, מקישים את מספרי האותיות לפי הסדר
+  // מילה: 9 אותיות על הלוח, מקישים את מספרי האותיות לפי הסדר (own – שאלה אמיתית, גם באנגלית ועם קוד משלה)
   const letters = lettersOf(def.word);
   const uniq = [...new Set(letters)];
   const extra = [...new Set(lettersOf(def.decoys))].filter((l) => !uniq.includes(l)).slice(0, 9 - uniq.length);
-  const tiles = shuffleR([...uniq, ...extra], R);
-  const ans = letters.map((l) => tiles.indexOf(l));
+  const own = def.own ? wordBoard(def.word, def.decoys, R, def.code) : null;
+  const tiles = own ? own.tiles : shuffleR([...uniq, ...extra], R);
+  const ans = own ? own.ans : letters.map((l) => tiles.indexOf(l));
   players.forEach((p) => {
     const s = skill.get(p.id);
     if (skip(s)) return;
@@ -170,7 +173,7 @@ function simQ(def, players, skill, R) {
 }
 
 // התוצאה של קבוצה בשאלה – למסלולי החשיפה
-function teamResult(def, sim, squad, ms) {
+export function teamResult(def, sim, squad, ms) {
   const rs = ms.map((p) => sim.resp.get(p.id));
   const got = rs.filter(Boolean);
   const n = Math.max(1, ms.length);

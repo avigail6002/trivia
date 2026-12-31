@@ -48,14 +48,23 @@ function mustOwnGame(req, id) {
 }
 
 // מי שקיבל הרשאת עריכה למשחק מורחב (services/bigGames.js)
-const isEditor = (accountId, gameId) => Boolean(db.prepare('SELECT 1 FROM game_editors WHERE game_id = ? AND account_id = ?').get(Number(gameId), accountId));
+// שייך לאזור של המוסד, והמנהלת פתחה את המשחק (ועוד לא עבר התאריך שקבעה)
+const isEditor = (accountId, gameId) => Boolean(db.prepare(`SELECT 1 FROM big_games b JOIN institution_members m ON m.institution_id = b.institution_id
+  WHERE b.game_id = ? AND m.account_id = ? AND b.open = 1 AND (b.open_until IS NULL OR b.open_until >= date(il_now()))`).get(Number(gameId), accountId));
 
-// המשחק, אם החשבון רשאי לערוך אותו: הבעלים, המנהלת, או מי שקיבל הרשאת עריכה (רק עריכה – לא הפעלה, מחיקה או תוצאות)
+// המשחק, אם החשבון רשאי לערוך אותו: הבעלים, המנהלת, או המוסד שהמשחק פתוח לו (רק עריכה – לא הפעלה, מחיקה או תוצאות)
 function mustEditGame(req, id) {
-  if (!isEditor(req.account.id, id)) return mustOwnGame(req, id);
+  if (!isEditor(req.account.id, id)) {
+    // היה פתוח והתאריך עבר: מי שבאמצע עריכה צריך להבין למה זה נעצר
+    if (!isAdmin(req) && db.prepare(`SELECT 1 FROM big_games b JOIN institution_members m ON m.institution_id = b.institution_id
+      WHERE b.game_id = ? AND m.account_id = ? AND b.open = 1`).get(Number(id), req.account.id)) {
+      throw Object.assign(new Error('העריכה של המשחק נסגרה. אפשר לבקש לפתוח אותה שוב'), { status: 403 });
+    }
+    return mustOwnGame(req, id);
+  }
   return db.prepare('SELECT * FROM games WHERE id = ?').get(Number(id));
 }
-// לאיזה מאגר נכנסת שאלה שנוספה מתוך עורך המשחק: של בעל המשחק. מי שרק קיבל הרשאת עריכה – למאגר שלו
+// לאיזה מאגר נכנסת שאלה שנוספה מתוך עורך המשחק: של בעל המשחק. מי שנכנס מאזור של מוסד – למאגר שלו
 function bankOwner(req, gameId) {
   const g = mustEditGame(req, gameId);
   return isAdmin(req) || g.owner_id === req.account.id ? g.owner_id : req.account.id;

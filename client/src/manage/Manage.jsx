@@ -23,7 +23,7 @@ const GROUPS = [
   {
     key: 'games', icon: '🎮', label: 'משחקים', pages: [
       { to: '/admin/ideas', label: 'משחקים מוכנים' },
-      { to: '/admin/big', label: 'משחקים מורחבים' },
+      { to: '/admin/big', label: 'מוסדות' },
       { to: '/admin/games', label: 'משחקי לקוחות' },
       { to: '/admin/flow', label: 'מהלך השאלות' },
       // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)

@@ -1,4 +1,4 @@
-// משחקים מורחבים: יצירה ושיתוף, הרשאות, קבוצות, תמונות, אקסל עם קבוצות והפרדה בין מוסדות.
+// משחקים מורחבים: אזור לכל מוסד, פתיחת משחק עד תאריך, הדמיה, הרשאות, קבוצות, תמונות, אקסל עם קבוצות והפרדה בין מוסדות.
 // מסד זמני ופורט 3987. הפעלה: node tests/big-games.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -43,48 +43,77 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   check('accounts ready', ed.res.status < 300 && other.res.status < 300, ed.res);
 
   // ---------- יצירה: רק המנהלת, רק מעל 100 ----------
-  let r = await ed.post('/api/big', { name: 'x', capacity: 300, groups: 6 });
+  let r = await ed.post('/api/institutions', { name: 'x' });
+  check('customer cannot create an area', r.status === 403, r);
+  const I = (await admin.post('/api/institutions', { name: 'תלמוד תורה' })).data.id;
+  const J = (await admin.post('/api/institutions', { name: 'מוסד אחר' })).data.id;
+  const area = `/api/institutions/${I}`;
+  r = await ed.post('/api/big', { institution_id: I, name: 'x', capacity: 300, groups: 6 });
   check('customer cannot create a big game', r.status === 403, r);
   for (const [cap, groups] of [[100, 6], [1001, 6], [300, 1], [300, 13]]) {
-    r = await admin.post('/api/big', { name: 'x', capacity: cap, groups });
+    r = await admin.post('/api/big', { institution_id: I, name: 'x', capacity: cap, groups });
     check(`bad size ${cap}/${groups} refused`, r.status === 400, r);
   }
-  r = await admin.post('/api/big', { name: 'ערב המוסד', capacity: 300, groups: 6 });
+  check('a game needs an area', (await admin.post('/api/big', { name: 'x', capacity: 300, groups: 6 })).status === 404);
+  r = await admin.post('/api/big', { institution_id: I, name: 'ערב המוסד', capacity: 300, groups: 6 });
   const A = r.data.id;
   const url = `/api/big/${A}`;
   let v = (await admin.get(url)).data;
   check('created with 6 groups, distinct colours, neutral screen', v.groups.length === 6 && new Set(v.groups.map((g) => g.color)).size === 6
     && (await admin.get(`/api/games/${A}`)).data.settings.backdrop === 'silk', v);
-  const B = (await admin.post('/api/big', { name: 'מוסד אחר', capacity: 101, groups: 2 })).data.id;
+  const B = (await admin.post('/api/big', { institution_id: J, name: 'מוסד אחר', capacity: 101, groups: 2 })).data.id;
   check('not in the regular list', !(await admin.get('/api/games')).data.some((g) => g.id === A || g.id === B));
 
-  // ---------- שיתוף ----------
-  r = await admin.post(`${url}/editors`, { emails: ['bad'] });
+  const C = (await admin.post('/api/big', { institution_id: I, name: 'משחק שני', capacity: 200, groups: 4 })).data.id;
+  const open = (id, o, until = '') => admin.put(`/api/big/${id}`, { open: o, open_until: until });
+  const dayAt = (n) => db.prepare("SELECT date(il_now(), ? || ' days') AS d").get(String(n)).d;
+
+  // ---------- הזמנה לאזור ----------
+  r = await admin.post(`${area}/members`, { emails: ['bad'] });
   check('bad email refused', r.status === 400, r);
-  r = await admin.post(`${url}/editors`, { emails: ['School@Test.local, second@test.local'] });
+  r = await admin.post(`${area}/members`, { emails: ['School@Test.local, second@test.local'] });
   check('two invitations', r.data.links?.length === 2, r);
   const token = tokenOf(r);
-  check('token is not stored or logged', !JSON.stringify(db.prepare('SELECT * FROM game_editors').all()).includes(token)
+  check('token is not stored or logged', !JSON.stringify(db.prepare('SELECT * FROM institution_members').all()).includes(token)
     && !JSON.stringify(db.prepare('SELECT * FROM mail_log').all()).includes(token));
-  check('invited but did not open the link: no access', (await ed.get(url)).status === 404 && (await ed.get('/api/big')).data.length === 0);
-  check('another account cannot use the link', (await other.post('/api/big/accept', { token })).status === 403);
-  check('wrong token', (await ed.post('/api/big/accept', { token: 'zz' })).status === 404);
-  r = await ed.post('/api/big/accept', { token });
-  check('right account gets in', r.status === 200 && r.data.id === A, r);
-  check('link works again for the same account only', (await ed.post('/api/big/accept', { token })).status === 200 && (await other.post('/api/big/accept', { token })).status === 404);
-  check('shared list', (await ed.get('/api/big')).data.map((g) => g.id).join() === String(A));
-  r = (await admin.post(`${url}/editors`, { emails: ['late@test.local'] }));
-  db.prepare("UPDATE game_editors SET sent_at = 0 WHERE email = 'late@test.local'").run();
+  check('invited but did not open the link: no access', (await ed.get(area)).status === 404 && (await ed.get(url)).status === 404 && (await ed.get('/api/institutions')).data.length === 0);
+  check('another account cannot use the link', (await other.post('/api/institutions/accept', { token })).status === 403);
+  check('wrong token', (await ed.post('/api/institutions/accept', { token: 'zz' })).status === 404);
+  r = await ed.post('/api/institutions/accept', { token });
+  check('right account gets in', r.status === 200 && r.data.id === I, r);
+  check('link works again for the same account only', (await ed.post('/api/institutions/accept', { token })).status === 200 && (await other.post('/api/institutions/accept', { token })).status === 404);
+  check('their area in the list', (await ed.get('/api/institutions')).data.map((x) => x.id).join() === String(I));
+  check('other areas are closed', (await ed.get(`/api/institutions/${J}`)).status === 404 && (await other.get(area)).status === 404);
+
+  // ---------- המנהלת פותחת כל משחק בנפרד ----------
+  r = await ed.get(area);
+  check('a closed game is not shown and not reachable', r.data.games.length === 0 && !r.data.members && (await ed.get(url)).status === 404 && (await ed.get(`/api/games/${A}`)).status === 404, r);
+  check('bad dates refused', (await open(A, true, '2026-02-30')).status === 400 && (await open(A, true, 'x')).status === 400 && (await open(A, true, dayAt(-1))).status === 400);
+  r = await open(A, true, dayAt(0));
+  check('open until today, included', r.data.access === 'open' && r.data.open_until === dayAt(0) && (await ed.get(url)).status === 200, r);
+  r = await ed.get(area);
+  check('only the open game is shown', r.data.games.map((g) => g.id).join() === String(A) && r.data.games[0].groups === 6 && r.data.admin === false, r);
+  check('the second game stays closed', (await ed.get(`/api/big/${C}`)).status === 404 && (await ed.get(`/api/big/${C}/simulation`)).status === 404);
+  db.prepare('UPDATE big_games SET open_until = ? WHERE game_id = ?').run(dayAt(-1), A);
+  r = await ed.get(area);
+  check('after the date: seen, without details', r.data.games[0]?.access === 'expired' && !('players' in r.data.games[0]), r);
+  for (const [m, u] of [['GET', url], ['POST', `${url}/groups`], ['GET', `${url}/simulation`], ['PUT', `/api/games/${A}`]]) {
+    r = await ed.api(m, u, m === 'GET' ? undefined : {});
+    check(`after the date: ${m} ${u.replace(/\d+/g, 'N')} is closed`, r.status === 403 && /נסגרה/.test(r.data.error), r);
+  }
+  check('extending opens it again', (await open(A, true, dayAt(10))).data.access === 'open' && (await ed.get(url)).status === 200);
+  r = (await admin.post(`${area}/members`, { emails: ['late@test.local'] }));
+  db.prepare("UPDATE institution_members SET sent_at = 0 WHERE email = 'late@test.local'").run();
   const late = await signup('late@test.local');
-  check('expired invitation', (await late.post('/api/big/accept', { token: tokenOf(r) })).status === 404);
+  check('expired invitation', (await late.post('/api/institutions/accept', { token: tokenOf(r) })).status === 404);
 
   // ---------- מה מותר לעורך ----------
   v = (await ed.get(url)).data;
-  check('editor view has no editors list', v.id === A && !v.editors && v.can_share === false, v);
+  check('the game says where it belongs', v.id === A && v.institution === 'תלמוד תורה' && !JSON.stringify(v).includes('second@test.local'), v);
   r = await ed.get(`/api/games/${A}`);
   check('game detail: no join code or screen key', r.status === 200 && r.data.join_code === null && !('screen_key' in r.data) && r.data.big, r.data);
   const denied = [
-    ['GET', `/api/big/${B}`], ['PUT', url, { name: 'z' }], ['POST', `${url}/editors`, { emails: ['a@b.co'] }], ['DELETE', `${url}/editors/1`],
+    ['GET', `/api/big/${B}`], ['PUT', url, { open: true, open_until: '' }], ['PUT', area, { name: 'z' }], ['DELETE', area], ['POST', `${area}/members`, { emails: ['a@b.co'] }], ['DELETE', `${area}/members/1`],
     ['DELETE', `/api/games/${A}`], ['POST', `/api/games/${A}/start`], ['POST', `/api/games/${A}/reset`], ['GET', `/api/games/${A}/report`],
     ['GET', `/api/games/${A}/runs`], ['POST', `/api/games/${A}/players`, { players: [] }], ['GET', `/api/players?game=${A}`], ['GET', `/api/games/${B}`],
   ];
@@ -92,7 +121,7 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
     r = await ed.api(m, u, b);
     check(`editor denied: ${m} ${u.replace(/\d+/g, 'N')}`, r.status === 403 || r.status === 404, r);
   }
-  for (const [m, u] of [['GET', url], ['POST', `${url}/groups`], ['GET', `${url}/players.xlsx?list=1`], ['POST', `${url}/players/split`], ['GET', `/api/games/${A}`], ['PUT', `/api/games/${A}`]]) {
+  for (const [m, u] of [['GET', url], ['GET', `${url}/simulation`], ['POST', `${url}/groups`], ['GET', `${url}/players.xlsx?list=1`], ['POST', `${url}/players/split`], ['GET', `/api/games/${A}`], ['PUT', `/api/games/${A}`]]) {
     check(`stranger denied: ${m} ${u.replace(/\d+/g, 'N')}`, (await other.api(m, u, m === 'GET' ? undefined : {})).status === 404);
   }
 
@@ -176,8 +205,15 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   r = await ed.del(`${url}/groups/${v.groups[5].id}`);
   check('deleting a group keeps its players', r.data.players.length === 300 && r.data.groups.length === 5 && r.data.groups.map((g) => g.position).join() === '1,2,3,4,5');
 
+  // ---------- הדמיה ----------
+  r = await ed.get(`${url}/simulation`);
+  check('simulation: the real groups, players and questions', r.data.groups.length === 5 && r.data.groups[0].name === 'הנשרים' && r.data.groups[0].color === '#112233'
+    && r.data.groups[0].players.length === 49 && r.data.items.length === 2 && r.data.items[0].question.options[0].percent === 100, r.data);
+  check('simulation: no phones and no join code', !/05\d{8}/.test(JSON.stringify(r.data)) && !('join_code' in r.data));
+
   // ---------- הפרדה בין מוסדות: אותו מספר בשני משחקים ----------
-  await admin.post(`/api/big/${B}/editors`, { emails: ['other@test.local'] }).then((x) => other.post('/api/big/accept', { token: tokenOf(x) }));
+  await open(B, true);
+  await admin.post(`/api/institutions/${J}/members`, { emails: ['other@test.local'] }).then((x) => other.post('/api/institutions/accept', { token: tokenOf(x) }));
   r = await other.post(`/api/big/${B}/players`, { players: [{ name: 'שם אחר לגמרי', phone: ph(1000) }] });
   check('same phone in another institution', r.status === 200 && r.data.view.players[0].name === 'שם אחר לגמרי', r);
   check('the first institution keeps its name', (await ed.get(url)).data.players.find((p) => p.phone === ph(1000)).name === 'שחקן 1');
@@ -191,14 +227,21 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   check('customer game still refused over the limit path', (await other.get(`/api/big/${A}`)).status === 404);
   const before = JSON.stringify((await admin.get(url)).data);
   await admin.del(`/api/games/${A}`);
-  check('deleted', (await ed.get(url)).status === 404 && (await ed.get('/api/big')).data.length === 0);
-  const arc = (await admin.get('/api/admin/archive?tab=game')).data.items?.[0];
+  check('deleted', (await ed.get(url)).status === 404 && (await ed.get(area)).data.games.length === 0);
+  await admin.del(`/api/games/${C}`);
+  r = await admin.del(area);
+  check('an area with games in the archive is kept', r.status === 400 && /ארכיון/.test(r.data.error), r);
+  const arc = (await admin.get('/api/admin/archive?tab=game')).data.items?.find((x) => x.ref_id === A);
   r = await admin.post('/api/admin/archive/restore', { ids: [arc?.id] });
-  check('restored with groups, players and editors', JSON.stringify((await admin.get(url)).data) === before && (await ed.get(url)).status === 200, r);
-  const e = (await admin.get(url)).data.editors.find((x) => x.email === 'school@test.local');
-  await admin.del(`${url}/editors/${e.id}`);
-  check('removed editor is out, and the old link is dead', (await ed.get(url)).status === 404 && (await ed.get(`/api/games/${A}`)).status === 404
-    && (await ed.post('/api/big/accept', { token })).status === 404);
+  check('restored with groups, players and access', JSON.stringify((await admin.get(url)).data) === before && (await ed.get(url)).status === 200, r);
+  check('an area with games is kept', (await admin.del(area)).status === 400);
+  await open(A, false);
+  check('closing hides it again', (await ed.get(url)).status === 404 && (await ed.get(area)).data.games.length === 0);
+  await open(A, true);
+  const e = (await admin.get(area)).data.members.find((x) => x.email === 'school@test.local');
+  await admin.del(`${area}/members/${e.id}`);
+  check('a removed member is out, and the old link is dead', (await ed.get(url)).status === 404 && (await ed.get(`/api/games/${A}`)).status === 404
+    && (await ed.post('/api/institutions/accept', { token })).status === 404);
 
   const bad = results.filter((x) => !x).length;
   console.log(`\n${results.length - bad}/${results.length}`);

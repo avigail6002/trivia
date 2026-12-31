@@ -1,6 +1,6 @@
 // הכתובות של האזור הפרטי: דפי הלקוח ישר על הכתובת הראשית (‎/games, ‎/account…), ו-‎/admin – לניהול המערכת בלבד.
 // משמש את services/seo.js (noindex), את services/boot.js, ואת ההפניות מהכתובות הישנות (server.js)
-const AREA = ['/games', '/questions', '/ideas', '/players', '/host', '/guide', '/account', '/tickets', '/take', '/big', '/share'];
+const AREA = ['/games', '/questions', '/ideas', '/players', '/host', '/guide', '/account', '/tickets', '/take', '/big', '/share', '/area'];
 const under = (path, base) => path === base || path.startsWith(`${base}/`);
 const isArea = (path) => AREA.some((a) => under(path, a));
 const isAdmin = (path) => under(path, '/admin');

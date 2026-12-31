@@ -48,7 +48,7 @@ const hostSnapshot = (req) => {
   return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra, waiting: roster.waiting(gameId(req)) };
 };
 const detail = (req, id) => {
-  // הרשאת עריכה בלבד: בלי קוד ההצטרפות, מפתח המסך ופרטי החבילה
+  // המוסד: בלי קוד ההצטרפות, מפתח המסך ופרטי החבילה
   if (byEditor(req, id)) return { ...game.gameDetail(id), join_code: null, big: true, editor: true };
   const extra = ownerFields(req, id);
   const d = { ...game.gameDetail(id), ...extra };
@@ -56,7 +56,7 @@ const detail = (req, id) => {
   return extra.locked ? { ...d, join_code: null } : d;
 };
 
-// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404). מי שקיבל הרשאת עריכה – רק קריאה ושמירה של המשחק עצמו
+// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404). המוסד – רק קריאה ושמירה של המשחק עצמו
 const byEditor = (req, id) => !isAdmin(req) && isEditor(req.account.id, id) && game.mustGame(id).owner_id !== req.account.id;
 router.param('id', (req, res, next, id) => {
   try {

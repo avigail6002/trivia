@@ -3,18 +3,19 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Loading from '../components/Loading.jsx';
+import { fmtValid } from '../components/format.js';
 import { useToast } from '../components/Toast.jsx';
 import GroupDisc from './GroupDisc.jsx';
 import GroupDialog from './GroupDialog.jsx';
 import Players from './Players.jsx';
-import Editors from './Editors.jsx';
+import Access from './Access.jsx';
 import './big.css';
 
 // כמה קבוצות בשורה, כך שהשורות יוצאות מלאות
 const COLS = { 2: 2, 3: 3, 5: 5, 6: 3, 9: 3, 10: 5 };
 const people = (n) => (n === 0 ? 'עוד אין שחקנים' : n === 1 ? 'שחקן אחד' : `${n} שחקנים`);
 
-// הכנת משחק מורחב: קבוצות ← שחקנים ← שאלות. המנהלת, ומי שקיבל ממנה הרשאת עריכה
+// הכנת משחק מורחב: קבוצות ← שחקנים ← שאלות. המנהלת, והמוסד כל עוד המשחק פתוח לו
 export default function BigGame() {
   const { id } = useParams();
   const { isAdmin } = useAuth();
@@ -34,7 +35,6 @@ export default function BigGame() {
     ['groups', 'קבוצות', `${g.groups.length} קבוצות`],
     ['players', 'שחקנים', g.players.length ? `${g.players.length} מתוך ${g.capacity}` : 'עוד אין שחקנים'],
     ['questions', 'שאלות', g.questions === 1 ? 'שאלה אחת' : g.questions ? `${g.questions} שאלות` : 'עוד אין שאלות'],
-    ...(g.can_share ? [['editors', 'הרשאות', g.editors.length === 1 ? 'עורך אחד' : g.editors.length ? `${g.editors.length} עורכים` : 'רק אצלך']] : []),
   ];
   const tab = tabs.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'groups';
   const go = (k) => setParams(k === 'groups' ? {} : { tab: k }, { replace: true });
@@ -46,13 +46,18 @@ export default function BigGame() {
     <div className="big">
       <div className="page-head">
         <div>
-          <p className="crumbs">{isAdmin ? <Link to="/admin/big">משחקים מורחבים</Link> : <Link to="/games">משחקים</Link>} ‹</p>
+          <p className="crumbs"><Link to={g.institution_id ? `/area/${g.institution_id}` : '/admin/big'}>{g.institution || 'מוסדות'}</Link> ‹</p>
           <h1>{g.name}</h1>
+          {!isAdmin && g.open_until && <p className="subtitle">פתוח לעריכה עד {fmtValid(g.open_until)}</p>}
+        </div>
+        <div className="actions">
+          {isAdmin && <Access game={g} onChange={setG} />}
+          <a className="btn btn-primary" href={`/screen/big-${g.id}`}>▶ הדמיה</a>
         </div>
       </div>
       {locked && <div className="alert alert-info">המשחק כבר התחיל, ולכן אפשר רק לצפות.</div>}
 
-      <nav className={`big-tabs ${tabs.length === 3 ? 'is-three' : ''}`} aria-label="שלבי ההכנה">
+      <nav className="big-tabs" aria-label="שלבי ההכנה">
         {tabs.map(([k, label, note]) => (
           <button key={k} type="button" aria-current={k === tab ? 'step' : undefined} onClick={() => go(k)}><b>{label}</b><small>{note}</small></button>
         ))}
@@ -84,7 +89,6 @@ export default function BigGame() {
           <Link className="btn btn-primary" to={`/games/${g.id}/edit`}>{g.questions ? 'עריכת השאלות' : 'בחירת שאלות'}</Link>
         </section>
       )}
-      {tab === 'editors' && <Editors game={g} onChange={setG} />}
 
       <GroupDialog gameId={g.id} group={edit} canRemove={g.groups.length > 2} onClose={() => setEdit(null)} onSaved={(v) => { setG(v); setEdit(null); toast('נשמר'); }} />
     </div>
@@ -101,7 +105,7 @@ export function ShareLink() {
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    api('/api/big/accept', { method: 'POST', body: { token } }).then((r) => navigate(`/big/${r.id}`, { replace: true })).catch(setError);
+    api('/api/institutions/accept', { method: 'POST', body: { token } }).then((r) => navigate(`/area/${r.id}`, { replace: true })).catch(setError);
   }, [token, navigate]);
   if (!error) return <Loading />;
   return (

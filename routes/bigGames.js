@@ -1,4 +1,4 @@
-// משחקים מורחבים (services/bigGames.js): יצירה ושיתוף – המנהלת בלבד; קבוצות ושחקנים – גם מי שקיבל הרשאת עריכה
+// משחקים מורחבים (services/bigGames.js): יצירה ופתיחה למוסד – המנהלת בלבד; קבוצות, שחקנים והדמיה – גם מי ששייך לאזור של המוסד
 const express = require('express');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -8,12 +8,11 @@ const { BRAND_DIR } = require('../db');
 const { imageInfo } = require('../services/imageInfo');
 const rl = require('../services/rateLimit');
 const big = require('../services/bigGames');
-const mailer = require('../services/mailer');
 const audit = require('../services/audit');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const playerSheet = require('../services/playerSheet');
-const { isAdmin, mustEditGame, requireAdmin } = require('../middleware/auth');
+const { mustEditGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const fail = (res, err) => {
@@ -22,16 +21,10 @@ const fail = (res, err) => {
 };
 const handle = (fn) => async (req, res) => { try { res.json((await fn(req)) ?? { ok: true }); } catch (err) { fail(res, err); } };
 const gid = (req) => Number(req.params.id);
-const view = (req) => big.view(gid(req), { admin: isAdmin(req) });
+const view = (req) => big.view(gid(req));
 const log = (req, action, details) => audit.log(req.account, action, `game:${req.params.id}`, details);
 
-router.get('/', handle((req) => (isAdmin(req) ? big.listAll() : big.listShared(req.account.id))));
 router.post('/', requireAdmin, handle((req) => ({ id: big.create(req.body || {}, req.account) })));
-// כניסה מקישור ההזמנה
-router.post('/accept', handle((req) => {
-  if (!rl.hit('big-accept', req.account.id, 30, 3600e3)) throw Object.assign(new Error('יותר מדי ניסיונות. נסו שוב מאוחר יותר'), { status: 429 });
-  return { id: big.accept(req.body?.token, req.account) };
-}));
 
 router.param('id', (req, res, next, id) => {
   try {
@@ -42,7 +35,13 @@ router.param('id', (req, res, next, id) => {
 });
 
 router.get('/:id', handle(view));
-router.put('/:id', requireAdmin, handle((req) => { big.update(gid(req), req.body || {}); return view(req); }));
+router.get('/:id/simulation', handle((req) => big.simulation(gid(req))));
+router.put('/:id', requireAdmin, handle((req) => {
+  big.update(gid(req), req.body || {});
+  const v = view(req);
+  if (req.body?.open !== undefined) log(req, 'game_open', { name: v.name, open: Boolean(req.body.open), until: v.open_until });
+  return v;
+}));
 
 // ---------- קבוצות ----------
 router.post('/:id/groups', handle((req) => { const id = big.addGroup(gid(req), req.body || {}); return { ...view(req), new_id: id }; }));
@@ -88,23 +87,5 @@ router.get('/:id/players.xlsx', (req, res) => {
   } catch (err) { fail(res, err); }
 });
 router.post('/:id/players/parse', sheetUpload, handle((req) => big.preview(gid(req), playerSheet.parsePlayers(req.file.buffer, { max: big.LIMITS.max }))));
-
-// ---------- מי יכול לערוך (המנהלת בלבד) ----------
-// { emails } → שולח לכל כתובת קישור אישי. links – לשליחה בעצמך, אם המייל לא יצא
-router.post('/:id/editors', requireAdmin, handle(async (req) => {
-  const list = big.invite(gid(req), req.body?.emails);
-  const { name } = view(req);
-  const links = await Promise.all(list.map(async ({ email, token }) => {
-    const r = await mailer.sendGameShare(email, name, token, req.account.id);
-    return { email, url: mailer.shareUrl(token), sent: Boolean(r.ok) };
-  }));
-  if (list.length) log(req, 'game_share', { emails: list.map((x) => x.email) });
-  return { links, view: view(req) };
-}));
-router.delete('/:id/editors/:editor', requireAdmin, handle((req) => {
-  const e = big.uninvite(gid(req), req.params.editor);
-  if (e) log(req, 'game_unshare', { email: e.email });
-  return view(req);
-}));
 
 module.exports = router;

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { useGameState } from '../live.js';
 import { lazyPage } from '../lazyPage.jsx';
-import { RequireAdmin } from '../auth.jsx';
+import { RequireAdmin, RequireAuth } from '../auth.jsx';
 import ScreenStage from '../screen/ScreenStage.jsx';
 import DemoBar from '../screen/DemoBar.jsx';
 import ScreenRemote from '../screen/ScreenRemote.jsx';
@@ -31,6 +31,8 @@ const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
 // הרעיון הראשון של "אש נגד קרח" (מירוץ: מנחשים שוב ושוב, פגיעה מנצחת) – עצמאית, בלי שרת. החוק בפועל – demo-fireice
 const FireIceDemo = lazyPage(() => import('../screen/FireIceDemo.jsx'));
 // /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
+// /screen/big-<מספר> – הדמיה של משחק מורחב, עם הקבוצות, השחקנים והשאלות שלו (מי שיכול לערוך אותו)
+const BigDemo = lazyPage(() => import('../screen/demoBigGame.jsx'));
 const Reel = lazyPage(() => import('../screen/Reel.jsx'));
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
@@ -40,6 +42,8 @@ export default function Screen() {
   if (ADMIN_DEMOS.has(id)) {
     return <RequireAdmin>{id === 'demos' ? <DemoHub /> : <DemoScreen key={id} scenario={SCENARIOS[id]} />}</RequireAdmin>;
   }
+  const big = /^big-(\d+)$/.exec(id);
+  if (big) return <RequireAuth><Suspense fallback={null}><BigDemo id={big[1]} /></Suspense></RequireAuth>;
   if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
   if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
   if (id === 'demo-fireice-race' || id === 'demo-fireice-race-word') {

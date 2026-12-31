@@ -7,7 +7,7 @@ import { OptionCard, OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
 import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
-import { bestGrid, fmtPts, laneLayout, rosterCell } from './squads.js';
+import { bestGrid, fmtPts, laneLayout, rosterCell, squadName, squadMark } from './squads.js';
 import '../styles/squads.css';
 
 // ===== מסכי "משחק קבוצות" (state.squad – הסצנה הנוכחית, state.squads – הקבוצות והניקוד) =====
@@ -149,9 +149,9 @@ function RosterView({ state, sq, list, members }) {
     <div className="sq-roster" style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem`, '--cell': `${cell}rem` }}>
       {sq.joining && (
         <div className="sq-join">
-          <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>
-          <span>קוד <b dir="ltr">{state.game.join_code}</b></span>
-          <small>כל מי שמצטרף נכנס לקבוצה – והאייקון שלו מקבל את הלוגו שלה</small>
+          {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
+          {state.game.join_code && <span>קוד <b dir="ltr">{state.game.join_code}</b></span>}
+          <small>{list[0]?.own ? 'כל מי שמצטרף בטלפון נכנס ישר לקבוצה שלו' : 'כל מי שמצטרף נכנס לקבוצה – והאייקון שלו מקבל את הלוגו שלה'}</small>
         </div>
       )}
       <div className="sq-roster-grid">
@@ -427,7 +427,7 @@ function TableView({ state, sq, list }) {
           <div className="sq-hero-t">
             <small>{hero.label}</small>
             <b>{heroP.name}</b>
-            <span>‎+{fmtPts(hero.bonus)} לקבוצת ה{heroP.squad?.name} {heroP.squad?.logo}</span>
+            <span>‎+{fmtPts(hero.bonus)} ל{squadName(heroP.squad)} {squadMark(heroP.squad)}</span>
           </div>
         </div>
       )}
@@ -569,7 +569,7 @@ function PodiumView({ state, sq, list, members }) {
       </div>
       {phase >= 3 && first && (
         <div className="sq-podium-team" style={{ '--sq': first.color }}>
-          <span>🏆 {sq.title || `קבוצת ה${first.name} ניצחה בערב!`}</span>
+          <span>🏆 {sq.title || `${squadName(first)} ניצחה בערב!`}</span>
           <div className="sq-podium-mem">
             {shown.map((p, i) => <span key={p.id} style={{ '--d': `${i * 40}ms` }}><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} /></span>)}
             {team.length > shown.length && <em>+{team.length - shown.length}</em>}

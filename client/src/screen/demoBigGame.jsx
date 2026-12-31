@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api.js';
+import Loading from '../components/Loading.jsx';
+import ScreenStage from './ScreenStage.jsx';
+import { useLeft } from './hooks.js';
+import { normalizeSnapshot } from './normalize.js';
+import { sound } from './sound.js';
+import { QS, makeBoom, makePlayers, simQ, teamResult, useTimeline } from './demoSquads.jsx';
+import { gaussR, mulberry32 } from './demoBooms.js';
+
+// ===== הדמיה של משחק מורחב (/screen/big-<מספר>) – הקבוצות, השחקנים והשאלות האמיתיים, תשובות מדומות =====
+// אותם מסכים ואותו בקר זמן כמו /screen/demo-squads. דבר לא נשמר ולא נשלח לטלפונים
+const PER = 60;            // כמה שחקנים מכל קבוצה מוצגים
+const SAMPLE = 12;         // קבוצה שעוד אין בה שחקנים – שמות לדוגמה
+const TABLE_EVERY = 3;     // כל כמה שאלות מוצגת טבלת הקבוצות
+const S = (id, label, dur, extra = {}) => ({ id, label, dur, ...extra });
+const ansDur = (sec) => 0.6 + sec + 1.6;
+
+// פריט במשחק → שאלה להדמיה: { kind, ... }, או null אם חסרה בה תשובה
+function defOf(it, R) {
+  const q = it.question;
+  const sec = Math.max(5, Math.min(60, q.time_limit_sec || 15));
+  const base = { text: q.text, sec, own: true };
+  const boom = it.type === 'boom' || it.mode === 'boom';
+  if (it.type === 'mines') {
+    const safe = q.options.filter((o) => o.ok).map((o) => o.text);
+    const mines = q.options.filter((o) => !o.ok).map((o) => [o.text, o.why]);
+    return safe.length && mines.length && q.options.length >= 9 ? { ...base, boom: 'mines', deck: { text: q.text, safe, mines } } : null;
+  }
+  if (it.type === 'choice') {
+    const options = q.options.filter((o) => o.text).map((o) => [o.text, o.percent ?? 0]);
+    return options.length > 1 && options.some((o) => o[1] > 0) ? { ...base, kind: 'choice', options } : null;
+  }
+  if (it.type === 'poll') {
+    const options = q.options.map((o) => o.text);
+    return options.length > 1 ? { ...base, kind: 'poll', voteSec: sec, options, weights: options.map(() => 10 + Math.round(R() * 40)), ask: q.ask_option || 1 } : null;
+  }
+  if (it.type === 'word') return q.word ? { ...base, ...(boom ? { boom: 'word' } : { kind: 'word' }), word: q.word, decoys: q.decoys || '', code: q.code || '' } : null;
+  const n = it.type === 'boom' ? q.target ?? 100 + Math.floor(R() * 900) : q.answer_value;
+  if (n == null) return null;
+  return boom ? { ...base, boom: 'number', target: n, unit: q.unit } : { ...base, kind: 'number', answer: n, unit: q.unit };
+}
+
+function buildGame(data) {
+  const seed = data.id * 1009 + 7;
+  const R = mulberry32(seed);
+  const names = makePlayers(PER * 12);
+  let next = 0;
+  const list = data.groups.map((g, i) => ({ key: g.key, name: g.name, logo: g.logo, file: g.file, color: g.color, own: true, i }));
+  let id = 0;
+  const members = data.groups.map((g, i) => {
+    const real = g.players.length > 0;
+    const people = real ? g.players.slice(0, PER).map((name) => ({ name, avatar: { url: null, text: null, color: null } }))
+      : Array.from({ length: SAMPLE }, () => names[(next++) % names.length]);
+    return people.map((p) => ({ ...p, id: (id += 1), t: i, squad: list[i] }));
+  });
+  // בלובי מצטרפים לסירוגין מכל הקבוצות
+  const players = [];
+  for (let k = 0; k < PER; k++) members.forEach((ms) => { if (ms[k]) players.push(ms[k]); });
+  const skillOf = list.map(() => 0.4 + R() * 0.4);
+  const skill = new Map(players.map((p) => [p.id, Math.max(0.05, Math.min(0.97, skillOf[p.t] + gaussR(R) * 0.14))]));
+
+  const all = data.items.map((it) => ({ chapter: it.chapter, def: defOf(it, R) }));
+  const real = all.filter((x) => x.def);
+  const items = real.length ? real : QS.map((def) => ({ chapter: 1, def })).concat({ chapter: 1, def: { boom: 'number', text: 'כמה שנים חי מתושלח?', target: 969 } });
+  const cum = [list.map(() => 0)];               // הניקוד של הקבוצות אחרי כל פריט
+  const pts = [new Map(players.map((p) => [p.id, 0]))];   // ושל כל שחקן
+  const steps = [
+    S('lobby', 'השחקנים מצטרפים', 10, { view: 'roster', scene: 'lobby', c: 0 }),
+    S('roster', 'הקבוצות', 7, { view: 'roster', c: 0 }),
+  ];
+  let chapter = null;
+  let info = null;
+  let tableAt = 0;
+  items.forEach((x, n) => {
+    const { def } = x;
+    const c = n;
+    if (x.chapter !== chapter) {
+      chapter = x.chapter;
+      const its = items.map((y, i) => ({ ...y, i })).filter((y) => y.chapter === chapter);
+      const of = (f) => its.map((y, i) => (f(y.def) ? i + 1 : 0)).filter(Boolean);
+      info = { number: data.chapters.length > 1 ? chapter : 1, title: data.chapters.find((ch) => ch.number === chapter)?.title || '', first_index: its[0].i, items: its.length, boom_nos: of((d) => d.boom), mines_nos: of((d) => d.boom === 'mines'), final: Boolean(its[its.length - 1].def.boom) };
+      steps.push(S(`c${chapter}`, `פתיחת פרק ${info.number}`, 5, { chapter: true, c }));
+    }
+    const at = { c, n, info };
+    const s = (key, label, dur, extra) => steps.push(S(`q${n + 1}-${key}`, `שאלה ${n + 1}: ${label}`, dur, { ...at, ...extra }));
+    steps.forEach((st) => { if (st.chapter && st.c === c) Object.assign(st, at); });
+    if (def.boom) {
+      // נציג מכל קבוצה: המצטיין שלה עד עכשיו
+      const picks = members.map((ms) => [...ms].sort((a, b) => pts[c].get(b.id) - pts[c].get(a.id) || a.id - b.id).slice(0, 1).map((p) => p.id));
+      const order = list.map((_, t) => t).sort((a, b) => cum[c][b] - cum[c][a] || a - b);
+      const win = order[Math.min(1, order.length - 1)];
+      const bm = makeBoom(def.boom, picks.flat(), picks[win][0], seed + 900 + n * 17, 500, { q: def, deck: def.deck, qid: 900 + n, no: n + 1 });
+      const teamOf = new Map(players.map((p) => [p.id, p.t]));
+      const after = [...cum[c]];
+      const pAfter = new Map(pts[c]);
+      bm.gains.forEach((v, pid) => { after[teamOf.get(pid)] += v; pAfter.set(pid, pAfter.get(pid) + v); });
+      cum.push(after);
+      pts.push(pAfter);
+      s('pick', 'הנציגים לגמר', 11.5, { view: 'pick', picks, bm });
+      s('boom', def.boom === 'mines' ? 'שדה מוקשים' : 'בום', bm.liveDur, { bm, boom: 'live' });
+      s('hit', def.boom === 'mines' ? 'סוף השדה' : 'הפגיעה', bm.hitDur, { bm, boom: 'hit' });
+      s('end', 'הבונוס לקבוצה', 10, { view: 'end', bm });
+      tableAt = c + 1;
+      return;
+    }
+    const sim = simQ(def, players, skill, mulberry32(seed + 97 * (n + 1)));
+    const teams = list.map((q, t) => teamResult(def, sim, q, members[t]));
+    cum.push(cum[c].map((v, t) => v + teams[t].points));
+    pts.push(new Map(players.map((p) => [p.id, pts[c].get(p.id) + (sim.resp.get(p.id)?.pts || 0)])));
+    const q = { def, sim, teams };
+    if (def.kind === 'poll') s('vote', 'הצבעה', ansDur(def.voteSec), { view: 'answer', q, poll: 'vote' });
+    s('open', def.kind === 'poll' ? 'הערכה' : 'עונים בטלפון', ansDur(def.sec), { view: 'answer', q, poll: def.kind === 'poll' ? 'est' : null });
+    s('rev', 'התשובה', 10, { view: 'reveal', q });
+    const nx = items[n + 1];
+    if (c + 1 - tableAt >= TABLE_EVERY || !nx || nx.def.boom || nx.chapter !== chapter) {
+      s('table', 'טבלת הקבוצות', 7, { view: 'table', from: tableAt });
+      tableAt = c + 1;
+    }
+  });
+  steps.push(S('podium', 'הקבוצה המנצחת', 14, { view: 'podium', c: items.length, n: items.length - 1, info }));
+  return { data, list, players, members, cum, pts, steps, total: items.length, sample: !real.length, skipped: all.length - real.length, cache: new Map() };
+}
+
+function playersAt(world, joined, c) {
+  const key = `${joined}:${c}`;
+  let arr = world.cache.get(key);
+  if (!arr) {
+    arr = world.players.slice(0, joined).map((p) => {
+      const v = world.pts[c].get(p.id);
+      return { ...p, status: 'active', online: true, chapter_score: v, evening_score: v, chapter_wins: 0 };
+    });
+    [...arr].sort((a, b) => b.evening_score - a.evening_score || a.id - b.id).forEach((p, i) => { p.rank = i + 1; });
+    world.cache.set(key, arr);
+  }
+  return { key, arr };
+}
+
+function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
+  const step = world.steps[idx];
+  const el = now - stepAt;
+  const { list, data } = world;
+  const N = world.players.length;
+  const lobby = step.scene === 'lobby';
+  const joined = lobby ? Math.min(N, 1 + Math.floor(Math.max(0, el) / Math.max(12, 7600 / N))) : N;
+  const c = step.view === 'reveal' ? step.c + (el >= 4200 ? 1 : 0) : ['table', 'end'].includes(step.view) ? step.c + 1 : step.c;
+  const { key, arr: players } = playersAt(world, joined, c);
+  const roster = step.view === 'roster';
+  const ended = step.view === 'podium';
+  const ch = step.info;
+  const per = Math.max(...world.members.map((m) => m.length));
+  const base = {
+    _pk: key,
+    game: {
+      id: `big-${data.id}`, name: data.name, join_code: '', status: ended ? 'ended' : roster ? 'draft' : 'live',
+      settings: { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: list.length, backdrop: data.backdrop, logo: data.logo, logo_view: data.logo_view },
+    },
+    server_now: now, yemotPhone: '', total: world.total, time_limit_sec: 10, responses: [], poll: null, elimination: null,
+    boom: null, mines: null, teams: null, team: null, showLeaderboard: !!lb, paused: pausedAt ? { at: pausedAt } : null,
+    chapter: !ch ? null : {
+      number: ch.number, title: ch.title, first: ch.first_index === 0, first_index: ch.first_index, status: step.view === 'end' || ended ? 'ended' : 'live',
+      item_no: step.n - ch.first_index + 1, items: ch.items, elim: false, elim_left: 0, boom_nos: ch.boom_nos, mines_nos: ch.mines_nos, team_nos: [],
+      boom_final: ch.final, boom_pick: null, winner_id: null,
+    },
+    players, counts: { players: players.length, active: players.length, answered: 0 },
+    squads: { list: list.map((s, t) => ({ ...s, total: world.cum[c][t], members: players.filter((p) => p.t === t).length })), pick: 'best', x: 1 },
+    squad: null, stage: 'squad', index: step.n ?? 0, opened_at: stepAt, question: null, pre: null, intro: null,
+  };
+  if (step.chapter) return { ...base, stage: 'idle' };
+  if (step.boom) return { ...base, ...step.bm.at(step.boom === 'hit', stepAt, now) };
+  if (roster) return { ...base, squad: { view: 'roster', joining: lobby, per } };
+  if (ended) return { ...base, squad: { view: 'podium' } };
+
+  const head = { no: step.n + 1, of: world.total, per };
+  if (step.view === 'answer') {
+    const { def, sim } = step.q;
+    const vote = step.poll === 'vote';
+    const resp = vote ? sim.votes : sim.resp;
+    const startAt = stepAt + 600;
+    const answered = {};
+    const members = {};
+    list.forEach((s, i) => {
+      const ms = world.members[i];
+      members[s.key] = ms.length;
+      answered[s.key] = ms.filter((p) => { const r = resp.get(p.id); return r && r.at <= now - startAt; }).length;
+    });
+    const q = { text: def.text };
+    if (def.kind === 'choice') q.options = def.options.map(([text]) => ({ text }));
+    if (def.kind === 'poll') Object.assign(q, { options: def.options.map((text) => ({ text })), ask: def.ask });
+    if (def.kind === 'number') q.unit = def.unit;
+    if (def.kind === 'word') Object.assign(q, { length: sim.ans.length, tiles: sim.tiles });
+    return { ...base, squad: { ...head, view: 'answer', kind: def.kind === 'poll' ? (vote ? 'poll' : 'estimate') : def.kind, q, answered, members, start_at: startAt, end_at: startAt + (vote ? def.voteSec : def.sec) * 1000 } };
+  }
+  if (step.view === 'reveal') {
+    const { def, sim, teams } = step.q;
+    const q = { text: def.text };
+    if (def.kind === 'choice') q.options = def.options.map(([text, percent]) => ({ text, percent }));
+    if (def.kind === 'poll') Object.assign(q, { options: def.options.map((text) => ({ text })), percents: sim.percents, ask: def.ask });
+    if (def.kind === 'number') Object.assign(q, { answer: def.answer, unit: def.unit });
+    if (def.kind === 'word') q.word = def.word;
+    return { ...base, squad: { ...head, view: 'reveal', kind: def.kind, q, teams } };
+  }
+  if (step.view === 'pick') {
+    return { ...base, squad: { view: 'pick', mode: 'best', x: 1, teams: list.map((s, t) => ({ key: s.key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.picks.flat(), start_at: stepAt + 300 } };
+  }
+  const rows = (from) => list.map((s, t) => ({ key: s.key, before: world.cum[from][t], after: world.cum[step.c + 1][t] }));
+  if (step.view === 'table') return { ...base, squad: { ...head, view: 'table', rows: rows(step.from), title: `אחרי שאלה ${step.n + 1}`, sub: 'הנקודות של כל קבוצה = הממוצע של החברים בה' } };
+  const ws = step.bm.winners;
+  const mines = step.bm.kind === 'mines';
+  return {
+    ...base, stage: 'chapter_end',
+    squad: {
+      view: 'end', no: null, of: world.total, rows: rows(step.c), title: null,
+      sub: ws.length > 1 ? `${ws.length} שורדים, וכל אחד מביא ${step.bm.share.toLocaleString('en-US')} לקבוצה שלו` : ws.length ? 'הבונוס של הגמר הולך לקבוצה של המנצח' : 'אין שורדים, ואין בונוס',
+      hero: ws.length === 1 ? { id: ws[0], label: mines ? 'האחרון בשדה המוקשים' : 'פגע בבום', bonus: step.bm.share } : null,
+    },
+  };
+}
+
+export default function BigDemo({ id }) {
+  const [world, setWorld] = useState(null);
+  const [error, setError] = useState('');
+  useState(() => sound.demoDefaults());
+  useState(() => document.documentElement.classList.add('sx-has-bar'));
+  useEffect(() => {
+    document.documentElement.classList.add('sx-has-bar');
+    window.dispatchEvent(new Event('resize'));
+    sound.unlock();
+    return () => document.documentElement.classList.remove('sx-has-bar');
+  }, []);
+  useEffect(() => { api(`/api/big/${id}/simulation`).then((d) => setWorld(buildGame(d))).catch((e) => setError(e.message)); }, [id]);
+  if (!world) return <div className="sx-root sx-loading">{error || <Loading inline />}</div>;
+  return <Play world={world} />;
+}
+
+function Play({ world }) {
+  const demo = useTimeline(world, snapshot);
+  const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
+  const left = useLeft(snap, demo.now);
+  return (
+    <>
+      <ScreenStage state={snap} left={left} serverNow={demo.now} />
+      <p className="big-turn">כדאי לסובב את הטלפון לרוחב</p>
+      <Bar demo={demo} world={world} />
+    </>
+  );
+}
+
+// הסרגל של ההדמיה: קודם, עצירה והמשך, הבא. גם במקלדת – חצים ורווח
+function Bar({ demo, world }) {
+  const { prev, next, go, stepIdx, steps, paused, togglePause } = demo;
+  useEffect(() => {
+    const on = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('select')) return;
+      if (e.key === 'ArrowLeft') next();
+      else if (e.key === 'ArrowRight') prev();
+      else if (e.key === ' ' && !e.target.closest?.('button, a')) { e.preventDefault(); togglePause(); }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [prev, next, togglePause]);
+  return (
+    <div className="big-demo-bar" dir="rtl">
+      <a href={`/big/${world.data.id}`}>חזרה למשחק</a>
+      <button type="button" onClick={prev} aria-label="הקודם" title="הקודם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+      <button type="button" className="is-main" onClick={togglePause}>{paused ? 'המשך' : 'עצירה'}</button>
+      <button type="button" onClick={next} aria-label="הבא" title="הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+      <select value={stepIdx} aria-label="מעבר לשלב" onChange={(e) => { go(Number(e.target.value)); e.target.blur(); }}>{steps.map((s, i) => <option key={s.id} value={i}>{s.label}</option>)}</select>
+      <span>{world.sample ? 'הדמיה עם שאלות לדוגמה' : `הדמיה, התשובות מדומות${world.skipped ? `. ${world.skipped === 1 ? 'שאלה אחת בלי תשובה דולגה' : `${world.skipped} שאלות בלי תשובה דולגו`}` : ''}`}</span>
+    </div>
+  );
+}
