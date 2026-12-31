@@ -1,15 +1,15 @@
 // משחקים מורחבים: אזור לכל מוסד, פתיחת משחק עד תאריך, הדמיה, הרשאות, קבוצות, תמונות, אקסל עם קבוצות והפרדה בין מוסדות.
-// מסד זמני ופורט 3987. הפעלה: node tests/big-games.js
+// מסד זמני ופורט 3941. הפעלה: node tests/big-games.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-big-'));
-Object.assign(process.env, { PORT: '3987', PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', PUBLIC_URL: 'http://app.test', BREVO_API_KEY: '', NODE_ENV: 'test' });
+Object.assign(process.env, { PORT: '3941', PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', PUBLIC_URL: 'http://app.test', BREVO_API_KEY: '', NODE_ENV: 'test' });
 require('../server.js');
 const { db } = require('../db');
 const { writeXlsx, readRows } = require('../services/sheet');
-const BASE = 'http://127.0.0.1:3987';
+const BASE = 'http://127.0.0.1:3941';
 const results = [];
 const check = (name, c, d) => { results.push(Boolean(c)); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : '  →  ' + (JSON.stringify(d) || '').slice(0, 500)}`); };
 

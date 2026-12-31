@@ -5,7 +5,7 @@
 //
 // לא חלק מ-npm test (לוקח כמה דקות). הפעלה:
 //   node tests/load.js [משפחות] [משתתפים למשפחה] [שאלות] [teams]       למשל: node tests/load.js 10 30 5
-//   teams – משחק בקבוצות (אש וקרח): אירוע גדול אחד, למשל: node tests/load.js 1 300 6 teams
+//   teams – משחק בקבוצות (אש וקרח), עד 100 שחקנים, למשל: node tests/load.js 1 100 6 teams
 //   big [קבוצות] – משחק מורחב, עם בום בסוף: node tests/load.js 1 300 6 big 6
 const fs = require('node:fs');
 const os = require('node:os');
@@ -288,7 +288,7 @@ async function run() {
   const admin = new Client();
   await admin.api('POST', '/api/login', { password: 'pw' });
   const product = await admin.api('POST', '/api/admin/products', {
-    kind: 'event', name: 'עומס', max_players: 1000, price_agorot: 100, valid_hours: 48, period_days: 30, active: true,
+    kind: 'event', name: 'עומס', max_players: 100, price_agorot: 100, valid_hours: 48, period_days: 30, active: true,
   });
 
   console.log(`הכנה: ${FAMILIES} משפחות × ${PLAYERS} משתתפים, ${QUESTIONS} שאלות…`);

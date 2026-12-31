@@ -7,6 +7,7 @@
 // המענה נשלח למייל של הפונה (אין לו התכתבות באתר), ואין בה בקשת רכישה (צריך חשבון כדי לממש קופון)
 const multi = require('./multi');
 const { db } = require('../db');
+const { MAX_PLAYERS, TOO_MANY } = require('./playerCap');
 const { tx } = require('./game');
 const files = require('./ticketFiles');
 const products = require('./products');
@@ -43,7 +44,8 @@ function validateRequest(input) {
   const product = products.get(input.product_id);
   if (!product || !product.active) throw new TicketError('החבילה לא נמצאה');
   const players = input.players === undefined || input.players === '' ? product.max_players : Number(input.players);
-  if (!Number.isInteger(players) || players < 1 || players > 100000) throw new TicketError('נא לכתוב מספר משתתפים תקין');
+  if (!Number.isInteger(players) || players < 1) throw new TicketError('נא לכתוב מספר משתתפים תקין');
+  if (players > MAX_PLAYERS) throw new TicketError(TOO_MANY);
   return { product, players };
 }
 

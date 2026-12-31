@@ -1,6 +1,7 @@
 // קופונים: אחוז הנחה, סכום קבוע (באגורות) או חינם. המחיר הסופי מחושב רק בשרת
 const crypto = require('node:crypto');
 const { db } = require('../db');
+const { MAX_PLAYERS, clamp, TOO_MANY } = require('./playerCap');
 const products = require('./products');
 
 const KINDS = ['percent', 'fixed', 'free'];
@@ -52,7 +53,7 @@ function parseIds(json) {
 
 const toCoupon = (r) => (r ? {
   id: r.id, code: r.code, kind: r.kind, value: r.value, product_ids: parseIds(r.product_ids), allowed_emails: parseEmails(r.allowed_emails),
-  max_uses: r.max_uses, max_players: r.max_players ?? null,
+  max_uses: r.max_uses, max_players: clamp(r.max_players),
   used_count: r.used_count, per_account: r.per_account, valid_from: r.valid_from, valid_until: r.valid_until,
   active: Boolean(r.active), note: r.note, created_at: r.created_at,
 } : null);
@@ -176,7 +177,8 @@ function validate(body = {}, current = null) {
   if (c.kind === 'percent' && (!Number.isInteger(c.value) || c.value < 1 || c.value > 100)) errors.push('אחוז ההנחה חייב להיות בין 1 ל-100');
   if (c.kind === 'fixed' && (!Number.isInteger(c.value) || c.value < 1)) errors.push('סכום ההנחה (באגורות) חייב להיות חיובי');
   if (c.max_uses != null && (!Number.isInteger(c.max_uses) || c.max_uses < 1)) errors.push('מספר השימושים המרבי אינו תקין');
-  if (c.max_players != null && (!Number.isInteger(c.max_players) || c.max_players < 1 || c.max_players > 100000)) errors.push('מספר המשתתפים אינו תקין');
+  if (c.max_players != null && (!Number.isInteger(c.max_players) || c.max_players < 1)) errors.push('מספר המשתתפים אינו תקין');
+  else if (c.max_players > MAX_PLAYERS) errors.push(TOO_MANY);
   const badEmails = c.allowed_emails.filter((e) => !EMAIL_OR_DOMAIN.test(e));
   if (badEmails.length) errors.push(`כתובות לא תקינות ברשימת המורשים: ${badEmails.slice(0, 3).join(', ')}`);
   if (c.allowed_emails.length > 500) errors.push('רשימת המורשים ארוכה מדי (עד 500)');

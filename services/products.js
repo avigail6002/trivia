@@ -2,11 +2,12 @@
 // coupon_only – תשלום בהעברה: הלקוח שולח בקשה (פנייה), מעביר את הכסף ומצרף אסמכתא,
 // ואחרי אישור התשלום המנהלת יוצרת לו קופון אישי שמממש את החבילה. בלי קופון כזה אי אפשר לרכוש אותה
 const { db } = require('../db');
+const { MAX_PLAYERS, clamp, TOO_MANY } = require('./playerCap');
 
 const KINDS = ['event', 'subscription'];
 
 const toProduct = (r) => (r ? {
-  id: r.id, kind: r.kind, name: r.name, description: r.description, max_players: r.max_players,
+  id: r.id, kind: r.kind, name: r.name, description: r.description, max_players: clamp(r.max_players),
   price_agorot: r.price_agorot, valid_hours: r.valid_hours, period_days: r.period_days,
   active: Boolean(r.active), sort: r.sort, coupon_only: Boolean(r.coupon_only), created_at: r.created_at,
 } : null);
@@ -36,7 +37,8 @@ function validate(body = {}, current = null) {
   const errors = [];
   if (!KINDS.includes(p.kind)) errors.push('סוג המוצר חייב להיות event או subscription');
   if (!p.name || p.name.length > 80) errors.push('חסר שם למוצר (עד 80 תווים)');
-  if (!Number.isInteger(p.max_players) || p.max_players < 1 || p.max_players > 100000) errors.push('מספר המשתתפים אינו תקין');
+  if (!Number.isInteger(p.max_players) || p.max_players < 1) errors.push('מספר המשתתפים אינו תקין');
+  else if (p.max_players > MAX_PLAYERS) errors.push(TOO_MANY);
   if (!Number.isInteger(p.price_agorot) || p.price_agorot < 0) errors.push('המחיר (באגורות) חייב להיות מספר שלם חיובי');
   if (!Number.isInteger(p.valid_hours) || p.valid_hours < 1 || p.valid_hours > 24 * 365) errors.push('תוקף הכרטיס (שעות) אינו תקין');
   if (!Number.isInteger(p.period_days) || p.period_days < 1 || p.period_days > 3660) errors.push('אורך המנוי (ימים) אינו תקין');

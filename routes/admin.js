@@ -120,6 +120,7 @@ router.get('/stats', handle(() => {
 
 // ---------- כניסות לאתר ----------
 const visits = require('../services/visits');
+const { MAX_PLAYERS } = require('../services/playerCap');
 router.get('/visits', handle((req) => ({ ...visits.report(req.query.days), mine: visits.isMine(req.headers.cookie) })));
 router.get('/visits/list', handle((req) => visits.list(req.query)));
 // "המכשיר שלי": עוגייה בדפדפן של המנהלת בלבד
@@ -298,7 +299,7 @@ router.put('/settings', handle((req) => {
   const before = settings.all();
   if (body.trial_players !== undefined) {
     const n = Number(body.trial_players);
-    if (!Number.isInteger(n) || n < 0 || n > 1000) throw bad('מספר המשתתפים במשחק ניסיון חייב להיות בין 0 ל-1000');
+    if (!Number.isInteger(n) || n < 0 || n > MAX_PLAYERS) throw bad(`מספר המשתתפים במשחק ניסיון חייב להיות בין 0 ל-${MAX_PLAYERS}`);
     settings.set('trial_players', n);
   }
   if (body.trial_enabled !== undefined) settings.set('trial_enabled', Boolean(body.trial_enabled));

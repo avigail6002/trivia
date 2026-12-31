@@ -113,6 +113,7 @@ const ELIM_MS_EACH = 500, ELIM_MS_MIN = 5000, ELIM_MS_MAX = 10000;
 const elimHoldMs = (count) => Math.min(ELIM_MS_MAX, Math.max(ELIM_MS_MIN, count * ELIM_MS_EACH));
 
 const MAX_QUESTIONS = require('../shared/game-limits.json').max_questions;
+const { MAX_PLAYERS, bigCapacity } = require('./playerCap');
 
 class GameError extends Error {
   constructor(message, status = 400) {
@@ -3550,13 +3551,20 @@ function playerByPhone(phone, alt = []) {
 // חריג יחיד: בזמן שאלת בום (הגמר) – צופה, ומשחק מהפרק הבא.
 // מי שנכנס קודם כצופה (גרסה קודמת / בזמן בום) – הופך לפעיל בהתקשרות הבאה. מודח נשאר מודח.
 const countPlayers = (gameId) => db.prepare('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?').get(gameId).n;
+// כמה שחקנים מותר במשחק עכשיו – תמיד מספר: מגבלת החבילה, ולא יותר מהתקרה (services/playerCap.js).
+// בלובי (לפני ההפעלה) המגבלה עוד לא נרשמה במשחק: היא נקבעת לפי החבילה שתופעל. 0 = טיוטה נעולה
+function limitOf(g) {
+  const big = bigCapacity(g.id);
+  if (big != null) return big;
+  const max = g.status === 'draft' ? require('./purchases').lobbyLimit(g) : g.max_players;
+  return Math.min(max ?? MAX_PLAYERS, MAX_PLAYERS);
+}
 function joinGame(gameId, playerId) {
-  // מגבלת משתתפים (לפי החבילה): רק שחקן חדש נחסם – מי שכבר במשחק תמיד חוזר
+  // רק שחקן חדש נחסם – מי שכבר במשחק תמיד חוזר
   const g0 = getGame(gameId);
   if (g0 && !getGamePlayer(gameId, playerId)) {
-    // בלובי (לפני ההפעלה) המגבלה עוד לא נרשמה במשחק: היא נקבעת לפי החבילה שתופעל
-    const max = g0.status === 'draft' ? require('./purchases').lobbyLimit(g0) : g0.max_players;
-    if (squads.count(gameId) ? !squads.hasRoom(gameId, playerId) : max != null && countPlayers(gameId) >= max) return { joined: false, full: true };
+    const limit = limitOf(g0);
+    if (squads.count(gameId) ? !squads.hasRoom(gameId, playerId) : countPlayers(gameId) >= limit) return { joined: false, full: true, limit };
   }
   const r = db.prepare('INSERT OR IGNORE INTO game_players (game_id, player_id) VALUES (?, ?)').run(gameId, playerId);
   const g = getGame(gameId);
@@ -3682,7 +3690,7 @@ function playerStanding(gameId, playerId) {
 }
 
 module.exports = {
-  countPlayers,
+  countPlayers, limitOf,
   GameError, init, notify, tx, elimHoldMs, GRACE_MS, BOOM_GRACE_MS, DEFAULT_SETTINGS, GUESS_POINTS,
   getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,

@@ -1,14 +1,14 @@
 // הפעלה של משחק מורחב מתחילתו ועד סופו, דרך הטלפון: הצטרפות לקבוצות, ניקוד בממוצע, נציגים לבום, שדה מוקשים, חזרה, קפיצה, איפוס והעברה באמצע.
-// מסד זמני ופורט 3986. הפעלה: node tests/big-play.js
+// מסד זמני ופורט 3942. הפעלה: node tests/big-play.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-bigplay-'));
-Object.assign(process.env, { PORT: '3986', PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', BREVO_API_KEY: '', NODE_ENV: 'test', QUESTION_FLOW: 'off', SQUAD_PICK_MS: '300', ANSWER_LEAD_MS: '0' });
+Object.assign(process.env, { PORT: '3942', PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', BREVO_API_KEY: '', NODE_ENV: 'test', QUESTION_FLOW: 'off', SQUAD_PICK_MS: '1200', ANSWER_LEAD_MS: '0' });
 require('../server.js');
 const { db } = require('../db');
-const BASE = 'http://127.0.0.1:3986';
+const BASE = 'http://127.0.0.1:3942';
 const results = [];
 const check = (name, c, d) => { results.push(Boolean(c)); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : '  →  ' + (JSON.stringify(d) || '').slice(0, 600)}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,8 +56,9 @@ class Phone {
   ];
   const ids = [];
   for (const q of Q) { const r = await api('POST', '/api/questions', q); ids.push((r.question || r).id); }
+  const again2 = await api('POST', '/api/questions', { ...Q[0], text: 'שוב' });
   const mines = await api('POST', '/api/questions', { text: 'מוקשים', type: 'mines', time_limit_sec: 30, options: [...Array(5)].map((_, i) => ({ text: `טוב ${i}`, ok: true })).concat([...Array(5)].map((_, i) => ({ text: `מוקש ${i}`, ok: false }))) });
-  const saved = await api('PUT', `/api/games/${G}`, { name: 'ערב', items: [...ids.map((id) => ({ question_id: id, chapter: 1 })), { question_id: ids[0], chapter: 2 }, { question_id: (mines.question || mines).id, chapter: 2 }] });
+  const saved = await api('PUT', `/api/games/${G}`, { name: 'ערב', items: [...ids.map((id) => ({ question_id: id, chapter: 1 })), { question_id: (again2.question || again2).id, chapter: 2 }, { question_id: (mines.question || mines).id, chapter: 2 }] });
   check('questions saved', saved.http === 200, saved);
 
   // ---------- הצטרפות ----------
@@ -87,7 +88,7 @@ class Phone {
   await again.send(); if (again.is('code')) await again.send(code);
   check('calling again returns to the same group, no second question', !again.is('group') && again.heard(/אתם בקבוצ/), again.said);
   P[6] = again;
-  const scr = await (await fetch(`${BASE}/api/games/${G}/screen?k=${encodeURIComponent(h.screen_key)}`)).text();
+  const scr = await (await fetch(`${BASE}/api/screen/${G}?k=${encodeURIComponent(h.screen_key)}`)).text();
   check('no phone numbers on the projector', !scr.includes(ph(0)) && scr.includes('squads'), scr.slice(0, 200));
 
   // ---------- שאלה: ממוצע הקבוצה ----------
@@ -95,7 +96,7 @@ class Phone {
   check('started', h.game.status === 'live', h);
   await act('chapter');
   const toOpen = async () => { let s = await act('next'); for (let k = 0; k < 4 && !['open', 'boom'].includes(s.stage); k++) s = await act('next'); return s; };
-  const hear = async () => { for (const p of P) for (let k = 0; k < 3 && !/ans|num|vote|est|boom|mine/.test(p.wait || ''); k++) await p.send(p.wait ? 'None' : undefined); };
+  const hear = async () => { for (const p of P) { do await p.send(p.wait ? 'None' : undefined); while (!/^(ans|num|vote|est)/.test(p.wait || '') && (p.tries = (p.tries || 0) + 1) % 4); } };
   h = await toOpen();
   await hear();
   check('every phone is asked to answer', P.every((p) => p.is('ans')), P.map((p) => p.wait));
@@ -163,10 +164,12 @@ class Phone {
   check('one representative of each group', h.squad?.view === 'pick' && h.squad.finalists.length === 3 && new Set(h.squad.teams.map((t) => t.key)).size === 3, h.squad);
   const best = h.squads.list.every((x) => { const t = h.squad.teams.find((y) => y.key === x.key); const ms = h.players.filter((p) => p.squad === x.key); return t.scores[0] === Math.max(...ms.map((p) => p.chapter_score)); });
   check('the best of the chapter in each group', best, h.squad.teams);
-  await sleep(500);
+  for (const p of P) await p.send('None');   // בזמן שהמסך מציג את הנציגים
+  check('no guessing while the screen shows them', !P.some((p) => p.is('boom')), P.map((p) => p.wait));
+  await sleep(1300);
   for (const p of P) await p.send('None');
   const up = P.filter((p) => p.is('boom'));
-  check('only the representatives guess', up.length === 3 && up.every((p) => p.heard(/נבחרתם לייצג את הקבוצה/)) && P.some((p) => p.heard(/נציג אחד מכל קבוצה/)), P.map((p) => p.wait));
+  check('only the representatives guess', up.length === 3 && up.every((p) => p.heard(/נבחרתם לייצג את הקבוצה/)) && P.some((p) => p.heard(/נציג אחד מכל קבוצה/)), P.map((p) => [p.wait, p.said.slice(-3)]));
   await up[0].send(300); await up[1].send(500);
   await sleep(300);
   h = await host();
@@ -185,7 +188,7 @@ class Phone {
   const beforeMines = h.squads.list.map((x) => x.total);
   h = await toOpen();
   check('mines: one of each group in the field', h.squad?.finalists?.length === 3 || h.mines, h.stage);
-  await sleep(500);
+  await sleep(1300);
   h = await act('reveal');
   await sleep(200); h = await host();
   const gain = h.squads.list.map((x, i) => x.total - beforeMines[i]);

@@ -1033,7 +1033,9 @@ function step(st, value) {
 
   let g = game.phoneView(game.getGame(st.gameId));   // המענה נפתח לטלפונים רגע לפני שהמסך מציג "הקישו"
   if (!g) return say([t('המשחק אינו קיים יותר')]) + HANGUP;
-  game.joinGame(g.id, st.playerId); // גם אחרי איפוס משחק השחקן נשאר רשום
+  // גם אחרי איפוס משחק השחקן נשאר רשום – אלא אם המקומות התמלאו בינתיים (limit 0 = טיוטה נעולה: ממתינים כרגיל)
+  const again = game.joinGame(g.id, st.playerId);
+  if (again.full && again.limit > 0) return say([t('המשחק מלא')]) + HANGUP;
 
   if (squads.count(g.id) && !squads.groupOf(g.id, st.playerId)) {
     const ask = askGroup(st, g, expected, value, out);

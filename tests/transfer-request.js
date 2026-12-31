@@ -91,10 +91,10 @@ async function run() {
   check('transfer details saved', r.data.transfer_details === 'בנק 12 סניף 345 חשבון 678', r.data);
 
   // בקשה: פנייה עם חבילה ומספר משתתפים
-  r = await A.post('/api/tickets', { product_id: prod.id, players: 120 });
+  r = await A.post('/api/tickets', { product_id: prod.id, players: 90 });
   const t = r.data.ticket;
-  check('request ticket created', r.status === 201 && t.topic === 'billing' && t.request && t.request.players === 120, r.data);
-  check('request subject auto', /אירוע בהעברה/.test(t.subject) && /120/.test(t.subject), t.subject);
+  check('request ticket created', r.status === 201 && t.topic === 'billing' && t.request && t.request.players === 90, r.data);
+  check('request subject auto', /אירוע בהעברה/.test(t.subject) && /90/.test(t.subject), t.subject);
   r = await A.post('/api/tickets', { product_id: 99999, players: 5 });
   check('request with unknown product rejected', r.status === 400, r);
   r = await A.post('/api/tickets', { product_id: prod.id, players: 0 });
@@ -155,10 +155,10 @@ async function run() {
 
   // קופון אישי מהפנייה
   r = await admin.post('/api/admin/coupons', {
-    code: '', kind: 'free', value: 0, product_ids: [prod.id], allowed_emails: 'a@test.local', max_uses: 1, per_account: 1, max_players: 120, note: `פנייה #${t.id}`,
+    code: '', kind: 'free', value: 0, product_ids: [prod.id], allowed_emails: 'a@test.local', max_uses: 1, per_account: 1, max_players: 90, note: `פנייה #${t.id}`,
   });
   const c = r.data;
-  check('coupon with max_players created', r.status === 201 && c.max_players === 120, r.data);
+  check('coupon with max_players created', r.status === 201 && c.max_players === 90, r.data);
   r = await admin.post(`/api/admin/tickets/${t.id}/coupon`, { coupon_id: c.id, amount: '150', ref: 'REF-77' });
   check('coupon linked to ticket', r.data.ticket.request.coupon_code === c.code, r.data);
   // התשלום שהתקבל נרשם בהכנסות (prepaid – הקופון עוד לא מומש), עם קישור לפנייה
@@ -236,11 +236,11 @@ async function run() {
 
   // המחיר עם הקופון ומספר המשתתפים
   r = await A.post('/api/billing/quote', { product_id: prod.id, coupon: c.code });
-  check('quote with coupon: free, 120 players, not blocked', r.data.total === 0 && r.data.max_players === 120 && !r.data.transfer_only, r.data);
+  check('quote with coupon: free, 90 players, not blocked', r.data.total === 0 && r.data.max_players === 90 && !r.data.transfer_only, r.data);
   r = await A.post('/api/billing/coupon', { coupon: c.code });
-  check('unlock offers show 120 players', r.data.ok && r.data.offers[0].product.max_players === 120, r.data);
+  check('unlock offers show 90 players', r.data.ok && r.data.offers[0].product.max_players === 90, r.data);
   r = await A.post('/api/billing/checkout', { product_id: prod.id, coupon: c.code });
-  check('redeem coupon → purchase done with 120 players', r.data.done && r.data.purchase.max_players === 120, r.data);
+  check('redeem coupon → purchase done with 90 players', r.data.done && r.data.purchase.max_players === 90, r.data);
   check('redeem turns the prepaid payment into the active purchase', r.data.purchase.id === prepaid.id && r.data.purchase.status === 'paid'
     && r.data.purchase.paid_agorot === 15000 && r.data.purchase.method === 'manual', r.data.purchase);
   r = await A.get('/api/billing');

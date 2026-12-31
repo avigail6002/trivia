@@ -40,7 +40,7 @@ const lockedFor = (req, g) => !isAdmin(req) && purchases.gameLocked(g);
 // פרטי החבילה ומפתח המסך – רק לבעל המשחק / למנהלת (לא במסך ההקרנה הציבורי)
 const ownerFields = (req, id) => {
   const g = game.getGame(id);
-  return g ? { screen_key: g.screen_key, max_players: g.max_players, plan: g.plan, owner_id: g.owner_id, locked: lockedFor(req, g) } : {};
+  return g ? { screen_key: g.screen_key, max_players: game.limitOf(g) || null, plan: g.plan, owner_id: g.owner_id, locked: lockedFor(req, g) } : {};
 };
 const hostSnapshot = (req) => {
   game.wakeDraft(gameId(req)); // פתיחת הלובי של טיוטה = פעילות (ראו game.isDormant)
@@ -153,30 +153,28 @@ function requireEntitlement(req, route) {
   }
 }
 
-// הפעלה של טיוטה (לא מנהלת): זכאות נקבעת יחד עם ההפעלה – אם ההפעלה נכשלת הכרטיס לא נצרך
-function startWithEntitlement(req) {
+// הפעלה של טיוטה, או התחלה מחדש. הזכאות (מנוי / כרטיס אירוע / ניסיון) ומגבלת השחקנים נקבעות יחד עם ההפעלה:
+// אם ההפעלה נכשלת הכרטיס לא נצרך. גם התחלה מחדש נבדקת מההתחלה – אחרת משחק ישן היה ממשיך עם החבילה שפגה
+function startGame(req, route) {
   game.tx(() => {
     const g = game.mustGame(gameId(req));
-    if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
-    if (!game.items(g.id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
-    purchases.prepareStart(g, req.account);
-    game.start(g.id);
+    const again = route === 'restart' && g.status !== 'draft';
+    if (!again && g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
+    if (!again && !game.items(g.id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
+    if (isAdmin(req)) purchases.prepareAdminStart(g);
+    else purchases.prepareStart(g, req.account);
+    // הריצה הקודמת נשמרת ב"ריצות קודמות" – ונרשם מי התחיל מחדש
+    if (again) game.restart(g.id, req.account);
+    else game.start(g.id);
   });
 }
 
 for (const [route, fn] of Object.entries(ACTIONS)) {
   router.post(`/:id/${route}`, handle((req) => {
     if (route !== 'start') requireEntitlement(req, route);
-    // restart של טיוטה = הפעלה: חייב לעבור באותה בדיקת זכאות כמו start (אחרת עוקף את התשלום)
-    if (route === 'restart' && !isAdmin(req) && game.mustGame(gameId(req)).status === 'draft') {
-      startWithEntitlement(req);
-    } else if (route === 'start' && !isAdmin(req)) {
-      // זכאות (מנוי / כרטיס אירוע / ניסיון) נקבעת יחד עם ההפעלה: אם ההפעלה נכשלת – הכרטיס לא נצרך
-      startWithEntitlement(req);
-    } else {
-      // איפוס / התחלה מחדש: הריצה נשמרת ב"ריצות קודמות" – ונרשם מי איפס
-      game[fn](gameId(req), ...(route === 'reset' || route === 'restart' ? [req.account] : []));
-    }
+    if (route === 'start' || route === 'restart') startGame(req, route);
+    // איפוס: הריצה נשמרת ב"ריצות קודמות" – ונרשם מי איפס
+    else game[fn](gameId(req), ...(route === 'reset' ? [req.account] : []));
     return hostSnapshot(req);
   }));
 }

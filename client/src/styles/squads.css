@@ -677,3 +677,4 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
 .sq-roster.is-small .sq-card-t > span { white-space: nowrap; font-size: 1.5rem; }
 .sq-roster.is-small .sq-card-t > span b { font-size: 1.9rem; }
 .sq-roster.is-small .sq-card-body { display: none; }
+.sq-pick-grid.is-many .sq-pslot small { display: none; }

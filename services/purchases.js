@@ -8,6 +8,7 @@ const coupons = require('./coupons');
 const settings = require('./settings');
 const accounts = require('./accounts');
 const paging = require('./paging');
+const playerCap = require('./playerCap');
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -71,7 +72,7 @@ const TRANSFER_ONLY = 'החבילה הזו נרכשת בהעברה בנקאית:
 const transferBlocked = (product, c, total) => product.coupon_only && (!c || total > 0);
 
 // החבילה כפי שתירכש עם הקופון: קופון עם מספר משתתפים משלו גובר על מספר המשתתפים שבחבילה
-const withCoupon = (product, c) => (c && c.max_players ? { ...product, max_players: c.max_players } : product);
+const withCoupon = (product, c) => (c && c.max_players ? { ...product, max_players: playerCap.clamp(c.max_players) } : product);
 
 // הצעת מחיר. coupon_ok: null = לא נשלח קוד
 function quote(accountId, productId, code) {
@@ -432,6 +433,10 @@ function activeCoupon(accountId, now = Date.now()) {
 // איך ייפתח המשחק g (null = משחק חדש) של החשבון, או null אם אין זכאות. לא משנה דבר במסד.
 // { plan, max_players, purchase_id, keep: המשחק כבר משויך לכרטיס בתוקף, pass: כרטיס אירוע שייצרך }
 function planFor(g, accountId, now = Date.now()) {
+  const p = findPlan(g, accountId, now);
+  return p && { ...p, max_players: playerCap.clamp(p.max_players) };   // גם רכישה ישנה עם מספר גדול יותר
+}
+function findPlan(g, accountId, now) {
   // 1. כבר משויך לכרטיס אירוע בתוקף, או לכרטיס שהמנהלת קישרה למשחק לפני ההפעלה (התוקף יתחיל בהפעלה)
   if (g && g.plan === 'event' && g.purchase_id) {
     const p = get(g.purchase_id);
@@ -457,15 +462,30 @@ function planFor(g, accountId, now = Date.now()) {
 
 const NEED_PURCHASE = 'כדי לפתוח את הלובי צריך כרטיס אירוע, מנוי או קוד קופון';
 
-// לפני הפעלת משחק (לא מנהלת). נקרא בתוך הטרנזקציה של ההפעלה. מחזיר את התוכנית שנקבעה למשחק
+// יש במשחק יותר שחקנים ממה שמותר: בטיוטה מסירים שחקנים; בהתחלה מחדש השחקנים נשמרים, ולכן קודם מאפסים
+function mustFit(g, max) {
+  const n = countPlayers(g.id);
+  if (max == null || n <= max) return;
+  throw new BillingError(g.status === 'draft'
+    ? `יש בלובי ${n} שחקנים, והחבילה מתאימה לעד ${max}. אפשר להסיר שחקנים או לבחור חבילה גדולה יותר`
+    : `במשחק יש ${n} שחקנים, ועכשיו אפשר עד ${max}. אפשר לאפס את המשחק ולצרף את השחקנים מחדש`, 409);
+}
+
+// המנהלת מפעילה משחק (גם של לקוח): הכרטיס של הלקוח לא נצרך, אבל מגבלת השחקנים נרשמת כמו בכל משחק
+function prepareAdminStart(g) {
+  const owner = g.owner_id != null ? accounts.byId(g.owner_id) : null;
+  const plan = playerCap.bigCapacity(g.id) == null && owner && owner.role !== 'admin' ? planFor(g, owner.id) : null;
+  const max = plan ? plan.max_players : playerCap.capOf(g.id);
+  mustFit(g, max);
+  db.prepare('UPDATE games SET max_players = ? WHERE id = ?').run(max, g.id);
+}
+
+// לפני הפעלת משחק או התחלה מחדש (לא מנהלת). נקרא בתוך הטרנזקציה של ההפעלה. מחזיר את התוכנית שנקבעה למשחק
 function prepareStart(g, account, now = Date.now()) {
   const p = planFor(g, account.id, now);
   if (!p) throw new BillingError(NEED_PURCHASE, 402, { need_purchase: true });
   // החבילה התחלפה או הוקטנה אחרי שנכנסו שחקנים ללובי: לא מפעילים מעבר למגבלה, והכרטיס לא נצרך
-  const n = countPlayers(g.id);
-  if (p.max_players != null && n > p.max_players) {
-    throw new BillingError(`יש בלובי ${n} שחקנים, והחבילה מתאימה לעד ${p.max_players}. אפשר להסיר שחקנים או לבחור חבילה גדולה יותר`, 409);
-  }
+  mustFit(g, p.max_players);
   if (p.keep) return { plan: p.plan, max_players: p.max_players };
   // כרטיס אירוע נצרך עכשיו: התוקף מתחיל מרגע ההפעלה
   if (p.pass) db.prepare('UPDATE purchases SET game_id = ?, valid_until = ? WHERE id = ?').run(g.id, now + p.pass.valid_hours * HOUR, p.pass.id);
@@ -474,10 +494,10 @@ function prepareStart(g, account, now = Date.now()) {
   return { plan: p.plan, max_players: p.max_players };
 }
 
-// מגבלת המשתתפים בלובי של טיוטה, לפי החבילה שתופעל. null = בלי מגבלה (משחק של המנהלת)
+// מגבלת המשתתפים בלובי של טיוטה, לפי החבילה שתופעל. null = אין חבילה (משחק של המנהלת) – רק התקרה הכללית (game.limitOf)
 function lobbyLimit(g) {
-  const cap = db.prepare('SELECT capacity FROM big_games WHERE game_id = ?').get(g.id);
-  if (cap) return cap.capacity;
+  const big = playerCap.bigCapacity(g.id);
+  if (big != null) return big;
   const owner = g.owner_id != null ? accounts.byId(g.owner_id) : null;
   if (!owner || owner.role === 'admin') return null;
   const p = planFor(g, owner.id);
@@ -552,6 +572,6 @@ function list({ status = '', month = '', account = null, method = '', page = nul
 
 module.exports = {
   BillingError, get, toPurchase, forAccount, quote, create, markPaid, markFailed, grant, expireStale, entitlement,
-  NEED_PURCHASE, prepareStart, lobbyLimit, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
+  NEED_PURCHASE, prepareStart, prepareAdminStart, lobbyLimit, planFor, canStart, gameLocked, hideJoinCode, couponOffers, subscriptionUntil, activeCoupon, list,
   PAY_METHODS, methodOf, linkGame, validateManual, recordManual, recordTicketPayment, receiptOf, attachReceipt, listGames, REVENUE,
 };

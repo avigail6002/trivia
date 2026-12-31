@@ -553,7 +553,7 @@ function PickView({ state, sq, list, members, serverNow }) {
     <div className={`sq-pick ${row ? 'is-row' : ''}`}>
       <div className="sq-pick-sub">{PICK_SUB[sq.mode](sq.x, n < all ? n : 0)}</div>
       {!row && (
-        <div className="sq-pick-grid" style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem` }}>
+        <div className={`sq-pick-grid ${n > 9 ? 'is-many' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem` }}>
           {list.map((s, i) => {
             const t = sq.teams.find((x) => x.key === s.key);
             const ms = members.get(s.key) || [];

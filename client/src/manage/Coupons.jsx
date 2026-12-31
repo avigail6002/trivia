@@ -9,6 +9,7 @@ import Modal from '../components/Modal.jsx';
 import { PURCHASE_STATUS, fmtDateTime, fmtValid, localInput, shekel, validTime } from '../components/format.js';
 import MultiSelect, { ALL, isAll, multiMatch } from '../components/MultiSelect.jsx';
 import Loading from '../components/Loading.jsx';
+import { max_players as MAX_PLAYERS } from '../../../shared/game-limits.json';
 
 const KIND = { percent: 'אחוז הנחה', fixed: 'סכום קבוע', free: 'חינם' };
 const EMPTY = {
@@ -344,7 +345,7 @@ export function CouponForm({ item, products, onClose, onSaved, intro = null, mai
         </div>
         <div className="field">
           <label htmlFor="cf-players">מספר משתתפים <small className="muted">(ריק = כמו בחבילה)</small></label>
-          <input type="number" id="cf-players" min={1} value={f.max_players ?? ''} onChange={set('max_players')} />
+          <input type="number" id="cf-players" min={1} max={MAX_PLAYERS} value={f.max_players ?? ''} onChange={set('max_players')} />
         </div>
       </div>
       <div className="row">

@@ -137,9 +137,19 @@ function insertOrder(tables) {
   return out;
 }
 
+// שחקן שחוזר למשחק שעוד לא הסתיים ובינתיים התמלא: לא מצטרף אליו מעבר למגבלה, וגם התשובות שלו שם לא חוזרות
+function fullGames(snap) {
+  const game = require('./game');
+  return new Set((snap.rows.game_players || []).map((r) => r.game_id).filter((id) => {
+    const g = game.getGame(id);
+    return g && g.status !== 'ended' && game.countPlayers(id) >= game.limitOf(g);
+  }));
+}
 // החזרת השורות למסד, עם המזהים המקוריים. שורה שהאב שלה כבר לא קיים (שאלה / שחקן שנמחקו בינתיים) – מדלגים עליה וסופרים.
 // עמודות שנוספו למסד אחרי המחיקה מקבלות את ברירת המחדל; עמודות שהוסרו – לא חוזרות
-function insertRows(snap) {
+function insertRows(snap, full = new Set()) {
+  const inFull = (t, r) => full.has(t === 'chapter_players'
+    ? db.prepare('SELECT game_id FROM chapters WHERE id = ?').get(r.chapter_id)?.game_id : t === 'games' ? null : r.game_id);
   const g = fk();
   const skipped = {};
   for (const t of insertOrder(Object.keys(snap.rows || {}))) {
@@ -147,7 +157,7 @@ function insertRows(snap) {
     if (!cols) { skipped[t] = (skipped[t] || 0) + snap.rows[t].length; continue; }
     for (const r of snap.rows[t]) {
       const missing = (g.parents.get(t) || []).some((e) => r[e.col] != null && !exists(e.parent, e.pcol, r[e.col]));
-      if (missing) { skipped[t] = (skipped[t] || 0) + 1; continue; }
+      if (missing || (full.size && t !== 'game_invites' && inFull(t, r))) { skipped[t] = (skipped[t] || 0) + 1; continue; }
       const keys = cols.filter((c) => c in r);
       db.prepare(`INSERT OR IGNORE INTO ${t} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((c) => r[c]));
     }
@@ -353,7 +363,7 @@ function restoreOne(e) {
   if (!row) throw new ArchiveError('העותק בארכיון ריק');
   checkRestorable(e, row);
   if (row.google_sub && db.prepare('SELECT 1 FROM accounts WHERE google_sub = ?').get(row.google_sub)) row.google_sub = null;
-  const skipped = insertRows(snap);
+  const skipped = insertRows(snap, e.kind === 'player' ? fullGames(snap) : undefined);
   if (['player', 'game'].includes(e.kind)) require('./players').separate();   // עותק מלפני ההפרדה בין לקוחות
   // עותק מלפני שאלת המספר / המילה באופנים (docs/SPEC-modes.md): שאלות קבוצתיות שחזרו מומרות כמו בהפעלת השרת
   migrateModes();
