@@ -47,6 +47,20 @@ function mustOwnGame(req, id) {
   return g;
 }
 
+// מי שקיבל הרשאת עריכה למשחק מורחב (services/bigGames.js)
+const isEditor = (accountId, gameId) => Boolean(db.prepare('SELECT 1 FROM game_editors WHERE game_id = ? AND account_id = ?').get(Number(gameId), accountId));
+
+// המשחק, אם החשבון רשאי לערוך אותו: הבעלים, המנהלת, או מי שקיבל הרשאת עריכה (רק עריכה – לא הפעלה, מחיקה או תוצאות)
+function mustEditGame(req, id) {
+  if (!isEditor(req.account.id, id)) return mustOwnGame(req, id);
+  return db.prepare('SELECT * FROM games WHERE id = ?').get(Number(id));
+}
+// לאיזה מאגר נכנסת שאלה שנוספה מתוך עורך המשחק: של בעל המשחק. מי שרק קיבל הרשאת עריכה – למאגר שלו
+function bankOwner(req, gameId) {
+  const g = mustEditGame(req, gameId);
+  return isAdmin(req) || g.owner_id === req.account.id ? g.owner_id : req.account.id;
+}
+
 // בעלות על משחק לפי חיבור (מסך ההקרנה / socket)
 function sessionOwnsGame(sess, game) {
   const acc = accountOf(sess);
@@ -54,4 +68,4 @@ function sessionOwnsGame(sess, game) {
   return acc.role === 'admin' || game.owner_id === acc.id;
 }
 
-module.exports = { requireAccount, requireAdmin, isAdmin, mustOwnGame, accountOf, sessionOwnsGame, notFound };
+module.exports = { requireAccount, requireAdmin, isAdmin, mustOwnGame, mustEditGame, isEditor, bankOwner, accountOf, sessionOwnsGame, notFound };

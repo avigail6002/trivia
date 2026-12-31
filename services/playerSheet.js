@@ -31,6 +31,14 @@ function template() {
   return cached;
 }
 
+// קובץ למשחק מורחב: שם, טלפון וקבוצה (רשימה נפתחת של הקבוצות). players – הרשימה הקיימת, לתיקון ולהעלאה מחדש
+const groupTemplate = (groups, players = []) => writeXlsx({ sheets: [
+  { name: 'שחקנים', rows: [['שם', 'טלפון', 'קבוצה'], ...players.map((p) => [p.name, p.phone, p.group])], widths: [28, 18, 24], textCols: [1], validations: [
+    ...(groups.length ? [{ col: 2, ref: `'קבוצות'!$A$2:$A$${groups.length + 1}`, title: 'הקבוצה', prompt: 'בחרו מהרשימה, או כתבו שם של קבוצה חדשה' }] : []),
+  ] },
+  { name: 'קבוצות', rows: [['הקבוצות במשחק'], ...groups.map((n) => [n])], widths: [28] },
+] });
+
 // לאיזו עמודה כל כותרת שייכת. כותרות שלא מזוהות – לפי הסדר שבתבנית
 function columnsOf(header) {
   const col = {};
@@ -39,6 +47,7 @@ function columnsOf(header) {
     const h = squash(raw);
     const family = h.includes('משפחה');
     const key = /טלפון|נייד|סלולרי|פלאפון|פלפון|phone|mobile/.test(h) ? 'phone'
+      : /קבוצה|קבוצת|צוות|שולחן|group|team/.test(h) ? 'group'
       : /מילה|כינוי/.test(h) ? 'word'
       : /אייקון|איקון|icon/.test(h) ? 'icon'
       : /צבע|colou?r/.test(h) ? 'color'
@@ -59,12 +68,17 @@ const validPhone = (v) => /^0\d{8,9}$/.test(normPhone(v));
 
 // קובץ השחקנים → [{ line, name, phone, avatar_text, avatar_color, error, notes }] (ראו POST /api/players/parse-file).
 // שורה 1 בקובץ היא תמיד הכותרות
-function parsePlayers(buffer) {
+function parsePlayers(buffer, { max = MAX_PLAYERS } = {}) {
   const all = readRows(buffer).map((r) => ({
     line: r.line,
     cells: r.cells.map((c) => c.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()),
   }));
   if (!all.length) throw new SheetError('הקובץ ריק');
+  // שורת כותרת גדולה מעל הטבלה ("רשימת משתתפים"): הכותרות של העמודות הן בשורה אחרת בראש הקובץ
+  if (!columnsOf(all[0].cells).known && !all[0].cells.some(validPhone)) {
+    const at = all.slice(0, 6).findIndex((r) => columnsOf(r.cells).known);
+    if (at > 0) all.splice(0, at);
+  }
   const col = columnsOf(all[0].cells);
   const hasHeader = all[0].line === 1 || col.known;
   const data = hasHeader ? all.slice(1) : all;
@@ -78,7 +92,7 @@ function parsePlayers(buffer) {
     const given = col.phones.map(cell).filter(Boolean);
     const raw = given.find(validPhone) || given[0] || '';
     if (!name && !raw) continue;
-    if (rows.length >= MAX_PLAYERS) throw new SheetError(`אפשר להעלות עד ${MAX_PLAYERS} שחקנים בקובץ אחד`);
+    if (rows.length >= max) throw new SheetError(`אפשר להעלות עד ${max} שחקנים בקובץ אחד`);
 
     const phone = validPhone(raw) ? normPhone(raw) : raw;
     const errors = [];
@@ -90,7 +104,7 @@ function parsePlayers(buffer) {
     else phoneLine.set(phone, line);
 
     const error = errors.join(' · ');
-    rows.push({ line, name, phone, ...readAvatar(cell(col.icon), cell(col.word), cell(col.color), error ? null : iconLine, line), error });
+    rows.push({ line, name, phone, group: cell(col.group), ...readAvatar(cell(col.icon), cell(col.word), cell(col.color), error ? null : iconLine, line), error });
   }
   // אין כותרות בקובץ: לא מאבדים בשקט את השחקן שבשורה הראשונה
   if (hasHeader && !col.known && all[0].cells.some(validPhone)) {
@@ -126,4 +140,4 @@ function readAvatar(iconCell, wordCell, colorCell, iconLine, line) {
   return { avatar_text: word, avatar_color: color, notes };
 }
 
-module.exports = { template, parsePlayers };
+module.exports = { groupTemplate, template, parsePlayers };

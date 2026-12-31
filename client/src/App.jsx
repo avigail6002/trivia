@@ -24,6 +24,9 @@ const ContactTicket = named(() => import('./pages/Contact.jsx'), 'ContactTicket'
 const Questions = lazyPage(() => import('./pages/Questions.jsx'));
 const Players = lazyPage(() => import('./pages/Players.jsx'));
 const Games = lazyPage(() => import('./pages/Games.jsx'));
+const BigGame = lazyPage(() => import('./big/BigGame.jsx'));
+const ShareLink = named(() => import('./big/BigGame.jsx'), 'ShareLink');
+const BigGames = lazyPage(() => import('./big/BigGames.jsx'));
 const GameEditor = lazyPage(() => import('./admin/GameEditor.jsx'));
 const GameReport = lazyPage(() => import('./admin/GameReport.jsx'));
 const Guide = lazyPage(() => import('./admin/Guide.jsx'));
@@ -87,6 +90,8 @@ export default function App() {
           <Route path="/games/new" element={<GameEditor key="new" />} />
           <Route path="/games/:id/edit" element={<GameEditor key="edit" />} />
           <Route path="/games/:id/report" element={<GameReport />} />
+          <Route path="/big/:id" element={<BigGame />} />
+          <Route path="/share/:token" element={<ShareLink />} />
           <Route path="/host/:id" element={<Host />} />
           <Route path="/guide" element={<Guide />} />
           <Route path="/account" element={<Account />} />
@@ -99,6 +104,7 @@ export default function App() {
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="games" element={<AllGames />} />
+            <Route path="big" element={<BigGames />} />
             <Route path="logins" element={<AuthLog />} />
             <Route path="products" element={<Products />} />
             <Route path="coupons" element={<Coupons />} />

@@ -476,6 +476,8 @@ function prepareStart(g, account, now = Date.now()) {
 
 // מגבלת המשתתפים בלובי של טיוטה, לפי החבילה שתופעל. null = בלי מגבלה (משחק של המנהלת)
 function lobbyLimit(g) {
+  const cap = db.prepare('SELECT capacity FROM big_games WHERE game_id = ?').get(g.id);
+  if (cap) return cap.capacity;
   const owner = g.owner_id != null ? accounts.byId(g.owner_id) : null;
   if (!owner || owner.role === 'admin') return null;
   const p = planFor(g, owner.id);

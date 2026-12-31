@@ -150,6 +150,40 @@ const SCHEMA = {
     set_at     INTEGER,                                -- מילישניות
     PRIMARY KEY (game_id, player_id)
   )`,
+  // משחק מורחב (מאות שחקנים בקבוצות) – רק המנהלת יוצרת (services/bigGames.js). שורה כאן = המשחק מורחב
+  big_games: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id    INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    capacity   INTEGER NOT NULL DEFAULT 300,           -- עד כמה שחקנים
+    created_at TEXT DEFAULT (il_now())
+  )`,
+  game_groups: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id  INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,                         -- מספר הקבוצה: 1..n
+    name     TEXT NOT NULL,
+    color    TEXT NOT NULL,
+    file     TEXT                                      -- תמונה (data/brand)
+  )`,
+  // השם והקבוצה של שחקן במשחק המורחב. השם נשמר לכל משחק בנפרד: אותו מספר יכול להופיע אצל מוסדות שונים
+  big_players: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id   INTEGER NOT NULL REFERENCES games(id)   ON DELETE CASCADE,
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    name      TEXT NOT NULL DEFAULT '',
+    group_id  INTEGER REFERENCES game_groups(id) ON DELETE SET NULL,
+    PRIMARY KEY (game_id, player_id)
+  )`,
+  // מי שקיבל הרשאת עריכה למשחק מורחב. ההרשאה נכנסת לתוקף רק כשנכנסים מהקישור שנשלח למייל (account_id),
+  // כי כתובת המייל לא נבדקת בהרשמה
+  game_editors: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    email      TEXT NOT NULL,                          -- באותיות קטנות
+    token_hash TEXT NOT NULL,
+    account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+    sent_at    INTEGER NOT NULL,                       -- מילישניות
+    joined_at  TEXT,
+    UNIQUE (game_id, email)
+  )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id      INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,

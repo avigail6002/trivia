@@ -15,7 +15,7 @@ const archive = require('../services/archive');
 const dups = require('../services/duplicates');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
-const { isAdmin, mustOwnGame } = require('../middleware/auth');
+const { isAdmin, bankOwner } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -318,7 +318,7 @@ router.post('/', (req, res) => {
   // שאלה חדשה מתוך עורך המשחק (?game=): למאגר של בעל המשחק – גם כשהמנהלת עורכת משחק של לקוח
   let owner = req.account.id;
   if (req.query.game) {
-    try { owner = mustOwnGame(req, req.query.game).owner_id; } catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
+    try { owner = bankOwner(req, req.query.game); } catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
   }
   const id = Q.insertQuestion(q, owner);
   res.status(201).json(Q.getQuestion(id));

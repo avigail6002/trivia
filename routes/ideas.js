@@ -1,7 +1,7 @@
 // רשימות רעיונות ללקוחות: עיון והעתקה למאגר האישי
 const express = require('express');
 const ideas = require('../services/ideas');
-const { mustOwnGame } = require('../middleware/auth');
+const { bankOwner } = require('../middleware/auth');
 const { max_questions: MAX } = require('../shared/game-limits.json');
 
 const router = express.Router();
@@ -40,7 +40,7 @@ router.post('/use', (req, res) => {
   if (!ids.length) return res.status(400).json({ error: 'לא נבחרו שאלות' });
   if (ids.length > MAX) return res.status(400).json({ error: `אפשר להוסיף עד ${MAX} שאלות בבת אחת` });
   try {
-    const owner = req.body.game_id ? mustOwnGame(req, req.body.game_id).owner_id : req.account.id;
+    const owner = req.body.game_id ? bankOwner(req, req.body.game_id) : req.account.id;
     res.json(ideas.useQuestions(ids, owner));
   } catch (err) {
     if (!err.status) console.error(err);

@@ -1319,8 +1319,11 @@ function dropUnfinished(id) {
 }
 
 // ---------- פעולות מנחה ----------
+// משחק מורחב: ההפעלה (טלפונים, ניקוד ומסך לפי קבוצות) עוד לא מחוברת. עד אז – רק הכנה
+const notBig = (id) => { if (require('./bigGames').isBig(id)) throw new GameError('משחק מורחב עוד לא ניתן להפעלה. אפשר להכין אותו, וההפעלה תיפתח בהמשך'); };
 function start(id) {
   const g = mustGame(id);
+  notBig(id);
   if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
   if (!items(id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
   mustFinished(id);
@@ -1696,6 +1699,7 @@ function reset(id, by = null) {
 // ב"ריצות קודמות". חוזרים ללובי
 function restart(id, by = null) {
   mustGame(id);
+  notBig(id);
   mustFinished(id);
   paused.delete(id);
   clearAuto(id);
@@ -3315,13 +3319,13 @@ function newJoinCode() {
 
 // יצירה (id=null) או עדכון של משחק
 // ownerId: בעל משחק חדש. checkOwner: לבדוק שהשאלות שייכות לבעל המשחק (לא למנהלת)
-function saveGame(id, body = {}, { ownerId = null, checkOwner = false } = {}) {
+function saveGame(id, body = {}, { ownerId = null, checkOwner = false, bankId = null } = {}) {
   const name = String(body.name || '').trim();
   if (!name) throw new GameError('חסר שם למשחק');
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
   const titles = readChapters(body, current);
-  const newItems = readItems(body, checkOwner ? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0, new Set(current ? items(id).map((it) => Number(it.question_id)) : []));
+  const newItems = readItems(body, checkOwner ? bankId ?? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0, new Set(current ? items(id).map((it) => Number(it.question_id)) : []));
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
   if (newItems && newItems.some((it) => it.legacy_team) && (body.settings || {}).teams == null) set.teams = true;
   // ניחוש קבוצתי – רק במשחק עם קבוצות (כולל פריטים קיימים כשרק ההגדרה משתנה)

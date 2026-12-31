@@ -344,7 +344,7 @@ function zip(files) {
 // sheets: [{ name, rows, widths, textCols, validations }] → קובץ xlsx (מימין לשמאל, שורה ראשונה = כותרות מוקפאות)
 //   rows – תאים: מחרוזת / מספר / { v, fill: '#RRGGBB' } (רקע צבעוני, כתב לבן גדול)
 //   textCols – עמודות (מ-0) בתבנית טקסט, כדי שה-0 שבתחילת מספר טלפון לא ייעלם
-//   validations – [{ col, list: [...] | whole: [מ, עד], title, prompt }] – רשימה נפתחת / הסבר שמופיע בבחירת תא. לא חוסם ערכים אחרים
+//   validations – [{ col, list: [...] (עד 255 תווים יחד) | ref: טווח בגיליון אחר | whole: [מ, עד], title, prompt }] – רשימה נפתחת / הסבר שמופיע בבחירת תא. לא חוסם ערכים אחרים
 const VALID_ROWS = 1000;   // עד איזו שורה חלות הרשימות הנפתחות
 function writeXlsx({ sheets }) {
   const fills = [];   // צבעי הרקע של תאים צבעוניים
@@ -366,10 +366,10 @@ function writeXlsx({ sheets }) {
     const cols = Array.from({ length: Math.max(widths.length, rows[0].length) }, (_, c) =>
       `<col min="${c + 1}" max="${c + 1}" width="${widths[c] || 14}" customWidth="1"${textCols.includes(c) ? ' style="2"' : ''}/>`);
     const range = (c) => `${columnName(c)}2:${columnName(c)}${VALID_ROWS}`;
-    const rules = validations.map(({ col, list, whole, title, prompt }) => {
-      const type = list ? ' type="list"' : whole ? ' type="whole"' : '';
+    const rules = validations.map(({ col, list, ref, whole, title, prompt }) => {
+      const type = list || ref ? ' type="list"' : whole ? ' type="whole"' : '';
       const note = prompt ? ` showInputMessage="1" promptTitle="${escapeXml(title || '')}" prompt="${escapeXml(prompt)}"` : '';
-      const formula = list ? `<formula1>"${escapeXml(list.join(','))}"</formula1>`
+      const formula = ref ? `<formula1>${escapeXml(ref)}</formula1>` : list ? `<formula1>"${escapeXml(list.join(','))}"</formula1>`
         : whole ? `<formula1>${whole[0]}</formula1><formula2>${whole[1]}</formula2>` : '';
       return `<dataValidation${type} allowBlank="1"${note} sqref="${range(col)}">${formula}</dataValidation>`;
     });

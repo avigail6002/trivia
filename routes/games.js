@@ -13,7 +13,8 @@ const accounts = require('../services/accounts');
 const roster = require('../services/roster');
 const archive = require('../services/archive');
 const runs = require('../services/gameRuns');
-const { isAdmin, mustOwnGame, requireAdmin } = require('../middleware/auth');
+const big = require('../services/bigGames');
+const { isAdmin, mustOwnGame, mustEditGame, isEditor, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const { GameError } = game;
@@ -47,15 +48,19 @@ const hostSnapshot = (req) => {
   return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra, waiting: roster.waiting(gameId(req)) };
 };
 const detail = (req, id) => {
+  // הרשאת עריכה בלבד: בלי קוד ההצטרפות, מפתח המסך ופרטי החבילה
+  if (byEditor(req, id)) return { ...game.gameDetail(id), join_code: null, big: true, editor: true };
   const extra = ownerFields(req, id);
   const d = { ...game.gameDetail(id), ...extra };
+  if (big.isBig(id)) d.big = true;
   return extra.locked ? { ...d, join_code: null } : d;
 };
 
-// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404)
+// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404). מי שקיבל הרשאת עריכה – רק קריאה ושמירה של המשחק עצמו
+const byEditor = (req, id) => !isAdmin(req) && isEditor(req.account.id, id) && game.mustGame(id).owner_id !== req.account.id;
 router.param('id', (req, res, next, id) => {
   try {
-    mustOwnGame(req, id);
+    (['GET', 'PUT'].includes(req.method) && req.path === `/${id}` ? mustEditGame : mustOwnGame)(req, id);
     next();
   } catch (err) {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
@@ -67,7 +72,8 @@ router.get('/', handle((req) => {
   const withLock = (list) => list.map((g) => (lockedFor(req, g) ? { ...g, locked: true, join_code: null } : { ...g, locked: false }));
   if (!isAdmin(req)) return withLock(game.listGames(req.account.id));
   const o = String(req.query.owner || '');
-  const list = game.listGames(o === 'all' ? null : /^\d+$/.test(o) ? Number(o) : req.account.id);
+  // המשחקים המורחבים – בדף משלהם (routes/bigGames.js)
+  const list = game.listGames(o === 'all' ? null : /^\d+$/.test(o) ? Number(o) : req.account.id).filter((g) => !big.isBig(g.id));
   const emails = new Map(db.prepare('SELECT id, email FROM accounts').all().map((a) => [a.id, a.email]));
   return withLock(list).map((g) => ({ ...g, owner_email: emails.get(g.owner_id) || '' }));
 }));
@@ -109,7 +115,12 @@ router.get('/:id', handle((req) => detail(req, gameId(req))));
 
 // להתחיל בלי השאלות שמחכות לתשובה: הן יוצאות מהמשחק ונשארות במאגר
 router.post('/:id/drop-unfinished', handle((req) => ({ removed: game.dropUnfinished(gameId(req)) })));
-router.put('/:id', handle((req) => detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req) }))));
+router.put('/:id', handle((req) => {
+  const editor = byEditor(req, gameId(req));
+  if (editor && game.mustGame(gameId(req)).status !== 'draft') throw new GameError('המשחק כבר התחיל, ולכן אי אפשר לערוך אותו');
+  // הרשאת עריכה: אפשר להוסיף רק שאלות מהמאגר של מי שעורך. מה שכבר במשחק נשאר
+  return detail(req, game.saveGame(gameId(req), req.body || {}, { checkOwner: !isAdmin(req), bankId: editor ? req.account.id : null }));
+}));
 
 // מחיקה = העברה לארכיון של המנהלת, עם הפרקים, המשתתפים והתשובות (services/archive.js). משם אפשר לשחזר או למחוק לצמיתות
 router.delete('/:id', handle((req) => {
@@ -231,8 +242,9 @@ router.post('/:id/team/extend', handle((req) => {
 // ---------- רישום שחקנים מראש ----------
 // הוספה: { players: [{name, phone, team?}], player_ids: [], team? } · הסרה של מי שעוד לא התקשר: { player_ids: [] }
 // team (שאלות קבוצתיות): 'fire' | 'ice' | 'auto' – לכל שורה; team ברמת הבקשה – לשחקנים שב-player_ids
-router.post('/:id/players', handle((req) => roster.addToGame(game.mustGame(gameId(req)),
-  { rows: req.body?.players, ids: req.body?.player_ids, team: req.body?.team }, isAdmin(req) ? null : req.account.id)));
+router.post('/:id/players', handle((req) => rosterOut(roster.addToGame(game.mustGame(gameId(req)),
+  { rows: req.body?.players, ids: req.body?.player_ids, team: req.body?.team }, isAdmin(req) ? null : req.account.id))));
+function rosterOut({ ids, ...r }) { return r; }
 router.post('/:id/players/remove', handle((req) => roster.removeFromGame(game.mustGame(gameId(req)), req.body?.player_ids)));
 // איפוס נקודות במשחק: { player_ids: [] } – השחקנים האלה; בלי player_ids – כל שחקני המשחק
 router.post('/:id/players/reset-points', handle((req) => {

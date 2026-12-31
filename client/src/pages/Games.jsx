@@ -9,6 +9,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { STATUS, baseType } from '../admin/heat.js';
 import { useAuth } from '../auth.jsx';
+import { BigCard } from '../big/BigGames.jsx';
 import GameCard from '../components/GameCard.jsx';
 import { facetsOf, fits, matches, searchText, tagsOf } from '../components/readySearch.js';
 
@@ -57,6 +58,9 @@ export default function Games() {
     }
   };
 
+  // משחקים מורחבים שקיבלתי בהם הרשאת עריכה (אצל המנהלת הם בניהול)
+  const [shared, setShared] = useState([]);
+  useEffect(() => { if (!isAdmin) api('/api/big').then(setShared).catch(() => {}); }, [isAdmin]);
   // הגיעו מפרסום באתר (‎/take): המשחק החדש, מוכן להפעלה
   const [params, setParams] = useSearchParams();
   const fresh = games.find((g) => g.id === Number(params.get('ready')));
@@ -163,6 +167,12 @@ export default function Games() {
         </section>
       )}
 
+      {shared.length > 0 && (
+        <section className="mine-games" aria-labelledby="shared-title">
+          <header className="games-head"><h2 id="shared-title">משחקים ששותפו איתך<Count n={shared.length} /></h2></header>
+          <div className="my-games">{shared.map((g) => <BigCard key={g.id} game={g} />)}</div>
+        </section>
+      )}
       <section className="mine-games" aria-labelledby="mine-title">
         <header className="games-head">
           <h2 id="mine-title">{owner === 'all' ? 'המשחקים של כל הלקוחות' : 'המשחקים שלי'}{loaded && <Count n={games.length} />}</h2>

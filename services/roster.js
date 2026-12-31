@@ -132,13 +132,13 @@ function applyAvatars(gameId, wants, notes) {
 // ids – שחקנים שכבר רשומים (לקוח – רק מהמשחקים שלו).
 // team (שאלות קבוצתיות): 'fire' | 'ice' – שיבוץ מראש; 'auto' / ריק – לפי אופן החלוקה כשהשחקן מצטרף. בשורה – לשחקן שלה,
 // ובפרמטר team – לשחקנים שב-ids
-function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
+function addToGame(g, { rows, ids, team = null, max = MAX_INVITES } = {}, owner = null) {
   if (g.status === 'ended') throw new GameError('המשחק הסתיים. אפשר להוסיף שחקנים רק למשחק שעוד לא הסתיים');
   const list = Array.isArray(rows) ? rows : [];
   const chosen = idsOf(ids);
   if (!list.length && !chosen.length) throw new GameError('לא נבחרו שחקנים');
-  if (list.length + chosen.length > MAX_INVITES) throw new GameError(`אפשר להוסיף עד ${MAX_INVITES} שחקנים בבת אחת`);
-  const out = { added: 0, already: 0, kept: [], errors: [], notes: [] };
+  if (list.length + chosen.length > max) throw new GameError(`אפשר להוסיף עד ${max} שחקנים בבת אחת`);
+  const out = { added: 0, already: 0, kept: [], errors: [], notes: [], ids: [] };   // ids – השחקן של כל שורה שנקלטה
   const oldAvatars = [];
   const wants = new Map();   // שחקן → האייקון והצבע שבקובץ (השורה הראשונה שלו)
   let changed = [];
@@ -165,6 +165,7 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
       if (r.error) { out.errors.push({ name, phone, error: r.error }); continue; }
       if (r.keptName) out.kept.push({ name, phone, kept: r.keptName });
       if (r.oldAvatar) oldAvatars.push(r.oldAvatar);
+      out.ids.push({ id: r.id, row });
       invite(r.id);
       placeTeam(r.id, row?.team, name, phone);
       if (!wants.has(r.id)) wants.set(r.id, { id: r.id, name, phone, ...r.avatar });
@@ -173,7 +174,7 @@ function addToGame(g, { rows, ids, team = null } = {}, owner = null) {
     changed = avatars.changed;
     oldAvatars.push(...avatars.files);
     const { n } = db.prepare('SELECT COUNT(*) AS n FROM game_invites WHERE game_id = ?').get(g.id);
-    if (n > MAX_INVITES) throw new GameError(`אפשר לרשום מראש עד ${MAX_INVITES} שחקנים במשחק`);
+    if (n > max) throw new GameError(`אפשר לרשום מראש עד ${max} שחקנים במשחק`);
   });
   dropFiles(oldAvatars);
   game.wakeDraft(g.id);   // הוספת שחקנים = פעילות במשחק

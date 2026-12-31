@@ -73,8 +73,8 @@ export function LockBanner() {
   if (!account || isAdmin) return null;
   if (activeCoupon) return <CouponBanner coupon={activeCoupon} />;
   if (canStart) return null;
-  // בלוח המנחה ובכניסה מפרסום יש הודעה מדויקת לאותו משחק (ומשחק חינם בכלל לא נעול)
-  if (pathname.startsWith('/host/') || new URLSearchParams(search).has('ready')) return null;
+  // בלוח המנחה ובכניסה מפרסום יש הודעה מדויקת לאותו משחק (ומשחק חינם בכלל לא נעול). במשחק מורחב אין מה לשלם – המנהלת יצרה אותו
+  if (/^\/(host|big)\//.test(pathname) || new URLSearchParams(search).has('ready')) return null;
   return (
     <div className="lock-banner" role="status">
       <div className="lock-banner-inner">

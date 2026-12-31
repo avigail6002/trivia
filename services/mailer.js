@@ -149,6 +149,10 @@ const BUILD = {
     subject: t(v.is_new === false ? 'subject_more' : 'subject_new'), lines: [t(v.is_new === false ? 'body_more' : 'body_new')], quote: v.quote,
     button: { label: t('button'), url: v.url }, footnote: t('footnote'),
   }),
+  game_share: (t, v) => ({
+    subject: t('subject'), greeting: t('greeting'), lines: [t('body')],
+    button: { label: t('button'), url: v.url }, footnote: t('footnote'),
+  }),
   // נכללות רק השורות של מה שהשתנה: email – כתובת חדשה; password – מחרוזת (נשלחת) או true (רק הודעה שהוחלפה)
   account_changed: (t, v) => ({
     subject: t('subject'), greeting: t('greeting'),
@@ -184,7 +188,7 @@ function preview(id, overrides = null, hdr = undefined) {
     reset: resetUrl('example-token'), ticket_reply: `${publicUrl()}/tickets/${v.id}`, feedback: `${publicUrl()}/tickets/${v.id}`,
     guest_reply: `${publicUrl()}/contact`,
     ticket_admin: `${publicUrl()}/admin/tickets/${v.id}`, account_changed: `${publicUrl()}/login`,
-    coupon: `${publicUrl()}/account`,
+    coupon: `${publicUrl()}/account`, game_share: `${publicUrl()}/share/example`,
   }[id];
   return build(id, { ...v, url }, overrides, hdr);
 }
@@ -197,6 +201,13 @@ function sendReset(account, token, by = null, resendOf = null) {
     to: account.email, toName: account.name, link: url, ...build('reset', { name: account.name, url }),
     log: { template: 'reset', accountId: account.id, by, secrets: [token], resendOf },
   });
+}
+
+// הזמנה לעריכת משחק מורחב. הקוד שבקישור מוסתר ביומן המיילים
+const shareUrl = (token) => `${publicUrl()}/share/${token}`;
+function sendGameShare(to, game, token, by = null) {
+  const url = shareUrl(token);
+  return send({ to, link: url, ...build('game_share', { game, url }), log: { template: 'game_share', accountId: null, by, secrets: [token] } });
 }
 
 // הודעה חדשה מהלקוח → לכתובת הפניות. messageId – ההודעה בפנייה (לסימון "נשלחה במייל" גם בשליחה חוזרת מהיומן)
@@ -293,6 +304,7 @@ function resend(m, by = null) {
 }
 
 module.exports = {
+  sendGameShare, shareUrl,
   send, resend, compose, build, preview, status, publicUrl, resetUrl, supportEmail,
   sendReset, sendTicketToAdmin, sendTicketReply, sendCoupon, sendAccountChanged, sendTest,
   feedbackMail, feedbackDraft, sendFeedback,

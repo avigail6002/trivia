@@ -180,7 +180,7 @@ export default function GameEditor({ pack = false }) {
     if (!pack && !(qs.items || []).length) setPoolSrc('ready');
     setAllPlayers(ps);
     if (g) {
-      setMeta({ status: g.status, join_code: g.join_code, id: g.id, active: g.active });
+      setMeta({ status: g.status, join_code: g.join_code, id: g.id, active: g.active, big: g.big });
       setName(g.name || '');
       if (pack) setTags(g.tags);
       const s = g.settings || {};
@@ -883,7 +883,7 @@ export default function GameEditor({ pack = false }) {
     <div className="editor" ref={glide.root}>
       <div className="page-head">
         <div>
-          <p className="crumbs">{pack ? <Link to="/admin/ideas">משחקים מוכנים</Link> : <Link to="/games">משחקים</Link>} ‹</p>
+          <p className="crumbs">{pack ? <Link to="/admin/ideas">משחקים מוכנים</Link> : meta.big ? <Link to={`/big/${id}?tab=questions`}>ניהול המשחק</Link> : <Link to="/games">משחקים</Link>} ‹</p>
           {/* שם המשחק הוא הכותרת, ועורכים אותו במקום – בלי שדה נוסף מתחת */}
           <h1 className="sr-only">{isNew ? 'משחק חדש' : (name || 'עריכת משחק')}</h1>
           <label className="game-name" title="לחיצה לעריכת השם">
@@ -893,9 +893,9 @@ export default function GameEditor({ pack = false }) {
           </label>
           <p className="subtitle">
             {pack && <><span className={`badge ${meta.active ? 'free-badge' : 'wait-badge'}`}>{meta.active ? 'מפורסם ללקוחות' : 'לא מפורסם'}</span></>}
-            {!isNew && !pack && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span></>}
+            {!isNew && !pack && !meta.big && <>קוד <JoinCode code={meta.join_code} /> · <span className={`badge status-${meta.status}`}>{STATUS[meta.status]}</span></>}
             {isNew && !items.length && 'נותנים שם, בוחרים שאלות ושומרים'}
-            {!isNew && !pack && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
+            {!isNew && !pack && !meta.big && <> · <Link className="link-quiet" to={`/games/${id}/report`} title="כל ההקשות, הסבר הניקוד, היסטוריה וניקוי">יומן הקשות</Link></>}
           </p>
           {items.length > 0 && (
             <p className="game-sum">
@@ -905,7 +905,7 @@ export default function GameEditor({ pack = false }) {
           )}
         </div>
         <div className="actions">
-          {!isNew && !pack && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
+          {!isNew && !pack && !meta.big && <Link className="btn btn-gold" to={`/host/${id}`}>▶ לוח המנחה</Link>}
           {pack && <button type="button" className="btn btn-outline" onClick={takeMine} title="עותק לאזור האישי שלך – לשחק, לנסות או לשנות. המשחק המוכן לא משתנה">העתקה לאזור שלי</button>}
           {pack && <button type="button" className={`btn ${meta.active ? 'btn-ghost' : 'btn-gold'}`} disabled={busy} onClick={togglePublish}>{meta.active ? 'הורדה מהפרסום' : '✓ אישור ופרסום'}</button>}
           <button className={`btn ${dirty || isNew ? 'btn-primary' : 'btn-outline'}`} disabled={busy} onClick={save}>{busy ? 'שומר…' : dirty || isNew ? 'שמירה' : 'נשמר ✓'}</button>
