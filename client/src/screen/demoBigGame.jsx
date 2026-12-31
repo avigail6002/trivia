@@ -250,7 +250,7 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
     squad: {
       view: 'end', no: null, of: world.total, rows: rows(step.c), title: null,
       sub: ws.length > 1 ? `${ws.length} שורדים, וכל אחד מביא ${step.bm.share.toLocaleString('en-US')} לקבוצה שלו` : ws.length ? 'הבונוס של הגמר הולך לקבוצה של המנצח' : 'אין שורדים, ואין בונוס',
-      hero: ws.length === 1 ? { id: ws[0], label: mines ? 'האחרון בשדה המוקשים' : 'פגע בבום', bonus: step.bm.share } : null,
+      hero: ws.length === 1 ? { id: ws[0], label: mines ? 'האחרון בשדה המוקשים' : 'ניצח בבום', bonus: step.bm.share } : null,
     },
   };
 }

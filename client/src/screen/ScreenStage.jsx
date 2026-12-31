@@ -198,7 +198,8 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
           {view}
         </main>
         {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}
-        {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
+        {/* במשחק מוסד "כולם ענו" כתוב מתחת לכל קבוצה, והבאנר היה מסתיר את השמות */}
+        {timeUp && !(event && state.all_answered) && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
         {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}

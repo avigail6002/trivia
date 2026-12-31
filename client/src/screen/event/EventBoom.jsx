@@ -238,7 +238,7 @@ export function EventNumberBoom({ state, serverNow, vp, finale }) {
       </Side>
       <BoomField {...{ serverNow, now, d, f, vp, phase }} decided={hit} guessSec={state.game.settings?.boom_guess_sec || 10} lenOf={(g) => String(g.value).length}
         labelOf={(g) => <bdi dir="ltr">{g.value}</bdi>} exactOf={(g) => target != null && Number(g.value) === Number(target)} exactHit={exact} />
-      {hit && <Hit {...{ d, f, vp, phase }} how="פגע/ה בבום"
+      {hit && <Hit {...{ d, f, vp, phase }} how={exact ? 'פגע/ה בבום' : 'ניצח/ה בבום'}
         more={boom.final === false && state.stage === 'boom_end' && state.next_item?.same_chapter} />}
     </div>
   );
@@ -260,7 +260,7 @@ export function EventWordBoom({ state, serverNow, vp }) {
   const decided = hit || failed;
   const phase = usePhase(decided ? `whit:${winnerId ?? 'none'}` : 'live', decided ? HIT : []);
   const won = hit ? byPlayer.get(winnerId) || [] : [];
-  const exact = hit && (won.some(isExact) || !won.length);
+  const exact = hit && won.some(isExact);   // מי שנשאר אחרון בלי לפגוע מנצח, אבל זו לא "פגיעה"
   const closest = hit && !exact ? won.reduce((b, g) => (!b || heatOf(g) >= heatOf(b) ? g : b), null) : null;
   const shown = decided && phase >= 1 && word ? wordLetters(word) : null;
   const ans = new Set(shown ? boom.ans || keysOf(word, tiles) || [] : []);

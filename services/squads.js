@@ -179,7 +179,7 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
     squad = {
       view: 'end', no: null, of, rows: rowsOf(), title: null,
       sub: !last ? 'הנקודות של כל קבוצה = הממוצע של החברים בה' : now.size ? 'הבונוס של הבום הלך לקבוצה של מי שניצח בו' : 'אף אחד לא ניצח בבום, ואין בונוס',
-      hero: last && winner ? { id: winner, label: q.type === 'mines' ? 'האחרון בשדה המוקשים' : 'פגע בבום', bonus: now.get(mine.get(winner))?.points || 0 } : null,
+      hero: last && winner ? { id: winner, label: q.type === 'mines' ? 'האחרון בשדה המוקשים' : 'ניצח בבום', bonus: now.get(mine.get(winner))?.points || 0 } : null,
     };
   }
   return { squads, squad, of: mine };

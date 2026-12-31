@@ -12,6 +12,7 @@ function isClipped(el) {
 }
 
 function findClipped(start) {
+  if (start?.closest?.('.ev-root')) return null;   // מסך ההקרנה של משחק מוסד: סמן עכבר שנשאר על המסך לא יקפיץ בועות
   let el = start;
   for (let i = 0; el && el !== document.body && i < 5; i += 1, el = el.parentElement) {
     if (el.nodeType === 1 && isClipped(el)) return el;

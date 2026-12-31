@@ -384,3 +384,5 @@
 .ev-root .sx-timeup-stamp { gap: 2.6rem; font-size: 17rem; letter-spacing: -.01em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 .5rem 0 #B9C4D6, 0 1rem 0 rgba(20,28,46,.85), 0 2.2rem 5rem rgba(0,0,0,.6); }
 .ev-root .sx-timeup-stamp span { font-size: .82em; filter: none; text-shadow: none; }
 .ev-bang .sx-boom-cracks { animation: ev-calm .7s 1.45s forwards; } @keyframes ev-calm { to { opacity: .16; } }   /* אחרי הפיצוץ הסדקים נרגעים, והכיתוב ברור */
+.ev-root.is-mist .sx-info { display: none; }   /* בבום אי אפשר להצטרף, והקוד היה על קו האש */
+.ev-root .sx-ft.is-boom .sx-ft-tag.is-guess { animation: ev-tag-in .3s .38s both; } @keyframes ev-tag-in { from { opacity: 0; } }   /* הניחוש הראשון: התגית גדלה רק אחרי שהכדור עלה, ולא מעל שם הקבוצה */
