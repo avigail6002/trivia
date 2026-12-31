@@ -137,7 +137,7 @@
 /* הכרזה על כל המסך: מה שמתחתיה יורד, והערפל נשאר */
 .is-mist :has(> :is(.fi-result, .mn-result, .sx-intro.is-persist)) > :not(.fi-result, .mn-result, .sx-intro) { opacity: 0 !important; transition: opacity .45s; }
 .is-mist .sx-intro.is-persist { background: radial-gradient(ellipse 75% 70% at 50% 48%, rgba(10,8,20,.58), rgba(10,8,20,.12)); }
-.is-mist .sx-intro .sx-intro-kicker { color: rgba(255,255,255,.92); letter-spacing: 0 !important; }
+.is-mist .sx-intro-kicker { color: rgba(255,255,255,.92); letter-spacing: 0 !important; }
 .is-mist :is(.sx-intro-sub, .mn-panel-pool, .mn-panel-pool b, .mn-qcard .sx-intro-sub) { color: #fff; }
 /* טבעות המרחק בבום מילה: משטחים רכים בלי קו מקווקו */
 .is-mist .wb-rings ellipse { stroke-dasharray: none; stroke-opacity: .30; stroke-width: .08rem; }
