@@ -415,6 +415,15 @@ async function run() {
     const all = async () => (await admin.get('/api/admin/ideas')).data;
     const ids = (await all()).filter((p) => ['ארץ ישראל', 'עולם וטבע', 'שבע ברכות'].includes(p.title)).map((p) => p.id);
     const U = '/api/admin/pack-groups';
+    // מוזיקה חסידית (shared/ready-library-4.json)
+    {
+      const more = require('../shared/ready-library-4.json');
+      const lists = (await admin.get('/api/admin/ideas?kind=list')).data;
+      const got = more.lists.map((l) => lists.find((p) => p.title === l.title));
+      check('רשימות המוזיקה החסידית נכנסו, לא מפורסמות', got.every((p, i) => p && !p.active && p.question_count === more.lists[i].questions.length), got);
+      const clips = (await admin.get('/api/admin/library')).data.items.filter((q) => q.places.some((p) => p.pack_id === got[1].id));
+      check('שאלות האזנה מסומנות שמחכות להשלמה', clips.length === 14 && clips.every((q) => q.needs_edit), clips[0]);
+    }
     // התוספת לט"ו בשבט, טבע וידע כללי (shared/ready-library-2.json)
     {
       const more = require('../shared/ready-library-2.json');

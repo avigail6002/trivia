@@ -1,4 +1,4 @@
-// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json, ready-library-2.json, ready-library-3.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
+// מאגר המשחקים והשאלות המוכנים (shared/ready-library.json, ready-library-2.json עד ready-library-4.json) – לניהול בלבד, נפרד מהמאגר האישי של המנהלת.
 // נכנס פעם אחת ולא מפורסם: כל משחק ורשימה מחכים לאישור. מה שנמחק או נערך לא חוזר
 const settings = require('./settings');
 const ideas = require('./ideas');
@@ -15,9 +15,10 @@ function expand(s, n) {
     const at = (n * 7 + s.q.length) % s.a.length;
     const wrong = s.a.slice(1);
     const list = [...wrong.slice(0, at), s.a[0], ...wrong.slice(at)];
-    return { ...base, type: 'choice', time_limit_sec: 15, options: list.map((text) => ({ text, percent: text === s.a[0] ? 100 : 0 })) };
+    // clip: שאלת האזנה שמחכה לקטע מהמנהלת
+    return { ...base, type: 'choice', ...(s.clip ? { needs_edit: 1 } : {}), time_limit_sec: s.clip ? 20 : 15, options: list.map((text) => ({ text, percent: text === s.a[0] ? 100 : 0 })) };
   }
-  if (s.n != null) return { ...base, type: 'number', answer_value: s.n, unit: s.u || '', time_limit_sec: 20, mode: s.mode || 'individual' };
+  if (s.n != null) return { ...base, type: 'number', answer_value: s.n, unit: s.u || '', scale: s.scale, tolerance: s.tol, time_limit_sec: 20, mode: s.mode || 'individual' };
   if (s.word) return { ...base, type: 'word', word: s.word, decoys: s.decoys, time_limit_sec: 40, mode: 'individual' };
   if (s.poll) return { ...base, type: 'poll', options: s.poll, ask_option: 1, time_limit_sec: 15 };
   if (s.ok) {
@@ -90,6 +91,7 @@ function run() {
   const more = require('../shared/ready-library-2.json');
   seedOnce('library_seed_2', more, (ids) => seasonGroup(more.group, ids));
   seedOnce('library_seed_3', require('../shared/ready-library-3.json'));
+  seedOnce('library_seed_4', require('../shared/ready-library-4.json'));   // מוזיקה חסידית
 }
 
 module.exports = { run };
