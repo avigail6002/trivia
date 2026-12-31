@@ -3,6 +3,7 @@
 // אין הדחות, כולם עונים על כל שאלה, והניקוד של הקבוצה בשאלה = ממוצע הנקודות של החברים שלה.
 // במכנה – מי שמחובר עכשיו (גם אם לא ענה – 0) או שענה; מי שהתנתק לא מוריד לקבוצה.
 // בבום – נציג אחד מכל קבוצה, והבונוס הולך לקבוצה שלו
+const crypto = require('node:crypto');
 const { db } = require('../db');
 const { autoName } = require('./players');
 
@@ -51,8 +52,11 @@ const spoken = (x) => (/^קבוצ[הת]\s/.test(x.name) ? x.name : `קבוצת $
 // ---------- הניקוד ----------
 const put = (id, qid, groupId, v) => db.prepare('INSERT OR REPLACE INTO group_scores (game_id, question_id, group_id, points, avg, members, answered) VALUES (?, ?, ?, ?, ?, ?, ?)')
   .run(id, qid, groupId, v.points, v.avg ?? null, v.members ?? 0, v.answered ?? 0);
-const drop = (id, qids = null) => (qids ? qids.forEach((q) => db.prepare('DELETE FROM group_scores WHERE game_id = ? AND question_id = ?').run(id, q))
-  : db.prepare('DELETE FROM group_scores WHERE game_id = ?').run(id));
+const wipe = (table, id, qids) => (qids ? qids.forEach((q) => db.prepare(`DELETE FROM ${table} WHERE game_id = ? AND question_id = ?`).run(id, q))
+  : db.prepare(`DELETE FROM ${table} WHERE game_id = ?`).run(id));
+const drop = (id, qids = null) => wipe('group_scores', id, qids);
+// שאלות שבוטלו (חזרה אחורה, איפוס): גם הניקוד וגם מי שעלה בהן לבום
+const undo = (id, qids = null) => { drop(id, qids); wipe('boom_reps', id, qids); };
 const zero = (id) => db.prepare('UPDATE group_scores SET points = 0 WHERE game_id = ?').run(id);
 const totals = (id) => new Map(db.prepare('SELECT group_id, SUM(points) AS n FROM group_scores WHERE game_id = ? GROUP BY group_id').all(id).map((r) => [r.group_id, r.n]));
 const scoresOf = (id, qid) => new Map(db.prepare('SELECT * FROM group_scores WHERE game_id = ? AND question_id = ?').all(id, qid).map((r) => [r.group_id, r]));
@@ -76,15 +80,31 @@ function scoreBoom(id, qid, winners, points) {
   for (const [groupId, n] of won) put(id, qid, groupId, { points: n });
 }
 
-// נציג מכל קבוצה: מי שצבר הכי הרבה בפרק, ורק מי שמחובר (אם יש כזה). מעל 12 קבוצות – 12 המובילות. מחזיר מזהי שחקנים
+// מי שכבר היה בבום / בשדה מוקשים אחר במשחק
+const usedReps = (id, qid) => new Set(db.prepare('SELECT player_id FROM boom_reps WHERE game_id = ? AND question_id <> ?').all(id, qid).map((r) => r.player_id));
+
+// נציג מכל קבוצה, לפי ההגדרות: מי שצבר הכי הרבה בפרק (rep_pick = best), או בהגרלה (draw).
+// rep_once – מי שכבר היה בבום לא עולה שוב, כל עוד יש בקבוצה מישהו אחר שמחובר.
+// רק מי שמחובר (אם יש כזה). מעל 12 קבוצות – 12 המובילות. מחזיר מזהי שחקנים, ורושם אותם
 // rows – game.playerRows
-function representatives(id, rows, online) {
+function representatives(id, qid, s, rows, online) {
+  const used = s.rep_once ? usedReps(id, qid) : new Set();
   const by = new Map(rows.map((r) => [r.id, r]));
   const sum = totals(id);
   const order = groups(id).sort((a, b) => (sum.get(b.id) || 0) - (sum.get(a.id) || 0) || a.position - b.position);
   const all = members(id);
+  const draw = (ids) => (ids.length ? ids[crypto.randomInt(ids.length)] : undefined);
   const best = (ids) => ids.map((p) => by.get(p)).filter(Boolean).sort((a, b) => b.chapter_score - a.chapter_score || b.evening_score - a.evening_score || a.id - b.id)[0]?.id;
-  return order.map((x) => { const on = all.get(x.id).filter((p) => online.has(p)); return best(on.length ? on : all.get(x.id)); }).filter(Boolean).slice(0, FINALISTS);
+  const choose = s.rep_pick === 'draw' ? draw : best;
+  const reps = order.map((x) => {
+    const on = all.get(x.id).filter((p) => online.has(p));
+    const from = on.length ? on : all.get(x.id);
+    const fresh = from.filter((p) => !used.has(p));
+    return choose(fresh.length ? fresh : from);
+  }).filter(Boolean).slice(0, FINALISTS);
+  wipe('boom_reps', id, [qid]);
+  for (const p of reps) db.prepare('INSERT INTO boom_reps (game_id, question_id, player_id) VALUES (?, ?, ?)').run(id, qid, p);
+  return reps;
 }
 
 // ---------- המסך ----------
@@ -108,7 +128,7 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
       key: KEY(x.id), id: x.id, i, name: x.name, color: x.color, file: x.file, logo: String(x.position), own: true,
       total: sum.get(x.id) || 0, members: size.get(x.id) || 0, online: on.get(x.id) || 0, answered: got.get(x.id) || 0, present: here.get(x.id) || 0,
     })),
-    pick: 'best', x: 1,
+    pick: s.rep_pick, x: 1,
   };
   const per = Math.max(1, ...size.values());
   const head = { no, of, per };
@@ -149,7 +169,7 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
   } else if (stage === 'boom' && g.q_opened_at) {
     const up = rows.filter((r) => r.status === 'active' && mine.has(r.id));
     squad = {
-      view: 'pick', mode: 'best', x: 1, start_at: g.q_opened_at + 300, until: g.q_opened_at + PICK_MS,
+      view: 'pick', mode: s.rep_pick, once: Boolean(s.rep_once), x: 1, skip: s.rep_once ? [...usedReps(g.id, item.question_id)] : [], start_at: g.q_opened_at + 300, until: g.q_opened_at + PICK_MS,
       teams: up.map((r) => ({ key: KEY(mine.get(r.id)), picked: [r.id], scores: [r.chapter_score] })), finalists: up.map((r) => r.id),
     };
   } else if (stage === 'chapter_end') {
@@ -163,4 +183,4 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
   return { squads, squad, of: mine };
 }
 
-module.exports = { FINALISTS, PICK_MS, count, hasRoom, waiting, groupOf, choose, spoken, finalists, placed, drop, zero, scoreQuestion, scoreBoom, representatives, view, KEY };
+module.exports = { FINALISTS, PICK_MS, count, hasRoom, waiting, groupOf, choose, spoken, finalists, placed, drop, undo, zero, scoreQuestion, scoreBoom, representatives, view, KEY };

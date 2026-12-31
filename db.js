@@ -199,6 +199,13 @@ const SCHEMA = {
     group_id  INTEGER REFERENCES game_groups(id) ON DELETE SET NULL,
     PRIMARY KEY (game_id, player_id)
   )`,
+  // הנציגים שעלו לכל בום / שדה מוקשים במשחק מורחב – כדי שאפשר יהיה לא לחזור על אותו שחקן (services/squads.js)
+  boom_reps: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id     INTEGER NOT NULL REFERENCES games(id)     ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    player_id   INTEGER NOT NULL REFERENCES players(id)   ON DELETE CASCADE,
+    PRIMARY KEY (game_id, question_id, player_id)
+  )`,
   // הנקודות של כל קבוצה בכל שאלה (services/squads.js). בבום – רק הקבוצות שזכו
   group_scores: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     game_id     INTEGER NOT NULL REFERENCES games(id)       ON DELETE CASCADE,

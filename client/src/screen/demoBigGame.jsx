@@ -88,6 +88,7 @@ function buildGame(data, count) {
   let chapter = null;
   let info = null;
   let tableAt = 0;
+  const used = new Set();   // מי שכבר היה בבום
   items.forEach((x, n) => {
     const { def } = x;
     const c = n;
@@ -103,8 +104,13 @@ function buildGame(data, count) {
     steps.forEach((st) => { if (st.chapter && st.c === c) Object.assign(st, at); });
     preSteps(def, s);
     if (def.boom) {
-      // נציג מכל קבוצה: המצטיין שלה עד עכשיו
-      const picks = members.map((ms) => [...ms].sort((a, b) => pts[c].get(b.id) - pts[c].get(a.id) || a.id - b.id).slice(0, 1).map((p) => p.id));
+      // נציג מכל קבוצה, לפי ההגדרות של המשחק
+      const picks = members.map((ms) => {
+        const fresh = data.rep_once ? ms.filter((p) => !used.has(p.id)) : ms;
+        const from = fresh.length ? fresh : ms;
+        return [data.rep_pick === 'draw' ? from[Math.floor(R() * from.length)].id : [...from].sort((a, b) => pts[c].get(b.id) - pts[c].get(a.id) || a.id - b.id)[0].id];
+      });
+      picks.forEach(([p]) => used.add(p));
       const order = list.map((_, t) => t).sort((a, b) => cum[c][b] - cum[c][a] || a - b).slice(0, 12);   // יותר מ-12 קבוצות: עולות המובילות
       const up = order.flatMap((t) => picks[t]);
       const win = order[Math.min(1, order.length - 1)];
@@ -130,7 +136,7 @@ function buildGame(data, count) {
     if (def.kind === 'word') def.board = { length: sim.ans.length, tiles: sim.tiles };
     if (def.kind === 'poll') s('vote', 'הצבעה', ansDur(def.voteSec), { view: 'answer', q, poll: 'vote' });
     s('open', def.kind === 'poll' ? 'הערכה' : 'עונים בטלפון', ansDur(def.sec), { view: 'answer', q, poll: def.kind === 'poll' ? 'est' : null });
-    s('rev', 'התשובה', 10, { view: 'reveal', q });
+    s('rev', 'התשובה', 18, { view: 'reveal', q });
     if (def.flow?.media.after) s('after', 'המדיה אחרי התשובה', 8, { after: true, q, c: c + 1 });
     const nx = items[n + 1];
     if (c + 1 - tableAt >= TABLE_EVERY || !nx || nx.def.boom || nx.chapter !== chapter) {
@@ -233,7 +239,7 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
     return { ...base, squad: { ...head, view: 'reveal', kind: def.kind, q, teams } };
   }
   if (step.view === 'pick') {
-    return { ...base, squad: { view: 'pick', mode: 'best', x: 1, teams: step.order.map((t) => ({ key: list[t].key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.up, start_at: stepAt + 300 } };
+    return { ...base, squad: { view: 'pick', mode: world.data.rep_pick || 'best', once: world.data.rep_once, x: 1, teams: step.order.map((t) => ({ key: list[t].key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.up, start_at: stepAt + 300 } };
   }
   const rows = (from) => list.map((s, t) => ({ key: s.key, before: world.cum[from][t], after: world.cum[step.c + 1][t] }));
   if (step.view === 'table') return { ...base, squad: { ...head, view: 'table', rows: rows(step.from), title: `אחרי שאלה ${step.n + 1}`, sub: 'הנקודות של כל קבוצה = הממוצע של החברים בה' } };

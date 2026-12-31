@@ -14,7 +14,8 @@ import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
-import EventStage, { EventAnswer, isEvent } from './event/EventStage.jsx';
+import EventStage, { isEvent } from './event/EventStage.jsx';
+import { EventAsk } from './event/EventAsk.jsx';
 import { EventNumberBoom, EventWordBoom } from './event/EventBoom.jsx';
 import { useSoft } from './event/soft.js';
 import EventMines from './event/EventMines.jsx';
@@ -116,6 +117,7 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   else if (event && showScene === 'boom') view = <EventNumberBoom {...props} finale={!!finale} />;
   else if (event && showScene === 'wordboom') view = <EventWordBoom {...props} />;
   else if (event && showScene === 'mines') view = <EventMines state={state} serverNow={serverNow} vp={vp} finale={!!finale} />;
+  else if (event && showScene === 'question' && Q_BUSY.includes(stage)) view = <EventAsk {...props} />;
   else if (showScene === 'podium') view = <Podium state={state} />;
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
@@ -151,7 +153,8 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
   const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
-  const backdrop = backdropUrl(state.game?.settings?.backdrop);
+  // במשחק מוסד הבום נשאר בעיצוב המקורי, עם הרקע של אש וקרח
+  const backdrop = event && (boomLike || boomTint) ? null : backdropUrl(state.game?.settings?.backdrop);
   const cls = [
     'sx-root',
     event ? 'ev-root' : '',
@@ -188,7 +191,6 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">
-          {event && (showScene === 'question' || showScene === 'pollResult') && !boomCard && <EventAnswer state={state} vp={vp} quiet={!Q_BUSY.includes(stage)} />}
           {view}
         </main>
         {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}

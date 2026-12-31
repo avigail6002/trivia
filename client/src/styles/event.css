@@ -68,46 +68,11 @@
 .ev-pad small { font-size: 1.8rem; font-weight: 900; color: #FFD27A; } .ev-pad b { font-family: var(--head); font-size: 3.2rem; font-weight: 900; color: #fff; }
 .ev-pad .is-gone { opacity: .3; } .ev-pad .is-word { background: linear-gradient(180deg, #FFE9A8, #F2C14E); } .ev-pad .is-word * { color: #1B2A41; }
 
-/* ---------- שאלה פתוחה: הטורים מאחור ---------- */
-.ev-cols.is-answer { z-index: 0; } .is-answer .ev-fill { opacity: .5; }
-.ev-cols.is-answer .ev-col.is-full { box-shadow: inset 0 0 0 .18rem rgba(255,255,255,.7); }
-.ev-cols.is-quiet .ev-col { opacity: .7; }
-/* שתי שורות של קבוצות: בזמן השאלה רק השמות והמונים, מתחת לשאלה */
-.is-two.is-answer { top: auto; height: 14.4rem; gap: .5rem var(--gap); }
-.is-two.is-answer .ev-body { display: none; }
-.is-two.is-answer .ev-foot { height: 100%; border-radius: 1.2rem; background: linear-gradient(0deg, color-mix(in srgb, var(--sq) 72%, #0B1322) calc(var(--fill) * 100%), color-mix(in srgb, var(--sq) 26%, #0B1322) calc(var(--fill) * 100%)); }
-.is-two.is-answer .sq-logo { display: none; }
 /* הטיימר שלפני המענה – מעל שמות הקבוצות */
 .ev-root .sx-pre { bottom: 12.2rem; padding-block: .5rem; }
 .ev-root .sx-qcard { bottom: 20.6rem; }
 .ev-root .sx-tray3 { border: 0; background: none; pointer-events: none; }
 .ev-root .sx-tray3 > .sq-prog, .ev-root .sx-tray3-h { display: none; }
-
-/* ---------- חשיפה ---------- */
-.ev-res { position: absolute; z-index: 3; top: .8rem; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
-.ev-res b { font-family: var(--head); font-weight: 900; font-size: min(5.6rem, calc(var(--cw) * .29)); color: #fff; direction: ltr; min-height: 1.05em; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); }
-.ev-res b.is-on { animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.4) both; }
-.ev-res small { font-size: min(2.2rem, calc(var(--cw) * .17)); font-weight: 700; color: rgba(255,255,255,.92); min-height: 1.2em; text-shadow: 0 .1rem .5rem rgba(0,0,0,.7); }
-.ev-split { position: absolute; z-index: 2; left: .9rem; right: .9rem; bottom: 1rem; display: flex; flex-direction: column; gap: .2rem; padding: .7rem .4rem; border-radius: 1.6rem; background: rgba(255,255,255,.1); }
-.ev-split > span { display: grid; grid-template-columns: 1.8rem 1fr 2.8rem; align-items: center; gap: .6rem; height: 2.9rem; padding: 0 .7rem; color: rgba(255,255,255,.8); font-size: 1.9rem; font-weight: 600; }
-.ev-split em { font-style: normal; } .ev-split b { text-align: left; font-weight: 700; }
-.ev-split i { height: .7rem; border-radius: 1rem; background: rgba(255,255,255,.14); overflow: hidden; } .ev-split u { display: block; height: 100%; border-radius: inherit; background: rgba(255,255,255,.55); transition: width 1.2s cubic-bezier(.22,1,.36,1); }
-.ev-split .is-ok { color: #fff; font-weight: 800; } .ev-split .is-ok u { background: linear-gradient(270deg, #fff, color-mix(in srgb, var(--sq) 60%, #fff)); }
-.is-mid .ev-split { left: .3rem; right: .3rem; } .is-mid .ev-split > span { grid-template-columns: 1.4rem 1fr 2rem; gap: .3rem; padding: 0 .4rem; font-size: 1.7rem; }
-.ev-dots { position: absolute; z-index: 2; left: 0; right: 0; top: 10.6rem; bottom: 0; }
-.ev-dots i { position: absolute; width: 1rem; height: 1rem; margin: 0 -.5rem -.5rem 0; border-radius: 50%; background: rgba(255,255,255,.88); box-shadow: 0 .1rem .5rem rgba(16,24,38,.35); transition: bottom 1.4s cubic-bezier(.2,.8,.2,1); }
-
-/* המילוי נעצר מתחת לנקודות, והנקודות של השחקנים באותו קנה מידה */
-.is-reveal .ev-fill { height: calc(var(--fill) * (100% - 10.6rem)); } .is-mid.is-reveal .ev-fill { height: calc(var(--fill) * (100% - 5.6rem)); }
-
-/* ---------- טבלת הערב וסוף הערב ---------- */
-.is-table .ev-fill { height: calc(var(--fill) * (100% - 5.6rem)); }
-.ev-val { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--fill) * (100% - 5.6rem) + .5rem); text-align: center; font-family: var(--head); font-weight: 900; font-size: min(4.6rem, calc(var(--cw) * .27)); line-height: 1.05; color: #fff; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); transition: bottom 1.1s cubic-bezier(.2,.8,.2,1); }
-.ev-rank { position: absolute; z-index: 2; left: 0; right: 0; bottom: .6rem; display: flex; flex-direction: column; align-items: center; font-family: var(--head); font-weight: 900; font-size: min(9rem, calc(var(--cw) * .5)); line-height: .92; color: #fff; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.4) both; }
-.ev-rank small { font-size: min(2.1rem, .3em); font-weight: 700; }
-.is-two.is-table .ev-fill { height: calc(var(--fill) * (100% - 2.6rem)); } .is-two .ev-val { bottom: calc(var(--fill) * (100% - 2.6rem) + .2rem); } .is-two .ev-rank { font-size: 3.6rem; } .is-two .ev-rank small { display: none; }
-.ev-hero { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; translate: 0 -50%; display: grid; place-items: center; --av: min(11rem, calc(var(--cw) * .62)); animation: sx-pop .7s .4s cubic-bezier(.3,.7,.4,1.4) both; }
-.ev-col.is-off .ev-foot { opacity: .8; }
 
 /* ---------- נציגים ---------- */
 .ev-face { position: relative; display: block; width: var(--av); height: var(--av); }
@@ -153,7 +118,7 @@
 .ev-side p { margin: 0; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.18); text-align: center; font-size: 2rem; font-weight: 700; text-wrap: balance; }
 
 /* כפתורי הצליל: קטנים, מתחת לטורים */
-.ev-root .sx-sound { bottom: .2rem; scale: .8; transform-origin: 0 100%; }
+.ev-root .sx-sound { bottom: .2rem; scale: .7; transform-origin: 0 100%; }
 
 /* הטור כבר אומר לאיזו קבוצה הנציג שייך */
 .ev-cols .sq-badge { display: none; }
@@ -191,7 +156,6 @@
 .ev-root .sq-roster .sq-card header { background: none; border: 0; }
 .ev-root .sq-roster .sq-logo, .ev-root .sq-intro-logos .sq-logo { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--sq) 72%, #fff)); box-shadow: 0 .3rem 1rem rgba(0,0,0,.18); }
 .ev-root .sq-roster .sq-num, .ev-root .sq-intro-logos .sq-num { color: #1C2433; }
-.ev-cols.is-answer .ev-body { opacity: .75; }
 .ev-root .sq-badge { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--sq) 72%, #fff)); color: #1C2433; border-color: transparent; }
 .ev-root .sq-badge .sq-num { color: #1C2433; }
 /* ההכרזה בשורה אחת מעל השדה, ושם המנצח בתוך הטור שלו */
@@ -201,3 +165,131 @@
 .ev-root .sq-face:not(.ev-name) { color: #1C2433; text-shadow: none; }
 .ev-root .sq-face.is-mark .sq-num { color: #1C2433; }
 .ev-root .sq-roster:not(.is-small) .sq-card-n { font-size: min(2.7rem, calc(var(--cw, 20rem) * .125)); letter-spacing: -.01em; }
+
+/* ==========================================================================
+   המרוץ בין הקבוצות (Race.jsx) והלוח שמעליו (EventAsk.jsx)
+   ========================================================================== */
+.ev-root { --ease: cubic-bezier(.22,1,.36,1); --ok: #FFD98A; }
+.ev-root .sx-fuse, .ev-root:has(.ev-v-ask) .sx-bigcount { display: none; }
+.ev-status { position: absolute; z-index: 4; top: .7rem; left: 3rem; right: 3rem; height: 3.2rem; display: flex; align-items: center; justify-content: space-between; font-size: 2.2rem; font-weight: 600; color: rgba(255,255,255,.78); }
+.ev-status b { color: #fff; font-weight: 800; }
+.ev-status > span { flex: 1; } .ev-status > span:last-child { text-align: left; font-size: 2.6rem; }
+.ev-panel { position: absolute; z-index: 3; top: 4.6rem; left: 1.6rem; right: 1.6rem; min-height: 15rem; padding: 1.5rem 3rem; display: flex; align-items: center; gap: 3rem; }
+.ev-v-ask::before, .ev-v-reveal::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 26rem; background: linear-gradient(180deg, rgba(4,10,16,.62), rgba(4,10,16,.42) 60%, transparent); pointer-events: none; }
+.ev-panel-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1.3rem; }
+.ev-panel .sx-qtext { margin: 0; text-align: start; text-wrap: balance; font-weight: 800; line-height: 1.16; }
+.ev-panel .sx-qtext.sx-l1 { font-size: 4.8rem; } .ev-panel .sx-qtext.sx-l2 { font-size: 4rem; } .ev-panel .sx-qtext.sx-l3 { font-size: 2.9rem; } .ev-panel .sx-qtext.sx-l4 { font-size: 2.3rem; }
+.ev-panel .sx-qtext span { animation: none; opacity: 1; }
+.ev-opts { display: grid; grid-template-columns: repeat(var(--k), auto); justify-content: space-between; gap: .9rem 2.4rem; font-size: 3.7rem; font-weight: 700; line-height: 1.15; }
+.ev-opts.is-long { grid-template-columns: 1fr 1fr; font-size: 2.8rem; }
+.ev-opts > span { display: flex; align-items: center; gap: 1rem; min-width: 0; transition: opacity .7s, color .7s; }
+.ev-opts > span > i, .ev-rows > div > i { flex: none; width: 1.45em; height: 1.45em; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-weight: 700; font-size: .92em; background: rgba(255,255,255,.14); color: #fff; }
+.ev-opts b { font-weight: 600; min-width: 0; } .ev-opts em { font-style: normal; font-weight: 800; direction: ltr; }
+.ev-opts img { height: 7.4rem; max-width: 13rem; object-fit: cover; border-radius: 1.2rem; }
+.ev-opts .is-ok, .ev-opts .is-ok b { color: var(--ok); font-weight: 800; } .ev-opts .is-ok > i { background: var(--ok); color: #2A2110; }
+.ev-opts .is-no { opacity: .4; }
+.ev-media { flex: none; max-width: 34rem; } .ev-media img, .ev-media video { display: block; max-width: 34rem; max-height: 19rem; border-radius: 1.6rem; object-fit: contain; }
+.ev-time { flex: none; } .ev-time svg { overflow: visible; } .ev-time .sx-ring-fg { filter: none; } .ev-time .sx-ring { width: 11rem; height: 11rem; } .ev-time .sx-ring b { font-size: 6rem; font-weight: 800; }
+.ev-time .sx-ring-done { width: auto; height: auto; min-width: 9.4rem; }
+.ev-truth { flex: none; display: flex; align-items: baseline; gap: 1rem; color: var(--ok); opacity: 0; scale: .7; transition: opacity .5s, scale .8s var(--ease); }
+.ev-truth.is-on { opacity: 1; scale: 1; } .ev-truth b { font-family: var(--head); font-size: 8.4rem; font-weight: 800; line-height: 1; } .ev-truth small { font-size: 3rem; font-weight: 700; }
+
+
+.ev-truth:not(.is-on) { opacity: .5; scale: 1; color: #fff; } .ev-truth.is-on { animation: ev-land .7s var(--ease); } .ev-truth b { font-size: 11rem; }
+@keyframes ev-land { from { opacity: 0; scale: 2.1; } }
+
+/* המשפט הגדול: מה קרה עכשיו */
+.ev-panel.is-said { background: none; justify-content: center; }
+.ev-say { display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; animation: ev-land .7s var(--ease); }
+.ev-say > b { font-family: var(--head); font-size: min(7.6rem, calc(108rem / (var(--len) * .52))); font-weight: 900; line-height: 1.02; color: #fff; white-space: nowrap; text-shadow: 0 .3rem 2.4rem rgba(0,0,0,.45); }
+.ev-say > span { font-size: 3.4rem; font-weight: 600; line-height: 1.15; color: rgba(255,255,255,.86); } .ev-say > span b { font-weight: 800; color: var(--ok); }
+.is-win .ev-say > b { font-size: min(9rem, calc(112rem / (var(--len) * .5))); }
+
+/* פתיחת המענה: השאלה והאפשרויות הגדולות מתכווצות אל הלוח, ואז המרוץ יוצא לדרך */
+.ev-panel.is-in .ev-ask { transform-origin: 50% 0; animation: ev-shrink .8s var(--ease) both; }
+.ev-panel.is-in .ev-opts { transform-origin: 50% 0; animation: ev-shrink .85s .04s var(--ease) both; }
+.ev-race.is-answer { animation: ev-rise .9s .5s var(--ease) both; }
+@keyframes ev-shrink { from { transform: translateY(13rem) scale(1.4); } }
+@keyframes ev-rise { from { opacity: 0; transform: translateY(6rem); } }
+@keyframes ev-in { from { opacity: 0; transform: translateY(1.2rem); } }
+
+/* ---------- הטורים ---------- */
+.ev-race { position: absolute; z-index: 2; left: 1.6rem; right: 1.6rem; bottom: 3.2rem; display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); gap: 1.4rem var(--gap); transition: opacity .6s; --n: min(5.6rem, calc(var(--cw) * .33)); --plate: 7.2rem; --tw: 54%; }
+.ev-race.is-hidden { opacity: 0; }
+.ev-lane { position: relative; display: flex; flex-direction: column; min-width: 0; transition: opacity .8s, filter .8s; }
+.ev-track { position: relative; height: var(--h); }
+.ev-tube, .ev-beam { position: absolute; bottom: 0; left: calc((100% - var(--tw)) / 2); width: var(--tw); border-radius: 2rem; }
+.ev-tube { top: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 9%, transparent), color-mix(in srgb, var(--sq) 4%, transparent)); box-shadow: inset 0 0 0 .12rem color-mix(in srgb, var(--sq) 22%, transparent); }
+/* אור צבעוני, שקוף ומדורג: מתבהר למעלה ונמוג כלפי מטה */
+.ev-beam { height: calc(var(--v) * 100%); transition: height 1.3s var(--ease); transition-delay: calc(var(--i) * 50ms);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 74%, transparent), color-mix(in srgb, var(--sq) 40%, transparent) 45%, color-mix(in srgb, var(--sq) 16%, transparent));
+  box-shadow: inset 0 .18rem 0 color-mix(in srgb, var(--sq) 60%, #fff), 0 0 4rem color-mix(in srgb, var(--sq) 26%, transparent); }
+.is-zero .ev-beam { opacity: 0; }
+.ev-val { height: 9.6rem; padding-top: .8rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; color: #fff; }
+.ev-val b { font-family: var(--head); font-size: var(--n); font-weight: 900; line-height: 1; direction: ltr; font-variant-numeric: tabular-nums; } .ev-val i { font-style: normal; }
+.ev-val small { font-size: min(2.6rem, calc(var(--cw) * .15)); font-weight: 700; line-height: 1.15; white-space: nowrap; color: rgba(255,255,255,.92); } .ev-val small span { display: inline-block; animation: ev-in .6s var(--ease); }
+
+/* חרוז לכל חבר: זכוכית מוארת בצבע הקבוצה. מי שפספס – גחלת קטנה כבויה */
+.ev-beads { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; }
+.ev-beads i { position: absolute; left: calc(var(--r) / -2); bottom: calc(var(--r) / -2); width: var(--r); height: var(--r); border-radius: 50%; transition: scale .45s var(--ease), opacity .5s, background-color .4s, box-shadow .5s;
+  background: linear-gradient(180deg, rgba(255,255,255,.34), transparent 55%, rgba(8,18,28,.2)) color-mix(in srgb, var(--sq) 94%, #fff); }
+.ev-beads .is-on { animation: ev-light .5s var(--ease); }
+.ev-beads .is-wait { opacity: .3; scale: .86; }
+.ev-beads .is-off { opacity: .4; scale: .62; }
+.ev-beads .is-near { opacity: var(--on); }
+@keyframes ev-light { from { scale: .5; box-shadow: 0 0 1.6rem .5rem var(--sq); } 40% { scale: 1.16; } }
+.is-reveal .ev-beam { transition-duration: .35s; transition-delay: 0s; } .is-reveal.is-close .ev-beam { transition-duration: 1.4s; }
+.is-stop .ev-val b { animation: ev-land .5s var(--ease); }
+
+/* החלון הקבוע של הקבוצה */
+.ev-plate { flex: none; height: var(--plate); display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0 .8rem; border-radius: 2rem; background: rgba(8,13,22,.55); box-shadow: inset 0 -.4rem 0 var(--sq); color: #fff; }
+.ev-plate img { flex: none; width: 5.2rem; height: 5.2rem; border-radius: 1.3rem; object-fit: cover; } .ev-plate i { flex: none; font-style: normal; font-size: 3.6rem; }
+.ev-plate b { min-width: 0; font-family: var(--head); font-weight: 800; font-size: clamp(1.5rem, calc((var(--cw) - 7.6rem) / (var(--len) * .54)), 3.4rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ev-plate.is-plain b { font-size: clamp(1.4rem, calc((var(--cw) - 1.6rem) / (var(--len) * .56)), 3.9rem); }
+.is-mid .ev-plate:not(.is-plain) { flex-direction: column; gap: .2rem; --plate: 9rem; } .is-mid .ev-plate:not(.is-plain) b { max-width: 100%; font-size: clamp(1.4rem, calc((var(--cw) - 1rem) / (var(--len) * .56)), 2.6rem); }
+.ev-race.is-two { --n: 2.8rem; --plate: 3.8rem; } .is-two .ev-val { height: 3.8rem; } .is-two .ev-val small { display: none; } .is-two .ev-tube, .is-two .ev-beam { border-radius: 1.2rem; } .is-two .ev-plate { border-radius: 1.2rem; } .is-two .ev-plate:not(.is-plain) { flex-direction: row; --plate: 3.8rem; } .is-two .ev-plate img { width: 3rem; height: 3rem; }
+
+/* קבוצה שכולה ענתה, והקבוצה המובילה */
+.is-full .ev-beam, .is-best .ev-beam { box-shadow: inset 0 .2rem 0 color-mix(in srgb, var(--sq) 40%, #fff), 0 0 8rem color-mix(in srgb, var(--sq) 75%, transparent); }
+.is-full .ev-val { animation: ev-land .6s var(--ease); }
+.is-ranked .ev-lane:not(.is-best) { opacity: .82; }
+.is-ranked .is-best { z-index: 2; } .is-best .ev-val b { color: color-mix(in srgb, var(--sq) 65%, #fff); animation: ev-beat 1.1s ease-in-out infinite; }
+.is-best::before { content: ''; position: absolute; z-index: -1; inset: -34rem -70% 0; background: radial-gradient(ellipse 50% 60% at 50% 55%, color-mix(in srgb, var(--sq) 42%, transparent), transparent); animation: ev-in 1s both; pointer-events: none; -webkit-mask: linear-gradient(#000 55%, transparent 88%); mask: linear-gradient(#000 55%, transparent 88%); }
+@keyframes ev-beat { 0%, 100% { scale: 1; } 40% { scale: 1.07; } }
+
+/* ---------- אמריקאית: התשובות עצמן, על כל המסך ---------- */
+.ev-rows { position: absolute; z-index: 4; top: 20.6rem; bottom: 4rem; left: 4rem; right: 4rem; display: flex; flex-direction: column; justify-content: space-evenly; transform-origin: 50% 0; transition: opacity .45s, transform .8s var(--ease); }
+.ev-rows.is-away { opacity: 0; transform: translateY(-4rem) scale(.55); }
+.ev-rows > div { position: relative; display: flex; align-items: center; gap: 2.2rem; padding-bottom: 3.6rem; font-size: 5.6rem; font-weight: 800; color: #fff; transition: opacity .5s var(--fall), scale .6s var(--ease), color .3s; transform-origin: 100% 50%; animation: ev-in .7s calc(var(--i) * 70ms) var(--ease) both; }
+.ev-rows > div > i { font-size: .8em; }
+.ev-rows img { height: 8rem; max-width: 15rem; object-fit: cover; border-radius: 1.2rem; }
+.ev-row-t { min-width: 0; font-weight: 800; font-size: min(1em, calc(80rem / (var(--len) * .52))); line-height: 1.1; }
+.ev-rows em { font-style: normal; font-size: .55em; font-weight: 700; white-space: nowrap; }
+.ev-rows > div > span { margin-inline-start: auto; font-size: .5em; font-weight: 600; white-space: nowrap; color: rgba(255,255,255,.8); } .ev-rows > div > span b { font-family: var(--head); font-size: 2.2em; font-weight: 900; color: #fff; }
+.ev-rows u { position: absolute; left: 0; right: 0; bottom: 0; height: 2.4rem; border-radius: 1.2rem; background: rgba(255,255,255,.1); overflow: hidden; }
+.ev-rows u::after { content: ''; position: absolute; inset: 0 0 0 auto; width: calc(var(--v) * 100%); border-radius: inherit; background: linear-gradient(270deg, #fff, rgba(190,215,245,.75)); transition: width 1.3s var(--ease), background .4s, box-shadow .4s; }
+.ev-rows.is-many > div { font-size: 3.4rem; padding-bottom: 1.8rem; } .is-many u { height: 1rem; }
+.is-told .is-no { opacity: .3; } .is-lit .is-ok { color: var(--ok); } .is-lit .is-ok > i { background: var(--ok); color: #2A2110; } .is-lit .is-ok > span b { color: var(--ok); } .is-lit .is-ok u { overflow: visible; } .is-lit .is-ok u::after { background: linear-gradient(270deg, #FFF0C2, var(--ok)); box-shadow: 0 0 5rem rgba(255,205,110,.75); } .is-lit .ev-row-t { transition: scale .6s var(--ease); transform-origin: 100% 50%; } .is-lit .is-ok .ev-row-t { scale: 1.12; } .is-lit .is-ok em { margin-inline-start: 3rem; }
+
+/* ---------- ניחוש מילה: האותיות והמקשים גדולים וברורים כל הזמן ---------- */
+.is-word .ev-ask { display: flex; align-items: center; justify-content: space-between; gap: 3rem; } .is-word .ev-ask .sx-qtext { flex: 1; }
+.ev-slots { flex: none; display: flex; gap: .6rem; } .ev-slots span { width: 4.4rem; height: 5.2rem; display: grid; place-items: center; border-radius: 1rem; background: rgba(255,255,255,.1); border-bottom: .25rem solid rgba(255,255,255,.55); font-family: var(--head); font-size: 3.8rem; font-weight: 800; color: #fff; }
+.ev-panel:not(.is-in) .ev-slots span { width: 6.4rem; height: 7.6rem; font-size: 5.6rem; } .ev-slots .is-on { color: var(--ok); border-color: var(--ok); animation: ev-in .6s calc(var(--i) * 90ms) var(--ease) both; }
+.ev-letters { display: flex; gap: 1rem; justify-content: center; }
+.ev-letters span { flex: 1; max-width: 12rem; display: flex; flex-direction: column; align-items: center; padding: .9rem 0 .8rem; border-radius: 1.8rem; background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.08)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.ev-letters b { font-family: var(--head); font-size: 7rem; font-weight: 800; line-height: 1.02; color: #fff; } .ev-letters small { min-width: 4.4rem; margin-top: .4rem; padding: .1rem 0; text-align: center; border-radius: 2rem; background: #fff; color: #18202C; font-size: 3.1rem; font-weight: 800; line-height: 1.2; }
+
+/* הנציגים והבום: אותו חלון קבוצה למטה */
+.ev-v-pick .ev-cols { --top: 21rem; }
+.ev-col { background: none; box-shadow: none; } .ev-fill { display: none; }
+.ev-col .ev-foot { border-radius: 2rem; background: rgba(8,13,22,.55); box-shadow: inset 0 -.4rem 0 var(--sq); }
+.ev-cols.is-row .ev-col.is-done, .ev-col.is-top, .is-mines .ev-col.is-turn { box-shadow: none; }
+.ev-col.is-top .ev-foot, .is-mines .is-turn .ev-foot { box-shadow: inset 0 0 0 .3rem var(--sq), 0 0 5rem color-mix(in srgb, var(--sq) 60%, transparent); }
+
+/* ---------- כדורי הקרח של הבום ---------- */
+.ev-balls { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.ev-blast { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ev-root .sx-ft.is-boom .ev-ball { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; background: none; box-shadow: none; }
+.ev-root .sx-ft.is-boom .ev-ball::before { content: ''; position: absolute; inset: -13%; border-radius: 50%; border: .28rem solid var(--sq); opacity: .85; }
+.ev-root .sx-ft.is-iced .sx-tok-av::after { display: none; }
+.ev-root .sx-ft.is-boom .sx-cd-fg { stroke: var(--sq); stroke-width: 7; }
+.ev-root .sx-ft.is-boom .ev-rep-n { font-size: min(2.6rem, calc(var(--slot, 14rem) * .15)); text-shadow: 0 .1rem .6rem rgba(0,0,0,.85); }

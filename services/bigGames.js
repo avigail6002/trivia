@@ -140,7 +140,7 @@ function simulation(id) {
   const d = game.gameDetail(id);
   const flow = game.flowOf(id, v.players.length || g.capacity);
   return {
-    id: g.id, name: g.name, capacity: g.capacity, max: LIMITS.max, free: v.players.filter((p) => !p.group_id).map((p) => p.name), backdrop: d.settings.backdrop || '', logo: d.settings.logo || null, logo_view: d.settings.logo_view || null,
+    id: g.id, name: g.name, capacity: g.capacity, max: LIMITS.max, free: v.players.filter((p) => !p.group_id).map((p) => p.name), backdrop: d.settings.backdrop || '', rep_pick: d.settings.rep_pick, rep_once: d.settings.rep_once, logo: d.settings.logo || null, logo_view: d.settings.logo_view || null,
     groups: v.groups.map((x) => ({ key: `g${x.id}`, name: x.name, color: x.color, file: x.file, logo: String(x.position), players: v.players.filter((p) => p.group_id === x.id).map((p) => p.name) })),
     chapters: d.chapters.map((c) => ({ number: c.number, title: c.title })),
     items: d.items.map((it, i) => ({ chapter: it.chapter, type: it.type, mode: it.mode, question: it.question, flow: flow[i] })),

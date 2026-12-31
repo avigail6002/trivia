@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { bandOf, fmt, guessWord, heatColor, isLatinWord, keysOf, unit01, wordLetters } from '../heat.js';
 import { useNow, usePhase } from '../hooks.js';
 import Field from '../Field.jsx';
@@ -7,12 +7,13 @@ import { useBoomCues } from '../BoomView.jsx';
 import { useWordCues } from '../WordBoomView.jsx';
 import { squadName } from '../squads.js';
 import { Columns, PER_ROW, colsOf } from './Columns.jsx';
-import { Face, FullName, nameInside } from './EventFace.jsx';
+import { Face, FullName } from './EventFace.jsx';
+import { IceBalls, IceBlast } from './IceBall.jsx';
 
 // ===== הבום במשחק מוסד: העיצוב של הבום הרגיל, והמקום של כל קבוצה קבוע =====
 // אותם נתונים ואותם זמנים כמו בבום הרגיל
 const GRACE = 3000;
-const HIT = [700, 1500, 2600];
+const HIT = [700, 1500, 2600, 4300];
 const TREND = { warmer: ['▲', 'התחמם', 'is-warm'], colder: ['▼', 'התקרר', 'is-cold'], same: ['●', 'אותו דבר', 'is-same'] };
 const heatOf = (g) => unit01(g?.heat) ?? 0;
 
@@ -50,7 +51,7 @@ function useField(state, finalists, vp) {
   const { rem, w: W, h: H } = vp;
   const mates = (p) => finalists.filter((x) => x.squad?.key === p.squad?.key);
   const most = Math.max(1, ...finalists.map((p) => mates(p).length));
-  const av = Math.min(9.4, (g.w * 0.62) / Math.min(most, 1.6));
+  const av = Math.min(9.6, (g.w * 0.66) / Math.min(most, 1.6));
   const xOf = (p) => {
     const i = list.findIndex((s) => s.key === p?.squad?.key);
     if (i < 0) return W / 2;
@@ -63,11 +64,11 @@ function useField(state, finalists, vp) {
   return { list, g, av, xOf, yOf, slot: g.w / most };
 }
 
-function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf, lenOf, exactOf }) {
+function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf, lenOf, exactOf, exactHit }) {
   const { boom, winnerId, hit, byPlayer, finalists, outSet } = d;
   const { list, g, av, xOf, yOf, slot } = f;
   const { rem, w: W, h: H } = vp;
-  const inside = av >= 6;
+  const [flat, setFlat] = useState(false);   // מחשב בלי תלת-ממד: עיגול רגיל במקום הכדור
   const narrow = slot < 9;
   const len = Math.max(3, ...boom.guesses.map(lenOf));
   const trails = [];
@@ -82,6 +83,7 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
     const y = yOf(h);
     const champ = isWin && phase >= 3;
     const color = heatColor(h * 100);
+    const mine = { '--sq': p.squad?.color };
     let cls = 'is-boom';
     if (!isWin && (decided ? phase >= 2 : isOut)) cls += ' is-iced';
     if (!isWin && (decided ? phase >= 3 : isOut)) cls += decided ? ' is-fall' : ' is-out';
@@ -93,7 +95,7 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
       const secs = Math.max(0, Math.min(guessSec, Math.ceil(remain / 1000)));
       ring = (
         <>
-          <svg className={`sx-cd ${secs <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden>
+          <svg className={`sx-cd ${secs <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden style={mine}>
             <circle className="sx-cd-bg" cx="50" cy="50" r="47" />
             <circle className="sx-cd-fg" cx="50" cy="50" r="47" pathLength="1" style={{ strokeDashoffset: 1 - Math.max(0, Math.min(1, remain / (guessSec * 1000))) }} />
           </svg>
@@ -109,7 +111,7 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
     const fit = { '--slot': `${slot.toFixed(2)}rem`, '--len': len };
     const tag = champ ? null : (
       <>
-        {!(inside && nameInside(p)) && <FullName className="ev-rep-n" name={p.name} />}
+        <FullName className="ev-rep-n" name={p.name} />
         {last ? (
           <span className="sx-ft-tag is-guess" style={{ '--c': color, ...fit }}>
             <b>{labelOf(last)}</b>
@@ -125,7 +127,7 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
         {champ && <span className="sx-champ-crown">👑</span>}
       </>
     );
-    return { p, x, y: champ ? H * 0.53 : y, av, k: champ ? Math.min(12, g.w * 0.9) / av : 1, cls, z: isWin ? 6 : 4, dur: champ ? 1300 : 900, extra, tag, name: false, face: <Face p={p} inside={inside} mini size={120} /> };
+    return { p, x, y: champ ? H * 0.53 : y, av, k: champ ? Math.min(12, g.w * 0.9) / av : 1, cls, z: isWin ? 6 : 4, dur: champ ? 1300 : 900, extra, tag, name: false, hide: decided && !isWin && phase >= 4, heat: h, iced: cls.includes('is-iced'), face: flat ? <Face p={p} inside={false} mini size={120} /> : <span className="sx-av ev-ball" data-ball={p.id} style={{ '--sq': p.squad?.color }} /> };
   });
   const has = (s) => finalists.some((p) => p.squad?.key === s.key);
   const won = (s) => hit && phase >= 3 && d.winner?.squad?.key === s.key;
@@ -137,8 +139,10 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
       <Field items={items}>
         {!(hit && phase >= 3) && <FireLine left={0} />}
         {trails}
+        {!flat && <IceBalls balls={items} onFail={() => setFlat(true)} />}
       </Field>
-      {win && <div className="sx-hit is-under"><div className="sx-hit-blast" style={{ left: win.x, top: win.y }}><i /><i /><i /><b /></div></div>}
+      {win && phase < 3 && !flat && exactHit && <div className="sx-hit"><IceBlast x={win.x} y={win.y} /></div>}
+      {win && (flat || !exactHit) && <div className="sx-hit is-under"><div className="sx-hit-blast" style={{ left: win.x, top: win.y }}><i /><i /><i /><b /></div></div>}
     </>
   );
 }
@@ -159,7 +163,7 @@ function Hit({ d, f, vp, phase, exact, big, sub, how, more }) {
       )}
       {phase >= 3 && d.winner && (
         <div className="sx-hit-name" style={{ left: x }}>
-          {!(f.av >= 6 && nameInside(d.winner)) && <b>{d.winner.name}</b>}
+          <b>{d.winner.name}</b>
           <span>{how} · ‎+{fmt(d.share)}</span>
           {more && <small className="sx-hit-more">הפרק ממשיך – כולם חוזרים לשחק</small>}
         </div>
@@ -197,7 +201,7 @@ export function EventNumberBoom({ state, left, serverNow, vp, finale }) {
         </div>
       </div>
       <BoomField {...{ serverNow, now, d, f, vp, phase }} decided={hit} guessSec={state.game.settings?.boom_guess_sec || 10} lenOf={(g) => String(g.value).length}
-        labelOf={(g) => <bdi dir="ltr">{g.value}</bdi>} exactOf={(g) => target != null && Number(g.value) === Number(target)} />
+        labelOf={(g) => <bdi dir="ltr">{g.value}</bdi>} exactOf={(g) => target != null && Number(g.value) === Number(target)} exactHit={exact} />
       {hit && <Hit {...{ d, f, vp, phase, exact }} big={target ?? '?'.repeat(digits)} how="פגע/ה בבום"
         sub={closest && phase < 3 && <>הניחוש הקרוב של {d.winner?.name}: <b dir="ltr">{closest.value}</b></>}
         more={boom.final === false && state.stage === 'boom_end' && state.next_item?.same_chapter} />}
@@ -245,7 +249,7 @@ export function EventWordBoom({ state, left, serverNow, vp }) {
         </div>
       </div>
       <BoomField {...{ serverNow, now, d, f, vp, phase, decided }} guessSec={boom.guess_sec || state.game.settings?.boom_guess_sec || 10} lenOf={() => L}
-        labelOf={(g) => <HeatWord text={textOf(g)} pct={pctOf(g)} />} exactOf={isExact} />
+        labelOf={(g) => <HeatWord text={textOf(g)} pct={pctOf(g)} />} exactOf={isExact} exactHit={exact} />
       {hit && <Hit {...{ d, f, vp, phase, exact }} big={word} how={exact ? 'ניחש/ה את המילה' : 'ניצח/ה בבום'}
         sub={closest && phase < 3 && <>הניחוש הקרוב של {d.winner?.name}: <HeatWord text={textOf(closest)} pct={pctOf(closest)} /></>}
         more={boom.final === false && state.stage === 'boom_end'} />}

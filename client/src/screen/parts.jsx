@@ -275,7 +275,7 @@ function Counter({ state }) {
   );
 }
 
-function TimerRing({ state, left, serverNow }) {
+export function TimerRing({ state, left, serverNow }) {
   const { stage } = state;
   // היסט ההתחלה מחושב פעם אחת לכל פתיחה – animation-delay שמשתנה באמצע גורם לקפיצות
   const total = (state.time_limit_sec || 1) * 1000;
