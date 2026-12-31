@@ -164,6 +164,31 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   check('image removed', (await ed.put(`${url}/groups/${g1.id}`, { file: null })).data.groups[0].file === null);
   check('group of another game', (await ed.put(`${url}/groups/${(await admin.get(`/api/big/${B}`)).data.groups[0].id}`, { name: 'x' })).status === 404);
 
+  // ---------- רקעים שהועלו: לכל המוסדות (המנהלת), או רק באזור של מוסד אחד ----------
+  const wide = (n) => { const b = Buffer.alloc(80, n); b.writeUInt32BE(0x89504e47, 0); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(1920, 16); b.writeUInt32BE(1080, 20); return b; };
+  const setBg = (c, id, backdrop) => c.put(`/api/games/${id}`, { name: 'ערב המוסד', settings: { backdrop } });
+  r = await ed.file(`${url}/backdrops`, 'image', wide(1), 'a.png');
+  const mineBg = r.data.file;
+  check('institution uploads its own backdrop', r.status === 200 && /^backdrop-/.test(mineBg) && r.data.own.length === 1 && !r.data.shared.length && (await fetch(`${BASE}/brand-assets/${mineBg}`)).status === 200, r);
+  check('and uses it', (await setBg(ed, A, mineBg)).data.settings?.backdrop === mineBg && (await ed.get(`${url}/simulation`)).data.backdrop === mineBg);
+  check('another institution does not see it', !(await admin.get(`/api/big/${B}/backdrops`)).data.own.length);
+  check('and cannot use it', (await setBg(admin, B, mineBg)).status === 400);
+  check('nor can a regular game', (await admin.post('/api/games', { name: 'רגיל', settings: { backdrop: mineBg } })).status === 400);
+  check('outsider refused', (await other.get(`${url}/backdrops`)).status === 404 && (await other.file(`${url}/backdrops`, 'image', wide(2), 'a.png')).status === 404);
+  check('institution cannot upload for everyone', (await ed.file(`${url}/backdrops?all=1`, 'image', wide(3), 'a.png')).status === 403
+    && (await ed.file('/api/institutions/backdrops', 'image', wide(3), 'a.png')).status === 403 && (await ed.get('/api/institutions/backdrops')).status === 403);
+  r = await admin.file('/api/institutions/backdrops', 'image', wide(4), 'a.png');
+  const all = r.data[0];
+  check('admin uploads for everyone', r.status === 200 && r.data.length === 1, r);
+  check('every institution sees and uses it', (await ed.get(`${url}/backdrops`)).data.shared[0]?.file === all.file && (await setBg(admin, B, all.file)).status === 200 && (await setBg(ed, A, all.file)).status === 200);
+  check('institution cannot remove a shared one', (await ed.del(`${url}/backdrops/${all.id}`)).status === 404 && (await ed.del(`${url}/backdrops/${all.id}?all=1`)).status === 403);
+  check('from inside a game: for everyone', (await admin.file(`${url}/backdrops?all=1`, 'image', wide(5), 'a.png')).data.shared?.length === 2);
+  await admin.del(`/api/institutions/backdrops/${all.id}`);
+  check('removed: a game that uses it keeps it, others cannot pick it', (await setBg(ed, A, all.file)).status === 200 && (await setBg(admin, C, all.file)).status === 400);
+  check('small, not an image', (await ed.file(`${url}/backdrops`, 'image', png, 'a.png')).status === 400 && (await ed.file(`${url}/backdrops`, 'image', Buffer.from('<svg/>'.repeat(20)), 'a.png')).status === 400);
+  check('back to a built-in one', (await setBg(ed, A, 'silk')).status === 200);
+  check('own backdrop removed', !(await ed.del(`${url}/backdrops/${(await ed.get(`${url}/backdrops`)).data.own[0].id}`)).data.own.length);
+
   // ---------- אקסל ----------
   const ph = (i) => `05${String(20000000 + i)}`;
   const sheetOf = (rows) => writeXlsx({ sheets: [{ name: 'א', rows, widths: [] }] });

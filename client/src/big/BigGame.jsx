@@ -88,7 +88,7 @@ export default function BigGame() {
       )}
       {tab === 'players' && <Players game={g} locked={locked} by={by} setBy={setBy} onChange={setG} />}
       {tab === 'questions' && <Questions game={g} locked={locked} />}
-      {tab === 'settings' && <Settings game={g} locked={locked} onSaved={load} />}
+      {tab === 'settings' && <Settings game={g} admin={isAdmin} locked={locked} onSaved={load} />}
 
       <GroupDialog gameId={g.id} group={edit} canRemove={g.groups.length > 2} onClose={() => setEdit(null)} onSaved={(v) => { setG(v); setEdit(null); toast('נשמר'); }} />
     </div>

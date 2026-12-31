@@ -147,6 +147,26 @@ function simulation(id) {
   };
 }
 
+// ---------- רקעים שהועלו למסך ----------
+// לכל המוסדות (institution_id ריק) או למוסד אחד. מוסד רואה רק את שלו ואת המשותפים
+const MAX_BACKDROPS = 30;
+const areaOf = (gameId) => db.prepare('SELECT institution_id AS id FROM big_games WHERE game_id = ?').get(Number(gameId))?.id ?? null;
+const sharedBackdrops = () => db.prepare('SELECT id, file FROM big_backdrops WHERE institution_id IS NULL ORDER BY id').all();
+const backdropsOf = (gameId) => {
+  const a = areaOf(gameId);
+  return { shared: sharedBackdrops(), own: a ? db.prepare('SELECT id, file FROM big_backdrops WHERE institution_id = ? ORDER BY id').all(a) : [] };
+};
+function addBackdrop(areaId, file) {
+  const have = db.prepare('SELECT id, file FROM big_backdrops WHERE institution_id IS ?').all(areaId);
+  if (have.some((b) => b.file === file)) return;
+  if (have.length >= MAX_BACKDROPS) throw new GameError(`אפשר לשמור עד ${MAX_BACKDROPS} רקעים. הסירו אחד שלא צריך`);
+  db.prepare('INSERT INTO big_backdrops (institution_id, file) VALUES (?, ?)').run(areaId, file);
+}
+// הקובץ עצמו נשאר: משחק שכבר בחר ברקע ממשיך להציג אותו
+function removeBackdrop(areaId, id) {
+  if (!db.prepare('DELETE FROM big_backdrops WHERE id = ? AND institution_id IS ?').run(Number(id), areaId).changes) throw notFound('הרקע לא נמצא');
+}
+
 // ---------- קבוצות ----------
 const mustGroup = (gameId, groupId) => {
   const x = db.prepare('SELECT * FROM game_groups WHERE id = ? AND game_id = ?').get(Number(groupId), Number(gameId));
@@ -365,5 +385,6 @@ function accept(token, account) {
 module.exports = {
   isBig, create, update, view, simulation, addGroup, updateGroup, removeGroup, mustGroup, move, split, preview, addPlayers,
   renamePlayer, removePlayers, sheetData, LIMITS,
+  areaOf, sharedBackdrops, backdropsOf, addBackdrop, removeBackdrop,
   createArea, renameArea, removeArea, inArea, area, listAreas, myAreas, invite, uninvite, accept,
 };
