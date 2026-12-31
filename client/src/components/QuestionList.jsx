@@ -107,14 +107,14 @@ export const EditMark = ({ q, short = false }) => (q.needs_edit
 // כל הטקסט שאפשר לחפש בו: הנוסח, התשובות, המילה, המספר והקטגוריה
 const haystack = (q) => [q.text, q.word, q.answer_value, q.unit, q.category, ...(q.options || []).map((o) => o.text)].filter((x) => x != null).join(' ');
 
-// הסינון בדפדפן: { filter (ל-QuestionToolbar), shown }
-export function useQuestionFilter(items) {
+// הסינון בדפדפן: { filter (ל-QuestionToolbar), shown }. every – כל השאלות, אם items הוא רק חלק מהן: הקטגוריות לבחירה נלקחות מכולן
+export function useQuestionFilter(items, every = items) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [cat, setCat] = useState(ALL);
   const [difficulty, setDifficulty] = useState(ALL);
   const [open, setOpen] = useState(false);
-  const cats = useMemo(() => [...new Set((items || []).map((q) => q.category).filter(Boolean))].sort(), [items]);
+  const cats = useMemo(() => [...new Set((every || []).map((q) => q.category).filter(Boolean))].sort(), [every]);
   const s = search.trim();
   const shown = useMemo(() => (items || []).filter((q) => (!type || baseType(q.type) === type) && multiMatch(cat, q.category) && (!open || q.needs_edit)
     && multiMatch(difficulty, String(q.difficulty)) && (!s || haystack(q).includes(s))), [items, type, cat, open, difficulty, s]);

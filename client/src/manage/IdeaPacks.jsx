@@ -477,12 +477,13 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
     return () => { live = false; };
   }, [open, src, toast]);
 
-  // שאלות שכבר קיימות ברשימה (לפי נוסח וסוג) לא מוצגות לבחירה
+  // שאלות שכבר קיימות ברשימה (לפי נוסח וסוג) לא מוצגות לבחירה, אבל הקטגוריה שלהן נשארת בסינון
   const available = useMemo(() => {
     const have = new Set(existing.map((x) => `${x.type} ${normText(x.text)}`));
     return (items || []).filter((x) => !have.has(`${x.type} ${normText(x.text)}`));
   }, [items, existing]);
-  const { shown, filter } = useQuestionFilter(available);
+  const { shown, filter } = useQuestionFilter(available, items);
+  const taken = (items || []).length - available.length;
 
   const submit = async () => {
     if (!sel.size) return;
@@ -511,9 +512,9 @@ function CopyFromBank({ open, packId, existing = [], onClose, onDone }) {
       </div>
       <QuestionToolbar filter={filter} plain />
       <QuestionTable
-        items={shown} all={available} loading={!items} sel={sel} setSel={setSel} hint="סמנו את השאלות להוספה"
+        items={shown} all={available} loading={!items} sel={sel} setSel={setSel} hint={`סמנו את השאלות להוספה${taken ? ` · ${taken === 1 ? 'שאלה אחת כבר ברשימה ולא מוצגת' : `${taken} כבר ברשימה ולא מוצגות`}` : ''}`}
         notes={src === 'library' ? (q) => <div className="q-places">{q.places.map((x) => <span key={x.id} className="badge">{x.pack_title}</span>)}</div> : null}
-        empty={items?.length && !available.length ? 'כל השאלות כבר נמצאות ברשימה' : 'אין שאלות מתאימות'}
+        empty={items?.length && !available.length ? 'כל השאלות כבר נמצאות ברשימה' : taken ? 'אין כאן שאלות להוספה. ייתכן שהן כבר ברשימה' : 'אין שאלות מתאימות'}
       />
     </Modal>
   );
