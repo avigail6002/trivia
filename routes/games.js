@@ -9,6 +9,7 @@ const { imageInfo } = require('../services/imageInfo');
 const rl = require('../services/rateLimit');
 const game = require('../services/game');
 const purchases = require('../services/purchases');
+const squads = require('../services/squads');
 const accounts = require('../services/accounts');
 const roster = require('../services/roster');
 const archive = require('../services/archive');
@@ -45,7 +46,7 @@ const hostSnapshot = (req) => {
   game.wakeDraft(gameId(req)); // פתיחת הלובי של טיוטה = פעילות (ראו game.isDormant)
   const extra = ownerFields(req, gameId(req));
   const snap = game.snapshot(gameId(req), { host: true });
-  return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra, waiting: roster.waiting(gameId(req)) };
+  return { ...(extra.locked ? purchases.hideJoinCode(snap) : snap), ...extra, waiting: snap.squads ? squads.waiting(gameId(req)) : roster.waiting(gameId(req)) };
 };
 const detail = (req, id) => {
   // המוסד: בלי קוד ההצטרפות, מפתח המסך ופרטי החבילה

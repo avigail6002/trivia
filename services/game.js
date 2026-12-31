@@ -30,6 +30,7 @@ const scoring = require('./scoring');
 const { toQuestion, BOOM_MAX, optionTour } = require('./questions');
 const mines = require('./mines');
 const teams = require('./teams');
+const squads = require('./squads');
 const { avatarOf, seenBy, setLook, ensureOwn, autoName, byName } = require('./players');
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
@@ -44,6 +45,8 @@ const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // �
 // עד שהן נגמרות הטלפונים ממתינים – הבום לא מתחיל לפני שכולם ראו את ההגרלה
 const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
 // שאלת בום: שלב show מתחיל בכרטיס "בום!" במסך, ורק אחריו מוצגת השאלה עם הטיימר (boom_show_sec)
+// כמה זמן המסך מציג את ההגרלה; במשחק מורחב – את הנציגים של הקבוצות
+const pickShowMs = (s) => (s.squads ? squads.PICK_MS : BOOM_DRAW_SHOW_MS);
 const BOOM_CARD_MS = Number(process.env.BOOM_CARD_MS ?? 3300);
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
@@ -137,12 +140,19 @@ function tx(fn) {
 }
 
 // מודיע למסכים (הקרנה ומנחה) שהמצב השתנה. הם טוענים את המצב החדש מהשרת
-function notify(gameId) {
-  if (!io || pending.has(gameId)) return;
-  pending.set(gameId, setTimeout(() => {
+// slow: שינוי קטן שמגיע מכל טלפון (הצטרפות, תשובה, חיבור). במשחק מורחב מאות כאלה מגיעים יחד, ולכן הם מתאספים לשידור אחד.
+// מעבר שלב משודר תמיד מיד, גם אם כבר מחכה שידור איטי
+const SLOW_MS = 700;
+function notify(gameId, slow = false) {
+  if (!io) return;
+  const at = Date.now() + (slow && squads.count(gameId) ? SLOW_MS : 150);
+  const cur = pending.get(gameId);
+  if (cur && cur.at <= at) return;
+  if (cur) clearTimeout(cur.timer);
+  pending.set(gameId, { at, timer: setTimeout(() => {
     pending.delete(gameId);
     io.to('game:' + gameId).emit('changed');
-  }, 150));
+  }, at - Date.now()) });
 }
 
 // ---------- מי מחובר כרגע בטלפון ----------
@@ -158,11 +168,11 @@ function touchPresence(gameId, playerId) {
   const cur = m.get(playerId);
   if (cur && now - cur.last < ONLINE_MS) { cur.last = now; return; }
   m.set(playerId, { since: now, last: now });
-  notify(gameId); // התחבר / חזר – המסכים מתעדכנים
+  notify(gameId, true); // התחבר / חזר – המסכים מתעדכנים
 }
 function dropPresence(gameId, playerId) {
   const m = presence.get(gameId);
-  if (m && m.delete(playerId)) notify(gameId);
+  if (m && m.delete(playerId)) notify(gameId, true);
 }
 function onlineOf(gameId) {
   const m = presence.get(gameId);
@@ -191,7 +201,11 @@ function parseJson(text, fallback) {
   }
 }
 
-const settingsOf = (g) => ({ ...DEFAULT_SETTINGS, ...parseJson(g && g.settings, {}) });
+// squads – כמה קבוצות במשחק מורחב (0 – משחק רגיל). אין בו אש וקרח
+const settingsOf = (g) => {
+  const n = g ? squads.count(g.id) : 0;
+  return { ...DEFAULT_SETTINGS, ...parseJson(g && g.settings, {}), squads: n, ...(n ? { teams: false, team_chapters: [] } : {}) };
+};
 const chapterTitles = (g) => parseJson(g.chapter_titles, {});
 
 // שאלות "מסוג בום": בום, ושדה מוקשים (משחקים בה שחקני הגמר, באותו מקום בפרק)
@@ -334,6 +348,31 @@ function introOf(list, item) {
   return x && x.on && (x.title || x.text) ? x : null;
 }
 
+// נוסח ההסבר. {n}: מספר האפשרויות (בשדה מוקשים – מספר המתמודדים, במילה – מספר האותיות)
+// {sec}: שניות לניחוש בבום / לכל תור בשדה מוקשים / אורך הסבב בשאלה קבוצתית
+function introText(x, s, item, players) {
+  const q = item.question;
+  const n = isMines(item) ? boomSize(s, item, players) : isWord(item) ? wordLen(q) : q.options.length;
+  const sec = isNumberBoom(item) ? s.boom_guess_sec : q.time_limit_sec;
+  const fill = (text) => text.replaceAll('{n}', String(n)).replaceAll('{sec}', String(sec));
+  return { type: q.type, key: introKey(item), title: fill(x.title), text: fill(x.text) };
+}
+
+// להדמיה: מה מוצג לפני כל שאלה וכמה זמן, בדיוק לפי ההגדרות שהמשחק ירוץ בהן. sec 0 = עד הלחיצה של המנחה
+function flowOf(id, players) {
+  const g = mustGame(id);
+  const s = settingsOf(g);
+  const list = items(id);
+  return list.map((item) => ({
+    steps: stepsOf(s, list, item).slice(0, -1).map((stage) => {
+      const card = boomCardMs(stage, item);
+      return { stage, sec: card ? boomShowSec(item) : stageSec(stage, s, list, item), card_ms: card, ...(stage === 'intro' ? { intro: introText(introOf(list, item), s, item, players) } : {}) };
+    }),
+    media: Object.fromEntries(['before', 'with', 'after'].map((k) => [k, mediaOut(mediaFor(item, k), k)])),
+    warning: questionFlow.get().warning,
+  }));
+}
+
 // שאלת בום: כמה שניות מוצגת השאלה עם הטיימר (בלי כרטיס "בום!" שלפניה). זמני ההצגה של המשחק לא חלים על הבום
 const boomShowSec = (item) => item.question.show_sec ?? questionFlow.get().boom_show_sec;
 // כרטיס "בום!" בתחילת שלב show של בום (0 = אין)
@@ -446,6 +485,7 @@ const FIN_ALL = 999;
 // כמה שחקנים משתתפים בבום מסוים: לפי ההגדרה של שאלת הבום במשחק (boom_finalists), אחרת ברירת המחדל של המשחק.
 // שדה מוקשים: אם לא הוגדר אחרת במשחק – מספר המתמודדים שנקבע בשאלה עצמה. בפרק קבוצתי – המספר הוא לכל קבוצה
 function finalistsOf(s, boomItem) {
+  if (s.squads) return squads.finalists(s);
   if (s.boom_finalists && s.boom_finalists[boomItem.question_id] === 'all') return FIN_ALL;
   const n = Number(s.boom_finalists && s.boom_finalists[boomItem.question_id]);
   if (Number.isInteger(n) && n >= 1 && n <= FINALISTS_MAX) return n;
@@ -474,7 +514,7 @@ function drawOf(s, boomItem) {
 // האם יש הדחות בפרק. no_elim = רשימת הפרקים בלי הדחות (מהעורך).
 // משחק ישן בלי no_elim: פרק שבו לבום האחרון הוגדרה הגרלה – בלי הדחות
 function chapterElim(s, list, chapterNo) {
-  if (isTeamChapter(s, chapterNo)) return false;   // פרק קבוצתי – תמיד בלי הדחות
+  if (s.squads || isTeamChapter(s, chapterNo)) return false;   // משחק מורחב, פרק קבוצתי – תמיד בלי הדחות
   if (Array.isArray(s.no_elim)) return !s.no_elim.includes(chapterNo);
   return !drawOf(s, lastBoomOf(list, chapterNo));
 }
@@ -489,7 +529,7 @@ const elimTarget = (s, list, chapterNo) => (chapterElim(s, list, chapterNo) ? fi
 //   perTeam – בפרק קבוצתי: ההגרלה נעשית בנפרד בכל קבוצה (N מכל קבוצה)
 function boomPickOf(s, list, item) {
   if (!chapterElim(s, list, item.chapter)) {
-    return { mode: 'draw', d: drawOf(s, item) || { from: 'all' }, activesOnly: false, perTeam: isTeamChapter(s, item.chapter) };
+    return { mode: 'draw', d: drawOf(s, item) || { from: 'all' }, activesOnly: false, perTeam: isTeamChapter(s, item.chapter), squads: s.squads > 0 };
   }
   if (lastBoomOf(list, item.chapter)?.index === item.index) return { mode: 'actives' };
   const d = drawOf(s, item);
@@ -548,6 +588,14 @@ function compareResults(a, b) {
   return 0;
 }
 
+// משחק מורחב: השם שנרשם במשחק הזה, והניקוד בסיכום אחד לכל השחקנים (מאות)
+function squadRows(g) {
+  const names = new Map(squads.placed(g.id).map((r) => [r.player_id, r.name]));
+  const sum = new Map(db.prepare('SELECT player_id, SUM(points) AS n FROM answers WHERE game_id = ? GROUP BY player_id').all(g.id).map((r) => [r.player_id, r.n]));
+  return db.prepare(`SELECT p.id, p.phone, gp.joined_at, n.avatar_text, n.avatar_color, n.avatar_file FROM game_players gp JOIN players p ON p.id = gp.player_id
+    LEFT JOIN player_names n ON n.player_id = p.id AND n.owner_id = ? WHERE gp.game_id = ?`).all(g.owner_id, g.id)
+    .map((r) => ({ ...r, name: names.get(r.id) || autoName(r.phone), evening_score: sum.get(r.id) || 0, chapter_wins: 0 }));
+}
 // כל שחקני המשחק עם ניקוד ערב, ניצחונות, מצב בפרק ודירוגים
 function playerRows(g, list = null, ch = undefined) {
   list = list || items(g.id);
@@ -556,7 +604,7 @@ function playerRows(g, list = null, ch = undefined) {
   const s = settingsOf(g);
   const tq = list.filter((i) => isTeamChapterQ(s, i)).map((i) => Number(i.question_id));
   const notTeamQ = tq.length ? `AND NOT (a.kind IN ('answer','estimate','gallery') AND a.question_id IN (${tq.join(',')}))` : '';
-  const rows = db.prepare(`
+  const rows = s.squads ? squadRows(g) : db.prepare(`
     SELECT p.id, p.name, p.phone, p.avatar_text, p.avatar_color, p.avatar_file, gp.joined_at,
       COALESCE((SELECT SUM(a.points) FROM answers a WHERE a.game_id = gp.game_id AND a.player_id = p.id ${notTeamQ}), 0)
       + COALESCE((SELECT SUM(c.winner_bonus) FROM chapters c WHERE c.game_id = gp.game_id AND c.winner_id = p.id), 0)
@@ -616,7 +664,7 @@ const guessesOf = (gameId, questionId) => db.prepare(`
 
 // תוצאת ההדחה בפריט שנחשף (מחושב מחדש מהמסד)
 function eliminationInfo(g, list, item, ch, rows, s) {
-  if (!ch || !item || isBoom(item)) return null;
+  if (!ch || !item || isBoom(item) || s.squads) return null;
   const no = itemNo(list, item);
   const pool = rows.filter((r) => r.in_chapter
     && (r.status === 'active' || (r.eliminated_at != null && r.eliminated_at >= no)));
@@ -661,9 +709,9 @@ function minesSnap(g, ch, item, s, list, rows, { host, no, stage }) {
     sec: st.sec,
     mode: st.mode,                                         // order | random
     final: isFinalBoom(list, item) && chapterElim(s, list, item.chapter),   // מכריע את הפרק (אחרת – דו־קרב בונוס)
-    drawn: pick.mode === 'draw',
+    drawn: pick.mode === 'draw' && !pick.squads,
     // המועמדים בהגרלת שחקני הגמר (לסצנת ההגרלה במסך) – רק בתחילת השדה, לפני ההקשה הראשונה
-    draw_pool: pick.mode === 'draw' && stage === 'boom' && !st.log.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
+    draw_pool: pick.mode === 'draw' && !pick.squads && stage === 'boom' && !st.log.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
     players: st.players,                                   // המתמודדים (בסדר התורות כשהוא לפי הסדר)
     alive: st.alive,
     turns: st.turns,
@@ -691,6 +739,9 @@ function minesSnap(g, ch, item, s, list, rows, { host, no, stage }) {
   };
 }
 
+// מה נחשב "ענה" בשלב הזה: תשובה, ובסקר – הצבעה או הערכה
+const answerKind = (q, stage) => (q.type !== 'poll' ? 'answer' : ['open', 'closed', 'idle', 'intro', 'show', 'options'].includes(stage) ? 'vote' : 'estimate');
+
 // ---------- תמונת מצב למסכים ----------
 // host=true: הכול גלוי. אחרת (מסך הקרנה) – מוסתר מה שעלול לגלות את התשובה לפני החשיפה
 function snapshot(id, { host = false } = {}) {
@@ -716,6 +767,14 @@ function snapshot(id, { host = false } = {}) {
   const tmap = tall && (host || teamsVisible(s, list, item, stage, ts)) ? tall : null;
 
   const online = onlineOf(id);
+  // משחק מורחב: הניקוד והמסכים של הקבוצות
+  const sq = s.squads ? squads.view({
+    g, s, item, q, ch, no, stage, rows, online, of: chapterItems(list, ch?.number).length,
+    answers: item && !isBoom(item) ? answersOf(id, item.question_id).filter((a) => a.kind === answerKind(q, stage)) : [],
+    poll: q?.type === 'poll' && revealed ? pollResult(id, item) : null, board: Boolean(boardShown.get(id)),
+    winner: chapterEnd && isNumberBoom(item) ? boomWinnerOf(g, item, ch, s, list) : null,
+    word: isWord(item) ? teams.withFinal(q.board.letters) : null,
+  }) : null;
   const players = rows.map((r) => {
     const p = {
       id: r.id,
@@ -723,6 +782,7 @@ function snapshot(id, { host = false } = {}) {
       avatar: avatarOf(r),
       team: tmap ? tmap.get(r.id) || null : null,   // fire | ice | null
       status: r.status,
+      squad: sq ? squads.KEY(sq.of.get(r.id)) : undefined,   // משחק מורחב: הקבוצה (הפרטים שלה – ב-squads.list)
       chapter_score: r.chapter_score,
       evening_score: r.evening_score,
       chapter_wins: r.chapter_wins,
@@ -787,13 +847,7 @@ function snapshot(id, { host = false } = {}) {
     };
     const x = stage === 'intro' ? introOf(list, item) : null;
     if (x) {
-      // {n}: מספר האפשרויות (בשדה מוקשים – מספר המתמודדים, במילה קבוצתית – מספר האותיות)
-      // {sec}: שניות לניחוש בבום / לכל תור בשדה מוקשים / אורך הסבב בשאלה קבוצתית
-      const n = isMines(item) ? boomSize(s, item, rows.length) : isWord(item) ? wordLen(q) : q.options.length;
-      const sec = isNumberBoom(item) ? s.boom_guess_sec : q.time_limit_sec;
-      const fill = (text) => text.replaceAll('{n}', String(n)).replaceAll('{sec}', String(sec));
-      intro = { type: q.type, key: introKey(item), title: fill(x.title), text: fill(x.text) };
-
+      intro = introText(x, s, item, rows.length);
     }
   }
   // במסך: בזמן מסך ההסבר ומסך הקבוצות – בלי נוסח השאלה
@@ -861,9 +915,7 @@ function snapshot(id, { host = false } = {}) {
     });
   }
 
-  const relevantKind = !q || isBoom(item) || isTeam(item) ? null
-    : q.type !== 'poll' ? 'answer'
-    : ['open', 'closed', 'idle', 'intro', 'show', 'options'].includes(stage) ? 'vote' : 'estimate';
+  const relevantKind = !q || isBoom(item) || isTeam(item) ? null : answerKind(q, stage);
   const activeIds = new Set(rows.filter((r) => r.status === 'active').map((r) => r.id));
   const counts = {
     players: rows.length,
@@ -871,6 +923,13 @@ function snapshot(id, { host = false } = {}) {
     answered: relevantKind ? responses.filter((r) => r.kind === relevantKind && activeIds.has(r.player_id)).length : 0,
     gallery: responses.filter((r) => r.kind === 'gallery').length,
   };
+  // במשחק מורחב: "ענו X מתוך Y" – מתוך המחוברים עכשיו, והתשובות עצמן לא נשלחות (מאות שורות). המסכים מקבלים סיכום לכל קבוצה
+  if (sq) {
+    const done = new Set(relevantKind ? responses.filter((r) => r.kind === relevantKind).map((r) => r.player_id) : []);
+    counts.active = rows.filter((r) => activeIds.has(r.id) && (online.has(r.id) || done.has(r.id))).length;
+    counts.online = online.size;
+    responses = [];
+  }
 
   let poll = null;
   if (q && q.type === 'poll' && (host || revealed || stage === 'poll_result')) {
@@ -916,9 +975,9 @@ function snapshot(id, { host = false } = {}) {
       target: host || boomDone ? target : null,
       bonus: s.boom_bonus,
       guess_sec: s.boom_guess_sec,
-      drawn: pick.mode === 'draw',                      // שחקני הבום נבחרו בהגרלה
+      drawn: pick.mode === 'draw' && !pick.squads,      // שחקני הבום נבחרו בהגרלה
       // המועמדים בהגרלה (לסצנת ההגרלה במסך) – רק בתחילת הבום, לפני הניחוש הראשון
-      pool: pick.mode === 'draw' && stage === 'boom' && !guesses.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
+      pool: pick.mode === 'draw' && !pick.squads && stage === 'boom' && !guesses.length ? drawPoolSnapshot(g, ch, list, pick, rows, no) : null,
       final: isFinalBoom(list, item) && chapterElim(s, list, item.chapter),   // הבום מכריע את הפרק (אחרת – דו־קרב בונוס)
       kind: word ? 'word' : 'number',
       // בום מילה: לוח האותיות, והמילה – למנחה / בסיום
@@ -954,6 +1013,7 @@ function snapshot(id, { host = false } = {}) {
     boom,
     mines: minesView,
     // שאלות קבוצתיות (docs/SPEC-teams.md B5): הקבוצות ותוצאת הסבבים (כשיש במשחק פריטים קבוצתיים), והפריט הקבוצתי הנוכחי
+    ...(sq ? { squads: sq.squads, squad: sq.squad } : {}),
     teams: hasTeams ? teamsSnap(g, list, rows, tall, ts, s, host) : null,
     team: isTeam(item) ? teamSnap(list, item, ts, host) : null,
     next_item: nextIt ? {
@@ -1319,11 +1379,8 @@ function dropUnfinished(id) {
 }
 
 // ---------- פעולות מנחה ----------
-// משחק מורחב: ההפעלה (טלפונים, ניקוד ומסך לפי קבוצות) עוד לא מחוברת. עד אז – רק הכנה
-const notBig = (id) => { if (require('./bigGames').isBig(id)) throw new GameError('משחק מורחב עוד לא ניתן להפעלה. אפשר להכין אותו, וההפעלה תיפתח בהמשך'); };
 function start(id) {
   const g = mustGame(id);
-  notBig(id);
   if (g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
   if (!items(id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
   mustFinished(id);
@@ -1559,7 +1616,8 @@ function reveal(id) {
     const s = settingsOf(g);
     levelScores(id, item.question_id);
     eliminate(g, ch, list, item, s);
-    if (isTeamChapterQ(s, item)) scoreTeamQuestion(g, item);
+    if (s.squads) squads.scoreQuestion(id, item.question_id, questionResults(id, item.question_id), onlineOf(id));
+    else if (isTeamChapterQ(s, item)) scoreTeamQuestion(g, item);
     update(id, { q_state: 'revealed' });
   });
 }
@@ -1599,7 +1657,8 @@ function scoreTeamQuestion(g, item) {
 
 // בום / שדה מוקשים בפרק קבוצתי: הסבב נזקף לקבוצה של המנצח (בשדה מוקשים – לקבוצה שיש לה יותר שורדים; שוויון – תיקו).
 // המנצח מקבל גם את הבונוס האישי שלו (כמו בכל בום)
-function recordBoomRound(g, s, item, winners) {
+function recordBoomRound(g, s, item, winners, points = 0) {
+  if (s.squads) return squads.scoreBoom(g.id, item.question_id, winners, points);
   if (!isTeamChapter(s, item.chapter)) return;
   const tmap = teamMap(g.id);
   const n = { fire: 0, ice: 0 };
@@ -1676,6 +1735,7 @@ function reset(id, by = null) {
   tx(() => {
     require('./gameRuns').save(id, 'reset', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
+    squads.drop(id);
     // שאלה ששינו לה את הסוג במאגר אחרי שהמשחק שיחק אותה (העתק שמור): הטיוטה חוזרת לגרסה שבמאגר
     require('./questions').releasePlayed(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
@@ -1699,7 +1759,6 @@ function reset(id, by = null) {
 // ב"ריצות קודמות". חוזרים ללובי
 function restart(id, by = null) {
   mustGame(id);
-  notBig(id);
   mustFinished(id);
   paused.delete(id);
   clearAuto(id);
@@ -1710,6 +1769,7 @@ function restart(id, by = null) {
   tx(() => {
     require('./gameRuns').save(id, 'restart', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
+    squads.drop(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
     claimCode(getGame(id)); // משחק שהסתיים וחוזר לפעול: הקוד שלו אולי כבר ניתן למשחק אחר
@@ -1738,6 +1798,7 @@ function resetPoints(id, ids = null) {
     const pts = db.prepare('UPDATE answers SET points = 0 WHERE game_id = ? AND player_id = ? AND points <> 0');
     const bonus = db.prepare('UPDATE chapters SET winner_bonus = 0 WHERE game_id = ? AND winner_id = ? AND winner_bonus <> 0');
     for (const p of targets) if (pts.run(id, p).changes + bonus.run(id, p).changes > 0) players.push(p);
+    if (!wanted) squads.zero(id);
     const left = () => db.prepare(`SELECT 1 FROM answers WHERE game_id = ? AND points <> 0
       UNION ALL SELECT 1 FROM chapters WHERE game_id = ? AND winner_bonus <> 0 LIMIT 1`).get(id, id);
     if (wanted && (!players.length || left())) return;
@@ -1771,6 +1832,7 @@ function back(id) {
   boardShown.delete(id);
   tx(() => {
     db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id IN (${undone.map(() => '?').join(',')})`).run(id, ...undone);
+    squads.drop(id, undone);
     // מי שהודח בשאלה הזו או אחריה – חוזר למשחק
     db.prepare(`UPDATE chapter_players SET status = 'active', eliminated_at = NULL, eliminated_reason = NULL, final_rank = NULL
       WHERE chapter_id = ? AND eliminated_at >= ?`).run(ch.id, no);
@@ -1815,6 +1877,7 @@ function jump(id, index) {
     if (backward) {
       const undone = list.filter((i) => i.index >= target.index).map((i) => i.question_id);
       db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id IN (${undone.map(() => '?').join(',')})`).run(id, ...undone);
+    squads.drop(id, undone);
       dropTeamRounds(id, (idx) => idx >= target.index);   // הסבבים הקבוצתיים מהיעד והלאה – בוטלו
       db.prepare('DELETE FROM chapters WHERE game_id = ? AND number > ?').run(id, target.chapter);
       const tch = db.prepare('SELECT * FROM chapters WHERE game_id = ? AND number = ?').get(id, target.chapter);
@@ -1889,7 +1952,7 @@ function endBoomRound(ctx, winnerId) {
       db.prepare(`INSERT INTO answers (game_id, question_id, player_id, kind, seq, value, accuracy, points, correct, ms)
         VALUES (?, ?, ?, 'bonus', 0, ?, 1, ?, 1, 0)`).run(g.id, item.question_id, winnerId, ch.boom_target, s.boom_bonus);
     }
-    recordBoomRound(g, s, item, winnerId != null ? [winnerId] : []);
+    recordBoomRound(g, s, item, winnerId != null ? [winnerId] : [], s.boom_bonus);
     update(g.id, { q_state: 'boom_end' });
   });
   stopBoomTicker(g.id);
@@ -1905,7 +1968,7 @@ function finishBoom(ctx, winnerId) {
 
 function finishChapterByScore(g, ch, list) {
   // פרק שיש בו רק שאלות קבוצתיות, או פרק קבוצתי – נגמר בלי מנצח אישי (במסך – תוצאת הקבוצות)
-  if (isTeamChapter(settingsOf(g), ch.number) || !chapterItems(list, ch.number).some((i) => !isTeam(i))) return endChapter(g, ch, null, 0, list, null);
+  if (settingsOf(g).squads || isTeamChapter(settingsOf(g), ch.number) || !chapterItems(list, ch.number).some((i) => !isTeam(i))) return endChapter(g, ch, null, 0, list, null);
   const scores = chapterScores(g.id, list, ch.number);
   const active = cpRows(ch.id).filter((r) => r.status === 'active')
     .sort((a, b) => (scores.get(b.player_id) || 0) - (scores.get(a.player_id) || 0) || a.player_id - b.player_id);
@@ -1949,7 +2012,8 @@ function drawPoolSnapshot(g, ch, list, pick, rows, no) {
 // הגרלת שחקני הבום: הנבחרים פעילים, כל השאר "לא עלו בהגרלה" (מודחים בפריט הבום, סיבה draw).
 // activesOnly – רק מבין מי שעדיין פעיל בפרק (בפרק עם הדחות); מי שכבר הודח לא נוגעים בו
 // perTeam – בפרק קבוצתי: n מכל קבוצה, כל קבוצה בהגרלה משלה
-function drawFinalists(g, ch, list, item, s, d, activesOnly = false, perTeam = false) {
+function drawFinalists(g, ch, list, item, s, d, activesOnly = false, perTeam = false, reps = false) {
+  if (reps) return setBoomPlayers(g, ch, list, item, new Set(squads.representatives(g.id, playerRows(g, list, ch), onlineOf(g.id))), null);
   const n = finalistsOf(s, item);
   if (perTeam) {
     placeUnassigned(g.id);
@@ -2001,10 +2065,10 @@ function openBoom(g, ch, item, s) {
   const list = items(g.id);
   const pick = boomPickOf(s, list, item);
   tx(() => {
-    if (pick.mode === 'draw') drawFinalists(g, ch, list, item, s, pick.d, pick.activesOnly, pick.perTeam);
+    if (pick.mode === 'draw') drawFinalists(g, ch, list, item, s, pick.d, pick.activesOnly, pick.perTeam, pick.squads);
     else if (pick.mode === 'top') topFinalists(g, ch, list, item, s);
     db.prepare('UPDATE chapters SET boom_target = ? WHERE id = ?').run(target, ch.id);
-    const show = pick.mode === 'draw' ? BOOM_DRAW_SHOW_MS : 0;   // זמן סצנת ההגרלה במסך
+    const show = pick.mode === 'draw' ? pickShowMs(s) : 0;   // זמן סצנת ההגרלה במסך
     db.prepare(`UPDATE chapter_players SET boom_deadline = ? WHERE chapter_id = ? AND status = 'active'`)
       .run(now + show + BOOM_FIRST_LEAD_MS + s.boom_guess_sec * 1000 + BOOM_GRACE_MS, ch.id);
     update(g.id, { current_q_index: item.index, q_state: 'boom', q_opened_at: now });
@@ -2150,8 +2214,9 @@ const boomHoldMs = (gameId) => Math.max(0, boomShowLeft(gameId) - LEAD_MS);
 function boomShowLeft(gameId) {
   const ctx = boomContext(gameId);
   if (!ctx || isMines(ctx.item) || boomPickOf(ctx.s, ctx.list, ctx.item).mode !== 'draw') return 0;
-  const left = (ctx.g.q_opened_at || 0) + BOOM_DRAW_SHOW_MS - Date.now();
+  const left = (ctx.g.q_opened_at || 0) + pickShowMs(ctx.s) - Date.now();
   if (left <= 0) return 0;
+  if (ctx.s.squads) return left;
   const someoneOut = db.prepare(`SELECT 1 FROM chapter_players WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason = 'draw' LIMIT 1`)
     .get(ctx.ch.id, ctx.no);
   return someoneOut ? left : 0;
@@ -2223,7 +2288,7 @@ function openMines(g, ch, item, s) {
   const pick = boomPickOf(s, list, item);
   const no = itemNo(list, item);
   tx(() => {
-    if (pick.mode === 'draw') drawFinalists(g, ch, list, item, s, pick.d, pick.activesOnly, pick.perTeam);
+    if (pick.mode === 'draw') drawFinalists(g, ch, list, item, s, pick.d, pick.activesOnly, pick.perTeam, pick.squads);
     else if (pick.mode === 'top') topFinalists(g, ch, list, item, s);
     db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id = ? AND kind IN ('pick', 'bonus')`).run(g.id, item.question_id);
     const players = cpRows(ch.id).filter((r) => r.status === 'active').map((r) => r.player_id).sort((a, b) => a - b);
@@ -2231,7 +2296,7 @@ function openMines(g, ch, item, s) {
     const drawnOut = pick.mode === 'draw' && Boolean(db.prepare(`SELECT 1 FROM chapter_players
       WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason = 'draw' LIMIT 1`).get(ch.id, no));
     const cardShown = stepsOf(s, list, item).includes('show');
-    const lead = drawnOut ? BOOM_DRAW_SHOW_MS : cardShown ? 0 : BOOM_CARD_MS;
+    const lead = drawnOut || s.squads ? pickShowMs(s) : cardShown ? 0 : BOOM_CARD_MS;
     const st = mines.open({
       qid: item.question_id, idx: item.index, cells: q.options, players,
       seed: crypto.randomInt(2 ** 31 - 1), mode: q.turn_mode, sec: q.time_limit_sec, points: q.pool, now, lead,
@@ -2388,7 +2453,7 @@ function finishMines(ctx) {
       db.prepare(`UPDATE chapters SET status = 'ended', ended_at = ?, winner_id = ?, winner_bonus = 0 WHERE id = ?`).run(now, top, ch.id);
       update(g.id, { q_state: 'chapter_end' });
     } else {
-      recordBoomRound(g, s, item, survivors);
+      recordBoomRound(g, s, item, survivors, share);
       update(g.id, { q_state: 'boom_end' });
     }
   });
@@ -3491,7 +3556,7 @@ function joinGame(gameId, playerId) {
   if (g0 && !getGamePlayer(gameId, playerId)) {
     // בלובי (לפני ההפעלה) המגבלה עוד לא נרשמה במשחק: היא נקבעת לפי החבילה שתופעל
     const max = g0.status === 'draft' ? require('./purchases').lobbyLimit(g0) : g0.max_players;
-    if (max != null && countPlayers(gameId) >= max) return { joined: false, full: true };
+    if (squads.count(gameId) ? !squads.hasRoom(gameId, playerId) : max != null && countPlayers(gameId) >= max) return { joined: false, full: true };
   }
   const r = db.prepare('INSERT OR IGNORE INTO game_players (game_id, player_id) VALUES (?, ?)').run(gameId, playerId);
   const g = getGame(gameId);
@@ -3508,8 +3573,14 @@ function joinGame(gameId, playerId) {
     const boomOn = elimAhead === 0;
     const cp = cpOf(ch.id, playerId);
     if (!cp) {
-      db.prepare('INSERT OR IGNORE INTO chapter_players (chapter_id, player_id, status) VALUES (?, ?, ?)')
-        .run(ch.id, playerId, boomOn ? 'spectator' : 'active');
+      // בום באמצע הפרק: מי שמתקשר עכשיו לא נכנס לבום, ומשחק מהשאלה שאחריו (כמו מי שלא עלה אליו)
+      if (!boomOn && g.q_state === 'boom') {
+        db.prepare(`INSERT OR IGNORE INTO chapter_players (chapter_id, player_id, status, eliminated_at, eliminated_reason) VALUES (?, ?, 'eliminated', ?, 'draw')`)
+          .run(ch.id, playerId, itemNo(list, cur));
+      } else {
+        db.prepare('INSERT OR IGNORE INTO chapter_players (chapter_id, player_id, status) VALUES (?, ?, ?)')
+          .run(ch.id, playerId, boomOn ? 'spectator' : 'active');
+      }
       changed = true;
     } else if (!boomOn && cp.eliminated_at == null && (cp.status === 'spectator' || cp.status === 'gallery')) {
       db.prepare(`UPDATE chapter_players SET status = 'active' WHERE chapter_id = ? AND player_id = ?`).run(ch.id, playerId);
@@ -3518,7 +3589,7 @@ function joinGame(gameId, playerId) {
   }
   // שאלות קבוצתיות: קבוצה למצטרף, ובסבב חי – משתתף מיד
   if (g && g.status !== 'ended' && teamsOn(g) && joinTeam(g, playerId, r.changes > 0)) changed = true;
-  if (changed) notify(gameId);
+  if (changed) notify(gameId, true);
   return { joined: r.changes > 0 };
 }
 
@@ -3585,7 +3656,7 @@ function submit(gameId, playerId, questionId, kind, value) {
     .run(gameId, q.id, playerId, stored, isDigit ? v : null, isDigit ? null : v, acc, pts,
       acc != null && scoring.isCorrect(acc) ? 1 : 0, ms);
   if (!r.changes) return { status: 'duplicate' };
-  notify(gameId);
+  notify(gameId, true);
   checkAllAnswered(gameId);
   return { status: 'ok', kind: stored, accuracy: acc, points: pts, ...(w ? { text: w.text, percent: w.percent } : {}) };
 
@@ -3618,6 +3689,7 @@ module.exports = {
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
   start, unfinished, dropUnfinished, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
   pause, resume, isPaused, setAutoRun,
+  changed: (id) => notify(id, true),
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,
   minesPress, minesTimeout, minesPrompted, minesPhone, isMines, chapterWinners,
@@ -3630,7 +3702,7 @@ module.exports = {
   MODES, isWord, wordLen, wordView, reportWords,
 
   phoneView, answersDueMs, PRE_STAGES,
-  saveGame, gameDetail, listGames, readSettings, readChapters, chapterNumbers, effectiveType,
+  saveGame, gameDetail, flowOf, listGames, readSettings, readChapters, chapterNumbers, effectiveType,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
   findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
 };

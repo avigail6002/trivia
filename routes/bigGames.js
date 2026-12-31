@@ -75,7 +75,7 @@ router.post('/:id/groups/:group/image', (req, res) => {
 // ---------- שחקנים ----------
 router.post('/:id/players', handle((req) => { const r = big.addPlayers(gid(req), req.body?.players); return { ...r, view: view(req) }; }));
 router.put('/:id/players/:player', handle((req) => { big.renamePlayer(gid(req), req.params.player, req.body?.name); return view(req); }));
-router.post('/:id/players/move', handle((req) => { big.move(gid(req), req.body?.player_ids, req.body?.group_id ?? null); return view(req); }));
+router.post('/:id/players/move', handle((req) => { big.move(gid(req), req.body?.player_ids, req.body?.group_id ?? null, { live: req.account.role === 'admin' }); return view(req); }));
 router.post('/:id/players/split', handle((req) => { big.split(gid(req)); return view(req); }));
 router.post('/:id/players/remove', handle((req) => { big.removePlayers(gid(req), req.body?.player_ids); return view(req); }));
 

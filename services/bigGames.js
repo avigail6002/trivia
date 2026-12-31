@@ -9,7 +9,8 @@ const { normPhone, autoName } = require('./players');
 const COLORS = require('../shared/group-colors.json').map((x) => x.c);
 
 const { GameError, tx } = game;
-const LIMITS = { min: 101, max: 1000, groups: 12, members: 20 };
+// max: נמדד גם עם 1,000 שיחות בו-זמנית ב-30 קבוצות (tests/load.js … big); עוצרים הרבה לפני, כדי שיישאר מקום לשאר האתר
+const LIMITS = { min: 101, max: 600, groups: 30, members: 20 };
 const LINK_DAYS = 30;                                    // תוקף של הזמנה שעוד לא נכנסו ממנה
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const clean = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
@@ -136,11 +137,12 @@ function simulation(id) {
   const g = mustBig(id);
   const v = view(id);
   const d = game.gameDetail(id);
+  const flow = game.flowOf(id, v.players.length || g.capacity);
   return {
-    id: g.id, name: g.name, backdrop: d.settings.backdrop || '', logo: d.settings.logo || null, logo_view: d.settings.logo_view || null,
+    id: g.id, name: g.name, capacity: g.capacity, max: LIMITS.max, free: v.players.filter((p) => !p.group_id).map((p) => p.name), backdrop: d.settings.backdrop || '', logo: d.settings.logo || null, logo_view: d.settings.logo_view || null,
     groups: v.groups.map((x) => ({ key: `g${x.id}`, name: x.name, color: x.color, file: x.file, logo: String(x.position), players: v.players.filter((p) => p.group_id === x.id).map((p) => p.name) })),
     chapters: d.chapters.map((c) => ({ number: c.number, title: c.title })),
-    items: d.items.map((it) => ({ chapter: it.chapter, type: it.type, mode: it.mode, question: it.question })),
+    items: d.items.map((it, i) => ({ chapter: it.chapter, type: it.type, mode: it.mode, question: it.question, flow: flow[i] })),
   };
 }
 
@@ -204,12 +206,15 @@ const idsIn = (gameId, ids) => {
   return [...new Set((Array.isArray(ids) ? ids : []).map(Number))].filter((x) => have.has(x));
 };
 
-function move(gameId, playerIds, groupId) {
-  mustDraft(mustBig(gameId));
+// live – המנהלת יכולה להעביר גם באמצע המשחק. הנקודות שכבר ניתנו לקבוצות לא משתנות
+function move(gameId, playerIds, groupId, { live = false } = {}) {
+  const g = mustBig(gameId);
+  if (!live || g.status === 'ended') mustDraft(g);
   const to = groupId == null ? null : mustGroup(gameId, groupId).id;
   const ids = idsIn(gameId, playerIds);
   if (!ids.length) throw new GameError('לא נבחרו שחקנים');
   tx(() => ids.forEach((p) => place(gameId, p, to)));
+  game.changed(g.id);
   return { moved: ids.length };
 }
 

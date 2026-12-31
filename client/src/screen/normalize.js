@@ -15,6 +15,7 @@ export function normalizeSnapshot(s) {
     ...(game.settings && typeof game.settings === 'object' ? game.settings : {}),
   };
 
+  const squadOf = new Map(arr(s.squads?.list).map((x) => [x.key, x]));
   const players = arr(s.players).map((p, i) => ({
     chapter_score: 0, evening_score: 0, chapter_wins: 0, eliminated_at: null, chapter_rank: null,
     ...p,
@@ -23,6 +24,7 @@ export function normalizeSnapshot(s) {
     avatar: p.avatar || {},
     status: STATUS_ALIAS[p.status] || p.status || 'active',
     rank: p.rank ?? i + 1,
+    squad: (typeof p.squad === 'string' ? squadOf.get(p.squad) : p.squad) || null,   // משחק קבוצות
     team: teamOf(p.team),   // "אש נגד קרח": הקבוצה של השחקן (כשיש במשחק שאלות קבוצתיות)
   }));
 

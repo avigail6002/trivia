@@ -79,6 +79,7 @@ export default function Area() {
                   <footer>
                     <Link className="rc-take" to={`/big/${g.id}`}>עריכה</Link>
                     <a className="mg-edit" href={`/screen/big-${g.id}`}>הדמיה</a>
+                    {a.admin && <Link className="mg-edit" to={`/big/${g.id}/play`}>הפעלה</Link>}
                     {a.admin && <button type="button" className="mg-edit" onClick={() => removeGame(g)}>מחיקה</button>}
                   </footer>
                 )}
@@ -96,8 +97,8 @@ export default function Area() {
         </>}>
         <label className="field"><span>שם המשחק</span><input type="text" maxLength={80} {...field('name')} /></label>
         <div className="big-two">
-          <label className="field"><span>עד כמה שחקנים</span><input type="number" min="101" max="1000" {...field('capacity')} /></label>
-          <label className="field"><span>כמה קבוצות</span><input type="number" min="2" max="12" {...field('groups')} /></label>
+          <label className="field"><span>עד כמה שחקנים</span><input type="number" min={a.limits.min} max={a.limits.max} {...field('capacity')} /></label>
+          <label className="field"><span>כמה קבוצות</span><input type="number" min="2" max={a.limits.groups} {...field('groups')} /></label>
         </div>
         <p className="hint">המוסד יראה את המשחק רק אחרי שתפתחי אותו.</p>
         {formError && <div className="alert alert-error" role="alert">{formError}</div>}

@@ -15,15 +15,26 @@ export function useGameState(url, gameId, screenKey = '') {
   const [error, setError] = useState('');
   const offset = useRef(0); // הפרש בין שעון השרת לשעון המחשב
 
+  // בקשה אחת בכל רגע: שינוי שהגיע בזמן טעינה מבקש טעינה אחת נוספת אחריה, ולא תור של בקשות
+  const busy = useRef(null);
   const reload = useCallback(async () => {
-    try {
-      const s = await api(url);
-      offset.current = s.server_now - Date.now();
-      setState(s);
-      setError('');
-    } catch (err) {
-      setError(err.message);
-    }
+    if (busy.current?.url === url) { busy.current.again = true; return; }
+    const me = { url, again: false };
+    busy.current = me;
+    do {
+      me.again = false;
+      try {
+        const s = await api(url);
+        if (busy.current !== me) return;
+        offset.current = s.server_now - Date.now();
+        setState(s);
+        setError('');
+      } catch (err) {
+        if (busy.current !== me) return;
+        setError(err.message);
+      }
+    } while (me.again);
+    busy.current = null;
   }, [url]);
 
   useEffect(() => {

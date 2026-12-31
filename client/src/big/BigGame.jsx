@@ -12,7 +12,7 @@ import Access from './Access.jsx';
 import './big.css';
 
 // כמה קבוצות בשורה, כך שהשורות יוצאות מלאות
-const COLS = { 2: 2, 3: 3, 5: 5, 6: 3, 9: 3, 10: 5 };
+const COLS = { 2: 2, 3: 3, 5: 5, 6: 3, 9: 3, 10: 5, 15: 5, 18: 6, 20: 5, 24: 6, 25: 5, 30: 6 };
 const people = (n) => (n === 0 ? 'עוד אין שחקנים' : n === 1 ? 'שחקן אחד' : `${n} שחקנים`);
 
 // הכנת משחק מורחב: קבוצות ← שחקנים ← שאלות. המנהלת, והמוסד כל עוד המשחק פתוח לו
@@ -52,7 +52,8 @@ export default function BigGame() {
         </div>
         <div className="actions">
           {isAdmin && <Access game={g} onChange={setG} />}
-          <a className="btn btn-primary" href={`/screen/big-${g.id}`}>▶ הדמיה</a>
+          <a className={`btn ${isAdmin ? 'btn-outline' : 'btn-primary'}`} href={`/screen/big-${g.id}`}>הדמיה</a>
+          {isAdmin && <Link className="btn btn-primary" to={`/big/${g.id}/play`}>▶ הפעלת המשחק</Link>}
         </div>
       </div>
       {locked && <div className="alert alert-info">המשחק כבר התחיל, ולכן אפשר רק לצפות.</div>}

@@ -192,6 +192,17 @@ const SCHEMA = {
     group_id  INTEGER REFERENCES game_groups(id) ON DELETE SET NULL,
     PRIMARY KEY (game_id, player_id)
   )`,
+  // הנקודות של כל קבוצה בכל שאלה (services/squads.js). בבום – רק הקבוצות שזכו
+  group_scores: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    game_id     INTEGER NOT NULL REFERENCES games(id)       ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES questions(id)   ON DELETE CASCADE,
+    group_id    INTEGER NOT NULL REFERENCES game_groups(id) ON DELETE CASCADE,
+    points      INTEGER NOT NULL DEFAULT 0,
+    avg         REAL,                                  -- הדיוק הממוצע 0–1
+    members     INTEGER NOT NULL DEFAULT 0,            -- בכמה חילקנו
+    answered    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (game_id, question_id, group_id)
+  )`,
   chapters: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id      INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -801,6 +812,8 @@ db.exec(`CREATE INDEX IF NOT EXISTS idx_games_owner ON games (owner_id);
   CREATE INDEX IF NOT EXISTS idx_answers_question ON answers (question_id);
   CREATE INDEX IF NOT EXISTS idx_game_questions_question ON game_questions (question_id);
   CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_google ON accounts (google_sub) WHERE google_sub IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_game_groups_game ON game_groups (game_id);
+  CREATE INDEX IF NOT EXISTS idx_big_players_player ON big_players (player_id);
   CREATE INDEX IF NOT EXISTS idx_games_purchase ON games (purchase_id);`);
 // משחקים ישנים בלי מפתח מסך
 db.exec(`UPDATE games SET screen_key = lower(hex(randomblob(12))) WHERE screen_key IS NULL OR screen_key = ''`);

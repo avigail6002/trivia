@@ -24,9 +24,19 @@ const KIND = {
 };
 const RIBBON_VIEWS = ['answer', 'reveal', 'pick'];
 
+const NONE = [];
+const LATE = [4200];
 export default function SquadStage({ state, serverNow, vp }) {
   const sq = state.squad;
-  const list = state.squads?.list || [];
+  // חשיפה במשחק חי: הנקודות של השאלה מצטרפות לסכום רק ברגע שהן נחשפות
+  const lateKey = sq.view === 'reveal' && sq.late ? `late:${sq.no}` : null;
+  const shown = usePhase(lateKey || 'none', lateKey ? LATE : NONE) >= 1;
+  const list = useMemo(() => {
+    const all = state.squads?.list || [];
+    if (!lateKey || shown) return all;
+    const got = new Map(sq.teams.map((t) => [t.key, t.points]));
+    return all.map((s) => ({ ...s, total: s.total - (got.get(s.key) || 0) }));
+  }, [state.squads, lateKey, shown, sq.teams]);
   const members = useMemo(() => {
     const m = new Map(list.map((s) => [s.key, []]));
     state.players.forEach((p) => { if (p.squad && m.has(p.squad.key)) m.get(p.squad.key).push(p); });
@@ -107,8 +117,9 @@ function AnswerRing({ sq, serverNow }) {
 }
 
 // ---------- סרגל המיקומים: הקבוצות לפי הניקוד, תמיד למעלה ----------
+const RIBBON_MAX = 12;   // יותר מזה – המובילות. כולן מופיעות בטבלה
 function SquadRibbon({ list }) {
-  const n = list.length;
+  const n = Math.min(list.length, RIBBON_MAX);
   const order = [...list].sort((a, b) => b.total - a.total || a.i - b.i);
   const rank = new Map(order.map((s, i) => [s.key, i]));
   const gap = 0.6;
@@ -117,7 +128,7 @@ function SquadRibbon({ list }) {
   const off = (116.8 - (n * w + (n - 1) * gap)) / 2;   // באמצע
   return (
     <div className={`sq-ribbon ${w < 11 ? 'is-tight' : ''}`} style={{ '--w': `${w}rem` }}>
-      {list.map((s) => {
+      {list.filter((s) => rank.get(s.key) < n).map((s) => {
         const r = rank.get(s.key);
         return (
           <div key={s.key} className={`sq-rb ${r === 0 && s.total > 0 ? 'is-lead' : ''}`} style={{ right: `${off + r * (w + gap)}rem`, '--sq': s.color }}>
@@ -136,9 +147,10 @@ function SquadRibbon({ list }) {
 function RosterView({ state, sq, list, members }) {
   const n = list.length;
   const per = Math.max(1, sq.per || 1);
-  const g = bestGrid(n, 116.8, sq.joining ? 44.8 : 49.6, per > 20 ? 1.25 : 1.6, 6);
+  const small = n > 12;   // הרבה קבוצות: שם ומספר השחקנים בלבד
+  const g = bestGrid(n, 116.8, sq.joining ? 44.8 : 49.6, small ? 2.5 : per > 20 ? 1.5 : 1.6, small ? 6 : undefined);
   const head = Math.min(7.2, Math.max(4.6, g.h * 0.24));
-  const cell = rosterCell(per, g.w - 3.2, g.h - head - 2.4);
+  const cell = rosterCell(per, g.w - 4.4, g.h - head - 3.4);
   const joined = state.players.length;
   const last = useRef(joined);
   useEffect(() => {
@@ -146,7 +158,7 @@ function RosterView({ state, sq, list, members }) {
     last.current = joined;
   }, [joined]);
   return (
-    <div className="sq-roster" style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem`, '--cell': `${cell}rem` }}>
+    <div className={`sq-roster ${small ? 'is-small' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem`, '--cell': `${cell}rem` }}>
       {sq.joining && (
         <div className="sq-join">
           {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
@@ -162,12 +174,12 @@ function RosterView({ state, sq, list, members }) {
               <header>
                 <SquadLogo squad={s} className="is-big" />
                 <div className="sq-card-t">
-                  <b>{s.name}</b>
+                  <b>{s.name}{s.file && <em> {s.logo}</em>}</b>
                   <span><b key={ms.length} className="sx-bump">{ms.length}</b> שחקנים</span>
                 </div>
               </header>
               <div className="sq-card-body">
-                {ms.map((p) => (
+                {!small && ms.map((p) => (
                   <span key={p.id} className="sq-mem" title={p.name}>
                     <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} />
                   </span>
@@ -185,7 +197,7 @@ function RosterView({ state, sq, list, members }) {
 function AnswerView({ state, sq, list }) {
   const q = sq.q || {};
   const n = list.length;
-  const g = bestGrid(n, 116.8, n <= 3 ? 8.6 : n <= 6 ? 15 : 13, 3.4, 6);
+  const g = bestGrid(n, 116.8, n <= 3 ? 8.6 : n <= 6 ? 15 : 13, 3.4);
   const total = Object.values(sq.answered || {}).reduce((a, b) => a + b, 0);
   const last = useRef(total);
   useEffect(() => {
@@ -216,35 +228,47 @@ function AnswerView({ state, sq, list }) {
         )}
         <div className="sq-rule">כל אחד עונה פעם אחת · <b>הניקוד של הקבוצה = הממוצע של כל החברים בה</b> (מי שלא עונה – 0)</div>
       </div>
-      <div className="sq-prog" style={{ '--cols': g.cols, '--tw': `${g.w}rem`, '--th': `${g.h}rem` }}>
-        {list.map((s) => {
-          const a = sq.answered?.[s.key] || 0;
-          const m = Math.max(1, sq.members?.[s.key] || 1);
-          const f = Math.min(1, a / m);
-          return (
-            <div key={s.key} className={`sq-pt ${f >= 1 ? 'is-full' : ''}`} style={{ '--sq': s.color, '--f': f }}>
-              <span className="sq-pt-logo">
-                <svg viewBox="0 0 100 100" aria-hidden>
-                  <circle className="sq-pt-bg" cx="50" cy="50" r="45" />
-                  <circle className="sq-pt-fg" cx="50" cy="50" r="45" pathLength="1" style={{ strokeDashoffset: 1 - f }} />
-                </svg>
-                <SquadLogo squad={s} />
-              </span>
-              <span className="sq-pt-t">
-                <b>{s.name}</b>
-                <span><b key={a} className="sx-bump">{a}</b>/{m} {f >= 1 ? '✓' : ''}</span>
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <Progress g={g} list={list.map((s) => ({ ...s, answered: sq.answered?.[s.key] || 0, present: sq.members?.[s.key] || 0 }))} />
     </div>
   );
+}
+
+// כמה ענו בכל קבוצה, מתוך מי שמחובר עכשיו. list: [{ ...קבוצה, answered, present }]
+function Progress({ list, g }) {
+  return (
+    <div className="sq-prog" style={{ '--gh': `${g.rows * g.h}rem`, '--cols': g.cols, '--tw': `${g.w}rem`, '--th': `${g.h}rem` }}>
+      {list.map((s) => {
+        const f = s.present ? Math.min(1, s.answered / s.present) : 0;
+        return (
+          <div key={s.key} className={`sq-pt ${f >= 1 ? 'is-full' : ''}`} style={{ '--sq': s.color, '--f': f }}>
+            <span className="sq-pt-logo">
+              <svg viewBox="0 0 100 100" aria-hidden>
+                <circle className="sq-pt-bg" cx="50" cy="50" r="45" />
+                <circle className="sq-pt-fg" cx="50" cy="50" r="45" pathLength="1" style={{ strokeDashoffset: 1 - f }} />
+              </svg>
+              <SquadLogo squad={s} />
+            </span>
+            <span className="sq-pt-t">
+              <b>{s.name}</b>
+              <span><b key={s.answered} className="sx-bump">{s.answered}</b>/{s.present} {f >= 1 ? '✓' : ''}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+// במסך השאלה הרגיל: במקום המגש של העונים
+export function SquadProgress({ list, height }) {
+  const n = list.length;
+  const w = Math.min(19, 112 / n);
+  return <Progress list={list} g={n <= 8 ? { cols: n, rows: 1, w, h: w / 3 } : bestGrid(n, 112, height, 3.4)} />;   // עד 8 – שורה אחת
 }
 
 // ---------- חשיפה: "מסלולי הקבוצות" ----------
 // שורה לכל קבוצה: סרגל קרבה מ-0 (קפוא, ימין) עד 100% (אש, שמאל). כל חבר – נקודה / אייקון לפי הקרבה שלו,
 // סמן הלוגו – על הממוצע, ובקצה – הנקודות שהקבוצה קיבלה. בסוף השורות מתמיינות לפי הנקודות.
+const LANES_MAX = 12;
 const REVEAL = [500, 2300, 3900, 5700];
 function RevealView({ state, sq, list, members }) {
   const phase = usePhase(`rev:${sq.no}`, REVEAL);
@@ -267,7 +291,7 @@ function RevealView({ state, sq, list, members }) {
   return (
     <div className="sq-reveal" style={{ '--lane': `${L.lane}rem`, '--gap': `${L.gap}rem`, '--msz': `${L.size}rem`, '--idw': `${idW}rem` }}>
       <RevealHead sq={sq} phase={phase} />
-      <div className="sq-scale">
+      {n > LANES_MAX ? <RevealTiles list={list} teams={teams} rank={rank} phase={phase} areaH={areaH + 3} /> : <><div className="sq-scale">
         <span className="is-cold"><i>❄ קפוא · </i>0%</span>
         <span className="is-fire">100%<i> · אש 🔥</i></span>
         <span className="sq-scale-pts">נקודות</span>
@@ -325,7 +349,29 @@ function RevealView({ state, sq, list, members }) {
             </div>
           );
         })}
-      </div>
+      </div></>}
+    </div>
+  );
+}
+
+// הרבה קבוצות: במקום מסלול לכל קבוצה – אריח עם הדיוק הממוצע והנקודות. בסוף האריחים מסתדרים מהגבוהה לנמוכה
+function RevealTiles({ list, teams, rank, phase, areaH }) {
+  const g = { ...bestGrid(list.length, 116.8, areaH, 3, 5) };
+  g.w = 116.8 / g.cols;   // על כל הרוחב, כדי שהשמות ייכנסו
+  return (
+    <div className="sq-tiles" style={{ '--tw': `${g.w}rem`, '--th': `${g.h}rem`, width: `${g.cols * g.w}rem`, height: `${g.rows * g.h}rem` }}>
+      {list.map((s, i) => {
+        const t = teams.get(s.key);
+        if (!t) return null;
+        const at = phase >= 4 ? rank.get(s.key) : i;
+        return (
+          <div key={s.key} className={`sq-tile ${phase >= 4 && at === 0 ? 'is-top' : ''}`} style={{ '--sq': s.color, right: `${(at % g.cols) * g.w}rem`, top: `${Math.floor(at / g.cols) * g.h}rem` }}>
+            <SquadLogo squad={s} />
+            <span className="sq-tile-t"><b>{s.name}</b><span className="sq-tile-bar"><i style={{ width: phase >= 1 ? `${t.avg * 100}%` : 0 }} /></span></span>
+            <strong>{phase >= 3 ? <>+<CountUp to={t.points} dur={1100} /></> : phase >= 2 ? `${Math.round(t.avg * 100)}%` : ''}</strong>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -343,15 +389,24 @@ function SplitBar({ split, heats, neutral }) {
   );
 }
 
+const MEDIA_NAME = { audio: 'קטע קול', video: 'סרטון' };
 function RevealHead({ sq, phase }) {
   const q = sq.q || {};
   if (sq.kind === 'choice') {
     return (
       <div className="sq-rhead is-choice">
         <QuestionText q={{ id: `rq${sq.no}`, text: q.text }} small />
-        <div className="sq-opts is-mini">
-          {(q.options || []).map((o, i) => <OptionCard key={i} o={{ n: i + 1, text: o.text, percent: o.percent }} i={i} revealed />)}
-        </div>
+        {q.options?.some((o) => o.media?.kind === 'image') ? (
+          <div className="sq-imgs">
+            {q.options.map((o, i) => (
+              <div key={i} className={o.percent >= 100 ? 'is-ok' : ''}>{o.media?.kind === 'image' ? <img src={o.media.url} alt="" /> : <span>{o.text}</span>}<b>{i + 1}</b><em>{o.percent}%</em></div>
+            ))}
+          </div>
+        ) : (
+          <div className="sq-opts is-mini">
+            {(q.options || []).map((o, i) => <OptionCard key={i} o={{ n: i + 1, text: o.text || MEDIA_NAME[o.media?.kind] || '', percent: o.percent }} i={i} revealed />)}
+          </div>
+        )}
       </div>
     );
   }
@@ -401,7 +456,10 @@ function TableView({ state, sq, list }) {
   const max = Math.max(1, ...sq.rows.map((r) => r.after));
   const hero = sq.hero;
   const areaH = hero ? 32 : n > 8 ? 41 : 44;
-  const rh = Math.min(7.4, areaH / n);
+  // מעל 12 קבוצות – בשני טורים או בשלושה, כדי שהשורות יישארו קריאות
+  const cols = n > 20 ? 3 : n > 12 ? 2 : 1;
+  const inCol = Math.ceil(n / cols);
+  const rh = Math.min(7.4, areaH / inCol);
   useEffect(() => {
     if (phase === 0) sound.play(hero ? 'chapter' : 'swoosh');
     if (phase === 1) sound.play('points');
@@ -431,7 +489,7 @@ function TableView({ state, sq, list }) {
           </div>
         </div>
       )}
-      <div className="sq-bars" style={{ height: `${n * rh}rem` }}>
+      <div className={`sq-bars ${cols > 1 ? `is-cols is-c${cols}` : ''}`} style={{ height: `${inCol * rh}rem`, '--n': cols }}>
         {list.map((s) => {
           const r = rows.get(s.key) || { before: 0, after: 0 };
           const idx = phase >= 2 ? ra.get(s.key) : rb.get(s.key);
@@ -439,7 +497,7 @@ function TableView({ state, sq, list }) {
           const d = r.after - r.before;
           const lead = phase >= 3 && ra.get(s.key) === 0;
           return (
-            <div key={s.key} className={`sq-bar ${lead ? 'is-lead' : ''}`} style={{ top: `${idx * rh}rem`, '--sq': s.color }}>
+            <div key={s.key} className={`sq-bar ${lead ? 'is-lead' : ''}`} style={{ top: `${(idx % inCol) * rh}rem`, '--col': Math.floor(idx / inCol), '--sq': s.color }}>
               <span className="sq-bar-rank">{idx + 1}</span>
               <SquadLogo squad={s} />
               <b className="sq-bar-name">{s.name}</b>
@@ -458,7 +516,7 @@ function TableView({ state, sq, list }) {
 // ---------- בחירת שחקני הגמר ----------
 // best – המצטיין/ים מכל קבוצה · draw – הגרלה בתוך כל קבוצה · list – נבחרו על ידי המנחה
 const PICK_SUB = {
-  best: (x) => (x === 1 ? 'מכל קבוצה עולה מי שצבר הכי הרבה נקודות בפרק' : `מכל קבוצה עולים ${x} שצברו הכי הרבה נקודות בפרק`),
+  best: (x, part) => (part ? `מ-${part} הקבוצות המובילות עולה מי שצבר הכי הרבה נקודות בפרק` : x === 1 ? 'מכל קבוצה עולה מי שצבר הכי הרבה נקודות בפרק' : `מכל קבוצה עולים ${x} שצברו הכי הרבה נקודות בפרק`),
   draw: (x) => (x === 1 ? 'מכל קבוצה מגרילים שחקן אחד' : `מכל קבוצה מגרילים ${x} שחקנים`),
   list: () => 'המנחה בחר/ה מי עולה לגמר',
 };
@@ -469,8 +527,10 @@ function PickView({ state, sq, list, members, serverNow }) {
   const el = now - sq.start_at;
   const row = el >= PICK_ROW_AT;
   const pmap = useMemo(() => new Map(state.players.map((p) => [p.id, p])), [state.players]);
+  const all = list.length;
+  list = list.filter((s) => sq.teams.some((t) => t.key === s.key));   // רק הקבוצות שיש להן נציג
   const n = list.length;
-  const g = bestGrid(n, 116.8, 41.5, sq.x > 2 ? 1.9 : 1.45, 6);
+  const g = bestGrid(n, 116.8, 41.5, sq.x > 2 ? 1.9 : 1.45);
   const settle = (i) => 2200 + i * (2600 / Math.max(1, n));   // מתי הקבוצה ה-i "נעצרת"
   const settled = list.filter((_, i) => el >= settle(i)).length;
   const lastSettled = useRef(0);
@@ -491,7 +551,7 @@ function PickView({ state, sq, list, members, serverNow }) {
   const fav = finalists.length <= 4 ? 13 : finalists.length <= 8 ? 10 : finalists.length <= 12 ? 8 : 6.6;
   return (
     <div className={`sq-pick ${row ? 'is-row' : ''}`}>
-      <div className="sq-pick-sub">{PICK_SUB[sq.mode](sq.x)}</div>
+      <div className="sq-pick-sub">{PICK_SUB[sq.mode](sq.x, n < all ? n : 0)}</div>
       {!row && (
         <div className="sq-pick-grid" style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem` }}>
           {list.map((s, i) => {
@@ -543,7 +603,7 @@ function PodiumView({ state, sq, list, members }) {
   const phase = usePhase('podium', [600, 1600, 2600, 3800]);
   const order = [...list].sort((a, b) => b.total - a.total || a.i - b.i);
   const [first, second, third] = order;
-  const rest = order.slice(3);
+  const rest = order.slice(3, 15);
   useEffect(() => {
     if (phase === 1 && third) sound.play('pop');
     if (phase === 2) sound.play('points');

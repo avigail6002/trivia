@@ -1,7 +1,7 @@
 import { Fold } from '../components/motion.jsx';
 import SearchField from '../components/SearchField.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { Link, Navigate, useParams, useNavigate } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
@@ -270,6 +270,7 @@ export default function Host() {
 
   if (error && !state) return <div className="alert alert-error">{error}</div>;
   if (!state) return <Loading />;
+  if (state.squads) return <Navigate to={`/big/${id}/play`} replace />;   // משחק מורחב: עמוד הפעלה משלו
 
   const { game, question: q, chapter, counts = {}, players = [], responses = [], waiting = [] } = state;   // waiting – רשומים מראש שעוד לא התקשרו
   const phase = phaseOf(state);

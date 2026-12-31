@@ -34,10 +34,11 @@ const TEAM_STAGES = ['teams', 'show', 'team', 'team_end'];
 const NO_TEAMS_OVERLAY = ['team', 'boom', ...TIMED];
 
 // איזו "סצנה" להציג לפי ה-snapshot
-function sceneOf(state) {
+function sceneOf(state, now) {
   const { game, stage, question: q, chapter } = state;
   // משחק קבוצות: מסכי הקבוצות (לובי, מענה, חשיפה, טבלה, בחירת שחקני הגמר, סוף) – SquadViews.jsx
-  if (state.squad) return 'squad';
+  // בחירת הנציגים לבום מוצגת עד until, ואז הבום עצמו
+  if (state.squad && !(state.squad.until <= now)) return 'squad';
   if (game.status === 'ended') return 'podium';
   // פריט קבוצתי: מסך הקבוצות / כרטיס הסבב / הסבב החי / התוצאה – סצנה אחת (TeamView)
   if (stage === 'teams' || (isTeamType(q?.type) && TEAM_STAGES.includes(stage))) return state.team || stage === 'teams' ? 'team' : 'wait';
@@ -70,7 +71,16 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const vp = useViewport();
   const { stage } = state;
 
-  const scene = sceneOf(state);
+  const until = state.squad?.until ?? 0;
+  const [, wake] = useState(0);
+  useEffect(() => {
+    const ms = until - serverNow();
+    if (!until || ms <= 0) return undefined;
+    const t = setTimeout(() => wake((n) => n + 1), ms + 30);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [until]);
+  const scene = sceneOf(state, serverNow());
   const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
   const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed'
     ? (reel?.reveal || REVEAL_SCHEDULE) : NONE);
@@ -79,7 +89,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const boomCard = useBoomCard(state, serverNow);
   const cardSeen = useRef(new Set());
   const cardKey = `${state.chapter?.number}:${state.index}`;
-  if (stage === 'show' && isBoomType(state.question?.type)) cardSeen.current.add(cardKey);
+  if ((stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef, music: reel?.music !== false });
@@ -356,9 +366,10 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     if (p.index === index && p.respKeys) {
       let fresh = 0;
       keys.forEach((k) => { if (!p.respKeys.has(k)) fresh++; });
-      if (fresh && TIMED.includes(stage)) sound.play('pop');
+      if ((fresh || state.counts?.answered > p.answered) && TIMED.includes(stage)) sound.play('pop');
     }
     p.respKeys = keys;
+    p.answered = state.counts?.answered ?? 0;
     const ids = new Set(state.players.map((x) => x.id));
     if (lobby && p.lobbyIds) {
       let joined = 0;
@@ -367,7 +378,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     }
     p.lobbyIds = lobby ? ids : null;
     p.index = index;
-  }, [state.responses, state.players, index, lobby, stage]);
+  }, [state.responses, state.counts, state.players, index, lobby, stage]);
 
   // מעברי שלבים
   useEffect(() => {

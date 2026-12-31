@@ -3,6 +3,7 @@ import { useAutoFit } from './hooks.js';
 import Field, { Mark } from './Field.jsx';
 import { FIRE_LABEL_W, FIRE_Y, bandOf, fmt, hash01, heatColor, isFire, isLatinWord, keysOf, placeByHeight, shortName, unit01, wordFromKeys } from './heat.js';
 import { FireLine, FireWord, GalleryStrip, HeatWord, LetterPad, OptionCard, QuestionText, TimedMedia, TopBar, WordSlots } from './parts.jsx';
+import { SquadProgress } from './SquadViews.jsx';
 import { OptionPreload, OptionTour, MediaOptions, hasOptMedia, isPlayable } from './OptionMedia.jsx';
 import { PollAnswer, pollPrompt } from './PollView.jsx';
 import { KeyHint, PRE_STAGES, PreDock, hasPreTimer } from './PreView.jsx';
@@ -147,6 +148,8 @@ export function galleryItems(list, vp, top) {
   }));
 }
 
+const NO_ONE = [];
+
 export default function QuestionView({ state, phase, left, serverNow, vp }) {
   const { question: q, stage, chapter } = state;
   const type = q.type;
@@ -174,7 +177,8 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
   }, [revealed, state.elimination, state.players, itemNo]);
 
   // המשתתפים בשאלה הזו: הפעילים + מי שהודח בה עצמה
-  const inQ = state.players.filter((p) => p.status === 'active' || elimIds.has(p.id));
+  // משחק קבוצות (מאות שחקנים): במקום האייקונים – כמה ענו בכל קבוצה
+  const inQ = state.squads ? NO_ONE : state.players.filter((p) => p.status === 'active' || elimIds.has(p.id));
   const resp = state.responses.filter((r) => r.kind === kind && pmap.has(r.player_id));
   const respMap = new Map(resp.map((r) => [r.player_id, r]));
   // זמן התגובה: מי שענה הכי מהר מקבל ברק
@@ -310,7 +314,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
       {/* הטיימר – רק בשלב האחרון לפני המענה (לא בשאלה שאחריה עוד יבואו האפשרויות) */}
       {!revealed && pre && hasPreTimer(state) && <PreDock key={stage} state={state} serverNow={serverNow} />}
 
-      {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage, state.all_answered)}</span>{!trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
+      {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage, state.all_answered)}</span>{state.squads ? <SquadProgress list={state.squads.list} height={TRAY_H - 1.6} /> : !trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
       {revealed && (
         <aside className="sx-panel" ref={panelRef}>

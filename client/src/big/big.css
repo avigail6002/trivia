@@ -106,3 +106,27 @@
   .big-row > .big-group { grid-column: 3; grid-row: 1 / 3; }
   .big-row > .big-x { grid-column: 4; grid-row: 1 / 3; }
 }
+
+/* הפעלת המשחק */
+.bh-now { display: grid; gap: 18px; justify-items: center; padding: 30px 24px 26px; margin-bottom: 30px; text-align: center; }
+.bh-now h2 { margin: 6px 0 0; font-size: clamp(1.4rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.bh-what small { color: var(--muted); font-size: 1rem; }
+.bh-now dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 44px; margin: 0; }
+.bh-now dt { color: var(--muted); font-size: .95rem; }
+.bh-now dd { margin: 0; font: 800 2rem/1.15 var(--font-head); font-variant-numeric: tabular-nums; }
+.bh-now dd small { font: 400 1rem var(--font-body, inherit); color: var(--muted); }
+.bh-now .is-late dd { color: var(--burgundy); }
+.bh-go { min-width: min(320px, 100%); font-size: 1.2rem; }
+.bh-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); width: 100%; }
+.bh-more select { width: auto; max-width: 220px; }
+.bh-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 26px; margin: 0 0 30px; padding: 8px 20px; list-style: none; }
+.bh-groups li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.bh-groups li > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
+.bh-groups b { overflow-wrap: anywhere; }
+.bh-groups small { color: var(--muted); font-size: .92rem; }
+.bh-groups em { font-style: normal; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.bh-groups strong { min-width: 54px; text-align: left; font: 800 1.3rem var(--font-head); font-variant-numeric: tabular-nums; }
+.bh-name { display: grid; min-width: 0; }
+.bh-name small { color: var(--muted); font-size: .9rem; }
+.bh-name.is-on small { color: #1F7A45; }
+.bh-end { display: flex; justify-content: center; gap: 8px; margin-top: 26px; }

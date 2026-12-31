@@ -30,7 +30,7 @@ export const squadMark = (s) => (s && !s.own ? s.logo : '');
 
 // ---- סידור אריחים ברשת: כמה עמודות לכמה פריטים, כך שיהיו הכי גדולים שאפשר בשטח W×H ----
 // aspect – יחס רוחב/גובה רצוי לאריח
-export function bestGrid(n, W, H, aspect = 1.6, maxCols = 6) {
+export function bestGrid(n, W, H, aspect = 1.6, maxCols = n > 24 ? 10 : n > 12 ? 8 : 6) {
   let best = { cols: 1, rows: n, w: 0, h: 0 };
   for (let cols = 1; cols <= Math.min(n, maxCols); cols++) {
     const rows = Math.ceil(n / cols);

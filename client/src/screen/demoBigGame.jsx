@@ -10,8 +10,6 @@ import { gaussR, mulberry32 } from './demoBooms.js';
 
 // ===== הדמיה של משחק מורחב (/screen/big-<מספר>) – הקבוצות, השחקנים והשאלות האמיתיים, תשובות מדומות =====
 // אותם מסכים ואותו בקר זמן כמו /screen/demo-squads. דבר לא נשמר ולא נשלח לטלפונים
-const PER = 60;            // כמה שחקנים מכל קבוצה מוצגים
-const SAMPLE = 12;         // קבוצה שעוד אין בה שחקנים – שמות לדוגמה
 const TABLE_EVERY = 3;     // כל כמה שאלות מוצגת טבלת הקבוצות
 const S = (id, label, dur, extra = {}) => ({ id, label, dur, ...extra });
 const ansDur = (sec) => 0.6 + sec + 1.6;
@@ -20,7 +18,7 @@ const ansDur = (sec) => 0.6 + sec + 1.6;
 function defOf(it, R) {
   const q = it.question;
   const sec = Math.max(5, Math.min(60, q.time_limit_sec || 15));
-  const base = { text: q.text, sec, own: true };
+  const base = { text: q.text, sec, own: true, raw: q, flow: it.flow };
   const boom = it.type === 'boom' || it.mode === 'boom';
   if (it.type === 'mines') {
     const safe = q.options.filter((o) => o.ok).map((o) => o.text);
@@ -28,7 +26,7 @@ function defOf(it, R) {
     return safe.length && mines.length && q.options.length >= 9 ? { ...base, boom: 'mines', deck: { text: q.text, safe, mines } } : null;
   }
   if (it.type === 'choice') {
-    const options = q.options.filter((o) => o.text).map((o) => [o.text, o.percent ?? 0]);
+    const options = q.options.map((o) => [o.text || '', o.percent ?? 0]);
     return options.length > 1 && options.some((o) => o[1] > 0) ? { ...base, kind: 'choice', options } : null;
   }
   if (it.type === 'poll') {
@@ -41,22 +39,40 @@ function defOf(it, R) {
   return boom ? { ...base, boom: 'number', target: n, unit: q.unit } : { ...base, kind: 'number', answer: n, unit: q.unit };
 }
 
-function buildGame(data) {
+const PRE_NAME = { intro: 'הסבר', media: 'המדיה', show: 'הצגת השאלה', options: 'האפשרויות' };
+// מה שבא לפני המענה, בזמנים שהמשחק ירוץ בהם (שלב שמחכה למנחה – 10 שניות)
+function preSteps(def, s) {
+  const list = def.flow?.steps || [];
+  list.forEach((x, i) => s(x.stage, PRE_NAME[x.stage], (x.card_ms || 0) / 1000 + (x.sec || 10), { pre: { ...x, next: list[i + 1]?.stage || (def.boom ? 'boom' : 'open') }, q: { def } }));
+}
+const TYPE = (def) => (def.boom === 'mines' ? 'mines' : def.boom ? 'boom' : def.kind);
+const questionOf = (def, no, over) => ({
+  id: `q${no}`, number: no, type: TYPE(def), text: def.text, category: '', unit: def.unit || '', ask_option: def.ask,
+  options: def.boom ? [] : (def.raw?.options || def.options || []).map((o, i) => ({ n: i + 1, text: Array.isArray(o) ? o[0] : o.text ?? o, percent: null, media: o.media || null })),
+  media: def.flow?.media.with || null, board: null, ...over,
+});
+
+// הרשומים, וכמה שחקנים יש בהדמיה: מי שעוד בלי קבוצה וכל מי שחסר עד n – לקבוצה הקטנה ביותר, עם שם לדוגמה
+const registered = (data) => data.free.length + data.groups.reduce((a, g) => a + g.players.length, 0);
+function peopleOf(data, n) {
+  const teams = data.groups.map((g) => g.players.map((name) => ({ name, avatar: NO_ICON })));
+  const names = makePlayers(n);
+  const rest = [...data.free.map((name) => ({ name, avatar: NO_ICON })), ...names.slice(Math.min(n, registered(data)))];
+  const size = (t) => t.length;
+  rest.forEach((p) => teams.reduce((a, b) => (size(b) < size(a) ? b : a)).push(p));
+  return teams;
+}
+const NO_ICON = { url: null, text: null, color: null };
+
+function buildGame(data, count) {
   const seed = data.id * 1009 + 7;
   const R = mulberry32(seed);
-  const names = makePlayers(PER * 12);
-  let next = 0;
   const list = data.groups.map((g, i) => ({ key: g.key, name: g.name, logo: g.logo, file: g.file, color: g.color, own: true, i }));
   let id = 0;
-  const members = data.groups.map((g, i) => {
-    const real = g.players.length > 0;
-    const people = real ? g.players.slice(0, PER).map((name) => ({ name, avatar: { url: null, text: null, color: null } }))
-      : Array.from({ length: SAMPLE }, () => names[(next++) % names.length]);
-    return people.map((p) => ({ ...p, id: (id += 1), t: i, squad: list[i] }));
-  });
+  const members = peopleOf(data, count).map((people, i) => people.map((p) => ({ ...p, id: (id += 1), t: i, squad: list[i] })));
   // בלובי מצטרפים לסירוגין מכל הקבוצות
   const players = [];
-  for (let k = 0; k < PER; k++) members.forEach((ms) => { if (ms[k]) players.push(ms[k]); });
+  for (let k = 0; k < Math.max(...members.map((ms) => ms.length)); k++) members.forEach((ms) => { if (ms[k]) players.push(ms[k]); });
   const skillOf = list.map(() => 0.4 + R() * 0.4);
   const skill = new Map(players.map((p) => [p.id, Math.max(0.05, Math.min(0.97, skillOf[p.t] + gaussR(R) * 0.14))]));
 
@@ -85,19 +101,21 @@ function buildGame(data) {
     const at = { c, n, info };
     const s = (key, label, dur, extra) => steps.push(S(`q${n + 1}-${key}`, `שאלה ${n + 1}: ${label}`, dur, { ...at, ...extra }));
     steps.forEach((st) => { if (st.chapter && st.c === c) Object.assign(st, at); });
+    preSteps(def, s);
     if (def.boom) {
       // נציג מכל קבוצה: המצטיין שלה עד עכשיו
       const picks = members.map((ms) => [...ms].sort((a, b) => pts[c].get(b.id) - pts[c].get(a.id) || a.id - b.id).slice(0, 1).map((p) => p.id));
-      const order = list.map((_, t) => t).sort((a, b) => cum[c][b] - cum[c][a] || a - b);
+      const order = list.map((_, t) => t).sort((a, b) => cum[c][b] - cum[c][a] || a - b).slice(0, 12);   // יותר מ-12 קבוצות: עולות המובילות
+      const up = order.flatMap((t) => picks[t]);
       const win = order[Math.min(1, order.length - 1)];
-      const bm = makeBoom(def.boom, picks.flat(), picks[win][0], seed + 900 + n * 17, 500, { q: def, deck: def.deck, qid: 900 + n, no: n + 1 });
+      const bm = makeBoom(def.boom, up, picks[win][0], seed + 900 + n * 17, 500, { q: def, deck: def.deck, qid: 900 + n, no: n + 1 });
       const teamOf = new Map(players.map((p) => [p.id, p.t]));
       const after = [...cum[c]];
       const pAfter = new Map(pts[c]);
       bm.gains.forEach((v, pid) => { after[teamOf.get(pid)] += v; pAfter.set(pid, pAfter.get(pid) + v); });
       cum.push(after);
       pts.push(pAfter);
-      s('pick', 'הנציגים לגמר', 11.5, { view: 'pick', picks, bm });
+      s('pick', 'הנציגים לגמר', 11.5, { view: 'pick', picks, up, order, bm });
       s('boom', def.boom === 'mines' ? 'שדה מוקשים' : 'בום', bm.liveDur, { bm, boom: 'live' });
       s('hit', def.boom === 'mines' ? 'סוף השדה' : 'הפגיעה', bm.hitDur, { bm, boom: 'hit' });
       s('end', 'הבונוס לקבוצה', 10, { view: 'end', bm });
@@ -109,9 +127,11 @@ function buildGame(data) {
     cum.push(cum[c].map((v, t) => v + teams[t].points));
     pts.push(new Map(players.map((p) => [p.id, pts[c].get(p.id) + (sim.resp.get(p.id)?.pts || 0)])));
     const q = { def, sim, teams };
+    if (def.kind === 'word') def.board = { length: sim.ans.length, tiles: sim.tiles };
     if (def.kind === 'poll') s('vote', 'הצבעה', ansDur(def.voteSec), { view: 'answer', q, poll: 'vote' });
     s('open', def.kind === 'poll' ? 'הערכה' : 'עונים בטלפון', ansDur(def.sec), { view: 'answer', q, poll: def.kind === 'poll' ? 'est' : null });
     s('rev', 'התשובה', 10, { view: 'reveal', q });
+    if (def.flow?.media.after) s('after', 'המדיה אחרי התשובה', 8, { after: true, q, c: c + 1 });
     const nx = items[n + 1];
     if (c + 1 - tableAt >= TABLE_EVERY || !nx || nx.def.boom || nx.chapter !== chapter) {
       s('table', 'טבלת הקבוצות', 7, { view: 'table', from: tableAt });
@@ -119,7 +139,7 @@ function buildGame(data) {
     }
   });
   steps.push(S('podium', 'הקבוצה המנצחת', 14, { view: 'podium', c: items.length, n: items.length - 1, info }));
-  return { data, list, players, members, cum, pts, steps, total: items.length, sample: !real.length, skipped: all.length - real.length, cache: new Map() };
+  return { data, list, players, members, cum, pts, steps, total: items.length, count, sample: !real.length, skipped: all.length - real.length, cache: new Map() };
 }
 
 function playersAt(world, joined, c) {
@@ -167,41 +187,53 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
     squad: null, stage: 'squad', index: step.n ?? 0, opened_at: stepAt, question: null, pre: null, intro: null,
   };
   if (step.chapter) return { ...base, stage: 'idle' };
+  if (step.pre) {
+    const { def } = step.q;
+    const { stage, sec, card_ms, intro, next } = step.pre;
+    const hide = stage === 'intro';
+    return {
+      ...base, stage, intro: intro || null,
+      pre: { sec, card_ms, ends_at: sec ? stepAt + card_ms + sec * 1000 : null, next, answers_at: null, warning: def.flow.warning, tour: null },
+      question: questionOf(def, base.chapter.item_no, {
+        ...(hide ? { text: '', media: null } : {}), ...(stage === 'media' ? { media: def.flow.media.before } : {}),
+        ...(hide || next === 'options' ? { options: [] } : {}), ...(!hide && def.kind === 'word' ? { board: def.board } : {}),
+      }),
+    };
+  }
+  if (step.after) return { ...base, stage: 'media_after', question: questionOf(step.q.def, base.chapter.item_no, { media: step.q.def.flow.media.after }) };
   if (step.boom) return { ...base, ...step.bm.at(step.boom === 'hit', stepAt, now) };
   if (roster) return { ...base, squad: { view: 'roster', joining: lobby, per } };
   if (ended) return { ...base, squad: { view: 'podium' } };
 
   const head = { no: step.n + 1, of: world.total, per };
   if (step.view === 'answer') {
+    // אותו מסך כמו במשחק עצמו: השאלה, ומתחתיה כמה ענו בכל קבוצה
     const { def, sim } = step.q;
-    const vote = step.poll === 'vote';
-    const resp = vote ? sim.votes : sim.resp;
+    const est = step.poll === 'est';
+    const resp = step.poll === 'vote' ? sim.votes : sim.resp;
+    const sec = step.poll === 'vote' ? def.voteSec : def.sec;
     const startAt = stepAt + 600;
-    const answered = {};
-    const members = {};
-    list.forEach((s, i) => {
-      const ms = world.members[i];
-      members[s.key] = ms.length;
-      answered[s.key] = ms.filter((p) => { const r = resp.get(p.id); return r && r.at <= now - startAt; }).length;
-    });
-    const q = { text: def.text };
-    if (def.kind === 'choice') q.options = def.options.map(([text]) => ({ text }));
-    if (def.kind === 'poll') Object.assign(q, { options: def.options.map((text) => ({ text })), ask: def.ask });
-    if (def.kind === 'number') q.unit = def.unit;
-    if (def.kind === 'word') Object.assign(q, { length: sim.ans.length, tiles: sim.tiles });
-    return { ...base, squad: { ...head, view: 'answer', kind: def.kind === 'poll' ? (vote ? 'poll' : 'estimate') : def.kind, q, answered, members, start_at: startAt, end_at: startAt + (vote ? def.voteSec : def.sec) * 1000 } };
+    const done = (p) => { const r = resp.get(p.id); return Boolean(r && r.at <= now - startAt); };
+    const groups = base.squads.list.map((s, i) => ({ ...s, present: world.members[i].length, answered: world.members[i].filter(done).length }));
+    const answered = groups.reduce((n, s) => n + s.answered, 0);
+    const over = now >= startAt + sec * 1000;
+    return {
+      ...base, squads: { ...base.squads, list: groups }, counts: { ...base.counts, answered }, all_answered: answered === N,
+      stage: over ? (est ? 'est_closed' : 'closed') : est ? 'est_open' : 'open', opened_at: startAt, time_limit_sec: sec,
+      question: questionOf(def, base.chapter.item_no, { board: def.board || null }),
+    };
   }
   if (step.view === 'reveal') {
     const { def, sim, teams } = step.q;
     const q = { text: def.text };
-    if (def.kind === 'choice') q.options = def.options.map(([text, percent]) => ({ text, percent }));
+    if (def.kind === 'choice') q.options = def.options.map(([text, percent], i) => ({ text, percent, media: def.raw?.options[i].media || null }));
     if (def.kind === 'poll') Object.assign(q, { options: def.options.map((text) => ({ text })), percents: sim.percents, ask: def.ask });
     if (def.kind === 'number') Object.assign(q, { answer: def.answer, unit: def.unit });
     if (def.kind === 'word') q.word = def.word;
     return { ...base, squad: { ...head, view: 'reveal', kind: def.kind, q, teams } };
   }
   if (step.view === 'pick') {
-    return { ...base, squad: { view: 'pick', mode: 'best', x: 1, teams: list.map((s, t) => ({ key: s.key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.picks.flat(), start_at: stepAt + 300 } };
+    return { ...base, squad: { view: 'pick', mode: 'best', x: 1, teams: step.order.map((t) => ({ key: list[t].key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.up, start_at: stepAt + 300 } };
   }
   const rows = (from) => list.map((s, t) => ({ key: s.key, before: world.cum[from][t], after: world.cum[step.c + 1][t] }));
   if (step.view === 'table') return { ...base, squad: { ...head, view: 'table', rows: rows(step.from), title: `אחרי שאלה ${step.n + 1}`, sub: 'הנקודות של כל קבוצה = הממוצע של החברים בה' } };
@@ -218,7 +250,8 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
 }
 
 export default function BigDemo({ id }) {
-  const [world, setWorld] = useState(null);
+  const [data, setData] = useState(null);
+  const [count, setCount] = useState(0);
   const [error, setError] = useState('');
   useState(() => sound.demoDefaults());
   useState(() => document.documentElement.classList.add('sx-has-bar'));
@@ -228,12 +261,13 @@ export default function BigDemo({ id }) {
     sound.unlock();
     return () => document.documentElement.classList.remove('sx-has-bar');
   }, []);
-  useEffect(() => { api(`/api/big/${id}/simulation`).then((d) => setWorld(buildGame(d))).catch((e) => setError(e.message)); }, [id]);
+  useEffect(() => { api(`/api/big/${id}/simulation`).then((d) => { setCount(Number(new URLSearchParams(window.location.search).get('n')) || registered(d) || d.capacity); setData(d); }).catch((e) => setError(e.message)); }, [id]);
+  const world = useMemo(() => (data ? buildGame(data, Math.max(data.groups.length, registered(data), Math.min(data.max, count))) : null), [data, count]);
   if (!world) return <div className="sx-root sx-loading">{error || <Loading inline />}</div>;
-  return <Play world={world} />;
+  return <Play key={world.count} world={world} onCount={setCount} />;
 }
 
-function Play({ world }) {
+function Play({ world, onCount }) {
   const demo = useTimeline(world, snapshot);
   const snap = useMemo(() => normalizeSnapshot(demo.state), [demo.state]);
   const left = useLeft(snap, demo.now);
@@ -241,17 +275,17 @@ function Play({ world }) {
     <>
       <ScreenStage state={snap} left={left} serverNow={demo.now} />
       <p className="big-turn">כדאי לסובב את הטלפון לרוחב</p>
-      <Bar demo={demo} world={world} />
+      <Bar demo={demo} world={world} onCount={onCount} />
     </>
   );
 }
 
 // הסרגל של ההדמיה: קודם, עצירה והמשך, הבא. גם במקלדת – חצים ורווח
-function Bar({ demo, world }) {
+function Bar({ demo, world, onCount }) {
   const { prev, next, go, stepIdx, steps, paused, togglePause } = demo;
   useEffect(() => {
     const on = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('select')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('select, input')) return;
       if (e.key === 'ArrowLeft') next();
       else if (e.key === 'ArrowRight') prev();
       else if (e.key === ' ' && !e.target.closest?.('button, a')) { e.preventDefault(); togglePause(); }
@@ -266,6 +300,10 @@ function Bar({ demo, world }) {
       <button type="button" className="is-main" onClick={togglePause}>{paused ? 'המשך' : 'עצירה'}</button>
       <button type="button" onClick={next} aria-label="הבא" title="הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
       <select value={stepIdx} aria-label="מעבר לשלב" onChange={(e) => { go(Number(e.target.value)); e.target.blur(); }}>{steps.map((s, i) => <option key={s.id} value={i}>{s.label}</option>)}</select>
+      <label>שחקנים
+        <input key={world.count} type="number" min={Math.max(world.list.length, registered(world.data))} max={world.data.max} defaultValue={world.count}
+          onBlur={(e) => onCount(Number(e.target.value) || world.count)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} />
+      </label>
       <span>{world.sample ? 'הדמיה עם שאלות לדוגמה' : `הדמיה, התשובות מדומות${world.skipped ? `. ${world.skipped === 1 ? 'שאלה אחת בלי תשובה דולגה' : `${world.skipped} שאלות בלי תשובה דולגו`}` : ''}`}</span>
     </div>
   );

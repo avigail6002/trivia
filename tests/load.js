@@ -6,6 +6,7 @@
 // לא חלק מ-npm test (לוקח כמה דקות). הפעלה:
 //   node tests/load.js [משפחות] [משתתפים למשפחה] [שאלות] [teams]       למשל: node tests/load.js 10 30 5
 //   teams – משחק בקבוצות (אש וקרח): אירוע גדול אחד, למשל: node tests/load.js 1 300 6 teams
+//   big [קבוצות] – משחק מורחב, עם בום בסוף: node tests/load.js 1 300 6 big 6
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -16,6 +17,8 @@ const FAMILIES = Number(process.argv[2]) || 10;
 const PLAYERS = Number(process.argv[3]) || 30;
 const QUESTIONS = Number(process.argv[4]) || 5;
 const TEAM_GAME = process.argv[5] === 'teams';
+const BIG = process.argv[5] === 'big' ? Number(process.argv[6]) || 6 : 0;   // כמה קבוצות
+const phoneOf = (i, p) => `05${String(i).padStart(3, '0')}${String(p).padStart(5, '0')}`;
 const OPEN_SEC = 20;          // כמה זמן השאלה פתוחה לפני החשיפה
 const WAIT_SEC = 4;           // כמו ברירת המחדל בייצור (YEMOT_WAIT_SEC)
 
@@ -102,6 +105,9 @@ class Phone {
         if (++codeTries > 1) problems.codeAgain++;
         await sleep(rnd(1500, 4000));
         await this.press(this.code);
+      } else if (v.startsWith('group_')) {
+        await sleep(rnd(1500, 5000));
+        await this.press(String(1 + Math.floor(Math.random() * BIG)));
       } else if (v.startsWith('icon_')) {
         await sleep(rnd(1000, 3000));
         await this.press('1');
@@ -190,7 +196,30 @@ function seedAccounts() {
   execFileSync(process.execPath, ['-e', script], { cwd: ROOT, env: ENV });
 }
 
+// משחק מורחב: תשעה מכל עשרה רשומים מראש עם קבוצה, והשאר מקישים אותה בטלפון. שאלה אחרונה – בום
+async function setupBig(i, admin) {
+  const area = await admin.api('POST', '/api/institutions', { name: `מוסד ${i}` });
+  const { id: gid } = await admin.api('POST', '/api/big', { institution_id: area.id, name: `אירוע ${i}`, capacity: Math.max(101, PLAYERS), groups: BIG });
+  const v = await admin.api('GET', `/api/big/${gid}`);
+  const rows = Array.from({ length: PLAYERS }, (_, p) => ({ name: `שחקן ${p}`, phone: phoneOf(i, p), group_id: v.groups[p % BIG].id })).filter((_, p) => p % 10);
+  await admin.api('POST', `/api/big/${gid}/players`, { players: rows });
+  const items = [];
+  for (let q = 0; q <= QUESTIONS; q++) {
+    const body = q === QUESTIONS ? { text: 'בום', type: 'boom', target: 500 }
+      : q % 3 === 1 ? { text: `סקר ${q}`, type: 'poll', ask_option: 1, time_limit_sec: OPEN_SEC + 10, options: [{ text: 'א' }, { text: 'ב' }] }
+        : q % 3 === 2 ? { text: `מספר ${q}`, type: 'number', answer_value: 100, time_limit_sec: OPEN_SEC + 10 }
+          : { text: `שאלה ${q}`, type: 'choice', time_limit_sec: OPEN_SEC + 10, options: [{ text: 'א', percent: 100 }, { text: 'ב', percent: 40 }, { text: 'ג', percent: 0 }] };
+    const r = await admin.api('POST', '/api/questions', body);
+    items.push({ question_id: (r.question || r).id, chapter: 1 });
+  }
+  await admin.api('PUT', `/api/games/${gid}`, { name: `אירוע ${i}`, settings: { boom_guess_sec: 5 }, items });
+  await admin.api('POST', `/api/games/${gid}/start`);
+  const host = await admin.api('GET', `/api/games/${gid}/host`);
+  return { i, c: admin, gid, code: host.game.join_code, key: host.screen_key, stages: [] };
+}
+
 async function setupFamily(i, admin, productId) {
+  if (BIG) return setupBig(i, admin);
   const c = new Client();
   await c.api('POST', '/api/login', { email: `fam${i}@load.test`, password: `password${i}` });
   const me = await c.api('GET', '/api/me').catch(() => null);
@@ -214,6 +243,22 @@ async function setupFamily(i, admin, productId) {
   return { i, c, gid, code: host.game.join_code, key: host.screen_key, stages: [] };
 }
 
+async function bigEvening(f, ctl) {
+  let poll = false;
+  const now = async () => { const x = await f.c.api('GET', `/api/games/${f.gid}/host`); poll = x.question?.type === 'poll'; return x.stage; };
+  for (let k = 0; k < 200; k++) {
+    const stage = await now();
+    if (f.stages.at(-1) !== stage) f.stages.push(stage);
+    if (stage === 'chapter_end') { f.final = await ctl('end'); return; }
+    if (stage === 'open' || stage === 'est_open') { await sleep(OPEN_SEC * 1000); if ((await now()) === stage) await ctl('close'); }
+    else if (stage === 'closed') await ctl(poll ? 'open_estimate' : 'reveal');
+    else if (stage === 'est_closed' || stage === 'poll_result') await ctl('reveal');
+    else if (stage === 'revealed') { await sleep(4000); await ctl('leaderboard', { show: true }); await sleep(2000); await ctl('next'); }
+    else if (stage === 'boom') { if ((f.boomTicks = (f.boomTicks || 0) + 1) > 30) await ctl('reveal'); await sleep(1500); }
+    else await ctl('next');
+  }
+}
+
 async function hostEvening(f, stop) {
   const ctl = (a) => f.c.api('POST', `/api/games/${f.gid}/${a}`);
   // מחכים שכולם יצטרפו (עד דקה וחצי)
@@ -223,6 +268,7 @@ async function hostEvening(f, stop) {
     await sleep(1000);
   }
   await ctl('chapter');
+  if (BIG) { await bigEvening(f, ctl); f.done = true; if (stop.families.every((x) => x.done)) stop.done = true; return; }
   for (let q = 0; q < QUESTIONS; q++) {
     // במשחק בקבוצות יש מסכי ביניים (חלוקה לקבוצות, סוף סבב): ממשיכים עד שהשאלה הבאה פתוחה
     let s = await ctl('next');
@@ -262,7 +308,7 @@ async function run() {
   const phones = [];
   for (const f of families) {
     for (let p = 0; p < PLAYERS; p++) {
-      const phone = `05${String(f.i).padStart(3, '0')}${String(p).padStart(5, '0')}`;
+      const phone = phoneOf(f.i, p);
       phones.push({ f, ph: new Phone(phone, `call-${f.i}-${p}`, f.code), phone });
     }
   }
@@ -311,9 +357,15 @@ async function run() {
     const games = db.prepare('SELECT game_id FROM game_players WHERE player_id = ?').all(pl.id).map((r) => r.game_id);
     if (!games.includes(f.gid)) missingJoin++;
     if (games.some((g) => g !== f.gid)) wrongGame++;
-    const n = db.prepare(`SELECT COUNT(DISTINCT question_id) AS n FROM answers WHERE game_id = ? AND player_id = ? AND kind IN ('answer','gallery','tguess')`).get(f.gid, pl.id).n;
+    const n = db.prepare(`SELECT COUNT(DISTINCT question_id) AS n FROM answers WHERE game_id = ? AND player_id = ? AND kind IN ('answer','gallery','tguess','estimate')`).get(f.gid, pl.id).n;
     expected += QUESTIONS;
     missingAnswers += Math.max(0, QUESTIONS - n);
+  }
+  if (BIG) {
+    const f = families[0];
+    console.log('שלבים:', f.stages.join(' ← '));
+    console.log('קבוצות:', f.final.squads.list.map((x) => `${x.name}: ${x.members} שחקנים, ${x.total} נק׳`).join(' · '));
+    console.log('בלי קבוצה:', f.final.players.filter((p) => !p.squad).length, '· גודל התמונה של המסך:', Math.round(JSON.stringify(f.final).length / 1024), 'KB');
   }
   if (TEAM_GAME) {
     console.log('שלבים:', families[0].stages.join(' ← '));

@@ -47,6 +47,8 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
 .big-demo-bar button svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentcolor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .big-demo-bar select { width: 250px; }
 .big-demo-bar option { color: #14203A; }
+.big-demo-bar label { margin: 0; color: #C9D3E6; font: inherit; display: flex; align-items: center; gap: 8px; padding-inline: 8px; white-space: nowrap; }
+.big-demo-bar label input[type=number] { margin: 0; width: 78px; min-height: 38px; padding: 4px 10px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .1); color: #F3EFE6; font: inherit; }
 .big-demo-bar > span { padding-inline: 8px; color: #C9D3E6; }
 .big-turn { display: none; }
 @media (max-width: 1000px) { .big-demo-bar > span { display: none; } }
@@ -633,3 +635,45 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
   background: rgba(255,255,255,.07); border: 1px solid rgba(255,210,122,.35);
 }
 .dh-list a:hover { background: rgba(255,210,122,.2); border-color: #FFD27A; }
+
+/* ---------- משחק חי, והרבה קבוצות ---------- */
+.sx-tray3 .sq-prog { left: 1.6rem; right: 1.6rem; bottom: auto; top: 50%; translate: 0 -50%; }
+.sq-tiles { position: absolute; top: 25.4rem; left: 50%; translate: -50% 0; }
+.sq-tile {
+  position: absolute; width: calc(var(--tw) - .7rem); height: calc(var(--th) - .7rem); margin: .35rem; padding: 0 1rem;
+  display: flex; align-items: center; gap: .9rem; border-radius: 1.4rem;
+  background: linear-gradient(270deg, color-mix(in srgb, var(--sq) 24%, rgba(8,12,26,.84)), rgba(8,12,26,.84));
+  border: .14rem solid color-mix(in srgb, var(--sq) 55%, transparent); transition: top .9s cubic-bezier(.2,.8,.2,1), right .9s cubic-bezier(.2,.8,.2,1);
+}
+.sq-tile .sq-logo { --lg: min(4rem, calc(var(--th) * .58)); flex: none; }
+.sq-tile-t { flex: 1; min-width: 0; display: grid; gap: .5rem; }
+.sq-tile-t b { font-size: min(2rem, calc(var(--th) * .3)); font-weight: 800; line-height: 1.1; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sq-tile-bar { height: .7rem; border-radius: 1rem; background: rgba(255,255,255,.12); overflow: hidden; }
+.sq-tile-bar i { display: block; height: 100%; border-radius: inherit; background: var(--sq); transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+.sq-tile strong { flex: none; min-width: 5.4rem; text-align: left; direction: ltr; font-family: var(--head); font-size: min(2.6rem, calc(var(--th) * .4)); font-weight: 900; color: #FFE3A3; }
+.sq-tile.is-top { border-color: #FFD27A; box-shadow: 0 0 1.8rem rgba(255,210,122,.45); }
+.sq-imgs { flex: none; display: flex; gap: 1rem; }
+.sq-imgs > div { position: relative; width: 13rem; height: 8.2rem; display: grid; place-items: center; overflow: hidden; border-radius: 1rem; border: .16rem solid rgba(255,255,255,.28); background: rgba(8,12,26,.7); color: #fff; font-size: 1.6rem; opacity: .6; }
+.sq-imgs > .is-ok { opacity: 1; border-color: #FFD27A; box-shadow: 0 0 1.6rem rgba(255,210,122,.5); }
+.sq-imgs img { width: 100%; height: 100%; object-fit: cover; }
+.sq-imgs b, .sq-imgs em { position: absolute; bottom: .3rem; padding: 0 .7rem; border-radius: 1rem; background: rgba(8,12,26,.85); font-style: normal; font-weight: 900; font-size: 1.6rem; }
+.sq-imgs b { right: .3rem; }
+.sq-imgs em { left: .3rem; color: #FFE3A3; }
+.sq-bars.is-cols { left: 2rem; right: 2rem; }
+.sq-bars.is-cols .sq-bar { left: auto; right: calc(var(--col) * 100% / var(--n)); width: calc(100% / var(--n) - 1rem); }
+.sq-bars.is-cols .sq-bar-name { flex: 1 1 0; }
+.sq-bars.is-cols .sq-bar-track { flex: 0 1 12rem; }
+.sq-bars.is-c3 .sq-bar-track { display: none; }
+.sq-bars.is-cols .sq-bar-val { width: 7rem; }
+.sq-bars.is-cols .sq-bar-d { width: 5.4rem; }
+.sq-bars.is-cols .sq-bar-crown { left: .4rem; }
+.sq-intro-logos.is-many { gap: .8rem; }
+.sq-intro-logos.is-many .sq-logo { --lg: 4.4rem; }
+.sq-bars.is-c3 .sq-bar-crown { display: none; }
+.sq-card-t > b em { font-style: normal; opacity: .6; }
+.sq-roster.is-small .sq-card header { flex: 1; height: auto; }
+.sq-roster.is-small .sq-card header .sq-logo { --lg: min(5rem, calc(var(--ch) * .56)); }
+.sq-roster.is-small .sq-card-t > b { font-size: min(2.2rem, calc(var(--cw) * .115)); }
+.sq-roster.is-small .sq-card-t > span { white-space: nowrap; font-size: 1.5rem; }
+.sq-roster.is-small .sq-card-t > span b { font-size: 1.9rem; }
+.sq-roster.is-small .sq-card-body { display: none; }

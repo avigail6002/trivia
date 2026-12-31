@@ -28,6 +28,7 @@
 //
 // לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, wrd_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>, team_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
 const { localDate } = require('../tz');
+const squads = require('../services/squads');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -140,7 +141,7 @@ function parseParams(req) {
 }
 
 // שמות המשתנים: <סוג>_<מספר שאלה>_<מונה> / wait_<מונה> / icon_<מונה> / code_<מונה> / boom_<שאלה>_<מונה> / mine_<שאלה>_<מונה> / team_<שאלה>_<מונה>
-const VAR_RE = /^(ans|num|wrd|vote|est|wait|icon|code|boom|mine|team)_(?:(\d+)_)?(\d+)$/;
+const VAR_RE = /^(ans|num|wrd|vote|est|wait|icon|code|boom|mine|team|group)_(?:(\d+)_)?(\d+)$/;
 const PREFIX_KIND = { ans: 'answer', num: 'number', wrd: 'word', vote: 'vote', est: 'estimate' };
 function ourVars(params) {
   const out = [];
@@ -612,7 +613,8 @@ function minesReply(st, g, ch, item, m, status, out) {
     const { cp } = game.playerStatus(g, st.playerId);
     if (!st.told.has(`boomwatch:${key}`) && cp && cp.eliminated_reason === 'draw') {
       st.told.add(`boomwatch:${key}`);
-      out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שדה המוקשים מתחיל. צופים בגמר'));
+      if (game.settingsOf(g).squads) out.push(t('נציג אחד מכל קבוצה עולה עכשיו לשדה המוקשים'));
+      else out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שדה המוקשים מתחיל. צופים בגמר'));
     }
     if (!QUIET && !st.told.has(`boomwatch:${key}`) && status !== 'eliminated') {
       st.told.add(`boomwatch:${key}`);
@@ -961,8 +963,25 @@ function quietReceipt(kind, r) {
 }
 
 // מחליט מה להשמיע למתקשר עכשיו
+// משחק מורחב: מי שאין לו קבוצה מקיש את המספר שלה. אחרי 3 ניסיונות – הקבוצה הקטנה ביותר. מחזיר תשובה לטלפון, או null כשיש כבר קבוצה
+const GROUP_TRIES = 3;
+function askGroup(st, g, expected, value, out) {
+  const n = squads.count(g.id);
+  const asked = expected && expected.kind === 'group';
+  if (asked) {
+    const digits = value && value !== EMPTY && /^\d+$/.test(value) ? Number(value) : null;
+    st.groupTries = (st.groupTries || 0) + 1;
+    const x = (digits != null && squads.choose(g.id, st.playerId, digits)) || (st.groupTries >= GROUP_TRIES && squads.choose(g.id, st.playerId));
+    if (x) { game.changed(g.id); out.push(t(`אתם ב${squads.spoken(x)}`)); return null; }
+  }
+  const name = `group_${++st.seq}`;
+  st.expect = { kind: 'group', name };
+  const text = `${asked ? 'אין קבוצה כזו. ' : ''}הקישו את מספר הקבוצה שלכם${n > 9 ? ' וסולמית' : ''}`;
+  return say(out) + read(t(text), name, { max: n > 9 ? 2 : 1, min: 1, sec: n > 9 ? NUM_SEC : 8, tries: 1 });
+}
+
 function step(st, value) {
-  const expected = st.expect;
+  let expected = st.expect;
   st.expect = null;
   const out = [];
 
@@ -989,6 +1008,9 @@ function step(st, value) {
         const { status: now } = game.playerStatus(game.getGame(g.id), player.id);
         const mid = g.status === 'live' && g.chapter_no > 0;
         out.push(t(joined ? `הצטרפתם למשחק ${g.name}` : `חזרתם למשחק ${g.name}`));
+        // משחק מורחב: באיזו קבוצה. מי שלא רשום מראש מקיש את מספר הקבוצה (askGroup)
+        const mine = squads.count(g.id) ? squads.groupOf(g.id, player.id) : null;
+        if (mine) out.push(t(`אתם ב${squads.spoken(mine)}`));
         if (mid && now === 'active') out.push(t('נקלטתם! אתם במשחק כבר מהשאלה הזו'));
         else if (mid && now === 'spectator') out.push(t('נקלטתם! הפרק הזה כבר בגמר. תשחקו מהפרק הבא'));
         else if (mid && now === 'eliminated') out.push(t('הודחתם בפרק הזה. נתראה בפרק הבא'));
@@ -1012,6 +1034,12 @@ function step(st, value) {
   let g = game.phoneView(game.getGame(st.gameId));   // המענה נפתח לטלפונים רגע לפני שהמסך מציג "הקישו"
   if (!g) return say([t('המשחק אינו קיים יותר')]) + HANGUP;
   game.joinGame(g.id, st.playerId); // גם אחרי איפוס משחק השחקן נשאר רשום
+
+  if (squads.count(g.id) && !squads.groupOf(g.id, st.playerId)) {
+    const ask = askGroup(st, g, expected, value, out);
+    if (ask) return ask;
+    expected = null;
+  }
 
   // המשחק מוקפא: לא קולטים הקשות ולא מדיחים, רק ממתינים בשקט עד ההמשך
   if (game.isPaused(g.id)) {
@@ -1103,6 +1131,10 @@ function step(st, value) {
       // המסך עדיין מציג את סצנת ההגרלה: המוגרלים ממתינים (בלי שעון ניחוש), כדי שכולם יראו את ההגרלה עד הסוף
       const hold = status === 'active' ? game.boomHoldMs(g.id) : 0;
       if (hold > 0) {
+        if (s.squads && !st.told.has(`rep:${ch.id}:${item.index}`)) {
+          st.told.add(`rep:${ch.id}:${item.index}`);
+          out.push(t('נבחרתם לייצג את הקבוצה בבום! מסתכלים על המסך'));
+        } else
         if (!QUIET && !st.told.has(`boomdrawn:${ch.id}:${item.index}`)) {
           st.told.add(`boomdrawn:${ch.id}:${item.index}`);
           out.push(t('עלית בהגרלה לשאלת הבום! התכוננו'));
@@ -1139,7 +1171,8 @@ function step(st, value) {
       }
       if (!st.told.has(`boomwatch:${ch.id}:${item.index}`) && myCp && myCp.eliminated_reason === 'draw') {
         st.told.add(`boomwatch:${ch.id}:${item.index}`);
-        out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שאלת הבום מתחילה. צופים בגמר'));
+        if (s.squads) out.push(t('נציג אחד מכל קבוצה עולה עכשיו לבום'));
+        else out.push(t('ההגרלה בחרה הפעם בשחקנים אחרים'), t('שאלת הבום מתחילה. צופים בגמר'));
       }
       if (!QUIET && !st.told.has(`boomwatch:${ch.id}:${item.index}`) && status !== 'eliminated') {
         st.told.add(`boomwatch:${ch.id}:${item.index}`);

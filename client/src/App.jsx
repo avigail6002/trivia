@@ -25,6 +25,7 @@ const Questions = lazyPage(() => import('./pages/Questions.jsx'));
 const Players = lazyPage(() => import('./pages/Players.jsx'));
 const Games = lazyPage(() => import('./pages/Games.jsx'));
 const BigGame = lazyPage(() => import('./big/BigGame.jsx'));
+const BigHost = lazyPage(() => import('./big/BigHost.jsx'));
 const ShareLink = named(() => import('./big/BigGame.jsx'), 'ShareLink');
 const Areas = lazyPage(() => import('./big/Areas.jsx'));
 const Area = lazyPage(() => import('./big/Area.jsx'));
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/games/:id/edit" element={<GameEditor key="edit" />} />
           <Route path="/games/:id/report" element={<GameReport />} />
           <Route path="/big/:id" element={<BigGame />} />
+          <Route path="/big/:id/play" element={<BigHost />} />
           <Route path="/area/:id" element={<Area />} />
           <Route path="/share/:token" element={<ShareLink />} />
           <Route path="/host/:id" element={<Host />} />

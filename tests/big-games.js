@@ -50,7 +50,7 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   const area = `/api/institutions/${I}`;
   r = await ed.post('/api/big', { institution_id: I, name: 'x', capacity: 300, groups: 6 });
   check('customer cannot create a big game', r.status === 403, r);
-  for (const [cap, groups] of [[100, 6], [1001, 6], [300, 1], [300, 13]]) {
+  for (const [cap, groups] of [[100, 6], [601, 6], [300, 1], [300, 31]]) {
     r = await admin.post('/api/big', { institution_id: I, name: 'x', capacity: cap, groups });
     check(`bad size ${cap}/${groups} refused`, r.status === 400, r);
   }
@@ -221,9 +221,9 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   await ed.put(`${url}/players/${(await ed.get(url)).data.players.find((p) => p.phone === ph(1000)).id}`, { name: 'שם מתוקן' });
   check('renaming stays in the game', (await other.get(`/api/big/${B}`)).data.players[0].name === 'שם אחר לגמרי');
 
-  // ---------- הפעלה חסומה, ארכיון, ביטול הרשאה ----------
-  r = await admin.post(`/api/games/${A}/start`);
-  check('cannot be started yet', r.status === 400 && /מורחב/.test(r.data.error), r);
+  // ---------- רק המנהלת מפעילה, ארכיון, ביטול הרשאה ----------
+  for (const a of ['start', 'chapter', 'next', 'end', 'reset']) { r = await ed.post(`/api/games/${A}/${a}`); check(`the institution cannot ${a}`, [403, 404].includes(r.status), r); }
+  check('nor open the host page', [403, 404].includes((await ed.get(`/api/games/${A}/host`)).status));
   check('customer game still refused over the limit path', (await other.get(`/api/big/${A}`)).status === 404);
   const before = JSON.stringify((await admin.get(url)).data);
   await admin.del(`/api/games/${A}`);
