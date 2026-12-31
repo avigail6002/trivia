@@ -14,6 +14,13 @@ import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
+import EventStage, { isEvent } from './event/EventStage.jsx';
+import { EventAsk } from './event/EventAsk.jsx';
+import { EventNumberBoom, EventWordBoom } from './event/EventBoom.jsx';
+import { useSoft } from './event/soft.js';
+import MistScene from './event/MistScene.jsx';
+import EventMines from './event/EventMines.jsx';
+import { Face } from './event/EventFace.jsx';
 import TeamView, { teamLead } from './TeamView.jsx';
 import { isTeamType, TeamChapterStrip } from './fireice.jsx';
 import { TeamBadge } from './teamBadge.jsx';
@@ -26,6 +33,7 @@ import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 const Q_STAGES = ['show', 'options', 'est_show', 'open', 'closed', 'est_open', 'est_closed', 'revealed'];
 const NO_BOARD = ['intro', 'show', 'options', 'est_show', 'open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
 const NONE = [];
+const Q_BUSY = ['open', 'closed', 'est_open', 'est_closed'];
 const FINALE_MS = 7000;
 const DRAW_FROM = { all: 'מכל השחקנים', top: 'מבין המובילים בערב', chapter_top: 'מבין המובילים בפרק', list: 'מרשימת שמות' };
 
@@ -63,7 +71,9 @@ function sceneOf(state, now) {
 // הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
 // reel – רק להדמיה של דף הבית (Reel.jsx): { reveal: זמני שלבי החשיפה (מקוצרים), hit: זמני הפגיעה בבום,
 // music: false – מנגינת הרקע בשליטת ההדמיה (כדי שלא תתחיל מחדש בכל הבזק) }
-export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null }) {
+export default function ScreenStage({ state: raw, left, serverNow, demoBar, overlay, reel = null }) {
+  const event = isEvent(raw);   // משחק מורחב של מוסד: עיצוב נפרד, טור לכל קבוצה (screen/event)
+  const state = useSoft(raw, event);
   const rootRef = useRef(null);
   const run = useFlipEngine(rootRef);
   useLayoutEffect(() => { run(); });
@@ -89,7 +99,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const boomCard = useBoomCard(state, serverNow);
   const cardSeen = useRef(new Set());
   const cardKey = `${state.chapter?.number}:${state.index}`;
-  if ((stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
+  if (event || (stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef, music: reel?.music !== false });
@@ -104,7 +114,12 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
 
   let view = null;
   const props = { state, phase, left, serverNow, vp };
-  if (showScene === 'podium') view = <Podium state={state} />;
+  if (event && showScene === 'squad') view = <EventStage state={state} serverNow={serverNow} vp={vp} />;
+  else if (event && showScene === 'boom') view = <EventNumberBoom {...props} finale={!!finale} />;
+  else if (event && showScene === 'wordboom') view = <EventWordBoom {...props} />;
+  else if (event && showScene === 'mines') view = <EventMines state={state} serverNow={serverNow} vp={vp} finale={!!finale} />;
+  else if (event && showScene === 'question' && Q_BUSY.includes(stage)) view = <EventAsk {...props} />;
+  else if (showScene === 'podium') view = <Podium state={state} />;
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'squad') view = <SquadStage state={state} serverNow={serverNow} vp={vp} />;
@@ -139,10 +154,14 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
   const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
-  const backdrop = backdropUrl(state.game?.settings?.backdrop);
+  // במשחק מוסד הבום, מההסבר ועד הסוף, על הרקע הערפילי של אש וקרח
+  const mist = event && (boomLike || boomTint || (showScene === 'squad' && state.squad?.view === 'pick'));
+  const backdrop = mist ? null : backdropUrl(state.game?.settings?.backdrop);
   const cls = [
     'sx-root',
+    event ? 'ev-root' : '',
     backdrop ? 'is-neutral' : '',
+    mist ? 'is-mist' : '',
     heatBg ? 'sx-heatbg' : '',
     boomLike ? 'sx-boom' : '',
     showScene === 'mines' ? 'mn-root' : '',
@@ -165,18 +184,22 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         {backdrop && <div className="sx-backdrop" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden />}
+        {mist && <MistScene bal={state.paused ? 0.02 : 0.14} power={state.paused ? 0.1 : 0.3} dim={0.7} speed={state.paused ? 0.04 : 1} />}
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {showScene !== 'podium' && !backdrop && <ThermalEdges />}
+        {showScene !== 'podium' && !backdrop && !mist && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}
         <div className="sx-vignette" aria-hidden />
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
-        <main className="sx-main">{view}</main>
+        <main className="sx-main">
+          {view}
+        </main>
         {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}
-        {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
+        {/* במשחק מוסד "כולם ענו" כתוב מתחת לכל קבוצה, והבאנר היה מסתיר את השמות */}
+        {timeUp && !(event && state.all_answered) && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
         {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
@@ -253,7 +276,7 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
-          <span className="fi-avwrap"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
+          <span className="fi-avwrap">{p.squad?.own ? <Face p={p} inside={false} mini size={35} /> : <><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} /><SquadBadge squad={p.squad} mini /></>}<TeamBadge team={p.team} mini /></span>
           <FitText as="b" min={0.7} variants={nameVariants(p.name)} />
           <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>
@@ -393,7 +416,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     if (stage === 'show' && isBoomType(state.question?.type) && state.pre?.card_ms > 0) bang();   // כרטיס "בום!" לפני השאלה
     if (stage === 'boom') {
       if (String(before).split(':')[1] === 'show') sound.play('go');   // הכרטיס כבר נשמע – עכשיו רק פתיחת הניחושים
-      else bang();
+      else if (!isEvent(state)) bang();   // במשחק מוסד הכרטיס עצמו משמיע (event/EventMoments.jsx)
     }
     if (stage === 'closed' || stage === 'est_closed') {
       if (state.all_answered) sound.play('chime');   // כולם ענו לפני סוף הטיימר

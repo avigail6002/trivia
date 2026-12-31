@@ -99,7 +99,7 @@ function SquadTop({ state, sq, list, serverNow }) {
   );
 }
 
-function AnswerRing({ sq, serverNow }) {
+export function AnswerRing({ sq, serverNow }) {
   const tick = useNow(200);
   const now = serverNow ? serverNow() : tick;
   const total = Math.max(1, sq.end_at - sq.start_at);
@@ -390,7 +390,7 @@ function SplitBar({ split, heats, neutral }) {
 }
 
 const MEDIA_NAME = { audio: 'קטע קול', video: 'סרטון' };
-function RevealHead({ sq, phase }) {
+export function RevealHead({ sq, phase }) {
   const q = sq.q || {};
   if (sq.kind === 'choice') {
     return (

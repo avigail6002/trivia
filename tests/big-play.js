@@ -60,10 +60,15 @@ class Phone {
   const mines = await api('POST', '/api/questions', { text: 'מוקשים', type: 'mines', time_limit_sec: 30, options: [...Array(5)].map((_, i) => ({ text: `טוב ${i}`, ok: true })).concat([...Array(5)].map((_, i) => ({ text: `מוקש ${i}`, ok: false }))) });
   const saved = await api('PUT', `/api/games/${G}`, { name: 'ערב', items: [...ids.map((id) => ({ question_id: id, chapter: 1 })), { question_id: (again2.question || again2).id, chapter: 2 }, { question_id: (mines.question || mines).id, chapter: 2 }] });
   check('questions saved', saved.http === 200, saved);
+  const rep = (settings) => api('PUT', `/api/games/${G}`, { name: 'ערב', settings });
+  check('how representatives are chosen: saved, and a wrong value refused', (await rep({ rep_pick: 'best', rep_once: true })).settings?.rep_once === true && (await rep({ rep_pick: 'x' })).http === 400);
 
   // ---------- הצטרפות ----------
   let h = await host();
   check('everybody is waiting to call', h.waiting.length === 7 && h.waiting.filter((p) => p.squad).length === 6 && h.squads.list.length === 3, h.waiting);
+  const lobbyScr = await (await fetch(`${BASE}/api/screen/${G}?k=${encodeURIComponent(h.screen_key)}`)).json();
+  check('the projector lists the registered names that are not connected yet, without phones', lobbyScr.squad?.waiting?.length === 6
+    && lobbyScr.squad.waiting.every((p) => p.name && p.squad && Object.keys(p).sort().join() === 'id,name,squad') && !JSON.stringify(lobbyScr).includes(ph(0)), lobbyScr.squad);
   const code = h.game.join_code;
   const P = [];
   for (let i = 0; i < 6; i++) { const p = new Phone(ph(i)); await p.send(); if (p.is('code')) await p.send(code); P.push(p); }
@@ -83,6 +88,7 @@ class Phone {
   const sizes = () => h.squads.list.map((x) => x.members);
   check('chosen group kept, and after 3 mistakes the smallest group', sizes().join() === '3,3,2' || sizes().join() === '2,3,3', sizes());
   check('nobody without a group, nobody waiting', h.players.length === 8 && h.players.every((p) => p.squad) && h.waiting.length === 0, h.players);
+  check('whoever joined left the waiting list', h.squad?.waiting?.length === 0, h.squad);
   const gOf = (i) => h.players.find((p) => String(p.phone).startsWith(ph(i)))?.squad;
   const again = new Phone(ph(6));
   await again.send(); if (again.is('code')) await again.send(code);
@@ -166,10 +172,15 @@ class Phone {
   check('the best of the chapter in each group', best, h.squad.teams);
   for (const p of P) await p.send('None');   // בזמן שהמסך מציג את הנציגים
   check('no guessing while the screen shows them', !P.some((p) => p.is('boom')), P.map((p) => p.wait));
-  await sleep(1300);
+  check('the question is not shown with the representatives', !['show', 'options'].includes(h.stage), h.stage);
+  await sleep(Math.max(0, h.squad.until + 150 - Date.now()));
+  h = await host();
+  check('then the question, a second before guessing', !(h.squad?.until > h.server_now) && h.stage === 'boom' && Boolean(h.question.text) && !P.some((p) => p.is('boom')), [h.stage, h.squad?.until, h.server_now]);
+  await sleep(1600);
   for (const p of P) await p.send('None');
   const up = P.filter((p) => p.is('boom'));
   check('only the representatives guess', up.length === 3 && up.every((p) => p.heard(/נבחרתם לייצג את הקבוצה/)) && P.some((p) => p.heard(/נציג אחד מכל קבוצה/)), P.map((p) => [p.wait, p.said.slice(-3)]));
+  const boomReps = h.squad.finalists;
   await up[0].send(300); await up[1].send(500);
   await sleep(300);
   h = await host();
@@ -188,6 +199,23 @@ class Phone {
   const beforeMines = h.squads.list.map((x) => x.total);
   h = await toOpen();
   check('mines: one of each group in the field', h.squad?.finalists?.length === 3 || h.mines, h.stage);
+  const mineReps = db.prepare('SELECT player_id p FROM boom_reps WHERE game_id = ? AND question_id = ?').all(G, (mines.question || mines).id).map((r) => r.p);
+  check('whoever was in the boom is not chosen again', mineReps.length === 3 && !mineReps.some((p) => boomReps.includes(p)), [boomReps, mineReps]);
+  {
+    const squads = require('../services/squads');
+    const rows = h.players.map((p) => ({ id: p.id, chapter_score: p.chapter_score, evening_score: p.evening_score }));
+    const on = new Set(rows.map((r) => r.id));
+    const bid = (again2.question || again2).id;
+    const seen = new Set();
+    let fair = true;
+    db.exec('SAVEPOINT reps');
+    for (let k = 0; k < 60; k++) { const r = squads.representatives(G, bid, { rep_pick: 'draw' }, rows, on); r.forEach((p) => seen.add(p)); if (new Set(r.map((p) => h.players.find((x) => x.id === p).squad)).size !== 3) fair = false; }
+    check('draw: anyone can come up, always one of each group', fair && seen.size === rows.length, [...seen]);
+    const only = new Set(boomReps.concat(mineReps));
+    const r = squads.representatives(G, (mines.question || mines).id, { rep_pick: 'best', rep_once: true }, rows, new Set(boomReps));
+    check('a group where everybody connected already played still sends one', r.length === 3 && r.every((p) => only.has(p)), r);
+    db.exec('ROLLBACK TO reps; RELEASE reps');
+  }
   await sleep(1300);
   h = await act('reveal');
   await sleep(200); h = await host();
@@ -199,7 +227,7 @@ class Phone {
   check('the end: groups on the podium', h.game.status === 'ended' && h.squad?.view === 'podium', h.squad);
   const runs = await api('GET', `/api/games/${G}/runs`);
   h = await act('reset');
-  check('reset: no points, the registered groups stay', h.game.status === 'draft' && h.squads.list.every((x) => x.total === 0) && (await big()).players.length >= 7 && db.prepare('SELECT COUNT(*) n FROM group_scores WHERE game_id = ?').get(G).n === 0, [h.game?.status, runs.http]);
+  check('reset: no points, the registered groups stay', h.game.status === 'draft' && h.squads.list.every((x) => x.total === 0) && (await big()).players.length >= 7 && db.prepare('SELECT (SELECT COUNT(*) FROM group_scores WHERE game_id = $g) + (SELECT COUNT(*) FROM boom_reps WHERE game_id = $g) n').get({ g: G }).n === 0, [h.game?.status, runs.http]);
 
   // ---------- תקרת השחקנים ----------
   const full = await api('POST', `/api/big/${G}/players`, { players: Array.from({ length: 93 }, (_, i) => ({ name: `נוסף ${i}`, phone: ph(200 + i), group_id: groups[i % 3].id })) });

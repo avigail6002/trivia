@@ -46,7 +46,8 @@ const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // �
 const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
 // שאלת בום: שלב show מתחיל בכרטיס "בום!" במסך, ורק אחריו מוצגת השאלה עם הטיימר (boom_show_sec)
 // כמה זמן המסך מציג את ההגרלה; במשחק מורחב – את הנציגים של הקבוצות
-const pickShowMs = (s) => (s.squads ? squads.PICK_MS : BOOM_DRAW_SHOW_MS);
+// במשחק מוסד השאלה נחשפת רק אחרי הנציגים, ושנייה אחר כך כבר עונים – כדי שלא יהיה זמן להתכונן
+const pickShowMs = (s) => (s.squads ? squads.PICK_MS + squads.ASK_MS : BOOM_DRAW_SHOW_MS);
 const BOOM_CARD_MS = Number(process.env.BOOM_CARD_MS ?? 3300);
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
@@ -75,6 +76,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   team_mode: 'auto', // שאלות קבוצתיות: auto | manual | draw | draw_once (ראו TEAM_MODES)
   team_who: 'all',   // שאלות קבוצתיות: all | active
   teams: false,      // משחק עם קבוצות (אש נגד קרח) – רק אז מותר אופן team
+  rep_pick: 'best',  // משחק מורחב, הנציגים לבום: best – המוביל בכל קבוצה, draw – הגרלה בכל קבוצה
+  rep_once: false,   // מי שכבר היה בבום במשחק הזה לא עולה שוב
   backdrop: '',      // רקע ניטרלי למסך ההקרנה (shared/backdrops.json), או קובץ שהועלה למשחק מורחב. ריק = אש וקרח
   team_chapters: [], // פרקים קבוצתיים (מספרי פרקים, רק כש-teams דולק) – docs/SPEC-modes.md סעיף 9
 });
@@ -109,6 +112,8 @@ const AUTO_MS = {
 // אחרי החשיפה: אנימציית החשיפה על המסך עד שהמודחים נופלים (REVEAL_SCHEDULE במסך, שלב 4),
 // ואז המתנה על ההדחה – חצי שנייה לכל מודח, לפחות 5 שניות ולכל היותר 10
 const REVEAL_ANIM_MS = 8100;
+const BIG_TABLE_MS = 7500;   // ובריצה אוטומטית: טבלת הקבוצות אחרי כל בום (כמו בהדמיה)
+const BIG_REVEAL_MS = 16500;   // משחק מוסד: התוצאות של הקבוצות והמשפט שבסוף (EventAsk במסך)
 const ELIM_MS_EACH = 500, ELIM_MS_MIN = 5000, ELIM_MS_MAX = 10000;
 const elimHoldMs = (count) => Math.min(ELIM_MS_MAX, Math.max(ELIM_MS_MIN, count * ELIM_MS_EACH));
 
@@ -390,7 +395,8 @@ function stageSec(stage, s, list, item) {
     case 'intro': return introOf(list, item)?.sec || 0;
     case 'teams': return TEAMS_SHOW_SEC > 0 ? TEAMS_SHOW_SEC : 0;
     case 'media': return mediaSec(item, 'before');
-    case 'show': if (isBoom(item)) return boomShowSec(item) > 0 ? boomShowSec(item) + boomCardMs(stage, item) / 1000 : 0;
+    case 'show': if (isBoom(item) && s.squads) return 0;   // משחק מוסד: השאלה מוצגת רק אחרי הנציגים (pickShowMs)
+      if (isBoom(item)) return boomShowSec(item) > 0 ? boomShowSec(item) + boomCardMs(stage, item) / 1000 : 0;
     // falls through
     case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
     // בשדה מוקשים options הן מאגר התשובות של הלוח – לא שלב "אפשרויות"
@@ -1196,12 +1202,15 @@ function planAuto(id) {
     const nxt = list[item.index + 1];
     if (nxt && nxt.chapter === ch.number && stopAt(nxt)) return hold('השאלה הבאה מסומנת לעצירה');
     ms = AUTO_MS.boomEnd; label = nxt && nxt.chapter === ch.number ? 'השאלה הבאה' : 'סיום הפרק'; run = () => next(id);
+    // משחק מוסד: אחרי בום באמצע פרק – טבלת הקבוצות. בבום שסוגר פרק מסך סוף הפרק מציג אותה
+    if (bigCapacity(id) && boardShown.get(id)) ms = BIG_TABLE_MS;
+    else if (bigCapacity(id) && nxt?.chapter === ch.number) { label = 'טבלת הקבוצות'; run = () => { toggleLeaderboard(id, true); queuePlan(id); }; }
   } else if (stage === 'revealed') {
     const afterMedia = Boolean(mediaFor(item, 'after'));
     if (!afterMedia && stopAt(list[item.index + 1])) return hold('השאלה הבאה מסומנת לעצירה');
     const no = itemNo(list, item);
     const outNow = cpRows(ch.id).filter((r) => r.eliminated_at === no && r.eliminated_reason === 'score').length;
-    ms = REVEAL_ANIM_MS + elimHoldMs(outNow);
+    ms = bigCapacity(id) ? BIG_REVEAL_MS : REVEAL_ANIM_MS + elimHoldMs(outNow);
     label = afterMedia ? 'הצגת המדיה' : 'השאלה הבאה'; run = () => next(id);
   } else if (stage === 'chapter_end') {
     if (!list.some((i) => i.chapter === ch.number + 1)) return hold('סוף הערב – לחצו לסיום והכרזה');
@@ -1736,7 +1745,7 @@ function reset(id, by = null) {
   tx(() => {
     require('./gameRuns').save(id, 'reset', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
-    squads.drop(id);
+    squads.undo(id);
     // שאלה ששינו לה את הסוג במאגר אחרי שהמשחק שיחק אותה (העתק שמור): הטיוטה חוזרת לגרסה שבמאגר
     require('./questions').releasePlayed(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
@@ -1770,7 +1779,7 @@ function restart(id, by = null) {
   tx(() => {
     require('./gameRuns').save(id, 'restart', by);
     db.prepare('DELETE FROM answers WHERE game_id = ?').run(id);
-    squads.drop(id);
+    squads.undo(id);
     db.prepare('DELETE FROM chapter_players WHERE chapter_id IN (SELECT id FROM chapters WHERE game_id = ?)').run(id);
     db.prepare('DELETE FROM chapters WHERE game_id = ?').run(id);
     claimCode(getGame(id)); // משחק שהסתיים וחוזר לפעול: הקוד שלו אולי כבר ניתן למשחק אחר
@@ -1833,7 +1842,7 @@ function back(id) {
   boardShown.delete(id);
   tx(() => {
     db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id IN (${undone.map(() => '?').join(',')})`).run(id, ...undone);
-    squads.drop(id, undone);
+    squads.undo(id, undone);
     // מי שהודח בשאלה הזו או אחריה – חוזר למשחק
     db.prepare(`UPDATE chapter_players SET status = 'active', eliminated_at = NULL, eliminated_reason = NULL, final_rank = NULL
       WHERE chapter_id = ? AND eliminated_at >= ?`).run(ch.id, no);
@@ -1878,7 +1887,7 @@ function jump(id, index) {
     if (backward) {
       const undone = list.filter((i) => i.index >= target.index).map((i) => i.question_id);
       db.prepare(`DELETE FROM answers WHERE game_id = ? AND question_id IN (${undone.map(() => '?').join(',')})`).run(id, ...undone);
-    squads.drop(id, undone);
+    squads.undo(id, undone);
       dropTeamRounds(id, (idx) => idx >= target.index);   // הסבבים הקבוצתיים מהיעד והלאה – בוטלו
       db.prepare('DELETE FROM chapters WHERE game_id = ? AND number > ?').run(id, target.chapter);
       const tch = db.prepare('SELECT * FROM chapters WHERE game_id = ? AND number = ?').get(id, target.chapter);
@@ -2014,7 +2023,7 @@ function drawPoolSnapshot(g, ch, list, pick, rows, no) {
 // activesOnly – רק מבין מי שעדיין פעיל בפרק (בפרק עם הדחות); מי שכבר הודח לא נוגעים בו
 // perTeam – בפרק קבוצתי: n מכל קבוצה, כל קבוצה בהגרלה משלה
 function drawFinalists(g, ch, list, item, s, d, activesOnly = false, perTeam = false, reps = false) {
-  if (reps) return setBoomPlayers(g, ch, list, item, new Set(squads.representatives(g.id, playerRows(g, list, ch), onlineOf(g.id))), null);
+  if (reps) return setBoomPlayers(g, ch, list, item, new Set(squads.representatives(g.id, item.question_id, s, playerRows(g, list, ch), onlineOf(g.id))), null);
   const n = finalistsOf(s, item);
   if (perTeam) {
     placeUnassigned(g.id);
@@ -2297,7 +2306,7 @@ function openMines(g, ch, item, s) {
     const drawnOut = pick.mode === 'draw' && Boolean(db.prepare(`SELECT 1 FROM chapter_players
       WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason = 'draw' LIMIT 1`).get(ch.id, no));
     const cardShown = stepsOf(s, list, item).includes('show');
-    const lead = drawnOut || s.squads ? pickShowMs(s) : cardShown ? 0 : BOOM_CARD_MS;
+    const lead = s.squads ? squads.PICK_MS : drawnOut ? pickShowMs(s) : cardShown ? 0 : BOOM_CARD_MS;
     const st = mines.open({
       qid: item.question_id, idx: item.index, cells: q.options, players,
       seed: crypto.randomInt(2 ** 31 - 1), mode: q.turn_mode, sec: q.time_limit_sec, points: q.pool, now, lead,
@@ -3223,6 +3232,8 @@ function readSettings(body, current) {
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
     backdrop: s.backdrop === undefined ? base.backdrop || '' : readBackdrop(s.backdrop, base.backdrop, current?.id),
+    rep_pick: String(pick('rep_pick')),
+    rep_once: Boolean(pick('rep_once')),
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
     team_mode: String(pick('team_mode')),
     team_who: String(pick('team_who')),
@@ -3235,6 +3246,7 @@ function readSettings(body, current) {
     ? [...new Set(tc.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b) : [];
   if (!['out', 'gallery'].includes(out.eliminated_mode)) throw new GameError('מצב המודחים חייב להיות out או gallery');
   if (!TEAM_MODES.includes(out.team_mode)) throw new GameError('אופן החלוקה לקבוצות חייב להיות auto (אוטומטית), manual (המנחה מחלק), draw (גורל לפני כל שאלה) או draw_once (הגרלה אחת לכל המשחק)');
+  if (!['best', 'draw'].includes(out.rep_pick)) throw new GameError('אופן הבחירה של נציגי הבום אינו תקין');
   if (!TEAM_WHO.includes(out.team_who)) throw new GameError('מי משחק בשאלות הקבוצתיות – all (כל השחקנים) או active (רק הפעילים בפרק)');
   if (!Number.isInteger(out.exact_bonus) || out.exact_bonus < 0 || out.exact_bonus > 100000) throw new GameError('בונוס הפגיעה חייב להיות מספר שלם חיובי');
   if (!Number.isInteger(out.boom_bonus) || out.boom_bonus < 0 || out.boom_bonus > 100000) throw new GameError('בונוס הבום חייב להיות מספר שלם חיובי');

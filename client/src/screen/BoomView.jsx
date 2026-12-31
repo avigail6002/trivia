@@ -255,7 +255,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
 }
 
 // צלילים ואפקטים: ניחוש חדש (התחמם/התקרר), יציאה על זמן, פגיעה
-function useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H) {
+export function useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H) {
   const seen = useRef(null);
   const outSeen = useRef(null);
   useEffect(() => {

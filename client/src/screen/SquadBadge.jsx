@@ -1,11 +1,12 @@
 import Avatar from '../components/Avatar.jsx';
 import { bandOf, heatColor } from './heat.js';
+import { squadImg } from './squads.js';
 import '../styles/squads.css';
 
 // ===== סימן הקבוצה (משחק קבוצות) על אייקון של שחקן: טבעת בצבע הקבוצה + הלוגו בפינה =====
 // squad = { key, name, logo, color } (players[i].squad). מוצג רק כשיש. mini – לאייקונים קטנים
 // קבוצה של מוסד: התמונה שהעלו, ובלי תמונה – המספר שלה
-const Mark = ({ squad }) => (squad.file ? <img className="sq-img" src={`/brand-assets/${encodeURIComponent(squad.file)}`} alt="" /> : squad.own ? <b className="sq-num">{squad.logo}</b> : squad.logo);
+const Mark = ({ squad }) => (squad.file ? <img className="sq-img" src={squadImg(squad)} alt="" /> : squad.own ? <b className="sq-num">{squad.logo}</b> : squad.logo);
 
 export function SquadBadge({ squad, mini = false }) {
   if (!squad) return null;

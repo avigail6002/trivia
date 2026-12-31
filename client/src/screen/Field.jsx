@@ -7,7 +7,7 @@ import { SquadBadge } from './SquadBadge.jsx';
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
 // ולכן כל שינוי מיקום (מגש -> ניקוד בשאלה -> קו הקרח -> יציע) הוא מעבר CSS חלק על ה-GPU.
 // items: [{ p, x, y (מרכז האווטאר בפיקסלים), av (rem), k (קנה מידה), cls, delay (ms), dur (ms), z,
-//           badge, tag, extra, name, nw (רוחב התא ב-rem: השם לא עובר אותו) }]
+//           badge, tag, extra, name, face (במקום האווטאר), nw (רוחב התא ב-rem: השם לא עובר אותו) }]
 export default function Field({ items, children, className = '' }) {
   return (
     <div className={`sx-field ${className}`} aria-hidden>
@@ -18,7 +18,7 @@ export default function Field({ items, children, className = '' }) {
   );
 }
 
-function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under, nw }) {
+function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, tag, extra, name = true, under, nw, face }) {
   const h = hash01(p.id);
   const style = {
     transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`,
@@ -38,9 +38,9 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
       <div className="sx-ft-act" style={{ scale: String(k), transitionDelay: `${delay}ms` }}>
         <div className="sx-ft-bob">
           <span className="sx-tok-av">
-            <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
+            {face || <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />}
             {badge}
-            <TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini />
+            <TeamBadge team={p.team} mini />{!face && <SquadBadge squad={p.squad} mini />}
             {extra}
           </span>
           {name && <FitText className="sx-ft-name" min={0.6} variants={nameVariants(p.name)} fitKey={nw} />}

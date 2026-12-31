@@ -333,7 +333,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
 }
 
 // צלילים: ניחוש חדש (התחמם / התקרר / כמעט), יציאה על זמן, אות שנעלמה (בהדמיה), פגיעה / כפור
-function useWordCues(boom, winnerId, failed, hitPhase, fx, fy) {
+export function useWordCues(boom, winnerId, failed, hitPhase, fx, fy) {
   const seen = useRef(null);
   const burns = useRef(null);
   const outSeen = useRef(null);

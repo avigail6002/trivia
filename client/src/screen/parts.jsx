@@ -225,7 +225,7 @@ function Funnel({ state, phase }) {
   const { itemNo, left, booms, mines, teamNos, total, nextBoom } = info;
   // משחק קבוצות: בבום – כמה שחקני גמר (שאר השחקנים לא מודחים, הם צופים)
   const sqBoom = boom && state.squads;
-  const alive = sqBoom ? (state.mines?.players?.length || state.boom?.finalists?.length || info.alive) : info.alive;
+  const alive = sqBoom ? (state.mines?.players?.length || state.boom?.finalists?.length || (state.squads.list?.[0]?.own ? Math.min(12, state.squads.list.length) : info.alive)) : info.alive;
   const noElim = state.chapter?.elim === false;
   const what = state.question?.type === 'mines' ? 'שדה מוקשים' : isWordBoom(state) ? 'בום מילה' : 'שאלת הבום';
   let msg;
@@ -275,7 +275,7 @@ function Counter({ state }) {
   );
 }
 
-function TimerRing({ state, left, serverNow }) {
+export function TimerRing({ state, left, serverNow }) {
   const { stage } = state;
   // היסט ההתחלה מחושב פעם אחת לכל פתיחה – animation-delay שמשתנה באמצע גורם לקפיצות
   const total = (state.time_limit_sec || 1) * 1000;
