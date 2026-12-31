@@ -15,14 +15,15 @@ const MEDIA = { audio: 'קטע קול', video: 'סרטון' };
 const textOf = (o) => o.text || MEDIA[o.media?.kind] || '';
 
 // האפשרויות בשורה אחת; ארוכות – בשתי שורות
-function Options({ options, className = '', cls, extra }) {
+function Options({ options, className = '', cls, extra, pct = false }) {
   const longest = Math.max(...options.map((o) => [...textOf(o)].length));
   const pics = options.some((o) => o.media?.kind === 'image');
   const n = options.length;
   const fits = (k) => longest * 1.65 + (pics ? 10 : 5.6) <= 98 / k;
-  const cols = fits(n) || pics ? n : fits(Math.ceil(n / 2)) ? Math.ceil(n / 2) : 2;
+  const inRow = pct && options.reduce((a, o) => a + [...textOf(o)].length, 0) * 1.4 + n * 12 <= 84;   // עם אחוזים, ליד התוצאה הגדולה: נשארים באותה שורה, קצת קטן יותר
+  const cols = inRow || fits(n) || pics ? n : fits(Math.ceil(n / 2)) ? Math.ceil(n / 2) : 2;
   return (
-    <div className={`ev-opts ${cols === 2 && n > 2 && !fits(2) ? 'is-long' : ''} ${className}`} style={{ '--k': cols }}>
+    <div className={`ev-opts ${cols === 2 && n > 2 && !fits(2) ? 'is-long' : ''} ${pct ? 'is-pct' : ''} ${className}`} style={{ '--k': cols }}>
       {options.map((o, i) => (
         <span key={i} className={cls?.(o, i) || ''}>
           <i>{i + 1}</i>
@@ -122,7 +123,7 @@ export function EventReveal({ state, sq, list, g, vp }) {
             <div className="ev-panel-t">
               <QuestionText q={{ id: `rq${sq.no}`, text: kind === 'poll' ? `כמה אחוזים בחרו ב״${q.options?.[ask]?.text}״?` : q.text }} small />
               {choice && up && <Options options={q.options} cls={(o) => (o.percent > 0 ? 'is-ok' : 'is-no')} extra={(o) => (o.percent > 0 && o.percent < 100 ? <em>{o.percent}%</em> : null)} />}
-              {kind === 'poll' && ph >= 3 && <Options options={q.options} cls={(o, i) => (i === ask ? 'is-ok' : '')} extra={(o, i) => <em>{q.percents?.[i] ?? 0}%</em>} />}
+              {kind === 'poll' && ph >= 3 && <Options pct options={q.options} cls={(o, i) => (i === ask ? 'is-ok' : '')} extra={(o, i) => <em>{q.percents?.[i] ?? 0}%</em>} />}
             </div>
             {(kind === 'number' || kind === 'poll') && <div className={`ev-truth ${ph >= 3 ? 'is-on' : ''}`} key={ph >= 3 ? 1 : 0}><b dir="ltr">{ph >= 3 ? (kind === 'poll' ? `${q.percents?.[ask] ?? 0}%` : fmtPts(q.answer)) : '?'}</b>{q.unit && ph >= 3 && <small>{q.unit}</small>}</div>}
             {kind === 'word' && <Slots word={ph >= 3 ? q.word : null} n={wordLetters(q.word).length} latin={isLatinWord(wordLetters(q.word))} />}

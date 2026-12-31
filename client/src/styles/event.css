@@ -179,6 +179,7 @@
 .ev-panel .sx-qtext span { animation: none; opacity: 1; }
 .ev-opts { display: grid; grid-template-columns: repeat(var(--k), auto); justify-content: space-between; gap: .9rem 2.4rem; font-size: 3.7rem; font-weight: 700; line-height: 1.15; }
 .ev-opts.is-long { grid-template-columns: 1fr 1fr; font-size: 2.8rem; }
+.ev-opts.is-pct { font-size: 2.8rem; column-gap: 1.6rem; } .ev-opts.is-pct em { white-space: nowrap; }
 .ev-opts > span { display: flex; align-items: center; gap: 1rem; min-width: 0; transition: opacity .7s, color .7s; }
 .ev-opts > span > i, .ev-rows > div > i { flex: none; width: 1.45em; height: 1.45em; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-weight: 700; font-size: .92em; background: rgba(255,255,255,.14); color: #fff; }
 .ev-opts b { font-weight: 600; min-width: 0; } .ev-opts em { font-style: normal; font-weight: 800; direction: ltr; }
