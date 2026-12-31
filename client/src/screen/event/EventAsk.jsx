@@ -6,7 +6,7 @@ import { confetti } from '../confetti.js';
 import { sound } from '../sound.js';
 import { fmtPts, squadName } from '../squads.js';
 import { colsOf } from './Columns.jsx';
-import { answering, results } from './Beads.jsx';
+import { answering, floating } from './Beads.jsx';
 import { Points, Race, Say, Status, useTop } from './Race.jsx';
 
 // ===== שאלה במשחק מוסד =====
@@ -81,8 +81,8 @@ export function EventAsk({ state, left, serverNow, vp }) {
 
 // ---------- חשיפה ----------
 // בכל רגע דבר אחד. אמריקאית: כמה בחרו בכל תשובה, השגויות נופלות אחת אחת, הנכונה נדלקת.
-// ואז המרוץ: החרוזים של מי שהצליח נדלקים מלמטה בכל הקבוצות יחד, וקבוצה שנגמרו לה – נעצרת. בסוף הנקודות, ומשפט אחד גדול.
-// במספר, סקר ומילה המרוץ הוא של מי שקלע בול, ואחריו הטור עולה לדיוק הממוצע של הקבוצה
+// ואז המרוץ: מי שהצליח מרחף למעלה, אחד אחרי השני בכל הקבוצות יחד, וקבוצה שנגמרו לה – נעצרת. הטור מתמלא עד הממוצע. בסוף הנקודות, ומשפט אחד גדול.
+// במספר, סקר ומילה קודם עולים מי שקלעו בול, ואחריהם כל אחד לגובה הדיוק שלו והטור לממוצע
 const RACE = 18;   // שלבים מ-0 ל-100%
 function script(sq, choice) {
   const share = sq.teams.map((t) => t.members.filter((m) => m.acc === 1).length / Math.max(1, t.members.length)).sort((a, b) => b - a);
@@ -130,6 +130,7 @@ export function EventReveal({ state, sq, list, g, vp }) {
   if (!said) keep.current = nowTop;
   const top = keep.current;
   const litOf = (key) => Math.min(exact(key).length, Math.ceil((step / RACE) * (teams.get(key)?.members.length || 0) - 1e-9));
+  const fillOf = (s) => (near || (choice && done) ? teams.get(s.key)?.avg || 0 : litOf(s.key) / Math.max(1, teams.get(s.key)?.members.length || 0));
   return (
     <>
       <Status state={state} no={sq.no} of={sq.of} />
@@ -153,8 +154,8 @@ export function EventReveal({ state, sq, list, g, vp }) {
       {choice && <Rows sq={sq} ph={ph} />}
       <Race
         list={list} g={g} vp={vp} top={top} className={`is-reveal ${choice ? '' : 'is-close'} ${up ? '' : 'is-hidden'} ${said ? 'is-ranked' : ''}`}
-        level={(s) => (near || (choice && done) ? teams.get(s.key)?.avg || 0 : litOf(s.key) / Math.max(1, teams.get(s.key)?.members.length || 0))}
-        beads={(s, m) => results(teams.get(s.key)?.members || [], { lit: litOf(s.key), done, near, avg: teams.get(s.key)?.avg || 0 }, m.w * 0.86, m.h * 0.985)}
+        level={fillOf}
+        beads={(s, m) => floating(teams.get(s.key)?.members || [], { lit: litOf(s.key), all: near || (choice && done), fill: fillOf(s) }, m.w, m.h)}
         num={(s) => (paid ? <Points key="p" to={teams.get(s.key)?.points || 0} /> : near ? <><CountUp key="a" to={Math.round((teams.get(s.key)?.avg || 0) * 100)} dur={1100} />%</> : litOf(s.key))}
         note={() => (paid ? 'כולל בונוס' : near ? 'דיוק' : verb)}
         cls={(s) => (said && wins.includes(s) ? 'is-best' : up && !near && !paid && step > 0 && litOf(s.key) >= exact(s.key).length ? 'is-stop' : '')}
