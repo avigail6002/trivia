@@ -262,23 +262,29 @@ async function typingAndSounds() {
   await sleep(2200);
   await E.press('1');
   const isMore = (ph) => /^(num|est)_/.test(ph.lastVar || '') && ph.wait.tries === '1' && ph.wait.sec === '2';
-  check('number cut by the end of the window is not recorded yet, the phone waits for more digits', isMore(E) && !(await got(E, 'answer')), [E.lastVar, E.wait, s.responses]);
+  check('number cut by the end of the window is recorded at once, and the phone waits for more digits', isMore(E) && one(E.last) && !E.last.startsWith('id_list') && Number((await got(E, 'answer'))?.value) === 1, [E.lastVar, E.wait, s.responses]);
+  const msAt = (await got(E, 'answer'))?.ms;
   await E.press('37');
-  check('…and the rest of the number completes it (137)', Number((await got(E, 'answer'))?.value) === 137, s.responses);
+  check('…and the rest of the number completes it (137)', Number((await got(E, 'answer'))?.value) === 137 && (await got(E, 'answer')).ms === msAt, s.responses);
   // D: מספר שלם בלי סולמית, בשאלה עצמה – נקלט כשלא הגיעו ספרות נוספות
   await D.press('None');
   await sleep(2200);
   await D.press('150');
-  const waits = isMore(D) && !(await got(D, 'answer'));
+  const waits = isMore(D) && one(D.last) && Number((await got(D, 'answer'))?.value) === 150;
   r = await D.press('None');
-  check('number without # (no more digits) is recorded, with the "received" beep', waits && one(r) && Number((await got(D, 'answer'))?.value) === 150, [r, s.responses]);
+  check('number without # (no more digits) is recorded, at once and with one "received" beep', waits && !one(r) && Number((await got(D, 'answer'))?.value) === 150, [r, s.responses]);
   // F: בלי סולמית, ואז מקיש הכול מחדש – לא 1515 ולא 15150
   await F.press('None');
   await F.press('None');
   await sleep(2200);
   await F.press('15');
+  await sleep(1300);
+  s = await host(gid);
+  check('everyone answered, but one number may still be cut → the question stays open for it', s.stage === 'open' && Number(s.responses.find((x) => x.player_id === pid(F))?.value) === 15, [s.stage, s.responses]);
   await F.press('150');
   check('number retyped in full while waiting for more digits → 150 (not 15150)', Number((await got(F, 'answer'))?.value) === 150, [F.last, s.responses]);
+  await sleep(1300);
+  check('…and then the question closes by itself', (await host(gid)).stage !== 'open', (await host(gid)).stage);
   await ctl(gid, 'reveal');
   await D.press('None');
 

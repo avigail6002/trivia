@@ -1291,7 +1291,7 @@ function scheduleAt(id, at) {
 const stageKey = (g) => `${g.chapter_no}:${g.current_q_index}:${g.q_state}`;
 
 // האם כל מי שיכול לענות עכשיו כבר ענה: השחקנים הפעילים וביציע שמחוברים בטלפון.
-// מי שניתק לא יענה – לא מחכים לו. מי שעוד מקיש מספר (בלי סולמית) – עוד לא נקלט, ולכן מחכים לו
+// מי שניתק לא יענה – לא מחכים לו. מי שהמספר שלו אולי נקטע באמצע – מחכים לו רגע (stillTyping)
 function everyoneAnswered(g, item) {
   const ch = currentChapter(g);
   if (!ch) return false;
@@ -1305,7 +1305,7 @@ function everyoneAnswered(g, item) {
   const kinds = g.q_state === 'est_open' ? ['estimate', 'gallery'] : item.question.type === 'poll' ? ['vote'] : ['answer', 'gallery'];
   const done = new Set(db.prepare(`SELECT player_id FROM answers WHERE game_id = ? AND question_id = ?
     AND kind IN (${kinds.map(() => '?').join(',')})`).all(g.id, item.question_id, ...kinds).map((r) => r.player_id));
-  return waiting.every((pid) => done.has(pid));
+  return waiting.every((pid) => done.has(pid) && !stillTyping(g.id, pid));
 }
 
 // אם כולם ענו – השאלה נסגרת אחרי ALL_ANSWERED_MS (במקום בסוף הטיימר), והמסכים מציגים "כולם ענו"
@@ -3683,7 +3683,37 @@ function playerStatus(g, playerId) {
 // מילה: value = הספרות שהוקשו (בדיוק אורך המילה, כל ספרה 1–9 – אות מהלוח); נשמר כמספר. תשובה אחת לשחקן (INSERT OR IGNORE).
 // שחקן ביציע: התשובה נשמרת כ-gallery (הצבעה בסקר נשארת vote).
 // מחזיר status: ok | duplicate | closed | eliminated | spectator | invalid
-function submit(gameId, playerId, questionId, kind, value) {
+// מספר שאולי נקטע באמצע ההקשה (הטלפון שלח בלי סולמית): התשובה נשמרת מיד, ועוד רגע אפשר להשלים אותה (amend).
+// עד אז היא לא מביאה לסגירת השאלה ("כולם ענו"). מפתח: משחק:שחקן
+const openNumbers = new Map();
+const numberKey = (gameId, playerId) => `${gameId}:${playerId}`;
+const openNumber = (gameId, playerId) => { const o = openNumbers.get(numberKey(gameId, playerId)); return o && o.until > Date.now() ? o : null; };
+const stillTyping = (gameId, playerId) => { const o = openNumber(gameId, playerId); return Boolean(o && !o.full); };
+function settle(gameId, playerId) {
+  if (openNumbers.delete(numberKey(gameId, playerId))) checkAllAnswered(gameId);
+}
+
+// השלמת המספר: מתקן את התשובה ואת הניקוד לפי המספר המלא. זמן התגובה נשאר של ההקשה הראשונה
+function amend(gameId, playerId, questionId, kind, value) {
+  const g = phoneView(getGame(gameId));
+  const item = g && g.status === 'live' && !paused.has(gameId) ? currentItem(g) : null;
+  const q = item && item.question;
+  const ok = q && q.id === questionId && (kind === 'estimate' ? g.q_state === 'est_open' : q.type === 'number' && g.q_state === 'open')
+    && openNumber(gameId, playerId) && Date.now() - g.q_opened_at <= q.time_limit_sec * 1000 + GRACE_MS;
+  const row = ok && (getAnswer(gameId, questionId, playerId, kind === 'estimate' ? kind : 'answer') || getAnswer(gameId, questionId, playerId, 'gallery'));
+  const v = Number(value);
+  if (!row || !Number.isFinite(v) || v < 0) { settle(gameId, playerId); return { status: 'closed' }; }
+  const acc = scoring.accuracy(q, v, kind === 'estimate' ? pollResult(gameId, item).actual : undefined);
+  const pts = scoring.points(acc, row.ms, q.time_limit_sec, settingsOf(g).exact_bonus);
+  db.prepare('UPDATE answers SET value = ?, accuracy = ?, points = ?, correct = ? WHERE id = ?')
+    .run(v, acc, pts, scoring.isCorrect(acc) ? 1 : 0, row.id);
+  notify(gameId, true);
+  settle(gameId, playerId);
+  return { status: 'ok', kind: row.kind, accuracy: acc, points: pts };
+}
+
+// moreMs: כמה זמן עוד אפשר להשלים את המספר. full: כנראה כבר שלם – לא מעכב את סגירת השאלה
+function submit(gameId, playerId, questionId, kind, value, { moreMs = 0, full = false } = {}) {
   const g = phoneView(getGame(gameId));
   if (!g || g.status !== 'live' || paused.has(gameId)) return { status: 'closed' };
   const item = currentItem(g);
@@ -3727,6 +3757,7 @@ function submit(gameId, playerId, questionId, kind, value) {
     .run(gameId, q.id, playerId, stored, isDigit ? v : null, isDigit ? null : v, acc, pts,
       acc != null && scoring.isCorrect(acc) ? 1 : 0, ms);
   if (!r.changes) return { status: 'duplicate' };
+  if (moreMs) openNumbers.set(numberKey(gameId, playerId), { until: Date.now() + moreMs, full });
   notify(gameId, true);
   checkAllAnswered(gameId);
   return { status: 'ok', kind: stored, accuracy: acc, points: pts, ...(w ? { text: w.text, percent: w.percent } : {}) };
@@ -3775,5 +3806,5 @@ module.exports = {
   phoneView, answersDueMs, PRE_STAGES,
   saveGame, gameDetail, flowOf, listGames, readSettings, readChapters, chapterNumbers, effectiveType,
   IDLE_MS, isIdle, isDormant, sweepIdle, wakeDraft,
-  findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, playerStanding,
+  findLiveGameByCode, findLiveGameByPartialCode, touchPresence, dropPresence, onlineOf, playerByPhone, resumeForPhone, joinGame, getGamePlayer, getAnswer, playerStatus, submit, amend, settle, playerStanding,
 };
