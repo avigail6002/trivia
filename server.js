@@ -45,6 +45,8 @@ if (PROD && process.env.PASSWORD_POLICY === 'test') {
 app.disable('x-powered-by');
 const securityHeaders = require('./middleware/securityHeaders');
 app.use(securityHeaders.site({ hsts: PROD }));
+// הכתובת של Railway (…up.railway.app) משמשת רק את ימות המשיח, בלי Cloudflare באמצע. האתר עצמו עונה רק בדומיין
+app.use(require('./middleware/phoneHost'));
 
 app.use(express.json());
 // ימות המשיח: הגוף נשמר כטקסט גולמי, ונקודת הקצה מפענחת אותו בעצמה (שיחה ארוכה שולחת הרבה ערכים, ומשתנים שחוזרים)
