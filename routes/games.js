@@ -15,7 +15,7 @@ const roster = require('../services/roster');
 const archive = require('../services/archive');
 const runs = require('../services/gameRuns');
 const big = require('../services/bigGames');
-const { isAdmin, mustOwnGame, mustEditGame, isEditor, requireAdmin } = require('../middleware/auth');
+const { isAdmin, mustOwnGame, mustEditGame, mustRunGame, isEditor, isRunner, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const { GameError } = game;
@@ -40,6 +40,7 @@ const lockedFor = (req, g) => !isAdmin(req) && purchases.gameLocked(g);
 // פרטי החבילה ומפתח המסך – רק לבעל המשחק / למנהלת (לא במסך ההקרנה הציבורי)
 const ownerFields = (req, id) => {
   const g = game.getGame(id);
+  if (g && byRunner(req, g)) return { screen_key: g.screen_key, locked: false, can_edit: isEditor(req.account.id, id) };
   return g ? { screen_key: g.screen_key, max_players: game.limitOf(g) || null, plan: g.plan, owner_id: g.owner_id, locked: lockedFor(req, g) } : {};
 };
 const hostSnapshot = (req) => {
@@ -57,11 +58,16 @@ const detail = (req, id) => {
   return extra.locked ? { ...d, join_code: null } : d;
 };
 
-// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404). המוסד – רק קריאה ושמירה של המשחק עצמו
+// מוסד שקיבל הרשאת הפעלה (big_games.self_run)
+const byRunner = (req, g) => !isAdmin(req) && g.owner_id !== req.account.id && isRunner(req.account.id, g.id);
+
+// כל נתיב עם :id – רק לבעל המשחק או למנהלת (אחרת 404). המוסד – קריאה ושמירה של המשחק עצמו, ועם הרשאת הפעלה גם לוח ההפעלה (RUN)
 const byEditor = (req, id) => !isAdmin(req) && isEditor(req.account.id, id) && game.mustGame(id).owner_id !== req.account.id;
 router.param('id', (req, res, next, id) => {
   try {
-    (['GET', 'PUT'].includes(req.method) && req.path === `/${id}` ? mustEditGame : mustOwnGame)(req, id);
+    const sub = req.path.slice(id.length + 2);   // 'host', 'start'… ; ריק – המשחק עצמו
+    const guard = !sub && ['GET', 'PUT'].includes(req.method) ? mustEditGame : RUN.has(`${req.method} ${sub}`) ? mustRunGame : mustOwnGame;
+    guard(req, id);
     next();
   } catch (err) {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
@@ -139,6 +145,8 @@ const ACTIONS = {
   start: 'start', chapter: 'openChapter', next: 'next', close: 'close', open_estimate: 'openEstimate',
   reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume', replay_options: 'replayOptions',
 };
+// מה שמסך ההפעלה של משחק מורחב צריך (client/src/big/BigHost.jsx)
+const RUN = new Set(['GET host', ...[...Object.keys(ACTIONS), 'leaderboard', 'jump', 'auto'].map((x) => `POST ${x}`)]);
 // אבטחה: בדיקת זכאות אחת לכל פעולה שמשנה את מצב המשחק (לא רק ב-start).
 // משחק נעול (טיוטה שבעליו בלי מנוי / כרטיס / קופון / ניסיון) – כל פעולה כזו מחזירה 402 והמשחק נשאר טיוטה נעולה.
 // reset בטוח (מחזיר לטיוטה) ולכן מותר. start מטפל בזכאות בעצמו (צורך את הכרטיס בתוך הטרנזקציה)
@@ -161,7 +169,7 @@ function startGame(req, route) {
     const again = route === 'restart' && g.status !== 'draft';
     if (!again && g.status !== 'draft') throw new GameError('המשחק כבר התחיל');
     if (!again && !game.items(g.id).length) throw new GameError('אין שאלות במשחק. אפשר להוסיף שאלות בעריכת המשחק');
-    if (isAdmin(req)) purchases.prepareAdminStart(g);
+    if (isAdmin(req) || byRunner(req, g)) purchases.prepareAdminStart(g);   // משחק של מוסד: בלי חבילה, לפי המספר שהמנהלת קבעה
     else purchases.prepareStart(g, req.account);
     // הריצה הקודמת נשמרת ב"ריצות קודמות" – ונרשם מי התחיל מחדש
     if (again) game.restart(g.id, req.account);

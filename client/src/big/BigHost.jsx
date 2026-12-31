@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import { useGameState } from '../live.js';
 import { isPreStage, phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
 import { fmt, isBoomKind, typeOf } from '../admin/heat.js';
@@ -37,9 +38,10 @@ function useClock(serverNow, on) {
   return now;
 }
 
-// הפעלת משחק מורחב (המנהלת): הצעד הבא, מצב הקבוצות, והשחקנים. הכול בסיכום לפי קבוצות, כי יש כאן מאות שחקנים
+// הפעלת משחק מורחב (המנהלת, או מוסד עם הרשאת הפעלה): הצעד הבא, מצב הקבוצות, והשחקנים. הכול בסיכום לפי קבוצות, כי יש כאן מאות שחקנים
 export default function BigHost() {
   const { id } = useParams();
+  const { isAdmin } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const { state, setState, error, reload, serverNow } = useGameState(`/api/games/${id}/host`, id);
@@ -58,12 +60,13 @@ export default function BigHost() {
     return () => window.removeEventListener('keydown', on);
   }, []);
 
-  if (error && !state) return <div className="card games-empty"><p>{error}</p><Link className="btn btn-outline" to="/admin/big">למוסדות</Link></div>;
+  if (error && !state) return <div className="card games-empty"><p>{error}</p><Link className="btn btn-outline" to={isAdmin ? '/admin/big' : '/games'}>{isAdmin ? 'למוסדות' : 'למשחקים שלי'}</Link></div>;
   if (!state) return <Loading />;
   const { game, stage, chapter, question: q, counts, paused } = state;
   const now = paused ? paused.at : clock;
   const phase = phaseOf(state);
   const live = game.status === 'live';
+  const canEdit = isAdmin || state.can_edit;   // אחרי תאריך העריכה מוסד יכול רק להפעיל
 
   const act = async (action, body, ask) => {
     if (!action || busy) return;
@@ -95,7 +98,7 @@ export default function BigHost() {
     <div className="big big-host">
       <div className="page-head">
         <div>
-          <p className="crumbs"><Link to={`/big/${id}`}>הכנת המשחק</Link> ‹</p>
+          <p className="crumbs">{canEdit ? <Link to={`/big/${id}`}>הכנת המשחק</Link> : <Link to="/games">משחקים</Link>} ‹</p>
           <h1>{game.name}</h1>
           <p className="subtitle">{game.join_code && <>קוד <JoinCode code={game.join_code} /></>}{state.yemotPhone && <> · טלפון <span dir="ltr">{state.yemotPhone}</span></>}</p>
         </div>
@@ -114,7 +117,7 @@ export default function BigHost() {
           {left != null && <div className={left <= 5 ? 'is-late' : ''}><dt>נשארו</dt><dd>{left}<small> שניות</small></dd></div>}
         </dl>
         {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action)}>{label}</button>}
-        {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link></p>}
+        {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. {canEdit && <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link>}</p>}
         {live && (
           <div className="bh-more">
             {secondary && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm ? { title: `${secondary.label}?`, text: secondary.action === 'end' ? 'הקבוצה המנצחת תוצג על המסך.' : '' } : null)}>{secondary.label}</button>}

@@ -58,12 +58,12 @@ const inArea = (areaId, accountId) => Boolean(db.prepare('SELECT 1 FROM institut
 
 // access: closed – המוסד לא רואה את המשחק · open – פתוח לעריכה · expired – התאריך עבר (רואים שהיה, בלי כניסה)
 const ACCESS = `CASE WHEN b.open = 0 THEN 'closed' WHEN b.open_until IS NOT NULL AND b.open_until < date(il_now()) THEN 'expired' ELSE 'open' END`;
-const gamesOf = (areaId, admin) => db.prepare(`SELECT g.id, g.name, g.status, b.capacity, b.open_until, ${ACCESS} AS access,
+const gamesOf = (areaId, admin) => db.prepare(`SELECT g.id, g.name, g.status, b.capacity, b.open_until, b.self_run, json_extract(g.settings, '$.logo') AS logo, json_extract(g.settings, '$.logo_view') AS logo_view, ${ACCESS} AS access,
   (SELECT COUNT(*) FROM game_groups WHERE game_id = g.id) AS groups,
   (SELECT COUNT(*) FROM game_questions WHERE game_id = g.id) AS questions
   FROM games g JOIN big_games b ON b.game_id = g.id WHERE b.institution_id = ? ORDER BY g.id DESC`).all(Number(areaId))
   .filter((g) => admin || g.access !== 'closed')
-  .map((g) => (admin || g.access === 'open' ? { ...g, players: playerCount(g.id) } : { id: g.id, name: g.name, access: g.access, open_until: g.open_until }));
+  .map(({ logo_view: v, ...g }) => (admin || g.access === 'open' ? { ...g, logo_view: v && JSON.parse(v), players: playerCount(g.id) } : { id: g.id, name: g.name, access: g.access, open_until: g.open_until, self_run: g.self_run }));
 
 function area(id, admin) {
   const a = mustArea(id);
@@ -97,8 +97,8 @@ function create({ institution_id, name, capacity, groups } = {}, account) {
   });
 }
 
-// שם, מספר שחקנים, ופתיחה למוסד: { open, open_until: 'YYYY-MM-DD' | '' }
-function update(id, { name, capacity, open, open_until } = {}) {
+// שם, מספר שחקנים, פתיחה למוסד: { open, open_until: 'YYYY-MM-DD' | '' }, והרשאה להפעיל: { self_run }
+function update(id, { name, capacity, open, open_until, self_run } = {}) {
   const g = mustBig(id);
   tx(() => {
     if (name !== undefined) db.prepare('UPDATE games SET name = ? WHERE id = ?').run(readTitle(name, 'משחק'), g.id);
@@ -107,6 +107,7 @@ function update(id, { name, capacity, open, open_until } = {}) {
       if (cap < playerCount(g.id)) throw new GameError(`כבר רשומים ${playerCount(g.id)} שחקנים`);
       db.prepare('UPDATE big_games SET capacity = ? WHERE game_id = ?').run(cap, g.id);
     }
+    if (self_run !== undefined) db.prepare('UPDATE big_games SET self_run = ? WHERE game_id = ?').run(self_run ? 1 : 0, g.id);
     if (open !== undefined) {
       const until = String(open_until || '') || null;
       if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || new Date(`${until}T00:00:00Z`).toISOString().slice(0, 10) !== until)) throw new GameError('התאריך לא תקין');
@@ -120,7 +121,7 @@ function update(id, { name, capacity, open, open_until } = {}) {
 // כל מה שדף ההכנה צריך
 function view(id) {
   const g = mustBig(id);
-  const b = db.prepare(`SELECT b.institution_id, i.name AS institution, b.open_until, ${ACCESS} AS access FROM big_games b LEFT JOIN institutions i ON i.id = b.institution_id WHERE b.game_id = ?`).get(g.id);
+  const b = db.prepare(`SELECT b.institution_id, i.name AS institution, b.open_until, b.self_run, ${ACCESS} AS access FROM big_games b LEFT JOIN institutions i ON i.id = b.institution_id WHERE b.game_id = ?`).get(g.id);
   const players = db.prepare(`SELECT p.id, p.phone, m.name, m.group_id, EXISTS (SELECT 1 FROM game_players WHERE game_id = $g AND player_id = p.id) AS joined
     FROM players p LEFT JOIN big_players m ON m.game_id = $g AND m.player_id = p.id WHERE p.id IN (${IN_GAME})`).all({ g: g.id })
     .map((p) => ({ id: p.id, name: p.name || autoName(p.phone), phone: String(p.phone).split('#')[0], group_id: p.group_id ?? null, joined: Boolean(p.joined) }))
@@ -227,7 +228,7 @@ const idsIn = (gameId, ids) => {
   return [...new Set((Array.isArray(ids) ? ids : []).map(Number))].filter((x) => have.has(x));
 };
 
-// live – המנהלת יכולה להעביר גם באמצע המשחק. הנקודות שכבר ניתנו לקבוצות לא משתנות
+// live – מי שמפעיל (המנהלת, או מוסד עם הרשאת הפעלה) יכול להעביר גם באמצע המשחק. הנקודות שכבר ניתנו לקבוצות לא משתנות
 function move(gameId, playerIds, groupId, { live = false } = {}) {
   const g = mustBig(gameId);
   if (!live || g.status === 'ended') mustDraft(g);

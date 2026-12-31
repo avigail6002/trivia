@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
+import { STATUS } from '../admin/heat.js';
+import { More } from '../components/GameCard.jsx';
+import GameLogo from '../components/GameLogo.jsx';
+import { LogoIcon } from '../components/Logo7Boom.jsx';
 import Loading from '../components/Loading.jsx';
 import Modal from '../components/Modal.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -68,19 +72,31 @@ export default function Area() {
         <div className="my-games">
           {a.games.map((g) => {
             const can = a.admin || g.access === 'open';
+            const run = a.admin || Boolean(g.self_run);
             return (
               <article key={g.id} className="my-game big-card">
-                <header><div className="mg-title"><h3>{can ? <Link to={`/big/${g.id}`}>{g.name}</Link> : g.name}</h3></div></header>
+                <header>
+                  <span className={`mg-pic ${g.logo ? 'is-own' : ''}`}>{g.logo ? <GameLogo file={g.logo} view={g.logo_view} /> : <LogoIcon size={46} />}</span>
+                  <div className="mg-title">
+                    <h3>{can ? <Link to={`/big/${g.id}`}>{g.name}</Link> : g.name}</h3>
+                    {g.status && <p><span className={`mg-status is-${g.status}`}>{STATUS[g.status]}</span></p>}
+                  </div>
+                </header>
                 {can && <p className="mg-facts"><span><b>{g.groups}</b> קבוצות</span><span><b>{g.players}</b> מתוך {g.capacity} שחקנים</span><span>{g.questions ? <><b>{g.questions}</b> שאלות</> : 'עוד אין שאלות'}</span></p>}
                 {a.admin ? <Access game={g} onChange={load} /> : (
                   <p className="big-who">{g.access === 'expired' ? `העריכה נסגרה ב-${fmtValid(g.open_until)}` : g.open_until ? `פתוח לעריכה עד ${fmtValid(g.open_until)}` : 'פתוח לעריכה'}</p>
                 )}
-                {can && (
+                {(can || run) && (
                   <footer>
-                    <Link className="rc-take" to={`/big/${g.id}`}>עריכה</Link>
-                    <a className="mg-edit" href={`/screen/big-${g.id}`}>הדמיה</a>
-                    {a.admin && <Link className="mg-edit" to={`/big/${g.id}/play`}>הפעלה</Link>}
-                    {a.admin && <button type="button" className="mg-edit" onClick={() => removeGame(g)}>מחיקה</button>}
+                    {run && <Link className="rc-take" to={`/big/${g.id}/play`}>הפעלה</Link>}
+                    {can && <Link className={run ? 'mg-edit' : 'rc-take'} to={`/big/${g.id}`}>עריכה</Link>}
+                    {can && !a.admin && !run && <a className="mg-edit" href={`/screen/big-${g.id}`}>הדמיה</a>}
+                    {can && (a.admin || run) && (
+                      <More name={g.name}>
+                        <a href={`/screen/big-${g.id}`}>הדמיה</a>
+                        {a.admin && <button type="button" className="is-del" onClick={() => removeGame(g)}>מחיקה</button>}
+                      </More>
+                    )}
                   </footer>
                 )}
               </article>

@@ -52,6 +52,14 @@ function mustOwnGame(req, id) {
 const isEditor = (accountId, gameId) => Boolean(db.prepare(`SELECT 1 FROM big_games b JOIN institution_members m ON m.institution_id = b.institution_id
   WHERE b.game_id = ? AND m.account_id = ? AND b.open = 1 AND (b.open_until IS NULL OR b.open_until >= date(il_now()))`).get(Number(gameId), accountId));
 
+// שייך לאזור של המוסד, והמנהלת הרשתה לו להפעיל את המשחק. נשאר גם אחרי תאריך העריכה: עורכים עד יום לפני, ומפעילים באירוע
+const isRunner = (accountId, gameId) => Boolean(db.prepare(`SELECT 1 FROM big_games b JOIN institution_members m ON m.institution_id = b.institution_id
+  WHERE b.game_id = ? AND m.account_id = ? AND b.open = 1 AND b.self_run = 1`).get(Number(gameId), accountId));
+function mustRunGame(req, id) {
+  if (!isRunner(req.account.id, id)) return mustOwnGame(req, id);
+  return db.prepare('SELECT * FROM games WHERE id = ?').get(Number(id));
+}
+
 // המשחק, אם החשבון רשאי לערוך אותו: הבעלים, המנהלת, או המוסד שהמשחק פתוח לו (רק עריכה – לא הפעלה, מחיקה או תוצאות)
 function mustEditGame(req, id) {
   if (!isEditor(req.account.id, id)) {
@@ -74,7 +82,7 @@ function bankOwner(req, gameId) {
 function sessionOwnsGame(sess, game) {
   const acc = accountOf(sess);
   if (!acc || acc.status === 'blocked' || !game) return false;
-  return acc.role === 'admin' || game.owner_id === acc.id;
+  return acc.role === 'admin' || game.owner_id === acc.id || isRunner(acc.id, game.id);
 }
 
-module.exports = { requireAccount, requireAdmin, isAdmin, mustOwnGame, mustEditGame, isEditor, bankOwner, accountOf, sessionOwnsGame, notFound };
+module.exports = { requireAccount, requireAdmin, isAdmin, mustOwnGame, mustEditGame, mustRunGame, isEditor, isRunner, bankOwner, accountOf, sessionOwnsGame, notFound };

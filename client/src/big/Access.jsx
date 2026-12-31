@@ -6,7 +6,7 @@ import { fmtValid, localInput } from '../components/format.js';
 const DAY = 86400e3;
 const day = (ms) => localInput(ms).slice(0, 10);
 
-// מתי המוסד יכול להיכנס למשחק ולערוך (המנהלת): סגור / פתוח / פתוח עד תאריך. נשמר מיד. onChange מקבל את המשחק המעודכן
+// מה המוסד יכול לעשות במשחק (המנהלת): עריכה – סגור / פתוח / פתוח עד תאריך, והפעלה בעצמו. נשמר מיד. onChange מקבל את המשחק המעודכן
 export default function Access({ game: g, onChange }) {
   const toast = useToast();
   const [until, setUntil] = useState(g.open_until || '');
@@ -17,6 +17,9 @@ export default function Access({ game: g, onChange }) {
       onChange(await api(`/api/big/${g.id}`, { method: 'PUT', body: { open, open_until } }));
       toast(!open ? 'המשחק סגור למוסד' : open_until ? `המשחק פתוח עד ${fmtValid(open_until)}` : 'המשחק פתוח למוסד');
     } catch (e) { setUntil(g.open_until || ''); toast(e.message, 'error'); }
+  };
+  const run = async (on) => {
+    try { onChange(await api(`/api/big/${g.id}`, { method: 'PUT', body: { self_run: on } })); toast(on ? 'המוסד יכול להפעיל את המשחק בעצמו' : 'רק את יכולה להפעיל את המשחק'); } catch (e) { toast(e.message, 'error'); }
   };
   return (
     <div className={`big-access is-${g.access}`}>
@@ -30,7 +33,8 @@ export default function Access({ game: g, onChange }) {
           onBlur={() => { if (until && until !== g.open_until) save(true, until); else setUntil(g.open_until); }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       )}
-      {g.access === 'expired' && <small>התאריך עבר, והעריכה נסגרה</small>}
+      {mode !== 'closed' && <label className="check-line"><input type="checkbox" checked={Boolean(g.self_run)} onChange={(e) => run(e.target.checked)} /> המוסד יכול גם להפעיל</label>}
+      {g.access === 'expired' && <small>התאריך עבר, והעריכה נסגרה{g.self_run ? '. ההפעלה עדיין פתוחה' : ''}</small>}
     </div>
   );
 }

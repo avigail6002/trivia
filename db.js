@@ -174,6 +174,7 @@ const SCHEMA = {
     capacity   INTEGER NOT NULL DEFAULT 300,           -- עד כמה שחקנים
     open       INTEGER NOT NULL DEFAULT 0,             -- פתוח לעריכה אצל המוסד (המנהלת פותחת)
     open_until TEXT,                                   -- עד סוף היום הזה (YYYY-MM-DD), ריק – בלי הגבלה
+    self_run   INTEGER NOT NULL DEFAULT 0,             -- המוסד יכול גם להפעיל (כל עוד המשחק לא סגור לו)
     created_at TEXT DEFAULT (il_now())
   )`,
   // רקעים שהועלו למסך של המשחקים המורחבים. institution_id ריק = לכל המוסדות (המנהלת העלתה)

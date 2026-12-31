@@ -80,7 +80,7 @@ function HeatPath({ chapters }) {
 }
 
 // הפעולות שלא צריך בכל יום: תפריט קטן. נסגר בבחירה, בלחיצה מחוץ לו וב-Escape
-function More({ name, children }) {
+export function More({ name, children }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const btn = useRef(null);
