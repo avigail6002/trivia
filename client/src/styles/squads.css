@@ -363,6 +363,7 @@
   font-size: 1.6rem; font-weight: 800;
 }
 .sq-scale .is-cold { grid-column: 2; grid-row: 1; justify-self: start; padding-inline-start: .4rem; color: #8FD0F5; }
+.sq-scale i { font-style: normal; }
 .sq-scale .is-fire { grid-column: 2; grid-row: 1; justify-self: end; padding-inline-end: .4rem; color: #FF9A5A; }
 .sq-scale-pts { grid-column: 3; grid-row: 1; justify-self: center; color: var(--gold-p); }
 .sq-lanes { position: absolute; top: 27.6rem; left: 1.6rem; right: 1.6rem; }

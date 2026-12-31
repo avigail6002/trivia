@@ -1,3 +1,5 @@
+import { backdropUrl } from './backdrops.js';
+import '../styles/neutral.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
 import { useOnce, usePhase, useViewport } from './hooks.js';
@@ -127,8 +129,10 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
   const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
+  const backdrop = backdropUrl(state.game?.settings?.backdrop);
   const cls = [
     'sx-root',
+    backdrop ? 'is-neutral' : '',
     heatBg ? 'sx-heatbg' : '',
     boomLike ? 'sx-boom' : '',
     showScene === 'mines' ? 'mn-root' : '',
@@ -150,9 +154,10 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
     <LogoSettings value={state.game?.settings || null}>
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
+        {backdrop && <div className="sx-backdrop" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden />}
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {showScene !== 'podium' && <ThermalEdges />}
+        {showScene !== 'podium' && !backdrop && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}

@@ -33,6 +33,7 @@ const teams = require('./teams');
 const { avatarOf, seenBy, setLook, ensureOwn, autoName, byName } = require('./players');
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
+const BACKDROPS = require('../shared/backdrops.json');
 
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
 // כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר – אחרי רגע קצר, שבו רואים במסך את התשובה האחרונה נכנסת
@@ -71,6 +72,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   team_mode: 'auto', // שאלות קבוצתיות: auto | manual | draw | draw_once (ראו TEAM_MODES)
   team_who: 'all',   // שאלות קבוצתיות: all | active
   teams: false,      // משחק עם קבוצות (אש נגד קרח) – רק אז מותר אופן team
+  backdrop: '',      // רקע ניטרלי למסך ההקרנה (shared/backdrops.json). ריק = אש וקרח
   team_chapters: [], // פרקים קבוצתיים (מספרי פרקים, רק כש-teams דולק) – docs/SPEC-modes.md סעיף 9
 });
 // אופני שאלת מספר / מילה (docs/SPEC-modes.md): בום · ניחוש אישי · ניחוש קבוצתי
@@ -3140,6 +3142,7 @@ function readSettings(body, current) {
     show_sec: preSec('show_sec', 'זמן הצגת השאלה'),
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
+    backdrop: String(s.backdrop === undefined ? base.backdrop || '' : s.backdrop || ''),
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
     team_mode: String(pick('team_mode')),
     team_who: String(pick('team_who')),
@@ -3151,6 +3154,7 @@ function readSettings(body, current) {
   out.team_chapters = out.teams && Array.isArray(tc)
     ? [...new Set(tc.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 999))].sort((a, b) => a - b) : [];
   if (!['out', 'gallery'].includes(out.eliminated_mode)) throw new GameError('מצב המודחים חייב להיות out או gallery');
+  if (out.backdrop && !BACKDROPS.some((b) => b.k === out.backdrop)) throw new GameError('רקע המסך לא מוכר');
   if (!TEAM_MODES.includes(out.team_mode)) throw new GameError('אופן החלוקה לקבוצות חייב להיות auto (אוטומטית), manual (המנחה מחלק), draw (גורל לפני כל שאלה) או draw_once (הגרלה אחת לכל המשחק)');
   if (!TEAM_WHO.includes(out.team_who)) throw new GameError('מי משחק בשאלות הקבוצתיות – all (כל השחקנים) או active (רק הפעילים בפרק)');
   if (!Number.isInteger(out.exact_bonus) || out.exact_bonus < 0 || out.exact_bonus > 100000) throw new GameError('בונוס הפגיעה חייב להיות מספר שלם חיובי');

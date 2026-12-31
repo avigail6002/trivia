@@ -3344,3 +3344,10 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
   .vs-log .table td.vs-path { order: 0; flex: 1 1 55%; max-width: none; font-weight: 700; color: var(--ink); }
   .vs-log .table td:nth-child(n + 3) { order: 2; }
 }
+
+/* הרקע של מסך ההקרנה (עורך המשחק) */
+.backdrop-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.backdrop-cards .choice { padding: 8px; }
+.backdrop-cards .choice input { top: 14px; inset-inline-start: 14px; z-index: 1; }
+.backdrop-thumb { display: block; aspect-ratio: 16 / 9; margin-bottom: 8px; border-radius: 8px; background: linear-gradient(180deg, #FF7A00, #4A2A3A 48%, #1A5CFF) center / cover; }
+@media (max-width: 760px) { .backdrop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

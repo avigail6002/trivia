@@ -316,7 +316,7 @@ function buildSnapshot(world, stepIdx, stepAt, now, { lb, pausedAt }) {
     _pk: pk,
     game: {
       id: 'demo-squads', name: 'ערב קבוצות – הדמיה', join_code: '7342', status: ended ? 'ended' : lobby || step.view === 'roster' ? 'draft' : 'live',
-      settings: { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: world.finalists.length },
+      settings: { eliminated_mode: 'out', exact_bonus: 200, boom_bonus: 500, boom_guess_sec: 10, finalists: world.finalists.length, backdrop: urlParam('bg') || '' },
     },
     server_now: now, yemotPhone: '077-2223344', total: 5, time_limit_sec: 10, responses: [], poll: null, elimination: null,
     boom: null, mines: null, teams: null, team: null, showLeaderboard: !!lb, paused: pausedAt ? { at: pausedAt } : null,

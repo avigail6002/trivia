@@ -438,7 +438,7 @@ export function OptionCard({ o, revealed, i = 0, inert = false }) {
   const len = String(o.text || '').length;
   const long = len > 70 ? 'is-xlong' : len > 34 ? 'is-long' : len > 16 ? 'is-mid' : '';
   return (
-    <div className={`sx-opt ${b ? 'is-hot' : ''} ${inert ? 'is-inert' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
+    <div className={`sx-opt ${b ? 'is-hot' : ''} ${b && o.percent >= 100 ? 'is-full' : ''} ${inert ? 'is-inert' : ''} ${long}`} style={{ '--heat': b?.color, '--i': i }}>
       <span className="sx-opt-n">{o.n}</span>
       <span className="sx-opt-t"><bdi>{o.text}</bdi></span>
       {b && <span className="sx-opt-p"><b>{o.percent}%</b><small>{b.name}</small></span>}

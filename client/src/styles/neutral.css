@@ -1,0 +1,18 @@
+/* רקע ניטרלי (settings.backdrop): תמונה רכה במקום האש והקרח, והדיוק מוצג בזהב ואפור במקום בחום וקור */
+.sx-backdrop { position: absolute; inset: -3%; z-index: 0; pointer-events: none; background-size: cover; background-position: center; animation: sx-backdrop 48s ease-in-out infinite alternate; }
+@keyframes sx-backdrop { from { transform: translate(-1.2%, -.8%) scale(1.01); } to { transform: translate(1.2%, .8%) scale(1.05); } }
+.is-neutral { background: #0C1214; }
+.is-neutral > .sx-bg, .is-neutral > .sx-grad, .is-neutral > .sx-embers { display: none; }
+.is-neutral.sx-boom > .sx-backdrop { filter: brightness(.6); }
+.is-neutral .sx-top, .is-neutral .sx-top.is-boom { background: rgba(8,11,14,.66); box-shadow: 0 .8rem 2.4rem rgba(0,0,0,.35), inset 0 -.12rem 0 rgba(233,214,176,.4); }
+.is-neutral .sx-opt.is-hot { --heat: #7F8D93 !important; }
+.is-neutral .sx-opt.is-hot.is-full { --heat: #E9B949 !important; }
+.is-neutral .sx-opt-p small { display: none; }
+/* משחק קבוצות: מסלול נקי, והצבע היחיד הוא של הקבוצה */
+.is-neutral .sq-track-bg { background: linear-gradient(to left, rgba(8,11,14,.5), rgba(255,255,255,.12)); }
+.is-neutral .sq-track-bg::after { background: rgba(233,214,176,.8); box-shadow: none; }
+.is-neutral .sq-scale .is-cold, .is-neutral .sq-scale .is-fire { color: rgba(255,255,255,.75); }
+.is-neutral .sq-scale .is-cold i, .is-neutral .sq-scale .is-fire i { display: none; }
+/* כרטיס פתיחת פרק: הרקע נשאר ורק מתכהה */
+.is-neutral .sx-intro:not(.sx-intro-boom) { background: rgba(8,11,14,.45); }
+@media (prefers-reduced-motion: reduce) { .sx-backdrop { animation: none; } }

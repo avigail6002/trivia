@@ -1,3 +1,4 @@
+import { BACKDROPS } from '../screen/backdrops.js';
 import TagFields from '../components/TagFields.jsx';
 import SearchField from '../components/SearchField.jsx';
 import FilterMenu, { MenuRow } from '../components/FilterMenu.jsx';
@@ -117,7 +118,7 @@ export default function GameEditor({ pack = false }) {
 
   const [meta, setMeta] = useState({ status: 'draft', join_code: '' });
   const [name, setName] = useState('');
-  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, logo: '', logo_view: null, show_sec: '', options_sec: '', teams: false, team_mode: 'auto', team_who: 'all' });
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS, logo: '', logo_view: null, show_sec: '', options_sec: '', teams: false, team_mode: 'auto', team_who: 'all', backdrop: '' });
   const [timing, setTiming] = useState(null); // ברירות המחדל של המערכת לזמני ההצגה
   const [chapters, setChapters] = useState(() => [newChapter()]); // [{key, title, elim}] לפי הסדר
   const chaptersRef = useRef(chapters);
@@ -184,6 +185,7 @@ export default function GameEditor({ pack = false }) {
       if (pack) setTags(g.tags);
       const s = g.settings || {};
       setSettings({
+        backdrop: s.backdrop || '',
         eliminated_mode: s.eliminated_mode === 'out' ? 'out' : 'gallery',
         exact_bonus: s.exact_bonus ?? DEFAULT_SETTINGS.exact_bonus,
         boom_bonus: s.boom_bonus ?? DEFAULT_SETTINGS.boom_bonus,
@@ -257,6 +259,7 @@ export default function GameEditor({ pack = false }) {
     name: name.trim(),
     ...(pack ? { tags } : {}),
     settings: {
+      backdrop: settings.backdrop || '',
       eliminated_mode: settings.eliminated_mode,
       exact_bonus: Number(settings.exact_bonus) || 0,
       boom_bonus: Number(settings.boom_bonus) || 0,
@@ -946,6 +949,20 @@ export default function GameEditor({ pack = false }) {
               <button type="button" className="btn btn-outline btn-sm" onClick={resetRecommended} title="מחזיר את כל הגדרות המשחק למצב המומלץ – עם פירוט לפני שמשנים">
                 ↺ איפוס להגדרות מומלצות
               </button>
+            </div>
+
+            <div className="field">
+              <label>הרקע של מסך ההקרנה</label>
+              <div className="choice-cards backdrop-cards" role="radiogroup" aria-label="הרקע של מסך ההקרנה">
+                {[{ k: '', label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS].map((b) => (
+                  <label key={b.k} className={`choice ${settings.backdrop === b.k ? 'on' : ''}`}>
+                    <input type="radio" name="backdrop" checked={settings.backdrop === b.k} onChange={() => setSettings((st) => ({ ...st, backdrop: b.k }))} />
+                    <i className="backdrop-thumb" style={b.url ? { backgroundImage: `url(${b.url})` } : undefined} aria-hidden="true" />
+                    <b>{b.label}</b>
+                    <small>{b.desc}</small>
+                  </label>
+                ))}
+              </div>
             </div>
 
             <div className="field">

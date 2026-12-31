@@ -268,8 +268,8 @@ function RevealView({ state, sq, list, members }) {
     <div className="sq-reveal" style={{ '--lane': `${L.lane}rem`, '--gap': `${L.gap}rem`, '--msz': `${L.size}rem`, '--idw': `${idW}rem` }}>
       <RevealHead sq={sq} phase={phase} />
       <div className="sq-scale">
-        <span className="is-cold">❄ קפוא · 0%</span>
-        <span className="is-fire">100% · אש 🔥</span>
+        <span className="is-cold"><i>❄ קפוא · </i>0%</span>
+        <span className="is-fire">100%<i> · אש 🔥</i></span>
         <span className="sq-scale-pts">נקודות</span>
       </div>
       <div className="sq-lanes" style={{ height: `${areaH}rem` }}>
@@ -288,7 +288,7 @@ function RevealView({ state, sq, list, members }) {
                 {L.names && (
                   <span className="sq-lane-name">
                     <b>{s.name}</b>
-                    {sq.kind === 'choice' && t.split && <SplitBar split={t.split} heats={sq.q.options.map((o) => o.percent)} />}
+                    {sq.kind === 'choice' && t.split && <SplitBar neutral={!!state.game?.settings?.backdrop} split={t.split} heats={sq.q.options.map((o) => o.percent)} />}
                     {sq.kind !== 'choice' && <small>{t.answered}/{ms.length} ענו</small>}
                   </span>
                 )}
@@ -334,11 +334,11 @@ function RevealView({ state, sq, list, members }) {
 const at = (v, size) => `calc(${size} / 2 + ${(Math.max(0, Math.min(1, v)) * 100).toFixed(2)}% - ${Math.max(0, Math.min(1, v)).toFixed(3)} * ${size})`;
 
 // איך הקבוצה התחלקה בין התשובות (אמריקאית)
-function SplitBar({ split, heats }) {
+function SplitBar({ split, heats, neutral }) {
   const sum = split.reduce((a, b) => a + b, 0) || 1;
   return (
     <span className="sq-split">
-      {split.map((c, i) => (c ? <i key={i} style={{ flexGrow: c / sum, background: heatColor(heats[i] ?? 0) }} title={`${i + 1}: ${c}`} /> : null))}
+      {split.map((c, i) => (c ? <i key={i} style={{ flexGrow: c / sum, background: neutral ? (heats[i] >= 100 ? '#E9B949' : '#66747A') : heatColor(heats[i] ?? 0) }} title={`${i + 1}: ${c}`} /> : null))}
     </span>
   );
 }
