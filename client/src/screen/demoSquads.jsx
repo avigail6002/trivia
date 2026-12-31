@@ -59,14 +59,15 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
   const qid = opt.qid || 905;
   const no = opt.no || 5;
   const teams = opt.teams || null;
+  const INTRO = opt.intro ?? INTRO_MS;
   if (kind === 'mines') {
     const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: 1000, deck: opt.deck || MINES_DECK });
     const share = Math.round(sim.points / Math.max(1, sim.survivors.length));
     return {
-      kind, sim, liveDur: (INTRO_MS + sim.endAt - 1500) / 1000, hitDur: 1.5 + 2.6 + 9,
+      kind, sim, liveDur: (INTRO + sim.endAt - 1500) / 1000, hitDur: 1.5 + 2.6 + 9,
       gains: new Map(sim.survivors.map((id) => [id, share])), winners: sim.survivors, share,
       at(hit, stepAt, now) {
-        const boardAt = hit ? stepAt + 1500 - sim.endAt : stepAt + INTRO_MS;
+        const boardAt = hit ? stepAt + 1500 - sim.endAt : stepAt + INTRO;
         return {
           stage: 'boom', opened_at: boardAt, mines: { ...minesAt(sim, boardAt, now), ...(teams ? { teams } : {}) },
           question: { id: qid, number: no, type: 'mines', text: opt.deck?.text || BOOM_Q.mines.text, category: 'הגמר', options: [] },
@@ -83,11 +84,11 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
   const board = word ? { tiles: sim.board.tiles, length: sim.board.length, latin: sim.board.latin } : null;
   const question = { id: qid, number: no, type: 'boom', base: kind, mode: 'boom', text: Q.text, category: 'הגמר', options: [], unit: Q.unit ?? null, ...(board ? { board } : {}) };
   return {
-    kind, sim, fail, board, liveDur: (INTRO_MS + sim.hitAt - HIT_LEAD) / 1000, hitDur: 9.5,
+    kind, sim, fail, board, liveDur: (INTRO + sim.hitAt - HIT_LEAD) / 1000, hitDur: 9.5,
     gains: new Map(fail ? [] : [[winner, bonus]]), winners: fail ? [] : [winner], share: bonus,
     question,
     at(hit, stepAt, now) {
-      const startAt = hit ? stepAt + HIT_LEAD - sim.hitAt : stepAt + INTRO_MS;
+      const startAt = hit ? stepAt + HIT_LEAD - sim.hitAt : stepAt + INTRO;
       const boom = word ? wordBoomAt(sim, startAt, now, { bonus }) : numberBoomAt(sim, startAt, now, { bonus });
       return {
         stage: 'boom', opened_at: startAt, boom: { ...boom, drawn: false, ...(teams ? { teams } : {}) },

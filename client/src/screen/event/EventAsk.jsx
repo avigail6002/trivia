@@ -34,12 +34,12 @@ function Options({ options, className = '', cls, extra }) {
   );
 }
 
-// לוח האותיות: גדול, בשורה אחת, ולכל אות המקש שלה. נשאר ברור לכל אורך המענה
+// לוח האותיות: תמיד בצורת המקשים של הטלפון, גם כשהשאלה מתכווצת
 export function Letters({ tiles, used = null }) {
   const on = new Set(used || []);
   return (
     <div className={`ev-letters ${used ? 'is-done' : ''}`} dir="ltr">
-      {tiles.map((t, i) => <span key={i} className={on.has(i) ? 'is-used' : ''}><b>{t}</b><small>{i + 1}</small></span>)}
+      {tiles.map((t, i) => <span key={i} className={on.has(i) ? 'is-used' : ''}><small>{i + 1}</small><b>{t}</b></span>)}
     </div>
   );
 }
@@ -69,8 +69,9 @@ export function EventAsk({ state, left, serverNow, vp }) {
         {media && <div className="ev-media"><TimedMedia media={media} openedAt={state.opened_at} serverNow={serverNow} /></div>}
         <div className="ev-panel-t">
           <div className="ev-ask"><QuestionText q={q} text={est && ask ? `כמה אחוזים בחרו ב״${ask.text}״?` : undefined} small />{word && <Slots n={q.board?.length} latin={isLatinWord(q.board?.tiles || [])} />}</div>
-          {word ? <Letters tiles={q.board?.tiles || []} /> : q.options?.length > 0 && !est && <Options options={q.options} />}
+          {!word && q.options?.length > 0 && !est && <Options options={q.options} />}
         </div>
+        {word && <Letters tiles={q.board?.tiles || []} />}
         <div className={`ev-time ${TIMED.includes(stage) ? '' : 'is-over'}`}><TimerRing state={state} left={left} serverNow={serverNow} /></div>
       </div>
       <Race key={est ? 'e' : 'v'} list={list} vp={vp} g={colsOf(list.length, vp)} top={top} className="is-answer" level={share} num={(s) => s.answered} beads={(s, m) => answering(s.present || 0, s.answered, m.w * 0.86, m.h * 0.985)}

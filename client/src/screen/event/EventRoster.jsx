@@ -8,14 +8,15 @@ const LINE = 1.3;        // גובה שורה, ביחס לגודל האות
 const NAME_W = 6.3;      // רוחב של שם ביחס לגודל האות. שם ארוך מוקטן קצת, ומעבר לזה נחתך
 const NAME_LEN = 12;
 function rosterLayout(n, per, vp) {
-  const AREA = { w: Math.max(80, vp.w / vp.rem - 2), h: Math.max(36, vp.h / vp.rem - 16.4) };   // בין הרצועה העליונה לכפתורים שלמטה
+  const AREA = { w: Math.max(80, vp.w / vp.rem - 2), h: Math.max(36, vp.h / vp.rem - 15.4) };   // בין הרצועה העליונה לכפתורים שלמטה
   let best = null;
+  const most = n <= 8 && per <= 60 ? 2 : 8;   // עד 60 בקבוצה: תמיד שני טורי שמות, גם במסך נמוך
   // עד 8 קבוצות: טור לכל קבוצה, באותו מקום כמו בכל שאר המסכים
   for (let cols = n <= 8 ? n : 1; cols <= Math.min(n, 10); cols++) {
     const cw = AREA.w / cols;
     const ch = AREA.h / Math.ceil(n / cols);
     const head = Math.min(4.6, Math.max(2.4, ch * 0.2));
-    for (let k = 1; k <= 8; k++) {
+    for (let k = 1; k <= most; k++) {
       const rows = Math.ceil(per / k);
       const size = Math.min(2.8, (ch - head - 1.5) / rows / LINE, (cw - 1.4) / k / NAME_W);
       if (!best || size > best.size) best = { size, cols, cw, ch, head, k, rows, line: Math.min(size * 1.7, (ch - head - 1.5) / rows) };

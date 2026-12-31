@@ -9,6 +9,7 @@ const { autoName } = require('./players');
 
 const KEY = (groupId) => (groupId ? `g${groupId}` : null);   // הקבוצה במסכים
 const FINALISTS = 12;                                                 // יותר מזה לא נכנס במסך הבום: עולות הקבוצות המובילות
+const ASK_MS = 1000;            // הבום: כמה זמן השאלה מוצגת לפני שהטלפונים נפתחים
 const PICK_MS = Number(process.env.SQUAD_PICK_MS) || 11500;           // כמה זמן המסך מציג את בחירת הנציגים
 const VIEW_STAGES = ['idle', 'revealed', 'media_after', 'boom_end', 'chapter_end'];   // כאן אפשר להציג את טבלת הקבוצות
 
@@ -183,4 +184,4 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
   return { squads, squad, of: mine };
 }
 
-module.exports = { FINALISTS, PICK_MS, count, hasRoom, waiting, groupOf, choose, spoken, finalists, placed, drop, undo, zero, scoreQuestion, scoreBoom, representatives, view, KEY };
+module.exports = { FINALISTS, PICK_MS, ASK_MS, count, hasRoom, waiting, groupOf, choose, spoken, finalists, placed, drop, undo, zero, scoreQuestion, scoreBoom, representatives, view, KEY };

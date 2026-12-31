@@ -46,7 +46,8 @@ const BOOM_FIRST_LEAD_MS = Number(process.env.BOOM_FIRST_LEAD_MS) || 12000; // �
 const BOOM_DRAW_SHOW_MS = Number(process.env.BOOM_DRAW_SHOW_MS) || 10500;
 // שאלת בום: שלב show מתחיל בכרטיס "בום!" במסך, ורק אחריו מוצגת השאלה עם הטיימר (boom_show_sec)
 // כמה זמן המסך מציג את ההגרלה; במשחק מורחב – את הנציגים של הקבוצות
-const pickShowMs = (s) => (s.squads ? squads.PICK_MS : BOOM_DRAW_SHOW_MS);
+// במשחק מוסד השאלה נחשפת רק אחרי הנציגים, ושנייה אחר כך כבר עונים – כדי שלא יהיה זמן להתכונן
+const pickShowMs = (s) => (s.squads ? squads.PICK_MS + squads.ASK_MS : BOOM_DRAW_SHOW_MS);
 const BOOM_CARD_MS = Number(process.env.BOOM_CARD_MS ?? 3300);
 const BOOM_TICK_MS = 250;
 const GUESS_POINTS = 20;          // נקודות ערב לכל ניחוש של שחקן גמר שלא ניצח
@@ -393,7 +394,8 @@ function stageSec(stage, s, list, item) {
     case 'intro': return introOf(list, item)?.sec || 0;
     case 'teams': return TEAMS_SHOW_SEC > 0 ? TEAMS_SHOW_SEC : 0;
     case 'media': return mediaSec(item, 'before');
-    case 'show': if (isBoom(item)) return boomShowSec(item) > 0 ? boomShowSec(item) + boomCardMs(stage, item) / 1000 : 0;
+    case 'show': if (isBoom(item) && s.squads) return 0;   // משחק מוסד: השאלה מוצגת רק אחרי הנציגים (pickShowMs)
+      if (isBoom(item)) return boomShowSec(item) > 0 ? boomShowSec(item) + boomCardMs(stage, item) / 1000 : 0;
     // falls through
     case 'est_show': return q.show_sec ?? s.show_sec ?? flow.show_sec;
     // בשדה מוקשים options הן מאגר התשובות של הלוח – לא שלב "אפשרויות"
@@ -2300,7 +2302,7 @@ function openMines(g, ch, item, s) {
     const drawnOut = pick.mode === 'draw' && Boolean(db.prepare(`SELECT 1 FROM chapter_players
       WHERE chapter_id = ? AND eliminated_at = ? AND eliminated_reason = 'draw' LIMIT 1`).get(ch.id, no));
     const cardShown = stepsOf(s, list, item).includes('show');
-    const lead = drawnOut || s.squads ? pickShowMs(s) : cardShown ? 0 : BOOM_CARD_MS;
+    const lead = s.squads ? squads.PICK_MS : drawnOut ? pickShowMs(s) : cardShown ? 0 : BOOM_CARD_MS;
     const st = mines.open({
       qid: item.question_id, idx: item.index, cells: q.options, players,
       seed: crypto.randomInt(2 ** 31 - 1), mode: q.turn_mode, sec: q.time_limit_sec, points: q.pool, now, lead,

@@ -98,7 +98,7 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   const boomCard = useBoomCard(state, serverNow);
   const cardSeen = useRef(new Set());
   const cardKey = `${state.chapter?.number}:${state.index}`;
-  if ((stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
+  if (event || (stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
   useCues(state, { scene, phase, phaseKey, left, rootRef, music: reel?.music !== false });

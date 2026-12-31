@@ -1,5 +1,5 @@
 import { OwnLogo, QuestionText } from '../parts.jsx';
-import { Caption, MinesBoard, QuestionCard, pts, useMines } from '../MinesView.jsx';
+import { Caption, MinesBoard, pts, useMines } from '../MinesView.jsx';
 import { squadName } from '../squads.js';
 import { Columns, PER_ROW, colsOf, faceSize } from './Columns.jsx';
 import { Face, FullName, nameInside } from './EventFace.jsx';
@@ -8,13 +8,15 @@ import { Face, FullName, nameInside } from './EventFace.jsx';
 export default function EventMines({ state, serverNow, vp, finale }) {
   const x = useMines({ state, serverNow, finale });
   if (!x) return null;
-  const { m, stageRef, ph, T, P, lit, turnMs, left, leftSec, L, started, turnPid, tot, leftSafe, mode, eligible, outOf, won } = x;
+  const { m, stageRef, ph, T, P, lit, turnMs, left, leftSec, L, started, turnPid, tot, leftSafe, now, ended, mode, eligible, outOf, won } = x;
   const all = state.squads.list;
   const mine = (s) => m.players.filter((pid) => P(pid).squad?.key === s.key);
   const list = all.length > PER_ROW ? all.filter((s) => mine(s).length) : all;
   const g = colsOf(Math.max(1, list.length), vp);
   const result = ph === 'result' && m.result;
   const sv = result ? m.result.survivors : [];
+  // השאלה והתשובות נחשפות רק אחרי הנציגים והגרלת הסדר, שנייה לפני התור הראשון
+  const asked = m.log.length > 0 || ended || (m.turn_at != null && ph !== 'board' && ph !== 'order' && now >= m.turn_at - 1000);
   const alive = (s) => mine(s).some((pid) => m.alive.includes(pid));
   return (
     <div className={`mn-stage ev-stage ev-v-mines mn-ph-${ph}`} ref={stageRef}>
@@ -49,7 +51,7 @@ export default function EventMines({ state, serverNow, vp, finale }) {
         foot={(s) => { const r = mine(s); const w = sv.filter((pid) => r.includes(pid)).length; return w ? <em className="ev-plus">+{pts(m.result.share * w)}</em> : !r.length ? 'אין נציג בגמר' : null; }}
         body={(s) => {
           const r = mine(s);
-          if (!r.length || !started || ph === 'board') return null;
+          if (!r.length || !started) return null;
           const av = faceSize(g.w, r.length, result ? 13 : 8.6);
           return (
             <div className="ev-reps" style={{ '--av': `${av.toFixed(2)}rem` }}>
@@ -64,11 +66,11 @@ export default function EventMines({ state, serverNow, vp, finale }) {
                       <Face p={p} inside={av >= 6} mini size={120} />
                       {active && left != null && <><svg className={`sx-cd ${leftSec <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden><circle className="sx-cd-bg" cx="50" cy="50" r="47" /><circle className="sx-cd-fg" cx="50" cy="50" r="47" pathLength="1" style={{ strokeDashoffset: 1 - left / turnMs }} /></svg><span className={`sx-cd-n ${leftSec <= 3 ? 'is-low' : ''}`}>{leftSec}</span></>}
                       {m.mode === 'random' ? (m.turns?.[pid] ? <span className="mn-tok-badge">×{m.turns[pid]}</span> : null)
-                        : <span className="mn-tok-badge ev-turn-n" style={ph === 'order' ? { animationDelay: `${T.orderPad + i * T.orderStep}ms` } : { animation: 'none' }}>{i + 1}</span>}
+                        : <span className="mn-tok-badge ev-turn-n" style={ph === 'board' ? { visibility: 'hidden' } : ph === 'order' ? { animationDelay: `${T.orderPad + i * T.orderStep}ms` } : { animation: 'none' }}>{i + 1}</span>}
                       {won(pid) && <span className="sx-champ-crown">👑</span>}
                     </span>
                     {!(av >= 6 && nameInside(p)) && <FullName className="ev-rep-n" name={p.name} />}
-                    {!on && <small className="ev-frozen">{outOf(pid)?.timeout ? '⏱ קפא' : '❄ קפא'}</small>}
+                    {!on && <small className="ev-frozen" title="קפא">{outOf(pid)?.timeout ? '⏱' : '❄'}</small>}
                   </div>
                 );
               })}
@@ -77,19 +79,19 @@ export default function EventMines({ state, serverNow, vp, finale }) {
         }}
       />
 
-      {started && ph !== 'board' && !result && (
+      {started && !result && (
         <>
-          <aside className="ev-side is-q">{state.question && <QuestionText q={state.question} small />}</aside>
-          <MinesBoard x={x} />
+          <aside className="ev-side is-q">{asked && state.question ? <QuestionText q={state.question} small /> : <span className="ev-soon">השאלה מיד</span>}</aside>
+          <MinesBoard x={asked ? x : { ...x, tiles: x.tiles.map(() => null) }} />
           <aside className="ev-side is-pools">
             <div className="ev-pool is-fire"><small>נמצאו נכונות</small><b>{tot.safe_found}<i>/{tot.safe}</i></b></div>
             <div className="ev-pool is-ice"><small>התגלו מוקשים</small><b>{tot.mines_found}<i>/{tot.mines}</i></b></div>
             <p>{pts(m.points)} נקודות יתחלקו בין השורדים</p>
           </aside>
-          {ph === 'order' ? <div className="mn-caption is-draw">🎲 מגרילים את סדר התורות</div> : <Caption m={m} ph={ph} P={P} lit={lit} leftSafe={leftSafe} />}
+          {ph === 'board' ? <div className="mn-caption is-draw">{m.players.length} נציגים עולים לשדה</div>
+            : ph === 'order' ? <div className="mn-caption is-draw">🎲 מגרילים את סדר התורות</div> : <Caption m={m} ph={ph} P={P} lit={lit} leftSafe={leftSafe} />}
         </>
       )}
-      {ph === 'board' && <QuestionCard m={m} q={state.question} mode={mode} tot={tot} />}
       {result && (
         <div className={`ev-verdict ${sv.length ? '' : 'is-ice'}`}>
           {!sv.length ? <><b>כולם קפאו</b><span>{pts(m.points)} הנקודות נשארות בשדה</span></>

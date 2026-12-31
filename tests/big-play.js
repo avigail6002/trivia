@@ -172,7 +172,11 @@ class Phone {
   check('the best of the chapter in each group', best, h.squad.teams);
   for (const p of P) await p.send('None');   // בזמן שהמסך מציג את הנציגים
   check('no guessing while the screen shows them', !P.some((p) => p.is('boom')), P.map((p) => p.wait));
-  await sleep(1300);
+  check('the question is not shown with the representatives', !['show', 'options'].includes(h.stage), h.stage);
+  await sleep(Math.max(0, h.squad.until + 150 - Date.now()));
+  h = await host();
+  check('then the question, a second before guessing', !(h.squad?.until > h.server_now) && h.stage === 'boom' && Boolean(h.question.text) && !P.some((p) => p.is('boom')), [h.stage, h.squad?.until, h.server_now]);
+  await sleep(1600);
   for (const p of P) await p.send('None');
   const up = P.filter((p) => p.is('boom'));
   check('only the representatives guess', up.length === 3 && up.every((p) => p.heard(/נבחרתם לייצג את הקבוצה/)) && P.some((p) => p.heard(/נציג אחד מכל קבוצה/)), P.map((p) => [p.wait, p.said.slice(-3)]));

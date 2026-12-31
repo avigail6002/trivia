@@ -114,7 +114,7 @@ function buildGame(data, count) {
       const order = list.map((_, t) => t).sort((a, b) => cum[c][b] - cum[c][a] || a - b).slice(0, 12);   // יותר מ-12 קבוצות: עולות המובילות
       const up = order.flatMap((t) => picks[t]);
       const win = order[Math.min(1, order.length - 1)];
-      const bm = makeBoom(def.boom, up, picks[win][0], seed + 900 + n * 17, 500, { q: def, deck: def.deck, qid: 900 + n, no: n + 1 });
+      const bm = makeBoom(def.boom, up, picks[win][0], seed + 900 + n * 17, 500, { q: def, deck: def.deck, qid: 900 + n, no: n + 1, intro: def.boom === 'mines' ? 0 : 1000 });
       const teamOf = new Map(players.map((p) => [p.id, p.t]));
       const after = [...cum[c]];
       const pAfter = new Map(pts[c]);

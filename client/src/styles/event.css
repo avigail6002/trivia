@@ -63,9 +63,6 @@
 .ev-strip.is-line b { font-family: var(--head); font-size: 3.4rem; font-weight: 900; color: #fff; }
 .ev-strip.is-win b { font-size: 4.4rem; color: #fff; animation: sx-pop .6s cubic-bezier(.3,.7,.4,1.4) both; }
 .ev-root .sq-rhead { top: 12rem; height: 9.6rem; border-radius: 2.2rem; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.09); }
-.ev-pad { flex: none; display: flex; gap: .4rem; }
-.ev-pad > span { width: 4rem; display: flex; flex-direction: column; align-items: center; border-radius: .9rem; background: rgba(255,255,255,.1); line-height: 1.15; padding: .2rem 0 .4rem; }
-.ev-pad small { font-size: 1.8rem; font-weight: 900; color: #FFD27A; } .ev-pad b { font-family: var(--head); font-size: 3.2rem; font-weight: 900; color: #fff; }
 .ev-pad .is-gone { opacity: .3; } .ev-pad .is-word { background: linear-gradient(180deg, #FFE9A8, #F2C14E); } .ev-pad .is-word * { color: #1B2A41; }
 
 /* הטיימר שלפני המענה – מעל שמות הקבוצות */
@@ -108,7 +105,7 @@
 .is-mines .ev-rep { gap: .2rem; position: relative; }
 .is-mines .ev-col.is-turn { box-shadow: inset 0 0 0 .2rem rgba(255,255,255,.85), 0 0 4rem color-mix(in srgb, var(--sq) 50%, transparent); }
 .is-mines .ev-rep.is-turn { translate: 0 0; }
-.is-mines .ev-frozen { position: absolute; bottom: -.2rem; padding: 0 .8rem; border-radius: 1rem; background: #DDF3FF; color: #0B2A4A; }
+.is-mines .ev-frozen { position: absolute; z-index: 6; top: 0; left: calc(50% + var(--av) * .22); width: 3rem; height: 3rem; display: grid; place-items: center; font-size: 1.9rem; border-radius: 50%; background: #DDF3FF; color: #0B2A4A; }
 .is-mines .ev-turn-n { min-width: 3rem; height: 3rem; border-radius: 1.5rem; font-size: 1.9rem; animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.5) both; }
 .ev-side { position: absolute; z-index: 4; top: 12.4rem; height: 28.8rem; width: 23.6rem; display: flex; flex-direction: column; justify-content: center; gap: 1.4rem; padding: 1.6rem; border-radius: 1.8rem; background: rgba(24,33,48,.88); border: 1px solid rgba(255,255,255,.09); color: #fff; }
 .ev-side.is-q { right: 1.6rem; } .ev-side.is-pools { left: 1.6rem; }
@@ -275,12 +272,21 @@
 .is-told .is-no { opacity: .3; } .is-lit .is-ok { color: var(--ok); } .is-lit .is-ok > i { background: var(--ok); color: #2A2110; } .is-lit .is-ok > span b { color: var(--ok); } .is-lit .is-ok u { overflow: visible; } .is-lit .is-ok u::after { background: linear-gradient(270deg, #FFF0C2, var(--ok)); box-shadow: 0 0 5rem rgba(255,205,110,.75); } .is-lit .ev-row-t { transition: scale .6s var(--ease); transform-origin: 100% 50%; } .is-lit .is-ok .ev-row-t { scale: 1.12; } .is-lit .is-ok em { margin-inline-start: 3rem; }
 
 /* ---------- ניחוש מילה: האותיות והמקשים גדולים וברורים כל הזמן ---------- */
-.is-word .ev-ask { display: flex; align-items: center; justify-content: space-between; gap: 3rem; } .is-word .ev-ask .sx-qtext { flex: 1; }
+.is-word .ev-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 2.4rem; }
 .ev-slots { flex: none; display: flex; gap: .6rem; } .ev-slots span { width: 4.4rem; height: 5.2rem; display: grid; place-items: center; border-radius: 1rem; background: rgba(255,255,255,.1); border-bottom: .25rem solid rgba(255,255,255,.55); font-family: var(--head); font-size: 3.8rem; font-weight: 800; color: #fff; }
 .ev-panel:not(.is-in) .ev-slots span { width: 6.4rem; height: 7.6rem; font-size: 5.6rem; } .ev-slots .is-on { color: var(--ok); border-color: var(--ok); animation: ev-in .6s calc(var(--i) * 90ms) var(--ease) both; }
-.ev-letters { display: flex; gap: 1rem; justify-content: center; }
-.ev-letters span { flex: 1; max-width: 12rem; display: flex; flex-direction: column; align-items: center; padding: .9rem 0 .8rem; border-radius: 1.8rem; background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.08)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-.ev-letters b { font-family: var(--head); font-size: 7rem; font-weight: 800; line-height: 1.02; color: #fff; } .ev-letters small { min-width: 4.4rem; margin-top: .4rem; padding: .1rem 0; text-align: center; border-radius: 2rem; background: #fff; color: #18202C; font-size: 3.1rem; font-weight: 800; line-height: 1.2; }
+.ev-letters, .ev-pad { flex: none; display: grid; grid-template-columns: repeat(3, 11.6rem); grid-auto-rows: 6rem; gap: .7rem; }
+.ev-letters span, .ev-pad > span { display: flex; align-items: center; justify-content: center; gap: 1.3rem; border-radius: 1.6rem; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.1)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.ev-letters b, .ev-pad b { font-family: var(--head); font-size: 5.2rem; font-weight: 800; line-height: 1; color: #fff; } .ev-letters small, .ev-pad small { width: 3.6rem; height: 3.6rem; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #18202C; font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.ev-panel.is-in .ev-letters { transform-origin: 50% 0; animation: ev-shrink .85s .04s var(--ease) both; }
+/* בום מילה: אותם מקשים, בתוך הרצועה */
+.ev-v-boom.is-word .ev-strip { height: 14.6rem; } .ev-pad { grid-template-columns: repeat(3, 8.6rem); grid-auto-rows: 3.9rem; gap: .5rem; } .ev-pad > span { width: auto; gap: .9rem; border-radius: 1.1rem; } .ev-pad b { font-size: 3.5rem; } .ev-pad small { width: 2.6rem; height: 2.6rem; font-size: 1.9rem; }
+.ev-soon { text-align: center; font-size: 2.6rem; font-weight: 700; color: rgba(255,255,255,.55); }
+.ev-side.is-q .sx-qtext { text-wrap: pretty; }
+.is-mines .sx-cd-n { display: none; }   /* הזמן כתוב למעלה, ועל הנציג נשארת הטבעת */
+/* השאלה של הבום מוצגת שנייה לפני שעונים: נכנסת כולה מהר */
+.ev-v-boom .ev-strip .sx-qtext span, .ev-side.is-q .sx-qtext span { animation-duration: .3s; animation-delay: calc(var(--i) * 15ms); }
+.ev-v-mines .mn-board .mn-tile { animation-duration: .4s; animation-delay: calc(var(--i) * 25ms); }
 
 /* הנציגים והבום: אותו חלון קבוצה למטה */
 .ev-v-pick .ev-cols { --top: 21rem; }
