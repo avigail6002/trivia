@@ -2,7 +2,7 @@ import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
 import { hash01, nameVariants } from './heat.js';
 import { TeamBadge } from './teamBadge.jsx';
-import { SquadBadge } from './SquadBadge.jsx';
+import { Face, FullName, nameInside } from './SquadBadge.jsx';
 
 // שכבת השחקנים המרחפים. כל שחקן הוא אלמנט קבוע (לפי id) שמיקומו נקבע ב-transform,
 // ולכן כל שינוי מיקום (מגש -> ניקוד בשאלה -> קו הקרח -> יציע) הוא מעבר CSS חלק על ה-GPU.
@@ -30,6 +30,7 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
     '--fx': `${((h - 0.5) * 16).toFixed(1)}rem`,
     '--fr': `${((h - 0.5) * 70).toFixed(0)}deg`,
   };
+  const inside = av >= 7 && name;   // משחק קבוצות: השם בתוך העיגול (אלוף שמוצג בגדול – השם מתחתיו)
   if (dur) style.transitionDuration = `${dur}ms`;
   if (nw) style['--nw'] = `${nw.toFixed(2)}rem`;
   return (
@@ -38,12 +39,12 @@ function Floater({ p, x, y, av = 5, k = 1, cls = '', delay = 0, dur, z, badge, t
       <div className="sx-ft-act" style={{ scale: String(k), transitionDelay: `${delay}ms` }}>
         <div className="sx-ft-bob">
           <span className="sx-tok-av">
-            <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />
+            {p.squad ? <Face p={p} inside={inside} mini /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={48} />}
             {badge}
-            <TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini />
+            <TeamBadge team={p.team} mini />
             {extra}
           </span>
-          {name && <FitText className="sx-ft-name" min={0.6} variants={nameVariants(p.name)} fitKey={nw} />}
+          {name && p.squad ? !(inside && nameInside(p)) && <FullName className="sx-ft-name" name={p.name} /> : name && <FitText className="sx-ft-name" min={0.6} variants={nameVariants(p.name)} fitKey={nw} />}
           {tag}
         </div>
       </div>

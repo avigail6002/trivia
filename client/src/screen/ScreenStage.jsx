@@ -17,7 +17,7 @@ import SquadStage from './SquadViews.jsx';
 import TeamView, { teamLead } from './TeamView.jsx';
 import { isTeamType, TeamChapterStrip } from './fireice.jsx';
 import { TeamBadge } from './teamBadge.jsx';
-import { SquadBadge } from './SquadBadge.jsx';
+import { Face } from './SquadBadge.jsx';
 import DrawShow from './DrawShow.jsx';
 import { GoFlash, IntroScene, PRE_STAGES, PreTicker, hasPreTimer, useBoomCard, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
@@ -253,7 +253,7 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
-          <span className="fi-avwrap"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} /><TeamBadge team={p.team} mini /><SquadBadge squad={p.squad} mini /></span>
+          <span className="fi-avwrap">{p.squad ? <Face p={p} inside={false} mini size={35} /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} />}<TeamBadge team={p.team} mini /></span>
           <FitText as="b" min={0.7} variants={nameVariants(p.name)} />
           <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>

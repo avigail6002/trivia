@@ -671,10 +671,54 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
 .sq-intro-logos.is-many .sq-logo { --lg: 4.4rem; }
 .sq-bars.is-c3 .sq-bar-crown { display: none; }
 .sq-card-t > b em { font-style: normal; opacity: .6; }
-.sq-roster.is-small .sq-card header { flex: 1; height: auto; }
+.sq-roster.is-small .sq-card header { height: calc(var(--head)); }
 .sq-roster.is-small .sq-card header .sq-logo { --lg: min(5rem, calc(var(--ch) * .56)); }
 .sq-roster.is-small .sq-card-t > b { font-size: min(2.2rem, calc(var(--cw) * .115)); }
 .sq-roster.is-small .sq-card-t > span { white-space: nowrap; font-size: 1.5rem; }
 .sq-roster.is-small .sq-card-t > span b { font-size: 1.9rem; }
-.sq-roster.is-small .sq-card-body { display: none; }
+.sq-roster.is-small .sq-card-body { padding: 0 .8rem; }
+.sq-roster.is-small .sq-card-t { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.sq-roster.is-small .sq-card-t > span { font-size: 0; }
+.sq-roster.is-small .sq-card header { gap: .6rem; padding: 0 .8rem; }
+.sq-roster.is-small .sq-card header .sq-logo { --lg: 3.2rem; }
 .sq-pick-grid.is-many .sq-pslot small { display: none; }
+
+/* שמות מלאים, לקריאה מסוף האולם */
+.sq-names { width: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-content: start; gap: 0 1rem; animation: sq-names-in .5s ease-out both; }
+.sq-names > span { min-width: 0; font-size: var(--fs); font-weight: 700; line-height: 1.28; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+@keyframes sq-names-in { from { opacity: 0; } }
+.sq-card-body { padding: .3rem 1.2rem .6rem; }
+.sq-full { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.sq-full > i { font-style: normal; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-ft.is-boom .sx-ft-name.sq-full { max-width: min(calc(var(--av) + 3.8rem), var(--nw, 100rem)); padding: .1rem .3rem; font-size: clamp(1.75rem, calc(var(--av) * .32), 2.5rem); border-radius: 1rem; }
+.mn-tok .sx-ft-name.sq-full { font-size: max(1.8rem, calc(var(--av) * .28)); border-radius: 1rem; }
+.wb-pl-name.sq-full { font-size: 2rem; border-radius: 1rem; }
+.mn-order-p .sq-full { font-size: 2rem; }
+.sq-pslot-n { font-size: max(2.2rem, min(3rem, calc(var(--av) * .34))); }
+.sq-pcard header b { font-size: min(2.6rem, max(1.9rem, calc(var(--cw) * .09))); }
+.sq-pslot small { font-size: 1.7rem; }
+.sq-fin { width: calc(var(--fav) + 4.6rem); }
+.sq-fin-n { font-size: max(2.2rem, min(3.2rem, calc(var(--fav) * .28))); }
+.sq-bb-name { flex: 1.9 1 0; min-width: 0; font-size: min(1.9rem, max(1.5rem, calc(var(--h) * .44))); font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sq-bb-name.is-out { opacity: .5; }
+.sq-bb-row:has(.sq-bb-name) .sq-bb-bar { flex: .5 1 0; }
+.sq-podium-mem { width: 104rem; max-width: 104rem; }
+
+/* השם המלא בתוך העיגול */
+.sx-root .sq-face { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 0; overflow: hidden; border-radius: 50%; line-height: 1.02; }
+.sq-face:not(.is-mark) { background: linear-gradient(135deg, #A9D6F5, #F6EFE2 50%, #FFC58A); color: #14233F; }
+.sq-face > i { font-style: normal; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.sq-face.is-mark { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sq) 75%, #fff), var(--sq) 70%); color: #fff; }
+.sq-face.is-mark .sq-num { font-family: var(--head); font-size: calc(var(--av) * .5); line-height: 1; }
+.sq-face.is-mark .sq-img { width: 100%; height: 100%; object-fit: cover; }
+.sq-pcard.is-solo .sq-pslot { --av: min(calc(var(--ch) * .5), calc(var(--cw) * .6), 15rem); }
+.sq-pcard.is-solo .sq-pslot-star { left: auto; right: -.4rem; }
+.sq-pick-grid.is-many .sq-pslot-star { top: -2.6rem; left: 50%; translate: -50% 0; }
+.sq-face ~ .sq-badge { top: -9%; left: -9%; width: calc(var(--av) * .3); height: calc(var(--av) * .3); font-size: calc(var(--av) * .17); }
+.mn-tok-av .sq-face ~ .sq-badge { top: auto; bottom: -9%; }
+.sq-fin:has(.sq-face) { width: var(--fav); }
+.sq-pick-grid.is-many .sq-pslot-av:has(.sq-face) { display: none; }
+.mn-order-p:has(.sq-face) { --av: 11.5rem; }
+.mn-result.is-some .mn-result-p:has(.sq-face) { --av: 11rem; }
+.wb-pl .wb-pl-in:has(.sq-face:not(.is-mark)) { gap: 1rem; }
+.sq-pcard.is-solo .sq-pslot-av:has(.sq-face) { margin-bottom: 1rem; }

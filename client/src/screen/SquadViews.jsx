@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
-import { bandOf, hash01, heatColor, nameVariants } from './heat.js';
+import { bandOf, hash01, heatColor } from './heat.js';
 import { CountUp, useNow, usePhase } from './hooks.js';
 import { OptionCard, OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
-import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
-import { bestGrid, fmtPts, laneLayout, rosterCell, squadName, squadMark } from './squads.js';
+import { Face, FullName, nameInside, SquadLogo } from './SquadBadge.jsx';
+import { bestGrid, fmtPts, laneLayout, squadName, squadMark } from './squads.js';
 import '../styles/squads.css';
 
 // ===== מסכי "משחק קבוצות" (state.squad – הסצנה הנוכחית, state.squads – הקבוצות והניקוד) =====
@@ -144,13 +144,43 @@ function SquadRibbon({ list }) {
 }
 
 // ---------- לובי / הצגת הקבוצות ----------
+// שמות מלאים בגודל שנקרא מסוף האולם. כשאין מקום לכולם – מתחלפים בדפים. בזמן ההצטרפות, מי שנכנס עכשיו מופיע מיד
+const BIG_NAME = 3.4;
+const NAME = 2.4;
+const SMALL_NAME = 2.1;
+const JOINED_MS = 3500;
+function namesGrid(n, w, h) {
+  const at = (size) => ({ size, cols: Math.max(1, Math.floor(w / (size * 6.4))), rows: Math.max(1, Math.floor(h / (size * 1.28))) });
+  for (let s = BIG_NAME; s >= NAME; s -= 0.2) { const g = at(s); if (g.cols * g.rows >= n) return g; }
+  const g = at(NAME);
+  return n > g.cols * g.rows * 6 ? at(SMALL_NAME) : g;
+}
+function Names({ people, w, h, joining = false, ms = 4500 }) {
+  const n = people.length;
+  const g = namesGrid(n, w, h);
+  const size = g.cols * g.rows;
+  const pages = Math.ceil(n / size) || 1;
+  const now = useNow(500, pages > 1);
+  const last = useRef({ n, at: 0 });
+  if (last.current.n !== n) last.current = { n, at: Date.now() };
+  const start = useRef(Date.now());
+  const fresh = joining && now - last.current.at < JOINED_MS;
+  const page = fresh ? pages - 1 : Math.floor((now - start.current) / ms) % pages;
+  const from = fresh ? Math.max(0, n - size) : Math.max(0, page) * size;
+  return (
+    <div key={fresh ? 'new' : from} className="sq-names" style={{ '--n': g.cols, '--fs': `${g.size}rem` }}>
+      {people.slice(from, from + size).map((p) => <span key={p.id} title={p.name}>{p.name}</span>)}
+    </div>
+  );
+}
+
 function RosterView({ state, sq, list, members }) {
   const n = list.length;
   const per = Math.max(1, sq.per || 1);
   const small = n > 12;   // הרבה קבוצות: שם ומספר השחקנים בלבד
   const g = bestGrid(n, 116.8, sq.joining ? 44.8 : 49.6, small ? 2.5 : per > 20 ? 1.5 : 1.6, small ? 6 : undefined);
-  const head = Math.min(7.2, Math.max(4.6, g.h * 0.24));
-  const cell = rosterCell(per, g.w - 4.4, g.h - head - 3.4);
+  if (!small) g.w = 116.8 / g.cols;   // על כל הרוחב: יותר מקום לשמות
+  const head = small ? g.h - 3.7 : Math.min(6, Math.max(4.4, g.h * 0.22));
   const joined = state.players.length;
   const last = useRef(joined);
   useEffect(() => {
@@ -158,7 +188,7 @@ function RosterView({ state, sq, list, members }) {
     last.current = joined;
   }, [joined]);
   return (
-    <div className={`sq-roster ${small ? 'is-small' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem`, '--cell': `${cell}rem` }}>
+    <div className={`sq-roster ${small ? 'is-small' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem` }}>
       {sq.joining && (
         <div className="sq-join">
           {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
@@ -179,11 +209,7 @@ function RosterView({ state, sq, list, members }) {
                 </div>
               </header>
               <div className="sq-card-body">
-                {!small && ms.map((p) => (
-                  <span key={p.id} className="sq-mem" title={p.name}>
-                    <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} />
-                  </span>
-                ))}
+                <Names people={ms} w={g.w - (small ? 2.4 : 3.4)} h={small ? 3.1 : g.h - head - 2.3} joining={sq.joining} ms={small ? 2500 : 4500} />
               </div>
             </section>
           );
@@ -481,7 +507,7 @@ function TableView({ state, sq, list }) {
       </div>
       {hero && heroP && (
         <div className="sq-hero" style={{ '--sq': heroP.squad?.color }}>
-          <span className="sq-hero-av"><Avatar avatar={heroP.avatar || {}} name={heroP.name} className="sx-av" size={120} /><SquadBadge squad={heroP.squad} /></span>
+          <span className="sq-hero-av"><Face p={heroP} inside={false} size={120} /></span>
           <div className="sq-hero-t">
             <small>{hero.label}</small>
             <b>{heroP.name}</b>
@@ -548,7 +574,7 @@ function PickView({ state, sq, list, members, serverNow }) {
   }, [settled, n]);
   useEffect(() => { if (row) sound.play('boomIntro'); }, [row]);
   const finalists = sq.finalists.map((id) => pmap.get(id)).filter(Boolean);
-  const fav = finalists.length <= 4 ? 13 : finalists.length <= 8 ? 10 : finalists.length <= 12 ? 8 : 6.6;
+  const fav = finalists.length <= 4 ? 16 : finalists.length <= 8 ? 14 : finalists.length <= 12 ? 12 : 8;
   return (
     <div className={`sq-pick ${row ? 'is-row' : ''}`}>
       <div className="sq-pick-sub">{PICK_SUB[sq.mode](sq.x, n < all ? n : 0)}</div>
@@ -559,7 +585,7 @@ function PickView({ state, sq, list, members, serverNow }) {
             const ms = members.get(s.key) || [];
             const done = el >= settle(i);
             return (
-              <section key={s.key} className={`sq-pcard ${done ? 'is-done' : ''}`} style={{ '--sq': s.color }}>
+              <section key={s.key} className={`sq-pcard ${done ? 'is-done' : ''} ${n <= 9 && t.picked.length === 1 ? 'is-solo' : ''}`} style={{ '--sq': s.color }}>
                 <header><SquadLogo squad={s} /><b>{s.name}</b></header>
                 <div className="sq-pslots" style={{ '--x': t.picked.length }}>
                   {t.picked.map((pid, j) => {
@@ -567,8 +593,8 @@ function PickView({ state, sq, list, members, serverNow }) {
                     if (!done && sq.mode === 'draw' && ms.length) p = ms[(roll * 7 + j * 3 + i * 5) % ms.length];
                     return (
                       <div key={j} className={`sq-pslot ${done ? 'is-in' : ''}`}>
-                        <span className="sq-pslot-av"><Avatar avatar={p?.avatar || {}} name={p?.name || ''} className="sx-av" size={64} /></span>
-                        <FitText className="sq-pslot-n" min={0.6} variants={nameVariants(p?.name || '')} />
+                        <span className="sq-pslot-av"><Face p={{ ...p, squad: s }} mini /></span>
+                        {(n > 9 || t.picked.length > 1 || !nameInside({ ...p, squad: s })) && <FitText className="sq-pslot-n" min={0.75}>{p?.name || ''}</FitText>}
                         {sq.mode === 'best' && t.scores && <small>{fmtPts(t.scores[j])} נק׳ בפרק</small>}
                         {sq.mode === 'list' && done && <small>✓ נבחר/ה</small>}
                         {done && <span className="sq-pslot-star">{sq.mode === 'draw' ? '🎲' : sq.mode === 'best' ? '⭐' : '✓'}</span>}
@@ -587,8 +613,8 @@ function PickView({ state, sq, list, members, serverNow }) {
           <div className="sq-frow-list">
             {finalists.map((p, i) => (
               <div key={p.id} className="sq-fin" style={{ '--d': `${i * 90}ms`, '--sq': p.squad?.color }}>
-                <span className="sq-fin-av"><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={120} /><SquadBadge squad={p.squad} /></span>
-                <FitText className="sq-fin-n" min={0.6} variants={nameVariants(p.name)} />
+                <span className="sq-fin-av"><Face p={p} size={120} /></span>
+                {!nameInside(p) && <FullName className="sq-fin-n" name={p.name} />}
               </div>
             ))}
           </div>
@@ -610,7 +636,6 @@ function PodiumView({ state, sq, list, members }) {
     if (phase === 3) { sound.play('fanfare'); confetti({ x: 0.5, y: 0.35, count: 220, spread: 120 }); setTimeout(() => confetti({ rain: true, count: 180 }), 700); }
   }, [phase, third]);
   const team = first ? members.get(first.key) || [] : [];
-  const shown = team.slice(0, 27);           // שורה אחת
   const many = rest.length > 5;              // הרבה קבוצות – בימה נמוכה יותר ומקום לשתי שורות למטה
   const block = (s, place, h, ph) => (s ? (
     <div className={`sq-pod is-p${place} ${phase >= ph ? 'is-in' : ''}`} style={{ '--sq': s.color, '--h': `${h}rem` }}>
@@ -631,8 +656,7 @@ function PodiumView({ state, sq, list, members }) {
         <div className="sq-podium-team" style={{ '--sq': first.color }}>
           <span>🏆 {sq.title || `${squadName(first)} ניצחה בערב!`}</span>
           <div className="sq-podium-mem">
-            {shown.map((p, i) => <span key={p.id} style={{ '--d': `${i * 40}ms` }}><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={40} /></span>)}
-            {team.length > shown.length && <em>+{team.length - shown.length}</em>}
+            <Names people={team} w={104} h={3.6} ms={3200} />
           </div>
         </div>
       )}

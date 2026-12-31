@@ -4,7 +4,7 @@ import Avatar from '../components/Avatar.jsx';
 import { OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
-import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
+import { Face, FullName, nameInside, SquadLogo } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/mines.css';
 
@@ -18,7 +18,7 @@ import '../styles/mines.css';
 const GRACE = 3000;   // השרת מוסיף 3 שניות חסד לדדליין – הטבעת מציגה את זמן התור של הטלפון
 const DEF_TIMING = { board: 2600, orderPad: 1300, orderStep: 320, draw: 2600, gap: 700, press: 1400, safe: 1700, mine: 3200, clear: 2600 };
 const pts = (x) => Math.round(Number(x) || 0).toLocaleString('he-IL');
-const firstName = (p) => String(p?.name || '').split(' ')[0];
+const firstName = (p) => (p?.squad ? p.name : String(p?.name || '').split(' ')[0]);   // משחק קבוצות – שם מלא
 const riskColor = (r) => (r < 0.2 ? '#B8F1FF' : r < 0.35 ? '#7FD6FF' : r < 0.5 ? '#3EC5FF' : '#1A5CFF');
 const MODE = { order: { icon: '🔢', label: 'תורות לפי הסדר' }, random: { icon: '🎲', label: 'הגרלה בכל תור' } };
 
@@ -57,8 +57,9 @@ function drawLitOf(m, now) {
 }
 
 // גודל האייקונים בשורת המתמודדים לפי מספרם
-function rowSize(n) {
+function rowSize(n, squads) {
   const slot = Math.min(13, 69 / Math.max(1, n));
+  if (squads && n <= 8) return { slot, av: Math.min(10, slot * 0.8) };   // השם בתוך העיגול
   return { slot, av: Math.min(7, slot * 0.64) };
 }
 
@@ -167,7 +168,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
   const leftMines = tot.mines - tot.mines_found;
   const risk = leftSafe + leftMines ? leftMines / (leftSafe + leftMines) : 0;
   const mode = MODE[m.mode] || MODE.order;
-  const { slot: rowSlot, av } = rowSize(m.players.length || 1);
+  const { slot: rowSlot, av } = rowSize(m.players.length || 1, !!state.squads);
   const eligible = ph === 'draw' && m.eligible ? new Set(m.eligible) : null;
   const outOf = (pid) => [...m.log].reverse().find((e) => e.pid === pid && !e.ok) || null;
   const won = (pid) => ph === 'result' && m.result?.survivors.includes(pid);
@@ -275,8 +276,8 @@ export default function MinesView({ state, serverNow, finale = false }) {
             return (
               <div key={pid} className={cls} style={{ '--d': `${i * 50}ms` }}>
                 <div className="mn-tok-av">
-                  <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
-                  <SquadBadge squad={p.squad} mini /><TeamBadge team={p.team} mini />
+                  {p.squad ? <Face p={p} inside={av >= 7} mini /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />}
+                  <TeamBadge team={p.team} mini />
                   {active && left != null && (
                     <>
                       <svg className={`sx-cd ${leftSec <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden>
@@ -290,7 +291,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
                     ? (m.turns?.[pid] ? <span className="mn-tok-badge" title="כמה פעמים היה בתור">×{m.turns[pid]}</span> : null)
                     : <span className="mn-tok-badge">{i + 1}</span>}
                 </div>
-                <span className="sx-ft-name">{firstName(p)}</span>
+                {p.squad ? !(av >= 7 && nameInside(p)) && <FullName className="sx-ft-name" name={p.name} /> : <span className="sx-ft-name">{firstName(p)}</span>}
                 {!m.alive.includes(pid) ? <span className="sx-ft-tag mn-tag-ice">{o?.timeout ? '⏱ קפא' : '❄ קפא'}</span>
                   : won(pid) ? <span className="sx-ft-tag is-fire"><b dir="ltr">+{pts(m.result.share)}</b></span> : null}
               </div>
@@ -325,7 +326,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
               {m.log.map((e, i) => ({ e, key: i + 1 })).filter(({ e }) => !(ph === 'press' && e === m.log[m.log.length - 1] && L && !L.timeout))
                 .reverse().map(({ e, key }) => (
                   <li key={key} className={e.ok ? 'is-fire' : 'is-ice'}>
-                    <span className="mn-log-av"><Avatar avatar={P(e.pid).avatar || {}} name={P(e.pid).name} className="sx-av" size={30} /></span>
+                    <span className="mn-log-av">{P(e.pid).squad ? <Face p={P(e.pid)} inside={false} mini size={30} /> : <Avatar avatar={P(e.pid).avatar || {}} name={P(e.pid).name} className="sx-av" size={30} />}</span>
                     <span className="mn-log-t">
                       <b>{e.timeout ? 'לא הקיש בזמן' : e.text}</b>
                       <small>{firstName(P(e.pid))}{!e.ok && e.why ? ` · ${e.why}` : ''}</small>
@@ -419,8 +420,8 @@ function OrderDraw({ m, P, T }) {
           {m.players.map((pid, i) => (
             <div key={pid} className="mn-order-p" style={{ '--d': `${T.orderPad + i * T.orderStep}ms` }}>
               <span className="mn-order-n">{i + 1}</span>
-              <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} /><SquadBadge squad={P(pid).squad} mini /><TeamBadge team={P(pid).team} mini /></span>
-              <b>{firstName(P(pid))}</b>
+              <span className="sq-avw"><Face p={P(pid)} mini size={80} /><TeamBadge team={P(pid).team} mini /></span>
+              {!nameInside(P(pid)) && <b><FullName name={firstName(P(pid))} /></b>}
             </div>
           ))}
         </div>
@@ -455,8 +456,8 @@ function Result({ result, points, final, P }) {
         {survivors.map((pid, i) => (
           <div key={pid} className="mn-result-p" style={{ '--d': `${0.3 + i * 0.15}s` }}>
             {(n === 1 || final) && <span className="mn-crown">👑</span>}
-            <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /><TeamBadge team={P(pid).team} /></span>
-            <b>{P(pid).name}</b>
+            <span className="sq-avw"><Face p={P(pid)} inside={n <= 8} size={120} /><TeamBadge team={P(pid).team} /></span>
+            {!(n <= 8 && nameInside(P(pid))) && <b>{P(pid).name}</b>}
             <span className="mn-result-pts" dir="ltr">+{pts(share)}</span>
             {P(pid).squad && <small className="sq-mres-team">ל{squadName(P(pid).squad)} {squadMark(P(pid).squad)}</small>}
           </div>
