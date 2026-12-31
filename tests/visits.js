@@ -1,4 +1,4 @@
-// בדיקת מונה הכניסות לאתר (services/visits.js) – מסד זמני ופורט 3969
+// בדיקת מונה הכניסות לאתר (services/visits.js) – מסד זמני ופורט 4015
 // הפעלה: node tests/visits.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3969;
+const PORT = 4015;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-visits-'));
 const DB = path.join(TMP, 't.db');

@@ -1,12 +1,12 @@
 // רישום שחקנים מראש למשחק, שיוך לכמה משחקים ומחיקה מרובה.
-// מסד זמני ופורט 3978 – לא נוגע במסד האמיתי. הפעלה: node tests/roster.js
+// מסד זמני ופורט 4011 – לא נוגע במסד האמיתי. הפעלה: node tests/roster.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3978;
+const PORT = 4011;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-roster-'));
 const ENV = {

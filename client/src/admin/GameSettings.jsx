@@ -1,5 +1,5 @@
 // ההגדרות שמשותפות למשחק רגיל (admin/GameEditor.jsx) ולמשחק מורחב (big/Settings.jsx): השדות, הקריאה, השמירה והבדיקה
-import { BACKDROPS } from '../screen/backdrops.js';
+import { BACKDROPS, FIRE_ICE } from '../screen/backdrops.js';
 import { DEFAULT_SETTINGS } from './heat.js';
 
 // settings מהשרת → ערכי הטופס
@@ -45,7 +45,7 @@ export function BackdropPick({ value, onChange, more = [], children }) {
     <div className="field">
       <label>הרקע של מסך ההקרנה</label>
       <div className="choice-cards backdrop-cards" role="radiogroup" aria-label="הרקע של מסך ההקרנה">
-        {[{ k: '', label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS, ...more].map((b) => (
+        {[{ k: '', url: FIRE_ICE, label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS, ...more].map((b) => (
           <label key={b.k} className={`choice ${value === b.k ? 'on' : ''}`}>
             <input type="radio" name="backdrop" checked={value === b.k} onChange={() => onChange(b.k)} />
             <i className="backdrop-thumb" style={b.url ? { backgroundImage: `url(${b.url})` } : undefined} aria-hidden="true" />

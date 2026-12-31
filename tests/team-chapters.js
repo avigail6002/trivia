@@ -1,13 +1,13 @@
 // בדיקת פרק קבוצתי ומשחק משולב (docs/SPEC-modes.md סעיף 9):
 // פרק 1 אישי, פרק 2 קבוצתי – אמריקאית ומספר בניקוד ממוצע לקבוצה, בלי הדחות, ובסוף בום עם שחקן אחד מכל קבוצה.
 // טבלת הערב: בפרק הקבוצתי כל מי שענה מקבל את ציון הקבוצה (ולא את הנקודות האישיות); מנצח הבום – בונוס אישי + סבב לקבוצה.
-// שמירה: team_chapters רק במשחק עם קבוצות; boom_finalists = 'all'. השרת רץ בתוך תהליך הבדיקה (פורט 3987).
+// שמירה: team_chapters רק במשחק עם קבוצות; boom_finalists = 'all'. השרת רץ בתוך תהליך הבדיקה (פורט 4013).
 // הפעלה: node tests/team-chapters.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PORT = 3987;
+const PORT = 4013;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-tch-'));
 Object.assign(process.env, {

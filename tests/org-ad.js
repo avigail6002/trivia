@@ -1,11 +1,11 @@
-// הפרסומת למוסדות, המאמר שלה, וטעינת סוף היומן בלבד בהפעלה. מסד זמני ופורט 3987
+// הפרסומת למוסדות, המאמר שלה, וטעינת סוף היומן בלבד בהפעלה. מסד זמני ופורט 3988
 // הפעלה: node tests/org-ad.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const PORT = 3987;
+const PORT = 3988;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-org-'));
 const env = { ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: '1', PUBLIC_URL: BASE, BREVO_API_KEY: '', NODE_ENV: 'test' };

@@ -1,4 +1,4 @@
-// בדיקת עמידות של ימות המשיח (מצב שקט, כמו בערב אמיתי). מסד זמני, פורט 3996.
+// בדיקת עמידות של ימות המשיח (מצב שקט, כמו בערב אמיתי). מסד זמני, פורט 4017.
 // מדמה את המקרה הקשה: ימות שולחת בכל בקשה את *כל* הערכים שנאספו בשיחה, כולל מפתחות שחוזרים, ב-GET וב-POST.
 //   - ערב ארוך: כל הקשה של כל שחקן נקלטת, גם אחרי מאות בקשות המתנה
 //   - מפתח שחוזר 30 פעמים בבקשה → נלקח הערך האחרון
@@ -13,7 +13,7 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3996;
+const PORT = 4017;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-yemot-'));
 const ENV = {

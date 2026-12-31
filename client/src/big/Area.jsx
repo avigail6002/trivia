@@ -90,10 +90,10 @@ export default function Area() {
                   <footer>
                     {run && <Link className="rc-take" to={`/big/${g.id}/play`}>הפעלה</Link>}
                     {can && <Link className={run ? 'mg-edit' : 'rc-take'} to={`/big/${g.id}`}>עריכה</Link>}
-                    {can && !a.admin && !run && <a className="mg-edit" href={`/screen/big-${g.id}`}>הדמיה</a>}
+                    {can && !a.admin && !run && <a className="mg-edit" href={`/screen/big-${g.id}`} target="_blank" rel="noopener">הדמיה</a>}
                     {can && (a.admin || run) && (
                       <More name={g.name}>
-                        <a href={`/screen/big-${g.id}`}>הדמיה</a>
+                        <a href={`/screen/big-${g.id}`} target="_blank" rel="noopener">הדמיה</a>
                         {a.admin && <button type="button" className="is-del" onClick={() => removeGame(g)}>מחיקה</button>}
                       </More>
                     )}

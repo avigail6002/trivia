@@ -270,6 +270,7 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   r = await ed.get(`${url}/simulation`);
   check('simulation: the real groups, players and questions', r.data.groups.length === 5 && r.data.groups[0].name === 'הנשרים' && r.data.groups[0].color === '#112233'
     && r.data.groups[0].players.length === 49 && r.data.items.length === 2 && r.data.items[0].question.options[0].percent === 100, r.data);
+  check('simulation: runs by the settings of the game', ['exact_bonus', 'boom_bonus', 'boom_guess_sec'].every((k) => Number.isInteger(r.data[k])), r.data);
   check('simulation: no phones and no join code', !/05\d{8}/.test(JSON.stringify(r.data)) && !('join_code' in r.data));
 
   // ---------- הפרדה בין מוסדות: אותו מספר בשני משחקים ----------
