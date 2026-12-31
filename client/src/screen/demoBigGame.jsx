@@ -57,7 +57,7 @@ const registered = (data) => data.free.length + data.groups.reduce((a, g) => a +
 function peopleOf(data, n) {
   const teams = data.groups.map((g) => g.players.map((name) => ({ name, avatar: NO_ICON })));
   const names = makePlayers(n);
-  const rest = [...data.free.map((name) => ({ name, avatar: NO_ICON })), ...names.slice(Math.min(n, registered(data)))];
+  const rest = [...data.free.map((name) => ({ name, avatar: NO_ICON })), ...names.slice(Math.min(n, registered(data))).map((p) => ({ ...p, avatar: NO_ICON }))];
   const size = (t) => t.length;
   rest.forEach((p) => teams.reduce((a, b) => (size(b) < size(a) ? b : a)).push(p));
   return teams;

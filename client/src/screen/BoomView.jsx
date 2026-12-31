@@ -67,7 +67,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   const top = TOP * rem;
   const galW = gal.show ? GAL_W * rem : 0;
   const n = finalists.length;
-  const av = squads && n <= 8 ? (n <= 4 ? 11.6 : n <= 6 ? 9.6 : 7.8) : n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : n <= 8 ? 6.4 : n <= 10 ? 5.2 : n <= 12 ? 4.4 : 3.5;
+  const av = n <= 3 ? 11 : n <= 4 ? 9.4 : n <= 6 ? 8.2 : n <= 8 ? 6.4 : n <= 10 ? 5.2 : n <= 12 ? 4.4 : 3.5;
   const avPx = av * rem;
   const x0 = galW + (3 + FIRE_LABEL_W) * rem + avPx / 2, x1 = W - PANEL_W * rem - 3 * rem - avPx / 2;
   // הניחושים הקודמים: ליד השחקן (במספרים) רק כשיש רווח בין השחקנים. כשצפוף – רק הניחוש הכי קרוב, בתגית שלו
@@ -76,7 +76,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
   const narrow = slot < 7.6; // 9–10 שחקנים: אין מקום לכיתוב מלא בתגית
   const tagFit = ghostText ? null : { '--slot': `${slot.toFixed(2)}rem`, '--len': Math.max(digits, ...boom.guesses.map((g) => String(g.value).length)) };
   const bestH = ghostText ? 0 : 6; // המקום לניחוש הכי קרוב בתחתית התגית (rem)
-  const box = { x0, x1, y0: FIRE_Y * rem, y1: H - avPx * 0.65 - (10.4 + bestH + (squads && av < 7 ? 2.4 : 0)) * rem };
+  const box = { x0, x1, y0: FIRE_Y * rem, y1: H - avPx * 0.65 - (10.4 + bestH) * rem };
   const yOf = (v) => box.y0 + (1 - (v >= 1 ? 1 : v * NEAR_TOP)) * (box.y1 - box.y0);
   const xOf = (i) => box.x0 + ((i + 0.5) / Math.max(1, n)) * (box.x1 - box.x0);
 
@@ -255,7 +255,7 @@ export default function BoomView({ state, left, serverNow, vp, finale, hitSchedu
 }
 
 // צלילים ואפקטים: ניחוש חדש (התחמם/התקרר), יציאה על זמן, פגיעה
-function useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H) {
+export function useBoomCues(boom, winnerId, hitPhase, finalists, xOf, yOf, W, H) {
   const seen = useRef(null);
   const outSeen = useRef(null);
   useEffect(() => {

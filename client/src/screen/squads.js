@@ -56,6 +56,18 @@ export function laneLayout(nTeams, per, areaH) {
   return { lane, gap, member, size, names: nTeams <= 6 };
 }
 
+// ---- גודל האייקון בכרטיס קבוצה (לובי / הצגת הקבוצות) ----
+// האייקון הכי גדול שעדיין נכנסים בו כל השחקנים בשורות (w×h ב-rem, רווח gap בין אייקונים)
+export function rosterCell(per, w, h, gap = 0.3) {
+  let lo = 0.5, hi = 5.6;
+  for (let k = 0; k < 20; k++) {
+    const s = (lo + hi) / 2;
+    const fit = Math.floor((w + gap) / (s + gap)) * Math.floor((h + gap) / (s + gap));
+    if (fit >= Math.max(1, per)) lo = s; else hi = s;
+  }
+  return lo;
+}
+
 export const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 export const pct = (x) => `${Math.round((Number(x) || 0) * 100)}%`;
 export const fmtPts = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');

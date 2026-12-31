@@ -14,10 +14,15 @@ import BoomView from './BoomView.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
 import SquadStage from './SquadViews.jsx';
+import EventStage, { EventAnswer, isEvent } from './event/EventStage.jsx';
+import { EventNumberBoom, EventWordBoom } from './event/EventBoom.jsx';
+import { useSoft } from './event/soft.js';
+import EventMines from './event/EventMines.jsx';
+import { Face } from './event/EventFace.jsx';
 import TeamView, { teamLead } from './TeamView.jsx';
 import { isTeamType, TeamChapterStrip } from './fireice.jsx';
 import { TeamBadge } from './teamBadge.jsx';
-import { Face } from './SquadBadge.jsx';
+import { SquadBadge } from './SquadBadge.jsx';
 import DrawShow from './DrawShow.jsx';
 import { GoFlash, IntroScene, PRE_STAGES, PreTicker, hasPreTimer, useBoomCard, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
@@ -26,6 +31,7 @@ import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 const Q_STAGES = ['show', 'options', 'est_show', 'open', 'closed', 'est_open', 'est_closed', 'revealed'];
 const NO_BOARD = ['intro', 'show', 'options', 'est_show', 'open', 'est_open', 'boom']; // בזמן מענה ובזמן בום לא מוצגת טבלה (SPEC §9)
 const NONE = [];
+const Q_BUSY = ['open', 'closed', 'est_open', 'est_closed'];
 const FINALE_MS = 7000;
 const DRAW_FROM = { all: 'מכל השחקנים', top: 'מבין המובילים בערב', chapter_top: 'מבין המובילים בפרק', list: 'מרשימת שמות' };
 
@@ -63,7 +69,9 @@ function sceneOf(state, now) {
 // הבמה: בוחרת תצוגה לפי ה-snapshot ומנהלת רקע, צלילים ושכבות-על
 // reel – רק להדמיה של דף הבית (Reel.jsx): { reveal: זמני שלבי החשיפה (מקוצרים), hit: זמני הפגיעה בבום,
 // music: false – מנגינת הרקע בשליטת ההדמיה (כדי שלא תתחיל מחדש בכל הבזק) }
-export default function ScreenStage({ state, left, serverNow, demoBar, overlay, reel = null }) {
+export default function ScreenStage({ state: raw, left, serverNow, demoBar, overlay, reel = null }) {
+  const event = isEvent(raw);   // משחק מורחב של מוסד: עיצוב נפרד, טור לכל קבוצה (screen/event)
+  const state = useSoft(raw, event);
   const rootRef = useRef(null);
   const run = useFlipEngine(rootRef);
   useLayoutEffect(() => { run(); });
@@ -104,7 +112,11 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
 
   let view = null;
   const props = { state, phase, left, serverNow, vp };
-  if (showScene === 'podium') view = <Podium state={state} />;
+  if (event && showScene === 'squad') view = <EventStage state={state} serverNow={serverNow} vp={vp} />;
+  else if (event && showScene === 'boom') view = <EventNumberBoom {...props} finale={!!finale} />;
+  else if (event && showScene === 'wordboom') view = <EventWordBoom {...props} />;
+  else if (event && showScene === 'mines') view = <EventMines state={state} serverNow={serverNow} vp={vp} finale={!!finale} />;
+  else if (showScene === 'podium') view = <Podium state={state} />;
   else if (showScene === 'lobby') view = <Lobby state={state} />;
   else if (showScene === 'chapterEnd') view = <ChapterEnd key={`ce:${state.chapter?.number}`} state={state} />;
   else if (showScene === 'squad') view = <SquadStage state={state} serverNow={serverNow} vp={vp} />;
@@ -142,6 +154,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   const backdrop = backdropUrl(state.game?.settings?.backdrop);
   const cls = [
     'sx-root',
+    event ? 'ev-root' : '',
     backdrop ? 'is-neutral' : '',
     heatBg ? 'sx-heatbg' : '',
     boomLike ? 'sx-boom' : '',
@@ -174,7 +187,10 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         <div className="sx-vignette" aria-hidden />
         {timed && limit > 0 && <Fuse key={`${state.opened_at}:${stage}`} state={state} serverNow={serverNow} />}
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
-        <main className="sx-main">{view}</main>
+        <main className="sx-main">
+          {event && (showScene === 'question' || showScene === 'pollResult') && !boomCard && <EventAnswer state={state} vp={vp} quiet={!Q_BUSY.includes(stage)} />}
+          {view}
+        </main>
         {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}
         {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
@@ -253,7 +269,7 @@ function JoinToasts({ players, lobby }) {
     <div className="sx-joins">
       {list.map(({ p, key, back }) => (
         <div key={key} className="sx-join-toast">
-          <span className="fi-avwrap">{p.squad ? <Face p={p} inside={false} mini size={35} /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} />}<TeamBadge team={p.team} mini /></span>
+          <span className="fi-avwrap">{p.squad?.own ? <Face p={p} inside={false} mini size={35} /> : <><Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={35} /><SquadBadge squad={p.squad} mini /></>}<TeamBadge team={p.team} mini /></span>
           <FitText as="b" min={0.7} variants={nameVariants(p.name)} />
           <span>{back ? 'חזר/ה 📞' : 'הצטרף/ה'}</span>
         </div>

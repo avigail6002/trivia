@@ -7,7 +7,7 @@ import { useNow, usePhase } from './hooks.js';
 import { HeatWord, QuestionText, TopBar } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
-import { Face, FullName, nameInside, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
+import { SquadBadge, SquadBoomBoard, boomBoardRows } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/squads.css';
 
@@ -84,8 +84,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
   // ---- הגאומטריה (px) ----
   const { rem, w: W, h: H } = vp;
   const n = Math.max(1, finalists.length);
-  const inside = !!state.squads && n <= 8;   // השם בתוך העיגול – ולכן העיגול גדול יותר
-  const av = inside ? (n <= 6 ? 8.4 : 7.2) : n <= 3 ? 7.4 : n <= 5 ? 6.4 : n <= 8 ? 5.4 : n <= 12 ? 4.4 : 3.8;
+  const av = n <= 3 ? 7.4 : n <= 5 ? 6.4 : n <= 8 ? 5.4 : n <= 12 ? 4.4 : 3.8;
   const dense = n > 8;
   const avPx = av * rem;
   const x0 = 1.6 * rem;
@@ -218,8 +217,9 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
             <div key={p.id} className={cls} style={{ transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`, '--c': color, zIndex: isWin ? 8 : 4 }}>
               <div className="wb-pl-in" style={{ scale: String(k) }}>
                 <span className="wb-pl-av">
-                  {p.squad ? <Face p={p} inside={inside && !isChamp} mini={av < 5.5} /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />}
+                  <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
                   <TeamBadge team={teamOf(p)} mini={av < 5.5} />
+                  <SquadBadge squad={p.squad} mini={av < 5.5} />
                   {ring}
                   {last && <span key={`b${last.seq}`} className="sx-burst" style={{ '--c': color }} />}
                   {last && tr && !decided && tr !== 'same' && <span key={`f${last.seq}`} className={`wb-fx is-${tr}`} />}
@@ -227,7 +227,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
                   {tr && !decided && <span className={`wb-pl-tr is-${tr}`}>{ARROW[tr]}</span>}
                   {isChamp && <span className="sx-champ-crown">👑</span>}
                 </span>
-                {!isChamp && p.squad ? !(inside && nameInside(p)) && <FullName className="wb-pl-name" name={p.name} /> : !isChamp && <FitText className="wb-pl-name" min={0.6} variants={nameVariants(p.name).slice(-2)} />}
+                {!isChamp && <FitText className="wb-pl-name" min={0.6} variants={nameVariants(p.name).slice(-2)} />}
                 {!isChamp && !(decided && !isWin && hitPhase >= 2) && (last
                   ? (
                     <span className="wb-pl-tag" style={{ '--c': color }}>
@@ -333,7 +333,7 @@ export default function WordBoomView({ state, left, serverNow, vp }) {
 }
 
 // צלילים: ניחוש חדש (התחמם / התקרר / כמעט), יציאה על זמן, אות שנעלמה (בהדמיה), פגיעה / כפור
-function useWordCues(boom, winnerId, failed, hitPhase, fx, fy) {
+export function useWordCues(boom, winnerId, failed, hitPhase, fx, fy) {
   const seen = useRef(null);
   const burns = useRef(null);
   const outSeen = useRef(null);

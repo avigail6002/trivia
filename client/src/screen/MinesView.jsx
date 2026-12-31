@@ -4,7 +4,7 @@ import Avatar from '../components/Avatar.jsx';
 import { OwnLogo, QuestionText } from './parts.jsx';
 import { sound } from './sound.js';
 import { confetti } from './confetti.js';
-import { Face, FullName, nameInside, SquadLogo } from './SquadBadge.jsx';
+import { SquadBadge, SquadLogo } from './SquadBadge.jsx';
 import { TeamBadge } from './teamBadge.jsx';
 import '../styles/mines.css';
 
@@ -17,8 +17,8 @@ import '../styles/mines.css';
 
 const GRACE = 3000;   // השרת מוסיף 3 שניות חסד לדדליין – הטבעת מציגה את זמן התור של הטלפון
 const DEF_TIMING = { board: 2600, orderPad: 1300, orderStep: 320, draw: 2600, gap: 700, press: 1400, safe: 1700, mine: 3200, clear: 2600 };
-const pts = (x) => Math.round(Number(x) || 0).toLocaleString('he-IL');
-const firstName = (p) => (p?.squad ? p.name : String(p?.name || '').split(' ')[0]);   // משחק קבוצות – שם מלא
+export const pts = (x) => Math.round(Number(x) || 0).toLocaleString('he-IL');
+const firstName = (p) => (p?.squad?.own ? p.name : String(p?.name || '').split(' ')[0]);   // במשחק של מוסד – השם המלא
 const riskColor = (r) => (r < 0.2 ? '#B8F1FF' : r < 0.35 ? '#7FD6FF' : r < 0.5 ? '#3EC5FF' : '#1A5CFF');
 const MODE = { order: { icon: '🔢', label: 'תורות לפי הסדר' }, random: { icon: '🎲', label: 'הגרלה בכל תור' } };
 
@@ -57,9 +57,8 @@ function drawLitOf(m, now) {
 }
 
 // גודל האייקונים בשורת המתמודדים לפי מספרם
-function rowSize(n, squads) {
+function rowSize(n) {
   const slot = Math.min(13, 69 / Math.max(1, n));
-  if (squads && n <= 8) return { slot, av: Math.min(10, slot * 0.8) };   // השם בתוך העיגול
   return { slot, av: Math.min(7, slot * 0.64) };
 }
 
@@ -76,7 +75,8 @@ function useMinesNow(serverNow, paused) {
   return serverNow();
 }
 
-export default function MinesView({ state, serverNow, finale = false }) {
+// כל מה שמחושב ומושמע בשדה המוקשים – משותף למסך הרגיל ולמסך האירוע (event/EventMines.jsx)
+export function useMines({ state, serverNow, finale = false }) {
   const m = state.mines;
   const now = useMinesNow(serverNow, state.paused);
   const stageRef = useRef(null);
@@ -160,7 +160,6 @@ export default function MinesView({ state, serverNow, finale = false }) {
   const turnPid = ph === 'turn' || ph === 'gap' ? m.cur : showing || ph === 'reveal' ? L?.pid : null;
   const tot = m.totals || { safe: 0, mines: 0, safe_found: 0, mines_found: 0 };
   const tiles = m.board.map((c, k) => (showing && showing.slot === k ? { text: showing.text, ok: showing.ok, why: showing.why, shown: true } : c));
-  const vis = tiles.filter(Boolean);
   // כמה פעמים כל משבצת התחלפה – מפתח המשבצת (ולא הטקסט: יכולות להיות שתי תשובות עם אותו טקסט)
   const gen = Array.from({ length: m.board.length }, (_, k) => m.log.filter((e) => e.slot === k).length);
   // מדחום הסכנה – רק כשהמסך יודע מה על הלוח (במנחה / בסוף). אחרת: לפי מה שנשאר במאגר
@@ -168,10 +167,17 @@ export default function MinesView({ state, serverNow, finale = false }) {
   const leftMines = tot.mines - tot.mines_found;
   const risk = leftSafe + leftMines ? leftMines / (leftSafe + leftMines) : 0;
   const mode = MODE[m.mode] || MODE.order;
-  const { slot: rowSlot, av } = rowSize(m.players.length || 1, !!state.squads);
   const eligible = ph === 'draw' && m.eligible ? new Set(m.eligible) : null;
   const outOf = (pid) => [...m.log].reverse().find((e) => e.pid === pid && !e.ok) || null;
   const won = (pid) => ph === 'result' && m.result?.survivors.includes(pid);
+  return { m, now, stageRef, ph, T, P, lit, turnMs, left, leftSec, L, showing, fresh, started, ended, turnPid, tot, tiles, gen, leftSafe, leftMines, risk, mode, eligible, outOf, won };
+}
+
+export default function MinesView({ state, serverNow, finale = false }) {
+  const x = useMines({ state, serverNow, finale });
+  if (!x) return null;
+  const { m, stageRef, ph, T, P, lit, turnMs, left, leftSec, L, started, ended, turnPid, tot, leftSafe, leftMines, risk, mode, eligible, outOf, won } = x;
+  const { slot: rowSlot, av } = rowSize(m.players.length || 1);
 
   return (
     <div className={`mn-stage mn-ph-${ph}`} ref={stageRef} style={{ '--temp': started ? Math.max(0.12, Math.min(0.9, 0.85 - risk)) : 0.5 }}>
@@ -231,35 +237,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
         </div>
       )}
 
-      {/* הלוח – בסידור של מקשי הטלפון */}
-      {started && ph !== 'board' && (
-        <div className="mn-board">
-          {tiles.map((c, k) => {
-            if (!c) return <div key={`e${k}`} className="mn-tile is-empty"><span className="mn-key">{k + 1}</span></div>;
-            const isShown = Boolean(c.shown);
-            const picking = isShown && ph === 'press';
-            const blaze = isShown && ph === 'reveal';
-            const endShow = ended && !isShown && typeof c.ok === 'boolean';
-            const cls = [
-              'mn-tile',
-              picking ? 'is-picking' : '',
-              blaze && c.ok ? 'is-fire' : '',
-              blaze && !c.ok ? 'is-ice' : '',
-              endShow ? (c.ok ? 'is-fire-shown' : 'is-ice-shown') : '',
-              fresh === k ? 'is-fresh' : '',
-            ].join(' ');
-            return (
-              <div key={`${k}:${gen[k]}:${isShown ? 1 : 0}`} className={cls} style={{ '--i': k }}>
-                <span className="mn-key">{k + 1}</span>
-                <span className="mn-tile-t"><bdi>{c.text}</bdi></span>
-                {blaze && <span className="mn-tile-by">{c.ok ? '🔥' : '❄'} {firstName(P(L.pid))}</span>}
-                {blaze && c.ok && <span className="mn-blast" aria-hidden><b /><i /><i /><i /><i /><i /><i /></span>}
-                {blaze && !c.ok && <span className="mn-shards" aria-hidden>{Array.from({ length: 12 }, (_, j) => <i key={j} style={{ '--a': `${j * 30 + 8}deg` }} />)}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {started && ph !== 'board' && <MinesBoard x={x} />}
 
       <Caption m={m} ph={ph} P={P} lit={lit} leftSafe={leftSafe} />
 
@@ -276,8 +254,8 @@ export default function MinesView({ state, serverNow, finale = false }) {
             return (
               <div key={pid} className={cls} style={{ '--d': `${i * 50}ms` }}>
                 <div className="mn-tok-av">
-                  {p.squad ? <Face p={p} inside={av >= 7} mini /> : <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />}
-                  <TeamBadge team={p.team} mini />
+                  <Avatar avatar={p.avatar || {}} name={p.name} className="sx-av" size={64} />
+                  <SquadBadge squad={p.squad} mini /><TeamBadge team={p.team} mini />
                   {active && left != null && (
                     <>
                       <svg className={`sx-cd ${leftSec <= 3 ? 'is-low' : ''}`} viewBox="0 0 100 100" aria-hidden>
@@ -291,7 +269,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
                     ? (m.turns?.[pid] ? <span className="mn-tok-badge" title="כמה פעמים היה בתור">×{m.turns[pid]}</span> : null)
                     : <span className="mn-tok-badge">{i + 1}</span>}
                 </div>
-                {p.squad ? !(av >= 7 && nameInside(p)) && <FullName className="sx-ft-name" name={p.name} /> : <span className="sx-ft-name">{firstName(p)}</span>}
+                <span className="sx-ft-name">{firstName(p)}</span>
                 {!m.alive.includes(pid) ? <span className="sx-ft-tag mn-tag-ice">{o?.timeout ? '⏱ קפא' : '❄ קפא'}</span>
                   : won(pid) ? <span className="sx-ft-tag is-fire"><b dir="ltr">+{pts(m.result.share)}</b></span> : null}
               </div>
@@ -326,7 +304,7 @@ export default function MinesView({ state, serverNow, finale = false }) {
               {m.log.map((e, i) => ({ e, key: i + 1 })).filter(({ e }) => !(ph === 'press' && e === m.log[m.log.length - 1] && L && !L.timeout))
                 .reverse().map(({ e, key }) => (
                   <li key={key} className={e.ok ? 'is-fire' : 'is-ice'}>
-                    <span className="mn-log-av">{P(e.pid).squad ? <Face p={P(e.pid)} inside={false} mini size={30} /> : <Avatar avatar={P(e.pid).avatar || {}} name={P(e.pid).name} className="sx-av" size={30} />}</span>
+                    <span className="mn-log-av"><Avatar avatar={P(e.pid).avatar || {}} name={P(e.pid).name} className="sx-av" size={30} /></span>
                     <span className="mn-log-t">
                       <b>{e.timeout ? 'לא הקיש בזמן' : e.text}</b>
                       <small>{firstName(P(e.pid))}{!e.ok && e.why ? ` · ${e.why}` : ''}</small>
@@ -366,8 +344,41 @@ function SquadSurvivors({ m, P, list }) {
   );
 }
 
+// הלוח: 9 משבצות, בסידור של מקשי הטלפון
+export function MinesBoard({ x }) {
+  const { tiles, ph, ended, fresh, gen, P, L } = x;
+  return (
+    <div className="mn-board">
+      {tiles.map((c, k) => {
+        if (!c) return <div key={`e${k}`} className="mn-tile is-empty"><span className="mn-key">{k + 1}</span></div>;
+        const isShown = Boolean(c.shown);
+        const picking = isShown && ph === 'press';
+        const blaze = isShown && ph === 'reveal';
+        const endShow = ended && !isShown && typeof c.ok === 'boolean';
+        const cls = [
+          'mn-tile',
+          picking ? 'is-picking' : '',
+          blaze && c.ok ? 'is-fire' : '',
+          blaze && !c.ok ? 'is-ice' : '',
+          endShow ? (c.ok ? 'is-fire-shown' : 'is-ice-shown') : '',
+          fresh === k ? 'is-fresh' : '',
+        ].join(' ');
+        return (
+          <div key={`${k}:${gen[k]}:${isShown ? 1 : 0}`} className={cls} style={{ '--i': k }}>
+            <span className="mn-key">{k + 1}</span>
+            <span className="mn-tile-t"><bdi>{c.text}</bdi></span>
+            {blaze && <span className="mn-tile-by">{c.ok ? '🔥' : '❄'} {firstName(P(L.pid))}</span>}
+            {blaze && c.ok && <span className="mn-blast" aria-hidden><b /><i /><i /><i /><i /><i /><i /></span>}
+            {blaze && !c.ok && <span className="mn-shards" aria-hidden>{Array.from({ length: 12 }, (_, j) => <i key={j} style={{ '--a': `${j * 30 + 8}deg` }} />)}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---- שורת ההסבר מתחת ללוח ----
-function Caption({ m, ph, P, lit, leftSafe }) {
+export function Caption({ m, ph, P, lit, leftSafe }) {
   let body = null;
   let tone = '';
   const name = (pid) => <b>{firstName(P(pid))}</b>;
@@ -398,7 +409,7 @@ function Caption({ m, ph, P, lit, leftSafe }) {
   return <div className={`mn-caption is-${tone}`} key={`${ph}:${m.log.length}:${tone}`}>{body}</div>;
 }
 
-function QuestionCard({ m, q, mode, tot }) {
+export function QuestionCard({ m, q, mode, tot }) {
   return (
     <div className="sx-intro sx-intro-boom is-persist mn-qcard">
       <div className="sx-intro-in">
@@ -420,8 +431,8 @@ function OrderDraw({ m, P, T }) {
           {m.players.map((pid, i) => (
             <div key={pid} className="mn-order-p" style={{ '--d': `${T.orderPad + i * T.orderStep}ms` }}>
               <span className="mn-order-n">{i + 1}</span>
-              <span className="sq-avw"><Face p={P(pid)} mini size={80} /><TeamBadge team={P(pid).team} mini /></span>
-              {!nameInside(P(pid)) && <b><FullName name={firstName(P(pid))} /></b>}
+              <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={80} /><SquadBadge squad={P(pid).squad} mini /><TeamBadge team={P(pid).team} mini /></span>
+              <b>{firstName(P(pid))}</b>
             </div>
           ))}
         </div>
@@ -456,8 +467,8 @@ function Result({ result, points, final, P }) {
         {survivors.map((pid, i) => (
           <div key={pid} className="mn-result-p" style={{ '--d': `${0.3 + i * 0.15}s` }}>
             {(n === 1 || final) && <span className="mn-crown">👑</span>}
-            <span className="sq-avw"><Face p={P(pid)} inside={n <= 8} size={120} /><TeamBadge team={P(pid).team} /></span>
-            {!(n <= 8 && nameInside(P(pid))) && <b>{P(pid).name}</b>}
+            <span className="sq-avw"><Avatar avatar={P(pid).avatar || {}} name={P(pid).name} className="sx-av" size={120} /><SquadBadge squad={P(pid).squad} /><TeamBadge team={P(pid).team} /></span>
+            <b>{P(pid).name}</b>
             <span className="mn-result-pts" dir="ltr">+{pts(share)}</span>
             {P(pid).squad && <small className="sq-mres-team">ל{squadName(P(pid).squad)} {squadMark(P(pid).squad)}</small>}
           </div>

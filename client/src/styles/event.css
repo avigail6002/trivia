@@ -1,0 +1,203 @@
+/* ==========================================================================
+   המסך של משחק מורחב (מוסדות): טור לכל קבוצה, לאורך המסך, ותמיד באותו מקום.
+   הכל תחת ev-root, ולכן המשחק הרגיל לא מושפע. מידות ב-rem של מסך ההקרנה.
+   ========================================================================== */
+.ev-stage { position: absolute; inset: 0; z-index: 2; }
+
+/* ---------- הטורים ---------- */
+.ev-cols {
+  --top: 22.4rem; --foot: 8rem; --lg: 5.4rem;
+  position: absolute; left: 1.6rem; right: 1.6rem; top: var(--top); bottom: 3.8rem;
+  display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .8rem var(--gap);
+}
+.ev-cols.is-mid { --foot: 9.6rem; --lg: 4.4rem; }
+.ev-cols.is-two { --foot: 7.2rem; --lg: 3rem; }
+.ev-cols.is-table { --top: 17rem; }
+.ev-cols.is-pick { --top: 17rem; }
+.ev-cols.is-answer, .ev-cols.is-mines { --top: 12rem; }
+.ev-col {
+  position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 2.2rem; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,.05), color-mix(in srgb, var(--sq) 13%, rgba(255,255,255,.03)));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); transition: box-shadow .8s, opacity .8s;
+}
+.ev-body { position: relative; flex: 1; min-height: 0; }
+.ev-fill { /* אור צבעוני שקוף: מתבהר למעלה ונמוג כלפי מטה, בלי קצה חד */
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill) * 100%); border-radius: 2.6rem 2.6rem 0 0;
+  background:
+    radial-gradient(110% 13rem at 50% 0, rgba(255,255,255,.3), transparent 80%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sq) 88%, transparent), color-mix(in srgb, var(--sq) 66%, transparent) 38%, color-mix(in srgb, var(--sq) 40%, transparent) 80%, color-mix(in srgb, var(--sq) 34%, transparent));
+  -webkit-mask: linear-gradient(180deg, rgba(0,0,0,.5), #000 3rem); mask: linear-gradient(180deg, rgba(0,0,0,.5), #000 3rem);
+  opacity: min(1, calc(var(--fill) * 100)); transition: height 1.4s cubic-bezier(.22,1,.36,1);
+}
+.ev-foot {
+  position: relative; z-index: 2; flex: none; height: var(--foot); display: flex; align-items: center; gap: 1rem; padding: 0 1.1rem; min-width: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 30%, transparent), color-mix(in srgb, var(--sq) 56%, transparent));
+}
+.ev-foot .sq-logo { --lg: inherit; width: var(--lg); height: var(--lg); font-size: calc(var(--lg) * .5); background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--sq) 72%, #fff)); box-shadow: 0 .3rem 1rem rgba(0,0,0,.18); color: #1C2433; }
+.ev-foot .sq-num { color: #1C2433; }
+.ev-foot-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.12; }
+.ev-foot-t > b { font-family: var(--head); font-size: clamp(1.5rem, calc((var(--cw) - 8.6rem) / (var(--len) * .66)), 3rem); font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-foot-t > small { font-size: min(2.1rem, calc(var(--cw) * .13)); font-weight: 700; color: rgba(255,255,255,.86); white-space: nowrap; }
+.ev-foot-t > small:empty { display: none; }
+.ev-foot-t > small > b { font-family: var(--head); font-size: 1.35em; color: #fff; }
+.is-mid .ev-foot { flex-direction: column; justify-content: center; gap: .3rem; padding: 0 .3rem; }
+.is-mid .ev-foot-t { flex: none; width: 100%; text-align: center; }
+.is-mid .ev-foot-t > b { font-size: clamp(1.2rem, calc((var(--cw) - .7rem) / (var(--len) * .64)), 2.3rem); }
+.is-mid .ev-foot-t > small { font-size: min(1.7rem, calc(var(--cw) * .19)); }
+.ev-plus { font-style: normal; font-family: var(--head); font-weight: 800; font-size: 1.15em; color: color-mix(in srgb, var(--sq) 45%, #fff); direction: ltr; unicode-bidi: isolate; }
+.ev-col.is-top { box-shadow: inset 0 0 0 .2rem rgba(255,255,255,.85), 0 0 4rem color-mix(in srgb, var(--sq) 50%, transparent); }
+.ev-col.is-none { opacity: .38; }
+.ev-col.is-lost { opacity: .55; }
+
+/* ---------- השורה שמעל הטורים ---------- */
+.ev-strip {
+  position: absolute; z-index: 3; top: 12rem; left: 1.6rem; right: 1.6rem; height: 9.6rem; padding: 0 2.2rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 2.4rem; border-radius: 2.2rem; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.09);
+}
+.ev-strip > .sx-qtext { flex: 1 1 0; min-width: 0; text-align: start; text-wrap: balance; }
+.ev-strip .sx-qtext.sx-l1 { font-size: 3.8rem; } .ev-strip .sx-qtext.sx-l2 { font-size: 3.1rem; } .ev-strip .sx-qtext.sx-l3 { font-size: 2.5rem; } .ev-strip .sx-qtext.sx-l4 { font-size: 2.1rem; }
+.ev-strip .sx-secret { flex: none; gap: .3rem; } .ev-strip .sx-secret small { font-size: 1.7rem; }
+.ev-strip .sx-secret-d span { width: 5rem; height: 5.8rem; font-size: 4.2rem; border-radius: 1rem; }
+.ev-strip .sx-secret-d.is-long span { width: 3.7rem; height: 5rem; font-size: 3.3rem; }
+.ev-strip.is-line { height: 4.2rem; justify-content: center; gap: 1.6rem; background: none; border: 0; font-size: 2.6rem; font-weight: 700; color: rgba(255,255,255,.9); white-space: nowrap; }
+.ev-strip.is-line b { font-family: var(--head); font-size: 3.4rem; font-weight: 900; color: #fff; }
+.ev-strip.is-win b { font-size: 4.4rem; color: #fff; animation: sx-pop .6s cubic-bezier(.3,.7,.4,1.4) both; }
+.ev-root .sq-rhead { top: 12rem; height: 9.6rem; border-radius: 2.2rem; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.09); }
+.ev-pad { flex: none; display: flex; gap: .4rem; }
+.ev-pad > span { width: 4rem; display: flex; flex-direction: column; align-items: center; border-radius: .9rem; background: rgba(255,255,255,.1); line-height: 1.15; padding: .2rem 0 .4rem; }
+.ev-pad small { font-size: 1.8rem; font-weight: 900; color: #FFD27A; } .ev-pad b { font-family: var(--head); font-size: 3.2rem; font-weight: 900; color: #fff; }
+.ev-pad .is-gone { opacity: .3; } .ev-pad .is-word { background: linear-gradient(180deg, #FFE9A8, #F2C14E); } .ev-pad .is-word * { color: #1B2A41; }
+
+/* ---------- שאלה פתוחה: הטורים מאחור ---------- */
+.ev-cols.is-answer { z-index: 0; } .is-answer .ev-fill { opacity: .5; }
+.ev-cols.is-answer .ev-col.is-full { box-shadow: inset 0 0 0 .18rem rgba(255,255,255,.7); }
+.ev-cols.is-quiet .ev-col { opacity: .7; }
+/* שתי שורות של קבוצות: בזמן השאלה רק השמות והמונים, מתחת לשאלה */
+.is-two.is-answer { top: auto; height: 14.4rem; gap: .5rem var(--gap); }
+.is-two.is-answer .ev-body { display: none; }
+.is-two.is-answer .ev-foot { height: 100%; border-radius: 1.2rem; background: linear-gradient(0deg, color-mix(in srgb, var(--sq) 72%, #0B1322) calc(var(--fill) * 100%), color-mix(in srgb, var(--sq) 26%, #0B1322) calc(var(--fill) * 100%)); }
+.is-two.is-answer .sq-logo { display: none; }
+/* הטיימר שלפני המענה – מעל שמות הקבוצות */
+.ev-root .sx-pre { bottom: 12.2rem; padding-block: .5rem; }
+.ev-root .sx-qcard { bottom: 20.6rem; }
+.ev-root .sx-tray3 { border: 0; background: none; pointer-events: none; }
+.ev-root .sx-tray3 > .sq-prog, .ev-root .sx-tray3-h { display: none; }
+
+/* ---------- חשיפה ---------- */
+.ev-res { position: absolute; z-index: 3; top: .8rem; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.ev-res b { font-family: var(--head); font-weight: 900; font-size: min(5.6rem, calc(var(--cw) * .29)); color: #fff; direction: ltr; min-height: 1.05em; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); }
+.ev-res b.is-on { animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.4) both; }
+.ev-res small { font-size: min(2.2rem, calc(var(--cw) * .17)); font-weight: 700; color: rgba(255,255,255,.92); min-height: 1.2em; text-shadow: 0 .1rem .5rem rgba(0,0,0,.7); }
+.ev-split { position: absolute; z-index: 2; left: .9rem; right: .9rem; bottom: 1rem; display: flex; flex-direction: column; gap: .2rem; padding: .7rem .4rem; border-radius: 1.6rem; background: rgba(255,255,255,.1); }
+.ev-split > span { display: grid; grid-template-columns: 1.8rem 1fr 2.8rem; align-items: center; gap: .6rem; height: 2.9rem; padding: 0 .7rem; color: rgba(255,255,255,.8); font-size: 1.9rem; font-weight: 600; }
+.ev-split em { font-style: normal; } .ev-split b { text-align: left; font-weight: 700; }
+.ev-split i { height: .7rem; border-radius: 1rem; background: rgba(255,255,255,.14); overflow: hidden; } .ev-split u { display: block; height: 100%; border-radius: inherit; background: rgba(255,255,255,.55); transition: width 1.2s cubic-bezier(.22,1,.36,1); }
+.ev-split .is-ok { color: #fff; font-weight: 800; } .ev-split .is-ok u { background: linear-gradient(270deg, #fff, color-mix(in srgb, var(--sq) 60%, #fff)); }
+.is-mid .ev-split { left: .3rem; right: .3rem; } .is-mid .ev-split > span { grid-template-columns: 1.4rem 1fr 2rem; gap: .3rem; padding: 0 .4rem; font-size: 1.7rem; }
+.ev-dots { position: absolute; z-index: 2; left: 0; right: 0; top: 10.6rem; bottom: 0; }
+.ev-dots i { position: absolute; width: 1rem; height: 1rem; margin: 0 -.5rem -.5rem 0; border-radius: 50%; background: rgba(255,255,255,.88); box-shadow: 0 .1rem .5rem rgba(16,24,38,.35); transition: bottom 1.4s cubic-bezier(.2,.8,.2,1); }
+
+/* המילוי נעצר מתחת לנקודות, והנקודות של השחקנים באותו קנה מידה */
+.is-reveal .ev-fill { height: calc(var(--fill) * (100% - 10.6rem)); } .is-mid.is-reveal .ev-fill { height: calc(var(--fill) * (100% - 5.6rem)); }
+
+/* ---------- טבלת הערב וסוף הערב ---------- */
+.is-table .ev-fill { height: calc(var(--fill) * (100% - 5.6rem)); }
+.ev-val { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(var(--fill) * (100% - 5.6rem) + .5rem); text-align: center; font-family: var(--head); font-weight: 900; font-size: min(4.6rem, calc(var(--cw) * .27)); line-height: 1.05; color: #fff; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); transition: bottom 1.1s cubic-bezier(.2,.8,.2,1); }
+.ev-rank { position: absolute; z-index: 2; left: 0; right: 0; bottom: .6rem; display: flex; flex-direction: column; align-items: center; font-family: var(--head); font-weight: 900; font-size: min(9rem, calc(var(--cw) * .5)); line-height: .92; color: #fff; text-shadow: 0 .1rem 1rem rgba(16,24,38,.28); animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.4) both; }
+.ev-rank small { font-size: min(2.1rem, .3em); font-weight: 700; }
+.is-two.is-table .ev-fill { height: calc(var(--fill) * (100% - 2.6rem)); } .is-two .ev-val { bottom: calc(var(--fill) * (100% - 2.6rem) + .2rem); } .is-two .ev-rank { font-size: 3.6rem; } .is-two .ev-rank small { display: none; }
+.ev-hero { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; translate: 0 -50%; display: grid; place-items: center; --av: min(11rem, calc(var(--cw) * .62)); animation: sx-pop .7s .4s cubic-bezier(.3,.7,.4,1.4) both; }
+.ev-col.is-off .ev-foot { opacity: .8; }
+
+/* ---------- נציגים ---------- */
+.ev-face { position: relative; display: block; width: var(--av); height: var(--av); }
+.ev-face > .sx-av { width: 100%; height: 100%; }
+.ev-reps { position: absolute; z-index: 3; inset: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 1.4rem .3rem; }
+.ev-rep { display: flex; flex-direction: column; align-items: center; gap: 1.8rem; max-width: 100%; color: #fff; }
+.ev-rep.is-in .ev-face { animation: sx-pop .6s cubic-bezier(.3,.7,.4,1.5) both; }
+.ev-rep small { font-size: min(2.1rem, calc(var(--cw) * .13)); font-weight: 800; }
+.ev-rep-n { max-width: var(--cw); font-size: max(1.6rem, calc(var(--av) * .3)); font-weight: 800; color: #fff; }
+.ev-cols.is-row .ev-col.is-done { box-shadow: inset 0 0 0 .2rem var(--sq), 0 0 2.6rem color-mix(in srgb, var(--sq) 55%, transparent); }
+
+/* ---------- בום: העיצוב המקורי, ומתחתיו החלונות של הקבוצות ---------- */
+.is-boom .ev-body { opacity: .6; }
+.is-boom .ev-foot { box-shadow: 0 -2.4rem 4rem -1rem color-mix(in srgb, var(--sq) 22%, transparent); }
+.ev-root .sx-field { z-index: 3; }
+.ev-root .sx-fireline { top: 27rem !important; right: 0; }
+.ev-root .sx-ft.is-boom .sx-ft-tag b .sx-hw { font-size: .82em; }
+.ev-root .sx-hit.is-under { z-index: 2; }
+.ev-v-boom.is-hit .ev-strip { opacity: 0; transition: opacity .3s; }
+.ev-root .sx-hit-head { left: 50%; top: 11.6rem; } .ev-root .sx-hit-name { top: 64%; }
+.ev-root .sx-ft.is-boom .ev-rep-n { margin-top: calc(var(--av) * .15 + .3rem); }
+
+.ev-verdict { position: absolute; z-index: 9; top: 12rem; left: 1.6rem; right: 1.6rem; height: 9.6rem; display: flex; align-items: center; justify-content: center; gap: 2.4rem; border-radius: 1.8rem; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.1)); color: #fff; white-space: nowrap; animation: sx-pop .6s cubic-bezier(.3,.7,.4,1.3) both; }
+.ev-verdict b { font-family: var(--head); font-size: 5.2rem; font-weight: 900; } .ev-verdict span { font-size: 3rem; font-weight: 800; } .ev-verdict small { font-size: 2rem; font-weight: 700; }
+.ev-verdict.is-ice { background: linear-gradient(180deg, rgba(190,228,250,.26), rgba(190,228,250,.12)); }
+
+/* ---------- שדה מוקשים ---------- */
+.ev-root .mn-board { left: 50%; top: 12.4rem; z-index: 4; }
+.ev-root .mn-caption { left: 50%; top: 42.2rem; padding: .5rem 2.4rem; max-width: 92rem; }
+.ev-root .mn-caption small { display: inline; margin-inline-start: 1rem; }
+.is-mines .ev-reps { top: auto; bottom: .4rem; height: 9.4rem; align-content: flex-end; }
+.is-mines.is-result { --top: 22.4rem; } .is-mines.is-result .ev-reps { inset: 3rem 0 0; height: auto; align-content: center; }
+.is-mines .ev-rep { gap: .2rem; position: relative; }
+.is-mines .ev-col.is-turn { box-shadow: inset 0 0 0 .2rem rgba(255,255,255,.85), 0 0 4rem color-mix(in srgb, var(--sq) 50%, transparent); }
+.is-mines .ev-rep.is-turn { translate: 0 0; }
+.is-mines .ev-frozen { position: absolute; bottom: -.2rem; padding: 0 .8rem; border-radius: 1rem; background: #DDF3FF; color: #0B2A4A; }
+.is-mines .ev-turn-n { min-width: 3rem; height: 3rem; border-radius: 1.5rem; font-size: 1.9rem; animation: sx-pop .5s cubic-bezier(.3,.7,.4,1.5) both; }
+.ev-side { position: absolute; z-index: 4; top: 12.4rem; height: 28.8rem; width: 23.6rem; display: flex; flex-direction: column; justify-content: center; gap: 1.4rem; padding: 1.6rem; border-radius: 1.8rem; background: rgba(24,33,48,.88); border: 1px solid rgba(255,255,255,.09); color: #fff; }
+.ev-side.is-q { right: 1.6rem; } .ev-side.is-pools { left: 1.6rem; }
+.ev-side .sx-qtext { text-align: center; text-wrap: balance; } .ev-side .sx-qtext.sx-l1 { font-size: 3.6rem; } .ev-side .sx-qtext.sx-l2 { font-size: 3rem; } .ev-side .sx-qtext.sx-l3 { font-size: 2.4rem; } .ev-side .sx-qtext.sx-l4 { font-size: 2rem; }
+.ev-pool { display: flex; align-items: center; justify-content: space-between; } .ev-pool small { font-size: 2.1rem; font-weight: 700; } .ev-pool b { font-family: var(--head); font-size: 4.2rem; font-weight: 900; direction: ltr; } .ev-pool i { font-style: normal; font-size: .55em; opacity: .8; }
+.ev-pool.is-fire b { color: #FFD96A; } .ev-pool.is-ice b { color: #A9DDF7; }
+.ev-side p { margin: 0; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.18); text-align: center; font-size: 2rem; font-weight: 700; text-wrap: balance; }
+
+/* כפתורי הצליל: קטנים, מתחת לטורים */
+.ev-root .sx-sound { bottom: .2rem; scale: .8; transform-origin: 0 100%; }
+
+/* הטור כבר אומר לאיזו קבוצה הנציג שייך */
+.ev-cols .sq-badge { display: none; }
+
+/* ---------- השם המלא בתוך העיגול ---------- */
+.ev-root .sq-full { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.ev-root .sq-full > i { font-style: normal; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-root .sq-face { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 0; overflow: hidden; border-radius: 50%; line-height: 1.02; }
+.ev-root .sq-face:not(.is-mark) { background: linear-gradient(160deg, #fff 30%, color-mix(in srgb, var(--sq) 55%, #fff)); color: #1C2433; }
+.ev-root .sq-face > i { font-style: normal; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.ev-root .sq-face.is-mark { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sq) 75%, #fff), var(--sq) 70%); color: #fff; }
+.ev-root .sq-face.is-mark .sq-num { font-family: var(--head); font-size: calc(var(--av) * .5); line-height: 1; }
+.ev-root .sq-face.is-mark .sq-img { width: 100%; height: 100%; object-fit: cover; }
+.ev-root .sq-face ~ .sq-badge { top: -9%; left: -9%; width: calc(var(--av) * .3); height: calc(var(--av) * .3); font-size: calc(var(--av) * .17); }
+
+/* כניסת השחקנים: כל השמות יחד, ומי שמחובר מואר */
+.ev-root .sq-title-sub { margin-top: -.2rem; text-align: center; font-size: 1.7rem; font-weight: 700; color: var(--gold-p); }
+.ev-root .sq-top-note b { font-family: var(--head); font-size: 3rem; color: #fff; }
+.ev-root .sq-roster .sq-roster-grid { top: 11.9rem; left: 1rem; right: 1rem; bottom: 4.5rem; }
+.sx-root:has(.sq-dial) .sx-info { display: none; }   /* הטלפון והקוד כבר בכותרת */
+.ev-root .sq-roster .sq-card { margin: .4rem; border-radius: 1.4rem; }
+.ev-root .sq-roster .sq-card header { gap: .7rem; padding: 0 .9rem; }
+.ev-root .sq-roster .sq-card header .sq-logo { --lg: calc(var(--head) * .74); }
+.ev-root .sq-card-n { flex: 1 1 0; min-width: 0; font-family: var(--head); font-size: min(2.6rem, calc(var(--head) * .56)); font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-root .sq-card-c { flex: none; display: flex; direction: ltr; align-items: baseline; gap: .1rem; color: color-mix(in srgb, var(--sq) 45%, #fff); white-space: nowrap; }
+.ev-root .sq-card-c b { font-family: var(--head); font-size: min(2.8rem, calc(var(--head) * .62)); color: #fff; }
+.ev-root .sq-card-c small { font-size: min(1.8rem, calc(var(--head) * .42)); font-weight: 700; }
+.ev-root .sq-people { display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), var(--line)); column-gap: .25rem; padding: 0 .3rem; }
+.ev-root .sq-people > span { margin: .07em 0; display: flex; align-items: center; min-width: 0; padding: 0 .3em; border-radius: .4em; font-size: var(--fs); font-weight: 600; line-height: 1; color: rgba(255,255,255,.58); transition: background .5s, color .5s; }
+.ev-root .sq-people > span > i { font-style: normal; min-width: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-root .sq-people > span.is-on { color: #1C2433; font-weight: 700; background: linear-gradient(90deg, color-mix(in srgb, var(--sq) 82%, transparent), color-mix(in srgb, color-mix(in srgb, var(--sq) 60%, #fff) 72%, transparent)); }
+.ev-root .is-joining .sq-people > span.is-on { animation: sq-on 1.6s ease-out; }
+@keyframes sq-on { 0% { background: #fff; color: #1C2433; scale: 1.06; } 45% { background: #fff; color: #1C2433; } }
+.ev-root .sq-roster .sq-card { border: 0; border-radius: 2.2rem; background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 16%, rgba(255,255,255,.04)), rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); }
+.ev-root .sq-roster .sq-card header { background: none; border: 0; }
+.ev-root .sq-roster .sq-logo, .ev-root .sq-intro-logos .sq-logo { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--sq) 72%, #fff)); box-shadow: 0 .3rem 1rem rgba(0,0,0,.18); }
+.ev-root .sq-roster .sq-num, .ev-root .sq-intro-logos .sq-num { color: #1C2433; }
+.ev-cols.is-answer .ev-body { opacity: .75; }
+.ev-root .sq-badge { background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--sq) 72%, #fff)); color: #1C2433; border-color: transparent; }
+.ev-root .sq-badge .sq-num { color: #1C2433; }
+/* ההכרזה בשורה אחת מעל השדה, ושם המנצח בתוך הטור שלו */
+.ev-root .sx-hit-head { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 2rem; width: 112rem; }
+.ev-root .sx-hit-num { font-size: 8.4rem; } .ev-root .sx-hit-sub { flex-basis: 100%; text-align: center; margin: 0; }
+.ev-root .sx-hit-name span { white-space: nowrap; } .ev-root .sx-hit-name b { font-size: 4rem; white-space: nowrap; }
+.ev-root .sq-face:not(.ev-name) { color: #1C2433; text-shadow: none; }
+.ev-root .sq-face.is-mark .sq-num { color: #1C2433; }
+.ev-root .sq-roster:not(.is-small) .sq-card-n { font-size: min(2.7rem, calc(var(--cw, 20rem) * .125)); letter-spacing: -.01em; }
