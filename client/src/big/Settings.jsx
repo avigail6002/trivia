@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { AutoplayPick, BackdropPick, TimingFields, readShared, sharedBody, sharedError } from '../admin/GameSettings.jsx';
+import { AutoplayPick, TimingFields, readShared, sharedBody, sharedError } from '../admin/GameSettings.jsx';
+import { GameBackdrops } from './Backdrops.jsx';
 import LogoPicker from '../admin/LogoPicker.jsx';
 import Loading from '../components/Loading.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 
 // טאב ההגדרות של משחק מורחב: רק מה שמשפיע בו. אותם שדות ואותה שמירה כמו במשחק רגיל
-export default function Settings({ game, locked, onSaved }) {
+export default function Settings({ game, admin, locked, onSaved }) {
   const toast = useToast();
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState('');
@@ -42,7 +43,7 @@ export default function Settings({ game, locked, onSaved }) {
           <h2>המסך</h2>
           <label className="field"><span>שם המשחק</span><input type="text" maxLength={80} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <LogoPicker value={form.logo} view={form.logo_view} onChange={(logo, logo_view) => set({ logo, logo_view })} />
-          <BackdropPick value={form.backdrop} onChange={(backdrop) => set({ backdrop })} />
+          <GameBackdrops game={game} admin={admin} value={form.backdrop} onChange={(backdrop) => set({ backdrop })} />
         </section>
         <section className="card">
           <h2>מהלך המשחק</h2>

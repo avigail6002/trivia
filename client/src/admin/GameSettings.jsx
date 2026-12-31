@@ -39,19 +39,22 @@ export function sharedError(body) {
   return '';
 }
 
-export function BackdropPick({ value, onChange }) {
+// more – רקעים שהועלו: [{ k, label, desc, url, onRemove }]; children – כרטיס ההעלאה (big/Backdrops.jsx)
+export function BackdropPick({ value, onChange, more = [], children }) {
   return (
     <div className="field">
       <label>הרקע של מסך ההקרנה</label>
       <div className="choice-cards backdrop-cards" role="radiogroup" aria-label="הרקע של מסך ההקרנה">
-        {[{ k: '', label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS].map((b) => (
+        {[{ k: '', label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS, ...more].map((b) => (
           <label key={b.k} className={`choice ${value === b.k ? 'on' : ''}`}>
             <input type="radio" name="backdrop" checked={value === b.k} onChange={() => onChange(b.k)} />
             <i className="backdrop-thumb" style={b.url ? { backgroundImage: `url(${b.url})` } : undefined} aria-hidden="true" />
             <b>{b.label}</b>
             <small>{b.desc}</small>
+            {b.onRemove && <button type="button" className="backdrop-x" title="הסרת הרקע" aria-label="הסרת הרקע" onClick={(e) => { e.preventDefault(); b.onRemove(); }}>×</button>}
           </label>
         ))}
+        {children}
       </div>
     </div>
   );

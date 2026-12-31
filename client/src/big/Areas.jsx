@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import Loading from '../components/Loading.jsx';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { SharedBackdrops } from './Backdrops.jsx';
 import './big.css';
 
 const games = (n, open) => (!n ? 'עוד אין משחקים' : `${n === 1 ? 'משחק אחד' : `${n} משחקים`}, ${open ? `${open === 1 ? 'אחד פתוח' : `${open} פתוחים`} לעריכה` : 'אין כרגע פתוחים'}`);
@@ -44,6 +45,7 @@ export default function Areas() {
           ))}
         </div>
       )}
+      {items && <SharedBackdrops />}
       <Modal open={name !== null} title="אזור למוסד חדש" onClose={() => setName(null)} onSubmit={create}
         footer={<>
           <button type="submit" className="btn btn-primary" disabled={busy || !name?.trim()}>{busy ? 'יוצר…' : 'יצירה'}</button>

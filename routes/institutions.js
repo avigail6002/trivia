@@ -4,6 +4,7 @@ const big = require('../services/bigGames');
 const rl = require('../services/rateLimit');
 const mailer = require('../services/mailer');
 const audit = require('../services/audit');
+const backdropUpload = require('../services/backdropUpload');
 const { isAdmin, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -12,7 +13,7 @@ const fail = (res, err) => {
   if (!err.status) console.error(err);
   res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
 };
-const handle = (fn) => async (req, res) => { try { res.json((await fn(req)) ?? { ok: true }); } catch (err) { fail(res, err); } };
+const handle = (fn) => async (req, res) => { try { res.json((await fn(req, res)) ?? { ok: true }); } catch (err) { fail(res, err); } };
 const view = (req) => big.area(req.params.id, isAdmin(req));
 const log = (req, action, details) => audit.log(req.account, action, `institution:${req.params.id}`, details);
 
@@ -23,6 +24,11 @@ router.post('/accept', handle((req) => {
   if (!rl.hit('area-accept', req.account.id, 30, 3600e3)) throw error(429, 'יותר מדי ניסיונות. נסו שוב מאוחר יותר');
   return { id: big.accept(req.body?.token, req.account) };
 }));
+
+// רקעים לכל המוסדות: המנהלת מעלה ומסירה (רקע של מוסד אחד – routes/bigGames.js)
+router.get('/backdrops', requireAdmin, handle(() => big.sharedBackdrops()));
+router.post('/backdrops', requireAdmin, handle(async (req, res) => { big.addBackdrop(null, await backdropUpload(req, res)); return big.sharedBackdrops(); }));
+router.delete('/backdrops/:backdrop', requireAdmin, handle((req) => { big.removeBackdrop(null, req.params.backdrop); return big.sharedBackdrops(); }));
 
 router.param('id', (req, res, next, id) => {
   if (!isAdmin(req) && !big.inArea(id, req.account.id)) return res.status(404).json({ error: 'האזור לא נמצא' });

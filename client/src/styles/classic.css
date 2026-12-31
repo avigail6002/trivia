@@ -3356,4 +3356,14 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 .backdrop-cards .choice { padding: 8px; }
 .backdrop-cards .choice input { top: 14px; inset-inline-start: 14px; z-index: 1; }
 .backdrop-thumb { display: block; aspect-ratio: 16 / 9; margin-bottom: 8px; border-radius: 8px; background: linear-gradient(180deg, #FF7A00, #4A2A3A 48%, #1A5CFF) center / cover; }
+.backdrop-cards .choice { position: relative; }
+.backdrop-x { position: absolute; top: 14px; inset-inline-end: 14px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .9); color: var(--navy); font-size: 1.1rem; line-height: 1; cursor: pointer; opacity: .75; transition: var(--soft); }
+.backdrop-x:hover, .backdrop-x:focus-visible { opacity: 1; }
+.backdrop-add { font: inherit; text-align: start; cursor: pointer; }
+.backdrop-add .backdrop-thumb { display: grid; place-items: center; background: #F4F6FB; border: 1px dashed #C6CEDD; color: var(--muted); font: 400 1.8rem/1 var(--font-body); transition: var(--soft); }
+.backdrop-add:is(:hover, .is-drop) .backdrop-thumb { border-color: var(--gold); color: var(--navy); }
+.backdrop-big { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.backdrop-shared { margin-top: 28px; }
+.backdrop-shared .backdrop-cards { align-items: start; }
+.backdrop-shared div.choice .backdrop-thumb { margin: 0; }
 @media (max-width: 760px) { .backdrop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

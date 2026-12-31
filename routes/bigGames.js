@@ -12,14 +12,15 @@ const audit = require('../services/audit');
 const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const playerSheet = require('../services/playerSheet');
-const { mustEditGame, requireAdmin } = require('../middleware/auth');
+const backdropUpload = require('../services/backdropUpload');
+const { isAdmin, mustEditGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const fail = (res, err) => {
   if (!err.status) console.error(err);
   res.status(err.status || 500).json({ error: err.status ? err.message : 'שגיאה בשרת' });
 };
-const handle = (fn) => async (req, res) => { try { res.json((await fn(req)) ?? { ok: true }); } catch (err) { fail(res, err); } };
+const handle = (fn) => async (req, res) => { try { res.json((await fn(req, res)) ?? { ok: true }); } catch (err) { fail(res, err); } };
 const gid = (req) => Number(req.params.id);
 const view = (req) => big.view(gid(req));
 const log = (req, action, details) => audit.log(req.account, action, `game:${req.params.id}`, details);
@@ -42,6 +43,23 @@ router.put('/:id', requireAdmin, handle((req) => {
   if (req.body?.open !== undefined) log(req, 'game_open', { name: v.name, open: Boolean(req.body.open), until: v.open_until });
   return v;
 }));
+
+// ---------- רקעים ----------
+// מוסד מעלה ומסיר רק באזור שלו. ‎?all=1‎ – לכל המוסדות, המנהלת בלבד
+const backdropArea = (req) => {
+  if (!req.query.all) return big.areaOf(gid(req));
+  if (!isAdmin(req)) throw Object.assign(new Error('רק המנהלת יכולה לשנות רקעים של כל המוסדות'), { status: 403 });
+  return null;
+};
+router.get('/:id/backdrops', handle((req) => big.backdropsOf(gid(req))));
+router.post('/:id/backdrops', handle(async (req, res) => {
+  const area = backdropArea(req);
+  if (!req.query.all && !area) throw Object.assign(new Error('המשחק לא שייך לאזור של מוסד'), { status: 400 });
+  const file = await backdropUpload(req, res);
+  big.addBackdrop(area, file);
+  return { ...big.backdropsOf(gid(req)), file };
+}));
+router.delete('/:id/backdrops/:backdrop', handle((req) => { big.removeBackdrop(backdropArea(req), req.params.backdrop); return big.backdropsOf(gid(req)); }));
 
 // ---------- קבוצות ----------
 router.post('/:id/groups', handle((req) => { const id = big.addGroup(gid(req), req.body || {}); return { ...view(req), new_id: id }; }));

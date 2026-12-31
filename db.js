@@ -176,6 +176,13 @@ const SCHEMA = {
     open_until TEXT,                                   -- עד סוף היום הזה (YYYY-MM-DD), ריק – בלי הגבלה
     created_at TEXT DEFAULT (il_now())
   )`,
+  // רקעים שהועלו למסך של המשחקים המורחבים. institution_id ריק = לכל המוסדות (המנהלת העלתה)
+  big_backdrops: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    institution_id INTEGER REFERENCES institutions(id) ON DELETE CASCADE,
+    file           TEXT NOT NULL,                      -- data/brand
+    created_at     TEXT DEFAULT (il_now())
+  )`,
   game_groups: (name) => `CREATE TABLE IF NOT EXISTS ${name} (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id  INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
