@@ -34,6 +34,7 @@ export default function BigGame() {
   if (error) return <div className="card games-empty"><p>{error}</p><Link className="btn btn-outline" to="/games">למשחקים שלי</Link></div>;
   if (!g) return <Loading />;
   const locked = g.status !== 'draft';
+  const canRun = isAdmin || Boolean(g.self_run);
   const tabs = [
     ['groups', 'קבוצות', `${g.groups.length} קבוצות`],
     ['players', 'שחקנים', g.players.length ? `${g.players.length} מתוך ${g.capacity}` : 'עוד אין שחקנים'],
@@ -55,8 +56,8 @@ export default function BigGame() {
         </div>
         <div className="actions">
           {isAdmin && <Access game={g} onChange={setG} />}
-          <a className={`btn ${isAdmin ? 'btn-outline' : 'btn-primary'}`} href={`/screen/big-${g.id}`}>הדמיה</a>
-          {isAdmin && <Link className="btn btn-primary" to={`/big/${g.id}/play`}>▶ הפעלת המשחק</Link>}
+          <a className={`btn ${canRun ? 'btn-outline' : 'btn-primary'}`} href={`/screen/big-${g.id}`}>הדמיה</a>
+          {canRun && <Link className="btn btn-primary" to={`/big/${g.id}/play`}>▶ הפעלת המשחק</Link>}
         </div>
       </div>
       {!locked && <Ready game={g} />}

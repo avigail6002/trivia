@@ -107,6 +107,30 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   const late = await signup('late@test.local');
   check('expired invitation', (await late.post('/api/institutions/accept', { token: tokenOf(r) })).status === 404);
 
+  // ---------- הרשאת הפעלה למוסד ----------
+  const host = `/api/games/${A}/host`;
+  check('editor cannot turn it on', (await ed.put(url, { self_run: true })).status === 403 && (await ed.get(host)).status === 404);
+  r = await admin.put(url, { self_run: true });
+  check('admin allows running', r.data.self_run === 1 && r.data.access === 'open', r);
+  r = await ed.get(host);
+  check('runner sees the host board', r.status === 200 && /^\d{4}$/.test(r.data.game.join_code) && r.data.screen_key && r.data.locked === false && r.data.can_edit === true && !('plan' in r.data), r.data);
+  check('screen key works', (await new Client().get(`/api/screen/${A}?k=${r.data.screen_key}`)).status === 200);
+  r = await ed.post(`/api/games/${A}/start`);
+  check('start reaches the game itself (no questions yet)', r.status === 400 && /אין שאלות/.test(r.data.error), r);
+  for (const [m, u] of [['DELETE', `/api/games/${A}`], ['GET', `/api/games/${A}/report`], ['GET', `/api/games/${A}/runs`], ['POST', `/api/games/${A}/players`], ['POST', `/api/games/${A}/drop-unfinished`], ['GET', `/api/games/${B}/host`], ['GET', `/api/games/${C}/host`]]) {
+    check(`runner denied: ${m} ${u.replace(/\d+/g, 'N')}`, (await ed.api(m, u, m === 'GET' ? undefined : {})).status === 404);
+  }
+  check('other accounts still see nothing', (await other.get(host)).status === 404 && (await other.post(`/api/games/${A}/start`)).status === 404);
+  // תאריך העריכה עבר: אפשר להפעיל, אי אפשר לערוך
+  db.prepare('UPDATE big_games SET open_until = ? WHERE game_id = ?').run(dayAt(-1), A);
+  r = await ed.get(area);
+  check('after the date: running stays', r.data.games[0].self_run === 1 && (await ed.get(host)).data.can_edit === false && (await ed.get(url)).status === 403 && (await ed.post(`${url}/groups`)).status === 403, r);
+  check('after the date: moving players reaches the game', (await ed.post(`${url}/players/move`, { player_ids: [1], group_id: null })).status === 400);
+  await open(A, false);
+  check('closed: no running', (await ed.get(host)).status === 404 && (await ed.post(`${url}/players/move`, { player_ids: [1] })).status === 404);
+  await open(A, true, dayAt(10));
+  check('taken back', (await admin.put(url, { self_run: false })).data.self_run === 0 && (await ed.get(host)).status === 404 && (await ed.get(url)).status === 200);
+
   // ---------- מה מותר לעורך ----------
   v = (await ed.get(url)).data;
   check('the game says where it belongs', v.id === A && v.institution === 'תלמוד תורה' && !JSON.stringify(v).includes('second@test.local'), v);

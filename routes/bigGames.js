@@ -13,7 +13,7 @@ const sheet = require('../services/sheet');
 const sheetUpload = require('../services/sheetUpload');
 const playerSheet = require('../services/playerSheet');
 const backdropUpload = require('../services/backdropUpload');
-const { isAdmin, mustEditGame, requireAdmin } = require('../middleware/auth');
+const { isAdmin, isRunner, mustEditGame, mustRunGame, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const fail = (res, err) => {
@@ -29,7 +29,8 @@ router.post('/', requireAdmin, handle((req) => ({ id: big.create(req.body || {},
 
 router.param('id', (req, res, next, id) => {
   try {
-    mustEditGame(req, id);
+    // העברת שחקן בזמן ההפעלה – גם אחרי שתאריך העריכה עבר
+    (req.path === `/${id}/players/move` && isRunner(req.account.id, id) ? mustRunGame : mustEditGame)(req, id);
     if (!big.isBig(id)) throw Object.assign(new Error('המשחק לא נמצא'), { status: 404 });
     next();
   } catch (err) { fail(res, err); }
@@ -40,6 +41,7 @@ router.get('/:id/simulation', handle((req) => big.simulation(gid(req))));
 router.put('/:id', requireAdmin, handle((req) => {
   big.update(gid(req), req.body || {});
   const v = view(req);
+  if (req.body?.self_run !== undefined) log(req, 'game_self_run', { name: v.name, on: Boolean(v.self_run) });
   if (req.body?.open !== undefined) log(req, 'game_open', { name: v.name, open: Boolean(req.body.open), until: v.open_until });
   return v;
 }));
@@ -93,7 +95,7 @@ router.post('/:id/groups/:group/image', (req, res) => {
 // ---------- שחקנים ----------
 router.post('/:id/players', handle((req) => { const r = big.addPlayers(gid(req), req.body?.players); return { ...r, view: view(req) }; }));
 router.put('/:id/players/:player', handle((req) => { big.renamePlayer(gid(req), req.params.player, req.body?.name); return view(req); }));
-router.post('/:id/players/move', handle((req) => { big.move(gid(req), req.body?.player_ids, req.body?.group_id ?? null, { live: req.account.role === 'admin' }); return view(req); }));
+router.post('/:id/players/move', handle((req) => { big.move(gid(req), req.body?.player_ids, req.body?.group_id ?? null, { live: isAdmin(req) || isRunner(req.account.id, gid(req)) }); return view(req); }));
 router.post('/:id/players/split', handle((req) => { big.split(gid(req)); return view(req); }));
 router.post('/:id/players/remove', handle((req) => { big.removePlayers(gid(req), req.body?.player_ids); return view(req); }));
 
