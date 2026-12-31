@@ -22,16 +22,30 @@ function addQuote(a) {
   settings.setJson(KEY, { done: true, quote: true });
 }
 
+// פעם אחת: "כתבו לנו" בשאלות שבסוף המאמר הופך לקישור לפנייה. תשובה שנערכה – לא משתנה
+function addLinks(a) {
+  const post = blog.bySlug(a.slug, { all: true });
+  if (post) {
+    const old = (t) => t.replace(`[כתבו לנו](${QUOTE_PATH})`, 'כתבו לנו');
+    const faq = post.faq.map((f) => {
+      const now = a.faq.find((x) => x.q === f.q)?.a;
+      return now && [old(now), old(now).replace('כתבו לנו כמה משתתפים', 'כתבו לנו בדף צור קשר כמה משתתפים')].includes(f.a) ? { ...f, a: now } : f;
+    });
+    blog.update(post.id, { ...post, faq });
+  }
+  settings.setJson(KEY, { done: true, quote: true, links: true });
+}
+
 function run() {
   const a = require('../shared/org-article.json');
   const done = settings.getJson(KEY, null);
-  if (done) { if (!done.quote) addQuote(a); return; }
+  if (done) { if (!done.quote) addQuote(a); if (!done.links) addLinks(a); return; }
   require('./game').tx(() => {
     if (!blog.bySlug(a.slug, { all: true })) {
       const post = blog.create({ ...a, status: 'published' });
       blog.setImage(post.id, { url: `/blog-covers/${a.slug}.jpg`, width: 1200, height: 630 });
     }
-    settings.setJson(KEY, { done: true, quote: true });
+    settings.setJson(KEY, { done: true, quote: true, links: true });
   });
 }
 

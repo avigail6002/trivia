@@ -6,6 +6,7 @@ import { fmtDateTime, shekel } from '../components/format.js';
 import { FilePicker, ReplyBox, TOPICS, TicketStatus, TicketThread, fileDropHandlers, messagePayload } from '../components/TicketThread.jsx';
 import { TransferSteps } from '../components/TransferRequest.jsx';
 import Loading from '../components/Loading.jsx';
+import { orgQuote, withOrgName } from './orgQuote.js';
 import { useLanding } from './SiteHeader.jsx';
 
 // צור קשר (לקוח): הפניות שלי, פנייה חדשה וההתכתבות בכל פנייה. כל הודעה נשלחת לצוות במייל ונשמרת כאן
@@ -71,13 +72,10 @@ export function ContactNew() {
   const initialTopic = Object.hasOwn(TOPICS, params.get('topic') || '') ? params.get('topic') : 'general';
   const [form, setForm] = useState({ topic: initialTopic, subject: null, body: null });   // null – עוד לא נגעו בשדה: מוצג הנוסח המוצע לתחום
   const { c } = useLanding();
-  // מוסדות וקבוצות: נוסח מוכן להצעת מחיר, אותו אחד כמו בטופס שבאתר (ניהול ← דפי האתר ← צור קשר). השורה הראשונה – הנושא
-  const org = form.topic === 'org';
-  const [quoteSubject, ...quoteBody] = org ? c.t('contact.quote').split('\n') : [];
-  const template = { subject: quoteSubject ?? SUGGESTED_SUBJECT[form.topic] ?? '', body: quoteBody.join('\n') };
-  const subject = form.subject ?? template.subject;
-  const body = form.body ?? template.body;
-  const hint = org ? c.t('contact.quote', 'hint') : '';
+  const quote = form.topic === 'org' ? orgQuote(c) : null;   // מוסדות וקבוצות: נוסח מוכן להצעת מחיר
+  const subject = form.subject ?? quote?.subject ?? SUGGESTED_SUBJECT[form.topic] ?? '';
+  const body = form.body ?? quote?.body ?? '';
+  const hint = quote?.hint;
   const [files, setFiles] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,11 +83,11 @@ export function ContactNew() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (org && subject.trim() === template.subject.trim() && body.trim() === template.body.trim()) { setError(hint || 'נא להשלים את הפרטים בהודעה'); return; }
+    if (quote && body.trim() === quote.body.trim()) { setError(hint || 'נא להשלים את הפרטים בהודעה'); return; }
     setError('');
     setBusy(true);
     try {
-      const { ticket } = await api('/api/tickets', { method: 'POST', body: messagePayload({ ...form, subject, body }, files) });
+      const { ticket } = await api('/api/tickets', { method: 'POST', body: messagePayload({ ...form, subject: quote && form.subject === null ? withOrgName(subject, body) : subject, body }, files) });
       toast('הפנייה נשלחה. נחזור אליך בהקדם');
       navigate(`/tickets/${ticket.id}`, { replace: true });
     } catch (err) {
@@ -116,12 +114,12 @@ export function ContactNew() {
           </select>
         </div>
         <div className="field">
-          {hint && <p className="subtitle">{hint}</p>}
           <label htmlFor="t-subject">נושא</label>
           <input type="text" id="t-subject" maxLength={150} required value={subject} onChange={set('subject')} />
         </div>
         <div className="field">
           <label htmlFor="t-body">ההודעה</label>
+          {hint && <p className="subtitle">{hint}</p>}
           <textarea id="t-body" rows={7} maxLength={5000} required value={body} onChange={set('body')}
             placeholder={PLACEHOLDER[form.topic] || ''} />
         </div>

@@ -156,7 +156,7 @@ function create(accountId, input, upload = []) {
   });
 }
 
-// פנייה מהטופס הציבורי, בלי חשבון: { name, email, phone?, topic, body } + קבצים. הנושא – השורה הראשונה של ההודעה.
+// פנייה מהטופס הציבורי, בלי חשבון: { name, email, phone?, topic, subject?, body } + קבצים. בלי subject – השורה הראשונה של ההודעה.
 // מחזיר { ticket, messageId, body } כמו create
 function createGuest(input = {}, upload = []) {
   // שורה אחת: בלי תווי בקרה ובלי תווי כיווניות שמסתירים / הופכים טקסט (U+202A–202E, U+2066–2069)
@@ -174,7 +174,7 @@ function createGuest(input = {}, upload = []) {
   if (errors.length) throw new TicketError(errors.join(' · '));
   const topic = GUEST_TOPICS.includes(input.topic) ? input.topic : 'general';
   const first = body.split('\n').map((l) => l.trim()).find(Boolean) || '';
-  const subject = first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first;
+  const subject = oneLine(input.subject, 150) || (first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first);
   return withFiles(upload, (attach) => {
     const r = db.prepare(`INSERT INTO tickets (account_id, guest_name, guest_email, guest_phone, topic, subject)
       VALUES (NULL, ?, ?, ?, ?, ?)`).run(name, email, phone, topic, subject);

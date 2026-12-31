@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FilePicker, TOPICS, fileDropHandlers, messagePayload } from '../components/TicketThread.jsx';
+import { orgQuote, withOrgName } from './orgQuote.js';
 import { glue } from './landingContent.js';
 
 // "צור קשר" באתר הציבורי (‎/contact) – בלי להתחבר: שם ומייל (חובה), טלפון (רשות), תחום, הודעה וקבצים.
@@ -12,8 +13,8 @@ import { glue } from './landingContent.js';
 // ההגנות על הטופס ועל הקבצים – בשרת (routes/contact.js).
 // מי שמחובר/ת עובר/ת לטופס הפנייה שבאזור האישי (שם נשמרת כל ההתכתבות), חוץ מצפייה מהעורך (?preview)
 
-// body: null – עוד לא נגעו בתיבה: בנושא "מוסדות וקבוצות" מחכה בה נוסח מוכן להשלמה (contact.quote)
-const EMPTY = { name: '', email: '', phone: '', body: null, website: '' };
+// subject, body: null – עוד לא נגעו בשדה: בנושא "מוסדות וקבוצות" מחכה בו נוסח מוכן (orgQuote.js). כותרת יש רק בנושא הזה
+const EMPTY = { name: '', email: '', phone: '', subject: null, body: null, website: '' };
 
 // "{email}" בטקסט אחרי השליחה → המייל, בכיוון שמאל-לימין
 function withEmail(text, email) {
@@ -54,21 +55,22 @@ export default function PublicContact({ c }) {
   const limits = { maxFiles: cfg?.max_files || 3, maxSize: cfg?.max_size || 5 * 1024 * 1024 };
   const changeFiles = (v) => { setFiles(v); setError(''); };
 
-  const template = current === 'org' ? c.t('contact.quote') : '';
-  const body = form.body ?? template;
-  const hint = current === 'org' ? c.t('contact.quote', 'hint') : '';
+  const quote = current === 'org' ? orgQuote(c) : null;
+  const subject = quote ? form.subject ?? quote.subject : '';
+  const body = form.body ?? quote?.body ?? '';
+  const hint = quote?.hint;
 
   const submit = async (e) => {
     e.preventDefault();
     if (busy || !cfg) return;
-    if (template && body.trim() === template.trim()) { setError(hint || 'נא להשלים את הפרטים בהודעה'); return; }
+    if (quote && body.trim() === quote.body.trim()) { setError(hint || 'נא להשלים את הפרטים בהודעה'); return; }
     setError('');
     setBusy(true);
     try {
       // מילוי מהיר מאוד (השלמה אוטומטית) – מחכים בשקט את מה שחסר עד 3 השניות, במקום הודעת "מהר מדי"
       const wait = cfg.at + 3300 - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      await api('/api/public/contact', { method: 'POST', body: messagePayload({ ...form, body, topic: current, token: cfg.token }, files) });
+      await api('/api/public/contact', { method: 'POST', body: messagePayload({ ...form, subject: quote && form.subject === null ? withOrgName(subject, body) : subject, body, topic: current, token: cfg.token }, files) });
       setSentTo(form.email.trim());
       setForm(EMPTY);
       setFiles([]);
@@ -125,6 +127,12 @@ export default function PublicContact({ c }) {
               <label htmlFor="cf-phone">טלפון <span className="ln-opt">(רשות)</span></label>
               <input id="cf-phone" type="tel" dir="ltr" maxLength={30} autoComplete="tel" value={form.phone} onChange={set('phone')} />
             </div>
+            {quote && (
+              <div className="ln-field">
+                <label htmlFor="cf-subject">כותרת הפנייה</label>
+                <input id="cf-subject" type="text" maxLength={150} value={subject} onChange={set('subject')} />
+              </div>
+            )}
             <div className="ln-field">
               <label htmlFor="cf-body">ההודעה <span className="ln-req" aria-hidden="true">*</span></label>
               {hint && <p className="ln-field-hint" id="cf-hint">{hint}</p>}
