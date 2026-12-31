@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useToast } from './Toast.jsx';
 import Modal from './Modal.jsx';
 import { PRODUCT_KIND, shekel, validityText } from './format.js';
+import { max_players as MAX_PLAYERS } from '../../../shared/game-limits.json';
 
 // חבילה בתשלום בהעברה בנקאית (coupon_only): אין סליקה באתר.
 // הלקוח שולח בקשה (פנייה) ← מקבל פרטי חשבון ← מעביר ומצרף אסמכתא לפנייה ← אחרי האישור מקבל קוד קופון אישי שמפעיל את החבילה
@@ -97,7 +98,7 @@ export function TransferRequestDialog({ product, onClose, onHaveCode }) {
           <div className="transfer-fields">
             <div className="field">
               <label htmlFor="tr-players">לכמה משתתפים?</label>
-              <input type="number" id="tr-players" min={1} max={100000} required value={players} onChange={(e) => setPlayers(e.target.value)} />
+              <input type="number" id="tr-players" min={1} max={MAX_PLAYERS} required value={players} onChange={(e) => setPlayers(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="tr-note">משהו נוסף? <small className="muted">(לא חובה)</small></label>

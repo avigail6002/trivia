@@ -1,1 +1,1 @@
-{ "max_questions": 200 }
+{ "max_questions": 200, "max_players": 100 }

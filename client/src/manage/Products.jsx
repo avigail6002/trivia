@@ -7,6 +7,7 @@ import { useConfirm } from '../components/ConfirmDialog.jsx';
 import Modal from '../components/Modal.jsx';
 import { PRODUCT_KIND, shekel } from '../components/format.js';
 import Loading from '../components/Loading.jsx';
+import { max_players as MAX_PLAYERS } from '../../../shared/game-limits.json';
 
 const EMPTY = {
   kind: 'event', name: '', description: '', max_players: 30, price: '', valid_hours: 48, period_days: 30, active: true, sort: 0, coupon_only: true,
@@ -137,7 +138,7 @@ export default function Products() {
               <input type="checkbox" checked={trial.trial_enabled} onChange={(e) => setTrial((t) => ({ ...t, trial_enabled: e.target.checked }))} />
               <span>משחק התנסות חינם, עד</span>
             </label>
-            <input type="number" id="trial-n" min={1} max={1000} aria-label="מספר המשתתפים בניסיון" disabled={!trial.trial_enabled}
+            <input type="number" id="trial-n" min={1} max={MAX_PLAYERS} aria-label="מספר המשתתפים בניסיון" disabled={!trial.trial_enabled}
               value={trial.trial_players} onChange={(e) => setTrial((t) => ({ ...t, trial_players: e.target.value }))} />
             <span>משתתפים</span>
           </div>
@@ -297,7 +298,7 @@ function ProductForm({ item, onClose, onSaved }) {
         </div>
         <div className="field">
           <label htmlFor="pf-max">מספר משתתפים מרבי</label>
-          <input type="number" id="pf-max" min={1} required value={f.max_players} onChange={set('max_players')} />
+          <input type="number" id="pf-max" min={1} max={MAX_PLAYERS} required value={f.max_players} onChange={set('max_players')} />
         </div>
         {f.kind === 'event' ? (
           <div className="field">

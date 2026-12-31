@@ -419,9 +419,9 @@ async function run() {
   check('B has active subscription', Boolean((await B.get('/api/billing')).data.entitlement.subscription_until));
   const gB = (await B.post('/api/games', { name: 'משחק ב', question_ids: [qb1.id] })).data;
   r = await B.post(`/api/games/${gB.id}/start`);
-  check('subscription start → cap 200', r.status === 200 && r.data.plan === 'subscription' && r.data.max_players === 200, r.data && r.data.plan);
+  check('subscription start → cap 100', r.status === 200 && r.data.plan === 'subscription' && r.data.max_players === 100, r.data && r.data.plan);
 
-  r = await admin.post('/api/admin/products', { kind: 'event', name: 'אירוע ענק', max_players: 500, price_agorot: 29900 });
+  r = await admin.post('/api/admin/products', { kind: 'event', name: 'אירוע ענק', max_players: 100, price_agorot: 29900 });
   const prod = r.data;
   check('admin creates product', r.status === 201 && prod.id, r);
   r = await admin.put(`/api/admin/products/${prod.id}`, { price_agorot: 27900, active: false });

@@ -810,8 +810,8 @@ if (!db.prepare('SELECT 1 FROM products LIMIT 1').get()) {
     VALUES (?, ?, ?, ?, 48, 30, ?)`);
   ins.run('event', 'אירוע קטן', 30, 6900, 1);
   ins.run('event', 'אירוע בינוני', 80, 11900, 2);
-  ins.run('event', 'אירוע גדול', 200, 18900, 3);
-  ins.run('subscription', 'מנוי חודשי', 200, 3900, 4);
+  ins.run('event', 'אירוע גדול', 100, 18900, 3);
+  ins.run('subscription', 'מנוי חודשי', 100, 3900, 4);
 }
 // הבלוג: המאמרים הראשונים (shared/blog-articles.json) נכנסים פעם אחת בלבד – גם אם המנהלת מחקה אחר כך את כולם, הם לא חוזרים
 if (!db.prepare(`SELECT 1 FROM app_settings WHERE key = 'blog_seeded'`).get()) {
