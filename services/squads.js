@@ -10,7 +10,8 @@ const { autoName } = require('./players');
 const KEY = (groupId) => (groupId ? `g${groupId}` : null);   // הקבוצה במסכים
 const FINALISTS = 12;                                                 // יותר מזה לא נכנס במסך הבום: עולות הקבוצות המובילות
 const ASK_MS = 1000;            // הבום: כמה זמן השאלה מוצגת לפני שהטלפונים נפתחים
-const PICK_MS = Number(process.env.SQUAD_PICK_MS) || 11500;           // כמה זמן המסך מציג את בחירת הנציגים
+const CARD_MS = process.env.SQUAD_PICK_MS ? 0 : 3200;      // "בום!" על כל המסך, לפני הנציגים
+const PICK_MS = CARD_MS + (Number(process.env.SQUAD_PICK_MS) || 11500);   // כמה זמן המסך מציג את הכרטיס ואת בחירת הנציגים
 const VIEW_STAGES = ['idle', 'revealed', 'media_after', 'boom_end', 'chapter_end'];   // כאן אפשר להציג את טבלת הקבוצות
 
 // כמה קבוצות יש במשחק. 0 = לא משחק מורחב
@@ -170,7 +171,7 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
   } else if (stage === 'boom' && g.q_opened_at) {
     const up = rows.filter((r) => r.status === 'active' && mine.has(r.id));
     squad = {
-      view: 'pick', mode: s.rep_pick, once: Boolean(s.rep_once), x: 1, skip: s.rep_once ? [...usedReps(g.id, item.question_id)] : [], start_at: g.q_opened_at + 300, until: g.q_opened_at + PICK_MS,
+      view: 'pick', mode: s.rep_pick, once: Boolean(s.rep_once), x: 1, skip: s.rep_once ? [...usedReps(g.id, item.question_id)] : [], kind: q.type === 'mines' ? 'mines' : item.question.base === 'word' ? 'word' : 'number', start_at: g.q_opened_at + 300 + CARD_MS, until: g.q_opened_at + PICK_MS,
       teams: up.map((r) => ({ key: KEY(mine.get(r.id)), picked: [r.id], scores: [r.chapter_score] })), finalists: up.map((r) => r.id),
     };
   } else if (stage === 'chapter_end') {

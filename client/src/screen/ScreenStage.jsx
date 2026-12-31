@@ -415,7 +415,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     if (stage === 'show' && isBoomType(state.question?.type) && state.pre?.card_ms > 0) bang();   // כרטיס "בום!" לפני השאלה
     if (stage === 'boom') {
       if (String(before).split(':')[1] === 'show') sound.play('go');   // הכרטיס כבר נשמע – עכשיו רק פתיחת הניחושים
-      else bang();
+      else if (!isEvent(state)) bang();   // במשחק מוסד הכרטיס עצמו משמיע (event/EventMoments.jsx)
     }
     if (stage === 'closed' || stage === 'est_closed') {
       if (state.all_answered) sound.play('chime');   // כולם ענו לפני סוף הטיימר

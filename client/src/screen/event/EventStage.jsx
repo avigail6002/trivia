@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { CountUp, useNow, usePhase } from '../hooks.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNow, usePhase } from '../hooks.js';
 import { OwnLogo } from '../parts.jsx';
 import { sound } from '../sound.js';
-import { confetti } from '../confetti.js';
-import { fmtPts, squadName } from '../squads.js';
+import { fmtPts } from '../squads.js';
 import { SQUAD_KIND } from '../SquadViews.jsx';
 import { Columns, colsOf, faceSize } from './Columns.jsx';
 import { Face, FullName, nameInside } from './EventFace.jsx';
 import { EventReveal } from './EventAsk.jsx';
-import { Race, Say, Status } from './Race.jsx';
+import { Say, Status } from './Race.jsx';
+import { BoomCard } from './EventMoments.jsx';
+import { Podium, Standings } from './EventFinale.jsx';
 import EventRoster from './EventRoster.jsx';
 import '../../styles/event.css';
 
@@ -40,8 +41,8 @@ export default function EventStage({ state, serverNow, vp }) {
   let view = null;
   if (sq.view === 'roster') view = <EventRoster {...props} />;
   else if (sq.view === 'reveal') view = <EventReveal key={`r:${sq.no}`} {...props} />;
-  else if (sq.view === 'table' || sq.view === 'end') view = <Table key={`t:${sq.view}:${sq.no}`} {...props} />;
-  else if (sq.view === 'pick') view = <Pick key="pick" {...props} />;
+  else if (sq.view === 'table' || sq.view === 'end') view = <Standings key={`t:${sq.view}:${sq.no}`} {...props} />;
+  else if (sq.view === 'pick') view = <PickScene key="pick" {...props} />;
   else if (sq.view === 'podium') view = <Podium key="podium" {...props} />;
   return (
     <div className={`ev-stage ev-v-${sq.view}`}>
@@ -86,101 +87,32 @@ function Top({ state, sq, list }) {
   );
 }
 
-// ---------- טבלת הערב: הגובה הוא הנקודות. הטורים לא זזים, רק המקום בדירוג מתחלף ----------
-const rankOf = (list, val) => {
-  const order = [...list].sort((a, b) => val(b) - val(a) || a.i - b.i);
-  return new Map(order.map((s, i) => [s.key, i + 1]));
-};
-const TABLE = [700, 2000, 3400];
-function Table({ state, sq, list, g, vp }) {
-  const phase = usePhase(`tb:${sq.view}:${sq.no}`, TABLE);
-  const rows = new Map(sq.rows.map((r) => [r.key, r]));
-  const before = rankOf(list, (s) => rows.get(s.key)?.before ?? 0);
-  const after = rankOf(list, (s) => rows.get(s.key)?.after ?? 0);
-  const max = Math.max(1, ...sq.rows.map((r) => r.after));
-  const hero = sq.hero;
-  const heroP = hero ? state.players.find((p) => p.id === hero.id) : null;
-  useEffect(() => {
-    if (phase === 0) sound.play(hero ? 'chapter' : 'swoosh');
-    if (phase === 1) sound.play('points');
-    if (phase === 2) sound.play('whoosh');
-    if (phase === 3) sound.play('crown');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
-  useEffect(() => {
-    if (!hero) return undefined;
-    const t = setTimeout(() => confetti({ x: 0.5, y: 0.25, count: 160 }), 300);
-    return () => clearTimeout(t);
-  }, [hero]);
-  const val = (s) => rows.get(s.key)?.[phase >= 1 ? 'after' : 'before'] ?? 0;
-  const rankNow = phase >= 2 ? after : before;
-  // מה קרה בטבלה, במשפט אחד: מי עלתה לראש, מי טיפסה הכי הרבה, או כמה צמוד
-  const byRank = [...list].sort((a, b) => (after.get(a.key) ?? 99) - (after.get(b.key) ?? 99));
-  const [one, two] = byRank;
-  const tie = two && val(one) === val(two);
-  const lead = two ? val(one) - val(two) : 0;
-  const climb = byRank.map((s) => ({ s, up: (before.get(s.key) ?? 0) - (after.get(s.key) ?? 0) })).sort((a, b) => b.up - a.up)[0];
-  const news = tie ? `תיקו בראש! ${one.name} ו${two.name}`
-    : before.get(one.key) !== 1 ? `מהפך! ${squadName(one)} עולה לראש!`
-      : climb?.up >= 2 ? `${squadName(climb.s)} מטפסת ${climb.up} מקומות!`
-        : `${squadName(one)} ממשיכה להוביל`;
-  return (
-    <>
-      <Status state={state} no={sq.no} of={sq.of} />
-      <div className="ev-panel is-said">
-        {phase >= 3 && val(one) > 0 ? <Say id="news" sub={tie ? null : <>{lead * 20 < val(one) && 'רק '}<b>{fmtPts(lead)}</b> נקודות לפני {squadName(two)}</>}>{news}</Say>
-          : hero && heroP ? <Say id="hero" sub={<>{hero.label}, <b dir="ltr">+{fmtPts(hero.bonus)}</b> ל{squadName(heroP.squad)}</>}>{heroP.name}</Say>
-            : <Say id="t">{sq.view === 'end' ? `סוף פרק ${state.chapter?.number ?? ''}` : 'מי מובילה הערב?'}</Say>}
-      </div>
-      <Race
-        list={list} g={g} vp={vp} top={21} className={`is-table ${phase >= 3 ? 'is-ranked' : ''}`}
-        level={(s) => val(s) / max}
-        num={(s) => <CountUp to={val(s)} dur={1100} />}
-        note={(s) => <span key={rankNow.get(s.key)}>מקום {rankNow.get(s.key)}</span>}
-        cls={(s) => (phase >= 3 && after.get(s.key) === 1 && val(s) > 0 ? 'is-best' : '')}
-      />
-    </>
-  );
-}
-
-// ---------- סוף הערב: אותם טורים. השלישי, השני והראשון נחשפים בזה אחר זה ----------
-function Podium({ sq, list, g, vp }) {
-  const phase = usePhase('podium', [600, 1600, 2600, 3800]);
-  const rank = rankOf(list, (s) => s.total);
-  const max = Math.max(1, ...list.map((s) => s.total));
-  const first = list.find((s) => rank.get(s.key) === 1);
-  useEffect(() => {
-    if (phase === 1 && list.length > 2) sound.play('pop');
-    if (phase === 2) sound.play('points');
-    if (phase === 3) { sound.play('fanfare'); confetti({ x: 0.5, y: 0.35, count: 220, spread: 120 }); setTimeout(() => confetti({ rain: true, count: 180 }), 700); }
-  }, [phase, list.length]);
-  // 3, 2, 1 – ומהמקום הרביעי והלאה מוצגים מיד
-  const on = (s) => { const r = rank.get(s.key); return r > 3 || phase >= 4 - r; };
-  const last = [...list].filter(on).sort((a, b) => rank.get(a.key) - rank.get(b.key))[0];
-  return (
-    <>
-      <div className={`ev-panel is-said ${phase >= 3 ? 'is-win' : ''}`}>
-        {phase >= 3 && first ? <Say id="win" sub={<><b>{fmtPts(first.total)}</b> נקודות</>}>{sq.title || `${squadName(first)} ניצחה בערב!`}</Say>
-          : last && rank.get(last.key) <= 3 && rank.get(last.key) > 1 ? <Say id={`p${last.key}`}>מקום {rank.get(last.key) === 2 ? 'שני' : 'שלישי'}: {last.name}</Say>
-            : <Say id="who">ומי ניצחה הערב?</Say>}
-      </div>
-      <Race
-        list={list} g={g} vp={vp} top={21} className={`is-table is-podium ${phase >= 3 ? 'is-ranked' : ''}`}
-        level={(s) => (on(s) ? s.total / max : 0)}
-        num={(s) => (on(s) ? fmtPts(s.total) : '?')}
-        note={(s) => (on(s) ? `מקום ${rank.get(s.key)}` : ' ')}
-        cls={(s) => (phase >= 3 && s === first ? 'is-best' : '')}
-      />
-    </>
-  );
-}
-
 // ---------- בחירת הנציגים לגמר: כל נציג מופיע בטור של הקבוצה שלו, ונשאר בו גם בבום ----------
 const PICK_SUB = {
   best: (x, part) => (part ? `מ-${part} הקבוצות המובילות עולה מי שצבר הכי הרבה נקודות בפרק` : x === 1 ? 'מכל קבוצה עולה מי שצבר הכי הרבה נקודות בפרק' : `מכל קבוצה עולים ${x} שצברו הכי הרבה נקודות בפרק`),
   draw: (x) => (x === 1 ? 'מכל קבוצה מגרילים שחקן אחד' : `מכל קבוצה מגרילים ${x} שחקנים`),
   list: () => 'המנחה בחר/ה מי עולה לגמר',
 };
+// קודם "בום!" על כל המסך, ורק אחריו הנציגים. מי שפותח את המסך באמצע רואה ישר את מה שקורה עכשיו
+const CARD_OUT = 700;   // הכרטיס כבר נמוג, והנציגים עולים מאחוריו
+function PickScene(props) {
+  const { sq, state, serverNow } = props;
+  const now = () => (serverNow ? serverNow() : Date.now());
+  const [step, setStep] = useState(() => (now() >= sq.start_at - 1500 ? 2 : 0));
+  useEffect(() => {
+    if (step === 2) return undefined;
+    const a = setTimeout(() => setStep(1), Math.max(0, sq.start_at - CARD_OUT - now()));
+    const b = setTimeout(() => setStep(2), Math.max(0, sq.start_at - now()));
+    return () => { clearTimeout(a); clearTimeout(b); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sq.start_at]);
+  return (
+    <>
+      {step >= 1 && <Pick {...props} />}
+      {step < 2 && <BoomCard state={state} kind={sq.kind} n={sq.finalists.length} />}
+    </>
+  );
+}
 const PICK_ROW_AT = 6400;
 function Pick({ state, sq, list, members, serverNow, g }) {
   const tick = useNow(90);
@@ -205,7 +137,7 @@ function Pick({ state, sq, list, members, serverNow, g }) {
     if (settled === n && lastSettled.current < n) setTimeout(() => sound.play('chime'), 200);
     lastSettled.current = settled;
   }, [settled, n]);
-  useEffect(() => { if (row) sound.play('boomIntro'); }, [row]);
+  useEffect(() => { if (row) sound.play('whoosh'); }, [row]);
   return (
     <>
       <Status state={state} />

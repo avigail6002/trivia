@@ -329,3 +329,63 @@
 .is-mist .mn-tile:not(.is-fire, .is-ice, .is-fire-shown, .is-ice-shown, .is-empty) { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)), rgba(13,16,32,.68); border-color: rgba(255,255,255,.13); }
 .ev-root .sx-ft.is-fall .sx-ft-act { animation: ev-gone .35s forwards; }
 @keyframes ev-gone { to { opacity: 0; } }   /* מי שלא פגע נמוג יחד עם הכדור שלו */
+
+/* ---------- "בום!" ו"הזמן נגמר" (EventMoments.jsx) ---------- */
+.ev-bang.sx-intro-boom { background: radial-gradient(circle at 50% 50%, rgba(122,14,8,.72) 0%, rgba(26,3,10,.86) 55%, rgba(5,2,6,.94) 100%); }
+.ev-bang .sx-intro-sub { font-size: 3rem; font-weight: 700; color: #fff; }
+
+/* ==========================================================================
+   טבלת הערב והפודיום (EventFinale.jsx)
+   ========================================================================== */
+.ev-rank { position: absolute; z-index: 2; top: 20.4rem; bottom: 3.8rem; left: 3rem; right: 3rem; --w: calc((100% - (var(--cols) - 1) * 1.6rem) / var(--cols)); }
+.ev-rk { position: absolute; top: 0; right: calc(var(--col) * (var(--w) + 1.6rem)); width: var(--w); height: var(--rh); translate: 0 var(--y); display: flex; align-items: center; gap: 1.8rem; padding: 0 2rem 0 2.6rem; color: #fff; border-radius: 2rem; background: rgba(8,13,22,.5); box-shadow: inset 0 0 0 .1rem rgba(255,255,255,.08); overflow: hidden;
+  transition: translate 1.1s var(--ease), height 1.1s var(--ease), right 1.1s var(--ease), opacity .8s, box-shadow .8s; animation: ev-in .6s calc(var(--i) * 70ms) var(--ease) backwards; }
+.ev-rk-bar { position: absolute; inset: 0 0 0 auto; width: calc(var(--v) * 100%); border-radius: inherit; transition: width 1.2s var(--ease); background: linear-gradient(270deg, color-mix(in srgb, var(--sq) 34%, transparent), color-mix(in srgb, var(--sq) 62%, transparent)); box-shadow: inset 0 .12rem 0 color-mix(in srgb, var(--sq) 50%, transparent); }
+.ev-rk > :not(.ev-rk-bar) { position: relative; }
+.ev-rk-n { flex: none; width: 1.3em; text-align: center; font-family: var(--head); font-size: calc(var(--rh) * .62); font-weight: 900; line-height: 1; }
+.ev-rk > img { flex: none; width: calc(var(--rh) * .74); height: calc(var(--rh) * .74); border-radius: 22%; object-fit: cover; } .ev-rk > i:not(.ev-rk-bar) { flex: none; font-style: normal; font-size: calc(var(--rh) * .56); }
+.ev-rk > strong { min-width: 0; font-family: var(--head); font-size: calc(var(--rh) * .5); font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-rk > em { flex: none; font-style: normal; font-size: calc(var(--h) * .34); font-weight: 800; color: #A9F0B8; animation: ev-land .6s var(--ease); }
+.ev-rk > span { margin-inline-start: auto; flex: none; display: flex; align-items: baseline; gap: 1.6rem; font-family: var(--head); font-size: calc(var(--rh) * .56); font-weight: 900; font-variant-numeric: tabular-nums; } .ev-rk small { font-size: .62em; font-weight: 800; color: var(--ok); animation: ev-in .4s both; }
+.ev-rank.is-done .ev-rk:not(.is-1) { opacity: .74; }
+.ev-rank.is-done .ev-rk.is-1 { box-shadow: inset 0 0 0 .3rem color-mix(in srgb, var(--sq) 70%, #fff), 0 0 7rem color-mix(in srgb, var(--sq) 60%, transparent); }
+.ev-rank.is-many .ev-rk { gap: 1rem; padding: 0 1.2rem 0 1.4rem; border-radius: 1.4rem; }
+
+.ev-pod::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 75% at 50% 62%, color-mix(in srgb, var(--win) 46%, transparent), transparent), rgba(4,8,16,.35); opacity: 0; transition: opacity 1.2s; } .ev-pod.is-won::before { opacity: 1; }
+.ev-pod::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse 34% 60% at 50% 50%, transparent, rgba(2,4,10,.86) 75%); opacity: 0; transition: opacity .7s; } .ev-pod.is-hush::after { opacity: 1; } .is-hush .ev-panel { z-index: 6; }
+.ev-steps { position: absolute; z-index: 2; left: 12rem; right: 12rem; bottom: 13rem; display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; gap: 1.6rem; }
+.ev-step { min-width: 0; text-align: center; color: #fff; }
+.ev-step-who { position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; padding-bottom: 1.4rem; opacity: 0; transform: translateY(5rem) scale(.7); transition: opacity .5s .35s, transform .9s .35s var(--ease); } .is-on .ev-step-who { opacity: 1; transform: none; }
+.ev-step-who > img { width: 8.4rem; height: 8.4rem; border-radius: 2rem; object-fit: cover; box-shadow: 0 0 0 .3rem var(--sq), 0 1rem 3rem rgba(0,0,0,.35); } .ev-step-who > i:not(.ev-crown) { font-style: normal; font-size: 7rem; line-height: 1; }
+.ev-step-who > strong { max-width: 100%; font-family: var(--head); font-size: min(5.2rem, calc(27rem / (var(--len) * .54))); font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-step-who > span { font-family: var(--head); font-size: 3.2rem; font-weight: 800; line-height: 1; } .ev-step-who small { font-size: .7em; font-weight: 600; opacity: .85; }
+.ev-step-box { height: 8rem; display: grid; place-items: center; border-radius: 2rem 2rem 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 74%, transparent), color-mix(in srgb, var(--sq) 14%, transparent)); box-shadow: inset 0 .2rem 0 color-mix(in srgb, var(--sq) 55%, #fff); transform-origin: 50% 100%; transition: transform .9s var(--ease), background .6s; }
+.ev-step:not(.is-on) .ev-step-box { transform: scaleY(.45); background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03)); box-shadow: inset 0 .1rem 0 rgba(255,255,255,.25); } .ev-step:not(.is-on) .ev-step-box b { font-size: 3.4rem; transform: scaleY(2.2); opacity: .5; }
+.ev-step-box b { font-family: var(--head); font-size: 6.4rem; font-weight: 900; line-height: 1; }
+.is-p2 .ev-step-box { height: 11.4rem; } .is-p1 .ev-step-box { height: 15.6rem; } .is-p1 .ev-step-box b { font-size: 11rem; }
+.is-p1 .ev-step-who > img { width: 10rem; height: 10rem; } .is-p1 .ev-step-who > strong { font-size: min(7rem, calc(34rem / (var(--len) * .54))); } .is-p1 .ev-step-who > span { font-size: 4.2rem; color: var(--ok); }
+.is-p1.is-on .ev-step-box { box-shadow: inset 0 .3rem 0 color-mix(in srgb, var(--sq) 35%, #fff), 0 0 9rem color-mix(in srgb, var(--sq) 75%, transparent); }
+.ev-crown { font-style: normal; font-size: 6.4rem; line-height: .9; margin-bottom: -.6rem; animation: ev-beat 1.6s ease-in-out infinite; }
+.is-won .ev-step:not(.is-p1) { opacity: .86; }
+.ev-rest { position: absolute; z-index: 2; left: 3rem; right: 3rem; bottom: 3.8rem; min-height: 7rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem 1.6rem; }
+.ev-rest span { display: flex; align-items: center; gap: 1.2rem; height: 6.4rem; padding: 0 2rem; border-radius: 2rem; background: rgba(8,13,22,.55); box-shadow: inset 0 -.35rem 0 var(--sq); color: #fff; font-size: 3rem; }
+.ev-rest b { font-family: var(--head); font-weight: 900; font-size: 1.15em; } .ev-rest strong { font-weight: 700; white-space: nowrap; } .ev-rest em { font-style: normal; font-weight: 800; opacity: .85; } .ev-rest img { width: 4.4rem; height: 4.4rem; border-radius: 1.1rem; object-fit: cover; } .ev-rest i { font-style: normal; }
+.ev-rest.is-many { bottom: 1.4rem; gap: .5rem .7rem; } .ev-rest.is-many span { height: 3.1rem; padding: 0 1rem; gap: .6rem; font-size: 1.7rem; border-radius: 1rem; } .ev-rest.is-many :is(img, i) { display: none; }
+.ev-steps.is-duo { grid-template-columns: 1fr 1.2fr; left: 26rem; right: 26rem; }
+.ev-steps.is-high { bottom: 19rem; } .is-high .is-p1 .ev-step-box { height: 10rem; } .is-high .is-p2 .ev-step-box { height: 7.4rem; } .is-high .ev-step-box { height: 5.4rem; } .is-high .ev-step .ev-step-box b { font-size: 5rem; } .is-high .ev-step-who > strong { font-size: 3.8rem; } .is-high .is-p1 .ev-step-who > strong { font-size: 5rem; } .is-high .ev-step-who > img { width: 5.4rem; height: 5.4rem; } .is-high .ev-crown { font-size: 4.4rem; }
+.ev-rest.is-tiny { left: 1.6rem; right: 1.6rem; } .ev-rest.is-tiny span { height: 2.8rem; font-size: 1.55rem; }
+
+/* המנצחת: הכרטיס של "בום!", בצבע הקבוצה */
+.ev-bang.is-win-card { z-index: 40; background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--sq) 42%, #14060a) 0%, #12060c 58%, #050206 100%); }
+.is-win-card .sx-boomtxt { font-size: min(24rem, calc(112rem / (var(--len) * .56))) !important; white-space: nowrap; }
+.ev-bang.is-win-card .sx-intro-sub { font-family: var(--head); font-size: 7rem; font-weight: 900; }
+
+/* "הזמן נגמר": אותו עשן, אותו גל ואותה חותמת – גדולים יותר, עם נגיעה של אש וקרח בעשן */
+.ev-root .sx-timeup-dim { background: radial-gradient(ellipse at 50% 46%, rgba(8,12,22,.80), rgba(5,8,16,.94)); }
+.ev-root .sx-timeup-smoke i { filter: blur(1.8rem); background: radial-gradient(circle, rgba(205,214,230,.50), rgba(130,142,166,.26) 45%, transparent 70%); }
+.ev-root .sx-timeup-smoke i:nth-child(3n) { background: radial-gradient(circle, rgba(255,150,74,.52), rgba(214,84,28,.26) 45%, transparent 70%); }
+.ev-root .sx-timeup-smoke i:nth-child(3n + 1) { background: radial-gradient(circle, rgba(120,190,250,.50), rgba(48,112,196,.26) 45%, transparent 70%); }
+.ev-root .sx-timeup-ring { border: .22rem solid rgba(255,214,160,.95); box-shadow: 0 0 1.4rem rgba(255,150,60,.8), inset 0 0 1.4rem rgba(120,190,255,.7); animation-duration: 1.2s; }
+.ev-root .sx-timeup-stamp { gap: 2.6rem; font-size: 17rem; letter-spacing: -.01em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 .5rem 0 #B9C4D6, 0 1rem 0 rgba(20,28,46,.85), 0 2.2rem 5rem rgba(0,0,0,.6); }
+.ev-root .sx-timeup-stamp span { font-size: .82em; filter: none; text-shadow: none; }
+.ev-bang .sx-boom-cracks { animation: ev-calm .7s 1.45s forwards; } @keyframes ev-calm { to { opacity: .16; } }   /* אחרי הפיצוץ הסדקים נרגעים, והכיתוב ברור */

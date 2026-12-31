@@ -12,7 +12,7 @@ import { gaussR, mulberry32 } from './demoBooms.js';
 // אותם מסכים ואותו בקר זמן כמו /screen/demo-squads. דבר לא נשמר ולא נשלח לטלפונים
 const TABLE_EVERY = 3;     // כל כמה שאלות מוצגת טבלת הקבוצות
 const S = (id, label, dur, extra = {}) => ({ id, label, dur, ...extra });
-const ansDur = (sec) => 0.6 + sec + 1.6;
+const ansDur = (sec) => 0.6 + sec + 2.9;
 
 // פריט במשחק → שאלה להדמיה: { kind, ... }, או null אם חסרה בה תשובה
 function defOf(it, R) {
@@ -121,7 +121,7 @@ function buildGame(data, count) {
       bm.gains.forEach((v, pid) => { after[teamOf.get(pid)] += v; pAfter.set(pid, pAfter.get(pid) + v); });
       cum.push(after);
       pts.push(pAfter);
-      s('pick', 'הנציגים לגמר', 11.5, { view: 'pick', picks, up, order, bm });
+      s('pick', 'הנציגים לגמר', 14.7, { view: 'pick', picks, up, order, bm });
       s('boom', def.boom === 'mines' ? 'שדה מוקשים' : 'בום', bm.liveDur, { bm, boom: 'live' });
       s('hit', def.boom === 'mines' ? 'סוף השדה' : 'הפגיעה', bm.hitDur, { bm, boom: 'hit' });
       s('end', 'הבונוס לקבוצה', 10, { view: 'end', bm });
@@ -144,7 +144,7 @@ function buildGame(data, count) {
       tableAt = c + 1;
     }
   });
-  steps.push(S('podium', 'הקבוצה המנצחת', 14, { view: 'podium', c: items.length, n: items.length - 1, info }));
+  steps.push(S('podium', 'הקבוצה המנצחת', 24, { view: 'podium', c: items.length, n: items.length - 1, info }));
   return { data, list, players, members, cum, pts, steps, total: items.length, count, sample: !real.length, skipped: all.length - real.length, cache: new Map() };
 }
 
@@ -239,7 +239,7 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
     return { ...base, squad: { ...head, view: 'reveal', kind: def.kind, q, teams } };
   }
   if (step.view === 'pick') {
-    return { ...base, squad: { view: 'pick', mode: world.data.rep_pick || 'best', once: world.data.rep_once, x: 1, teams: step.order.map((t) => ({ key: list[t].key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.up, start_at: stepAt + 300 } };
+    return { ...base, squad: { view: 'pick', mode: world.data.rep_pick || 'best', once: world.data.rep_once, x: 1, teams: step.order.map((t) => ({ key: list[t].key, picked: step.picks[t], scores: step.picks[t].map((id) => world.pts[step.c].get(id)) })), finalists: step.up, kind: step.bm.kind, start_at: stepAt + 3500 } };
   }
   const rows = (from) => list.map((s, t) => ({ key: s.key, before: world.cum[from][t], after: world.cum[step.c + 1][t] }));
   if (step.view === 'table') return { ...base, squad: { ...head, view: 'table', rows: rows(step.from), title: `אחרי שאלה ${step.n + 1}`, sub: 'הנקודות של כל קבוצה = הממוצע של החברים בה' } };
