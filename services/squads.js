@@ -116,7 +116,10 @@ function view({ g, s, item, q, ch, no, of, stage, rows, online, answers, poll, b
   const rowsOf = () => list.map((x) => ({ key: KEY(x.id), before: (sum.get(x.id) || 0) - (now.get(x.id)?.points || 0), after: sum.get(x.id) || 0 }));
   let squad = null;
   if (g.status === 'ended') squad = { view: 'podium' };
-  else if (g.status === 'draft' || !ch) squad = { view: 'roster', joining: true, per };
+  else if (g.status === 'draft' || !ch) {
+    // כל מי שרשום לקבוצה, גם מי שעוד לא התקשר – כדי שכל אחד יראה על המסך אם הוא מחובר. שמות בלבד, בלי מספרי טלפון
+    squad = { view: 'roster', joining: true, per, waiting: waiting(g.id).filter((p) => p.squad).map((p) => ({ id: p.id, name: p.name, squad: p.squad })) };
+  }
   else if (board && VIEW_STAGES.includes(stage)) {
     squad = { ...head, view: 'table', rows: rowsOf(), title: stage === 'idle' ? 'הניקוד עד עכשיו' : `אחרי שאלה ${no}`, sub: 'הנקודות של כל קבוצה = הממוצע של החברים בה' };
   } else if (stage === 'revealed') {

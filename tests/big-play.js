@@ -64,6 +64,9 @@ class Phone {
   // ---------- הצטרפות ----------
   let h = await host();
   check('everybody is waiting to call', h.waiting.length === 7 && h.waiting.filter((p) => p.squad).length === 6 && h.squads.list.length === 3, h.waiting);
+  const lobbyScr = await (await fetch(`${BASE}/api/screen/${G}?k=${encodeURIComponent(h.screen_key)}`)).json();
+  check('the projector lists the registered names that are not connected yet, without phones', lobbyScr.squad?.waiting?.length === 6
+    && lobbyScr.squad.waiting.every((p) => p.name && p.squad && Object.keys(p).sort().join() === 'id,name,squad') && !JSON.stringify(lobbyScr).includes(ph(0)), lobbyScr.squad);
   const code = h.game.join_code;
   const P = [];
   for (let i = 0; i < 6; i++) { const p = new Phone(ph(i)); await p.send(); if (p.is('code')) await p.send(code); P.push(p); }
@@ -83,6 +86,7 @@ class Phone {
   const sizes = () => h.squads.list.map((x) => x.members);
   check('chosen group kept, and after 3 mistakes the smallest group', sizes().join() === '3,3,2' || sizes().join() === '2,3,3', sizes());
   check('nobody without a group, nobody waiting', h.players.length === 8 && h.players.every((p) => p.squad) && h.waiting.length === 0, h.players);
+  check('whoever joined left the waiting list', h.squad?.waiting?.length === 0, h.squad);
   const gOf = (i) => h.players.find((p) => String(p.phone).startsWith(ph(i)))?.squad;
   const again = new Phone(ph(6));
   await again.send(); if (again.is('code')) await again.send(code);

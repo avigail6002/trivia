@@ -292,7 +292,6 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
   display: grid; grid-template-columns: repeat(var(--cols), var(--cw)); grid-auto-rows: var(--ch);
   justify-content: center; align-content: center;
 }
-.sq-roster:has(.sq-join) .sq-roster-grid { top: 16.8rem; }
 .sq-card {
   margin: .5rem; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.8rem;
   background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 22%, rgba(8,12,26,.82)), rgba(8,12,26,.82) 60%);
@@ -671,23 +670,12 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
 .sq-intro-logos.is-many .sq-logo { --lg: 4.4rem; }
 .sq-bars.is-c3 .sq-bar-crown { display: none; }
 .sq-card-t > b em { font-style: normal; opacity: .6; }
-.sq-roster.is-small .sq-card header { height: calc(var(--head)); }
-.sq-roster.is-small .sq-card header .sq-logo { --lg: min(5rem, calc(var(--ch) * .56)); }
-.sq-roster.is-small .sq-card-t > b { font-size: min(2.2rem, calc(var(--cw) * .115)); }
-.sq-roster.is-small .sq-card-t > span { white-space: nowrap; font-size: 1.5rem; }
-.sq-roster.is-small .sq-card-t > span b { font-size: 1.9rem; }
-.sq-roster.is-small .sq-card-body { padding: 0 .8rem; }
-.sq-roster.is-small .sq-card-t { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: .6rem; }
-.sq-roster.is-small .sq-card-t > span { font-size: 0; }
-.sq-roster.is-small .sq-card header { gap: .6rem; padding: 0 .8rem; }
-.sq-roster.is-small .sq-card header .sq-logo { --lg: 3.2rem; }
 .sq-pick-grid.is-many .sq-pslot small { display: none; }
 
 /* שמות מלאים, לקריאה מסוף האולם */
 .sq-names { width: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-content: start; gap: 0 1rem; animation: sq-names-in .5s ease-out both; }
 .sq-names > span { min-width: 0; font-size: var(--fs); font-weight: 700; line-height: 1.28; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 @keyframes sq-names-in { from { opacity: 0; } }
-.sq-card-body { padding: .3rem 1.2rem .6rem; }
 .sq-full { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .sq-full > i { font-style: normal; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-ft.is-boom .sx-ft-name.sq-full { max-width: min(calc(var(--av) + 3.8rem), var(--nw, 100rem)); padding: .1rem .3rem; font-size: clamp(1.75rem, calc(var(--av) * .32), 2.5rem); border-radius: 1rem; }
@@ -722,3 +710,22 @@ html.sx-has-bar .sx-root { bottom: var(--bar); }
 .mn-result.is-some .mn-result-p:has(.sq-face) { --av: 11rem; }
 .wb-pl .wb-pl-in:has(.sq-face:not(.is-mark)) { gap: 1rem; }
 .sq-pcard.is-solo .sq-pslot-av:has(.sq-face) { margin-bottom: 1rem; }
+
+/* כניסת השחקנים: כל השמות יחד, ומי שמחובר מואר */
+.sq-title-sub { margin-top: -.2rem; text-align: center; font-size: 1.7rem; font-weight: 700; color: var(--gold-p); }
+.sq-top-note b { font-family: var(--head); font-size: 3rem; color: #fff; }
+.sq-roster .sq-roster-grid { top: 11.9rem; left: 1rem; right: 1rem; bottom: 4.5rem; }
+.sx-root:has(.sq-dial) .sx-info { display: none; }   /* הטלפון והקוד כבר בכותרת */
+.sq-roster .sq-card { margin: .4rem; border-radius: 1.4rem; }
+.sq-roster .sq-card header { gap: .7rem; padding: 0 .9rem; }
+.sq-roster .sq-card header .sq-logo { --lg: calc(var(--head) * .74); }
+.sq-card-n { flex: 1 1 0; min-width: 0; font-family: var(--head); font-size: min(2.6rem, calc(var(--head) * .56)); font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sq-card-c { flex: none; display: flex; direction: ltr; align-items: baseline; gap: .1rem; color: color-mix(in srgb, var(--sq) 45%, #fff); white-space: nowrap; }
+.sq-card-c b { font-family: var(--head); font-size: min(2.8rem, calc(var(--head) * .62)); color: #fff; }
+.sq-card-c small { font-size: min(1.8rem, calc(var(--head) * .42)); font-weight: 700; }
+.sq-people { display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), var(--line)); column-gap: .25rem; padding: 0 .3rem; }
+.sq-people > span { margin: .07em 0; display: flex; align-items: center; min-width: 0; padding: 0 .3em; border-radius: .4em; font-size: var(--fs); font-weight: 600; line-height: 1; color: rgba(255,255,255,.58); transition: background .5s, color .5s; }
+.sq-people > span > i { font-style: normal; min-width: 0; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sq-people > span.is-on { color: #fff; font-weight: 800; background: color-mix(in srgb, var(--sq) 52%, #0B1322); }
+.is-joining .sq-people > span.is-on { animation: sq-on 1.6s ease-out; }
+@keyframes sq-on { 0% { background: #FFE27A; color: #1A0A00; scale: 1.06; } 45% { background: #FFE27A; color: #1A0A00; } }

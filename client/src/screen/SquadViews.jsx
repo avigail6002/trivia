@@ -43,7 +43,7 @@ export default function SquadStage({ state, serverNow, vp }) {
     return m;
   }, [state.players, list]);
   let view = null;
-  if (sq.view === 'roster') view = <RosterView state={state} sq={sq} list={list} members={members} />;
+  if (sq.view === 'roster') view = <RosterView state={state} sq={sq} list={list} members={members} vp={vp} />;
   else if (sq.view === 'answer') view = <AnswerView key={`a:${sq.no}:${sq.kind}`} state={state} sq={sq} list={list} />;
   else if (sq.view === 'reveal') view = <RevealView key={`r:${sq.no}`} state={state} sq={sq} list={list} members={members} />;
   else if (sq.view === 'table' || sq.view === 'end') view = <TableView key={`t:${sq.view}:${sq.no}`} state={state} sq={sq} list={list} />;
@@ -65,7 +65,8 @@ function SquadTop({ state, sq, list, serverNow }) {
   const total = state.players.length;
   const answered = sq.view === 'answer' ? Object.values(sq.answered || {}).reduce((a, b) => a + b, 0) : null;
   const title = {
-    roster: sq.joining ? 'מתחלקים לקבוצות' : 'הקבוצות של הערב',
+    roster: !sq.joining ? 'הקבוצות של הערב' : !state.yemotPhone ? 'מי כבר איתנו?'
+      : <span className="sq-dial">☎ <bdi dir="ltr">{state.yemotPhone}</bdi>{state.game.join_code && <> · קוד <bdi dir="ltr">{state.game.join_code}</bdi></>}</span>,
     reveal: 'מי הכי מדויקת?', table: 'טבלת הקבוצות', end: 'סוף הפרק', pick: 'עולים לגמר', podium: 'סוף הערב',
   }[sq.view];
   return (
@@ -90,10 +91,13 @@ function SquadTop({ state, sq, list, serverNow }) {
             </div>
           )
           : <div className="sq-title">{title}</div>}
+        {sq.joining && <div className="sq-title-sub">שם מואר = מחובר</div>}
       </div>
       <div className="sx-top-l">
         {sq.view === 'answer' && sq.end_at && <AnswerRing sq={sq} serverNow={serverNow} />}
-        {sq.view !== 'answer' && <div className="sq-top-note">{state.players.length} שחקנים</div>}
+        {sq.view !== 'answer' && <div className="sq-top-note">{sq.joining
+          ? <><b>{state.players.filter((p) => p.online !== false).length}</b> מחוברים{sq.waiting?.length > 0 && ` מתוך ${state.players.length + sq.waiting.length}`}</>
+          : `${state.players.length} שחקנים`}</div>}
       </div>
     </header>
   );
@@ -143,44 +147,63 @@ function SquadRibbon({ list }) {
   );
 }
 
-// ---------- לובי / הצגת הקבוצות ----------
-// שמות מלאים בגודל שנקרא מסוף האולם. כשאין מקום לכולם – מתחלפים בדפים. בזמן ההצטרפות, מי שנכנס עכשיו מופיע מיד
+// שמות מלאים בגודל שנקרא מסוף האולם. כשאין מקום לכולם – מתחלפים בדפים
 const BIG_NAME = 3.4;
 const NAME = 2.4;
 const SMALL_NAME = 2.1;
-const JOINED_MS = 3500;
 function namesGrid(n, w, h) {
   const at = (size) => ({ size, cols: Math.max(1, Math.floor(w / (size * 6.4))), rows: Math.max(1, Math.floor(h / (size * 1.28))) });
   for (let s = BIG_NAME; s >= NAME; s -= 0.2) { const g = at(s); if (g.cols * g.rows >= n) return g; }
   const g = at(NAME);
   return n > g.cols * g.rows * 6 ? at(SMALL_NAME) : g;
 }
-function Names({ people, w, h, joining = false, ms = 4500 }) {
+function Names({ people, w, h, ms = 4500 }) {
   const n = people.length;
   const g = namesGrid(n, w, h);
   const size = g.cols * g.rows;
   const pages = Math.ceil(n / size) || 1;
   const now = useNow(500, pages > 1);
-  const last = useRef({ n, at: 0 });
-  if (last.current.n !== n) last.current = { n, at: Date.now() };
   const start = useRef(Date.now());
-  const fresh = joining && now - last.current.at < JOINED_MS;
-  const page = fresh ? pages - 1 : Math.floor((now - start.current) / ms) % pages;
-  const from = fresh ? Math.max(0, n - size) : Math.max(0, page) * size;
+  const page = Math.floor((now - start.current) / ms) % pages;
+  const from = Math.max(0, page) * size;
   return (
-    <div key={fresh ? 'new' : from} className="sq-names" style={{ '--n': g.cols, '--fs': `${g.size}rem` }}>
+    <div key={from} className="sq-names" style={{ '--n': g.cols, '--fs': `${g.size}rem` }}>
       {people.slice(from, from + size).map((p) => <span key={p.id} title={p.name}>{p.name}</span>)}
     </div>
   );
 }
 
-function RosterView({ state, sq, list, members }) {
-  const n = list.length;
-  const per = Math.max(1, sq.per || 1);
-  const small = n > 12;   // הרבה קבוצות: שם ומספר השחקנים בלבד
-  const g = bestGrid(n, 116.8, sq.joining ? 44.8 : 49.6, small ? 2.5 : per > 20 ? 1.5 : 1.6, small ? 6 : undefined);
-  if (!small) g.w = 116.8 / g.cols;   // על כל הרוחב: יותר מקום לשמות
-  const head = small ? g.h - 3.7 : Math.min(6, Math.max(4.4, g.h * 0.22));
+// ---------- לובי / הצגת הקבוצות ----------
+// כל השמות של כל הקבוצות יחד: כמה כרטיסים בשורה וכמה טורי שמות בכרטיס, כך שהאותיות הכי גדולות שאפשר
+const LINE = 1.3;        // גובה שורה, ביחס לגודל האות
+const NAME_W = 6.3;      // רוחב של שם ביחס לגודל האות. שם ארוך מוקטן קצת, ומעבר לזה נחתך
+const NAME_LEN = 12;
+function rosterLayout(n, per, vp) {
+  const AREA = { w: Math.max(80, vp.w / vp.rem - 2), h: Math.max(36, vp.h / vp.rem - 16.4) };   // בין הרצועה העליונה לכפתורים שלמטה
+  let best = null;
+  for (let cols = 1; cols <= Math.min(n, 10); cols++) {
+    const cw = AREA.w / cols;
+    const ch = AREA.h / Math.ceil(n / cols);
+    const head = Math.min(4.6, Math.max(2.4, ch * 0.2));
+    for (let k = 1; k <= 8; k++) {
+      const rows = Math.ceil(per / k);
+      const size = Math.min(2.8, (ch - head - 1.5) / rows / LINE, (cw - 1.4) / k / NAME_W);
+      if (!best || size > best.size) best = { size, cols, cw, ch, head, k, rows, line: Math.min(size * 1.7, (ch - head - 1.5) / rows) };
+    }
+  }
+  return best;
+}
+const byName = (a, b) => a.name.localeCompare(b.name, 'he', { numeric: true });
+
+// כניסת השחקנים: מי שמחובר – השם שלו מואר בצבע הקבוצה, ומי שעוד לא התקשר (או התנתק) – עמום
+function RosterView({ state, sq, list, members, vp }) {
+  const people = useMemo(() => {
+    const m = new Map(list.map((s) => [s.key, (members.get(s.key) || []).map((p) => ({ id: p.id, name: p.name, on: !sq.joining || p.online !== false }))]));
+    (sq.waiting || []).forEach((p) => m.get(p.squad)?.push({ ...p, on: false }));
+    m.forEach((l) => l.sort(byName));   // לפי א״ב: כל אחד מוצא את עצמו, והשם לא זז כשאחרים נכנסים
+    return m;
+  }, [list, members, sq.waiting, sq.joining]);
+  const g = rosterLayout(list.length, Math.max(1, ...[...people.values()].map((l) => l.length)), vp);
   const joined = state.players.length;
   const last = useRef(joined);
   useEffect(() => {
@@ -188,28 +211,24 @@ function RosterView({ state, sq, list, members }) {
     last.current = joined;
   }, [joined]);
   return (
-    <div className={`sq-roster ${small ? 'is-small' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.w}rem`, '--ch': `${g.h}rem`, '--head': `${head}rem` }}>
-      {sq.joining && (
-        <div className="sq-join">
-          {state.yemotPhone && <span>☎ <b dir="ltr">{state.yemotPhone}</b></span>}
-          {state.game.join_code && <span>קוד <b dir="ltr">{state.game.join_code}</b></span>}
-          <small>{list[0]?.own ? 'כל מי שמצטרף בטלפון נכנס ישר לקבוצה שלו' : 'כל מי שמצטרף נכנס לקבוצה – והאייקון שלו מקבל את הלוגו שלה'}</small>
-        </div>
-      )}
+    <div className={`sq-roster ${sq.joining ? 'is-joining' : ''}`} style={{ '--cols': g.cols, '--cw': `${g.cw}rem`, '--ch': `${g.ch}rem`, '--head': `${g.head}rem`, '--fs': `${g.size}rem`, '--k': g.k, '--rows': g.rows, '--line': `${g.line}rem` }}>
       <div className="sq-roster-grid">
         {list.map((s, i) => {
-          const ms = members.get(s.key) || [];
+          const all = people.get(s.key);
+          const on = all.filter((p) => p.on).length;
           return (
             <section key={s.key} className="sq-card" style={{ '--sq': s.color, '--d': `${i * 70}ms` }}>
               <header>
-                <SquadLogo squad={s} className="is-big" />
-                <div className="sq-card-t">
-                  <b>{s.name}{s.file && <em> {s.logo}</em>}</b>
-                  <span><b key={ms.length} className="sx-bump">{ms.length}</b> שחקנים</span>
-                </div>
+                <SquadLogo squad={s} />
+                <b className="sq-card-n">{s.name}</b>
+                <span className="sq-card-c"><b key={on} className="sx-bump">{on}</b>{on < all.length && g.cw >= 26 && <small>/{all.length}</small>}</span>
               </header>
-              <div className="sq-card-body">
-                <Names people={ms} w={g.w - (small ? 2.4 : 3.4)} h={small ? 3.1 : g.h - head - 2.3} joining={sq.joining} ms={small ? 2500 : 4500} />
+              <div className="sq-people">
+                {all.map((p) => (
+                  <span key={p.id} className={p.on ? 'is-on' : ''} title={p.name}>
+                    <i style={{ fontSize: `${Math.max(0.8, Math.min(1, NAME_LEN / [...p.name].length))}em` }}>{p.name}</i>
+                  </span>
+                ))}
               </div>
             </section>
           );

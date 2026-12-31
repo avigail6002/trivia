@@ -202,7 +202,7 @@ function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
   }
   if (step.after) return { ...base, stage: 'media_after', question: questionOf(step.q.def, base.chapter.item_no, { media: step.q.def.flow.media.after }) };
   if (step.boom) return { ...base, ...step.bm.at(step.boom === 'hit', stepAt, now) };
-  if (roster) return { ...base, squad: { view: 'roster', joining: lobby, per } };
+  if (roster) return { ...base, squad: { view: 'roster', joining: lobby, per, waiting: lobby ? world.players.slice(joined).map((p) => ({ id: p.id, name: p.name, squad: p.squad.key })) : [] } };
   if (ended) return { ...base, squad: { view: 'podium' } };
 
   const head = { no: step.n + 1, of: world.total, per };
