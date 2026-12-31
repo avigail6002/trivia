@@ -48,3 +48,11 @@ html.rl-html, html.rl-html body { background: #07080F; }
 @media (prefers-reduced-motion: reduce) {
   .rl-label, .rl-progress b { animation: none; }
 }
+
+/* ההדמיה למוסדות: "בום!" ישר מהפיצוץ, בלי הספירה לאחור – כל הכרטיס שנייה וחצי */
+.rl-root .ev-bang { animation-duration: 1.6s; }
+.rl-root .ev-bang .sx-boom-count { display: none; }
+.rl-root .ev-bang .sx-boom-flash { animation-delay: 0s; }
+.rl-root .ev-bang .sx-boomtxt { animation-delay: .05s, .6s; animation-duration: .45s; }
+.rl-root .ev-bang .sx-boom-cracks i, .rl-root .ev-bang .sx-intro-blast i { animation-delay: .1s; }
+.rl-root .ev-bang .sx-intro-kicker, .rl-root .ev-bang .sx-intro-sub { animation-delay: .3s; animation-duration: .4s; }

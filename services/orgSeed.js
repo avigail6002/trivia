@@ -36,16 +36,32 @@ function addLinks(a) {
   settings.setJson(KEY, { done: true, quote: true, links: true });
 }
 
+// פעם אחת: הפרק על התחרות האישית (מי עולה לבום), אחרי החלוקה לקבוצות. משפט שנערך – לא משתנה
+const STEP = 'נציג מכל קבוצה עולה ל[שאלת הבום](/boom), וכל הקבוצה מעודדת אותו.';
+function addLeaders(a) {
+  const post = blog.bySlug(a.slug, { all: true });
+  const fresh = a.sections.find((s) => s.id === 'leaders');
+  if (post && !post.sections.some((s) => s.id === fresh.id || s.h === fresh.h)) {
+    const step = a.sections.find((s) => s.id === 'how').blocks.find((b) => b.ol).ol[3];
+    const sections = post.sections.map((s) => ({ ...s, blocks: s.blocks.map((b) => (b.ol ? { ol: b.ol.map((x) => (x === STEP ? step : x)) } : b)) }));
+    const i = sections.findIndex((s) => s.id === 'groups');
+    sections.splice(i < 0 ? sections.length : i + 1, 0, fresh);
+    blog.update(post.id, { ...post, sections });
+  }
+  settings.setJson(KEY, DONE);
+}
+
+const DONE = { done: true, quote: true, links: true, leaders: true };
 function run() {
   const a = require('../shared/org-article.json');
   const done = settings.getJson(KEY, null);
-  if (done) { if (!done.quote) addQuote(a); if (!done.links) addLinks(a); return; }
+  if (done) { if (!done.quote) addQuote(a); if (!done.links) addLinks(a); if (!done.leaders) addLeaders(a); return; }
   require('./game').tx(() => {
     if (!blog.bySlug(a.slug, { all: true })) {
       const post = blog.create({ ...a, status: 'published' });
       blog.setImage(post.id, { url: `/blog-covers/${a.slug}.jpg`, width: 1200, height: 630 });
     }
-    settings.setJson(KEY, { done: true, quote: true, links: true });
+    settings.setJson(KEY, DONE);
   });
 }
 

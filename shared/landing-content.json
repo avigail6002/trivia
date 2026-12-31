@@ -111,6 +111,24 @@
           }
         },
         {
+          "key": "meta.institutions",
+          "label": "דף \"למוסדות\" (/institutions)",
+          "hideable": false,
+          "fields": {
+            "title": {
+              "label": "כותרת (בלשונית ובגוגל)",
+              "limit": 60,
+              "text": "טריוויה לבתי ספר ולמוסדות – משחק לאולם שלם | 7-בום"
+            },
+            "description": {
+              "label": "תיאור (בגוגל ובשיתוף)",
+              "limit": 160,
+              "multiline": true,
+              "text": "משחק טריוויה חי לבתי ספר, סמינרים, ישיבות וכנסים: מאות משתתפים עונים בטלפון רגיל, קבוצות מתחרות ומסך אחד. צפו בהדמיה וקבלו הצעת מחיר."
+            }
+          }
+        },
+        {
           "key": "meta.pricing",
           "hideable": false,
           "label": "דף \"מחירים\"",
@@ -199,6 +217,16 @@
             "text": {
               "label": "טקסט",
               "text": "משחקים מוכנים"
+            }
+          }
+        },
+        {
+          "key": "nav.institutions",
+          "label": "קישור לדף \"למוסדות\"",
+          "fields": {
+            "text": {
+              "label": "טקסט",
+              "text": "למוסדות"
             }
           }
         },
@@ -959,6 +987,352 @@
       "explore": false
     },
     {
+      "id": "institutions",
+      "title": "דף למוסדות",
+      "hideable": true,
+      "page": "/institutions",
+      "explore": false,
+      "note": "דף משלו למוסדות: הדמיה, יתרונות, שלבים, שאלות וטופס להצעת מחיר. כשהאזור מוסתר – הדף יורד מהאתר ומהתפריט. הנוסח המוכן שבטופס – באזור \"צור קשר\".",
+      "blocks": [
+        {
+          "key": "institutions.title",
+          "label": "כותרת הדף",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "טריוויה חיה לבתי ספר ולמוסדות"
+            }
+          }
+        },
+        {
+          "key": "institutions.lead",
+          "label": "פתיחה",
+          "fields": {
+            "text": {
+              "label": "טקסט",
+              "multiline": true,
+              "text": "כל האולם משחק יחד: מאות משתתפים, קבוצות מתחרות ומסך אחד. עונים בשיחת טלפון רגילה, בלי אפליקציה ובלי אינטרנט."
+            }
+          }
+        },
+        {
+          "key": "institutions.cta",
+          "label": "הכפתור הראשי (מוביל לטופס שבתחתית הדף)",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "טקסט",
+              "text": "לקבלת הצעת מחיר"
+            }
+          }
+        },
+        {
+          "key": "institutions.reel",
+          "label": "ההדמיה: הכותרת שמעל המסך",
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "כך נראה משחק של 300 שחקנים ב-6 קבוצות"
+            }
+          }
+        },
+        {
+          "key": "institutions.why",
+          "label": "כותרת היתרונות",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "למה זה עובד באולם שלם"
+            }
+          }
+        },
+        {
+          "key": "institutions.1",
+          "label": "יתרון 1",
+          "tone": "boil",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "כולם עונים"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "לא רק מי שעל הבמה. כל משתתף עונה בעצמו, גם בשורה האחרונה."
+            }
+          }
+        },
+        {
+          "key": "institutions.2",
+          "label": "יתרון 2",
+          "tone": "hot",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "הקבוצה מנצחת יחד"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "הניקוד הוא הממוצע של הקבוצה, ולכן גם כיתה קטנה יכולה לנצח כיתה גדולה."
+            }
+          }
+        },
+        {
+          "key": "institutions.3",
+          "label": "יתרון 3",
+          "tone": "warm",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "מתאים גם לטלפון כשר"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "עונים במקשים, מכל טלפון. רק המחשב שמקרין את המסך מחובר לרשת."
+            }
+          }
+        },
+        {
+          "key": "institutions.4",
+          "label": "יתרון 4",
+          "tone": "cold",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "השאלות והלוגו שלכם"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "שאלות על המוסד או על החומר שנלמד, או מהשאלות המוכנות. והלוגו שלכם על המסך."
+            }
+          }
+        },
+        {
+          "key": "institutions.5",
+          "label": "יתרון 5",
+          "tone": "frozen",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "רשימה מאקסל"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "מעלים קובץ עם שם, טלפון וקבוצה, וכל משתתף משובץ לקבוצה שלו."
+            }
+          }
+        },
+        {
+          "key": "institutions.6",
+          "label": "יתרון 6",
+          "tone": "night",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "גם תחרות אישית"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "מי שצובר הכי הרבה נקודות בקבוצה שלו עולה לשאלת הבום. שווה להתאמץ על כל תשובה."
+            }
+          }
+        },
+        {
+          "key": "institutions.steps",
+          "label": "כותרת השלבים",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "ככה זה הולך"
+            }
+          }
+        },
+        {
+          "key": "institutions.how.1",
+          "label": "שלב 1",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "מחלקים לקבוצות"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "לפי כיתות, לפי שכבות או בערבוב. אתם קובעים כמה קבוצות ואיך קוראים להן."
+            }
+          }
+        },
+        {
+          "key": "institutions.how.2",
+          "label": "שלב 2",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "כולם מתקשרים ועונים"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "השאלה על המסך, התשובות במקשי הטלפון, ואחרי כל שאלה רואים איזו קבוצה הובילה."
+            }
+          }
+        },
+        {
+          "key": "institutions.how.3",
+          "label": "שלב 3",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "המובילים עולים לבום"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "המובילים מכל קבוצה עולים לשאלה המכריעה, וכל הקבוצה מעודדת."
+            }
+          }
+        },
+        {
+          "key": "institutions.run",
+          "label": "כותרת \"מי מפעיל\"",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "מי מפעיל? איך שנוח לכם"
+            }
+          }
+        },
+        {
+          "key": "institutions.run.1",
+          "label": "אפשרות 1",
+          "tone": "hot",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "אנחנו מפעילים"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "אתם שולחים שאלות ושמות, ואנחנו מפעילים את המשחק באירוע."
+            }
+          }
+        },
+        {
+          "key": "institutions.run.2",
+          "label": "אפשרות 2",
+          "tone": "cold",
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "אתם מפעילים"
+            },
+            "text": {
+              "label": "הסבר",
+              "multiline": true,
+              "text": "מקבלים אזור משלכם באתר, מכינים בו את המשחק עם אנשי הצוות, ומפעילים לבד."
+            }
+          }
+        },
+        {
+          "key": "institutions.faq",
+          "label": "כותרת השאלות",
+          "hideable": false,
+          "fields": {
+            "text": {
+              "label": "כותרת",
+              "text": "שאלות ששואלים אותנו"
+            }
+          }
+        },
+        {
+          "key": "institutions.faq.1",
+          "label": "שאלה 1",
+          "fields": {
+            "q": {
+              "label": "שאלה",
+              "text": "כמה משתתפים יכולים לשחק יחד?"
+            },
+            "a": {
+              "label": "תשובה",
+              "multiline": true,
+              "text": "המשחק למוסדות נבנה למאות משתתפים במשחק אחד. כתבו לנו כמה אתם, ונתאים לכם את הגודל."
+            }
+          }
+        },
+        {
+          "key": "institutions.faq.2",
+          "label": "שאלה 2",
+          "fields": {
+            "q": {
+              "label": "שאלה",
+              "text": "מה עושים אם אין לכל אחד טלפון?"
+            },
+            "a": {
+              "label": "תשובה",
+              "multiline": true,
+              "text": "משחקים בזוגות או בשלשות סביב טלפון אחד. מתייעצים יחד, ואחד מקיש."
+            }
+          }
+        },
+        {
+          "key": "institutions.faq.3",
+          "label": "שאלה 3",
+          "fields": {
+            "q": {
+              "label": "שאלה",
+              "text": "ומה אם מישהו לא נרשם מראש?"
+            },
+            "a": {
+              "label": "תשובה",
+              "multiline": true,
+              "text": "הוא מתקשר כמו כולם, מקיש את מספר הקבוצה ומצטרף. המפעיל יכול גם לשבץ אותו במקום."
+            }
+          }
+        },
+        {
+          "key": "institutions.faq.4",
+          "label": "שאלה 4",
+          "fields": {
+            "q": {
+              "label": "שאלה",
+              "text": "כמה זה עולה?"
+            },
+            "a": {
+              "label": "תשובה",
+              "multiline": true,
+              "text": "המחיר תלוי בגודל האירוע. השאירו פרטים בטופס שלמטה ונשלח הצעה. יש עוד פרטים ב[מאמר למוסדות](/blog/trivia-for-schools)."
+            }
+          }
+        },
+        {
+          "key": "institutions.form",
+          "label": "הטופס בתחתית הדף",
+          "hideable": false,
+          "fields": {
+            "title": {
+              "label": "כותרת",
+              "text": "נשמח להכין לכם הצעה"
+            },
+            "text": {
+              "label": "משפט פתיחה",
+              "multiline": true,
+              "text": "ספרו לנו על המוסד ועל האירוע, ונחזור אליכם במייל."
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": "org",
       "title": "פרסומת למוסדות",
       "hideable": true,
@@ -997,6 +1371,10 @@
                 {
                   "id": "/blog/trivia-for-schools",
                   "label": "המאמר למוסדות בבלוג"
+                },
+                {
+                  "id": "/institutions",
+                  "label": "הדף למוסדות"
                 },
                 {
                   "id": "/contact?topic=org",

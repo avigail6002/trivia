@@ -1,5 +1,7 @@
 import Reel from './Reel.jsx';
 import { buildGame, snapshot } from './demoBigGame.jsx';
+import { simGuesses } from './demoBooms.js';
+import { hash01 } from './heat.js';
 import { ORG_SHOTS } from './reelShots.js';
 import { sound } from './sound.js';
 import lion from '../assets/org-demo/lion.webp?inline';
@@ -10,7 +12,7 @@ import fire from '../assets/org-demo/fire.webp?inline';
 // קטעים קצרים מהדמיה של משחק מורחב (demoBigGame.jsx): אותם מסכים בדיוק, עם משחק לדוגמה של 300 שחקנים ב-6 קבוצות.
 // נטען בנפרד מההדמיה של דף הבית, כדי לא להכביד עליה
 const group = (n, name, color, file = null) => ({ key: `g${n}`, name, color, file, logo: String(n), players: [] });
-const choice = (text, options, right) => ({ chapter: 1, type: 'choice', question: { text, time_limit_sec: 12, options: options.map((o, i) => ({ text: o, percent: i === right ? 100 : 0 })) } });
+const choice = (text, options, right, sec = 12) => ({ chapter: 1, type: 'choice', question: { text, all: true, time_limit_sec: sec, options: options.map((o, i) => ({ text: o, percent: i === right ? 100 : 0 })) } });
 const number = (text, answer) => ({ chapter: 1, type: 'number', question: { text, time_limit_sec: 12, answer_value: answer } });
 const GAME = {
   id: 1, name: 'ערב שיא', capacity: 300, max: 300, free: [], backdrop: 'silk', logo: null, logo_view: null,
@@ -21,7 +23,7 @@ const GAME = {
     group(4, 'הרימונים', '#F062B0', pomegranate), group(5, 'המובילים', '#9B6BFF'), group(6, 'הלפידים', '#FF6B1A', fire),
   ],
   items: [
-    choice('מהי בירת אוסטרליה?', ['סידני', 'קנברה', 'מלבורן', 'פרת׳'], 1),
+    choice('מהי בירת אוסטרליה?', ['סידני', 'קנברה', 'מלבורן', 'פרת׳'], 1, 5),
     number('כמה עצמות יש בגוף של אדם מבוגר?', 206),
     choice('איזה כוכב לכת הוא הגדול ביותר במערכת השמש?', ['שבתאי', 'נגה', 'צדק', 'נפטון'], 2),
     number('כמה מעלות יש בסכום הזוויות של משולש?', 180),
@@ -32,31 +34,48 @@ const GAME = {
 const WORLD = buildGame(GAME, GAME.capacity);
 const stepOf = (id) => WORLD.steps.findIndex((s) => s.id === id);
 
-// חלק מקטע: שלב בהדמיה, מאיזו שנייה בתוכו, ועד מתי בקטע (ms). HIT_AT – מתי הפגיעה בבום מתחילה בקטע
-const HIT_AT = 5000;
-const at = (id, from, until = Infinity) => ({ idx: stepOf(id), from: from * 1000, until });
+// החשיפה: העיגולים מפוזרים לאורך כל הטור, ולא בשתי קבוצות (מי שצדק למעלה, מי שטעה למטה). האחוזים והנקודות – האמיתיים
+WORLD.steps[stepOf('q1-rev')].q.teams.forEach((t) => {
+  t.members = t.members.map((m) => ({ ...m, acc: m.acc ? 0.3 + 0.7 * hash01(`a${m.id}`) : 0.02 + 0.6 * hash01(`b${m.id}`) }));
+});
+
+// הבום: כל נציג מתחיל בגובה אחר, שלושה ניחושים מהירים לכל אחד – חלק מתחממים וחלק מתקררים – ואז פגיעה בול.
+// שורה לכל נציג, לפי סדר הקבוצות על המסך; השני (האריות) הוא הפוגע. התשובה 118
+const GUESSES = [[92, 60, 75, 108], [66, 100, 80, 112], [170, 140, 155, 126], [40, 85, 110, 95], [225, 190, 150, 172], [15, 48, 30, 84]];
+const HIT_AT = 5200;
+const BOOM = WORLD.steps[stepOf('q6-boom')].bm.sim;
+const byTeam = WORLD.list.flatMap((_, t) => WORLD.steps[stepOf('q6-pick')].picks[t]);
+Object.assign(BOOM, simGuesses({
+  finalists: byTeam, winner: BOOM.winner, target: BOOM.target, hitAt: HIT_AT,
+  list: byTeam.flatMap((id, i) => GUESSES[i].map((value, k) => ({ player_id: id, value, at: k ? 900 + (k - 1) * 1300 + ((i * 5) % 6) * 200 : 0 }))),
+}));
+
+// קטע = שלב בהדמיה, ומאיזו שנייה בתוכו
+const at = (id, from) => ({ idx: stepOf(id), from: from * 1000 });
 const PARTS = {
-  lobby: [at('lobby', 2.4)],
-  ask: [at('q1-open', 5.5)],
-  reveal: [at('q1-rev', 0)],
-  pick: [at('q6-pick', 2.6)],
-  boom: [at('q6-boom', WORLD.steps[stepOf('q6-boom')].dur - HIT_AT / 1000, HIT_AT), at('q6-hit', 0)],
-  table: [at('q6-end', 0)],
-  podium: [at('podium', 0)],
+  lobby: at('lobby', 3),
+  ask: at('q1-open', 1.6),       // 4 שניות של מענה, ואז "הזמן נגמר"
+  reveal: at('q1-rev', 0),
+  pick: at('q6-pick', 1.95),     // שנייה וחצי של "בום!", ומיד הנציגים
+  boom: at('q6-boom', 1),
+  podium: at('podium', 0),
 };
-const CUES = { ask: 'open', boom: 'boomIntro' };
+const CUES = { ask: 'open' };
 const MUSIC = { boom: (el) => (el < HIT_AT ? 0.7 : 0), reveal: () => 0.35, podium: () => 0.2 };
-const SPEED = { reveal: [200, 900, 2000, 3000, 3400, 5600, 7000], podium: [300, 1700, 3100, 4300] };   // שלבי החשיפה והסיום, מהירים יותר
+const NEVER = 1e9;
+const SPEED = {   // זמני השלבים, מהירים יותר מאשר במשחק
+  reveal: [200, 900, 2000, 3000, 3400, 5600, 7000],
+  pick: { first: 250, span: 900, row: -NEVER },
+  podium: [NEVER, NEVER, 0, 1700],   // ישר "ובמקום הראשון…", בלי המקומות השני והשלישי
+};
 
 const shots = ORG_SHOTS.map((s) => {
-  const parts = PARTS[s.id];
+  const part = PARTS[s.id];
   return {
     ...s, kind: 'stage', reel: { music: false, phases: SPEED[s.id] }, music: MUSIC[s.id],
     cue: CUES[s.id] ? () => sound.play(CUES[s.id]) : undefined,
     snap: (start, now) => {
-      const part = parts.find((p) => now - start < p.until) || parts[parts.length - 1];
-      const before = parts[parts.indexOf(part) - 1]?.until || 0;
-      const snap = snapshot(WORLD, part.idx, start + before - part.from, now, { lb: false, pausedAt: null });
+      const snap = { ...snapshot(WORLD, part.idx, start - part.from, now, { lb: false, pausedAt: null }), all_answered: false };
       return { sig: JSON.stringify({ ...snap, players: snap._pk, server_now: 0 }), build: () => snap };
     },
   };

@@ -1,15 +1,16 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import Logo7Boom from '../components/Logo7Boom.jsx';
 import { usePublicData } from '../boot.js';
 import { PAGES } from './landingContent.js';
+import { FaqItem, FeatureList, Steps } from './LandingParts.jsx';
+import Institutions from './Institutions.jsx';
 import ReelShowcase from './ReelShowcase.jsx';
 import { Questions, UniqueStrip } from './LandingQuestions.jsx';
 import { startLandingMotion } from './landingMotion.js';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
 import { PromoPage } from './Promo.jsx';
-import Rich from '../components/Rich.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TransferSteps } from '../components/TransferRequest.jsx';
 import Modal from '../components/Modal.jsx';
@@ -23,6 +24,7 @@ import { useNavType } from '../navType.js';
 //   /how-it-works  – איך זה עובד
 //   /boom          – השאלות המיוחדות: בום, שדה מוקשים, אש נגד קרח, ניחוש מילה – עם הדגמה מהמסך לכל אחת (LandingQuestions)
 //   /ready-games   – המשחקים המוכנים שמפורסמים, עם שאלת טעימה (PromoPage). בתפריט ובפרסומת הצד (PromoSide), רק כשיש משחק מפורסם
+//   /institutions  – למוסדות: הדמיה, יתרונות וטופס להצעת מחיר (Institutions.jsx)
 //   /pricing       – מחירים (רק כשהחבילות מוצגות)
 //   /faq           – שאלות נפוצות
 //   /contact       – צור קשר בלי להתחבר (PublicContact). בלי כרטיס בדף הבית ובלי הסיום – בתפריט ובתחתית בלבד
@@ -82,13 +84,6 @@ export function usePageMeta(title, description, path) {
   }, [title, description, path]);
 }
 
-// פריסת כרטיסי "למה 7-בום": מספר העמודות לפי מספר הכרטיסים, כך שאין שורה "שבורה"
-// (6 → 3+3, 4 → 4 בשורה, 5 → 3+2 ממורכז). rem – כמה כרטיסים בשורה האחרונה (ממורכזים ב-CSS)
-function featureGrid(n) {
-  const cols = n <= 2 ? n : n % 4 === 0 && n % 3 !== 0 ? 4 : 3;
-  return { cols, rem: n % cols, odd: n % 2 === 1 && n > 1 };
-}
-
 // תשלום בהעברה: שורה אחת מתחת לכל החבילות, וההסבר נפתח בחלון – הכרטיסים לא משנים גובה
 function TransferLine({ c }) {
   const [open, setOpen] = useState(false);
@@ -136,19 +131,11 @@ function Hero({ c }) {
 function Features({ c }) {
   const features = c.items('features');
   if (!c.section('features') || !features.length) return null;
-  const grid = featureGrid(features.length);
   return (
     <section className="ln-section ln-section-alt" id="features" aria-labelledby="features-title">
       <div className="ln-wrap">
         <h2 id="features-title" className="ln-h2">{c.t('features.title')}</h2>
-        <ul className="ln-features" data-cols={grid.cols} data-rem={grid.rem} data-odd={grid.odd || undefined}>
-          {features.map((key) => (
-            <li key={key} className="ln-feature" data-tone={c.tone(key) || undefined}>
-              <h3>{c.t(key, 'title')}</h3>
-              <p>{c.t(key, 'text')}</p>
-            </li>
-          ))}
-        </ul>
+        <FeatureList c={c} items={features} />
       </div>
     </section>
   );
@@ -214,15 +201,7 @@ function How({ c }) {
       <div className="ln-wrap">
         <h1 id="how-title" className="ln-h2 ln-page-title">{c.t('how.title')}</h1>
         {c.show('how.lead') && <p className="ln-lead">{c.t('how.lead')}</p>}
-        <ol className="ln-steps">
-          {steps.map((key, i) => (
-            <li key={key} className="ln-step">
-              <span className="ln-step-n" aria-hidden="true">{i + 1}</span>
-              <h2>{c.t(key, 'title')}</h2>
-              <p>{c.t(key, 'text')}</p>
-            </li>
-          ))}
-        </ol>
+        <Steps c={c} items={steps} as="h2" />
       </div>
     </section>
   );
@@ -312,26 +291,6 @@ function Pricing({ c, trial }) {
   );
 }
 
-// שאלה נפוצה: נפתחת ונסגרת בהחלקה רכה (גובה + שקיפות). כפתור עם aria-expanded – נגיש למקלדת ולקורא מסך.
-// התשובה נמצאת בדף גם כשהיא סגורה – גם גוגל קורא אותה
-function FaqItem({ q, a }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <div className={`ln-faq-item ${open ? 'is-open' : ''}`}>
-      <h2 className="ln-faq-q">
-        <button type="button" aria-expanded={open} aria-controls={`${id}-a`} id={`${id}-q`} onClick={() => setOpen((o) => !o)}>
-          <span>{q}</span>
-          <span className="ln-faq-icon" aria-hidden="true" />
-        </button>
-      </h2>
-      <div className="ln-faq-a" id={`${id}-a`} role="region" aria-labelledby={`${id}-q`} inert={!open}>
-        <div className="ln-faq-a-in"><p><Rich text={a} /></p></div>
-      </div>
-    </div>
-  );
-}
-
 function Faq({ c }) {
   const faq = c.items('faq', 'q');
   return (
@@ -364,7 +323,7 @@ function Final({ c }) {
   );
 }
 
-const PAGE_BODY = { how: How, boom: Questions, promo: PromoPage, pricing: Pricing, faq: Faq, contact: PublicContact };
+const PAGE_BODY = { how: How, boom: Questions, promo: PromoPage, institutions: Institutions, pricing: Pricing, faq: Faq, contact: PublicContact };
 
 // page – המזהה של דף נפרד (how / boom / pricing / faq / contact); בלי – דף הבית
 // הכותרת צבועה בהדרגה, ואייקון בתוכה צריך להישאר בצבעים שלו
@@ -415,7 +374,7 @@ export default function Landing({ page = null }) {
           <Explore c={c} />
           <BlogTeaser c={c} onCount={setBlogCount} />
         </>)}
-        {page !== 'contact' && page !== 'pricing' && <Final c={c} />}
+        {!['contact', 'pricing', 'institutions'].includes(page) && <Final c={c} />}
       </main>
 
       <SiteFooter c={c} />

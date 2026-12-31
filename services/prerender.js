@@ -75,6 +75,13 @@ const PAGE = {
     + (c.show('boom.groups') ? `<h2>${esc(c.t('boom.groups', 'title'))}</h2><p>${esc(c.t('boom.groups', 'text'))} <a href="/contact">${esc(c.t('boom.groups', 'link'))}</a></p>` : '')),
   promo: (c) => sec('promo', `<h1 class="ln-h2 ln-page-title">${esc(c.t('promo.title'))}</h1>`, lead(c, 'promo.lead')
     + `<ul>${require('./promos').home().map((p) => `<li><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`),
+  institutions: (c) => {
+    const cards = (prefix) => `<ul class="ln-features">${c.items(prefix).map((k) => `<li class="ln-feature"><h3>${esc(c.t(k, 'title'))}</h3><p>${esc(c.t(k, 'text'))}</p></li>`).join('')}</ul>`;
+    const h2 = (key) => `<h2 class="ln-h2">${esc(c.t(key))}</h2>`;
+    return sec('institutions', `<h1 class="ln-h2 ln-page-title">${esc(c.t('institutions.title'))}</h1>`, lead(c, 'institutions.lead')
+      + `<p><a href="/contact?topic=org">${esc(c.t('institutions.cta'))}</a></p>${h2('institutions.why')}${cards('institutions')}${h2('institutions.steps')}${cards('institutions.how')}${h2('institutions.run')}${cards('institutions.run')}`
+      + `${h2('institutions.faq')}${c.items('institutions.faq', 'q').map((k) => `<h3>${esc(c.t(k, 'q'))}</h3><p>${blog.inlineHtml(c.t(k, 'a'))}</p>`).join('')}`);
+  },
   faq: (c) => sec('faq', `<h1 class="ln-h2 ln-page-title">${esc(c.t('faq.title'))}</h1>`,
     `<div class="ln-faq">${c.items('faq', 'q').map((k) => `<div class="ln-faq-item"><h2 class="ln-faq-q">${esc(c.t(k, 'q'))}</h2><p>${blog.inlineHtml(c.t(k, 'a'))}</p></div>`).join('')}</div>`, true),
   pricing: (c) => sec('pricing', `<h1 class="ln-h2 ln-page-title">${esc(c.t('pricing.title'))}</h1>`, lead(c, 'pricing.lead') + (c.show('pricing.note') ? `<p class="ln-small">${esc(c.t('pricing.note'))}</p>` : '')),

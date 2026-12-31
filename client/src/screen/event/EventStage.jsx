@@ -113,16 +113,17 @@ function PickScene(props) {
     </>
   );
 }
-const PICK_ROW_AT = 6400;
-function Pick({ state, sq, list, members, serverNow, g }) {
+const PICK = { first: 2200, span: 2600, row: 6400 };   // מתי הקבוצה הראשונה "נעצרת", על פני כמה זמן כולן, ומתי "עולים לבום"
+function Pick({ state, sq, list, members, serverNow, g, phases }) {
+  const T = phases || PICK;
   const tick = useNow(90);
   const el = (serverNow ? serverNow() : tick) - sq.start_at;
-  const row = el >= PICK_ROW_AT;
+  const row = el >= T.row;
   const pmap = useMemo(() => new Map(state.players.map((p) => [p.id, p])), [state.players]);
   const teams = new Map(sq.teams.map((t) => [t.key, t]));
   const order = list.filter((s) => teams.has(s.key));
   const n = order.length;
-  const at = new Map(order.map((s, i) => [s.key, 2200 + i * (2600 / Math.max(1, n))]));   // מתי כל קבוצה "נעצרת"
+  const at = new Map(order.map((s, i) => [s.key, T.first + i * (T.span / Math.max(1, n))]));   // מתי כל קבוצה "נעצרת"
   const settled = order.filter((s) => el >= at.get(s.key)).length;
   const lastSettled = useRef(0);
   const roll = Math.floor(el / 110);

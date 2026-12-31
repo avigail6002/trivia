@@ -67,6 +67,10 @@ export function simNumberBoom({ finalists, winner, target, seed, hitAt }) {
       t += 3300 + R() * 3200;
     }
   });
+  return simGuesses({ finalists, winner, target, hitAt, list });
+}
+// הבום לפי ניחושים נתונים: [{ player_id, value, at }], והפוגע ב-hitAt
+export function simGuesses({ finalists, winner, target, hitAt, list }) {
   list.push({ player_id: winner, value: target, at: hitAt, exact: true });
   list.sort((a, b) => a.at - b.at);
   const seq = {};

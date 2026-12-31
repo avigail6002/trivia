@@ -21,13 +21,14 @@ function withEmail(text, email) {
   return String(text).split('{email}').flatMap((part, i) => (i ? [<bdi key={i} dir="ltr">{email}</bdi>, part] : [part]));
 }
 
-export default function PublicContact({ c }) {
+// embed – בתוך דף המוסדות: הנושא קבוע, הכותרת משלו, ומי שמחובר/ת מקבל/ת כפתור לטופס שבאזור האישי
+export default function PublicContact({ c, embed = false }) {
   const { account, ready } = useAuth() || {};
   const [params] = useSearchParams();
   const preview = params.has('preview');
   const [cfg, setCfg] = useState(null);   // { token, topics, max_files, max_size }
   const [loadError, setLoadError] = useState('');
-  const [topic, setTopic] = useState(params.get('topic') || 'general');
+  const [topic, setTopic] = useState(embed ? 'org' : params.get('topic') || 'general');
   const [form, setForm] = useState(EMPTY);
   const [files, setFiles] = useState([]);
   const [error, setError] = useState('');
@@ -47,7 +48,7 @@ export default function PublicContact({ c }) {
   // שעוד לא נטען ברגע ההפניה (אחרת התחום תמיד היה נופל ל"שאלה כללית")
   const wanted = params.get('topic') || '';
   const accountTopic = Object.hasOwn(TOPICS, wanted) ? wanted : 'general';
-  if (ready && account && !preview) {
+  if (ready && account && !preview && !embed) {
     return <Navigate to={`/tickets/new?topic=${encodeURIComponent(accountTopic)}`} replace />;
   }
 
@@ -74,7 +75,7 @@ export default function PublicContact({ c }) {
       setSentTo(form.email.trim());
       setForm(EMPTY);
       setFiles([]);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (embed) document.getElementById('quote')?.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(err.message);
       // הטוקן פג / כבר שימש – טוקן חדש, ואפשר ללחוץ שוב
@@ -87,12 +88,14 @@ export default function PublicContact({ c }) {
   const again = () => { setSentTo(''); load(); };
 
   return (
-    <section className="ln-section ln-contact" id="contact" aria-labelledby="contact-title">
+    <section className={`ln-section ln-contact ${embed ? 'ln-section-alt' : ''}`} id={embed ? 'quote' : 'contact'} aria-labelledby="contact-title">
       <div className="ln-wrap ln-contact-in">
-        <h1 id="contact-title" className="ln-h2 ln-page-title">{c.t('contact.title')}</h1>
-        {c.show('contact.lead') && !sentTo && <p className="ln-lead">{c.t('contact.lead')}</p>}
+        {embed ? <h2 id="contact-title" className="ln-h2">{c.t('institutions.form', 'title')}</h2> : <h1 id="contact-title" className="ln-h2 ln-page-title">{c.t('contact.title')}</h1>}
+        {!sentTo && (embed ? <p className="ln-lead">{c.t('institutions.form', 'text')}</p> : c.show('contact.lead') && <p className="ln-lead">{c.t('contact.lead')}</p>)}
 
-        {sentTo ? (
+        {embed && account ? (
+          <div className="ln-cta"><Link to="/tickets/new?topic=org" className="ln-btn ln-btn-primary ln-btn-lg">{c.t('institutions.cta')}</Link></div>
+        ) : sentTo ? (
           <div className="ln-contact-card ln-contact-done" role="status">
             <span className="ln-contact-done-icon" aria-hidden="true">✓</span>
             <h2>{c.t('contact.done', 'title')}</h2>
@@ -107,12 +110,14 @@ export default function PublicContact({ c }) {
             {loadError && <div className="alert alert-error" role="alert">{loadError}</div>}
             {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-            <div className="ln-field">
-              <label htmlFor="cf-topic">נושא הפנייה</label>
-              <select id="cf-topic" value={current} onChange={(e) => setTopic(e.target.value)} disabled={!topics.length}>
-                {topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </div>
+            {!embed && (
+              <div className="ln-field">
+                <label htmlFor="cf-topic">נושא הפנייה</label>
+                <select id="cf-topic" value={current} onChange={(e) => setTopic(e.target.value)} disabled={!topics.length}>
+                  {topics.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </div>
+            )}
             <div className="ln-field-row">
               <div className="ln-field">
                 <label htmlFor="cf-name">שם <span className="ln-req" aria-hidden="true">*</span></label>

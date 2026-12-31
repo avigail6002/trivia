@@ -125,7 +125,7 @@ export function simQ(def, players, skill, R) {
     const right = def.options.reduce((b, o, i) => (o[1] > def.options[b][1] ? i : b), 0);
     players.forEach((p) => {
       const s = skill.get(p.id);
-      if (skip(s)) return;
+      if (!def.raw?.all && skip(s)) return;   // all – כולם עונים (OrgReel.jsx)
       const c = R() < 0.3 + 0.65 * s ? right : pick1(def.options.map((o, i) => (i === right ? 0 : o[1] + 10)), R);
       add(p, s, def.options[c][1] / 100, c);
     });

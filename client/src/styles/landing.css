@@ -1215,10 +1215,19 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 :is(.ln-hero, .ln-reel.is-light) .ln-reel-frame { box-shadow: 0 26px 60px rgba(16, 27, 48, .34); }
 .ln-hero:has(.ln-reel) { padding-bottom: 1.5rem; }
 
-/* ההדמיה למוסדות, בתוך המאמר */
-.ln-reel.is-light { margin: 1.75rem 0; animation: none; }
-.ln-reel.is-light .ln-reel-kicker { color: var(--ln-navy); font-size: 1.15rem; }
-.ln-reel.is-light .ln-reel-snd { width: auto; padding: 0 .9rem; display: inline-flex; align-items: center; gap: .4rem; font-size: .92rem; }
+/* ההדמיה למוסדות: בשורה שמעל המסך הכותרת, ולידה ההשהיה והצלילים */
+.ln-reel-ctl { display: contents; }
+.ln-reel-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.ln-reel-top .ln-reel-kicker { margin: 0; text-align: start; text-wrap: balance; }
+.ln-reel-top .ln-reel-ctl { display: flex; flex: none; gap: .5rem; }
+.ln-reel-top .ln-reel-snd { width: auto; padding: 0 .9rem; display: inline-flex; align-items: center; gap: .4rem; }
+.ln-reel-snd-t { font-size: .9rem; }
+.ln-blog .ln-reel { margin: 1.75rem 0; animation: none; }
+.ln-blog .ln-reel-kicker { color: var(--ln-navy); font-size: 1.15rem; }
+@media (max-width: 600px) { .ln-reel-top .ln-reel-snd { width: 2.3rem; padding: 0; justify-content: center; } .ln-reel-snd-t { display: none; } }
+/* דף המוסדות: ההדמיה נשענת על שני הרקעים, כמו בדף הבית */
+.ln-org #quote { scroll-margin-top: 4rem; }
+.ln-org-cta { margin-top: 2rem; }
 .ln-reel-go { margin: 0 0 2rem; text-align: center; }
 
 /* המעבר מפרסומת הצד לדף שלה (promoMove.js): הדף הישן מתפוגג, הפרסומת גדלה לכרטיס של המשחק, ואז הדף החדש נגלה סביבה. התפריט נשאר במקום */

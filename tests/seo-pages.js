@@ -66,14 +66,14 @@ async function run() {
 
   // ---------- הדפים ב-landing-content.json ----------
   const pages = LANDING.sections.filter((s) => s.page).map((s) => s.page);
-  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/ready-games', '/pricing', '/faq', '/contact']), pages);
+  check('separate pages defined', JSON.stringify(pages) === JSON.stringify(['/how-it-works', '/boom', '/ready-games', '/institutions', '/pricing', '/faq', '/contact']), pages);
   check('every page has a title + description block', LANDING.sections.filter((s) => s.page).every((s) => def(`meta.${s.id}`, 'title') && def(`meta.${s.id}`, 'description')));
 
   // ---------- מפת האתר ו-robots ----------
   let r = await anon.get('/sitemap.xml');
   check('sitemap is xml', r.status === 200 && /xml/.test(r.type), r);
   check('sitemap: home + shown pages + blog, pricing hidden by default (PUBLIC_URL without trailing slash)',
-    sameSet(locs(r.data), ['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/faq', 'http://app.test/contact', ...BLOG_URLS, 'http://app.test/terms', 'http://app.test/privacy', 'http://app.test/accessibility']), locs(r.data));
+    sameSet(locs(r.data), ['http://app.test/', 'http://app.test/how-it-works', 'http://app.test/boom', 'http://app.test/institutions', 'http://app.test/faq', 'http://app.test/contact', ...BLOG_URLS, 'http://app.test/terms', 'http://app.test/privacy', 'http://app.test/accessibility']), locs(r.data));
   check('sitemap: blog articles have lastmod', /<loc>http:\/\/app\.test\/blog\/[^<]+<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod>/.test(r.data), r.data);
 
   r = await anon.get('/llms.txt');
