@@ -22,9 +22,9 @@
 // הקשה באורך אחר / עם 0 – לא תקינה, והטלפון מבקש שוב. בניחוש אישי – משתנה wrd_<id>_<n>, חלון אחד עד סוף זמן השאלה.
 //
 // מצב שקט (YEMOT_QUIET, ברירת מחדל: פעיל): חוץ מהפתיח (קוד המשחק, הצטרפות, בחירת אייקון) אין הקראות.
-// במהלך המשחק הטלפון שותק, ואחרי הקשה שנקלטה מושמע צליל אישור (YEMOT_ACK_SOUND, ברירת מחדל f-ack =
-// הקובץ ack.wav בשלוחה). YEMOT_SILENCE = ההודעה ה"ריקה" בזמן המתנה (ברירת מחדל f-silence = silence.wav).
-// את שני הקבצים יש להעלות לשלוחה – ראו התיקייה yemot-sounds.
+// במהלך המשחק הטלפון שותק, ואחרי תשובה שנקלטה מושמעים צליל אישור (YEMOT_ACK_SOUND) והמילה "נקלט".
+// YEMOT_SILENCE = ההודעה ה"ריקה". YEMOT_WAIT_SOUND = צליל עדין שחוזר בזמן ההמתנה, כדי שידעו שהשיחה מחוברת.
+// קבצים מוכנים להעלאה לשלוחה – בתיקייה yemot-sounds.
 //
 // לכל שלב שם משתנה נפרד (ans_<id>, num_<id>, wrd_<id>, vote_<id>, est_<id>, boom_<id>_<n>, mine_<id>_<n>, team_<id>_<n>), כדי שערך ישן מהשיחה לא ייקלט בטעות
 const { localDate } = require('../tz');
@@ -66,7 +66,11 @@ const SILENCE = process.env.YEMOT_SILENCE || 'm-1292';              // הודע�
 // צליל "ההקשה לא נקלטה" במצב שקט: ברירת המחדל – צליל האישור פעמיים (ביפ-ביפ), כדי שלא יהיה צורך בקובץ נוסף.
 // אפשר להעלות קובץ משלכם ולהגדיר YEMOT_NACK_SOUND=f-nack
 const NACK = process.env.YEMOT_NACK_SOUND || `${ACK}.${ACK}`;
-const SHORT_FILES = new Set([ACK, SILENCE, ...NACK.split('.')]);
+// צליל "אתם מחוברים" בזמן ההמתנה (yemot-sounds/wait.wav). כבוי כל עוד לא הוגדר: קודם מעלים את הקובץ לשלוחה, ואז YEMOT_WAIT_SOUND=f-wait.
+// רק צליל קצר מאוד: הוא חוזר בתחילת כל חלון המתנה, ועל חשבון הזמן שבו הטלפון חוזר לשרת
+const WAIT_SOUND = process.env.YEMOT_WAIT_SOUND || SILENCE;
+const CHIME = WAIT_SOUND !== SILENCE;
+const SHORT_FILES = new Set([ACK, SILENCE, WAIT_SOUND, ...NACK.split('.')]);
 const EMPTY = 'None';
 const MAX_CODE_ATTEMPTS = 4;
 // ספרה שהוקשה בהמתנה + המשך המספר בבקשה הבאה: מחברים רק אם ההמשך הגיע תוך הזמן הזה.
@@ -98,6 +102,8 @@ const HANGUP = 'go_to_folder=hangup';
 // הקשה מוקדמת מדי (לפני שהשאלה נפתחה): במילים ולא בצליל, כי צליל לא תמיד שומעים.
 // תמיד ב-id_list_message ולא בתוך read – שם ימות הייתה חוזרת על ההודעה בכל ניסיון
 const TRY_AGAIN = t('לא נקלט נסה שוב');
+// תשובה שנשמרה: הצליל ואחריו המילה. בבום ובשדה מוקשים – רק הצליל, כי שם מקישים שוב ושוב נגד השעון
+const RECEIVED = [ACK, t('נקלט')];
 
 function read(messages, name, { max = 1, min = 1, sec = WAIT_SEC, digits = [], blockZero = false, tries = 3 } = {}) {
   // כל הספרות מותרות (חוץ מכוכבית) והבדיקה נעשית בשרת: הקשה "אסורה" לא מפעילה את מנגנון השגיאה של ימות
@@ -675,7 +681,7 @@ function teamInput(st, g, expected, value, out) {
   st.note = `team guess ${digits}${prefix ? ` (joined "${prefix}")` : ''}: ${r.status}`;
   // ניחוש אחד לשחקן: אישור בלבד (החום נחשף בסוף הסבב); ניחוש נוסף – "כבר ענית"
   if (r.status === 'duplicate') out.push(t(QUIET ? 'כבר ענית' : 'כבר ניחשת בסבב הזה'));
-  else if (r.status === 'ok' && r.single) out.push(QUIET ? ACK : t('הניחוש נקלט'));
+  else if (r.status === 'ok' && r.single) out.push(QUIET ? RECEIVED : t('הניחוש נקלט'));
   else if (r.status === 'win') out.push(t(`פגעת! הסבב ל${TEAM_NAMES[r.team]}!`));
   // מילת החום של הקבוצה (באש מתקרבים = "רותח", בקרח = "קפוא"); במצב לא שקט – גם המגמה
   else if (r.status === 'ok') out.push(t(QUIET ? r.band : [r.band, r.trend_word].filter(Boolean).join(' ')));
@@ -953,9 +959,9 @@ function wordInput(st, g, expected, value, out) {
   else out.push(QUIET ? quietReceipt('word', r) : t(receipt('word', r, typed)));
 }
 
-// במצב שקט: בלי הקראות – צליל אישור כשנקלט, וצליל "לא נקלט" (ביפ-ביפ) כשלא (אחרת השחקן חושב שהכול בסדר)
+// במצב שקט: בלי הקראות – צליל אישור ו"נקלט" כשנקלט, וצליל "לא נקלט" (ביפ-ביפ) כשלא (אחרת השחקן חושב שהכול בסדר)
 function quietReceipt(kind, r) {
-  if (r.status === 'ok') return ACK;
+  if (r.status === 'ok') return RECEIVED;
   if (r.status === 'duplicate') return t('כבר ענית');   // לא צליל שגיאה: התשובה הראשונה נקלטה
   if (r.status === 'eliminated') return t('הודחת');
   if (r.status === 'spectator') return t('תוכלו לשחק מהפרק הבא');
@@ -1055,7 +1061,7 @@ function step(st, value) {
       // הקשה בזמן הקפאה לא נקלטת: צפצוף כפול, כדי שהשחקן לא ילחץ שוב ושוב בלי לדעת מה קורה
       if (!parts.length) parts.push(QUIET ? NACK : t('המשחק מוקפא'));
     }
-    return say(parts) + read(SILENCE, st.expect.name, { sec: WAIT_SEC });
+    return say(parts) + read(WAIT_SOUND, st.expect.name, { sec: WAIT_SEC });
   }
   st.told.delete('paused');
 
@@ -1242,7 +1248,8 @@ function step(st, value) {
   // שאלה קבוצתית: כולם משחקים (גם מי שהודח בפרק), וההודעה שלפני ההמתנה ("אתם בקבוצת…") לא על חשבון הסבב
   const due = teamItem ? (() => { const d = game.answersDueMs(g, list, item); return d == null ? null : Math.max(0, d - playback(out)); })()
     : status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
-  const align = due != null && due <= win * 3000;
+  // הצליל מאריך כל חלון המתנה בפחות משנייה, ולכן איתו עוברים להמתנה המדויקת (והשקטה) קצת קודם
+  const align = due != null && due <= (win + (CHIME ? 1 : 0)) * 3000;
   const waitSec = align ? Math.max(1, Math.ceil(due / 1000)) : win;
   st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num: num > 0, sec: waitSec, at: Date.now() };
   const firstWait = st.waits++ === 0 || out.length > 0;
@@ -1251,11 +1258,11 @@ function step(st, value) {
     // הפתיח בלבד: הודעת המתנה אחת לפני תחילת המשחק. אחר כך – שקט
     // (מושמעת פעם אחת לפני ההמתנה – לא בתוך ה-read, שם ימות הייתה חוזרת עליה בכל סבב)
     if ((g.status === 'draft' || !ch) && !st.told.has('lobby')) { st.told.add('lobby'); out.push(t('המתינו לתחילת המשחק')); }
-    waitText = SILENCE;
+    waitText = align ? SILENCE : WAIT_SOUND;   // ממש לפני שהשאלה נפתחת – שקט, כדי לא להפריע להקשה
   } else if (g.status === 'draft') waitText = t('המשחק עוד לא התחיל. המתינו');
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
-  st.expect.spoken = out.length > 0 || !QUIET;
+  st.expect.spoken = out.length > 0 || !QUIET || waitText !== SILENCE;
   return say(out) + read(waitText, st.expect.name, { ...(num ? { max: num, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
 }
 
