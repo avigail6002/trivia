@@ -108,7 +108,7 @@ function Hero({ c }) {
       <div className="ln-wrap ln-hero-in">
         <div className="ln-hero-main">
           <div className="ln-hero-logo" aria-hidden="true">
-            <Logo7Boom height={140} animated="once" title="" />
+            <Logo7Boom height={140} animated="loop" rest={4000} title="" />
           </div>
           <h1 id="hero-title" className="ln-h1">{withIcons(c.t('hero.title'))}</h1>
           {c.show('hero.sub') && <p className="ln-hero-sub">{c.t('hero.sub')}</p>}

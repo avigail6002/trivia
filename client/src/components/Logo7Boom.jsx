@@ -3,9 +3,9 @@ import { ICON, ICON_SMALL, LOGO, LOGO_SMALL } from './logoArt.js';
 
 // לוגו "7-בום": ה-7 מקרח נסדק, הניצוץ מתפוצץ, ו"בום" באותיות אש מצוירות ביד (בלי גופן).
 // SVG עצמאי. animated – קרן אור עוברת על הלוגו, הניצוץ מתלקח והרסיסים נהדפים (מכבד prefers-reduced-motion):
-//   "once"  – מופע אחד כשהדף עולה, ושוב במעבר עכבר או בנגיעה (הלוגו הגדול בדף)
+//   "once"  – מופע אחד כשהדף עולה, ושוב במעבר עכבר או בנגיעה (הלוגו הגדול בדפי הכניסה)
 //   "hover" – עומד, ומופע אחד במעבר עכבר (התפריט העליון)
-//   "loop"  – חוזר עם הפסקה של 8 שניות (מסך המשחק, כשמחכים)
+//   "loop"  – חוזר עם הפסקה: rest, ברירת המחדל 8 שניות (מסך המשחק כשמחכים, ודף הבית), ושוב במעבר עכבר
 //
 // ★ זה המקום היחיד שבו מוגדר הלוגו (Logo7Boom) והסמל הקטן (LogoIcon); הציור עצמו ב-logoArt.js. כל האתר משתמש
 //   ברכיבים האלה, ו-npm run brand (רץ גם בכל npm run build) מייצר מהם את קבצי התמונה: אייקוני הלשונית (favicon),
@@ -42,7 +42,7 @@ const useArt = (art) => {
 const REST_MS = 8000;
 
 // מתי הלוגו זז: playing נדלק להתחלת מופע וכבה כשקרן האור סיימה
-function usePlay(mode) {
+function usePlay(mode, rest) {
   const [playing, setPlaying] = useState(mode === 'once' || mode === 'loop');
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -50,16 +50,17 @@ function usePlay(mode) {
   const ended = useCallback((e) => {
     if (e.animationName !== 'l7b-sheen') return;
     setPlaying(false);
-    if (mode === 'loop') timer.current = setTimeout(play, REST_MS);
-  }, [mode, play]);
-  return [playing, mode ? { onAnimationEnd: ended, ...(mode !== 'loop' && { onPointerEnter: play }) } : {}];
+    clearTimeout(timer.current);
+    if (mode === 'loop') timer.current = setTimeout(play, rest);
+  }, [mode, play, rest]);
+  return [playing, mode ? { onAnimationEnd: ended, onPointerEnter: play } : {}];
 }
 
 // height – גובה בפיקסלים. עד 60 (כותרת האתר) – ציור פשוט יותר עם קו מתאר עבה, שנשאר קריא בקטן
-export default function Logo7Boom({ height = 64, animated = '', className = '', title = '7-בום' }) {
+export default function Logo7Boom({ height = 64, animated = '', rest = REST_MS, className = '', title = '7-בום' }) {
   const { box, art } = height < 60 ? LOGO_SMALL : LOGO;
   const inner = useArt(animated ? `<style>${CSS}</style>${art.replace('<g class="l7b-bits">', `${SHEEN}<g class="l7b-bits">`)}` : art);
-  const [playing, events] = usePlay(animated);
+  const [playing, events] = usePlay(animated, rest);
   return (
     <svg
       {...events}
