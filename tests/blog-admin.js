@@ -15,6 +15,7 @@ const ENV = {
   SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: '1', PUBLIC_URL: 'http://app.test/', BREVO_API_KEY: '', NODE_ENV: 'test', PAYMENT_PROVIDER: 'mock', SITE_MODE: '',
 };
 const SEED = require('../shared/blog-articles.json');
+const COUNT = SEED.articles.length + 1;   // וגם המאמר למוסדות (services/orgSeed.js)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, c, d) => { results.push({ ok: Boolean(c) }); console.log(`${c ? 'PASS' : 'FAIL'}  ${name}${c ? '' : '  →  ' + JSON.stringify(d).slice(0, 500)}`); };
@@ -76,10 +77,10 @@ async function run() {
   // המאמר לט"ו בשבט נכנס כטיוטה (services/seasonSeed.js) – נבדק ב-ready-games.js
   check('season article waits as a draft', r.data.posts?.filter((p) => p.status === 'draft').map((p) => p.slug).join() === 'tu-bishvat-trivia', r.data.posts?.length);
   r.data.posts = r.data.posts.filter((p) => p.slug !== 'tu-bishvat-trivia');
-  check('seeded articles in the admin list, all published with a cover', r.data.posts?.length === SEED.articles.length
+  check('seeded articles in the admin list, all published with a cover', r.data.posts?.length === COUNT
     && r.data.posts.every((p) => p.status === 'published' && p.image === `/blog-covers/${p.slug}.jpg`), r.data);
   r = await anon.get('/api/public/blog');
-  check('public list = the seeded articles', r.data.posts?.length === SEED.articles.length && r.data.index?.title === SEED.index.title, r.data);
+  check('public list = the seeded articles', r.data.posts?.length === COUNT && r.data.index?.title === SEED.index.title, r.data);
 
   // ---------- הרשאות ----------
   r = await anon.get('/api/admin/blog');
@@ -162,7 +163,7 @@ async function run() {
   r = await admin.get(`/api/admin/blog/${post.id}`);
   check('deleted post not found', r.status === 404, r.status);
   r = await admin.get('/api/admin/blog');
-  check('list back to the seeded articles', r.data.posts.length === SEED.articles.length + 1, r.data.posts.length);
+  check('list back to the seeded articles', r.data.posts.length === COUNT + 1, r.data.posts.length);
 }
 
 (async () => {

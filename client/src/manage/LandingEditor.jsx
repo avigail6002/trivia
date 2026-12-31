@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 import { SECTIONS, TONES, defaultSectionShown, defaultShown, defaultText, defaultTone, toneInfo } from '../pages/landingContent.js';
 import Loading from '../components/Loading.jsx';
+import { OrgSlide } from '../pages/Promo.jsx';
 
 // עריכת דף הנחיתה (מנהלת): לכל אזור ולכל משפט / שאלה / כותרת – האם להציג, ואת הטקסט עצמו.
 // נשמרים רק השינויים מברירת המחדל, כך ששדה שלא נגעו בו מתעדכן אוטומטית כשברירת המחדל משתנה בגרסה חדשה.
@@ -30,6 +31,7 @@ function ToneSwatch({ tone }) {
 function SectionWhere({ s }) {
   if (s.page) return <a className="le-where" href={`${s.page}?preview`} target="_blank" rel="noreferrer">דף נפרד: {s.page} ↗</a>;
   if (s.on === '/') return <span className="le-where">בדף הבית</span>;
+  if (s.on === 'side') return <span className="le-where">בצד שמאל של הדפים</span>;
   if (s.on === '*') return <span className="le-where">בסוף כל הדפים</span>;
   if (s.on === 'auth') return <a className="le-where" href={`${s.preview || '/signup'}?preview`} target="_blank" rel="noreferrer">בדפי הכניסה וההרשמה ↗</a>;
   if (s.on === 'soon') return <span className="le-where">רק כשהאתר במצב "בקרוב"</span>;
@@ -143,6 +145,11 @@ export default function LandingEditor() {
               );
             })()}
 
+            {s.id === 'org' && (
+              <div className="ln-root le-ad"><div className="pr-ad is-demo" aria-label="כך הבאנר ייראה"><div className="pr-ad-box">
+                <OrgSlide t={(f) => textOf('org.ad', f)} /><span className="pr-ad-go">{textOf('org.ad', 'button')}</span>
+              </div></div></div>
+            )}
             {s.blocks.map((b) => {
               const shown = blockShown(b.key);
               return (
@@ -183,7 +190,9 @@ export default function LandingEditor() {
                                 title={def.text ? `ברירת המחדל: ${def.text}` : 'ברירת המחדל: ריק'}>↺ ברירת מחדל</button>
                             )}
                           </label>
-                          {def.multiline
+                          {def.options
+                            ? <select id={id} value={value} disabled={!shown} onChange={onChange}>{def.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+                            : def.multiline
                             ? <textarea id={id} rows={3} maxLength={3000} value={value} disabled={!shown} onChange={onChange} />
                             : <input type="text" id={id} maxLength={3000} value={value} disabled={!shown} onChange={onChange} />}
                         </div>

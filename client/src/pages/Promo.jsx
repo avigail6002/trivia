@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import AdPhoto from '../components/AdPhoto.jsx';
+import OrgArt from '../components/OrgArt.jsx';
 import { coverId, toneOf } from '../components/PackCover.jsx';
 import PromoArt from '../components/PromoArt.jsx';
 import { openPromo } from './promoMove.js';
@@ -139,31 +140,87 @@ export function AdSlide({ promo: p, on = true }) {
     </span>
   );
 }
-const SLIDE_MS = 5000;
-let sideOff = false;   // נסגרה ב-✕: נשארת סגורה במעבר בין דפי האתר, וחוזרת ברענון או בכניסה חדשה
-export function PromoSide({ c }) {
-  const navigate = useNavigate();
-  const list = usePromos();
-  const [off, setOff] = useState(sideOff);
-  const [at, setAt] = useState(0);
-  const [hold, setHold] = useState(false);
+// ---------- הפרסומת למוסדות: באנר בצד שמאל (OrgSide). התוכן, התמונה וההצגה – ניהול ← דפי האתר ← "פרסומת למוסדות" ----------
+export function OrgSlide({ t, on = true }) {
+  const image = t('image');
+  return (
+    <span className={`pr-ad-slide is-org ${on ? 'is-on' : ''}`} aria-hidden={on ? undefined : true}>
+      {image === 'org' ? <OrgArt /> : <AdPhoto id={image} />}
+      <span className="pr-ad-body">
+        {t('tag') && <small>{t('tag')}</small>}
+        <b>{t('title')}</b>
+        {t('text') && <span className="pr-ad-text">{t('text')}</span>}
+      </span>
+    </span>
+  );
+}
+const orgText = (c) => (field) => c.t('org.ad', field);
+// הכתובת מהשרת (מאמר שהוסר – צור קשר). null – הפרסומת מוסתרת, או שזה הדף שהיא מובילה אליו
+function useOrgTarget(c) {
+  const { pathname } = useLocation();
+  const data = usePublicData('landing', '/api/public/landing');
+  const to = data?.org_to;
+  return to && c.section('org') && pathname !== to ? to : null;
+}
+const NARROW = '(max-width: 1099px)';   // אין מקום לשני באנרים
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const m = window.matchMedia(NARROW);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+function useDown() {
   const [down, setDown] = useState(false);
-  const n = list.length;
   useEffect(() => {
     const on = () => setDown(window.scrollY > 240);
     on();
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
+  return down;
+}
+let orgOff = false;
+export function OrgSide({ c }) {
+  const [off, setOff] = useState(orgOff);
+  const down = useDown();
+  const to = useOrgTarget(c);
+  if (useNarrow() || off || !to) return null;   // בחלון צר ובטלפון – בתוך הבאנר של PromoSide
+  const t = orgText(c);
+  return (
+    <aside className={`pr-ad is-left ${down ? 'is-down' : ''}`} aria-label={t('title')}>
+      <Link to={to}><OrgSlide t={t} /><span className="pr-ad-go">{t('button')}</span></Link>
+      <button type="button" className="pr-ad-x" onClick={() => { orgOff = true; setOff(true); }} aria-label="סגירת הפרסומת">✕</button>
+    </aside>
+  );
+}
+
+const SLIDE_MS = 5000;
+let sideOff = false;   // נסגרה ב-✕: נשארת סגורה במעבר בין דפי האתר, וחוזרת ברענון או בכניסה חדשה
+export function PromoSide({ c }) {
+  const navigate = useNavigate();
+  const promos = usePromos();
+  const orgTo = useOrgTarget(c);
+  const narrow = useNarrow();
+  const list = [...(c.section('promo') && c.show('promo.chip') ? promos : []), ...(narrow && orgTo ? [{ id: 'org', org: true, name: c.t('org.ad', 'title') }] : [])];
+  const [off, setOff] = useState(sideOff);
+  const [at, setAt] = useState(0);
+  const [hold, setHold] = useState(false);
+  const down = useDown();
+  const n = list.length;
   useEffect(() => {
     if (off || hold || n < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const t = setTimeout(() => setAt((i) => (i + 1) % n), SLIDE_MS);
     return () => clearTimeout(t);
   }, [off, hold, n, at]);
-  if (off || !n || !c.section('promo') || !c.show('promo.chip')) return null;
+  if (off || !n) return null;
   const cur = at % n;
+  const org = list[cur].org;
   const open = (e) => {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // פתיחה בלשונית אחרת
+    if (org || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // פתיחה בלשונית אחרת
     e.preventDefault();
     const id = `game-${list[cur].id}`;
     openPromo(e.currentTarget, id, () => navigate(`/ready-games#${id}`));
@@ -174,9 +231,9 @@ export function PromoSide({ c }) {
       className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
     >
-      <Link to={`/ready-games#game-${list[cur].id}`} onClick={open}>
-        {list.map((p, i) => <AdSlide key={p.id} promo={p} on={i === cur} />)}
-        <span className="pr-ad-go">{c.t('promo.chip')}</span>
+      <Link to={org ? orgTo : `/ready-games#game-${list[cur].id}`} onClick={open}>
+        {list.map((p, i) => (p.org ? <OrgSlide key={p.id} t={orgText(c)} on={i === cur} /> : <AdSlide key={p.id} promo={p} on={i === cur} />))}
+        <span className="pr-ad-go">{org ? c.t('org.ad', 'button') : c.t('promo.chip')}</span>
       </Link>
       {n > 1 && (
         <div className="pr-ad-dots">

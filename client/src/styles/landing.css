@@ -1160,6 +1160,16 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   .pr-ad:not(.is-demo) .pr-ad-dots [aria-current]::before { width: 11px; margin-left: -5.5px; }
   .pr-ad:not(.is-demo) .pr-ad-x { top: 50%; left: 8px; width: 24px; height: 24px; translate: 0 -50%; background: rgba(255, 255, 255, .16); font-size: 11px; }
 }
+/* הבאנר למוסדות: אותו באנר, בצד שמאל, ומעל כפתור "דברו איתנו" שבפינה */
+.pr-ad.is-left { right: auto; left: 14px; height: clamp(340px, calc(100vh - 262px), 680px); top: calc(50% - 6px); animation-name: pr-ad-in-left; }
+@keyframes pr-ad-in-left { from { opacity: 0; transform: translateX(-130%); } }
+@media (min-width: 761px) and (max-width: 1459px) {
+  .pr-ad.is-left.is-down::before { inset: 0 0 0 -30px; }
+  .pr-ad.is-left.is-down:not(:hover, :focus-within) { transform: translateX(calc(-100% + 18px)); }
+}
+.org-art { position: absolute; inset: 0 0 140px; width: 100%; height: calc(100% - 140px); }
+@media (max-width: 760px) { .pr-ad:not(.is-demo) .org-art { position: relative; inset: auto; flex: none; width: 66px; height: 100%; }
+  .pr-ad:not(.is-demo) .is-org b { font-size: .98rem; line-height: 1.12; white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .pr-ad, .pr-ad * { animation: none !important; transition: none !important; } }
 @media print { .pr-ad { display: none; } }
 .pr-ad.is-demo { position: relative; z-index: 0; inset: auto; translate: none; width: 184px; height: 520px; animation: none; }   /* בניהול: כך הפרסומת תיראה */

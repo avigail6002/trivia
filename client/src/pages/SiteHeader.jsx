@@ -7,7 +7,7 @@ import { useAuth } from '../auth.jsx';
 import { prefetchPublic, usePublicData } from '../boot.js';
 import { makeContent, PAGES } from './landingContent.js';
 import { previewOn } from './ComingSoon.jsx';
-import { PromoSide } from './Promo.jsx';
+import { OrgSide, PromoSide } from './Promo.jsx';
 import '../styles/landing.css';
 
 // התפריט העליון – אותו רכיב בדיוק בכל האתר: דף הנחיתה, הבלוג (Blog.jsx), הכניסה וההרשמה (Login.jsx)
@@ -136,7 +136,7 @@ export function SiteFooter({ c }) {
   const { pathname } = useLocation();
   return (<>
     <ContactFab c={c} />
-    {!NO_AD.test(pathname) && <PromoSide c={c} />}
+    {!NO_AD.test(pathname) && <><PromoSide c={c} /><OrgSide c={c} /></>}
     <footer className="ln-footer">
       <div className="ln-wrap ln-footer-in">
         <Link to="/" aria-label={c.t('footer.links', 'home')}><Logo7Boom height={36} title="7-בום" /></Link>

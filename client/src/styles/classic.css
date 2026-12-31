@@ -3373,3 +3373,4 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 .load-form .field { margin: 0; min-width: 140px; }
 .load-run progress { display: block; width: 100%; height: 12px; margin: 12px 0; accent-color: var(--success); }
 .load-result h3 { margin: 18px 0 8px; }
+.landing-editor .le-ad { display: grid; justify-content: center; margin: 8px 0 16px; background: none; min-height: 0; }

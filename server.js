@@ -139,6 +139,7 @@ app.get('/api/public/products', (req, res) => {
 const promos = require('./services/promos');
 require('./services/seasonSeed').run();   // המשחקים והמאמר לט"ו בשבט: נכנסים פעם אחת, כבויים, עד שהמנהלת מפעילה
 require('./services/pictureSeed').run();   // שאלות שהתשובות שלהן תמונות: נכנסות פעם אחת, כבויות
+require('./services/orgSeed').run();   // המאמר לבתי ספר ומוסדות: נכנס פעם אחת, מפורסם
 require('./services/librarySeed').run();   // משחקים מוכנים ומאגר שאלות לפי נושאים: נכנסים פעם אחת, לא מפורסמים
 require('./services/packTags').run();   // פעם אחת: איחוד שמות הקטגוריות ותיוג המשחקים המוכנים הקיימים
 require('./services/promoCovers').run();   // פעם אחת: גלריית תמונות אחת למשחקים ולפרסומת

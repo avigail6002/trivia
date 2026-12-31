@@ -50,7 +50,7 @@ async function startServer() {
 }
 
 const LANDING = require('../shared/landing-content.json');
-const BLOG = require('../shared/blog-articles.json');
+const BLOG = { articles: [require('../shared/org-article.json'), ...require('../shared/blog-articles.json').articles] };
 const BLOG_URLS = ['http://app.test/blog', ...BLOG.articles.map((a) => `http://app.test/blog/${a.slug}`)];
 const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const def = (key, field) => LANDING.sections.flatMap((s) => s.blocks).find((b) => b.key === key).fields[field].text;
@@ -133,7 +133,7 @@ async function run() {
   check('home: Organization + WebSite structured data, no FAQ', homeLd?.['@graph']?.some((n) => n['@type'] === 'Organization') && !r.data.includes('FAQPage'), homeLd);
 
   // ---------- הבלוג ----------
-  const art = BLOG.articles[0];
+  const art = BLOG.articles[1];
   r = await anon.get(`/blog/${art.slug}`);
   check('blog article: own title + canonical + og:type article', tag(r.data, /<title>([^<]*)<\/title>/) === art.metaTitle
     && r.data.includes(`<link rel="canonical" href="http://app.test/blog/${art.slug}">`) && r.data.includes('<meta property="og:type" content="article">'), tag(r.data, /<title>([^<]*)<\/title>/));

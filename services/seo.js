@@ -49,7 +49,7 @@ function headFor(pathname, base = '') {
         '@context': 'https://schema.org',
         '@graph': [
           { ...blog.orgNode(base), description: c.t(key, 'description') },
-          { '@type': 'WebSite', '@id': `${base}/#site`, name: '7-בום', url: `${base}/`, inLanguage: 'he-IL', publisher: { '@id': `${base}/#org` } },
+          { '@type': 'WebSite', '@id': `${base}/#site`, name: '7-בום', alternateName: ['7 בום', '7בום', 'שבע בום', 'play7boom'], url: `${base}/`, inLanguage: 'he-IL', publisher: { '@id': `${base}/#org` } },
           {
             '@type': 'SoftwareApplication', name: '7-בום', applicationCategory: 'GameApplication', operatingSystem: 'Web',
             url: `${base}/`, description: c.t(key, 'description'), inLanguage: 'he-IL', publisher: { '@id': `${base}/#org` },

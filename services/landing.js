@@ -38,6 +38,7 @@ function normalize(input = {}) {
     const f = FIELDS.get(key);
     if (!f || typeof value !== 'string') continue;
     const text = value.replace(/\r\n/g, '\n').trim().slice(0, MAX_TEXT);
+    if (f.options && !f.options.some((o) => o.id === text)) continue;   // שדה בחירה: רק ערך מהרשימה
     if (text !== f.text) out.text[key] = text;
   }
   for (const [key, tone] of Object.entries(input.tones || {})) {
@@ -58,10 +59,16 @@ function showPricing(content = get()) {
   return content.sections.pricing ?? !SECTIONS.get('pricing')?.hidden;
 }
 
+// לאן מובילה הפרסומת למוסדות. מאמר שהוסר או חזר לטיוטה – לדף צור קשר, כדי שהפרסומת לא תוביל לדף שלא קיים
+function orgTarget(content) {
+  const to = content.text['org.ad.to'] ?? FIELDS.get('org.ad.to').text;
+  return to.startsWith('/blog/') && !require('./blogStore').bySlug(to.slice(6)) ? '/contact' : to;
+}
+
 // למבקרים בדף הנחיתה: השינויים, האם להציג את החבילות, ומספר המשתתפים בניסיון (0 = בלי כרטיס הניסיון)
 function publicView() {
   const content = get();
-  return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers(), has_promos: require('./promos').home().length > 0 };
+  return { content, show_pricing: showPricing(content), trial_players: settings.trialPlayers(), has_promos: require('./promos').home().length > 0, org_to: orgTarget(content) };
 }
 
 // הטקסטים וההצגה אחרי השינויים – כמו makeContent אצל הלקוח (client/src/pages/landingContent.js), בשביל השרת:

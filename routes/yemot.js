@@ -174,11 +174,21 @@ function logEvent(ev) {
   if (list.length > 500) list.splice(0, list.length - 500);
 }
 const logFor = (gameId) => recent.get(Number(gameId)) || [];
+// סוף הקובץ בלבד: באירוע גדול היומן של יום אחד מגיע למאות מ"ב, וקריאה של כולו הייתה מעכבת את העלייה של השרת באמצע משחק
+function tail(file, max) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    const buf = Buffer.alloc(Math.min(size, max));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length);
+    return buf.toString('utf8');
+  } finally { fs.closeSync(fd); }
+}
 // אחרי אתחול השרת: היומן בזיכרון נטען מהקובץ של היום, כדי שהמנחה תראה גם מה שקרה לפני האתחול
 try {
   const file = path.join(LOG_DIR, `${localDate()}.jsonl`);
   if (fs.existsSync(file)) {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n').slice(-5000)) {
+    for (const line of tail(file, 3 * 1024 * 1024).split('\n').slice(-5000)) {
       if (!line) continue;
       try {
         const ev = JSON.parse(line);
