@@ -25,7 +25,7 @@ export const ORG_SHOTS = [
   { id: 'lobby', icon: '👥', label: 'הצטרפות', dur: 5200 },
   { id: 'ask', icon: '🔘', label: 'עונים', dur: 6200 },
   { id: 'reveal', icon: '📊', label: 'ניקוד', dur: 9000 },
-  { id: 'pick', icon: '⭐', label: 'נציגים', dur: 4400 },
-  { id: 'boom', icon: '💥', label: 'בום', dur: 9600 },
+  { id: 'pick', icon: '⭐', label: 'נציגים', dur: 5000 },
+  { id: 'boom', icon: '💥', label: 'בום', dur: 13400 },
   { id: 'podium', icon: '🏆', label: 'ניצחון', dur: 6800 },
 ];

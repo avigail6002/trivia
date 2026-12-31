@@ -356,16 +356,17 @@
 .ev-steps { position: absolute; z-index: 2; left: 12rem; right: 12rem; bottom: 13rem; display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; gap: 1.6rem; }
 .ev-step { min-width: 0; text-align: center; color: #fff; }
 .ev-step-who { position: relative; display: flex; flex-direction: column; align-items: center; gap: .6rem; padding-bottom: 1.4rem; opacity: 0; transform: translateY(5rem) scale(.7); transition: opacity .5s .35s, transform .9s .35s var(--ease); } .is-on .ev-step-who { opacity: 1; transform: none; }
-.ev-step-who > img { width: 8.4rem; height: 8.4rem; border-radius: 2rem; object-fit: cover; box-shadow: 0 0 0 .3rem var(--sq), 0 1rem 3rem rgba(0,0,0,.35); } .ev-step-who > i:not(.ev-crown) { font-style: normal; font-size: 7rem; line-height: 1; }
+.ev-step-who > img { width: 7.6rem; height: 7.6rem; border-radius: 2rem; object-fit: cover; box-shadow: 0 0 0 .3rem var(--sq), 0 1rem 3rem rgba(0,0,0,.35); } .ev-step-who > i:not(.ev-crown) { font-style: normal; font-size: 7rem; line-height: 1; }
 .ev-step-who > strong { max-width: 100%; font-family: var(--head); font-size: min(5.2rem, calc(27rem / (var(--len) * .54))); font-weight: 900; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-step-who > span { font-family: var(--head); font-size: 3.2rem; font-weight: 800; line-height: 1; } .ev-step-who small { font-size: .7em; font-weight: 600; opacity: .85; }
-.ev-step-box { height: 8rem; display: grid; place-items: center; border-radius: 2rem 2rem 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 74%, transparent), color-mix(in srgb, var(--sq) 14%, transparent)); box-shadow: inset 0 .2rem 0 color-mix(in srgb, var(--sq) 55%, #fff); transform-origin: 50% 100%; transition: transform .9s var(--ease), background .6s; }
+.ev-step-box { height: 6.4rem; display: grid; place-items: center; border-radius: 2rem 2rem 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--sq) 74%, transparent), color-mix(in srgb, var(--sq) 14%, transparent)); box-shadow: inset 0 .2rem 0 color-mix(in srgb, var(--sq) 55%, #fff); transform-origin: 50% 100%; transition: transform .9s var(--ease), background .6s; }
 .ev-step:not(.is-on) .ev-step-box { transform: scaleY(.45); background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03)); box-shadow: inset 0 .1rem 0 rgba(255,255,255,.25); } .ev-step:not(.is-on) .ev-step-box b { font-size: 3.4rem; transform: scaleY(2.2); opacity: .5; }
 .ev-step-box b { font-family: var(--head); font-size: 6.4rem; font-weight: 900; line-height: 1; }
-.is-p2 .ev-step-box { height: 11.4rem; } .is-p1 .ev-step-box { height: 15.6rem; } .is-p1 .ev-step-box b { font-size: 11rem; }
-.is-p1 .ev-step-who > img { width: 10rem; height: 10rem; } .is-p1 .ev-step-who > strong { font-size: min(7rem, calc(34rem / (var(--len) * .54))); } .is-p1 .ev-step-who > span { font-size: 4.2rem; color: var(--ok); }
+.is-p2 .ev-step-box { height: 9rem; } .is-p1 .ev-step-box { height: 12rem; } .is-p1 .ev-step-box b { font-size: 9rem; }
+.is-p1 .ev-step-who > img { width: 8.4rem; height: 8.4rem; } .is-p1 .ev-step-who > strong { font-size: min(7rem, calc(34rem / (var(--len) * .54))); } .is-p1 .ev-step-who > span { font-size: 4.2rem; color: var(--ok); }
 .is-p1.is-on .ev-step-box { box-shadow: inset 0 .3rem 0 color-mix(in srgb, var(--sq) 35%, #fff), 0 0 9rem color-mix(in srgb, var(--sq) 75%, transparent); }
-.ev-crown { font-style: normal; font-size: 6.4rem; line-height: .9; margin-bottom: -.6rem; animation: ev-beat 1.6s ease-in-out infinite; }
+.ev-pod .ev-panel { min-height: 11rem; }   /* הכותרת למעלה, והכתר מתחתיה ולא מאחוריה */
+.ev-crown { font-style: normal; font-size: 4.8rem; line-height: .9; margin-bottom: -.4rem; animation: ev-beat 1.6s ease-in-out infinite; }
 .is-won .ev-step:not(.is-p1) { opacity: .86; }
 .ev-rest { position: absolute; z-index: 2; left: 3rem; right: 3rem; bottom: 3.8rem; min-height: 7rem; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem 1.6rem; }
 .ev-rest span { display: flex; align-items: center; gap: 1.2rem; height: 6.4rem; padding: 0 2rem; border-radius: 2rem; background: rgba(8,13,22,.55); box-shadow: inset 0 -.35rem 0 var(--sq); color: #fff; font-size: 3rem; }

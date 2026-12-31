@@ -49,8 +49,13 @@ html.rl-html, html.rl-html body { background: #07080F; }
   .rl-label, .rl-progress b { animation: none; }
 }
 
-/* ההדמיה למוסדות: "בום!" ישר מהפיצוץ, בלי הספירה לאחור – כל הכרטיס שנייה וחצי */
-.rl-root .ev-bang { animation-duration: 1.6s; }
+/* ההדמיה למוסדות: "בום!" ישר מהפיצוץ, בלי הספירה לאחור – שנייה וחצי, ואז נמוג. אטום, כדי שהנציגים לא ייראו מאחוריו */
+.rl-root .ev-bang { background: radial-gradient(circle at 50% 50%, #5A0A08 0%, #1C040A 55%, #050206 100%); animation: rl-bang 1.85s linear both; }
+@keyframes rl-bang { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.rl-root .is-pick .ev-rep:not(.is-in) { visibility: hidden; }   /* כל נציג נכנס פעם אחת, כשמגיע תורו */
+.rl-root .ev-v-pick .ev-say { animation-delay: .65s; animation-fill-mode: both; }   /* הכותרת – אחרי שה"בום!" נעלם */
+.rl-root .ev-v-boom .sx-field { animation: rl-field .5s .6s both; }   /* הנציגים מתגלים כשהם כבר במקום, ולא עולים דרך שמות הקבוצות */
+@keyframes rl-field { from { opacity: 0; } }
 .rl-root .ev-bang .sx-boom-count { display: none; }
 .rl-root .ev-bang .sx-boom-flash { animation-delay: 0s; }
 .rl-root .ev-bang .sx-boomtxt { animation-delay: .05s, .6s; animation-duration: .45s; }

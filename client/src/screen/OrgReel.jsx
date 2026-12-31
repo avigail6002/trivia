@@ -39,15 +39,17 @@ WORLD.steps[stepOf('q1-rev')].q.teams.forEach((t) => {
   t.members = t.members.map((m) => ({ ...m, acc: m.acc ? 0.3 + 0.7 * hash01(`a${m.id}`) : 0.02 + 0.6 * hash01(`b${m.id}`) }));
 });
 
-// הבום: כל נציג מתחיל בגובה אחר, שלושה ניחושים מהירים לכל אחד – חלק מתחממים וחלק מתקררים – ואז פגיעה בול.
+// הבום: כולם מתחילים למטה, קפואים. בסיבוב השני עולים, כל אחד לגובה אחר, בשלישי חלק מתחממים וחלק מתקררים – ואז פגיעה בול.
 // שורה לכל נציג, לפי סדר הקבוצות על המסך; השני (האריות) הוא הפוגע. התשובה 118
-const GUESSES = [[92, 60, 75, 108], [66, 100, 80, 112], [170, 140, 155, 126], [40, 85, 110, 95], [225, 190, 150, 172], [15, 48, 30, 84]];
-const HIT_AT = 5200;
+const GUESSES = [[226, 60, 45], [12, 66, 100], [5, 170, 140], [15, 35, 85], [221, 190, 205], [8, 84, 108]];
+const ROUND_AT = [1500, 3900, 6300];
+const TURN = [2, 4, 0, 5, 1, 3];   // מי מנחש אחרי מי בתוך הסיבוב
+const HIT_AT = 9000;
 const BOOM = WORLD.steps[stepOf('q6-boom')].bm.sim;
 const byTeam = WORLD.list.flatMap((_, t) => WORLD.steps[stepOf('q6-pick')].picks[t]);
 Object.assign(BOOM, simGuesses({
   finalists: byTeam, winner: BOOM.winner, target: BOOM.target, hitAt: HIT_AT,
-  list: byTeam.flatMap((id, i) => GUESSES[i].map((value, k) => ({ player_id: id, value, at: k ? 900 + (k - 1) * 1300 + ((i * 5) % 6) * 200 : 0 }))),
+  list: byTeam.flatMap((id, i) => GUESSES[i].map((value, k) => ({ player_id: id, value, at: ROUND_AT[k] + TURN[i] * 280 }))),
 }));
 
 // קטע = שלב בהדמיה, ומאיזו שנייה בתוכו
@@ -56,7 +58,7 @@ const PARTS = {
   lobby: at('lobby', 3),
   ask: at('q1-open', 1.6),       // 4 שניות של מענה, ואז "הזמן נגמר"
   reveal: at('q1-rev', 0),
-  pick: at('q6-pick', 1.95),     // שנייה וחצי של "בום!", ומיד הנציגים
+  pick: at('q6-pick', 1.4),      // שנייה וחצי של "בום!", הוא נמוג, ורק אז הנציגים
   boom: at('q6-boom', 1),
   podium: at('podium', 0),
 };
@@ -65,7 +67,7 @@ const MUSIC = { boom: (el) => (el < HIT_AT ? 0.7 : 0), reveal: () => 0.35, podiu
 const NEVER = 1e9;
 const SPEED = {   // זמני השלבים, מהירים יותר מאשר במשחק
   reveal: [200, 900, 2000, 3000, 3400, 5600, 7000],
-  pick: { first: 250, span: 900, row: -NEVER },
+  pick: { first: -50, span: 1200, row: -NEVER },
   podium: [NEVER, NEVER, 0, 1700],   // ישר "ובמקום הראשון…", בלי המקומות השני והשלישי
 };
 
