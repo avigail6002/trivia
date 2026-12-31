@@ -167,12 +167,12 @@ export function OrgGo({ t, demo = false }) {
 }
 const OrgQuote = ({ t }) => (t('quote') ? <Link to={QUOTE_PATH} className="pr-ad-go is-quote">{t('quote')}</Link> : null);
 const orgText = (c) => (field) => c.t('org.ad', field);
-// הכתובת מהשרת (מאמר שהוסר – צור קשר). null – הפרסומת מוסתרת, או שזה הדף שהיא מובילה אליו (או דף המוסדות)
+// הכתובת מהשרת (מאמר שהוסר – צור קשר). null – הפרסומת מוסתרת, או שזה הדף שהיא מובילה אליו
 function useOrgTarget(c) {
   const { pathname } = useLocation();
   const data = usePublicData('landing', '/api/public/landing');
   const to = data?.org_to;
-  return to && c.section('org') && ![to.split('?')[0], '/institutions'].includes(pathname) ? to : null;
+  return to && c.section('org') && to.split('?')[0] !== pathname ? to : null;
 }
 const NARROW = '(max-width: 1099px)';   // אין מקום לשני באנרים
 function useNarrow() {

@@ -20,7 +20,8 @@ import PlayerIcon from '../components/PlayerIcon.jsx';
 import ICONS from '../../../shared/icons.json';
 import { visibleIconsFor } from '../screen/iconSet.js';
 import { optLabel } from '../admin/optLabel.js';
-import { phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
+import { phaseOf, primaryFor, secondaryFor, resumeStep } from '../admin/hostFlow.js';
+import WaitBar, { WaitNote } from '../components/WaitBar.jsx';
 import { sinceText } from '../screen/OnlinePanel.jsx';
 import { PLAN_LABEL, screenUrl } from '../components/format.js';
 import { useUnlock } from '../components/Unlock.jsx';
@@ -200,9 +201,11 @@ export default function Host() {
   const toggleBoard = () => act('leaderboard', { show: !state.showLeaderboard });
   const pickAllowed = state && ['draft', 'live'].includes(state.game.status) && !TIMED.includes(state.stage) && !PRE.includes(state.stage) && state.stage !== 'boom' && state.stage !== 'team';
   const togglePick = () => act('avatars', { show: !state.avatarPick });
-  const togglePause = () => act(state.paused ? 'resume' : 'pause');
+  const back = resumeStep(state);   // דף ההמתנה מוצג או שהמשחק מוקפא
+  const togglePause = () => (back ? act(back.action, back.body) : act('pause'));
+  const toggleWait = () => act('wait', { show: !state.wait });
   const toggleAuto = () => act('auto', { on: !state.auto?.on });
-  const isPaused = Boolean(state?.paused);
+  const isPaused = Boolean(back);
 
   // ניווט במקלדת: חיצים עוברים בין הכפתורים, Enter לוחץ; קיצורים לפי מיקום המקש (עובד גם במקלדת עברית)
   keyHandler.current = (e) => {
@@ -231,6 +234,9 @@ export default function Host() {
       case 'KeyF':
         if (state.game.status !== 'live') return;
         e.preventDefault(); togglePause(); break;
+      case 'KeyW':
+        if (state.game.status === 'ended') return;
+        e.preventDefault(); toggleWait(); break;
       case 'KeyV':
         if (!state.question?.can_replay || isPaused) return;
         e.preventDefault(); act('replay_options'); break;
@@ -442,7 +448,7 @@ export default function Host() {
             <div className="hc-main">
               {isPaused ? (
                 <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={togglePause}>
-                  <span className="ab-icon">▶</span> המשך המשחק <kbd>רווח</kbd>
+                  <span className="ab-icon">▶</span> {back.label} <kbd>רווח</kbd>
                 </button>
               ) : primary ? (
                 <button
@@ -483,15 +489,16 @@ export default function Host() {
             </div>
 
             <p className={`hint hc-msg ${isPaused ? 'is-paused' : autoMsg ? 'is-auto' : ''}`}>
-              {isPaused ? <>⏸ <b>המשחק מוקפא</b> – השעונים עומדים, הטלפונים לא קולטים הקשות, ומסך ההקרנה מציג "המשחק מוקפא".</>
+              {state.wait ? <WaitNote wait={state.wait} />
+                : isPaused ? <>⏸ <b>המשחק מוקפא</b> – השעונים עומדים, הטלפונים לא קולטים הקשות, ומסך ההקרנה מציג "המשחק מוקפא".</>
                 : <>{autoMsg}{autoMsg && primary?.hint ? ' · ' : ''}{primary?.hint}</>}
             </p>
 
             <div className="hc-tools" role="toolbar" aria-label="שליטה במשחק">
               <Tool
-                icon={isPaused ? '▶' : '⏸'} label={isPaused ? 'המשך המשחק' : 'הקפאה'} k="F" tone="pause"
-                note={isPaused ? 'המשחק מוקפא' : live ? 'עצירת כל השעונים' : 'זמין כשהמשחק פעיל'}
-                on={isPaused} disabled={busy || !live} onClick={togglePause}
+                icon={state.paused ? '▶' : '⏸'} label={state.paused ? 'המשך המשחק' : 'הקפאה'} k="F" tone="pause"
+                note={state.wait ? 'דף ההמתנה מוצג' : isPaused ? 'המשחק מוקפא' : live ? 'עצירת כל השעונים' : 'זמין כשהמשחק פעיל'}
+                on={Boolean(state.paused)} disabled={busy || !live || Boolean(state.wait && !state.paused)} onClick={togglePause}
               />
               <Tool
                 icon={state.auto?.on ? '⏹' : '▶▶'} label="ריצה אוטומטית" k="R" tone="auto"
@@ -548,6 +555,8 @@ export default function Host() {
                 </span>
               </label>
             </div>
+
+            {game.status !== 'ended' && <WaitBar state={state} busy={busy} act={act} hotkey />}
 
             <div className="hc-more">
               <span className="hc-more-label">ניהול הערב:</span>
@@ -1017,6 +1026,7 @@ const KEY_HELP = [
   { k: 'A', code: 'KeyA', c: '#C2410C', t: 'מסך בחירת אייקונים', d: 'פתיחה / סגירה (לא בזמן שאלה פתוחה)' },
   { k: 'S', code: 'KeyS', c: '#7C3AED', t: 'פעולה משנית', d: 'למשל "סגירה וחשיפה מיד"' },
   { k: 'F', code: 'KeyF', c: '#0369A1', t: 'הקפאת המשחק', d: 'הקפאה / המשך – השעונים עומדים' },
+  { k: 'W', code: 'KeyW', c: '#B45309', t: 'דף המתנה', d: 'הצגה / הורדה – המשחק נעצר וממשיך מאותו מקום' },
   { k: 'R', code: 'KeyR', c: '#15803D', t: 'ריצה אוטומטית', d: 'הפעלה / עצירה' },
   { k: 'T', code: 'KeyT', c: '#0E7490', t: 'רשימת השחקנים בצד', d: 'מעבר בין "בפרק" ל"טבלת הערב"' },
   { k: 'O', code: 'KeyO', c: '#15803D', t: 'מחוברים עכשיו', d: 'רשימת השחקנים שמחוברים בטלפון כרגע' },

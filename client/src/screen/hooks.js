@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TIMED } from './heat.js';
 
 // גודל אלמנט (רוחב/גובה בפיקסלים), מתעדכן בשינוי גודל
@@ -40,15 +40,24 @@ export function useViewport() {
 }
 
 // שלבי אנימציה מתוזמנים: מחזיר כמה מהזמנים ב-schedule כבר עברו מאז שהמפתח השתנה
-export function usePhase(key, schedule) {
+// בהקפאה השלבים עומדים, וממשיכים אחריה מאותה נקודה. hold – לרכיב שמעל ScreenPaused (הבמה עצמה)
+export const ScreenPaused = createContext(false);
+export function usePhase(key, schedule, hold) {
+  const inherited = useContext(ScreenPaused);
+  const paused = hold ?? inherited;
+  const run = useRef({ key: null, spent: 0 });
   const [st, setSt] = useState({ key, n: 0 });
   if (st.key !== key) setSt({ key, n: 0 });
   useEffect(() => {
+    if (run.current.key !== key) run.current = { key, spent: 0 };
+    if (paused) return undefined;
+    const me = run.current;
+    const from = Date.now();
     const ts = schedule.map((ms, i) =>
-      setTimeout(() => setSt((s) => (s.key === key ? { key, n: Math.max(s.n, i + 1) } : s)), ms));
-    return () => ts.forEach(clearTimeout);
+      setTimeout(() => setSt((s) => (s.key === key ? { key, n: Math.max(s.n, i + 1) } : s)), Math.max(0, ms - me.spent)));
+    return () => { ts.forEach(clearTimeout); me.spent += Date.now() - from; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, paused]);
   return st.key === key ? st.n : 0;
 }
 

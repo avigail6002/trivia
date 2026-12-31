@@ -130,7 +130,7 @@ export function ContactFab({ c }) {
   );
 }
 
-const NO_AD = /^\/(ready-games|contact|pricing|terms|privacy|accessibility)(\/|$)/;   // פרסומת הצד – לא בדף של עצמה ולא בדפים שבאו אליהם לדבר אחר
+const NO_AD = /^\/(ready-games|institutions|contact|pricing|terms|privacy|accessibility)(\/|$)/;   // פרסומת הצד – לא בדף של עצמה ולא בדפים שבאו אליהם לדבר אחר
 // תחתית האתר: לוגו, צור קשר, המסמכים וזכויות. שאר הדפים נמצאים בתפריט העליון
 export function SiteFooter({ c }) {
   const { pathname } = useLocation();

@@ -2,7 +2,7 @@ import { backdropUrl } from './backdrops.js';
 import '../styles/neutral.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlipProvider, useFlipEngine } from './flip.js';
-import { useOnce, usePhase, useViewport } from './hooks.js';
+import { ScreenPaused, useOnce, usePhase, useViewport } from './hooks.js';
 import { TIMED, isFire, nameVariants, unit01 } from './heat.js';
 import Avatar from '../components/Avatar.jsx';
 import FitText from '../components/FitText.jsx';
@@ -28,6 +28,7 @@ import { SquadBadge } from './SquadBadge.jsx';
 import DrawShow from './DrawShow.jsx';
 import { GoFlash, IntroScene, PRE_STAGES, PreTicker, hasPreTimer, useBoomCard, useGoFlash } from './PreView.jsx';
 import { PollResultView } from './PollView.jsx';
+import WaitPage from './WaitPage.jsx';
 import { ChapterEnd, EveningBoard, Lobby, Podium } from './boards.jsx';
 
 const Q_STAGES = ['show', 'options', 'est_show', 'open', 'closed', 'est_open', 'est_closed', 'revealed'];
@@ -93,7 +94,8 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   const scene = sceneOf(state, serverNow());
   const phaseKey = `${state.chapter?.number}:${state.index}:${stage}`;
   const phase = usePhase(phaseKey, scene === 'question' && stage === 'revealed'
-    ? (reel?.reveal || REVEAL_SCHEDULE) : NONE);
+    ? (reel?.reveal || REVEAL_SCHEDULE) : NONE, Boolean(state.paused));
+  usePausedMedia(rootRef, Boolean(state.paused));
   const finale = useFinale(state, scene);
   // שאלת בום: כרטיס "בום!" בתחילת שלב ההצגה, ואחריו השאלה עם הטיימר. מי שראה את שלב ההצגה לא יראה את הכרטיס שוב בפתיחת הניחושים
   const boomCard = useBoomCard(state, serverNow);
@@ -182,6 +184,7 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   return (
     <LogoSettings value={state.game?.settings || null}>
     <FlipProvider value={run}>
+    <ScreenPaused value={Boolean(state.paused)}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         {backdrop && <div className="sx-backdrop" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden />}
         {mist && <MistScene bal={state.paused ? 0.02 : 0.14} power={state.paused ? 0.1 : 0.3} dim={0.7} speed={state.paused ? 0.04 : 1} />}
@@ -218,12 +221,14 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
         {/* משחק קבוצות: המצטרפים מוצגים בכרטיסי הקבוצות – בלי בועות */}
         <JoinToasts players={state.players} lobby={scene === 'lobby' || !!state.squads} />
         {!picker && <OwnLogo className={`is-corner ${bigLogo ? 'is-big' : ''} ${showScene === 'lobby' ? 'is-lobby' : ''}`} />}
-        {state.paused && <PausedOverlay />}
-        <InfoStrip state={state} />
+        {state.paused && !state.wait && <PausedOverlay />}
+        {state.wait && <WaitPage kind={state.wait.kind} settings={state.game.settings} phone={state.yemotPhone} code={state.game.join_code} />}
+        {!state.wait && <InfoStrip state={state} />}
         <SoundControls />
         {overlay}
         {demoBar}
       </div>
+    </ScreenPaused>
     </FlipProvider>
     </LogoSettings>
   );
@@ -294,6 +299,16 @@ function useScreenDocument() {
   }, []);
 }
 
+// הקפאה באמצע וידאו / אודיו: הנגינה נעצרת, וממשיכה אחר כך מאותה נקודה
+function usePausedMedia(rootRef, paused) {
+  useEffect(() => {
+    if (!paused) return undefined;
+    const playing = [...rootRef.current.querySelectorAll('video, audio')].filter((el) => !el.paused && !el.ended);
+    playing.forEach((el) => el.pause());
+    return () => playing.forEach((el) => { if (el.isConnected) el.play().catch(() => {}); });
+  }, [rootRef, paused]);
+}
+
 // אם עברנו מהבום ישר לסוף הפרק בלי שראינו את הפגיעה – מציגים קודם את רגע הפגיעה.
 // שדה מוקשים שהכריע את הפרק: קודם תוצאת השדה (השורדים ומה קיבלו), ורק אחר כך סוף הפרק
 function useFinale(state, scene) {
@@ -321,10 +336,10 @@ function useFinale(state, scene) {
     prevScene.current = scene;
   }, [scene, key, state.boom, mines]);
   useEffect(() => {
-    if (!finale) return undefined;
+    if (!finale || state.paused) return undefined;
     const t = setTimeout(() => setFinale(null), FINALE_MS);
     return () => clearTimeout(t);
-  }, [finale]);
+  }, [finale, state.paused]);
   return finale;
 }
 
@@ -466,8 +481,8 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
   // סבב קבוצתי: מנגינה קצבית ושקטה (כמו בהדמיה) מכרטיס הסבב ועד ההכרעה; אחריה – רגועה ושקטה
   const teamLive = scene === 'team' && (stage === 'show' || stage === 'team');
   const teamEnd = scene === 'team' && stage === 'team_end';
-  const musicStyle = boomScene || teamLive ? 'boom' : 'calm';
-  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : teamLive ? 0.3 : teamEnd ? 0.2 : boomScene ? 0.8 : running ? 0.5 : 1;
+  const musicStyle = !state.wait && (boomScene || teamLive) ? 'boom' : 'calm';
+  const musicLevel = state.wait ? 0.6 : mediaSound || boomDecided ? 0 : state.paused ? 0.3 : teamLive ? 0.3 : teamEnd ? 0.2 : boomScene ? 0.8 : running ? 0.5 : 1;
   useEffect(() => { if (music) sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle, music]);
   useEffect(() => () => { if (music) sound.music(0); }, [music]);
 

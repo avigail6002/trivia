@@ -35,6 +35,7 @@ const { avatarOf, seenBy, setLook, ensureOwn, autoName, byName } = require('./pl
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 const BACKDROPS = require('../shared/backdrops.json');
+const WAIT_PAGE = require('../shared/wait-page.json');
 
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
 // כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר – אחרי רגע קצר, שבו רואים במסך את התשובה האחרונה נכנסת
@@ -95,6 +96,7 @@ const boardShown = new Map();    // gameId → האם המסך מציג עכשי
 const avatarPick = new Map();    // gameId → האם מסך בחירת האייקונים פתוח
 const pending = new Map();       // gameId → השהיית שידור קצרה, כדי לא לשדר על כל הקשה בנפרד
 const paused = new Map();        // gameId → { at } – המשחק מוקפא (שעונים עומדים, לא קולטים הקשות)
+const waitPage = new Map();      // gameId → { froze } – דף ההמתנה מוצג במסך. froze: ההקפאה שלו, וירד יחד איתו
 const autoRun = new Map();       // gameId → true/false – הפעלה/עצירה של הריצה האוטומטית מלוח המנחה (גובר על ההגדרה)
 const autoTimers = new Map();    // gameId → טיימר הצעד האוטומטי הבא
 const autoInfo = new Map();      // gameId → { at, label } או { hold } – לתצוגה בלוח המנחה
@@ -1041,6 +1043,7 @@ function snapshot(id, { host = false } = {}) {
     avatarPick: Boolean(avatarPick.get(id)),
     media_after: Boolean(mediaFor(item, 'after')),
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
+    wait: waitPage.has(id) ? { kind: ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,   // הטקסטים: settings.wait
     all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
@@ -1066,6 +1069,7 @@ function update(id, fields) {
 // ---------- הקפאה ----------
 const isPaused = (id) => paused.has(id);
 function notPaused(id) {
+  if (waitPage.has(id)) throw new GameError('דף ההמתנה מוצג – יש להוריד אותו קודם');
   if (paused.has(id)) throw new GameError('המשחק מוקפא – יש להמשיך קודם');
 }
 
@@ -1086,6 +1090,7 @@ function resume(id) {
   const p = paused.get(id);
   if (!p) throw new GameError('המשחק אינו מוקפא');
   paused.delete(id);
+  waitPage.delete(id);
   const dur = Date.now() - p.at;
   const stage = g.q_state;
   const item = currentItem(g);
@@ -1127,6 +1132,39 @@ function resume(id) {
     notify(id);
     queuePlan(id);
   }
+}
+
+// ---------- דף ההמתנה ----------
+// מכסה את מסך ההקרנה בזמן ההתארגנות או בעצירה. באמצע פרק הוא גם מקפיא את המשחק, וכשהוא יורד ממשיכים מאותה נקודה.
+// לפני פרק 1 אין מה להקפיא: השחקנים ממשיכים להצטרף מאחוריו. משחק שהוקפא קודם נשאר מוקפא גם אחריו
+function showWait(id, show) {
+  const g = mustGame(id);
+  const shown = waitPage.get(id);
+  if (Boolean(show) === Boolean(shown)) return;
+  if (!show) {
+    waitPage.delete(id);
+    if (shown.froze && paused.has(id)) resume(id);
+    else notify(id);
+    return;
+  }
+  if (g.status === 'ended') throw new GameError('המשחק הסתיים');
+  const froze = g.status === 'live' && Boolean(currentChapter(g)) && !paused.has(id);
+  waitPage.set(id, { froze });
+  if (froze) pause(id);
+  else notify(id);
+}
+
+// הטקסטים של הדף (settings.wait): { before, break: { title, text }, join }. כותרת ריקה = ברירת המחדל (shared/wait-page.json)
+function readWait(v) {
+  const line = (x, max) => String(x ?? '').trim().slice(0, max);
+  const part = (p) => ({ title: line(p?.title, WAIT_PAGE.title_max), text: line(p?.text, WAIT_PAGE.text_max) });
+  return { before: part(v?.before), break: part(v?.break), join: v?.join !== false };
+}
+// בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
+function saveWait(id, page) {
+  const g = mustGame(id);
+  db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait: readWait(page) }), id);
+  notify(id);
 }
 
 // ---------- ריצה אוטומטית ----------
@@ -1719,6 +1757,7 @@ function end(id) {
   const g = mustGame(id);
   mustLive(g);
   paused.delete(id);
+  waitPage.delete(id);
   clearAuto(id);
   clearTimer(id);
   stopBoomTicker(id);
@@ -1729,6 +1768,7 @@ function end(id) {
 // ניקוי המצב שבזיכרון של משחק (טיימרים, השהיה, הרצה אוטומטית...) – באיפוס, וגם כשהמשחק עובר לארכיון
 function forget(id) {
   paused.delete(id);
+  waitPage.delete(id);
   autoRun.delete(id);
   clearAuto(id);
   clearTimer(id);
@@ -1771,6 +1811,7 @@ function restart(id, by = null) {
   mustGame(id);
   mustFinished(id);
   paused.delete(id);
+  waitPage.delete(id);
   clearAuto(id);
   clearTimer(id);
   stopBoomTicker(id);
@@ -3232,6 +3273,7 @@ function readSettings(body, current) {
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
     backdrop: s.backdrop === undefined ? base.backdrop || '' : readBackdrop(s.backdrop, base.backdrop, current?.id),
+    wait: s.wait === undefined ? base.wait : readWait(s.wait),
     rep_pick: String(pick('rep_pick')),
     rep_once: Boolean(pick('rep_once')),
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
@@ -3717,7 +3759,7 @@ module.exports = {
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
   start, unfinished, dropUnfinished, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
-  pause, resume, isPaused, setAutoRun,
+  pause, resume, isPaused, showWait, saveWait, isWaitPage: (id) => waitPage.has(id), setAutoRun,
   changed: (id) => notify(id, true),
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

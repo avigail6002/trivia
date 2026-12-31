@@ -16,6 +16,12 @@ function toNextAct(next) {
   return { action: 'next', label: 'השאלה הבאה', icon: '▶' };
 }
 
+// כשדף ההמתנה מוצג או שהמשחק מוקפא: הפעולה הבאה היא תמיד לחזור למשחק
+export function resumeStep(state) {
+  if (state?.wait) return { action: 'wait', body: { show: false }, label: state.wait.froze ? 'המשך המשחק' : 'הורדת דף ההמתנה', icon: '▶' };
+  return state?.paused ? { action: 'resume', label: 'המשך המשחק', icon: '▶' } : null;
+}
+
 // השלב הכללי של הערב
 export function phaseOf(state) {
   const { game, stage, chapter } = state;

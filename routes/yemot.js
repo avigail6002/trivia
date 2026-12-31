@@ -1064,7 +1064,7 @@ function step(st, value) {
     // ההודעה מושמעת פעם אחת בלבד (id_list_message), וההמתנה עצמה שקטה. אם ההודעה הייתה בתוך ה-read,
     // ימות הייתה חוזרת עליה בכל סבב המתנה שבו לא הוקש כלום (3 פעמים בכל בקשה)
     const parts = [];
-    if (!st.told.has('paused')) { st.told.add('paused'); parts.push(t('המשחק מוקפא. המתינו')); }
+    if (!st.told.has('paused')) { st.told.add('paused'); parts.push(t(game.isWaitPage(g.id) ? 'הפסקה קצרה. המתינו והמשחק ימשיך' : 'המשחק מוקפא. המתינו')); }
     st.expect = { kind: 'wait', name: `wait_${++st.seq}` };
     if (expected && value !== undefined && value !== EMPTY) {
       st.note = 'paused: press ignored';

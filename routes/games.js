@@ -146,7 +146,7 @@ const ACTIONS = {
   reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume', replay_options: 'replayOptions',
 };
 // מה שמסך ההפעלה של משחק מורחב צריך (client/src/big/BigHost.jsx)
-const RUN = new Set(['GET host', ...[...Object.keys(ACTIONS), 'leaderboard', 'jump', 'auto'].map((x) => `POST ${x}`)]);
+const RUN = new Set(['GET host', ...[...Object.keys(ACTIONS), 'leaderboard', 'jump', 'auto', 'wait'].map((x) => `POST ${x}`)]);
 // אבטחה: בדיקת זכאות אחת לכל פעולה שמשנה את מצב המשחק (לא רק ב-start).
 // משחק נעול (טיוטה שבעליו בלי מנוי / כרטיס / קופון / ניסיון) – כל פעולה כזו מחזירה 402 והמשחק נשאר טיוטה נעולה.
 // reset בטוח (מחזיר לטיוטה) ולכן מותר. start מטפל בזכאות בעצמו (צורך את הכרטיס בתוך הטרנזקציה)
@@ -190,6 +190,15 @@ for (const [route, fn] of Object.entries(ACTIONS)) {
 router.post('/:id/leaderboard', handle((req) => {
   requireEntitlement(req, 'leaderboard');
   game.toggleLeaderboard(gameId(req), req.body && req.body.show);
+  return hostSnapshot(req);
+}));
+
+// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break: { title, text }, join } }.
+// בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
+router.post('/:id/wait', handle((req) => {
+  const { show, page } = req.body || {};
+  if (page) game.saveWait(gameId(req), page);
+  if (show !== undefined) game.showWait(gameId(req), show);
   return hostSnapshot(req);
 }));
 

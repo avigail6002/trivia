@@ -1,0 +1,36 @@
+/* דף ההמתנה (screen/WaitPage.jsx). המידות ב-cqw – יחסיות לדף עצמו: מסך מלא או תצוגה מקדימה קטנה */
+.wt { position: absolute; inset: 0; container-type: size; overflow: hidden; background: #0A1026; color: #F5F7FF; font-family: var(--font-head, var(--head, inherit)); }
+.sx-root > .wt { z-index: 85; animation: wt-show .6s ease-out both; }
+.sx-root.is-paused .wt, .sx-root.is-paused .wt * { animation-play-state: running !important; }
+@keyframes wt-show { from { opacity: 0; } }
+
+.wt-bg { position: absolute; inset: -4%; background: center / cover; animation: wt-drift 24s ease-in-out infinite alternate; }
+.wt-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 48%, rgba(8, 12, 32, .82), rgba(8, 12, 32, .5) 62%, rgba(8, 12, 32, .3)); }
+@keyframes wt-drift { to { transform: scale(1.06); } }
+
+.wt-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2cqh; padding: 4cqh 8cqw; text-align: center; }
+.wt-logo svg { width: auto; height: min(34cqh, 24cqw); }
+.wt h1 { margin: 2cqh 0 0; font-size: min(6.4cqw, 12cqh); font-weight: 900; line-height: 1.12; color: #fff; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 .3cqw 1.6cqw rgba(0, 0, 0, .55); }
+.wt p { margin: 0; max-width: 72cqw; font-size: min(2.7cqw, 5cqh); font-weight: 500; line-height: 1.4; color: #DCE4F7; white-space: pre-line; text-wrap: balance; overflow-wrap: anywhere; }
+
+.wt-join { display: flex; gap: 5cqw; margin: 2.4cqh 0 0; }
+.wt-join dt { font-size: min(1.8cqw, 3.4cqh); color: #C6D2EE; }
+.wt-join dd { margin: 0; font-size: min(3.8cqw, 7cqh); font-weight: 900; line-height: 1.2; color: #FFD978; font-variant-numeric: tabular-nums; }
+.wt .game-logo.wt-own { position: absolute; top: 4cqh; left: 3cqw; width: 11cqw; height: 11cqw; }
+
+@media (prefers-reduced-motion: reduce) { .wt, .wt-bg { animation: none !important; } }
+
+/* בלוח ההפעלה (components/WaitBar.jsx) */
+.wait-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; padding: 10px 14px; border: 1px solid var(--line, #D5DBE7); border-radius: 14px; text-align: start; }
+.wait-bar.is-on { border-color: var(--gold); background: var(--gold-pale); }
+.wait-bar > div { flex: 1 1 220px; min-width: 0; }
+.wait-bar b, .wait-bar small { display: block; }
+.wait-bar b { color: var(--navy); }
+.wait-bar small { color: var(--muted); line-height: 1.4; }
+.wait-edit { display: grid; gap: 14px; }
+.wait-edit .seg { justify-self: start; }
+.wait-fields { display: grid; gap: 14px; align-content: start; }
+@media (min-width: 760px) { .wait-edit { grid-template-columns: 3fr 2fr; gap: 16px 20px; } .wait-edit .seg { grid-column: 1 / -1; } }
+.wait-edit .field { margin: 0; }
+.wait-edit .check-line { margin: 0; }
+.wait-preview { position: relative; align-self: start; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }

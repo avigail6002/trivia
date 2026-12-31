@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useGameState } from '../live.js';
-import { isPreStage, phaseOf, primaryFor, secondaryFor } from '../admin/hostFlow.js';
+import { isPreStage, phaseOf, primaryFor, resumeStep, secondaryFor } from '../admin/hostFlow.js';
 import { fmt, isBoomKind, typeOf } from '../admin/heat.js';
 import { screenUrl } from '../components/format.js';
 import FilterBar, { FilterPick } from '../components/FilterBar.jsx';
+import WaitBar, { WaitNote } from '../components/WaitBar.jsx';
 import JoinCode from '../components/JoinCode.jsx';
 import Loading from '../components/Loading.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
@@ -74,12 +75,13 @@ export default function BigHost() {
     setBusy(true);
     try { setState(await api(`/api/games/${id}/${action}`, { method: 'POST', body })); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
-  const primary = paused ? { action: 'resume', label: 'המשך המשחק' } : primaryFor(state, now);
-  const secondary = paused ? null : secondaryFor(state);
-  const label = LABEL[phase] || primary?.label;
+  const back = resumeStep(state);   // דף ההמתנה מוצג או שהמשחק מוקפא
+  const primary = back || primaryFor(state, now);
+  const secondary = back ? null : secondaryFor(state);
+  const label = (!back && LABEL[phase]) || primary?.label;
   keys.current = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]') || e.target.closest?.('input, select, textarea, button, a')) return;
-    if ((e.key === ' ' || e.key === 'Enter') && primary?.action && !primary.disabled) { e.preventDefault(); act(primary.action); }
+    if ((e.key === ' ' || e.key === 'Enter') && primary?.action && !primary.disabled) { e.preventDefault(); act(primary.action, primary.body); }
   };
 
   const end = TIMED.includes(stage) && state.opened_at ? state.opened_at + state.time_limit_sec * 1000 : state.pre?.ends_at || null;
@@ -116,16 +118,18 @@ export default function BigHost() {
           {q && !boom && live && stage !== 'idle' && <div><dt>ענו</dt><dd>{counts.answered}<small> מתוך {counts.active}</small></dd></div>}
           {left != null && <div className={left <= 5 ? 'is-late' : ''}><dt>נשארו</dt><dd>{left}<small> שניות</small></dd></div>}
         </dl>
-        {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action)}>{label}</button>}
+        {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action, primary.body)}>{label}</button>}
+        {state.wait && <p className="hint"><WaitNote wait={state.wait} /></p>}
         {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. {canEdit && <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link>}</p>}
+        {phase !== 'ended' && <WaitBar state={state} busy={busy} act={act} />}
         {live && (
           <div className="bh-more">
             {secondary && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm ? { title: `${secondary.label}?`, text: secondary.action === 'end' ? 'הקבוצה המנצחת תוצג על המסך.' : '' } : null)}>{secondary.label}</button>}
-            {!paused && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act('pause')}>הקפאה</button>}
+            {!back && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act('pause')}>הקפאה</button>}
             {!NO_TABLE.includes(stage) && chapter && <button type="button" className="btn btn-outline btn-sm" aria-pressed={state.showLeaderboard} disabled={busy} onClick={() => act('leaderboard', { show: !state.showLeaderboard })}>{state.showLeaderboard ? 'להוריד את הטבלה מהמסך' : 'טבלת הקבוצות על המסך'}</button>}
-            {canBack && <button type="button" className="btn btn-outline btn-sm" disabled={busy || Boolean(paused)} onClick={() => act('back', undefined, stage === 'idle' || counts.answered || boom ? backAsk : null)}>{stage === 'idle' ? 'לשאלה הקודמת' : 'השאלה מההתחלה'}</button>}
+            {canBack && <button type="button" className="btn btn-outline btn-sm" disabled={busy || Boolean(back)} onClick={() => act('back', undefined, stage === 'idle' || counts.answered || boom ? backAsk : null)}>{stage === 'idle' ? 'לשאלה הקודמת' : 'השאלה מההתחלה'}</button>}
             {state.auto?.on && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act('auto', { on: false })}>עצירת הריצה האוטומטית</button>}
-            <select value="" disabled={busy || Boolean(paused)} aria-label="מעבר לשאלה" onChange={(e) => jump(Number(e.target.value))}>
+            <select value="" disabled={busy || Boolean(back)} aria-label="מעבר לשאלה" onChange={(e) => jump(Number(e.target.value))}>
               <option value="" disabled>מעבר לשאלה</option>
               {state.outline.items.map((x) => <option key={x.index} value={x.index}>{chapter?.count > 1 ? `פרק ${x.chapter}, ` : ''}{x.no}. {isBoomKind(x.type) ? 'בום: ' : ''}{x.text}</option>)}
             </select>
