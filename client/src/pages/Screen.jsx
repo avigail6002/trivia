@@ -33,6 +33,7 @@ const FireIceDemo = lazyPage(() => import('../screen/FireIceDemo.jsx'));
 // /screen/reel – ההדמיה המהירה של דף הבית (נטענת בנפרד: כוללת גם את שדה המוקשים ואש נגד קרח)
 // /screen/big-<מספר> – הדמיה של משחק מורחב, עם הקבוצות, השחקנים והשאלות שלו (מי שיכול לערוך אותו)
 const BigDemo = lazyPage(() => import('../screen/demoBigGame.jsx'));
+const OrgReel = lazyPage(() => import('../screen/OrgReel.jsx'));   // /screen/reel?set=org – הקטעים למוסדות
 const Reel = lazyPage(() => import('../screen/Reel.jsx'));
 
 // מסך ההקרנה באולם. נפתח עם מפתח המסך (?k=) בלי כניסה, ולא מציג תשובות עד החשיפה.
@@ -44,7 +45,7 @@ export default function Screen() {
   }
   const big = /^big-(\d+)$/.exec(id);
   if (big) return <RequireAuth><Suspense fallback={null}><BigDemo id={big[1]} /></Suspense></RequireAuth>;
-  if (id === 'reel') return <Suspense fallback={null}><Reel /></Suspense>;
+  if (id === 'reel') return <Suspense fallback={null}>{new URLSearchParams(window.location.search).get('set') === 'org' ? <OrgReel /> : <Reel />}</Suspense>;
   if (id === 'demo-mines') return <MinesDemo />;   // הדמיית רעיון: "שדה מוקשים" (עצמאית, בלי שרת)
   if (id === 'demo-fireice-race' || id === 'demo-fireice-race-word') {
     return <Suspense fallback={null}><FireIceDemo key={id} content={id === 'demo-fireice-race-word' ? 'word' : 'full'} /></Suspense>;

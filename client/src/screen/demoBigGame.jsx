@@ -63,7 +63,7 @@ function peopleOf(data, n) {
 }
 const NO_ICON = { url: null, text: null, color: null };
 
-function buildGame(data, count) {
+export function buildGame(data, count) {
   const seed = data.id * 1009 + 7;
   const R = mulberry32(seed);
   const list = data.groups.map((g, i) => ({ key: g.key, name: g.name, logo: g.logo, file: g.file, color: g.color, own: true, i }));
@@ -158,7 +158,7 @@ function playersAt(world, joined, c, first = 0) {
   return { key, arr };
 }
 
-function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
+export function snapshot(world, idx, stepAt, now, { lb, pausedAt }) {
   const step = world.steps[idx];
   const el = now - stepAt;
   const { list, data } = world;

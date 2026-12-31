@@ -87,11 +87,11 @@ export function Standings({ state, sq, list, vp }) {
 
 // ---------- סוף הערב: מקום שלישי, מקום שני, רגע של חושך – ואז האור נדלק עם קונפטי על המקום הראשון ----------
 const THIRD = 1, SECOND = 2, HUSH = 3, FINAL = 4;
-export function Podium({ state, sq, list }) {
+export function Podium({ state, sq, list, phases }) {
   const all = useMemo(() => list.map((s, i) => ({ ...s, i })), [list]);
   const order = ranked(all, (s) => s.total);
   const n = order.length;
-  const phase = usePhase('podium', n > 2 ? [900, 3900, 6900, 8300] : [0, 900, 3900, 5300]);
+  const phase = usePhase('podium', phases || (n > 2 ? [900, 3900, 6900, 8300] : [0, 900, 3900, 5300]));
   const wins = order.filter((x) => x.rank === 1);
   const tie = wins.length > 1;
   const first = order[0];

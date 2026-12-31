@@ -20,7 +20,7 @@ export const isEvent = (state) => !!state.squads?.list?.some((s) => s.own);
 
 const NONE = [];
 const LATE = [4200];
-export default function EventStage({ state, serverNow, vp }) {
+export default function EventStage({ state, serverNow, vp, phases }) {
   const sq = state.squad;
   // הנקודות של השאלה מצטרפות לסכום רק ברגע שהן נחשפות
   const lateKey = sq.view === 'reveal' && sq.late ? `late:${sq.no}` : null;
@@ -37,7 +37,7 @@ export default function EventStage({ state, serverNow, vp }) {
     return m;
   }, [state.players, list]);
   const g = colsOf(list.length, vp);
-  const props = { state, sq, list, members, g, vp, serverNow };
+  const props = { state, sq, list, members, g, vp, serverNow, phases };   // phases – זמני השלבים, רק בהדמיה קצרה (OrgReel.jsx)
   let view = null;
   if (sq.view === 'roster') view = <EventRoster {...props} />;
   else if (sq.view === 'reveal') view = <EventReveal key={`r:${sq.no}`} {...props} />;

@@ -114,7 +114,7 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
 
   let view = null;
   const props = { state, phase, left, serverNow, vp };
-  if (event && showScene === 'squad') view = <EventStage state={state} serverNow={serverNow} vp={vp} />;
+  if (event && showScene === 'squad') view = <EventStage state={state} serverNow={serverNow} vp={vp} phases={reel?.phases} />;
   else if (event && showScene === 'boom') view = <EventNumberBoom {...props} finale={!!finale} />;
   else if (event && showScene === 'wordboom') view = <EventWordBoom {...props} />;
   else if (event && showScene === 'mines') view = <EventMines state={state} serverNow={serverNow} vp={vp} finale={!!finale} />;

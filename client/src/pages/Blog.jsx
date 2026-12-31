@@ -4,6 +4,7 @@ import { QUOTE_PATH, buttonOf } from '../../../shared/blogMarkup.mjs';
 import Rich from '../components/Rich.jsx';
 import { prefetchPublic, usePublicData } from '../boot.js';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
+import ReelShowcase from './ReelShowcase.jsx';
 import { PromoCard } from './Promo.jsx';
 import { usePageMeta } from './Landing.jsx';
 import '../styles/landing.css';
@@ -123,6 +124,7 @@ function BlogArticle({ a, all }) {
   usePageMeta(a.metaTitle || a.title, a.description, `/blog/${a.slug}`);
   const bySlug = new Map((all?.posts || []).map((p) => [p.slug, p]));
   const related = (a.related || []).map((s) => bySlug.get(s)).filter(Boolean);
+  const org = JSON.stringify(a.sections).includes(QUOTE_PATH);   // מאמר למוסדות: יש בו קישור להצעת מחיר
   return (
     <>
       {a.status === 'draft' && <p className="ln-draft" role="note">תצוגה מקדימה של טיוטה – המאמר עוד לא מפורסם</p>}
@@ -144,6 +146,13 @@ function BlogArticle({ a, all }) {
             <h2>התשובה הקצרה</h2>
             <p><Rich text={a.summary} /></p>
           </div>
+        )}
+
+        {org && (
+          <>
+            <ReelShowcase set="org" title="כך נראה משחק של 300 שחקנים ב-6 קבוצות" />
+            <p className="ln-reel-go"><Link to={QUOTE_PATH} className="ln-btn ln-btn-primary">לקבלת הצעת מחיר</Link></p>
+          </>
         )}
 
         {a.sections.length > 1 && (
@@ -179,7 +188,7 @@ function BlogArticle({ a, all }) {
         )}
       </article>
 
-      <BottomCta quote={JSON.stringify(a.sections).includes(QUOTE_PATH)} />
+      <BottomCta quote={org} />
 
       {related.length > 0 && (
         <aside className="ln-blog-related" aria-labelledby="related-h">

@@ -312,12 +312,12 @@ const SETS = {
 };
 
 // הפרמטרים בכתובת: איזה סט, אילו קטעים, ומאיפה להתחיל
-function readParams() {
+function readParams(own) {
   let q;
   try { q = new URLSearchParams(window.location.search); } catch { q = new URLSearchParams(); }
   const set = q.get('set') === 'tour' ? 'tour' : 'home';
   const only = (q.get('only') || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const all = SETS[set];
+  const all = own || SETS[set];
   const shots = only.length ? all.filter((s) => only.includes(s.id)) : all;
   const list = shots.length ? shots : all;
   const want = q.get('shot');
@@ -340,10 +340,11 @@ const tell = (msg) => {
   try { window.parent.postMessage({ type: 'reel-state', ...msg }, window.location.origin); } catch { /* ignore */ }
 };
 
-export default function Reel() {
+// set – קטעים מבחוץ במקום הסטים שכאן (OrgReel.jsx)
+export default function Reel({ set: own = null }) {
   const reduced = useMemo(reducedMotion, []);
   const inFrame = useMemo(embedded, []);
-  const params = useMemo(readParams, []);
+  const params = useMemo(() => readParams(own), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const SHOTS = params.shots;
   // i – השוט, start – מתי התחיל (שעון ההדמיה), n – מונה מעברים (מפתח לציור מחדש)
   const [cur, setCur] = useState(() => ({ i: params.first ?? (reduced ? params.reducedStart : 0), start: Date.now() - params.t, n: 0 }));

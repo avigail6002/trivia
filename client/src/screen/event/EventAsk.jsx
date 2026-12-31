@@ -86,10 +86,10 @@ export function EventAsk({ state, left, serverNow, vp }) {
 // ואז ישר התוצאות: כל אחד מרחף לגובה הדיוק שלו והטור מתמלא עד הממוצע. בסוף הנקודות, ומשפט אחד גדול.
 const TIMES = { choice: [400, 1900, 4700, 6500, 7000, 10200, 12000], other: [300, 900, 1500, 2700, 3200, 6400, 8200] };
 const UP = 4, NEAR = 5, PAID = 6;   // הטורים עולים · התוצאות · הנקודות
-export function EventReveal({ state, sq, list, g, vp }) {
+export function EventReveal({ state, sq, list, g, vp, phases }) {
   const { q, kind } = sq;
   const choice = kind === 'choice';
-  const ph = usePhase(`rev:${sq.no}`, choice ? TIMES.choice : TIMES.other);
+  const ph = usePhase(`rev:${sq.no}`, phases || (choice ? TIMES.choice : TIMES.other));
   const [ref, nowTop] = useTop(vp);
   const keep = useRef(nowTop);   // הטורים לא זזים ולא משנים גודל כשהמשפט הגדול מחליף את השאלה
   const teams = new Map(sq.teams.map((t) => [t.key, t]));

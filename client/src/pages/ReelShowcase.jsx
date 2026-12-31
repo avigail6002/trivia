@@ -1,4 +1,4 @@
-import { REEL_SHOTS } from '../screen/reelShots.js';
+import { ORG_SHOTS, REEL_SHOTS } from '../screen/reelShots.js';
 import { useReelFrame } from './useReelFrame.js';
 
 // דף הבית: הבזקים מהמסך האמיתי של המשחק (/screen/reel) במסגרת של מסך, ומתחתיה כפתור לכל רגע במשחק.
@@ -6,17 +6,20 @@ import { useReelFrame } from './useReelFrame.js';
 // הדיבור עם ההדמיה (השהיה / המשך, קפיצה לרגע, עצירה מחוץ לתצוגה, צלילים) – useReelFrame.
 // text(field) – הטקסטים מהעורך (hero.reel): כפתור הצלילים, והשם של כל כפתור לפי המזהה של הרגע (card, choice…).
 // שם שנמחק בעורך – השם הקבוע מ-REEL_SHOTS
-export default function ReelShowcase({ title, text = () => '' }) {
+// set='org' – הקטעים של המשחק למוסדות (במאמר שלהם): על רקע בהיר, וכפתור הצלילים בשורה שמתחת כדי לא להסתיר את המסך
+export default function ReelShowcase({ title, text = () => '', set = '' }) {
   const { frame, st, send, toggleSound } = useReelFrame();
-  const cur = REEL_SHOTS[st.i] || REEL_SHOTS[0];
+  const org = set === 'org';
+  const shots = org ? ORG_SHOTS : REEL_SHOTS;
+  const cur = shots[st.i] || shots[0];
   const sound = text('sound').trim() || 'הפעלת צלילים';
   return (
-    <figure className="ln-reel">
+    <figure className={`ln-reel${org ? ' is-light' : ''}`}>
       <figcaption className="ln-reel-kicker">{title}</figcaption>
       <div className={`ln-reel-frame${st.ready ? ' is-ready' : ''}`}>
         {/* תצוגה בלבד: הקוראים של מסך מקבלים את הכותרת והכפתורים שמתחת */}
-        <iframe ref={frame} src="/screen/reel" title={title} loading="lazy" tabIndex={-1} aria-hidden="true" allow="autoplay" />
-        {st.ready && !st.sound && (
+        <iframe ref={frame} src={`/screen/reel${set && `?set=${set}`}`} title={title} loading="lazy" tabIndex={-1} aria-hidden="true" allow="autoplay" />
+        {!org && st.ready && !st.sound && (
           <button type="button" className="ln-reel-hint" onClick={toggleSound}>
             <span aria-hidden="true">🔊</span> {sound}
           </button>
@@ -33,10 +36,10 @@ export default function ReelShowcase({ title, text = () => '' }) {
           type="button" className={`ln-reel-play ln-reel-snd${st.sound ? ' is-on' : ''}`} onClick={toggleSound} disabled={!st.ready}
           aria-pressed={st.sound} aria-label="צלילים" title={st.sound ? 'השתקת הצלילים' : 'הפעלת צלילים'}
         >
-          <span aria-hidden="true">{st.sound ? '🔊' : '🔇'}</span>
+          <span aria-hidden="true">{st.sound ? '🔊' : '🔇'}</span>{org && ` ${st.sound ? 'השתקה' : sound}`}
         </button>
         <ul className="ln-reel-shots" aria-label="רגעים במשחק">
-          {REEL_SHOTS.map((s, i) => {
+          {shots.map((s, i) => {
             const on = st.ready && i === st.i;
             return (
               <li key={s.id}>
