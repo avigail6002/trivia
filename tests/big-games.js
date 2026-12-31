@@ -137,6 +137,18 @@ const tokenOf = (r, i = 0) => r.data.links[i].url.split('/share/')[1];
   r = await ed.put(`/api/games/${A}`, { name: 'ערב המוסד', items: [{ question_id: mine.id, chapter: 1 }, { question_id: secret.id, chapter: 1 }] });
   check('editor cannot pull another question of the admin', r.status === 400, r);
 
+  // ---------- הגדרות: טאב ההגדרות שולח רק שם והגדרות, והשאלות והפרקים נשארים ----------
+  const asWas = (await ed.get(`/api/games/${A}`)).data;
+  r = await ed.put(`/api/games/${A}`, { name: 'ערב המוסד', settings: { backdrop: 'dusk', autoplay: true, exact_bonus: 50, show_sec: 3 } });
+  check('settings only: saved, and the questions stay', r.status === 200 && r.data.settings.backdrop === 'dusk' && r.data.settings.autoplay === true && r.data.settings.show_sec === 3 && r.data.settings.boom_bonus === asWas.settings.boom_bonus
+    && JSON.stringify(r.data.items) === JSON.stringify(asWas.items) && JSON.stringify(r.data.chapters) === JSON.stringify(asWas.chapters), r);
+  r = await ed.put(`/api/games/${A}`, { name: 'ערב המוסד', settings: { boom_guess_sec: 90 } });
+  check('the same limits as a regular game', r.status === 400 && /60/.test(r.data.error), r);
+  db.prepare('UPDATE questions SET needs_edit = 1 WHERE id = ?').run(own.data.id);
+  check('a question without an answer is counted', (await ed.get(url)).data.unfinished === 1);
+  db.prepare('UPDATE questions SET needs_edit = 0 WHERE id = ?').run(own.data.id);
+  check('nothing left to complete', (await ed.get(url)).data.unfinished === 0);
+
   // ---------- קבוצות ----------
   const [g1, g2] = v.groups;
   r = await ed.put(`${url}/groups/${g1.id}`, { name: 'הנשרים', color: '#112233' });

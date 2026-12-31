@@ -128,6 +128,7 @@ function view(id) {
   return {
     id: g.id, name: g.name, status: g.status, capacity: g.capacity, limits: LIMITS, ...b,
     questions: db.prepare('SELECT COUNT(*) AS n FROM game_questions WHERE game_id = ?').get(g.id).n,
+    unfinished: game.unfinished(g.id).length,
     groups: groupsOf(g.id), players,
   };
 }

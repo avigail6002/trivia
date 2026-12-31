@@ -11,6 +11,7 @@ import Loading from '../components/Loading.jsx';
 import { useConfirm } from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/Toast.jsx';
 import GroupDisc from './GroupDisc.jsx';
+import Ready from './Ready.jsx';
 import './big.css';
 
 const TIMED = ['open', 'est_open'];
@@ -46,6 +47,11 @@ export default function BigHost() {
   const keys = useRef(() => {});
   const ticking = Boolean(state && (TIMED.includes(state.stage) || isPreStage(state.stage)));
   const clock = useClock(serverNow, ticking);
+  // לפני ההתחלה: מה עוד חסר. נטען מחדש כשמישהו מצטרף או עובר קבוצה
+  const [prep, setPrep] = useState(null);
+  const draft = state?.game.status === 'draft';
+  const crowd = draft ? [...state.players, ...state.waiting].map((p) => p.squad || '-').sort().join() : '';
+  useEffect(() => { if (draft) api(`/api/big/${id}`).then(setPrep).catch(() => null); }, [id, draft, crowd]);
   useEffect(() => {
     const on = (e) => keys.current(e);
     window.addEventListener('keydown', on);
@@ -96,6 +102,7 @@ export default function BigHost() {
         <div className="actions"><a className="btn btn-outline" href={screenUrl(id, state.screen_key)} target="_blank" rel="noreferrer">מסך ההקרנה</a></div>
       </div>
 
+      {draft && prep && <Ready game={prep} />}
       <section className="card bh-now">
         <div className="bh-what">
           <small>{phase === 'draft' ? 'עוד לא התחיל' : phase === 'ended' ? 'המשחק הסתיים' : phase === 'lobby' ? 'השחקנים מצטרפים' : `${where} · ${paused ? 'המשחק מוקפא' : STAGE[stage] || ''}`}</small>
@@ -107,7 +114,7 @@ export default function BigHost() {
           {left != null && <div className={left <= 5 ? 'is-late' : ''}><dt>נשארו</dt><dd>{left}<small> שניות</small></dd></div>}
         </dl>
         {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action)}>{label}</button>}
-        {!state.total && <p className="hint">עוד אין שאלות במשחק. <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link></p>}
+        {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link></p>}
         {live && (
           <div className="bh-more">
             {secondary && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm ? { title: `${secondary.label}?`, text: secondary.action === 'end' ? 'הקבוצה המנצחת תוצג על המסך.' : '' } : null)}>{secondary.label}</button>}
