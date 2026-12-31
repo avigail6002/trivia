@@ -3,10 +3,10 @@ import { MIST } from './mistGl.js';
 import { program } from './realGl.js';
 import '../styles/mist.css';
 
-// הרקע הערפילי של מסך המשחק. dir 1 – אש מימין וקרח משמאל · bal ‎-1..1‎ – כמה קר או חם · power – עוצמת האור · dim – הכהיה מאחורי טקסט
-export default function MistScene({ dir = 0, bal = 0, power = 0.4, dim = 0 }) {
+// הרקע הערפילי של מסך המשחק. dir 1 – אש מימין וקרח משמאל · bal ‎-1..1‎ – כמה קר או חם · power – עוצמת האור · dim – הכהיה מאחורי טקסט · speed – קצב הערפל (0 = קפא)
+export default function MistScene({ dir = 0, bal = 0, power = 0.4, dim = 0, speed = 1 }) {
   const ref = useRef(null);
-  const to = useRef(null); to.current = [dir, bal, power, dim];
+  const to = useRef(null); to.current = [dir, bal, power, dim, speed];
   useEffect(() => {
     const cv = ref.current;
     const gl = cv.getContext('webgl', { alpha: false, antialias: false });
@@ -15,7 +15,7 @@ export default function MistScene({ dir = 0, bal = 0, power = 0.4, dim = 0 }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const v = [...to.current];
     let raf = 0, last = 0, q = 0.5, slow = 0;
-    const t0 = performance.now();
+    let T = 40;
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
       if (now - last < 30) return;   // כ-30 פריימים בשנייה מספיקים לתנועה איטית, והמחשב נשאר פנוי למשחק
@@ -26,7 +26,7 @@ export default function MistScene({ dir = 0, bal = 0, power = 0.4, dim = 0 }) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
       const k = 1 - Math.exp(-dt * 1.5);
       to.current.forEach((x, i) => { v[i] += (x - v[i]) * k; });
-      gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uT, 40 + (still ? 0 : (now - t0) / 1000));
+      gl.uniform2f(U.uRes, w, h); T += still ? 0 : dt * v[4]; gl.uniform1f(U.uT, T);
       gl.uniform1f(U.uDir, v[0]); gl.uniform1f(U.uBal, v[1]); gl.uniform1f(U.uE, v[2]); gl.uniform1f(U.uDim, v[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };

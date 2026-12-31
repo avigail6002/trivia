@@ -110,8 +110,8 @@ function scoreField(players, { rem, W, H, galW, avMax, soft }) {
   const out = players.filter((p) => p.out);
   if (!stay.length || !out.length) return { ...best, iced: best.pos, iceY: null };
   // שיני הקרח בולטות 1.1rem מעל הקו; במראה הערפילי הקו חד וישר, ולכן הוא עובר מתחת לשם ולניקוד ולא דרכם
-  const teeth = soft ? label + 1.1 * rem : 1.4 * rem;
-  const under = avPx / 2 + 0.5 * rem; // מהקו למרכז האייקון של מודח שצמוד אליו
+  const teeth = soft ? label + 2 * rem : 1.4 * rem;
+  const under = avPx / 2 + (soft ? 1.9 : 0.5) * rem; // מהקו למרכז האייקון של מודח שצמוד אליו
   // מקום לכל שורות המודחים מתחת לקו: הקרח דוחף מעט למעלה רק שורדים נמוכים שאין מתחתיהם מספיק מקום
   const rows = Math.ceil(out.length / (Math.floor((box.x1 - box.x0) / sep.w) + 1));
   const room = Math.min(teeth + under + avPx / 2 + (rows - 1) * sep.h, 0.8 * (box.y1 - box.y0));
@@ -326,7 +326,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
             <div className="sx-elim-sum">
               {elimList.length ? (
                 <>
-                  <div className="sx-elim-h">{outMode ? '❄ הודחו' : '❄ עברו ליציע'}</div>
+                  <div className="sx-elim-h">{soft ? '' : '❄ '}{outMode ? 'הודחו' : 'עברו ליציע'}</div>
                   {/* הרבה מודחים – שם פרטי ואות ראשונה של המשפחה, כדי שלא יקטינו את כל הלוח */}
                   <div className={`sx-elim-names ${elimList.length > 6 ? 'is-short' : ''}`}>{elimList.map((p, i) => <span key={p.id}>{elimList.length > 6 ? shortName(p.name) : `${p.name}${i < elimList.length - 1 ? ',' : ''}`}</span>)}</div>
                 </>

@@ -42,22 +42,23 @@
 
 /* ---------- סמן ההדחה: זכוכית חלבית מעוצבת שעולה מלמטה (GlassBlades.jsx) ---------- */
 .is-mist .ms-blades { position: absolute; overflow: hidden; pointer-events: none; z-index: 0; }
-.is-mist .ms-blades.is-front { z-index: 6; }
+.is-mist .ms-blades { -webkit-mask: linear-gradient(270deg, transparent, #000 7rem); mask: linear-gradient(270deg, transparent, #000 7rem); }   /* נמוג לתוך הלוח שבצד, בלי חיתוך */
 .is-mist .ms-blades canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .is-mist .ms-rise { transform: translateY(102%); transition: transform 1.9s cubic-bezier(.2,.75,.2,1) var(--t, 0s); }
 .is-mist .ms-rise.is-up { transform: none; }
 .is-mist .ms-front { position: absolute; inset: 0; }
-/* המסכה על הזכוכית עצמה ולא על ההורה – על ההורה היא מבטלת את הטשטוש של מה שמאחור */
 .is-mist .ms-front-glass {
   position: absolute; inset: 0; mask-size: 100% 100%; -webkit-mask-size: 100% 100%;
-  background: linear-gradient(180deg, rgba(240,248,255,.36) 14rem, rgba(206,229,250,.22) 21rem, rgba(150,192,232,.2) 70%, rgba(130,176,222,.26));
-  -webkit-backdrop-filter: blur(.26rem) saturate(.8) brightness(1.06); backdrop-filter: blur(.26rem) saturate(.8) brightness(1.06);
+  background: linear-gradient(180deg, rgba(196,222,250,.30) 15rem, rgba(120,164,214,.20) 22rem, rgba(70,116,176,.24));
 }
-/* המודח: הצבע דועך כשהלוח מכסה אותו (‎--fz‎). הזכוכית עצמה עושה את השאר */
-.is-mist .sx-ft.is-iced .sx-av { filter: saturate(.35); transition: filter .9s var(--fz, .5s); }
+/* המודח: האייקון נצרב בכפור (‎--fz‎ – כשהקרח מגיע אליו), והשם והניקוד נשארים חדים מעל הזכוכית */
+.is-mist .sx-ft.is-iced .sx-av { filter: saturate(.25) brightness(.92); transition: filter .9s var(--fz, .5s); }
 .is-mist .sx-ft.is-iced .sx-tok-av { animation: none; }
-.is-mist .sx-ft.is-iced .sx-tok-av::after { content: none; }
+.is-mist .sx-ft.is-iced .sx-tok-av::after { content: ''; position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: normal; animation: ms-cold .9s var(--fz, .5s) both;
+  background: radial-gradient(circle at 50% 50%, rgba(196,222,248,.16) 40%, rgba(222,238,255,.80) 100%), linear-gradient(160deg, rgba(255,255,255,.42), rgba(150,192,235,.24)); box-shadow: 0 0 1.8rem rgba(190,222,255,.45); }
 .is-mist .sx-ft.is-iced .sx-ft-name { background: none; color: #fff; }
+.is-mist .sx-elim-h { color: #fff; } .is-mist .sx-elim-names { font-size: 1.12em; }
+
 /* יוצאים בשקט: שוקעים לתוך הערפל */
 .is-mist .sx-ft.is-fall .sx-ft-act, .is-mist .sx-ft.is-out .sx-ft-act { animation: ms-sink 1.5s cubic-bezier(.4,0,.7,.4) forwards; }
 @keyframes ms-sink { to { translate: 0 7rem; opacity: 0; filter: blur(1.2rem); } }
@@ -76,7 +77,8 @@
 .is-mist .sx-unit { background: rgba(130,195,255,.16); color: #D8EDFF; box-shadow: inset 0 0 0 .1rem rgba(170,215,255,.45); }
 /* בפגיעה הכדורים נסוגים, כדי שהמספר הגדול ייקרא נקי */
 .is-mist .rl-balls { transition: opacity .5s; }
-.is-mist .sx-boom3.is-hit .rl-balls { opacity: .16; }
+.is-mist .sx-boom3.is-hit .rl-balls { opacity: 0; }
+.is-mist .sx-boom3.is-hit .sx-ft.is-boom.is-champ .sx-av { opacity: 1; }
 
 /* ==========================================================================
    הצגת השאלה והתשובות: אותה פריסה, הכול מזכוכית חלבית אחת
@@ -170,3 +172,76 @@
 /* המספרים הקטנים שעל המקשים, והמשבצות של המילה */
 .is-mist .sx-lpad-t small { background: linear-gradient(180deg, #fff, #DCE8F6); color: #1B2440; }
 .is-mist .sx-wordq .sx-secret-d span { background: rgba(255,255,255,.12); border-color: transparent; color: rgba(255,255,255,.75); box-shadow: var(--rim); }
+
+/* ==========================================================================
+   הרגעים הגדולים (MistMoments.jsx)
+   ========================================================================== */
+/* הזמן נגמר */
+.ms-end { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; animation: ms-end-veil 2.8s ease both; background: rgba(7,9,22,.46); }
+/* רצועת אד: השוליים שלה נמוגים לכל צד, והשאלה נשארת במקומה מאחור */
+.ms-end-band { position: absolute; left: 0; right: 0; top: 50%; height: 44rem; translate: 0 -50%; background: rgba(10,13,30,.58); -webkit-backdrop-filter: blur(2.6rem); backdrop-filter: blur(2.6rem); -webkit-mask: linear-gradient(transparent, #000 32% 68%, transparent); mask: linear-gradient(transparent, #000 32% 68%, transparent); }
+.ms-end-in { position: relative; display: grid; justify-items: center; gap: 3.4rem; }
+.ms-end b { font-family: var(--head); font-size: 13rem; font-weight: 800; line-height: 1; letter-spacing: -.03em; white-space: nowrap; background: linear-gradient(180deg, #fff 35%, #FFDDBE 92%); -webkit-background-clip: text; background-clip: text; color: transparent; padding: .1em .06em; animation: ms-end-word 2.8s cubic-bezier(.2,.7,.2,1) both; }
+.ms-end i { width: 74rem; height: .3rem; border-radius: 1rem; background: linear-gradient(90deg, #7CC4FF, #fff 50%, #FF9A55); box-shadow: 0 0 2.6rem .3rem rgba(255,190,140,.45); animation: ms-end-line 1.7s cubic-bezier(.45,0,.25,1) .1s both; }
+@keyframes ms-end-veil { 0%, 100% { opacity: 0; } 13%, 76% { opacity: 1; } }
+@keyframes ms-end-word { 0% { opacity: 0; filter: blur(1.4rem); transform: scale(1.05); } 20%, 78% { opacity: 1; filter: none; transform: none; } 100% { opacity: 0; filter: blur(.8rem); } }
+@keyframes ms-end-line { 0% { opacity: 0; transform: scaleX(1); } 12%, 82% { opacity: 1; } 100% { opacity: 0; transform: scaleX(0); } }
+
+/* המשחק מוקפא */
+.is-mist .sx-paused.ms-pause { background: radial-gradient(ellipse 80% 75% at 50% 50%, rgba(8,11,26,.55), rgba(8,11,26,.18)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; animation: ms-cold .9s ease both; }
+.is-mist > :is(.sx-main, .sx-fuse, .sx-timeup, .sx-pre) { transition: opacity .7s ease; }
+.is-mist.is-paused > :is(.sx-main, .sx-fuse, .sx-bigcount, .sx-pre) { opacity: 0; }
+.ms-frost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; filter: blur(.5rem); animation: ms-grow 2.4s cubic-bezier(.2,.7,.2,1) both; }
+.ms-pause-in { position: relative; display: grid; justify-items: center; gap: 1.6rem; animation: ms-rise-in 1.1s cubic-bezier(.2,.7,.2,1) .25s both; }
+.ms-pause-in b { font-family: var(--head); font-size: 10rem; font-weight: 800; line-height: 1.1; letter-spacing: -.025em; background: linear-gradient(180deg, #fff 40%, #D9EAFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ms-pause-in small { font-size: 3.6rem; font-weight: 500; color: rgba(232,244,255,.86); }
+@keyframes ms-cold { from { opacity: 0; } }
+@keyframes ms-grow { from { opacity: 0; transform: scale(1.22); filter: blur(1rem); } }
+@keyframes ms-rise-in { from { opacity: 0; transform: translateY(1.6rem); filter: blur(.8rem); } }
+@media (prefers-reduced-motion: reduce) { .ms-end b, .ms-end i, .ms-frost, .ms-pause-in { animation: none; } }
+
+/* ==========================================================================
+   מה שנשאר מהמראה הישן: הזהב, המסגרות והסמלים – לאותו חומר
+   ========================================================================== */
+/* מעט צל מאחורי הסרגל העליון, כדי שהאש לא תבלע את הטקסט */
+.is-mist .ms-bg { box-shadow: none; }
+.is-mist .sx-vignette { background: linear-gradient(180deg, rgba(10,8,20,.42), transparent 20%); }
+.is-mist :is(.sx-top, .sx-top.is-boom) { background: var(--grain), linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05)), linear-gradient(rgba(14,16,34,.56), rgba(14,16,34,.56)); -webkit-backdrop-filter: blur(2.4rem) saturate(1.15); backdrop-filter: blur(2.4rem) saturate(1.15); }
+.is-mist :is(.sx-qnum, .sx-qnum small) { color: rgba(255,255,255,.90); }
+.is-mist .sx-top :is(.sx-info, .sx-info-n, .sx-info b) { color: #fff; }
+.is-mist .sx-caption { background: rgba(12,15,32,.46); border-radius: 99px; color: #fff; }
+
+/* מספרים וקודים: מקשי זכוכית בהירים במקום אריחי זהב */
+.is-mist :is(.sx-code span, .sx-secret-d .is-on, .sx-join-n) { background: linear-gradient(180deg, #fff, #DCE8F6); color: #1B2440; box-shadow: 0 .8rem 2.2rem rgba(3,6,18,.32), inset 0 -.3rem .7rem rgba(90,130,190,.22); }
+.is-mist :is(.sx-code span, .sx-secret-d span) { border-radius: 1.6rem; }
+.is-mist .sx-secret-d .is-q { background: rgba(255,255,255,.12); border-color: transparent; color: rgba(255,255,255,.82); box-shadow: var(--rim); }
+.is-mist .sx-join { background: var(--grain), var(--milk2); border: 0; border-radius: 3.2rem; box-shadow: var(--rim), var(--lift); }
+.is-mist :is(.sx-lobby-count, .sx-lobby-count b, .sx-join small) { color: #fff; }
+
+/* כותרות: לבן חם אחד לכולן, עם הילה כהה ורכה */
+.is-mist :is(.sx-lobby-name, .sx-pod-kicker, .sx-champ-kicker, .sx-hit-kicker, .sx-hit-sub, .sx-hit-sub b, .sx-hit-more, .sx-intro-k, .sx-pod-score) { color: #fff; letter-spacing: 0; text-shadow: 0 .2rem 1.8rem rgba(10,6,20,.75), 0 0 .5rem rgba(10,6,20,.4); }
+.is-mist :is(.sx-intro-num, .sx-champ-name, .sx-pod-head h1, .sx-hit-num) { background: linear-gradient(180deg, #fff 42%, #FFE6CC 74%, #FFC596); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; letter-spacing: -.02em; filter: drop-shadow(0 .3rem 1.8rem rgba(10,6,20,.6)); }
+.is-mist .sx-intro-orn { visibility: hidden; margin-block: -1rem; }
+.is-mist .sx-hit-name b { text-shadow: 0 .2rem 2rem rgba(10,6,20,.8); font-weight: 800; }
+.is-mist .sx-hit-name span { background: rgba(255,255,255,.92); color: #1B2440; box-shadow: var(--lift); font-weight: 800; }
+.is-mist .sx-lobby-head .sx-logo::before { opacity: .45; }
+
+/* הבימה: אותם גבהים, מדרגות זכוכית */
+.is-mist .sx-pod-block { background: var(--grain), linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.06)), linear-gradient(rgba(14,18,34,.34), rgba(14,18,34,.34)); border: 0; border-radius: 2.6rem 2.6rem 0 0; box-shadow: var(--rim), var(--lift); }
+.is-mist .sx-pod-1 .sx-pod-block { background: var(--grain), linear-gradient(180deg, rgba(255,214,170,.56), rgba(255,150,90,.14)), linear-gradient(rgba(14,18,34,.26), rgba(14,18,34,.26)); }
+.is-mist .sx-pod-block span { color: #fff; font-weight: 800; }
+.is-mist .sx-pod-chip { background: var(--milk2); border: 0; box-shadow: var(--rim); } .is-mist .sx-pod-chip b { color: #fff; }
+
+/* רמות החום: גוונים שיושבים על הערפל. 100% בולטת לבד, ו"פושר" כבר לא נראה כמוה */
+.is-mist .is-b-fire { --heat: #FF7A33 !important; } .is-mist .is-b-boiling { --heat: #FF8E50 !important; } .is-mist .is-b-hot { --heat: #FFB47C !important; }
+.is-mist .is-b-warm { --heat: #DCCDBD !important; } .is-mist .is-b-cold { --heat: #8CC4F2 !important; } .is-mist .is-b-frozen { --heat: #6FA3EA !important; }
+.is-mist .sx-opt.is-b-fire { background: var(--grain), linear-gradient(270deg, rgba(255,122,51,.80), rgba(255,122,51,.34) 82%), var(--milk2); box-shadow: var(--rim), 0 0 0 .2rem rgba(255,214,180,.75), 0 0 3.4rem rgba(255,130,60,.35); }
+.is-mist .sx-opt.is-b-fire .sx-opt-p small { color: #fff; }
+.is-mist .sx-opt.is-hot:not(.is-b-fire) { background: var(--grain), linear-gradient(270deg, color-mix(in srgb, var(--heat) 26%, transparent), transparent 82%), var(--milk2); }
+.is-mist :is(.sx-ft .sx-mark3, .sx-mark3.is-ok) { background: linear-gradient(180deg, #fff, #FFE3C8); border: 0; color: #B8400A; box-shadow: 0 .3rem 1rem rgba(20,8,10,.4); }
+
+/* הניחושים בבום */
+.is-mist .sx-feed-row { background: linear-gradient(270deg, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%), rgba(255,255,255,.09); border: 0; border-radius: 1.6rem; box-shadow: var(--rim); }
+.is-mist .sx-boom3.is-hit .sx-ft.is-boom.is-champ .sx-av { box-shadow: 0 0 0 .1em rgba(255,255,255,.9), 0 0 1.6em rgba(255,170,100,.75) !important; }
+.is-mist :is(.sx-intro-kicker, .sx-intro-top, .sx-left b, .sx-remain b, .sx-count b) { color: #fff; }
+.is-mist :is(.sx-funnel-l b, .sx-funnel.is-boom .sx-funnel-l b, .sx-intro-kicker, .sx-elim-h) { color: #fff; text-shadow: 0 .2rem 1.4rem rgba(10,6,20,.55); }

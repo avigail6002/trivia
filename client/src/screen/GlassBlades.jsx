@@ -46,6 +46,35 @@ const torn = (x, seed, amp, rough) => {
 };
 
 const KINDS = {
+  // כפור: לוח אחד של זכוכית. הקצה שבור וטבעי, הכפור צפוף לידו ונמס פנימה בשרכים עדינים, ומעליו אד קר
+  frost({ back, front, mask, W, H }) {
+    const EDGE = [], DEEP = [], q = 0.05;
+    for (let i = 0; i * q <= W + 1; i++) {
+      const x = i * q, u = x / W;
+      EDGE[i] = 0.9 * (0.5 - u) + torn(x, 3, 0.75, 0.62);
+      DEEP[i] = 0.8 + 3.4 * soft(x * 0.11 + 2, 6) ** 1.6 + 1.5 * hump(u, 0.22, 0.1) + 1.1 * hump(u, 0.83, 0.07);
+    }
+    const at = (A, x) => A[Math.min(A.length - 1, Math.max(0, Math.round(x / q)))];
+    // שרכי כפור: סיבים דקים שיורדים מהקצה, מתעקלים מעט ונמסים. בלי קווי מתאר סגורים, שנראים כמו שיש
+    const fern = (x, y, d) => {
+      const w = (soft(x * 0.35 + 3, y * 0.2) - 0.5) * 3.2, s = x + w * smooth(0, 5, d);
+      return smooth(0.55, 0.95, noise(s * 5.2, d * 0.32 + 5)) * 0.6 + smooth(0.6, 0.95, noise(s * 11, d * 0.55 + 9)) * 0.5;
+    };
+    pixels(back, W, H, 0.12, (x, y) => {
+      const up = at(EDGE, x) - y; if (up < -3) return [220, 236, 255, 0];
+      const v = soft(x * 0.16 + 5, y * 0.24 + 1), k = Math.max(0, up);
+      return [226, 239, 255, 0.46 * smooth(0.18, 0.85, v) * Math.exp(-k / (1.1 + 2.6 * v)) * smooth(-3, 0.4, up)];
+    });
+    pixels(mask, W, H, 0.05, (x, y) => [0, 0, 0, smooth(-0.03, 0.05, y - at(EDGE, x))]);
+    pixels(front, W, H, 0.05, (x, y, u) => {
+      const d = y - at(EDGE, x); if (d < -0.02) return [255, 255, 255, 0];
+      const L = at(DEEP, x), near = Math.exp(-d / L), g = 0.75 + 0.5 * noise(x * 13, y * 13);
+      const light = 0.07 * smooth(0.35, 0.8, soft(x * 0.05 + y * 0.05 + 3, y * 0.03 + 2)) * smooth(0, 6, d);   // משטח אור רחב בעומק הזכוכית
+      const a = 0.9 * Math.exp(-d / 0.06) + 0.5 * near * near * g + 0.34 * fern(x, y, d) * Math.exp(-d / (L * 1.5)) + light;
+      return [mix(222, 250, near), mix(236, 253, near), 255, a * (0.82 + 0.18 * Math.cos((u - 0.3) * 5))];
+    });
+  },
+
   // שבר קרח: קצה טבעי, קרוע ולא אחיד, עם פס קרח צפוף שעוביו משתנה, ומתחתיו שכבות זכוכית חלבית
   shelf({ back, front, mask, W, H }) {
     const EDGE = [], LOW = [], B1 = [], B2 = [], S1 = [], S2 = [], q = 0.05;
@@ -182,8 +211,24 @@ const KINDS = {
   },
 
 };
+// מסגרת כפור שצומחת משולי המסך (מסך ההקפאה). אותו חומר כמו סמן ההדחה
+export function FrostFrame() {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const c = ref.current, n = 640, m = 360, g = c.getContext('2d'), img = g.createImageData(n, m);
+    c.width = n; c.height = m;
+    for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < n; i++, k += 4) {
+      const x = i / 10, y = j / 10, d = Math.min(x, 64 - x, y * 1.15, (36 - y) * 0.95);
+      const L = 1.1 + 7.5 * soft(x * 0.09 + 4, y * 0.1 + 8) ** 2.2, w = (soft(x * 0.25, y * 0.25 + 3) - 0.5) * 5;
+      const near = Math.exp(-d / L), f = smooth(0.5, 0.95, noise(x * 2.4 + w, y * 2.4 - w)) * 0.55 + smooth(0.55, 0.95, noise(x * 5 - w, y * 5 + w)) * 0.45;
+      img.data[k] = 226; img.data[k + 1] = 240; img.data[k + 2] = 255; img.data[k + 3] = 255 * clamp(0.62 * near * near + 0.5 * f * near);
+    }
+    g.putImageData(img, 0, 0);
+  }, []);
+  return <canvas ref={ref} className="ms-frost" aria-hidden />;
+}
 export const BLADES = Object.keys(KINDS);
-const kindOf = () => { try { const k = new URLSearchParams(window.location.search).get('blade'); return KINDS[k] ? k : 'shelf'; } catch { return 'shelf'; } };
+const kindOf = () => { try { const k = new URLSearchParams(window.location.search).get('blade'); return KINDS[k] ? k : 'frost'; } catch { return 'frost'; } };
 
 export default function GlassBlades({ up, left, top, width: w, height, rem }) {
   const back = useRef(null), front = useRef(null), glass = useRef(null);
@@ -204,7 +249,7 @@ export default function GlassBlades({ up, left, top, width: w, height, rem }) {
     <>
       <div className="ms-blades is-back" style={box}><canvas ref={back} className={`ms-rise ${up ? 'is-up' : ''}`} style={{ '--t': '0s' }} /></div>
       <div className="ms-blades is-front" style={box}>
-        <div className={`ms-rise ms-front ${up ? 'is-up' : ''}`} style={{ '--t': '.25s' }}><div ref={glass} className="ms-front-glass" /><canvas ref={front} /></div>
+        <div className={`ms-rise ms-front ${up ? 'is-up' : ''}`} style={{ '--t': kind === 'frost' ? '0s' : '.25s' }}><div ref={glass} className="ms-front-glass" /><canvas ref={front} /></div>
       </div>
     </>
   );

@@ -38,7 +38,7 @@ export function MediaOptions({ opts, inert = false, revealed = false }) {
       {opts.map((o, i) => {
         const b = revealed && o.percent != null ? bandOf(o.percent) : null;
         return (
-          <div key={o.n} className={`sx-om is-${o.media?.kind || 'text'} ${b ? 'is-hot' : ''} ${b && o.percent >= 90 ? 'is-top' : ''}`} style={{ '--heat': b?.color, '--i': i }}>
+          <div key={o.n} className={`sx-om is-${o.media?.kind || 'text'} ${b ? `is-hot is-b-${b.key}` : ''} ${b && o.percent >= 90 ? 'is-top' : ''}`} style={{ '--heat': b?.color, '--i': i }}>
             {o.media && <div className="sx-om-pic"><Still media={o.media} /></div>}
             <span className="sx-om-n">{o.n}</span>
             {b && <span className="sx-om-p">{o.percent}%</span>}

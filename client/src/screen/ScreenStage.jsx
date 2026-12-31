@@ -10,6 +10,7 @@ import { AvatarPicker, Embers, LogoSettings, OwnLogo, InfoStrip, ThermalEdges, I
 import QuestionView, { REVEAL_SCHEDULE } from './QuestionView.jsx';
 import BoomView from './BoomView.jsx';
 import { RealLook, RealScene } from './RealScene.jsx';
+import { MistPause, MistTimeUp } from './MistMoments.jsx';
 import MistScene from './MistScene.jsx';
 import MinesView from './MinesView.jsx';
 import WordBoomView from './WordBoomView.jsx';
@@ -137,6 +138,9 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
     power: boomLike ? 0.75 : stage === 'revealed' ? 0.7 : 0.4,
     dim: showScene === 'question' && stage === 'revealed' ? 0.25 : boomLike ? 0.3 : 0.7,
   };
+  // הרגעים הגדולים: בסוף הזמן האור נסוג, ובהקפאה הערפל מתקרר ונעצר
+  if (state.paused) Object.assign(mistOf, { bal: 0.12, power: 0.2, dim: 0.9, speed: 0.04 });
+  else if (timeUp && !state.all_answered) Object.assign(mistOf, { power: 0, dim: 1, speed: 0.35 });
   const cls = [
     'sx-root',
     heatBg ? 'sx-heatbg' : '',
@@ -174,7 +178,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {urgent && <div key={left} className="sx-bigcount" aria-hidden>{left}</div>}
         <main className="sx-main">{view}</main>
         {state.chapter?.team && (showScene === 'question' || showScene === 'pollResult') && <TeamChapterStrip state={state} />}
-        {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : <TimeUpFx key={timeUp} />)}
+        {timeUp && (state.all_answered ? <AllAnsweredFx key={timeUp} /> : mist ? <MistTimeUp key={timeUp} text={state.question?.type === 'poll' && stage === 'closed' ? 'ההצבעה נסגרה' : 'הזמן נגמר'} /> : <TimeUpFx key={timeUp} />)}
         {goFx && <GoFlash key={goFx} />}
         {preOn && !state.paused && hasPreTimer(state) && <PreTicker key={`${state.index}:${stage}`} pre={state.pre} serverNow={serverNow} />}
         {scene === 'chapterIntro' && <IntroCard state={state} kind="chapter" />}
@@ -193,7 +197,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
         {/* משחק קבוצות: המצטרפים מוצגים בכרטיסי הקבוצות – בלי בועות */}
         <JoinToasts players={state.players} lobby={scene === 'lobby' || !!state.squads} />
         {!picker && <OwnLogo className={`is-corner ${bigLogo ? 'is-big' : ''} ${showScene === 'lobby' ? 'is-lobby' : ''}`} />}
-        {state.paused && <PausedOverlay />}
+        {state.paused && (mist ? <MistPause /> : <PausedOverlay />)}
         <InfoStrip state={state} />
         <SoundControls />
         {overlay}
@@ -395,7 +399,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     }
     if (stage === 'closed' || stage === 'est_closed') {
       if (state.all_answered) sound.play('chime');   // כולם ענו לפני סוף הטיימר
-      else { shake('sx-shake-lg'); sound.play('timeup'); }
+      else { if (!rootRef.current?.classList.contains('is-mist')) shake('sx-shake-lg'); sound.play('timeup'); }
       sound.play('suspense'); sound.play('riser');
     }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
