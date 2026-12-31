@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { usePublicData } from '../boot.js';
 import AdPhoto from '../components/AdPhoto.jsx';
 import OrgArt from '../components/OrgArt.jsx';
+import { QUOTE_PATH } from '../../../shared/blogMarkup.mjs';
 import { coverId, toneOf } from '../components/PackCover.jsx';
 import PromoArt from '../components/PromoArt.jsx';
 import { openPromo } from './promoMove.js';
@@ -154,13 +155,24 @@ export function OrgSlide({ t, on = true }) {
     </span>
   );
 }
+// הכפתורים של הפרסומת: "להצעת מחיר" (הטופס, עם נוסח מוכן) ו"לפרטים" (המאמר). בעורך (demo) – בלי קישורים
+export function OrgGo({ t, demo = false }) {
+  if (!t('quote')) return <span className="pr-ad-go">{t('button')}</span>;
+  return (
+    <>
+      {demo ? <span className="pr-ad-go is-quote">{t('quote')}</span> : null}
+      <span className="pr-ad-more">{t('button')}</span>
+    </>
+  );
+}
+const OrgQuote = ({ t }) => (t('quote') ? <Link to={QUOTE_PATH} className="pr-ad-go is-quote">{t('quote')}</Link> : null);
 const orgText = (c) => (field) => c.t('org.ad', field);
 // הכתובת מהשרת (מאמר שהוסר – צור קשר). null – הפרסומת מוסתרת, או שזה הדף שהיא מובילה אליו
 function useOrgTarget(c) {
   const { pathname } = useLocation();
   const data = usePublicData('landing', '/api/public/landing');
   const to = data?.org_to;
-  return to && c.section('org') && pathname !== to ? to : null;
+  return to && c.section('org') && pathname !== to.split('?')[0] ? to : null;
 }
 const NARROW = '(max-width: 1099px)';   // אין מקום לשני באנרים
 function useNarrow() {
@@ -192,7 +204,8 @@ export function OrgSide({ c }) {
   const t = orgText(c);
   return (
     <aside className={`pr-ad is-left ${down ? 'is-down' : ''}`} aria-label={t('title')}>
-      <Link to={to}><OrgSlide t={t} /><span className="pr-ad-go">{t('button')}</span></Link>
+      <Link to={to} className="pr-ad-box"><OrgSlide t={t} /><OrgGo t={t} /></Link>
+      <OrgQuote t={t} />
       <button type="button" className="pr-ad-x" onClick={() => { orgOff = true; setOff(true); }} aria-label="סגירת הפרסומת">✕</button>
     </aside>
   );
@@ -231,10 +244,11 @@ export function PromoSide({ c }) {
       className={`pr-ad ${down ? 'is-down' : ''}`} aria-label={c.t('nav.promo')}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}
     >
-      <Link to={org ? orgTo : `/ready-games#game-${list[cur].id}`} onClick={open}>
+      <Link className="pr-ad-box" to={org ? orgTo : `/ready-games#game-${list[cur].id}`} onClick={open}>
         {list.map((p, i) => (p.org ? <OrgSlide key={p.id} t={orgText(c)} on={i === cur} /> : <AdSlide key={p.id} promo={p} on={i === cur} />))}
-        <span className="pr-ad-go">{org ? c.t('org.ad', 'button') : c.t('promo.chip')}</span>
+        {org ? <OrgGo t={orgText(c)} /> : <span className="pr-ad-go">{c.t('promo.chip')}</span>}
       </Link>
+      {org && <OrgQuote t={orgText(c)} />}
       {n > 1 && (
         <div className="pr-ad-dots">
           {list.map((p, i) => <button key={p.id} type="button" aria-label={p.name} aria-current={i === cur || undefined} onClick={() => setAt(i)} />)}

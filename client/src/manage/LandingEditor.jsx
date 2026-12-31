@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 import { SECTIONS, TONES, defaultSectionShown, defaultShown, defaultText, defaultTone, toneInfo } from '../pages/landingContent.js';
 import Loading from '../components/Loading.jsx';
-import { OrgSlide } from '../pages/Promo.jsx';
+import { OrgGo, OrgSlide } from '../pages/Promo.jsx';
 
 // עריכת דף הנחיתה (מנהלת): לכל אזור ולכל משפט / שאלה / כותרת – האם להציג, ואת הטקסט עצמו.
 // נשמרים רק השינויים מברירת המחדל, כך ששדה שלא נגעו בו מתעדכן אוטומטית כשברירת המחדל משתנה בגרסה חדשה.
@@ -147,7 +147,7 @@ export default function LandingEditor() {
 
             {s.id === 'org' && (
               <div className="ln-root le-ad"><div className="pr-ad is-demo" aria-label="כך הבאנר ייראה"><div className="pr-ad-box">
-                <OrgSlide t={(f) => textOf('org.ad', f)} /><span className="pr-ad-go">{textOf('org.ad', 'button')}</span>
+                <OrgSlide t={(f) => textOf('org.ad', f)} /><OrgGo t={(f) => textOf('org.ad', f)} demo />
               </div></div></div>
             )}
             {s.blocks.map((b) => {

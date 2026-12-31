@@ -9,6 +9,7 @@ import { startLandingMotion } from './landingMotion.js';
 import NotFound from './NotFound.jsx';
 import PublicContact from './PublicContact.jsx';
 import { PromoPage } from './Promo.jsx';
+import Rich from '../components/Rich.jsx';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { TransferSteps } from '../components/TransferRequest.jsx';
 import Modal from '../components/Modal.jsx';
@@ -325,7 +326,7 @@ function FaqItem({ q, a }) {
         </button>
       </h2>
       <div className="ln-faq-a" id={`${id}-a`} role="region" aria-labelledby={`${id}-q`} inert={!open}>
-        <div className="ln-faq-a-in"><p>{a}</p></div>
+        <div className="ln-faq-a-in"><p><Rich text={a} /></p></div>
       </div>
     </div>
   );

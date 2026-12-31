@@ -41,9 +41,13 @@ const ARTICLE = '/blog/trivia-for-schools';
     check('הסתרה, טקסט ותמונה נשמרים', saved.sections.org === false && saved.text['org.ad.title'] === 'כותרת אחרת' && saved.text['org.ad.image'] === 'stars', saved);
     check('כתובת שלא ברשימה לא נשמרת', saved.text['org.ad.to'] === undefined, saved);
 
+    await api('PUT', '/api/admin/landing', { text: { 'faq.6.a': 'כתבו לנו [כאן](/contact?topic=org) <b>' } });
+    const faq = await (await fetch(`${BASE}/faq`)).text();
+    check('קישור בתשובה נפוצה, בלי HTML גולמי ובלי הסימון בנתונים המובנים', faq.includes('<a href="/contact?topic=org">כאן</a> &lt;b&gt;') && !faq.includes('"text":"כתבו לנו ['), faq.slice(0, 200));
+
     const post = (await api('GET', '/api/admin/blog')).posts.find((p) => p.slug === 'trivia-for-schools');
     await api('PUT', `/api/admin/blog/${post.id}/status`, { status: 'draft' });
-    check('מאמר בטיוטה: הפרסומת מובילה לצור קשר', await target() === '/contact', await target());
+    check('מאמר בטיוטה: הפרסומת מובילה לצור קשר', await target() === '/contact?topic=org', await target());
     await api('DELETE', `/api/admin/blog/${post.id}`);
 
     // יומן ענק: השרת עולה מהר, טוען רק את הסוף, ולא מחזיר מאמר שנמחק

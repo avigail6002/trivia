@@ -12,7 +12,8 @@ import { glue } from './landingContent.js';
 // ההגנות על הטופס ועל הקבצים – בשרת (routes/contact.js).
 // מי שמחובר/ת עובר/ת לטופס הפנייה שבאזור האישי (שם נשמרת כל ההתכתבות), חוץ מצפייה מהעורך (?preview)
 
-const EMPTY = { name: '', email: '', phone: '', body: '', website: '' };
+// body: null – עוד לא נגעו בתיבה: בנושא "מוסדות וקבוצות" מחכה בה נוסח מוכן להשלמה (contact.quote)
+const EMPTY = { name: '', email: '', phone: '', body: null, website: '' };
 
 // "{email}" בטקסט אחרי השליחה → המייל, בכיוון שמאל-לימין
 function withEmail(text, email) {
@@ -53,16 +54,21 @@ export default function PublicContact({ c }) {
   const limits = { maxFiles: cfg?.max_files || 3, maxSize: cfg?.max_size || 5 * 1024 * 1024 };
   const changeFiles = (v) => { setFiles(v); setError(''); };
 
+  const template = current === 'org' ? c.t('contact.quote') : '';
+  const body = form.body ?? template;
+  const hint = current === 'org' ? c.t('contact.quote', 'hint') : '';
+
   const submit = async (e) => {
     e.preventDefault();
     if (busy || !cfg) return;
+    if (template && body.trim() === template.trim()) { setError(hint || 'נא להשלים את הפרטים בהודעה'); return; }
     setError('');
     setBusy(true);
     try {
       // מילוי מהיר מאוד (השלמה אוטומטית) – מחכים בשקט את מה שחסר עד 3 השניות, במקום הודעת "מהר מדי"
       const wait = cfg.at + 3300 - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      await api('/api/public/contact', { method: 'POST', body: messagePayload({ ...form, topic: current, token: cfg.token }, files) });
+      await api('/api/public/contact', { method: 'POST', body: messagePayload({ ...form, body, topic: current, token: cfg.token }, files) });
       setSentTo(form.email.trim());
       setForm(EMPTY);
       setFiles([]);
@@ -121,7 +127,8 @@ export default function PublicContact({ c }) {
             </div>
             <div className="ln-field">
               <label htmlFor="cf-body">ההודעה <span className="ln-req" aria-hidden="true">*</span></label>
-              <textarea id="cf-body" rows={6} required maxLength={5000} value={form.body} onChange={set('body')} placeholder={c.t('contact.hints', current)} />
+              {hint && <p className="ln-field-hint" id="cf-hint">{hint}</p>}
+              <textarea id="cf-body" aria-describedby={hint ? 'cf-hint' : undefined} rows={6} required maxLength={5000} value={body} onChange={set('body')} placeholder={c.t('contact.hints', current)} />
             </div>
             <div className="ln-field">
               <FilePicker value={files} onChange={changeFiles} onError={setError} label={c.t('contact.form', 'files')} {...limits} note={`עד ${limits.maxFiles} תמונות או קובצי PDF, עד ${Math.round(limits.maxSize / 1024 / 1024)}MB לקובץ`} />

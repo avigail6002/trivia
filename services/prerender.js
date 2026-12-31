@@ -76,7 +76,7 @@ const PAGE = {
   promo: (c) => sec('promo', `<h1 class="ln-h2 ln-page-title">${esc(c.t('promo.title'))}</h1>`, lead(c, 'promo.lead')
     + `<ul>${require('./promos').home().map((p) => `<li><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p>${p.games ? `<ul>${p.games.map((g) => `<li><b>${esc(g.title)}</b> ${esc(g.text)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>`),
   faq: (c) => sec('faq', `<h1 class="ln-h2 ln-page-title">${esc(c.t('faq.title'))}</h1>`,
-    `<div class="ln-faq">${c.items('faq', 'q').map((k) => `<div class="ln-faq-item"><h2 class="ln-faq-q">${esc(c.t(k, 'q'))}</h2><p>${esc(c.t(k, 'a'))}</p></div>`).join('')}</div>`, true),
+    `<div class="ln-faq">${c.items('faq', 'q').map((k) => `<div class="ln-faq-item"><h2 class="ln-faq-q">${esc(c.t(k, 'q'))}</h2><p>${blog.inlineHtml(c.t(k, 'a'))}</p></div>`).join('')}</div>`, true),
   pricing: (c) => sec('pricing', `<h1 class="ln-h2 ln-page-title">${esc(c.t('pricing.title'))}</h1>`, lead(c, 'pricing.lead') + (c.show('pricing.note') ? `<p class="ln-small">${esc(c.t('pricing.note'))}</p>` : '')),
   contact: (c) => sec('contact', `<h1 class="ln-h2 ln-page-title">${esc(c.t('contact.title'))}</h1>`, lead(c, 'contact.lead')),
 };

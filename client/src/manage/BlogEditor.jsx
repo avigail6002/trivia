@@ -401,7 +401,7 @@ export function BlogPostEditor() {
         <h2 id="be-secs">פרקים</h2>
         <p className="hint">
           כל פרק = כותרת (H2) ובלוקים של תוכן. בתוך הטקסט: <code>**מודגש**</code> ו-<code>[טקסט הקישור](/how-it-works)</code> –
-          קישור שמתחיל ב-/ הוא קישור פנימי באתר.
+          קישור שמתחיל ב-/ הוא קישור פנימי באתר. פסקה שיש בה רק קישור פנימי אחד מוצגת ככפתור.
         </p>
         {form.sections.map((s, si) => (
           <fieldset key={s._k} className="be-section">

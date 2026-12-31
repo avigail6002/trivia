@@ -5,15 +5,33 @@ const blog = require('./blogStore');
 
 const KEY = 'org_article_seed';
 
+const { QUOTE_PATH } = require('../shared/blogMarkup.mjs');
+
+// פעם אחת, במאמר שכבר נכנס: כפתורי "להצעת מחיר" בסוף הפרקים שלהם, בלי לגעת בשאר הטקסט (אולי כבר נערך)
+function addQuote(a) {
+  const isButton = (b) => b.p?.endsWith(`](${QUOTE_PATH})`) && b.p.startsWith('[');
+  const post = blog.bySlug(a.slug, { all: true });
+  if (post) {
+    const sections = post.sections.map((s) => {
+      const button = a.sections.find((x) => x.id === s.id)?.blocks.find(isButton);
+      const blocks = s.blocks.map((b) => (b.p ? { p: b.p.replaceAll('](/contact)', `](${QUOTE_PATH})`) } : b));
+      return { ...s, blocks: button && !blocks.some(isButton) ? [...blocks, button] : blocks };
+    });
+    blog.update(post.id, { ...post, sections });
+  }
+  settings.setJson(KEY, { done: true, quote: true });
+}
+
 function run() {
-  if (settings.getJson(KEY, null)) return;
   const a = require('../shared/org-article.json');
+  const done = settings.getJson(KEY, null);
+  if (done) { if (!done.quote) addQuote(a); return; }
   require('./game').tx(() => {
     if (!blog.bySlug(a.slug, { all: true })) {
       const post = blog.create({ ...a, status: 'published' });
       blog.setImage(post.id, { url: `/blog-covers/${a.slug}.jpg`, width: 1200, height: 630 });
     }
-    settings.setJson(KEY, { done: true });
+    settings.setJson(KEY, { done: true, quote: true });
   });
 }
 

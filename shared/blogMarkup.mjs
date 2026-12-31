@@ -25,6 +25,15 @@ export function inline(text) {
   return out;
 }
 
+// פסקה שכולה קישור פנימי אחד מוצגת ככפתור: מחזיר את הקישור, או null
+export function buttonOf(text) {
+  const [a, ...rest] = inline(String(text ?? '').trim());
+  return a?.internal && !rest.length ? a : null;
+}
+
+// הפנייה להצעת מחיר למוסדות (הטופס נפתח עם נוסח מוכן)
+export const QUOTE_PATH = '/contact?topic=org';
+
 // הטקסט בלי הסימון (לתיאורים, לנתונים המובנים ולספירת המילים)
 export const plain = (text) => inline(text).map((p) => p.v).join('');
 

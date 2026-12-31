@@ -62,7 +62,7 @@ function showPricing(content = get()) {
 // לאן מובילה הפרסומת למוסדות. מאמר שהוסר או חזר לטיוטה – לדף צור קשר, כדי שהפרסומת לא תוביל לדף שלא קיים
 function orgTarget(content) {
   const to = content.text['org.ad.to'] ?? FIELDS.get('org.ad.to').text;
-  return to.startsWith('/blog/') && !require('./blogStore').bySlug(to.slice(6)) ? '/contact' : to;
+  return to.startsWith('/blog/') && !require('./blogStore').bySlug(to.slice(6)) ? '/contact?topic=org' : to;
 }
 
 // למבקרים בדף הנחיתה: השינויים, האם להציג את החבילות, ומספר המשתתפים בניסיון (0 = בלי כרטיס הניסיון)

@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { inline } from '../../../shared/blogMarkup.mjs';
+import { QUOTE_PATH, buttonOf } from '../../../shared/blogMarkup.mjs';
+import Rich from '../components/Rich.jsx';
 import { prefetchPublic, usePublicData } from '../boot.js';
 import SiteHeader, { SiteFooter, useLanding } from './SiteHeader.jsx';
 import { PromoCard } from './Promo.jsx';
@@ -19,15 +20,9 @@ const AUTHOR = 'צוות 7-בום';
 
 const dateHe = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
 
-function Rich({ text }) {
-  return inline(text).map((p, i) => {
-    if (p.t === 'b') return <strong key={i}>{p.v}</strong>;
-    if (p.t === 'a') return p.internal ? <Link key={i} to={p.href}>{p.v}</Link> : <a key={i} href={p.href} rel="noopener">{p.v}</a>;
-    return <Fragment key={i}>{p.v}</Fragment>;
-  });
-}
-
 function Block({ b }) {
+  const button = b.p && buttonOf(b.p);
+  if (button) return <p className="ln-blog-go"><Link to={button.href} className="ln-btn ln-btn-primary">{button.v}</Link></p>;
   if (b.p) return <p><Rich text={b.p} /></p>;
   if (b.ul) return <ul>{b.ul.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul>;
   if (b.ol) return <ol>{b.ol.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ol>;
@@ -110,6 +105,20 @@ function BlogIndex({ data }) {
   );
 }
 
+// הקריאה לפעולה בסוף המאמר. quote – מאמר שמזמין להצעת מחיר (יש בו קישור לטופס המוסדות)
+function BottomCta({ quote }) {
+  return (
+    <aside className="ln-blog-cta" aria-labelledby="blog-cta-h">
+      <h2 id="blog-cta-h">{quote ? 'רוצים משחק כזה אצלכם?' : 'רוצים לנסות במשחק הבא שלכם?'}</h2>
+      <p>{quote ? 'כתבו לנו את שם המוסד, כמה משתתפים בערך ומתי האירוע, ונחזור אליכם עם הצעה.' : 'נרשמים בחינם, בונים משחק בכמה דקות, וכל המשתתפים עונים מהטלפון.'}</p>
+      <div className="ln-cta">
+        {quote ? <Link to={QUOTE_PATH} className="ln-btn ln-btn-primary">לקבלת הצעת מחיר</Link> : <Link to="/signup" className="ln-btn ln-btn-primary">להרשמה חינם</Link>}
+        <Link to="/boom" className="ln-btn ln-btn-ghost">לצפייה בהדגמה</Link>
+      </div>
+    </aside>
+  );
+}
+
 function BlogArticle({ a, all }) {
   usePageMeta(a.metaTitle || a.title, a.description, `/blog/${a.slug}`);
   const bySlug = new Map((all?.posts || []).map((p) => [p.slug, p]));
@@ -170,14 +179,7 @@ function BlogArticle({ a, all }) {
         )}
       </article>
 
-      <aside className="ln-blog-cta" aria-labelledby="blog-cta-h">
-        <h2 id="blog-cta-h">רוצים לנסות במשחק הבא שלכם?</h2>
-        <p>נרשמים בחינם, בונים משחק בכמה דקות, וכל המשתתפים עונים מהטלפון.</p>
-        <div className="ln-cta">
-          <Link to="/signup" className="ln-btn ln-btn-primary">להרשמה חינם</Link>
-          <Link to="/boom" className="ln-btn ln-btn-ghost">לצפייה בהדגמה</Link>
-        </div>
-      </aside>
+      <BottomCta quote={JSON.stringify(a.sections).includes(QUOTE_PATH)} />
 
       {related.length > 0 && (
         <aside className="ln-blog-related" aria-labelledby="related-h">

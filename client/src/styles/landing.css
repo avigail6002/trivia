@@ -471,6 +471,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-opt { font-weight: 400; color: var(--ln-muted); font-size: .9em; }
 .ln-req-note { margin: 0; font-size: .9rem; color: var(--ln-muted); }
 .ln-hint { margin: 0; font-size: .9rem; color: var(--ln-muted); }
+.ln-field .ln-field-hint { margin: 0 0 .4rem; color: var(--ln-muted); font-size: .98rem; }
 .ln-contact-form > .ln-btn { justify-self: start; min-width: 160px; }
 @media (max-width: 600px) { .ln-contact-form > .ln-btn { justify-self: stretch; min-height: 48px; } }
 .ln-contact-privacy { text-align: start; }
@@ -861,6 +862,7 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-blog-cta h2 { font-size: 1.5rem; color: #fff; }
 .ln-blog-cta p { margin: .5rem 0 1rem; }
 .ln-root .ln-blog-cta .ln-btn-ghost { color: var(--ln-cream); }
+.ln-blog-go { margin: 1.4rem 0; }
 .ln-blog-related { margin-top: 2.6rem; }
 .ln-blog-cover { margin: 0 0 1.4rem; }
 .ln-blog-cover img { display: block; width: 100%; height: auto; border-radius: var(--ln-radius); box-shadow: var(--ln-shadow); }
@@ -1106,16 +1108,17 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 @media (max-width: 600px) { .ln-root .ln-fab { left: 14px; bottom: 14px; width: 46px; height: 46px; } }
 @media (prefers-reduced-motion: reduce) { .ln-root .ln-fab, .ln-fab span { transition: none; } }
 
-/* פרסומת צד: באנר גבוה וצר, באמצע גובה המסך (Promo.jsx – PromoSide) */
-.pr-ad { position: fixed; z-index: 39; right: 14px; top: calc(50% + 33px); translate: 0 -50%; width: clamp(144px, calc((100vw - 1152px) / 2 - 24px), 190px); height: clamp(380px, 76vh, 680px); transition: transform .45s cubic-bezier(.2, .8, .3, 1); animation: pr-ad-in .8s 1s cubic-bezier(.2, .9, .3, 1.1) both; }
-.ln-root .pr-ad :is(a, .pr-ad-box) {
+/* שני הבאנרים (מימין ומשמאל) באותו גובה בדיוק: מתחת לסרגל העליון ומעל כפתור "דברו איתנו" שבפינה, והכפתורים שלהם באותו קו.
+   פרסומת צד: באנר גבוה וצר, באמצע גובה המסך (Promo.jsx – PromoSide) */
+.pr-ad { position: fixed; z-index: 39; right: 14px; top: 50%; translate: 0 -50%; width: clamp(144px, calc((100vw - 1152px) / 2 - 24px), 190px); height: clamp(340px, calc(100vh - 230px), 680px); transition: transform .45s cubic-bezier(.2, .8, .3, 1); animation: pr-ad-in .8s 1s cubic-bezier(.2, .9, .3, 1.1) both; }
+.ln-root .pr-ad .pr-ad-box {
   position: relative; display: flex; justify-content: center; height: 100%; overflow: hidden; border-radius: 16px; color: #fff; text-align: center; text-decoration: none;
   border: 2px solid transparent; background: linear-gradient(#0E1A30, #0E1A30) padding-box, linear-gradient(180deg, #4FB3E8, #9CCFF0 30%, #FFB02A 65%, #FF5A0A) border-box; box-shadow: 0 16px 38px rgba(8, 14, 28, .34);
 }
 .pr-ad-slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility 0s .9s; }
 .pr-ad-slide.is-on { opacity: 1; visibility: visible; transition: opacity .9s ease, visibility 0s; }
 /* התמונה: הגובה לפי --z (ואף פעם לא צרה מהפרסומת), והנקודה (--x, --y) במרכז, בלי לחרוג מהקצה (components/AdPhoto.jsx) */
-.ad-photo { position: absolute; inset: 0 0 140px; overflow: hidden; container-type: size; scale: 1.07; transition: scale 6s ease-out; }
+.ad-photo { position: absolute; inset: 0 0 154px; overflow: hidden; container-type: size; scale: 1.07; transition: scale 6s ease-out; }
 .pr-ad-slide.is-on .ad-photo { scale: 1; }
 .ad-photo img { position: absolute; max-width: none; }
 .ad-photo-main { --h: max(var(--z) * 100cqh, 100cqw / var(--r)); --w: calc(var(--h) * var(--r)); width: var(--w); height: var(--h); left: clamp(min(0px, 100cqw - var(--w)), 50cqw - var(--x) * var(--w), max(0px, 100cqw - var(--w))); top: clamp(min(0px, 100cqh - var(--h)), 50cqh - var(--y) * var(--h), max(0px, 100cqh - var(--h))); }
@@ -1123,32 +1126,32 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ad-photo-back { position: absolute; inset: -60px -60px 50%; background: 50% 0 / 200% 1600% no-repeat; filter: blur(30px); }
 .ad-photo-back.is-low { inset: 50% -60px -60px; background-position: 50% 100%; }
 .ad-photo.is-none img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.pr-ad-slide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent calc(100% - 330px), rgba(14, 26, 48, .7) calc(100% - 205px), #0E1A30 calc(100% - 141px)); }
-.pr-ad-body { position: absolute; z-index: 2; inset: auto 0 84px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .3rem; padding: 0 .4rem; line-height: 1.25; translate: 0 10px; transition: translate .9s cubic-bezier(.2, .8, .3, 1); }
+.pr-ad-slide::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent calc(100% - 344px), rgba(14, 26, 48, .7) calc(100% - 219px), #0E1A30 calc(100% - 155px)); }
+.pr-ad-body { position: absolute; z-index: 2; inset: auto 0 98px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .3rem; padding: 0 .4rem; line-height: 1.25; translate: 0 10px; transition: translate .9s cubic-bezier(.2, .8, .3, 1); }
 .is-on .pr-ad-body { translate: 0; }
 .pr-ad small { padding: .1rem .7rem; border-radius: 99px; background: #FFC247; color: #331300; font-weight: 800; font-size: .88rem; }
 .pr-ad b { font: 900 clamp(1.4rem, 1.7vw, 1.85rem)/1.08 var(--ln-head); text-wrap: balance; }
 .pr-ad-text { font-size: .98rem; color: #DCE4EF; text-wrap: balance; }
-.pr-ad-go { position: absolute; z-index: 3; bottom: 34px; padding: .42rem .8rem; border-radius: 99px; background: linear-gradient(100deg, #F2C14E, #FF8A1F); color: #2A1000; font: 800 .96rem var(--ln-head); white-space: nowrap; }
-.pr-ad-dots { position: absolute; z-index: 3; inset: auto 0 4px; display: flex; justify-content: center; }
+.pr-ad-go { position: absolute; z-index: 3; bottom: 48px; padding: .42rem .8rem; border-radius: 99px; background: linear-gradient(100deg, #F2C14E, #FF8A1F); color: #2A1000; font: 800 .96rem var(--ln-head); white-space: nowrap; }
+.pr-ad-dots { position: absolute; z-index: 3; inset: auto 0 14px; display: flex; justify-content: center; }
 .pr-ad-dots button { position: relative; width: 22px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pr-ad-dots button::before { content: ''; position: absolute; top: 9px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 9px; background: rgba(255, 255, 255, .45); transition: width .4s, margin .4s, background .3s; }
 .pr-ad-dots [aria-current]::before { width: 18px; margin-left: -9px; background: linear-gradient(270deg, #FF8A1F, #FFC247); }
 .pr-ad-x { position: absolute; z-index: 3; top: 10px; left: 10px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(14, 23, 41, .72); color: #fff; font-size: 12px; line-height: 1; cursor: pointer; }
 .pr-ad-x::after { content: ''; position: absolute; inset: -9px; }
 .pr-ad-x:hover { background: #0E1729; }
-@media (hover: hover) { .pr-ad a:hover .pr-ad-go { filter: brightness(1.07); } }
+@media (hover: hover) { :is(.pr-ad a:hover .pr-ad-go, a.pr-ad-go:hover) { filter: brightness(1.07); } }
 @keyframes pr-ad-in { from { opacity: 0; transform: translateX(130%); } }
 /* אין מקום לצד התוכן: אחרי הגלילה נשאר רק קצה הבאנר, ומעבר עכבר או פוקוס מחזירים אותו */
 @media (min-width: 761px) and (max-width: 1459px) {
   .pr-ad.is-down::before { content: ""; position: absolute; inset: 0 -30px 0 0; }   /* העכבר בקצה המסך: הפרסומת נשארת פתוחה */
   .pr-ad.is-down:not(:hover, :focus-within) { transform: translateX(calc(100% - 18px)); }
-  .pr-ad.is-down:not(:hover, :focus-within) :is(.pr-ad-x, .pr-ad-dots, .pr-ad-body, .pr-ad-go) { opacity: 0; }
+  .pr-ad.is-down:not(:hover, :focus-within) :is(.pr-ad-x, .pr-ad-dots, .pr-ad-body, .pr-ad-go, .pr-ad-more) { opacity: 0; }
 }
 @media (max-width: 760px) {
   .pr-ad:not(.is-demo) { top: auto; translate: none; right: 14px; bottom: 14px; width: min(270px, calc(100vw - 96px)); height: 62px; }
   .pr-ad:not(.is-demo) .pr-ad-slide { display: flex; text-align: start; }
-  .pr-ad:not(.is-demo) .pr-ad-slide::after, .pr-ad:not(.is-demo) :is(.pr-ad-text, .pr-ad-go) { display: none; }
+  .pr-ad:not(.is-demo) .pr-ad-slide::after, .pr-ad:not(.is-demo) :is(.pr-ad-text, .pr-ad-go, .pr-ad-more) { display: none; }
   .pr-ad:not(.is-demo) .ad-photo { position: relative; inset: auto; flex: none; width: 66px; height: 100%; scale: none; }
   .pr-ad:not(.is-demo) .ad-photo-main { --h: max(var(--z) * 100cqh, 100cqh, 100cqw / var(--r)); mask: none; -webkit-mask: none; }
   .pr-ad:not(.is-demo) .pr-ad-body { position: static; flex: 1; min-width: 0; align-content: center; justify-items: start; gap: .05rem; padding: 0 .7rem; padding-inline-end: 2.2rem; }
@@ -1160,15 +1163,18 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
   .pr-ad:not(.is-demo) .pr-ad-dots [aria-current]::before { width: 11px; margin-left: -5.5px; }
   .pr-ad:not(.is-demo) .pr-ad-x { top: 50%; left: 8px; width: 24px; height: 24px; translate: 0 -50%; background: rgba(255, 255, 255, .16); font-size: 11px; }
 }
-/* הבאנר למוסדות: אותו באנר, בצד שמאל, ומעל כפתור "דברו איתנו" שבפינה */
-.pr-ad.is-left { right: auto; left: 14px; height: clamp(340px, calc(100vh - 262px), 680px); top: calc(50% - 6px); animation-name: pr-ad-in-left; }
+/* הבאנר למוסדות: אותו באנר, בצד שמאל */
+.pr-ad.is-left { right: auto; left: 14px; animation-name: pr-ad-in-left; }
 @keyframes pr-ad-in-left { from { opacity: 0; transform: translateX(-130%); } }
 @media (min-width: 761px) and (max-width: 1459px) {
   .pr-ad.is-left.is-down::before { inset: 0 0 0 -30px; }
   .pr-ad.is-left.is-down:not(:hover, :focus-within) { transform: translateX(calc(-100% + 18px)); }
 }
-.org-art { position: absolute; inset: 0 0 140px; width: 100%; height: calc(100% - 140px); }
-@media (max-width: 760px) { .pr-ad:not(.is-demo) .org-art { position: relative; inset: auto; flex: none; width: 66px; height: 100%; }
+/* שני כפתורים: "להצעת מחיר" ומתחתיו "לפרטים" */
+.pr-ad .pr-ad-go.is-quote { bottom: 50px; left: 50%; translate: -50%; color: #2A1000; text-decoration: none; }
+.pr-ad-more { position: absolute; z-index: 3; bottom: 17px; font-size: .95rem; font-weight: 700; color: #FFD78A; text-decoration: underline; text-underline-offset: 3px; }
+.org-art { overflow: visible; position: absolute; inset: 0 0 154px; width: 100%; height: calc(100% - 154px); }
+@media (max-width: 760px) { .pr-ad:not(.is-demo) .org-art { position: relative; inset: auto; flex: none; align-self: center; width: 66px; height: 139px; margin-top: -40px; overflow: hidden; }
   .pr-ad:not(.is-demo) .is-org b { font-size: .98rem; line-height: 1.12; white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .pr-ad, .pr-ad * { animation: none !important; transition: none !important; } }
 @media print { .pr-ad { display: none; } }

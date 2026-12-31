@@ -9,6 +9,7 @@ const blog = require('./blog');
 const prerender = require('./prerender');
 const products = require('./products');
 const { isArea } = require('./sitePaths');
+const { plain } = require('../shared/blogMarkup.mjs');
 
 const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility': 'accessibility' };
 // דפי הכניסה: כותרת משלהם, אבל לא לאינדקס (אין בהם תוכן לחיפוש) – הקישורים מהם כן נסרקים
@@ -63,7 +64,7 @@ function headFor(pathname, base = '') {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
         mainEntity: c.items('faq', 'q').map((k) => ({
-          '@type': 'Question', name: c.t(k, 'q'), acceptedAnswer: { '@type': 'Answer', text: c.t(k, 'a') },
+          '@type': 'Question', name: c.t(k, 'q'), acceptedAnswer: { '@type': 'Answer', text: plain(c.t(k, 'a')) },
         })),
       };
     }

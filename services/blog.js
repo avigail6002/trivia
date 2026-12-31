@@ -3,7 +3,7 @@
 // המאמר עצמו (בתוך #root – הריאקט מחליף אותו כשהוא עולה, עם אותו תוכן: client/src/pages/Blog.jsx),
 // ונתונים מובנים: BlogPosting + BreadcrumbList + FAQPage למאמר, Blog + ItemList לרשימה
 const store = require('./blogStore');
-const { inline, plain, blockTexts } = require('../shared/blogMarkup.mjs');
+const { buttonOf, inline, plain, blockTexts } = require('../shared/blogMarkup.mjs');
 
 const SITE_NAME = '7-בום';
 const AUTHOR = 'צוות 7-בום';
@@ -133,6 +133,8 @@ const inlineHtml = (text) => inline(text).map((p) => {
 }).join('');
 
 function blockHtml(b) {
+  const button = b.p && buttonOf(b.p);
+  if (button) return `<p class="ln-blog-go"><a href="${esc(button.href)}" class="ln-btn ln-btn-primary">${esc(button.v)}</a></p>`;
   if (b.p) return `<p>${inlineHtml(b.p)}</p>`;
   if (b.ul) return `<ul>${b.ul.map((t) => `<li>${inlineHtml(t)}</li>`).join('')}</ul>`;
   if (b.ol) return `<ol>${b.ol.map((t) => `<li>${inlineHtml(t)}</li>`).join('')}</ol>`;
@@ -199,4 +201,4 @@ function sitemapEntries() {
   return [{ path: '/blog', lastmod: newest }, ...items.map((a) => ({ path: `/blog/${a.slug}`, lastmod: a.updated || a.published }))];
 }
 
-module.exports = { list, get, index, route, headFor, innerHtml, sitemapEntries, orgNode };
+module.exports = { inlineHtml, list, get, index, route, headFor, innerHtml, sitemapEntries, orgNode };
