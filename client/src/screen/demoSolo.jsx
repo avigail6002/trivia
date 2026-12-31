@@ -20,7 +20,7 @@ function readCfg() {
   return { boom, fin };
 }
 
-function buildWorld(cfg) {
+export function buildSolo(cfg) {
   const R = mulberry32(cfg.fin * 131 + 17);
   const base = makePlayers(N);
   // ניקוד הפרק: מדורג; שחקני הגמר – המובילים, השאר הודחו בשאלות
@@ -37,7 +37,7 @@ function buildWorld(cfg) {
   return { cfg, players, finalists, bm, steps };
 }
 
-function buildSnapshot(world, stepIdx, stepAt, now, { lb, pausedAt }) {
+export function soloSnapshot(world, stepIdx, stepAt, now, { lb, pausedAt }) {
   const step = world.steps[stepIdx];
   const { bm, cfg } = world;
   const fin = new Set(world.finalists);
@@ -72,8 +72,8 @@ function buildSnapshot(world, stepIdx, stepAt, now, { lb, pausedAt }) {
 
 export function useSoloDemo() {
   const [cfg, setCfgState] = useState(readCfg);
-  const world = useMemo(() => buildWorld(cfg), [cfg]);
-  const demo = useTimeline(world, buildSnapshot);
+  const world = useMemo(() => buildSolo(cfg), [cfg]);
+  const demo = useTimeline(world, soloSnapshot);
   const setCfg = useCallback((patch) => {
     setCfgState((c) => { const n = { ...c, ...patch }; writeParams(n); return n; });
     demo.go(0);

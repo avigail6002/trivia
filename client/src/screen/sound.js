@@ -1,4 +1,6 @@
-// צלילים מסונתזים בדפדפן (Web Audio) – ללא קבצי שמע.
+import { LOOPS, LOOP_AT, clip, loadClips } from './clips.js';
+
+// צלילי המסך: רובם מסונתזים בדפדפן (Web Audio), וכמה הקלטות קצרות (clips.js) באותו סולם ובאותו הד.
 // ההקשר נוצר רק אחרי לחיצה/הקשה ראשונה (מדיניות הדפדפנים).
 let ctx = null;
 let master = null;
@@ -27,6 +29,7 @@ function ensure() {
   verb.connect(comp);
   comp.connect(ctx.destination);
   ctx.onstatechange = emit;
+  loadClips(ctx, () => applyMusic());
   return ctx;
 }
 
@@ -103,15 +106,66 @@ function thump(t = 0, f = 120, gain = 0.45) {
 }
 
 // צליל רקע מסונן (דרון / מתח)
-function pad({ f, t = 0, dur = 2, gain = 0.05, lp = 300, lp2, attack = 0.8 }) {
+function pad({ f, t = 0, dur = 2, gain = 0.05, lp = 300, lp2, attack = 0.8, out = master }) {
   const t0 = ctx.currentTime + t;
   const fl = ctx.createBiquadFilter();
   fl.type = 'lowpass';
   fl.frequency.setValueAtTime(lp, t0);
   if (lp2) fl.frequency.exponentialRampToValueAtTime(lp2, t0 + dur);
-  fl.connect(master);
+  fl.connect(out);
   tone({ type: 'sawtooth', f, t, dur, gain, attack, out: fl });
   tone({ type: 'sawtooth', f: f * 1.007, t, dur, gain: gain * 0.7, attack, out: fl });
+}
+
+// ---- הקלטות (clips.js) ----
+function playBuffer(name, { at = ctx.currentTime, gain = 1, rate = 1, loop = false, offset = 0, out = master } = {}) {
+  const src = ctx.createBufferSource();
+  src.buffer = clip(name);
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  src.connect(g);
+  g.connect(out);
+  if (loop) { src.loop = true; src.loopStart = LOOP_AT; src.loopEnd = LOOP_AT + LOOPS[name]; }
+  src.start(at, loop ? LOOP_AT + (offset % LOOPS[name]) : offset);
+  return { src, g };
+}
+// הקלטה במקום צליל מסונתז באותו שם. solo – כמה זמן (ms) מנגינת הרקע נסוגה לפניה · after – השהיה (שנ')
+const CLIP_CUES = {
+  timeup: { gain: 0.7 },
+  suspense: { gain: 0.5, after: 0.5, with: risingChord },   // כלי הקשת נכנסים מתוך הבאזר
+  fall: { gain: 0.75 },
+  fanfare: { gain: 0.7, solo: 5000 },
+};
+// השכבה של המשחק מתחת לכלי הקשת: סול7 שנבנה צליל אחר צליל, כמו בספירה 3-2-1, ונפתר לדו בחשיפה
+function risingChord(out) {
+  [[98, 0.5], [G4 / 2, 0.5], [B4 / 2, 1.3], [D5 / 2, 2.1], [F5 / 2, 2.8]].forEach(([f, t]) => {
+    pad({ f, t, dur: 4.6 - t, gain: 0.075, lp: 350, lp2: 2200, attack: 0.5, out });
+  });
+}
+let rising = null;                        // כלי הקשת העולים – נחתכים ברגע החשיפה
+function playCue(name) {
+  if (name === 'reveal' || name === 'suspense') stopRising();
+  const cue = CLIP_CUES[name];
+  if (!cue || !clip(name)) { SOUNDS[name]?.(); return; }
+  const played = playBuffer(name, { at: ctx.currentTime + (cue.after || 0), gain: cue.gain });
+  cue.with?.(played.g);
+  if (name === 'suspense') rising = played;
+  if (cue.solo) {
+    soloUntil = Date.now() + cue.solo;
+    applyMusic();
+    setTimeout(applyMusic, cue.solo + 50);
+  }
+}
+function stopRising() {
+  if (rising) fadeOut(rising, 0.05);
+  rising = null;
+}
+function fadeOut({ src, g }, tau) {
+  const t = ctx.currentTime;
+  g.gain.cancelScheduledValues(t);
+  g.gain.setTargetAtTime(0.0001, t, tau);
+  try { src.stop(t + tau * 6); } catch { /* כבר נעצר */ }
 }
 
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, E6 = 1318.5, G6 = 1568, B6 = 1975.5, G4 = 392;
@@ -309,6 +363,96 @@ function stopDrone() {
   d.g.gain.cancelScheduledValues(t);
   d.g.gain.setTargetAtTime(0.0001, t, 0.12);
   d.oscs.forEach((o) => o.stop(t + 0.8));
+}
+
+// ---- זמן מחשבה: שעון ומנגינת מתח נמוכה, לפי אורך זמן התשובה ----
+// הפעימות נספרות לאחור מסוף הזמן, כך שהן תמיד נופלות יחד עם המספר שמתחלף על המסך:
+// פעימה בשנייה ← שתיים (מחצית הזמן, לכל היותר 15 שניות) ← 3, 4 ו-6 בשניות האחרונות.
+// הכול על סול, ובארבע השניות האחרונות נבנה סול7 – שנפתר לדו בחשיפה (כמו בספירה 3-2-1 שלפני השאלה)
+export function thinkZones(limit) {
+  return { warm: Math.min(15, Math.ceil(limit / 2)), hot: Math.min(5, Math.max(2, Math.ceil(limit / 4))) };
+}
+export function beatsIn(sec, limit) {     // כמה פעימות בשנייה שבה מוצג המספר sec
+  const { warm, hot } = thinkZones(limit);
+  if (sec > warm) return 1;
+  if (sec > hot) return 2;
+  if (sec === 1) return 6;
+  return sec <= Math.ceil(hot / 2) ? 4 : 3;
+}
+const THINK_CHORD = { 4: 49, 3: 196, 2: 246.94, 1: 349.23 };   // סול · סול · סי · פה
+let thinker = null;                       // { end, limit, bed, bus, timer, sec, j, loops }
+
+function startThink(left, limit, bed) {
+  const now = ctx.currentTime;
+  const bus = ctx.createGain();
+  bus.gain.value = 1;
+  bus.connect(master);
+  thinker = { end: now + left, limit, bed, bus, sec: Math.ceil(left), j: 0, loops: [], timer: setInterval(thinkTick, 90) };
+  if (bed && clip('think')) {
+    const { hot } = thinkZones(limit);
+    const turn = Math.max(now, thinker.end - hot);              // כאן נכנסת הגרסה המהירה
+    if (turn > now) {
+      const slow = playBuffer('think', { gain: 0.0001, loop: true, out: bus });
+      slow.g.gain.exponentialRampToValueAtTime(0.3, now + Math.min(1.5, turn - now));
+      slow.g.gain.linearRampToValueAtTime(0.5, turn);
+      slow.g.gain.linearRampToValueAtTime(0.0001, turn + 0.4);
+      thinker.loops.push(slow);
+    }
+    const fast = playBuffer('thinkFast', { at: turn, gain: 0.0001, loop: true, out: bus });
+    fast.g.gain.setValueAtTime(0.0001, turn);
+    fast.g.gain.linearRampToValueAtTime(0.55, turn + 0.4);
+    thinker.loops.push(fast);
+  }
+  thinkTick();
+}
+function thinkTick() {
+  const th = thinker;
+  if (!th) return;
+  while (th.sec > 0) {
+    const n = beatsIn(th.sec, th.limit);
+    const at = th.end - th.sec + th.j / n;
+    if (at > ctx.currentTime + 0.3) return;
+    if (at >= ctx.currentTime - 0.02) thinkBeat(th, Math.max(at, ctx.currentTime), th.sec, th.j);
+    th.j += 1;
+    if (th.j >= n) { th.j = 0; th.sec -= 1; }
+  }
+}
+function thinkBeat(th, at, sec, j) {
+  const t = at - ctx.currentTime;
+  const { hot } = thinkZones(th.limit);
+  const p = 1 - Math.min(1, (sec - 1) / th.limit);               // 0 בתחילת הזמן ← 1 בסופו
+  const main = j === 0;
+  if (!muted) {
+    const gain = (main ? 0.34 : 0.2) * (0.55 + 0.65 * p);
+    if (clip('clock')) playBuffer('clock', { at, gain, rate: main ? 1 : 0.88, out: th.bus });
+    else tone({ type: 'square', f: main ? 1000 : 880, t, dur: 0.05, gain: gain * 0.3, out: th.bus });
+  }
+  if (!th.bed) return;
+  // בס פועם על סול – המסננת נפתחת ככל שהזמן אוזל
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 220 + 900 * p * p;
+  lp.connect(th.bus);
+  tone({ type: 'sawtooth', f: main ? 98 : 196, t, dur: main ? 0.32 : 0.16, gain: (main ? 0.075 : 0.045) * (0.5 + 0.7 * p), attack: 0.01, out: lp });
+  if (main && sec <= hot) tone({ f: 92, f2: 38, t, dur: 0.28, gain: 0.42, out: th.bus });
+  if (main && sec <= Math.min(4, hot) && THINK_CHORD[sec]) {
+    const f = THINK_CHORD[sec];
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 1500;
+    soft.connect(th.bus);
+    [f, f * 1.004].forEach((x) => tone({ type: 'sawtooth', f: x, t, dur: sec + 0.15, gain: 0.045, attack: 0.12, out: soft }));
+  }
+}
+function stopThink() {
+  if (!thinker) return;
+  const th = thinker;
+  thinker = null;
+  clearInterval(th.timer);
+  const t = ctx.currentTime;
+  th.bus.gain.setTargetAtTime(0.0001, t, 0.05);
+  th.loops.forEach(({ src }) => src.stop(t + 0.5));
+  setTimeout(() => th.bus.disconnect(), 700);
 }
 
 // ---- מוזיקת רקע: פסנתר חשמלי חם ורך, בס עדין ומקצב שקט (בלי תופים "פופיים") ----
@@ -511,37 +655,45 @@ function musicTick() {
     mus.step += 1;
   }
 }
+let soloUntil = 0;    // תרועת הניצחון מתנגנת – מנגינת הרקע נסוגה
 let ducked = false;   // מנגינת הרקע שותקת כשתשובה מתנגנת
+function endMusic(m) {
+  clearInterval(m.timer);
+  if (m.loop) m.loop.src.stop();
+  m.bus.disconnect();
+}
 function applyMusic() {
   if (!ctx || ctx.state !== 'running') return;
   const want = musicOn && musicLevel > 0 && !ducked;   // המנגינה נשלטת בנפרד מהצלילים
-  // החלפת סגנון (רגילה ↔ בום): המנגינה הקודמת דועכת והחדשה מתחילה מההתחלה
-  if (mus && want && mus.style !== musicStyle) {
+  // החלפת סגנון (רגילה ↔ בום): המנגינה הקודמת דועכת והחדשה מתחילה מההתחלה. מנגינת הבום המוקלטת מחליפה את המסונתזת כשנטענה
+  if (mus && want && (mus.style !== musicStyle || (mus.style === 'boom' && !mus.loop && clip('boomLoop')))) {
     const old = mus;
     mus = null;
     const t0 = ctx.currentTime;
     old.bus.gain.cancelScheduledValues(t0);
     old.bus.gain.setTargetAtTime(0.0001, t0, 0.25);
-    setTimeout(() => { clearInterval(old.timer); old.bus.disconnect(); }, 2000);
+    setTimeout(() => { endMusic(old); }, 2000);
   }
   if (want && !mus) {
     const bus = ctx.createGain();
     bus.gain.value = 0.0001;
     bus.connect(master);
     const s16 = 60 / (musicStyle === 'boom' ? BOOM_BPM : BPM) / 4;
-    mus = { bus, step: 0, next: ctx.currentTime + 0.1, timer: setInterval(musicTick, 90), style: musicStyle, s16 };
+    mus = { bus, step: 0, next: ctx.currentTime + 0.1, timer: null, loop: null, style: musicStyle, s16 };
+    if (musicStyle === 'boom' && clip('boomLoop')) mus.loop = playBuffer('boomLoop', { gain: 0.42, loop: true, out: bus });
+    else mus.timer = setInterval(musicTick, 90);
   }
   if (!mus) return;
   const t = ctx.currentTime;
   if (want) {
     mus.bus.gain.cancelScheduledValues(t);
-    mus.bus.gain.setTargetAtTime(0.6 * musicLevel, t, mus.style === 'boom' ? 0.15 : 0.6);
+    mus.bus.gain.setTargetAtTime(0.6 * musicLevel * (Date.now() < soloUntil ? 0.12 : 1), t, mus.style === 'boom' ? 0.15 : 0.6);
   } else {
     const m = mus;
     mus = null;
     m.bus.gain.cancelScheduledValues(t);
     m.bus.gain.setTargetAtTime(0.0001, t, 0.5);
-    setTimeout(() => { clearInterval(m.timer); m.bus.disconnect(); }, 3000);
+    setTimeout(() => { endMusic(m); }, 3000);
   }
 }
 
@@ -557,7 +709,7 @@ export const sound = {
   setMuted(m) {
     muted = m;
     try { localStorage.setItem('sx-muted', m ? '1' : '0'); } catch { /* ignore */ }
-    if (m && ctx) stopDrone();
+    if (m && ctx) { stopDrone(); stopRising(); }
     applyMusic();
     emit();
   },
@@ -589,7 +741,15 @@ export const sound = {
   subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
   play(name) {
     if (!ctx || muted || ctx.state !== 'running') return;
-    try { SOUNDS[name]?.(); } catch { /* ignore */ }
+    try { playCue(name); } catch { /* ignore */ }
+  },
+  // זמן מחשבה: כמה שניות נשארו מתוך כמה (null – עצירה). bed: false – רק השעון (כשיש וידאו או שמע בשאלה)
+  think(left, limit, { bed = true } = {}) {
+    if (left == null || left <= 0 || !limit || !ctx || ctx.state !== 'running') { if (ctx) stopThink(); return; }
+    const withBed = bed && musicOn;
+    if (thinker && Math.abs(thinker.end - (ctx.currentTime + left)) < 0.25 && thinker.limit === limit && thinker.bed === withBed) return;
+    stopThink();
+    if (withBed || !muted) startThink(left, limit, withBed);
   },
   // מתח רציף: level 0..1 (null = כיבוי). עולה בעוצמה ובבהירות ככל שהזמן אוזל
   tension(level) {

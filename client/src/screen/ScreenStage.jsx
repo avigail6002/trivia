@@ -92,7 +92,7 @@ export default function ScreenStage({ state, left, serverNow, demoBar, overlay, 
   if ((stage === 'show' && isBoomType(state.question?.type)) || state.squad?.view === 'pick') cardSeen.current.add(cardKey);
   const { intro: boomIntro, draw: boomDraw, endDraw } = useBoomIntro(state, scene, serverNow, cardSeen);
 
-  useCues(state, { scene, phase, phaseKey, left, rootRef, music: reel?.music !== false });
+  useCues(state, { scene, phase, phaseKey, left, serverNow, rootRef, music: reel?.music !== false });
   const timeUp = useTimeUp(state, scene);
   const goFx = useGoFlash(state);
   const preOn = PRE_STAGES.includes(stage) && (scene === 'intro' || scene === 'question');
@@ -346,7 +346,7 @@ function useBoomIntro(state, scene, serverNow, cardSeen) {
 }
 
 // צלילים לפי מעברים בין snapshots
-function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
+function useCues(state, { scene, phase, phaseKey, left, serverNow, rootRef, music }) {
   const shake = (kind = 'sx-shake-sm') => {
     const el = rootRef.current;
     if (!el) return;
@@ -398,7 +398,7 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     if (stage === 'closed' || stage === 'est_closed') {
       if (state.all_answered) sound.play('chime');   // כולם ענו לפני סוף הטיימר
       else { shake('sx-shake-lg'); sound.play('timeup'); }
-      sound.play('suspense'); sound.play('riser');
+      sound.play('suspense');
     }
     if (stage === 'idle' && scene === 'chapterIntro') sound.play('chapter');
     if (stage === 'media' || stage === 'media_after') sound.play('mediaIn');
@@ -412,28 +412,11 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
     if (state.avatarPick && was === false) sound.play('chime');
   }, [state.avatarPick]);
 
-  // הטיימר: מחצית הזמן – טיק כל שנייה; 10 אחרונות – דופק; 5 אחרונות – טיק חד + דופק חזק
   const limit = state.time_limit_sec || 0;
   const running = scene === 'question' && TIMED.includes(stage) && !state.paused;
-  useEffect(() => {
-    if (!running || left <= 0) return;
-    if (left > 5 && limit && left <= limit / 2) sound.play('tick');
-    if (left <= 10 && left > 5) sound.play('heartbeat');
-    if (left > 5) return;
-    sound.play(left <= 3 ? 'tickHi' : 'tick');
-    sound.play(left <= 3 ? 'heartbeatHard' : 'heartbeat');
-    if (left <= 3) shake('sx-shake-sm');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left, running]);
+  useEffect(() => { if (running && left > 0 && left <= 3) shake('sx-shake-sm'); }, [left, running]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // שכבת מתח רציפה בזמן שהשעון רץ
-  useEffect(() => {
-    if (!running || left <= 0) { sound.tension(null); return; }
-    sound.tension(limit ? 1 - left / limit : 0.5);
-  }, [running, left, limit]);
-  useEffect(() => () => sound.tension(null), []);
-
-  // מוזיקת רקע: מלאה בין השאלות, חלשה יותר כשהשעון רץ. בבום – מנגינה קצבית ודרמטית משלה,
+  // מוזיקת רקע: מלאה בין השאלות. כשהשעון רץ – מוזיקת החשיבה במקומה, ובמתח שלפני החשיפה – שקט. בבום – מנגינה קצבית ודרמטית משלה,
   // שנעצרת ברגע ההכרעה (מקום לפיצוץ ולתרועה). שקטה בזמן וידאו/אודיו של שאלה (כדי לא להתנגש בקול שלהם)
   const mkind = state.question?.media?.kind;
   const mediaSound = (mkind === 'video' || mkind === 'audio')
@@ -444,9 +427,18 @@ function useCues(state, { scene, phase, phaseKey, left, rootRef, music }) {
   const teamLive = scene === 'team' && (stage === 'show' || stage === 'team');
   const teamEnd = scene === 'team' && stage === 'team_end';
   const musicStyle = boomScene || teamLive ? 'boom' : 'calm';
-  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : teamLive ? 0.3 : teamEnd ? 0.2 : boomScene ? 0.8 : running ? 0.5 : 1;
+  const suspense = scene === 'question' && (['closed', 'est_closed'].includes(stage) || (stage === 'revealed' && phase === 0));
+  const musicLevel = mediaSound || boomDecided ? 0 : state.paused ? 0.3 : teamLive ? 0.3 : teamEnd ? 0.2 : boomScene ? 0.8 : running || suspense ? 0 : 1;
   useEffect(() => { if (music) sound.music(musicLevel, musicStyle); }, [musicLevel, musicStyle, music]);
   useEffect(() => () => { if (music) sound.music(0); }, [music]);
+
+  // זמן מחשבה: השעון והמנגינה נמדדים מול סוף הזמן האמיתי (left – כדי להתיישר בכל שנייה, גם אחרי הארכת זמן או פתיחת הצלילים)
+  useEffect(() => {
+    if (!running || left <= 0 || !state.opened_at) { sound.think(null); return; }
+    sound.think(limit - (serverNow() - state.opened_at) / 1000, limit, { bed: music && !mediaSound });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, left, limit, mediaSound, music, state.opened_at]);
+  useEffect(() => () => sound.think(null), []);
 
   // שלבי החשיפה
   useEffect(() => {

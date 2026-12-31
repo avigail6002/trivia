@@ -12,6 +12,7 @@ import { DRAW_SCENARIOS } from '../screen/demoDraw.jsx';
 import { TEAM_SCENARIOS } from '../screen/demoTeams.jsx';
 import { SQUAD_SCENARIOS } from '../screen/demoSquads.jsx';
 import { MODE_SCENARIOS, SOLO_SCENARIOS } from '../screen/demoSolo.jsx';
+import { SOUND_SCENARIOS } from '../screen/demoSound.jsx';
 import DemoHub from '../screen/DemoHub.jsx';
 import MinesDemo from '../screen/MinesDemo.jsx';
 import { useLeft } from '../screen/hooks.js';
@@ -23,8 +24,9 @@ import Loading from '../components/Loading.jsx';
 // /screen/demo-draw – הדמיית הגרלה (פרק בלי הדחות) · /screen/demo-teams – "אש נגד קרח" במסך החי (?per=2–60)
 // /screen/demo-squads – משחק קבוצות (2–12 קבוצות) · /screen/demo-solo – משחק יחידים עם שאלת סיום לבחירה · /screen/demos – כל ההדמיות
 // /screen/demo-modes?q=number|word&mode=boom|individual|team – שאלה אחת, שלושה אופנים (ציבורי: דף "השאלות המיוחדות" ו"איך זה נראה" בעורך)
+// /screen/demo-sound – ערב עם כל סוגי השאלות, לשמיעת הצלילים ברצף
 // /screen/demo-fireice(-word) – ניחוש קבוצתי (ניחוש אחד לשחקן, ממוצע הקבוצה) – אותה הדמיה, גם עם ‎#q= מהניהול
-const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS, ...MODE_SCENARIOS };
+const SCENARIOS = { ...BASE_SCENARIOS, ...DRAW_SCENARIOS, ...TEAM_SCENARIOS, ...SQUAD_SCENARIOS, ...SOLO_SCENARIOS, ...MODE_SCENARIOS, ...SOUND_SCENARIOS };
 // הדמיות התפיסה החדשה (יחידים / קבוצות מרובות) – כרגע למנהלת בלבד. הקישור: ניהול מערכת ← משחקים ← הדמיות מסך.
 // לא מחובר/ת – לדף הכניסה (ומשם חזרה לכאן); לקוח – לאזור האישי
 const ADMIN_DEMOS = new Set(['demos', 'demo-squads', 'demo-solo']);
