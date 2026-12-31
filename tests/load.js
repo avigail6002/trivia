@@ -4,7 +4,8 @@
 // בסוף: זמני תגובה, שגיאות, מעבד וזיכרון של השרת, ובדיקה במסד שכל תשובה נקלטה ושאף אחד לא נכנס למשחק של משפחה אחרת.
 //
 // לא חלק מ-npm test (לוקח כמה דקות). הפעלה:
-//   node tests/load.js [משפחות] [משתתפים למשפחה] [שאלות]       למשל: node tests/load.js 10 30 5
+//   node tests/load.js [משפחות] [משתתפים למשפחה] [שאלות] [teams]       למשל: node tests/load.js 10 30 5
+//   teams – משחק בקבוצות (אש וקרח): אירוע גדול אחד, למשל: node tests/load.js 1 300 6 teams
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,11 +15,12 @@ const { io } = require('socket.io-client');
 const FAMILIES = Number(process.argv[2]) || 10;
 const PLAYERS = Number(process.argv[3]) || 30;
 const QUESTIONS = Number(process.argv[4]) || 5;
+const TEAM_GAME = process.argv[5] === 'teams';
 const OPEN_SEC = 20;          // כמה זמן השאלה פתוחה לפני החשיפה
 const WAIT_SEC = 4;           // כמו ברירת המחדל בייצור (YEMOT_WAIT_SEC)
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3997;
+const PORT = Number(process.env.LOAD_PORT) || 3997;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-load-'));
 const DB_FILE = path.join(TMP, 't.db');
@@ -111,6 +113,11 @@ class Phone {
         await sleep(rnd(2000, 9000));
         await this.press(String(Math.floor(rnd(1, 200))));
         this.answered++;
+      } else if (v.startsWith('team_')) {
+        await sleep(rnd(1000, 7000));
+        const max = Number((this.last.match(/read=[^=]*=[^,]+,([^,]*,[^,]*)/) || [])[1]?.split(',')[1]) || 3;
+        await this.press(Array.from({ length: max }, () => Math.floor(rnd(1, 10))).join(''));
+        this.answered++;
       } else if (v.startsWith('boom_')) {
         await sleep(rnd(1000, 4000));
         await this.press(String(Math.floor(rnd(1000, 9999))));
@@ -191,18 +198,20 @@ async function setupFamily(i, admin, productId) {
   await admin.api('POST', `/api/admin/accounts/${accountId}/grant`, { product_id: productId, note: 'load' });
   const items = [];
   for (let q = 0; q < QUESTIONS; q++) {
-    const body = q % 3 === 2
+    const body = TEAM_GAME && q % 3 === 1
+      ? { text: `משפחה ${i} מילה ${q + 1}`, type: 'word', word: 'גחלת', decoys: 'שרמ', time_limit_sec: OPEN_SEC + 10 }
+      : q % 3 === 2
       ? { text: `משפחה ${i} שאלה מספרית ${q + 1}`, type: 'number', answer_value: 100, time_limit_sec: OPEN_SEC + 10 }
       : { text: `משפחה ${i} שאלה ${q + 1}`, type: 'choice', time_limit_sec: OPEN_SEC + 10,
         options: [{ text: 'א', percent: 100 }, { text: 'ב', percent: 40 }, { text: 'ג', percent: 0 }] };
     const r = await c.api('POST', '/api/questions', body);
-    items.push({ question_id: (r.question || r).id });
+    items.push({ question_id: (r.question || r).id, ...(TEAM_GAME ? { chapter: 1, ...(q % 3 ? { mode: 'team' } : {}) } : {}) });
   }
-  const g = await c.api('POST', '/api/games', { name: `ערב משפחה ${i}`, settings: { eliminated_mode: 'gallery' }, items });
+  const g = await c.api('POST', '/api/games', { name: `ערב משפחה ${i}`, settings: { eliminated_mode: 'gallery', ...(TEAM_GAME ? { teams: true } : {}) }, items });
   const gid = (g.game || g).id;
   await c.api('POST', `/api/games/${gid}/start`);
   const host = await c.api('GET', `/api/games/${gid}/host`);
-  return { i, c, gid, code: host.game.join_code, key: host.screen_key };
+  return { i, c, gid, code: host.game.join_code, key: host.screen_key, stages: [] };
 }
 
 async function hostEvening(f, stop) {
@@ -215,9 +224,12 @@ async function hostEvening(f, stop) {
   }
   await ctl('chapter');
   for (let q = 0; q < QUESTIONS; q++) {
-    await ctl('next');
+    // במשחק בקבוצות יש מסכי ביניים (חלוקה לקבוצות, סוף סבב): ממשיכים עד שהשאלה הבאה פתוחה
+    let s = await ctl('next');
+    for (let k = 0; TEAM_GAME && k < 6 && !['open', 'question', 'team'].includes(s.stage); k++) { f.stages.push(s.stage); await sleep(3000); s = await ctl('next'); }
+    f.stages.push(s.stage);
     await sleep(OPEN_SEC * 1000);
-    try { await ctl('reveal'); } catch (e) { f.err = e.message; }
+    try { await ctl('reveal'); } catch (e) { if (!TEAM_GAME || !/אין שאלה לחשיפה/.test(e.message)) f.err = e.message; }   // סבב קבוצתי נגמר לבד כשכולם ניחשו
     await sleep(6000);
   }
   f.done = true;
@@ -299,9 +311,14 @@ async function run() {
     const games = db.prepare('SELECT game_id FROM game_players WHERE player_id = ?').all(pl.id).map((r) => r.game_id);
     if (!games.includes(f.gid)) missingJoin++;
     if (games.some((g) => g !== f.gid)) wrongGame++;
-    const n = db.prepare(`SELECT COUNT(DISTINCT question_id) AS n FROM answers WHERE game_id = ? AND player_id = ? AND kind IN ('answer','gallery')`).get(f.gid, pl.id).n;
+    const n = db.prepare(`SELECT COUNT(DISTINCT question_id) AS n FROM answers WHERE game_id = ? AND player_id = ? AND kind IN ('answer','gallery','tguess')`).get(f.gid, pl.id).n;
     expected += QUESTIONS;
     missingAnswers += Math.max(0, QUESTIONS - n);
+  }
+  if (TEAM_GAME) {
+    console.log('שלבים:', families[0].stages.join(' ← '));
+    console.log('קבוצות:', JSON.stringify(db.prepare('SELECT team, COUNT(*) AS n FROM game_teams GROUP BY team').all()));
+    console.log('תשובות לפי שאלה:', JSON.stringify(db.prepare('SELECT q.type, a.kind, COUNT(DISTINCT a.player_id) AS players FROM answers a JOIN questions q ON q.id = a.question_id GROUP BY a.question_id, a.kind').all()));
   }
   const errLines = (child.log.match(/yemot error|Error:/g) || []).length;
 
@@ -332,7 +349,7 @@ async function run() {
 
 (async () => {
   let ok = false;
-  try { ok = await run(); } catch (err) { console.error(err); if (child) console.log(child.log.slice(-2000)); }
+  try { ok = await run(); } catch (err) { console.error(err); if (child) console.log(child.log.slice(-600)); }
   if (child) child.kill();
   await sleep(500);
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* נעול */ }
