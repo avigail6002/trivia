@@ -22,10 +22,10 @@ export const TOUR_SHOTS = [
 
 // ההדמיה למוסדות (/screen/reel?set=org, במאמר לבתי ספר ומוסדות). מה רואים בכל קטע – ב-OrgReel.jsx
 export const ORG_SHOTS = [
-  { id: 'lobby', icon: '👥', label: 'הקבוצות מתמלאות', dur: 5200 },
-  { id: 'ask', icon: '🔘', label: 'כל האולם עונה', dur: 6200 },
-  { id: 'reveal', icon: '📊', label: 'הניקוד לקבוצות', dur: 9000 },
-  { id: 'pick', icon: '⭐', label: 'הנציגים עולים', dur: 4400 },
-  { id: 'boom', icon: '💥', label: 'שאלת הבום', dur: 9600 },
-  { id: 'podium', icon: '🏆', label: 'הקבוצה המנצחת', dur: 6800 },
+  { id: 'lobby', icon: '👥', label: 'הצטרפות', dur: 5200 },
+  { id: 'ask', icon: '🔘', label: 'עונים', dur: 6200 },
+  { id: 'reveal', icon: '📊', label: 'ניקוד', dur: 9000 },
+  { id: 'pick', icon: '⭐', label: 'נציגים', dur: 4400 },
+  { id: 'boom', icon: '💥', label: 'בום', dur: 9600 },
+  { id: 'podium', icon: '🏆', label: 'ניצחון', dur: 6800 },
 ];

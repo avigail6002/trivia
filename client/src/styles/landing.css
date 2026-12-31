@@ -1224,6 +1224,12 @@ html:has(.ln-header) { scrollbar-gutter: stable; }
 .ln-reel-snd-t { font-size: .9rem; }
 .ln-blog .ln-reel { margin: 1.75rem 0; animation: none; }
 .ln-blog .ln-reel-kicker { color: var(--ln-navy); font-size: 1.15rem; }
+/* שמות הקטעים בשורה אחת גם בטלפון: בלי הסמלים, ובריווח קטן */
+@media (max-width: 600px) {
+  .is-light .ln-reel-shots { flex-wrap: nowrap; gap: .3rem; }
+  .is-light .ln-reel-shots button { padding: .4rem .5rem; font-size: .8rem; white-space: nowrap; }
+  .is-light .ln-reel-shots button > span { display: none; }
+}
 @media (max-width: 600px) { .ln-reel-top .ln-reel-snd { width: 2.3rem; padding: 0; justify-content: center; } .ln-reel-snd-t { display: none; } }
 /* דף המוסדות: ההדמיה נשענת על שני הרקעים, כמו בדף הבית */
 .ln-org #quote { scroll-margin-top: 4rem; }
