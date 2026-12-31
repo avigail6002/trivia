@@ -1518,7 +1518,10 @@ html.sx-html, html.sx-html body { background: #07080F; }
 .sx-lobby-count b { font-size: 4.2rem; line-height: 1; }
 .sx-lobby-empty { font-size: 3rem; }
 .sx-bubbles { gap: .9rem 1rem; padding: .6rem 2rem 0; }
-.sx-s-xs { --av: 3.2rem; } .sx-s-sm { --av: 4.2rem; } .sx-s-md { --av: 5rem; } .sx-s-lg { --av: 6rem; } .sx-s-xl { --av: 7.4rem; } .sx-s-xxl { --av: 10rem; }
+/* אולם גדול (מאות משתתפים): מצופפים, כדי שכולם ייכנסו מעל סרגל המנחה */
+.sx-bubbles:has(> .sx-s-xxs) { gap: .5rem .6rem; }
+.sx-bubbles:has(> .sx-s-tiny) { gap: .3rem .5rem; }
+.sx-s-tiny { --av: 2.6rem; } .sx-s-xxs { --av: 3.2rem; } .sx-s-xs { --av: 3.2rem; } .sx-s-sm { --av: 4.2rem; } .sx-s-md { --av: 5rem; } .sx-s-lg { --av: 6rem; } .sx-s-xl { --av: 7.4rem; } .sx-s-xxl { --av: 10rem; }
 .sx-tok-name { max-width: calc(var(--av) + 2.6rem); font-size: max(1.6rem, calc(var(--av) * .26)); line-height: 1.2; }
 .sx-tok:has(.sx-tok-name) { width: calc(var(--av) + 2.6rem); }
 
