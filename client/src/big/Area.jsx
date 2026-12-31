@@ -53,7 +53,7 @@ export default function Area() {
         <div>
           <p className="crumbs">{a.admin ? <Link to="/admin/big">מוסדות</Link> : <Link to="/games">משחקים</Link>} ‹</p>
           <h1>{a.name}</h1>
-          {!a.admin && <p className="subtitle">המשחקים שהוכנו עבורכם</p>}
+          {!a.admin && <p className="subtitle">המשחקים שהוכנו עבורכם. <Link to="/guide?for=org">איך זה עובד?</Link></p>}
         </div>
         {a.admin && (
           <div className="actions">
