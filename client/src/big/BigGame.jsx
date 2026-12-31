@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast.jsx';
 import GroupDisc from './GroupDisc.jsx';
 import GroupDialog from './GroupDialog.jsx';
 import Players from './Players.jsx';
+import Questions from './Questions.jsx';
 import Access from './Access.jsx';
 import './big.css';
 
@@ -83,13 +84,7 @@ export default function BigGame() {
         </section>
       )}
       {tab === 'players' && <Players game={g} locked={locked} by={by} setBy={setBy} onChange={setG} />}
-      {tab === 'questions' && (
-        <section className="card big-q">
-          <h2>{g.questions === 1 ? 'שאלה אחת במשחק' : g.questions ? `${g.questions} שאלות במשחק` : 'עוד אין שאלות במשחק'}</h2>
-          <p>בוחרים מהשאלות המוכנות או כותבים חדשות, ומסדרים בפרקים.</p>
-          <Link className="btn btn-primary" to={`/games/${g.id}/edit`}>{g.questions ? 'עריכת השאלות' : 'בחירת שאלות'}</Link>
-        </section>
-      )}
+      {tab === 'questions' && <Questions game={g} locked={locked} />}
 
       <GroupDialog gameId={g.id} group={edit} canRemove={g.groups.length > 2} onClose={() => setEdit(null)} onSaved={(v) => { setG(v); setEdit(null); toast('נשמר'); }} />
     </div>

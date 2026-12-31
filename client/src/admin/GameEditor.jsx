@@ -6,7 +6,7 @@ import FilterBar, { FilterPick } from '../components/FilterBar.jsx';
 import { normText, questionDiff } from './sameQuestion.js';
 import { optLabel } from './optLabel.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -229,6 +229,24 @@ export default function GameEditor({ pack = false }) {
   useEffect(() => {
     load().catch((e) => setError(e.message));
   }, [load]);
+  // כניסה מטאב השאלות של משחק מורחב: ‎?q – ישר לשאלה, ‎?start – ישר לשאלות המוכנות (ready) או לשאלה חדשה (new). פעם אחת בלבד
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const qid = Number(params.get('q'));
+    const start = params.get('start');
+    if (!loaded || (!qid && !start)) return;
+    if (start === 'new') setFormQ({});
+    if (start === 'ready') { setPoolSrc('ready'); setSheet(window.matchMedia('(max-width: 960px)').matches); }
+    const it = items.find((i) => i.question_id === qid);
+    if (it) {
+      setSelQid(qid);
+      setFlash(it.key);
+      setTimeout(() => setFlash((f) => (f === it.key ? null : f)), 900);
+      requestAnimationFrame(() => document.getElementById(`item-${it.key}`)?.scrollIntoView({ block: 'center' }));
+      if (it.question?.needs_edit) setFormQ(it.question);
+    }
+    setParams({}, { replace: true });
+  }, [loaded, params, items, setParams]);
   useEffect(() => { setCollapsed(new Set()); }, [id]); // משחק אחר – כל הפרקים פתוחים
 
   // ---------- גוף השמירה ----------
