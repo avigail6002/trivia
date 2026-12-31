@@ -1,5 +1,6 @@
 import { CountUp, useBox } from '../hooks.js';
 import { OwnLogo } from '../parts.jsx';
+import { squadImg } from '../squads.js';
 import { Beads } from './Beads.jsx';
 
 // ===== המרוץ: עמודת אור לכל קבוצה, תמיד באותו מקום לאורך המסך =====
@@ -28,10 +29,19 @@ export function useTop(vp) {
   return [ref, 4.6 + (box.h || 15 * vp.rem) / vp.rem + 1.4];
 }
 
-// החלון של הקבוצה: התמונה שהעלו (או הסימן), והשם
+// החלון של הקבוצה: התמונה שהעלו (או הסימן), והשם. בלי תמונה – השם לבדו, גדול יותר
+export const markOf = (s) => (s.file ? <img src={squadImg(s)} alt="" /> : s.logo && !/^\d+$/.test(String(s.logo)) ? <i>{s.logo}</i> : null);
+// השמות של כל הקבוצות באותו גודל, לפי הארוך שבהם. רק שם ארוך במיוחד מוקטן לבדו. בטור צר התמונה מעל השם
+export function nameSizes(list, cw) {
+  const pic = list.some(markOf);
+  const stack = pic && cw < 17;
+  const fit = (s) => (cw - 1.6 - (pic && !stack ? 5.6 : 0)) / ([...s.name].length * 0.57);
+  const all = Math.min(stack ? 2.7 : 3.6, ...list.filter((s) => [...s.name].length <= 11).map(fit));
+  return { stack, of: (s) => `${Math.max(1.2, Math.min(all, fit(s))).toFixed(2)}rem` };
+}
 export function SquadPlate({ s }) {
-  const mark = s.file ? <img src={`/brand-assets/${encodeURIComponent(s.file)}`} alt="" /> : s.logo && !/^\d+$/.test(String(s.logo)) ? <i>{s.logo}</i> : null;
-  return <footer className={`ev-plate ${mark ? '' : 'is-plain'}`}>{mark}<b>{s.name}</b></footer>;
+  const mark = markOf(s);
+  return <footer className={`ev-plate ${mark ? '' : 'is-nameonly'}`}>{mark}<b>{s.name}</b></footer>;
 }
 
 // המידות: הטור תופס כחצי מהמקום של הקבוצה, ומתחתיו המספר וחלון השם
@@ -45,13 +55,14 @@ const dims = (g, vp, top) => {
 // level – 0 עד 1 · num – המספר הגדול שמתחת לטור · note – מה הוא אומר · beads(s, מידות) – החרוזים של חברי הקבוצה
 export function Race({ list, g, vp, top, className = '', level, num, note, cls, beads }) {
   const m = dims(g, vp, top);
+  const names = nameSizes(list, g.w);
   return (
-    <div className={`ev-race ${g.w >= 12 ? 'is-wide' : 'is-mid'} ${g.rows > 1 ? 'is-two' : ''} ${className}`} style={{ '--per': g.per, '--gap': `${g.gap}rem`, '--cw': `${g.w.toFixed(2)}rem`, '--h': `${m.h.toFixed(2)}rem`, top: `${top.toFixed(2)}rem` }}>
+    <div className={`ev-race ${g.w >= 12 ? 'is-wide' : 'is-mid'} ${g.rows > 1 ? 'is-two' : ''} ${names.stack ? 'is-stack' : ''} ${className}`} style={{ '--per': g.per, '--gap': `${g.gap}rem`, '--cw': `${g.w.toFixed(2)}rem`, '--h': `${m.h.toFixed(2)}rem`, top: `${top.toFixed(2)}rem` }}>
       {list.map((s, i) => {
         const set = m.beads && beads?.(s, m);
         const v = Math.max(0, Math.min(1, (set ? set.fill : level(s, i)) || 0));
         return (
-          <section key={s.key} className={`ev-lane ${v > 0 ? '' : 'is-zero'} ${cls?.(s, i) || ''}`} style={{ '--sq': s.color, '--i': i, '--v': v, '--len': [...s.name].length }}>
+          <section key={s.key} className={`ev-lane ${v > 0 ? '' : 'is-zero'} ${cls?.(s, i) || ''}`} style={{ '--sq': s.color, '--i': i, '--v': v, '--name': names.of(s) }}>
             <div className="ev-track"><i className="ev-tube" /><div className="ev-beam" />{set && <Beads set={set} />}</div>
             <div className="ev-val"><b>{num?.(s, i)}</b><small>{note?.(s, i)}</small></div>
             <SquadPlate s={s} />

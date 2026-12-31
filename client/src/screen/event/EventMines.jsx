@@ -30,7 +30,6 @@ export default function EventMines({ state, serverNow, vp, finale }) {
           {started && (
             <div className="sx-funnel is-boom">
               <div className="sx-funnel-l"><span>שורדים</span><b key={m.alive.length} className="sx-bump">{m.alive.length}</b><span>מתוך {m.players.length}</span><span className="sx-funnel-sep">·</span><span>{mode.icon} {mode.label}</span></div>
-              <div className="sx-funnel-dots mn-dots">{m.players.map((pid) => <i key={pid} className={m.alive.includes(pid) ? 'is-done' : 'is-ice'} />)}</div>
             </div>
           )}
         </div>

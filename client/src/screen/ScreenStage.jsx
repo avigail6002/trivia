@@ -18,6 +18,7 @@ import EventStage, { isEvent } from './event/EventStage.jsx';
 import { EventAsk } from './event/EventAsk.jsx';
 import { EventNumberBoom, EventWordBoom } from './event/EventBoom.jsx';
 import { useSoft } from './event/soft.js';
+import MistScene from './event/MistScene.jsx';
 import EventMines from './event/EventMines.jsx';
 import { Face } from './event/EventFace.jsx';
 import TeamView, { teamLead } from './TeamView.jsx';
@@ -153,12 +154,14 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   const heatBg = (showScene === 'question' && !boomTint) || showScene === 'chapterIntro' || showScene === 'wait';
   // הלוגו האישי בפינה: בגדול במסכים המרכזיים; בזמן השאלות הוא בסרגל העליון, ואז הפינה מוסתרת (screen.css)
   const bigLogo = ['lobby', 'chapterIntro', 'wait', 'chapterEnd', 'podium'].includes(showScene) && !showLB;
-  // במשחק מוסד הבום נשאר בעיצוב המקורי, עם הרקע של אש וקרח
-  const backdrop = event && (boomLike || boomTint) ? null : backdropUrl(state.game?.settings?.backdrop);
+  // במשחק מוסד הבום, מההסבר ועד הסוף, על הרקע הערפילי של אש וקרח
+  const mist = event && (boomLike || boomTint || (showScene === 'squad' && state.squad?.view === 'pick'));
+  const backdrop = mist ? null : backdropUrl(state.game?.settings?.backdrop);
   const cls = [
     'sx-root',
     event ? 'ev-root' : '',
     backdrop ? 'is-neutral' : '',
+    mist ? 'is-mist' : '',
     heatBg ? 'sx-heatbg' : '',
     boomLike ? 'sx-boom' : '',
     showScene === 'mines' ? 'mn-root' : '',
@@ -181,9 +184,10 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
     <FlipProvider value={run}>
       <div className={cls} ref={rootRef} style={{ '--temp': temp, '--lead': lead.toFixed(3) }}>
         {backdrop && <div className="sx-backdrop" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden />}
+        {mist && <MistScene bal={state.paused ? 0.02 : 0.14} power={state.paused ? 0.1 : 0.3} dim={0.7} speed={state.paused ? 0.04 : 1} />}
         <div className="sx-bg" aria-hidden><i /><i /><i /></div>
         <div className="sx-grad" aria-hidden><i /></div>
-        {showScene !== 'podium' && !backdrop && <ThermalEdges />}
+        {showScene !== 'podium' && !backdrop && !mist && <ThermalEdges />}
         {(showScene === 'boom' || showScene === 'wordboom') && <Embers />}
         {showScene === 'mines' && <Embers n={22} />}
         {teamScene && <Embers n={18} />}

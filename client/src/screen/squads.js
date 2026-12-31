@@ -94,3 +94,5 @@ const FINAL_TO_BASE = { 'ם': 'מ', 'ן': 'נ', 'ץ': 'צ', 'ף': 'פ', 'ך': '�
 const BASE_TO_FINAL = { 'מ': 'ם', 'נ': 'ן', 'צ': 'ץ', 'פ': 'ף', 'כ': 'ך' };
 export const lettersOf = (w) => [...String(w || '')].filter((c) => /^[א-ת]$/.test(c)).map((c) => FINAL_TO_BASE[c] || c);
 export const withFinal = (ls) => ls.map((l, i) => (i === ls.length - 1 && BASE_TO_FINAL[l]) || l).join('');
+// התמונה שהעלו לקבוצה
+export const squadImg = (s) => (!s?.file ? null : s.file.startsWith('data:') ? s.file : `/brand-assets/${encodeURIComponent(s.file)}`);

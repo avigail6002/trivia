@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { bandOf, fmt, guessWord, heatColor, isLatinWord, keysOf, unit01, wordLetters } from '../heat.js';
 import { useNow, usePhase } from '../hooks.js';
 import Field from '../Field.jsx';
-import { FireLine, HeatWord, QuestionText, TopBar } from '../parts.jsx';
+import { FireLine, HeatWord, OwnLogo, QuestionText } from '../parts.jsx';
 import { useBoomCues } from '../BoomView.jsx';
 import { useWordCues } from '../WordBoomView.jsx';
 import { squadName } from '../squads.js';
+import { nameSizes } from './Race.jsx';
 import { Columns, PER_ROW, colsOf } from './Columns.jsx';
 import { Face, FullName } from './EventFace.jsx';
 import { IceBalls, IceBlast } from './IceBall.jsx';
@@ -42,26 +43,27 @@ function useBoomData(state, finale) {
 
 // ---- השדה: הבום המקורי (קו האש, המרחפים, השובל והתגיות), אלא שכל נציג נשאר מעל החלון של הקבוצה שלו ----
 // עד 16 קבוצות – כולן, כל אחת במקומה. מעל זה – הקבוצות שיש להן נציג, לפי אותו סדר
-const LINE_Y = 27;      // קו האש (rem)
+const LINE_Y = 7.6;     // קו האש (rem): כמעט בראש המסך, וכל הגובה שמתחתיו הוא של העלייה והירידה
+const SIDE = 27.4;      // הלוח של השאלה מימין, עם הרווח שלידו
 const NEAR_TOP = 0.95;
 function useField(state, finalists, vp) {
   const all = state.squads.list;
   const list = all.length > PER_ROW ? all.filter((s) => finalists.some((p) => p.squad?.key === s.key)) : all;
-  const g = colsOf(Math.max(1, list.length), vp);
+  const g = colsOf(Math.max(1, list.length), vp, SIDE);
   const { rem, w: W, h: H } = vp;
   const mates = (p) => finalists.filter((x) => x.squad?.key === p.squad?.key);
   const most = Math.max(1, ...finalists.map((p) => mates(p).length));
   const av = Math.min(9.6, (g.w * 0.66) / Math.min(most, 1.6));
   const xOf = (p) => {
     const i = list.findIndex((s) => s.key === p?.squad?.key);
-    if (i < 0) return W / 2;
+    if (i < 0) return (W - SIDE * rem) / 2;
     const m = mates(p);
-    return W - (1.6 + i * (g.w + g.gap) + ((m.indexOf(p) + 0.5) / m.length) * g.w) * rem;
+    return W - (1.6 + SIDE + i * (g.w + g.gap) + ((m.indexOf(p) + 0.5) / m.length) * g.w) * rem;
   };
-  const foot = 3.8 + (g.w >= 12 ? 8 : 9.6);
-  const y1 = H - (foot + 8 + av * 0.5) * rem;
+  const foot = 3.8 + (nameSizes(list, g.w).stack || g.w < 12 ? 9.6 : 8);
+  const y1 = H - (foot + 13.8 + av * 0.5) * rem;   // מתחת לכדור: השם והניחוש, עד החלון של הקבוצה
   const yOf = (v) => LINE_Y * rem + (1 - (v >= 1 ? 1 : v * NEAR_TOP)) * (y1 - LINE_Y * rem);
-  return { list, g, av, xOf, yOf, slot: g.w / most };
+  return { list, g, av, xOf, yOf, slot: g.w / most, mid: (W - SIDE * rem) / 2 };
 }
 
 function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf, lenOf, exactOf, exactHit }) {
@@ -147,20 +149,30 @@ function BoomField({ serverNow, now, d, f, vp, phase, decided, guessSec, labelOf
   );
 }
 
+// הלוח שמימין: מה משחקים, השאלה, ומה מחפשים. ברגע הפגיעה הוא מתחלף בתשובה
+function Side({ state, title, children, hit }) {   // hit – מה שמוצג במקום המספר / המילה הסודית
+  return (
+    <aside className="ev-card">
+      <header><span>{state.chapter && <small>פרק {state.chapter.number}</small>}<b>💥 {title}</b></span><OwnLogo className="is-top" /></header>
+      <QuestionText q={state.question} />{hit || children}
+    </aside>
+  );
+}
+
 // ההכרזה: כמו בבום הרגיל. השם כבר בתוך העיגול, לכן מתחתיו רק מה קרה (השם נוסף כשאין לו מקום בעיגול)
-function Hit({ d, f, vp, phase, exact, big, sub, how, more }) {
+const HitHead = ({ exact, big, sub }) => (
+  <div className={`sx-hit-head ${exact ? '' : 'is-miss'}`}>
+    <div className="sx-hit-kicker">{exact ? '💥 פגיעה! 💥' : 'הבום הוכרע, בלי פגיעה מדויקת'}</div>
+    <div className="sx-hit-num" style={{ '--len': [...String(big ?? '')].length }} dir="auto">{big}</div>
+    {sub && <div className="sx-hit-sub">{sub}</div>}
+  </div>
+);
+function Hit({ d, f, vp, phase, how, more }) {
   const { rem, w: W } = vp;
-  const x = Math.max(20 * rem, Math.min(W - 20 * rem, f.xOf(d.winner)));
+  const x = Math.max(16 * rem, Math.min(W - (SIDE + 16) * rem, f.xOf(d.winner)));
   return (
     <div className={`sx-hit ${phase >= 3 ? 'is-zoom' : ''}`}>
       <div className="sx-hit-flash" />
-      {phase >= 1 && (
-        <div className={`sx-hit-head ${exact ? '' : 'is-miss'}`}>
-          <div className="sx-hit-kicker">{exact ? '💥 פגיעה! 💥' : '💥 הבום הוכרע – בלי פגיעה מדויקת 💥'}</div>
-          <div className="sx-hit-num" dir="auto">{big}</div>
-          {sub && <div className="sx-hit-sub">{sub}</div>}
-        </div>
-      )}
       {phase >= 3 && d.winner && (
         <div className="sx-hit-name" style={{ left: x }}>
           <b>{d.winner.name}</b>
@@ -172,7 +184,7 @@ function Hit({ d, f, vp, phase, exact, big, sub, how, more }) {
   );
 }
 
-export function EventNumberBoom({ state, left, serverNow, vp, finale }) {
+export function EventNumberBoom({ state, serverNow, vp, finale }) {
   const { question: q } = state;
   const d = useBoomData(state, finale);
   const { boom, winnerId, hit, finalists } = d;
@@ -188,9 +200,7 @@ export function EventNumberBoom({ state, left, serverNow, vp, finale }) {
   useBoomCues(boom, winnerId, phase, finalists, (i) => f.xOf(finalists[i]), f.yOf, vp.w, vp.h);
   return (
     <div className={`ev-stage ev-v-boom ${hit && phase >= 1 ? 'is-hit' : ''}`}>
-      <TopBar state={state} left={left} serverNow={serverNow} phase={0} />
-      <div className="ev-strip">
-        <QuestionText q={q} small />
+      <Side state={state} title="שאלת בום" hit={hit && phase >= 1 && <HitHead exact={exact} big={target ?? '?'.repeat(digits)} sub={closest && <>הניחוש הקרוב: <b dir="ltr">{closest.value}</b></>} />}>
         <div className="sx-secret">
           <small>המספר הסודי, {digits} ספרות</small>
           <div className={`sx-secret-d ${digits > 6 ? 'is-long' : ''}`} dir="ltr">
@@ -199,18 +209,16 @@ export function EventNumberBoom({ state, left, serverNow, vp, finale }) {
             ))}
           </div>
         </div>
-      </div>
+      </Side>
       <BoomField {...{ serverNow, now, d, f, vp, phase }} decided={hit} guessSec={state.game.settings?.boom_guess_sec || 10} lenOf={(g) => String(g.value).length}
         labelOf={(g) => <bdi dir="ltr">{g.value}</bdi>} exactOf={(g) => target != null && Number(g.value) === Number(target)} exactHit={exact} />
-      {hit && <Hit {...{ d, f, vp, phase, exact }} big={target ?? '?'.repeat(digits)} how="פגע/ה בבום"
-        sub={closest && phase < 3 && <>הניחוש הקרוב של {d.winner?.name}: <b dir="ltr">{closest.value}</b></>}
+      {hit && <Hit {...{ d, f, vp, phase }} how="פגע/ה בבום"
         more={boom.final === false && state.stage === 'boom_end' && state.next_item?.same_chapter} />}
     </div>
   );
 }
 
-export function EventWordBoom({ state, left, serverNow, vp }) {
-  const { question: q } = state;
+export function EventWordBoom({ state, serverNow, vp }) {
   const d = useBoomData(state, false);
   const { boom, winnerId, hit, finalists, outSet, byPlayer } = d;
   const f = useField(state, finalists, vp);
@@ -234,9 +242,7 @@ export function EventWordBoom({ state, left, serverNow, vp }) {
   useWordCues(boom, winnerId, failed, phase, f.xOf(d.winner) / vp.w, 0.4);
   return (
     <div className={`ev-stage ev-v-boom is-word ${hit && phase >= 1 ? 'is-hit' : ''}`}>
-      <TopBar state={state} left={left} serverNow={serverNow} phase={0} />
-      <div className="ev-strip">
-        <QuestionText q={q} small />
+      <Side state={state} title="בום מילה" hit={hit && phase >= 1 && <HitHead exact={exact} big={word} sub={closest && <>הניחוש הקרוב: <HeatWord text={textOf(closest)} pct={pctOf(closest)} /></>} />}>
         <div className="sx-secret">
           <small>המילה הסודית, {L} אותיות</small>
           <div className={`sx-secret-d ${L > 5 ? 'is-long' : 'is-mid'}`} dir={latin ? 'ltr' : 'rtl'}>
@@ -247,14 +253,13 @@ export function EventWordBoom({ state, left, serverNow, vp }) {
         <div className="ev-pad" dir="ltr">
           {tiles.map((t, k) => <span key={k} className={`${boom.removed?.[k] != null ? 'is-gone' : ''} ${ans.has(k) ? 'is-word' : ''}`}><small>{k + 1}</small><b>{t}</b></span>)}
         </div>
-      </div>
+      </Side>
       <BoomField {...{ serverNow, now, d, f, vp, phase, decided }} guessSec={boom.guess_sec || state.game.settings?.boom_guess_sec || 10} lenOf={() => L}
         labelOf={(g) => <HeatWord text={textOf(g)} pct={pctOf(g)} />} exactOf={isExact} exactHit={exact} />
-      {hit && <Hit {...{ d, f, vp, phase, exact }} big={word} how={exact ? 'ניחש/ה את המילה' : 'ניצח/ה בבום'}
-        sub={closest && phase < 3 && <>הניחוש הקרוב של {d.winner?.name}: <HeatWord text={textOf(closest)} pct={pctOf(closest)} /></>}
+      {hit && <Hit {...{ d, f, vp, phase }} how={exact ? 'ניחש/ה את המילה' : 'ניצח/ה בבום'}
         more={boom.final === false && state.stage === 'boom_end'} />}
       {failed && (
-        <div className="sx-hit wb-fail">
+        <div className="sx-hit wb-fail" style={{ '--mid': `${f.mid}px` }}>
           <div className="wb-frost-flash" />
           {phase >= 1 && (
             <div className="sx-hit-head is-fail">

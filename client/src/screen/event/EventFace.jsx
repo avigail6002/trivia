@@ -1,6 +1,7 @@
 import Avatar from '../../components/Avatar.jsx';
 import { playerIcon } from '../../components/PlayerIcon.jsx';
 import { SquadBadge } from '../SquadBadge.jsx';
+import { squadImg } from '../squads.js';
 
 // שם מלא בשתי שורות – השם הפרטי, ומתחתיו שם המשפחה – כדי שיהיה גדול וקריא מסוף האולם. שם ארוך מדי נחתך
 export function FullName({ name = '', className = '' }) {
@@ -32,7 +33,7 @@ const lineSize = (t) => Math.min(0.27, 1.6 / Math.max(1, [...t].length));   // �
 // inside=false – עיגול קטן מדי לשם (או כשהשם כבר כתוב לידו): הסימן של הקבוצה במקום השם
 export function Face({ p, inside = true, mini = false, size = 64 }) {
   if (!nameInside(p)) return <><Avatar avatar={p?.avatar || {}} name={p?.name || ''} className="sx-av" size={size} /><SquadBadge squad={p?.squad} mini={mini} /></>;
-  if (!inside) return <span className="sx-av avatar sq-face is-mark" style={{ '--sq': p.squad.color }} title={p.name}>{p.squad.file ? <img className="sq-img" src={`/brand-assets/${encodeURIComponent(p.squad.file)}`} alt="" /> : <b className="sq-num">{p.squad.logo}</b>}</span>;
+  if (!inside) return <span className="sx-av avatar sq-face is-mark" style={{ '--sq': p.squad.color }} title={p.name}>{p.squad.file ? <img className="sq-img" src={squadImg(p.squad)} alt="" /> : <b className="sq-num">{p.squad.logo}</b>}</span>;
   return (
     <>
       <span className="sx-av avatar avatar-brand sq-face" style={{ '--sq': p.squad.color }} title={p.name}>
