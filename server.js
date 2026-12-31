@@ -25,7 +25,7 @@ if (process.execArgv.some((a) => a.startsWith('--watch'))) {
 
 const PROD = process.env.NODE_ENV === 'production';
 // מאחורי פרוקסי (Railway וכד'): IP אמיתי להגבלת ניסיונות, ועוגייה מאובטחת
-if (PROD) app.set('trust proxy', require('./services/proxyTrust').trust);
+if (PROD) { const proxy = require('./services/proxyTrust'); app.set('trust proxy', proxy.trust); app.use(proxy.realIp); }
 if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me')) {
   // מפתח ידוע מראש היה מאפשר לזייף עוגיית כניסה: במקומו – מפתח אקראי שנשמר ליד מסד הנתונים
   process.env.SESSION_SECRET = require('./services/sessionSecret').load();
