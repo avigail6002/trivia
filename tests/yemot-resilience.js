@@ -1,5 +1,5 @@
 // בדיקת חוסן נוספת לימות המשיח – שהמערכת קשובה וחיה לאורך כל המשחק.
-// מסד זמני ופורט 3995 – לא נוגע ב-data/trivia.db.
+// מסד זמני ופורט 4016 – לא נוגע ב-data/trivia.db.
 //   - הקשות שטויות במסך הקוד ובשאלה (ריק, כוכבית, סולמית, אותיות, ארוך מאוד, שבר, שלילי, תווים מוזרים)
 //   - ניתוק (hangup=yes) וחיוג חוזר באמצע שאלה → חוזרים לשאלה הפתוחה והתשובה נקלטת
 //   - חיוג חוזר עם ApiCallId חדש בלי הודעת ניתוק (שיחה "נעלמה")
@@ -14,7 +14,7 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3995;
+const PORT = 4016;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-resil-'));
 const ENV = {

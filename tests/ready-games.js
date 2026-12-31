@@ -1,5 +1,5 @@
 // בדיקת משחקים מוכנים: המנהלת שומרת משחק קיים כמשחק מוכן, הלקוח מקבל ממנו משחק שלם בלחיצה אחת.
-// מסד זמני ופורט 3992 – לא נוגע במסד האמיתי
+// מסד זמני ופורט 4009 – לא נוגע במסד האמיתי
 // הפעלה: node tests/ready-games.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3992;
+const PORT = 4009;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-ready-'));
 const ENV = {

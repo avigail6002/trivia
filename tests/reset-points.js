@@ -1,12 +1,12 @@
 // איפוס נקודות של שחקנים במשחק, ושחקנים שמשויכים למשחק חדש מתחילים בו מ-0.
-// מסד זמני ופורט 3986 – לא נוגע במסד האמיתי. הפעלה: node tests/reset-points.js
+// מסד זמני ופורט 4010 – לא נוגע במסד האמיתי. הפעלה: node tests/reset-points.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3986;
+const PORT = 4010;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-points-'));
 const ENV = {

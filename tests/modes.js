@@ -3,12 +3,12 @@
 // אופן team רק במשחק עם קבוצות; בום מספר – תשובה שלמה בלבד; ניחוש אחד באישי ובקבוצתי (גם בקשות טלפון במקביל);
 // כמה ניחושים בבום; בום מילה – ניצחון והדחה של כולם; פענוח ספרות → מילה והקשות לא תקינות; ממוצע קבוצות בגדלים שונים;
 // תג הקבוצה של שחקני הגמר (בום ושדה מוקשים); משחק ישן (team_number שלא הומר, team_state ישן) – עדיין משחק ומוצג.
-// השרת רץ בתוך תהליך הבדיקה (מסד זמני, פורט 3983). הפעלה: node tests/modes.js
+// השרת רץ בתוך תהליך הבדיקה (מסד זמני, פורט 4006). הפעלה: node tests/modes.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PORT = 3983;
+const PORT = 4006;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-modes-'));
 Object.assign(process.env, {

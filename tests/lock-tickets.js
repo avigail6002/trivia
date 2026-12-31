@@ -1,5 +1,5 @@
 // בדיקת נעילת ההפעלה (בלי תשלום / קופון) ופניות "צור קשר".
-// מסד זמני ופורט 3993 – לא נוגע במסד האמיתי. מיילים לא נשלחים (בלי BREVO_API_KEY הם מודפסים ליומן השרת)
+// מסד זמני ופורט 4003 – לא נוגע במסד האמיתי. מיילים לא נשלחים (בלי BREVO_API_KEY הם מודפסים ליומן השרת)
 // הפעלה: node tests/lock-tickets.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3993;
+const PORT = 4003;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-lock-'));
 const ENV = {

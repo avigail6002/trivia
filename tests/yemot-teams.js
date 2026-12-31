@@ -291,7 +291,7 @@ async function words() {
 
 // ---------- מצב שקט + "גורל" ----------
 async function quiet() {
-  const S = server(3974, true);
+  const S = server(4018, true);
   await S.start();
   try {
     const qn = await S.q(NUM());

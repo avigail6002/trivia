@@ -1,13 +1,13 @@
 // בדיקת תשובות עם קובץ (תמונה / אודיו / וידאו) בשאלה אמריקאית: שמירה, בלי טקסט, קבצים לא תקינים,
 // הסבב של הצגת התשובות (כל קטע עד סופו), "הצגת התשובות שוב" באמצע הסבב ובזמן המענה, ומה המסך מקבל בכל שלב
-// מסד זמני ופורט 3987. הפעלה: node tests/option-media.js
+// מסד זמני ופורט 4008. הפעלה: node tests/option-media.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3987;
+const PORT = 4008;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-optmedia-'));
 const ENV = {

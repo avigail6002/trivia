@@ -1,6 +1,6 @@
 // בדיקת יומן המיילים שנשלחו: כל מייל נרשם (סוג, נמען, פנייה, מי שלח), חיפוש, סינון, קיבוץ לשרשורים,
 // הסתרת סודות (קישור איפוס, סיסמה), שליחה חוזרת של מייל שנכשל, וארכיון למיילים של לקוח שנמחק (שום מייל לא נמחק).
-// מסד זמני ופורט 3994 – לא נוגע במסד האמיתי. המיילים נשלחים ל-Brevo מדומה בתוך הבדיקה (אפשר להכשיל אותו)
+// מסד זמני ופורט 4005 – לא נוגע במסד האמיתי. המיילים נשלחים ל-Brevo מדומה בתוך הבדיקה (אפשר להכשיל אותו)
 // הפעלה: node tests/mail-log.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -9,8 +9,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3994;
-const FAKE_PORT = 3984;
+const PORT = 4005;
+const FAKE_PORT = 4004;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-maillog-'));
 const ENV = {

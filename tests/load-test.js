@@ -1,4 +1,4 @@
-// בדיקת העומס שבאזור הניהול: הרשאות, הגנות, ריצה שלמה (100 שיחות), וניקוי. מסד זמני ופורט 3993
+// בדיקת העומס שבאזור הניהול: הרשאות, הגנות, ריצה שלמה (100 שיחות), וניקוי. מסד זמני ופורט 4002
 // הפעלה: node tests/load-test.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 
-const PORT = 3993;
+const PORT = 4002;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-loadui-'));
 const env = { ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', ADMIN_EMAIL: 'boss@test.local', SESSION_SECRET: 's', YEMOT_TOKEN: 'tok', YEMOT_QUIET: '1', PUBLIC_URL: BASE, BREVO_API_KEY: '', NODE_ENV: 'test' };

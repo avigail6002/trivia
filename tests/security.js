@@ -1,6 +1,6 @@
 // בדיקות אבטחה: התיקונים מדוח האבטחה (2026-12-09) – העלאת קבצים, עקיפת תשלום ב-restart, הגבלת ניסיונות,
 // מדיניות סיסמאות, כותרות אבטחה ודליפות מידע.
-// מסד זמני ופורט 3995 – לא נוגע במסד האמיתי. בלי PASSWORD_POLICY=test – כלל הסיסמאות האמיתי
+// מסד זמני ופורט 4012 – לא נוגע במסד האמיתי. בלי PASSWORD_POLICY=test – כלל הסיסמאות האמיתי
 // הפעלה: node tests/security.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3995;
+const PORT = 4012;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-sec-'));
 const ADMIN_PW = 'admin-pass-for-tests-only-123';

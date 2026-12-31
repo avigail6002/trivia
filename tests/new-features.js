@@ -1,5 +1,5 @@
 // בדיקת התוספות: עריכה מרוכזת של שאלות, מדיה לפני+עם+אחרי באותה שאלה, הגרלת שחקני גמר לבום,
-// איפוס אייקונים ומחיקת כל השחקנים. מסד זמני ופורט 3994 – לא נוגע במסד האמיתי.
+// איפוס אייקונים ומחיקת כל השחקנים. מסד זמני ופורט 4007 – לא נוגע במסד האמיתי.
 // הפעלה: node tests/new-features.js
 const fs = require('node:fs');
 const os = require('node:os');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3994;
+const PORT = 4007;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-new-'));
 const ENV = {

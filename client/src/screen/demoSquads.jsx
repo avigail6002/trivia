@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { boomHeat, pointsFor, speedOf } from '../admin/heat.js';
+import { boomHeat, numberAccuracy, pointsFor, speedOf } from '../admin/heat.js';
 import { PER_MAX, finalistsMax, SQUADS, SQUADS_MAX, lettersOf, withFinal, wordHeat } from './squads.js';
 import {
   MINES_DECK, gaussR, minesAt, mulberry32, numberBoomAt, shuffleR, simMines, simNumberBoom, simWordBoom, wordBoard, wordBoomAt,
@@ -61,7 +61,7 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
   const teams = opt.teams || null;
   const INTRO = opt.intro ?? INTRO_MS;
   if (kind === 'mines') {
-    const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: 1000, deck: opt.deck || MINES_DECK });
+    const sim = simMines({ order: shuffleR(finalists, mulberry32(seed + 3)), winner, seed: seed + 5, points: opt.points ?? 1000, deck: opt.deck || MINES_DECK, mode: opt.mode, sec: opt.sec });
     const share = Math.round(sim.points / Math.max(1, sim.survivors.length));
     return {
       kind, sim, liveDur: (INTRO + sim.endAt - 1500) / 1000, hitDur: 1.5 + 2.6 + 9,
@@ -89,7 +89,7 @@ export function makeBoom(kind, finalists, winner, seed, bonus = 500, opt = {}) {
     question,
     at(hit, stepAt, now) {
       const startAt = hit ? stepAt + HIT_LEAD - sim.hitAt : stepAt + INTRO;
-      const boom = word ? wordBoomAt(sim, startAt, now, { bonus }) : numberBoomAt(sim, startAt, now, { bonus });
+      const boom = word ? wordBoomAt(sim, startAt, now, { bonus, sec: opt.sec }) : numberBoomAt(sim, startAt, now, { bonus, sec: opt.sec });
       return {
         stage: 'boom', opened_at: startAt, boom: { ...boom, drawn: false, ...(teams ? { teams } : {}) },
         boom_digits: word ? undefined : String(Q.target).length,
@@ -119,7 +119,7 @@ export function simQ(def, players, skill, R) {
   const resp = new Map();
   const add = (p, s, acc, value) => {
     const at = timeOf(s, def.sec);
-    resp.set(p.id, { at, acc, value, pts: Math.round(pointsFor(acc, speedOf(at, def.sec), 200)) });
+    resp.set(p.id, { at, acc, value, pts: Math.round(pointsFor(acc, speedOf(at, def.sec), def.exact ?? 200)) });
   };
   if (def.kind === 'choice') {
     const right = def.options.reduce((b, o, i) => (o[1] > def.options[b][1] ? i : b), 0);
@@ -144,7 +144,7 @@ export function simQ(def, players, skill, R) {
       const s = skill.get(p.id);
       if (skip(s)) return;
       const g = clamp(Math.round(t + gaussR(R) * (4 + 24 * (1 - s))), 0, 100);
-      add(p, s, clamp01(1 - Math.abs(g - t) / 40), g);
+      add(p, s, clamp01(1 - Math.abs(g - t) / (def.own ? 50 : 40)), g);
     });
     return { resp, votes, percents };
   }
@@ -153,7 +153,7 @@ export function simQ(def, players, skill, R) {
       const s = skill.get(p.id);
       if (skip(s)) return;
       const g = R() < 0.22 * s ? def.answer : Math.max(1, Math.round(def.answer * (1 + gaussR(R) * (0.03 + 0.5 * (1 - s)))));
-      add(p, s, boomHeat(g, def.answer), g);
+      add(p, s, (def.own ? numberAccuracy({ answer_value: def.answer, scale: def.raw.scale || 'percent', tolerance: def.raw.tolerance || (def.answer === 0 ? 100 : null) }, g) : null) ?? boomHeat(g, def.answer), g);
     });
     return { resp };
   }

@@ -1,5 +1,5 @@
 // בדיקת "מעבר לשאלה" מלוח המנחה (POST /api/games/:id/jump { index }).
-// מסד זמני ופורט 3987 – לא נוגע במסד האמיתי.
+// מסד זמני ופורט 4001 – לא נוגע במסד האמיתי.
 //   - קדימה באמצע שאלה פתוחה: התשובות שלה נמחקות, היעד מוכן לפתיחה (idle)
 //   - אחורה אחרי חשיפה: התשובות נמחקות ומי שהודח חוזר
 //   - קדימה לפרק אחר: הפרק הנוכחי נסגר בלי מנצח, פרק היעד נפתח עם כל השחקנים
@@ -14,7 +14,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3987;
+const PORT = 4001;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-jump-'));
 const ENV = {

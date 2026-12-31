@@ -1,13 +1,13 @@
 // בדיקת רכישה בהעברה בנקאית: חבילה "תשלום בהעברה" (coupon_only), בקשה כפנייה, קבצים מצורפים (צפייה / הורדה / הרשאות),
 // קופון אישי מהפנייה (מייל + מספר משתתפים) ומימוש שלו.
-// מסד זמני ופורט 3994 – לא נוגע במסד האמיתי. הפעלה: node tests/transfer-request.js
+// מסד זמני ופורט 4014 – לא נוגע במסד האמיתי. הפעלה: node tests/transfer-request.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = 3994;
+const PORT = 4014;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-transfer-'));
 const ENV = {

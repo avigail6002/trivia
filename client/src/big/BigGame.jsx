@@ -56,7 +56,7 @@ export default function BigGame() {
         </div>
         <div className="actions">
           {isAdmin && <Access game={g} onChange={setG} />}
-          <a className={`btn ${canRun ? 'btn-outline' : 'btn-primary'}`} href={`/screen/big-${g.id}`}>הדמיה</a>
+          <a className={`btn ${canRun ? 'btn-outline' : 'btn-primary'}`} href={`/screen/big-${g.id}`} target="_blank" rel="noopener">הדמיה</a>
           {canRun && <Link className="btn btn-primary" to={`/big/${g.id}/play`}>▶ הפעלת המשחק</Link>}
         </div>
       </div>

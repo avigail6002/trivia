@@ -34,12 +34,12 @@ function trendsOf(list, dist) {
   });
 }
 
-function deadlinesOf(finalists, guesses, startAt) {
+function deadlinesOf(finalists, guesses, startAt, sec) {
   const out = {};
   finalists.forEach((id) => {
     let last = null;
     for (const g of guesses) if (g.player_id === id) last = g;
-    out[id] = (last ? last.at : startAt + 2200) + PLAYBACK_MS + GUESS_SEC * 1000 + GRACE_MS;
+    out[id] = (last ? last.at : startAt + 2200) + PLAYBACK_MS + sec * 1000 + GRACE_MS;
   });
   return out;
 }
@@ -75,14 +75,14 @@ export function simNumberBoom({ finalists, winner, target, seed, hitAt }) {
   return { kind: 'number', finalists, winner, target, hitAt, guesses: list };
 }
 
-export function numberBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
+export function numberBoomAt(sim, startAt, now, { bonus = 500, sec = GUESS_SEC } = {}) {
   const el = now - startAt;
   const hit = el >= sim.hitAt;
   const guesses = sim.guesses.filter((g) => g.at <= el).map((g) => ({
     player_id: g.player_id, seq: g.seq, value: g.value, heat: g.heat, trend: g.trend, at: startAt + g.at,
   }));
   return {
-    kind: 'number', finalists: sim.finalists, guess_sec: GUESS_SEC, guesses, deadlines: hit ? {} : deadlinesOf(sim.finalists, guesses, startAt),
+    kind: 'number', finalists: sim.finalists, guess_sec: sec, guesses, deadlines: hit ? {} : deadlinesOf(sim.finalists, guesses, startAt, sec),
     out: [], winner_id: hit ? sim.winner : null, target: hit ? sim.target : null, bonus,
   };
 }
@@ -168,7 +168,7 @@ export function simWordBoom({ finalists, winner, word, decoys = '', code = '', s
   return { kind: 'word', finalists, winner: fail ? null : winner, word: withFinal(normalizeLetters(word)), board, hitAt: endAt, fail, outAt, guesses: list };
 }
 
-export function wordBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
+export function wordBoomAt(sim, startAt, now, { bonus = 500, sec = GUESS_SEC } = {}) {
   const el = now - startAt;
   const end = el >= sim.hitAt;
   const guesses = sim.guesses.filter((g) => g.at <= el).map((g) => ({
@@ -177,8 +177,8 @@ export function wordBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
   const out = sim.fail ? sim.finalists.filter((id) => sim.outAt[id] <= el) : [];
   const live = sim.finalists.filter((id) => !out.includes(id));
   return {
-    kind: 'word', finalists: sim.finalists, guess_sec: GUESS_SEC, guesses,
-    deadlines: end ? {} : deadlinesOf(live, guesses, startAt),
+    kind: 'word', finalists: sim.finalists, guess_sec: sec, guesses,
+    deadlines: end ? {} : deadlinesOf(live, guesses, startAt, sec),
     out, winner_id: end && !sim.fail ? sim.winner : null, bonus, target: null,
     board: { tiles: sim.board.tiles, length: sim.board.length, latin: sim.board.latin },
     word: end ? sim.word : null,
@@ -187,7 +187,7 @@ export function wordBoomAt(sim, startAt, now, { bonus = 500 } = {}) {
 
 // ---------- שדה מוקשים ----------
 // זמני התצוגה – כמו ברירת המחדל במסך (MinesView: DEF_TIMING)
-export const MINES_T = { board: 2600, orderPad: 1300, orderStep: 320, gap: 700, press: 1400, safe: 1700, mine: 3200, clear: 2600 };
+export const MINES_T = { board: 2600, draw: 2600, orderPad: 1300, orderStep: 320, gap: 700, press: 1400, safe: 1700, mine: 3200, clear: 2600 };
 export const MINES_DECK = {
   text: 'מי מהם מלך על ישראל או על יהודה?',
   safe: ['דוד', 'שאול', 'שלמה', 'אחאב', 'יהושפט', 'חזקיהו', 'יאשיהו', 'רחבעם', 'עוזיהו', 'אסא', 'ירבעם', 'מנשה', 'יהוא', 'עמרי'],
@@ -196,7 +196,7 @@ export const MINES_DECK = {
 };
 
 // order – סדר התורות (ids) · winner – השורד היחיד בסוף
-export function simMines({ order, winner, seed, points = 1000, deck = MINES_DECK }) {
+export function simMines({ order, winner, seed, points = 1000, deck = MINES_DECK, mode = 'order', sec = GUESS_SEC }) {
   const R = mulberry32(seed);
   const pool = shuffleR([
     ...deck.safe.map((text) => ({ text, ok: true, why: '' })),
@@ -206,13 +206,22 @@ export function simMines({ order, winner, seed, points = 1000, deck = MINES_DECK
   const board = pool.slice(0, 9);
   let next = 9;
   const n = order.length;
-  let t = MINES_T.board + MINES_T.orderPad * 2 + n * MINES_T.orderStep + MINES_T.gap;
+  const random = mode === 'random';
+  let t = MINES_T.board + (random ? 0 : MINES_T.orderPad * 2 + n * MINES_T.orderStep + MINES_T.gap);
+  const count = new Map(order.map((id) => [id, 0]));
   let alive = [...order];
   let idx = 0;
   const turns = [];
   let safeLeft = pool.filter((c) => c.ok).length;
   while (alive.length > 1 && turns.length < 60) {
-    const pid = alive[idx % alive.length];
+    // בהגרלה, כמו במשחק: רק מי שקיבל הכי מעט תורות (או תור אחד יותר), אחרי "רולטה" על המסך
+    const min = Math.min(...alive.map((x) => count.get(x)));
+    const eligible = random ? alive.filter((x) => count.get(x) <= min + 1) : null;
+    const pid = random ? eligible[Math.floor(R() * eligible.length)] : alive[idx % alive.length];
+    const rolls = random && eligible.length > 1;
+    const drawAt = t;
+    if (random) t += rolls ? MINES_T.draw : MINES_T.gap;
+    count.set(pid, count.get(pid) + 1);
     const mineSlots = board.map((c, k) => (c && !c.ok ? k : -1)).filter((k) => k >= 0);
     const safeSlots = board.map((c, k) => (c && c.ok ? k : -1)).filter((k) => k >= 0);
     if (!safeSlots.length && !mineSlots.length) break;
@@ -222,16 +231,16 @@ export function simMines({ order, winner, seed, points = 1000, deck = MINES_DECK
     const cell = board[slot];
     const refill = next < pool.length ? pool[next++] : null;
     const think = 1200 + R() * 2000;
-    turns.push({ pid, turnAt: Math.round(t), at: Math.round(t + think), slot, ok: cell.ok, text: cell.text, why: cell.why, refill });
+    turns.push({ pid, drawAt: rolls ? Math.round(drawAt) : null, eligible: rolls ? eligible : null, turnAt: Math.round(t), at: Math.round(t + think), slot, ok: cell.ok, text: cell.text, why: cell.why, refill });
     board[slot] = refill;
     if (cell.ok) { safeLeft--; idx++; } else alive = alive.filter((x) => x !== pid);
-    t += think + MINES_T.press + (cell.ok ? MINES_T.safe : MINES_T.mine) + MINES_T.gap;
+    t += think + MINES_T.press + (cell.ok ? MINES_T.safe : MINES_T.mine) + (random ? 0 : MINES_T.gap);
     if (!safeLeft) break;
   }
   const lastT = turns[turns.length - 1];
   const endAt = lastT ? lastT.at + MINES_T.press + (lastT.ok ? MINES_T.safe : MINES_T.mine) : t;
   return {
-    order, winner: alive.length === 1 ? alive[0] : winner, survivors: alive, turns, first: pool.slice(0, 9), pool, endAt, points,
+    order, winner: alive.length === 1 ? alive[0] : winner, survivors: alive, turns, first: pool.slice(0, 9), pool, endAt, points, mode, sec,
     totals: { safe: pool.filter((c) => c.ok).length, mines: pool.filter((c) => !c.ok).length },
     duration: endAt + MINES_T.clear,
   };
@@ -249,14 +258,14 @@ export function minesAt(sim, boardAt, now) {
   const endAt = allDone ? boardAt + sim.endAt : null;
   const lastLog = log[log.length - 1];
   return {
-    points: sim.points, sec: GUESS_SEC, mode: 'order', final: true, drawn: false,
+    points: sim.points, sec: sim.sec, mode: sim.mode, final: true, drawn: false,
     players: sim.order, alive: sim.order.filter((id) => !frozen.includes(id)), turns: {},
     board: board.map((c) => (c ? { text: c.text } : null)),
     last: lastLog ? { ...lastLog, fresh: true } : null, log,
     cur: nextTurn ? nextTurn.pid : null,
     turn_at: nextTurn ? boardAt + nextTurn.turnAt : null,
-    draw_from: null, eligible: null,
-    deadline: nextTurn ? boardAt + nextTurn.turnAt + GUESS_SEC * 1000 + GRACE_MS : null,
+    draw_from: nextTurn?.drawAt != null ? boardAt + nextTurn.drawAt : null, eligible: nextTurn?.eligible || null,
+    deadline: nextTurn ? boardAt + nextTurn.turnAt + sim.sec * 1000 + GRACE_MS : null,
     board_at: boardAt, end_at: endAt,
     totals: { ...sim.totals, safe_found: log.filter((e) => e.ok).length, mines_found: frozen.length },
     deck_left: Math.max(0, sim.pool.length - 9 - done.length),
