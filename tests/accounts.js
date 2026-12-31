@@ -431,7 +431,7 @@ async function run() {
     && !(await admin.get('/api/admin/products')).data.some((p) => p.id === prod.id));
   r = await admin.get('/api/admin/purchases?status=paid');
   check('admin purchases with totals', r.status === 200 && r.data.items.every((p) => p.status === 'paid') && r.data.totals.paid_agorot === 6900, r.data && r.data.totals);
-  const month = new Date().toISOString().slice(0, 7);
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' }).slice(0, 7);   // האתר רושם לפי שעון ישראל
   check('admin purchases by month', (await admin.get(`/api/admin/purchases?month=${month}`)).data.items.length >= 5);
 
   // הגבלת ניסיונות קופון (בסוף – ה-IP נחסם לשעה)

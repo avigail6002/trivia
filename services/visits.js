@@ -15,13 +15,14 @@ const settings = require('./settings');
 const multi = require('./multi');
 const net = require('node:net');
 const { countryOf } = require('./geo');
+const { isCloudflare } = require('./proxyTrust');
 
 // הכתובת של הגולש, לזיהוי המדינה בלבד. שרת האחסון עלול להוסיף אחריה את הכתובות של תחנות הביניים שלו (למשל בהולנד),
 // ולכן לוקחים את הכתובת הציבורית הראשונה ברשימה. אפשר לזייף אותה – לא להשתמש בה להגבלת ניסיונות או להרשאות
 const PRIVATE = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80)/i;
 function visitorIp(req) {
   const list = String(req.get('x-forwarded-for') || '').slice(0, 500).split(',').map((s) => s.trim().replace(/^::ffff:/i, ''));
-  return list.find((ip) => net.isIP(ip) && !PRIVATE.test(ip)) || req.ip;
+  return list.find((ip) => net.isIP(ip) && !PRIVATE.test(ip) && !isCloudflare(ip)) || req.ip;
 }
 const PAGES = require('../shared/visit-pages.json');
 

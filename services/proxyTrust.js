@@ -17,4 +17,14 @@ function isCloudflare(addr) {
   return Boolean(v) && list.check(ip, v === 6 ? 'ipv6' : 'ipv4');
 }
 
-module.exports = { isCloudflare, trust: (addr, hop) => hop === 0 || isCloudflare(addr) };
+// כשהתחנה הצמודה מעבירה רק את הכתובת של Cloudflare, הגולש עצמו כתוב ב-CF-Connecting-IP.
+// סומכים על הכותרת רק כשהבקשה באמת הגיעה מ-Cloudflare (היא כותבת אותה מחדש בכל בקשה)
+function realIp(req, res, next) {
+  if (isCloudflare(req.ip)) {
+    const ip = String(req.headers['cf-connecting-ip'] || '').trim();
+    if (net.isIP(ip)) Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+  }
+  next();
+}
+
+module.exports = { realIp, isCloudflare, trust: (addr, hop) => hop === 0 || isCloudflare(addr) };

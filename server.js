@@ -25,7 +25,7 @@ if (process.execArgv.some((a) => a.startsWith('--watch'))) {
 
 const PROD = process.env.NODE_ENV === 'production';
 // מאחורי פרוקסי (Railway וכד'): IP אמיתי להגבלת ניסיונות, ועוגייה מאובטחת
-if (PROD) app.set('trust proxy', require('./services/proxyTrust').trust);
+if (PROD) { const proxy = require('./services/proxyTrust'); app.set('trust proxy', proxy.trust); app.use(proxy.realIp); }
 if (PROD && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me')) {
   // מפתח ידוע מראש היה מאפשר לזייף עוגיית כניסה: במקומו – מפתח אקראי שנשמר ליד מסד הנתונים
   process.env.SESSION_SECRET = require('./services/sessionSecret').load();
@@ -45,6 +45,8 @@ if (PROD && process.env.PASSWORD_POLICY === 'test') {
 app.disable('x-powered-by');
 const securityHeaders = require('./middleware/securityHeaders');
 app.use(securityHeaders.site({ hsts: PROD }));
+// הכתובת של Railway (…up.railway.app) משמשת רק את ימות המשיח, בלי Cloudflare באמצע. האתר עצמו עונה רק בדומיין
+app.use(require('./middleware/phoneHost'));
 
 app.use(express.json());
 // ימות המשיח: הגוף נשמר כטקסט גולמי, ונקודת הקצה מפענחת אותו בעצמה (שיחה ארוכה שולחת הרבה ערכים, ומשתנים שחוזרים)
