@@ -1317,4 +1317,6 @@ router.logFileInfo = logFileInfo;
 router.deleteLogsBefore = deleteLogsBefore;
 router.pruneLogs = pruneLogs;
 router.KEEP_DAYS = KEEP_DAYS;
+// כמה טלפונים על הקו עכשיו (שיחה ממתינה פונה כל כמה שניות)
+router.onLine = () => { const from = Date.now() - 30000; return [...calls.values()].filter((st) => st.lastSeen > from).length; };
 module.exports = router;

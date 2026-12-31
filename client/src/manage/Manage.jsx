@@ -45,6 +45,7 @@ const GROUPS = [
       { to: '/admin/logins', label: 'התחברויות והרשמות' },
       { to: '/admin/audit', label: 'יומן פעולות' },
       { to: '/admin/archive', label: 'ארכיון' },
+      { to: '/admin/load', label: 'בדיקת עומס' },
     ],
   },
 ];

@@ -3367,3 +3367,9 @@ dialog.pick-dialog { width: min(1120px, 96vw); }
 .backdrop-shared .backdrop-cards { align-items: start; }
 .backdrop-shared div.choice .backdrop-thumb { margin: 0; }
 @media (max-width: 760px) { .backdrop-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ניהול ← בדיקת עומס */
+.load-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.load-form .field { margin: 0; min-width: 140px; }
+.load-run progress { display: block; width: 100%; height: 12px; margin: 12px 0; accent-color: var(--success); }
+.load-result h3 { margin: 18px 0 8px; }

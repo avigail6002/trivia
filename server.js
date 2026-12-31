@@ -278,6 +278,6 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.LISTEN_ONLY, () => {
   console.log(`שרת הטריוויה פועל: http://localhost:${PORT}`);
 });

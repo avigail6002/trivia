@@ -29,6 +29,7 @@ const landing = require('../services/landing');
 const legal = require('../services/legal');
 const Q = require('../services/questions');
 const game = require('../services/game');
+const loadTest = require('../services/loadTest');
 
 const router = express.Router();
 
@@ -45,6 +46,11 @@ const httpError = (status, message) => Object.assign(new Error(message), { statu
 const bad = (message) => httpError(400, message);
 const nf = (message = 'לא נמצא') => httpError(404, message);
 const log = (req, action, target, details) => audit.log(req.account, action, target, details);
+
+// ---------- בדיקת עומס ----------
+router.get('/load-test', handle(() => loadTest.status()));
+router.post('/load-test', handle((req) => loadTest.start(req.account, req.body?.calls)));
+router.delete('/load-test', handle(() => loadTest.stop()));
 
 // ---------- לוח בקרה ----------
 // חודש "YYYY-MM" שלפני / אחרי month (shift חודשים)
