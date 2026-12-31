@@ -10,7 +10,6 @@ import { gaussR, mulberry32 } from './demoBooms.js';
 
 // ===== הדמיה של משחק מורחב (/screen/big-<מספר>) – הקבוצות, השחקנים והשאלות האמיתיים, תשובות מדומות =====
 // אותם מסכים ואותו בקר זמן כמו /screen/demo-squads. דבר לא נשמר ולא נשלח לטלפונים
-const TABLE_EVERY = 3;     // כל כמה שאלות מוצגת טבלת הקבוצות
 const S = (id, label, dur, extra = {}) => ({ id, label, dur, ...extra });
 const ansDur = (sec) => 0.6 + sec + 2.9;
 
@@ -139,7 +138,7 @@ function buildGame(data, count) {
     s('rev', 'התשובה', def.kind === 'choice' ? 16 : 12.5, { view: 'reveal', q });
     if (def.flow?.media.after) s('after', 'המדיה אחרי התשובה', 8, { after: true, q, c: c + 1 });
     const nx = items[n + 1];
-    if (c + 1 - tableAt >= TABLE_EVERY || !nx || nx.def.boom || nx.chapter !== chapter) {
+    if (!nx || nx.chapter !== chapter) {   // הטבלה: אחרי כל בום (למעלה), ובסוף פרק שאין בו בום
       s('table', 'טבלת הקבוצות', 7, { view: 'table', from: tableAt });
       tableAt = c + 1;
     }

@@ -112,7 +112,7 @@ const AUTO_MS = {
 // אחרי החשיפה: אנימציית החשיפה על המסך עד שהמודחים נופלים (REVEAL_SCHEDULE במסך, שלב 4),
 // ואז המתנה על ההדחה – חצי שנייה לכל מודח, לפחות 5 שניות ולכל היותר 10
 const REVEAL_ANIM_MS = 8100;
-const BIG_TABLE_EVERY = 3, BIG_TABLE_MS = 7500;   // ובריצה אוטומטית: טבלת הקבוצות כל כמה שאלות, ותמיד לפני הבום (כמו בהדמיה)
+const BIG_TABLE_MS = 7500;   // ובריצה אוטומטית: טבלת הקבוצות אחרי כל בום (כמו בהדמיה)
 const BIG_REVEAL_MS = 16500;   // משחק מוסד: התוצאות של הקבוצות והמשפט שבסוף (EventAsk במסך)
 const ELIM_MS_EACH = 500, ELIM_MS_MIN = 5000, ELIM_MS_MAX = 10000;
 const elimHoldMs = (count) => Math.min(ELIM_MS_MAX, Math.max(ELIM_MS_MIN, count * ELIM_MS_EACH));
@@ -1150,19 +1150,6 @@ function setAutoRun(id, on) {
   queuePlan(id);
 }
 
-// משחק מוסד: האם אחרי השאלה הזו מציגים את טבלת הקבוצות. בסוף פרק אין צורך – מסך סוף הפרק מציג אותה
-function tableDue(list, item) {
-  const nxt = list[item.index + 1];
-  if (!nxt || nxt.chapter !== item.chapter) return false;
-  if (isBoom(nxt)) return true;
-  let since = 0;   // כמה שאלות עברו מאז שראו את הטבלה (גם הבום וסוף הפרק מציגים אותה)
-  for (let i = 0; i <= item.index; i++) {
-    if (since === BIG_TABLE_EVERY || (i > 0 && list[i].chapter !== list[i - 1].chapter)) since = 0;
-    since = isBoom(list[i]) ? 0 : since + 1;
-  }
-  return since === BIG_TABLE_EVERY;
-}
-
 // מחליט מה הצעד האוטומטי הבא ומתזמן אותו (או מסמן למה עוצרים)
 function planAuto(id) {
   clearAuto(id);
@@ -1215,6 +1202,9 @@ function planAuto(id) {
     const nxt = list[item.index + 1];
     if (nxt && nxt.chapter === ch.number && stopAt(nxt)) return hold('השאלה הבאה מסומנת לעצירה');
     ms = AUTO_MS.boomEnd; label = nxt && nxt.chapter === ch.number ? 'השאלה הבאה' : 'סיום הפרק'; run = () => next(id);
+    // משחק מוסד: אחרי בום באמצע פרק – טבלת הקבוצות. בבום שסוגר פרק מסך סוף הפרק מציג אותה
+    if (bigCapacity(id) && boardShown.get(id)) ms = BIG_TABLE_MS;
+    else if (bigCapacity(id) && nxt?.chapter === ch.number) { label = 'טבלת הקבוצות'; run = () => { toggleLeaderboard(id, true); queuePlan(id); }; }
   } else if (stage === 'revealed') {
     const afterMedia = Boolean(mediaFor(item, 'after'));
     if (!afterMedia && stopAt(list[item.index + 1])) return hold('השאלה הבאה מסומנת לעצירה');
@@ -1222,8 +1212,6 @@ function planAuto(id) {
     const outNow = cpRows(ch.id).filter((r) => r.eliminated_at === no && r.eliminated_reason === 'score').length;
     ms = bigCapacity(id) ? BIG_REVEAL_MS : REVEAL_ANIM_MS + elimHoldMs(outNow);
     label = afterMedia ? 'הצגת המדיה' : 'השאלה הבאה'; run = () => next(id);
-    if (bigCapacity(id) && boardShown.get(id)) ms = BIG_TABLE_MS;
-    else if (bigCapacity(id) && !afterMedia && tableDue(list, item)) { label = 'טבלת הקבוצות'; run = () => { toggleLeaderboard(id, true); queuePlan(id); }; }
   } else if (stage === 'chapter_end') {
     if (!list.some((i) => i.chapter === ch.number + 1)) return hold('סוף הערב – לחצו לסיום והכרזה');
     ms = AUTO_MS.chapterEnd; label = `פתיחת פרק ${ch.number + 1}`; run = () => openChapter(id);
@@ -3725,7 +3713,7 @@ function playerStanding(gameId, playerId) {
 module.exports = {
   countPlayers, limitOf,
   GameError, init, notify, tx, elimHoldMs, GRACE_MS, BOOM_GRACE_MS, DEFAULT_SETTINGS, GUESS_POINTS,
-  tableDue, getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
+  getGame, mustGame, items, currentItem, currentChapter, itemNo, settingsOf, leaderboard, playerRows, snapshot,
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
   start, unfinished, dropUnfinished, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,

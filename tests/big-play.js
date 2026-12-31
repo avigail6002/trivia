@@ -229,11 +229,6 @@ class Phone {
   h = await act('reset');
   check('reset: no points, the registered groups stay', h.game.status === 'draft' && h.squads.list.every((x) => x.total === 0) && (await big()).players.length >= 7 && db.prepare('SELECT (SELECT COUNT(*) FROM group_scores WHERE game_id = $g) + (SELECT COUNT(*) FROM boom_reps WHERE game_id = $g) n').get({ g: G }).n === 0, [h.game?.status, runs.http]);
 
-  // ריצה אוטומטית: הטבלה כל 3 שאלות ולפני בום, ולא בסוף פרק (שם היא מוצגת ממילא)
-  const plan2 = 'c c c c c b c c b|c c|c c c c b'.split('|').flatMap((ch, k) => ch.split(' ').map((t) => ({ chapter: k + 1, question: { type: t === 'b' ? 'boom' : 'choice' } }))).map((it, index) => ({ ...it, index }));
-  const due = plan2.filter((it) => it.question.type !== 'boom' && require('../services/game').tableDue(plan2, it)).map((it) => it.index);
-  check('autoplay: when the table of groups comes up', JSON.stringify(due) === JSON.stringify([2, 4, 7, 13, 14]), due);
-
   // ---------- תקרת השחקנים ----------
   const full = await api('POST', `/api/big/${G}/players`, { players: Array.from({ length: 93 }, (_, i) => ({ name: `נוסף ${i}`, phone: ph(200 + i), group_id: groups[i % 3].id })) });
   const used = (await big()).players.length;
