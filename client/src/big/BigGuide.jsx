@@ -98,6 +98,7 @@ export default function BigGuide() {
         <ol className="bg-evening">
           {EVENING.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
         </ol>
+        <p>רוצים לראות את זה? <Link to="/institutions">הדמיה קצרה של משחק ל-300 שחקנים</Link></p>
       </section>
 
       <section id="points" className="card">
