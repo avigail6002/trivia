@@ -67,7 +67,7 @@ const SILENCE = process.env.YEMOT_SILENCE || 'm-1292';              // הודע�
 // אפשר להעלות קובץ משלכם ולהגדיר YEMOT_NACK_SOUND=f-nack
 const NACK = process.env.YEMOT_NACK_SOUND || `${ACK}.${ACK}`;
 // צליל "אתם מחוברים" בזמן ההמתנה (yemot-sounds/wait.wav). כבוי כל עוד לא הוגדר: קודם מעלים את הקובץ לשלוחה, ואז YEMOT_WAIT_SOUND=f-wait.
-// רק צליל קצר מאוד: הוא חוזר בתחילת כל חלון המתנה, ועל חשבון הזמן שבו הטלפון חוזר לשרת
+// הקובץ – עד שנייה אחת: הוא חוזר בתחילת כל חלון המתנה ומאריך אותו (ראו align בסוף step)
 const WAIT_SOUND = process.env.YEMOT_WAIT_SOUND || SILENCE;
 const CHIME = WAIT_SOUND !== SILENCE;
 const SHORT_FILES = new Set([ACK, SILENCE, WAIT_SOUND, ...NACK.split('.')]);
@@ -1248,7 +1248,7 @@ function step(st, value) {
   // שאלה קבוצתית: כולם משחקים (גם מי שהודח בפרק), וההודעה שלפני ההמתנה ("אתם בקבוצת…") לא על חשבון הסבב
   const due = teamItem ? (() => { const d = game.answersDueMs(g, list, item); return d == null ? null : Math.max(0, d - playback(out)); })()
     : status === 'active' || status === 'gallery' ? game.answersDueMs(g, list, item) : null;
-  // הצליל מאריך כל חלון המתנה בפחות משנייה, ולכן איתו עוברים להמתנה המדויקת (והשקטה) קצת קודם
+  // הצליל מאריך כל חלון המתנה בעד שנייה, ולכן איתו עוברים להמתנה המדויקת (והשקטה) קצת קודם
   const align = due != null && due <= (win + (CHIME ? 1 : 0)) * 3000;
   const waitSec = align ? Math.max(1, Math.ceil(due / 1000)) : win;
   st.expect = { kind: 'wait', name: `wait_${++st.seq}`, num: num > 0, sec: waitSec, at: Date.now() };
