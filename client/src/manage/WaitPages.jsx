@@ -4,18 +4,11 @@ import { useToast } from '../components/Toast.jsx';
 import { useUnsaved } from '../components/useUnsaved.js';
 import Loading from '../components/Loading.jsx';
 import WaitEdit from '../components/WaitEdit.jsx';
-import { BackdropPick } from '../admin/GameSettings.jsx';
-import { FIRE_ICE } from '../screen/backdrops.js';
-
-const BACKS = [
-  { k: '', label: 'כמו במשחק', desc: 'הרקע שנבחר לכל משחק' },
-  { k: 'fire-ice', url: FIRE_ICE, label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' },
-];
 
 // הנוסח הכללי של דף ההמתנה ומסך הסיום, לכל המשחקים והמוסדות. משחק שכתבו לו נוסח משלו לא משתנה
 export default function WaitPages() {
   const toast = useToast();
-  const [data, setData] = useState(null);   // { page, defaults }
+  const [data, setData] = useState(null);   // { page, defaults, uploads }
   const [form, setForm] = useState(null);
   const [kind, setKind] = useState('end');
   const [busy, setBusy] = useState(false);
@@ -53,10 +46,7 @@ export default function WaitPages() {
         </div>
       </div>
       <section className="card le-section">
-        <WaitEdit form={form} onChange={setForm} kind={kind} onKind={setKind} base={data.defaults} baseName="לנוסח המקורי" phone="077-0000000" code="1234" site />
-      </section>
-      <section className="card le-section">
-        <BackdropPick label="הרקע של הדפים האלה" first={BACKS} value={form.backdrop} onChange={(backdrop) => setForm({ ...form, backdrop })} />
+        <WaitEdit form={form} onChange={setForm} kind={kind} onKind={setKind} base={data.defaults} baseName="לנוסח המקורי" uploads={data.uploads} phone="077-0000000" code="1234" site />
       </section>
     </form>
   );

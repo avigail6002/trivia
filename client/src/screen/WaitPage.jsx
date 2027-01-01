@@ -8,9 +8,9 @@ import '../styles/wait.css';
 // page – הטקסטים המלאים (state.wait_page, מהשרת: נוסח המשחק על גבי הנוסח הכללי).
 // כל המידות יחסיות לרוחב הדף עצמו, ולכן אותו רכיב משמש גם לתצוגה המקדימה בעריכה (components/WaitEdit.jsx)
 export default function WaitPage({ kind, page, settings, phone, code }) {
-  const { title, text } = page[kind];
+  const { title, text, backdrop } = page[kind];
   const join = kind === 'before' && page.join && phone && code;
-  const back = page.backdrop || settings?.backdrop || '';
+  const back = backdrop || settings?.backdrop || '';
   return (
     <div className="wt" role="status">
       <div className="wt-bg" style={{ backgroundImage: `url(${backdropUrl(back) || FIRE_ICE})` }} aria-hidden />

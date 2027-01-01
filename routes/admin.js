@@ -331,13 +331,14 @@ router.put('/question-flow', handle((req) => {
 }));
 
 // ---------- דף ההמתנה ומסך הסיום: הנוסח הכללי לכל המשחקים ----------
-router.get('/wait-page', handle(() => ({ page: waitPages.base(), defaults: waitPages.DEFAULTS })));
+const waitData = () => ({ page: waitPages.base(), defaults: waitPages.DEFAULTS, uploads: waitPages.uploads() });
+router.get('/wait-page', handle(waitData));
 router.put('/wait-page', handle((req) => {
   const before = waitPages.base();
   const after = waitPages.save(req.body || {});
   log(req, 'wait_page_update', 'wait_page', { before, after });
   game.refreshWait();
-  return { page: after, defaults: waitPages.DEFAULTS };
+  return waitData();
 }));
 
 // ---------- דף הנחיתה ----------

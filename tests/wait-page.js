@@ -174,15 +174,23 @@ async function run() {
   const def = (await api('GET', '/api/admin/wait-page')).data.page;
   // נוסח שנשמר במשחק בלי שינוי (כמו בגרסה הקודמת, כשנשמר הכול) לא נחשב נוסח משלו
   await api('POST', `/api/games/${fresh}/wait`, { page: { ...def, before: { title: 'רק כאן', text: '' } } });
-  const put2 = await api('PUT', '/api/admin/wait-page', { ...def, end: { title: 'תודה לכולם', text: 'שבת שלום' }, join: false, backdrop: 'silk' });
-  check('general texts saved', put2.status === 200 && put2.data.page.end.title === 'תודה לכולם' && put2.data.page.join === false && put2.data.page.backdrop === 'silk', put2);
+  const put2 = await api('PUT', '/api/admin/wait-page', { ...def, end: { title: 'תודה לכולם', text: 'שבת שלום', backdrop: 'silk' }, join: false });
+  check('general texts saved', put2.status === 200 && put2.data.page.end.title === 'תודה לכולם' && put2.data.page.join === false && put2.data.page.end.backdrop === 'silk', put2);
   st = await pageOf(fresh);
-  check('they reach every game that has none of its own', st.end.title === 'תודה לכולם' && st.end.text === 'שבת שלום' && st.join === false && st.backdrop === 'silk', st);
+  check('they reach every game that has none of its own', st.end.title === 'תודה לכולם' && st.end.text === 'שבת שלום' && st.join === false && st.end.backdrop === 'silk' && st.before.backdrop === '', st);
   check('what was written for one game stays', st.before.title === 'רק כאן' && (await pageOf(mine)).end.title === 'תודה רבה', st);
   await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, before: def.before } });
-  await api('PUT', '/api/admin/wait-page', { ...def, before: { title: 'מיד', text: '' }, backdrop: 'nope' });
+  await api('PUT', '/api/admin/wait-page', { ...def, before: { title: 'מיד', text: '', backdrop: 'nope' } });
   st = await pageOf(fresh);
-  check('back to the general text: follows it again; an unknown background is ignored', st.before.title === 'מיד' && st.end.title === def.end.title && st.backdrop === '', st);
+  check('back to the general text: follows it again; an unknown background is ignored', st.before.title === 'מיד' && st.end.title === def.end.title && st.before.backdrop === '', st);
+  await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, end: { ...st.end, backdrop: 'hall' }, break: { ...st.break, backdrop: 'backdrop-aa.jpg' } } });
+  await api('PUT', '/api/admin/wait-page', { ...def, end: { title: 'ביי', text: '', backdrop: 'dusk' } });
+  st = await pageOf(fresh);
+  check('a background of one game stays, and its text still follows the general one', st.end.backdrop === 'hall' && st.end.title === 'ביי' && st.break.backdrop === '', st);
+  const opt = (await api('GET', `/api/games/${fresh}/wait`)).data;
+  check('the editor gets the general page and the uploaded backgrounds', opt.base?.end.title === 'ביי' && Array.isArray(opt.uploads), opt);
+  cookie = customer;
+  check('customer: not of someone else\'s game', (await api('GET', `/api/games/${fresh}/wait`)).status === 404);
 }
 
 (async () => {

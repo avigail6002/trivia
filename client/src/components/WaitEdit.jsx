@@ -1,14 +1,46 @@
 import WaitPage from '../screen/WaitPage.jsx';
+import { BACKDROPS, FIRE_ICE, backdropUrl, uploadedUrl } from '../screen/backdrops.js';
 import WAIT_PAGE from '../../../shared/wait-page.json';
 
 const KINDS = [['before', 'לפני ההתחלה'], ['break', 'עצירה באמצע'], ['end', 'סיום המשחק']];
 
+const BACK_OF = { before: 'הרקע לפני ההתחלה', break: 'הרקע בעצירה באמצע', end: 'הרקע במסך הסיום' };
+
+// "כמו בכל משחק": חצי אש וקרח, חצי רקע ניטרלי
+const ANY = { background: `url(${FIRE_ICE}) right / 50% 100% no-repeat, url(${BACKDROPS[0].url}) left / 50% 100% no-repeat` };
+
+// גלריית הרקעים: לחיצה על תמונה בוחרת, והתצוגה המקדימה מתחלפת מיד. settings – של המשחק (חסר = בנוסח הכללי)
+function Backs({ kind, value, onPick, settings, uploads }) {
+  const list = [
+    { k: '', url: settings && (backdropUrl(settings.backdrop || '') || FIRE_ICE), label: settings ? 'הרקע של המשחק' : 'כמו בכל משחק' },
+    { k: 'fire-ice', url: FIRE_ICE, label: 'אש וקרח' }, ...BACKDROPS,
+    ...uploads.map((f) => ({ k: f, url: uploadedUrl(f), label: 'רקע שהועלה' })),
+  ];
+  if (!list.some((b) => b.k === value)) list.push({ k: value, url: backdropUrl(value), label: 'הרקע הנוכחי' });   // הוסר מהרשימה ועדיין בשימוש
+  return (
+    <fieldset>
+      <legend>{BACK_OF[kind]}</legend>
+      <div className="wait-backs-in">
+        {list.map((b) => (
+          <label key={b.k} className={`wait-back ${value === b.k ? 'on' : ''}`} style={b.url ? { backgroundImage: `url(${b.url})` } : ANY}>
+            <input type="radio" name="wait-back" checked={value === b.k} onChange={() => onPick(b.k)} />
+            <b>{b.label}</b>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 // עריכת דף ההמתנה ומסך הסיום, עם תצוגה מקדימה: במשחק אחד (WaitBar.jsx) ובנוסח הכללי (manage/WaitPages.jsx).
-// form / onChange – הדף המלא; base – הנוסח שחוזרים אליו (baseName – איך קוראים לו בכפתור); site – להציג את הבחירה של כתובת האתר
-export default function WaitEdit({ form, onChange, kind, onKind, base, baseName, settings, phone, code, site }) {
+// form / onChange – הדף המלא; base – הנוסח שחוזרים אליו (baseName – איך קוראים לו בכפתור); uploads – רקעים שהועלו;
+// site – להציג את הבחירה של כתובת האתר
+export default function WaitEdit({ form, onChange, kind, onKind, base, baseName, settings, uploads = [], phone, code, site }) {
   const cur = form[kind];
   const put = (key) => (e) => onChange({ ...form, [kind]: { ...cur, [key]: e.target.value } });
-  const own = cur.title !== base[kind].title || cur.text !== base[kind].text;
+  const own = cur.title !== base[kind].title || cur.text !== base[kind].text || cur.backdrop !== base[kind].backdrop;
+  const oneBack = KINDS.every(([k]) => form[k].backdrop === cur.backdrop);
+  const backTo = (kinds, backdrop) => onChange({ ...form, ...Object.fromEntries(kinds.map((k) => [k, { ...form[k], backdrop }])) });
   const seen = { ...form, [kind]: { ...cur, title: cur.title.trim() || base[kind].title } };   // כותרת ריקה = הכותרת של base
   return (
     <div className="wait-edit">
@@ -22,6 +54,10 @@ export default function WaitEdit({ form, onChange, kind, onKind, base, baseName,
         {kind === 'before' && <label className="check-line"><input type="checkbox" checked={form.join} onChange={(e) => onChange({ ...form, join: e.target.checked })} /> להציג את הטלפון והקוד להצטרפות</label>}
         {kind === 'end' && site && <label className="check-line"><input type="checkbox" checked={form.site} onChange={(e) => onChange({ ...form, site: e.target.checked })} /> להציג בקטנה את כתובת האתר</label>}
         {own && <div><button type="button" className="link-btn" onClick={() => onChange({ ...form, [kind]: base[kind] })}>↺ חזרה {baseName}</button></div>}
+      </div>
+      <div className="wait-backs">
+        <Backs kind={kind} value={cur.backdrop} onPick={(k) => backTo([kind], k)} settings={settings} uploads={uploads} />
+        {!oneBack && <button type="button" className="link-btn" onClick={() => backTo(KINDS.map(([k]) => k), cur.backdrop)}>אותו רקע בכל שלושת הדפים</button>}
       </div>
     </div>
   );

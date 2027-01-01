@@ -8,6 +8,7 @@ const { db, BRAND_DIR } = require('../db');
 const { imageInfo } = require('../services/imageInfo');
 const rl = require('../services/rateLimit');
 const game = require('../services/game');
+const waitPages = require('../services/waitPages');
 const purchases = require('../services/purchases');
 const squads = require('../services/squads');
 const accounts = require('../services/accounts');
@@ -146,7 +147,7 @@ const ACTIONS = {
   reveal: 'reveal', end: 'end', reset: 'reset', restart: 'restart', back: 'back', pause: 'pause', resume: 'resume', replay_options: 'replayOptions',
 };
 // מה שמסך ההפעלה של משחק מורחב צריך (client/src/big/BigHost.jsx)
-const RUN = new Set(['GET host', ...[...Object.keys(ACTIONS), 'leaderboard', 'jump', 'auto', 'wait'].map((x) => `POST ${x}`)]);
+const RUN = new Set(['GET host', 'GET wait', ...[...Object.keys(ACTIONS), 'leaderboard', 'jump', 'auto', 'wait'].map((x) => `POST ${x}`)]);
 // אבטחה: בדיקת זכאות אחת לכל פעולה שמשנה את מצב המשחק (לא רק ב-start).
 // משחק נעול (טיוטה שבעליו בלי מנוי / כרטיס / קופון / ניסיון) – כל פעולה כזו מחזירה 402 והמשחק נשאר טיוטה נעולה.
 // reset בטוח (מחזיר לטיוטה) ולכן מותר. start מטפל בזכאות בעצמו (צורך את הכרטיס בתוך הטרנזקציה)
@@ -193,7 +194,10 @@ router.post('/:id/leaderboard', handle((req) => {
   return hostSnapshot(req);
 }));
 
-// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break, end: { title, text }, join, site } }.
+// לעריכת דף ההמתנה: הנוסח הכללי, והרקעים שהועלו ואפשר לבחור במשחק הזה
+router.get('/:id/wait', handle((req) => ({ base: waitPages.base(), uploads: waitPages.uploads(gameId(req)) })));
+
+// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break, end: { title, text, backdrop }, join, site } }.
 // site (כתובת האתר במסך הסיום) – רק המנהלת משנה. בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
 router.post('/:id/wait', handle((req) => {
   const { show, page } = req.body || {};

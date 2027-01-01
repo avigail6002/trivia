@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Modal from './Modal.jsx';
+import { useToast } from './Toast.jsx';
 import WaitEdit from './WaitEdit.jsx';
 
 // דף ההמתנה בלוח ההפעלה – במשחק רגיל (pages/Host.jsx) ובמשחק של מוסד (big/BigHost.jsx).
@@ -8,13 +10,16 @@ import WaitEdit from './WaitEdit.jsx';
 export default function WaitBar({ state, busy, act, hotkey = false }) {
   const [form, setForm] = useState(null);   // null = העריכה סגורה
   const [kind, setKind] = useState('before');
+  const [from, setFrom] = useState(null);   // { base: הנוסח הכללי, uploads: רקעים שהועלו }
+  const toast = useToast();
   const { isAdmin } = useAuth();
   const { game, wait } = state;
   const now = game.status === 'ended' ? 'end' : state.chapter ? 'break' : 'before';
   const name = now === 'end' ? 'מסך סיום' : 'דף המתנה';
   const about = { before: 'לזמן ההתארגנות. השחקנים יכולים להצטרף בינתיים', break: 'עוצר את המשחק, וממשיכים מאותו מקום', end: 'תודה ופרידה, אחרי המנצחים' }[now];
-  const edit = (e) => {
+  const edit = async (e) => {
     e.currentTarget.blur();   // שהרווח אחרי הסגירה יפעיל את הכפתור הראשי, ולא יפתח שוב את העריכה
+    try { setFrom(await api(`/api/games/${game.id}/wait`)); } catch (err) { toast(err.message, 'error'); return; }
     setForm(state.wait_page);
     setKind(now);
   };
@@ -39,7 +44,7 @@ export default function WaitBar({ state, busy, act, hotkey = false }) {
           <button type="button" className="btn btn-ghost" onClick={close}>ביטול</button>
         </>}
       >
-        {form && <WaitEdit form={form} onChange={setForm} kind={kind} onKind={setKind} base={state.wait_base} baseName="לנוסח הכללי" settings={game.settings} phone={state.yemotPhone} code={game.join_code} site={isAdmin} />}
+        {form && <WaitEdit form={form} onChange={setForm} kind={kind} onKind={setKind} base={from.base} uploads={from.uploads} baseName="לנוסח הכללי" settings={game.settings} phone={state.yemotPhone} code={game.join_code} site={isAdmin} />}
       </Modal>
     </div>
   );

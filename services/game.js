@@ -1049,7 +1049,6 @@ function snapshot(id, { host = false } = {}) {
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
     wait: waitPage.has(id) ? { kind: g.status === 'ended' ? 'end' : ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,
     wait_page: host || waitPage.has(id) ? waitPages.resolve(s.wait) : undefined,
-    wait_base: host ? waitPages.base() : undefined,
     all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
@@ -1163,10 +1162,12 @@ function showWait(id, show) {
 // הטקסטים של הדף: settings.wait על גבי הנוסח הכללי (services/waitPages.js).
 // כתובת האתר במסך הסיום: רק המנהלת משנה. אצל כל מי שאינו מנהלת נשאר מה שהיה במשחק (current), ובמשחק חדש – לפי הכללי
 const keepSite = (wait, current) => ({ ...wait, site: parseJson(current?.settings, {}).wait?.site ?? null });
+const ownWait = (v, g) => waitPages.own(v, { gameId: g?.id, before: parseJson(g?.settings, {}).wait });
 // בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
 function saveWait(id, page, { admin = false } = {}) {
   const g = mustGame(id);
-  const wait = admin ? waitPages.own(page) : keepSite(waitPages.own(page), g);
+  const own = ownWait(page, g);
+  const wait = admin ? own : keepSite(own, g);
   db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait }), id);
   notify(id);
 }
@@ -3280,7 +3281,7 @@ function readSettings(body, current) {
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
     backdrop: s.backdrop === undefined ? base.backdrop || '' : readBackdrop(s.backdrop, base.backdrop, current?.id),
-    wait: s.wait === undefined ? base.wait : waitPages.own(s.wait),
+    wait: s.wait === undefined ? base.wait : ownWait(s.wait, current),
     rep_pick: String(pick('rep_pick')),
     rep_once: Boolean(pick('rep_once')),
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
