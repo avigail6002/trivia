@@ -65,10 +65,13 @@
 .ev-root .sq-rhead { top: 12rem; height: 9.6rem; border-radius: 2.2rem; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.09); }
 .ev-pad .is-gone { opacity: .3; } .ev-pad .is-word { background: linear-gradient(180deg, #FFE9A8, #F2C14E); } .ev-pad .is-word * { color: #1B2A41; }
 
+/* ההערות למעלה, מעל השאלה (רק במוסדות): הטיימר שלפני המענה, ומתחתיו "עוד רגע מקישים: …" */
+.ev-root .sx-pre { top: calc(var(--top) + 1rem); bottom: auto; padding-block: .4rem; }
+.ev-root .sx-qcard { top: calc(var(--top) + 9.4rem); bottom: 9rem; }
+.ev-root .sx-numhint { display: contents; } .ev-root .sx-qcard-body > .sx-numhint > .sx-keyhint { order: -1; }
 /* "עכשיו מקישים!" בפס העליון – מתחתיו כבר יושבים השאלה והטיימר */
-.ev-root .sx-go { padding-top: .5rem; } .ev-root:has(.sx-go) .sx-info { visibility: hidden; } .ev-root .sx-go-wave { top: 3rem; }
-.ev-root .sx-go-banner { height: 5rem; font-size: 2.8rem; background: rgb(14,40,28); } .ev-root .sx-go-banner span { font-size: 2.6rem; }
-.ev-root .sx-qcard { bottom: 20.6rem; }
+.ev-root .sx-go { place-items: start center; padding: .5rem 0 0; } .ev-root:has(.sx-go) .sx-info { visibility: hidden; } .ev-root .sx-go-wave { top: 3rem; }
+.ev-root .sx-go-banner { height: 5rem; padding-block: 0; font-size: 2.8rem; background: rgb(14,40,28); } .ev-root .sx-go-banner span { font-size: 2.6rem; }
 .ev-root .sx-tray3 { border: 0; background: none; pointer-events: none; }
 .ev-root .sx-tray3 > .sq-prog, .ev-root .sx-tray3-h { display: none; }
 

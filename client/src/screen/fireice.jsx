@@ -402,7 +402,7 @@ export function WordBoard({ tiles, removed = {}, length, letters, ans, done, rev
 }
 
 // ---- כרטיס הסבב: השאלה (או הרמז) ואיך מקישים ----
-// מעליו גלולת הטיימר (PreDock); שאלה ארוכה מוקטנת עד שהכרטיס נכנס מתחתיה (בלי חיתוך)
+// מתחתיו, בתחתית המסך – גלולת הטיימר (PreDock); שאלה ארוכה מוקטנת עד שהכרטיס נכנס מעליה (בלי חיתוך)
 export function RoundCard({ kicker, qid, text, rules, footer }) {
   const frameRef = useRef(null);
   const bodyRef = useRef(null);

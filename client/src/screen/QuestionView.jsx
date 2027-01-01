@@ -312,8 +312,7 @@ export default function QuestionView({ state, phase, left, serverNow, vp }) {
         </section>
       )}
       {/* הטיימר – רק בשלב האחרון לפני המענה (לא בשאלה שאחריה עוד יבואו האפשרויות) */}
-      {!revealed && pre && hasPreTimer(state) && <PreDock key={stage} state={state} serverNow={serverNow} what={keysWhat(q, stage)} />}
-      {!revealed && !pre && keysWhat(q, stage) && <div className="sx-notice"><KeyHint stage={stage} what={keysWhat(q, stage)} /></div>}
+      {!revealed && pre && hasPreTimer(state) && <PreDock key={stage} state={state} serverNow={serverNow} />}
 
       {!revealed && !pre && <div className="sx-tray3" style={{ left: galW ? `${GAL_W + 2.2}rem` : undefined }}><span className={`sx-tray3-h ${stage === 'closed' || stage === 'est_closed' ? 'is-closed' : ''}`}>{trayLabel(type, stage, state.all_answered)}</span>{state.squads ? <SquadProgress list={state.squads.list} height={TRAY_H - 1.6} /> : !trayOrder.length && <span className="sx-tray3-empty">ממתינים לתשובה הראשונה<i>.</i><i>.</i><i>.</i></span>}</div>}
 
@@ -354,40 +353,44 @@ function trayLabel(type, stage, all) {
   return '📞 ענו';
 }
 
-// מה מקישים בשאלה הזו – להנחיה שמעל השאלה
-function keysWhat(q, stage) {
-  if (q.type === 'word') return <>{q.board?.length || 0} ספרות – לפי סדר האותיות</>;
-  if (q.type === 'number') return <>מספר ואחריו סולמית <b>#</b></>;
-  if (q.type === 'poll' && stage.startsWith('est_')) return <>אחוז (0–100) ואחריו סולמית <b>#</b></>;
-  return q.options?.length ? 'ספרה אחת' : null;
-}
-
 // גוף כרטיס השאלה לפי השלב
 function OpenBody({ q, stage, state, serverNow }) {
   const pre = PRE_STAGES.includes(stage);
   // שאלת מילה (וגם בום מילה בשלב ההצגה): משבצות המילה ולוח 9 האותיות
-  if (q.type === 'word' || q.board?.tiles?.length) return <WordOpen q={q} />;
-  if (q.type === 'number') return q.unit ? <div className="sx-numhint"><span className="sx-unit">{q.unit}</span></div> : null;
-  if (q.type === 'poll' && stage.startsWith('est_')) return null;
+  if (q.type === 'word' || q.board?.tiles?.length) return <WordOpen q={q} stage={stage} />;
+  if (q.type === 'number') {
+    return (
+      <div className="sx-numhint">
+        {q.unit && <span className="sx-unit">{q.unit}</span>}
+        <KeyHint stage={stage} what={<>מספר ואחריו סולמית <b>#</b></>} />
+      </div>
+    );
+  }
+  if (q.type === 'poll' && (stage === 'est_open' || stage === 'est_closed' || stage === 'est_show')) {
+    return <div className="sx-numhint"><KeyHint stage={stage} what={<>אחוז (0–100) ואחריו סולמית <b>#</b></>} /></div>;
+  }
   const opts = q.options || [];
   if (stage === 'options' && state.pre?.tour) return <OptionTour q={q} pre={state.pre} serverNow={serverNow} paused={!!state.paused} />;
   if (!opts.length) return null; // show (לפני האפשרויות) / בום
-  if (hasOptMedia(opts)) return <MediaOptions opts={opts} inert={pre} />;
   return (
-    <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''} ${pre ? 'is-inert' : ''}`}>
-      {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} inert={pre} />)}
-    </div>
+    <>
+      {hasOptMedia(opts) ? <MediaOptions opts={opts} inert={pre} /> : <div className={`sx-optgrid ${opts.length > 2 ? 'is-2col' : ''} ${pre ? 'is-inert' : ''}`}>
+        {opts.map((o, i) => <OptionCard key={o.n} o={o} i={i} inert={pre} />)}
+      </div>}
+      <div className="sx-numhint sx-numhint-one"><KeyHint stage={stage} what="ספרה אחת" /></div>
+    </>
   );
 }
 
 // שאלת מילה – בזמן המענה: הרמז (בכרטיס), משבצות ריקות ולוח האותיות. מקישים בדיוק n ספרות
-function WordOpen({ q }) {
+function WordOpen({ q, stage }) {
   const b = q.board || {};
   const n = b.length || 0;
   return (
     <div className="sx-wordq">
       <div className="sx-wordq-side">
         <WordSlots n={n} latin={b.latin ?? isLatinWord(b.tiles)} label={`המילה · ${n} אותיות`} />
+        <KeyHint stage={stage} what={<>{n} ספרות – לפי סדר האותיות</>} />
       </div>
       <LetterPad tiles={b.tiles} />
     </div>

@@ -546,7 +546,7 @@ function TimeUpFx() {
   );
 }
 
-// כולם ענו לפני סוף הטיימר: באנר קטן למעלה (במקום "הזמן נגמר" על כל המסך)
+// כולם ענו לפני סוף הטיימר: באנר קטן בתחתית (במקום "הזמן נגמר" על כל המסך)
 function AllAnsweredFx() {
   return (
     <div className="sx-go sx-allin" aria-hidden>
