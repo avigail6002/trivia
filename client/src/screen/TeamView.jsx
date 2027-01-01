@@ -470,7 +470,7 @@ export default function TeamView({ state, serverNow, overlay = false }) {
 
         {phase === 'teams' && <SplitCenter teams={teams} overlay={overlay} drawing={drawing} random={drawRandom} drawEnd={(drawLen - drawOff) / 1000} waiting={roster.none} />}
         {phase === 'card' && t && <TeamRoundCard t={t} q={q} kind={kind} roundNo={roundNo} single={single} length={t.length || board?.length} />}
-        {/* הטיימר של כרטיס הסבב – אותה גלולה בתחתית כמו בשאר השאלות (טבעת + אזהרה + "עוד רגע – מקישים!") */}
+        {/* הטיימר של כרטיס הסבב – אותה גלולה למעלה כמו בשאר השאלות (טבעת + אזהרה + "עוד רגע – מקישים!") */}
         {phase === 'card' && t && hasPreTimer(state) && <PreDock key={`pre${idx}`} state={state} serverNow={serverNow} />}
         {phase === 'result' && res && (single
           ? <SingleResult t={t} res={res} kind={kind} roundNo={roundNo} P={P} score={teams.score} roster={roster} tiles={tilesOf} avgMax={avgMax} />
@@ -552,7 +552,7 @@ function SplitCenter({ teams, overlay, drawing, random, drawEnd, waiting }) {
   );
 }
 
-// ---- כרטיס הסבב (שלב show): השאלה / הרמז + איך מקישים. הטיימר – בגלולה שבתחתית (PreDock), כמו בשאר המשחק ----
+// ---- כרטיס הסבב (שלב show): השאלה / הרמז + איך מקישים. הטיימר – בגלולה שמעליו (PreDock), כמו בשאר המשחק ----
 function TeamRoundCard({ t, q, kind, roundNo, single = false, length }) {
   const num = kind === 'number';
   const L = length ?? t.length;

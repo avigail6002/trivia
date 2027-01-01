@@ -73,12 +73,12 @@ function Remote({ id }) {
 
   const doPrimary = () => {
     if (back) return act(back.action, back.body);
-    if (primary?.action && !primary.disabled) return act(primary.action, undefined, primary.confirm);
+    if (primary?.action && !primary.disabled) return act(primary.action, primary.body, primary.confirm);
     return undefined;
   };
   const togglePause = () => live && (back ? act(back.action, back.body) : act('pause'));
-  const canWait = state && state.game.status !== 'ended';
-  const toggleWait = () => canWait && act('wait', { show: !state.wait });
+  const waitName = state?.game?.status === 'ended' ? 'מסך סיום' : 'דף המתנה';
+  const toggleWait = () => state && act('wait', { show: !state.wait });
   const toggleBoard = () => live && act('leaderboard', { show: !state.showLeaderboard });
   const togglePick = () => pickAllowed && act('avatars', { show: !state.avatarPick });
   const toggleAuto = () => live && act('auto', { on: !state.auto?.on });
@@ -153,7 +153,7 @@ function Remote({ id }) {
         {state.question?.can_replay && !paused && <button type="button" className="sx-rm-btn" disabled={busy} title="הצגת התשובות שוב (V)" onClick={stop(() => act('replay_options'))}>🔁 הצגת התשובות שוב <kbd>V</kbd></button>}
         {secondary && <button type="button" className="sx-rm-btn" disabled={busy} onClick={stop(() => act(secondary.action, undefined, secondary.confirm))}>{secondary.label} <kbd>S</kbd></button>}
         {live && <button type="button" className={`sx-rm-btn ${paused ? 'is-on' : ''}`} disabled={busy} aria-label="השהיה / המשך" title="השהיה / המשך (P)" onClick={stop(togglePause)}>⏸ <kbd>P</kbd></button>}
-        {canWait && <button type="button" className={`sx-rm-btn ${state.wait ? 'is-on' : ''}`} disabled={busy} aria-label="דף המתנה" title="דף המתנה (W)" onClick={stop(toggleWait)}>⏳ <kbd>W</kbd></button>}
+        <button type="button" className={`sx-rm-btn ${state.wait ? 'is-on' : ''}`} disabled={busy} aria-label={waitName} title={`${waitName} (W)`} onClick={stop(toggleWait)}>⏳ <kbd>W</kbd></button>
         {live && <button type="button" className={`sx-rm-btn ${state.showLeaderboard ? 'is-on' : ''}`} disabled={busy} aria-label="טבלה" title="טבלה (L)" onClick={stop(toggleBoard)}>🏆 <kbd>L</kbd></button>}
         {pickAllowed && <button type="button" className={`sx-rm-btn ${state.avatarPick ? 'is-on' : ''}`} disabled={busy} aria-label="בחירת אייקונים" title="בחירת אייקונים (A)" onClick={stop(togglePick)}>🎭 <kbd>A</kbd></button>}
         <button type="button" className={`sx-rm-btn ${online ? 'is-on' : ''}`} aria-label="מחוברים עכשיו" title="מחוברים עכשיו (O)" onClick={stop(() => setOnline((o) => !o))}>👥 <kbd>O</kbd></button>
@@ -183,7 +183,7 @@ function Remote({ id }) {
               <dt>S</dt><dd>סגירה וחשיפה מיד</dd>
               <dt>V</dt><dd>הצגת התשובות שוב (בתשובות עם אודיו או וידאו)</dd>
               <dt>P</dt><dd>השהיה / המשך</dd>
-              <dt>W</dt><dd>דף המתנה: הצגה / הורדה, והמשחק ממשיך מאותו מקום</dd>
+              <dt>W</dt><dd>דף המתנה (ובסוף המשחק – מסך סיום): הצגה / הורדה, והמשחק ממשיך מאותו מקום</dd>
               <dt>L</dt><dd>הצגת / הסתרת טבלה</dd>
               <dt>B</dt><dd>הפעלת / כיבוי מוזיקת רקע</dd>
               <dt>N</dt><dd>הפעלת / השתקת הצלילים (בלי המנגינה)</dd>

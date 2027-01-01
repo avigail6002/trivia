@@ -65,8 +65,9 @@
 .ev-root .sq-rhead { top: 12rem; height: 9.6rem; border-radius: 2.2rem; background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.09); }
 .ev-pad .is-gone { opacity: .3; } .ev-pad .is-word { background: linear-gradient(180deg, #FFE9A8, #F2C14E); } .ev-pad .is-word * { color: #1B2A41; }
 
-/* הטיימר שלפני המענה – מעל שמות הקבוצות */
-.ev-root .sx-pre { bottom: 12.2rem; padding-block: .5rem; }
+/* "עכשיו מקישים!" בפס העליון – מתחתיו כבר יושבים השאלה והטיימר */
+.ev-root .sx-go { padding-top: .5rem; } .ev-root:has(.sx-go) .sx-info { visibility: hidden; } .ev-root .sx-go-wave { top: 3rem; }
+.ev-root .sx-go-banner { height: 5rem; font-size: 2.8rem; background: rgb(14,40,28); } .ev-root .sx-go-banner span { font-size: 2.6rem; }
 .ev-root .sx-qcard { bottom: 20.6rem; }
 .ev-root .sx-tray3 { border: 0; background: none; pointer-events: none; }
 .ev-root .sx-tray3 > .sq-prog, .ev-root .sx-tray3-h { display: none; }

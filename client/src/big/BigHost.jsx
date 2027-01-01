@@ -121,7 +121,7 @@ export default function BigHost() {
         {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action, primary.body)}>{label}</button>}
         {state.wait && <p className="hint"><WaitNote wait={state.wait} /></p>}
         {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. {canEdit && <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link>}</p>}
-        {phase !== 'ended' && <WaitBar state={state} busy={busy} act={act} />}
+        <WaitBar state={state} busy={busy} act={act} />
         {live && (
           <div className="bh-more">
             {secondary && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm ? { title: `${secondary.label}?`, text: secondary.action === 'end' ? 'הקבוצה המנצחת תוצג על המסך.' : '' } : null)}>{secondary.label}</button>}

@@ -18,7 +18,7 @@ function toNextAct(next) {
 
 // כשדף ההמתנה מוצג או שהמשחק מוקפא: הפעולה הבאה היא תמיד לחזור למשחק
 export function resumeStep(state) {
-  if (state?.wait) return { action: 'wait', body: { show: false }, label: state.wait.froze ? 'המשך המשחק' : 'הורדת דף ההמתנה', icon: '▶' };
+  if (state?.wait) return { action: 'wait', body: { show: false }, label: state.wait.kind === 'end' ? 'חזרה למנצחים' : state.wait.froze ? 'המשך המשחק' : 'הורדת דף ההמתנה', icon: '▶' };
   return state?.paused ? { action: 'resume', label: 'המשך המשחק', icon: '▶' } : null;
 }
 
@@ -84,6 +84,8 @@ export function primaryFor(state, now = Date.now()) {
       return state.locked
         ? { action: 'start', label: 'פתיחת הלובי', icon: '🔒', locked: true, disabled: !state.total, hint: 'הפעלת משחקים כרוכה בתשלום או בקוד קופון' }
         : { action: 'start', label: 'פתיחת הלובי', icon: '▶', disabled: !state.total, hint: 'השחקנים יוכלו להתקשר ולהצטרף' };
+    case 'ended':
+      return { action: 'wait', body: { show: true }, label: 'מסך סיום', icon: '👋', hint: 'תודה ופרידה על המסך, במקום המנצחים' };
     case 'lobby':
       return { action: 'chapter', label: 'פתיחת פרק 1', icon: '▶', disabled: !state.total, hint: `${counts.players ?? 0} שחקנים בפנים` };
     case 'ready':

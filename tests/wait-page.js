@@ -135,7 +135,13 @@ async function run() {
   await wait(true);
   h = await ctl(gid, 'end');
   check('ending takes the page down', !h.wait && h.game.status === 'ended', h.wait);
-  check('an ended game has no waiting page', (await wait(true)).status === 400);
+  h = (await wait(true, { ...page, end: { title: 'להתראות', text: '' }, site: false })).data;
+  check('after the end it is the closing screen, and nothing is frozen', h.wait?.kind === 'end' && !h.paused && h.game.settings.wait.end.title === 'להתראות' && h.game.settings.wait.site === false, h.wait);
+  h = (await wait(false)).data;
+  check('closing screen hidden: back to the winners', !h.wait && h.game.status === 'ended', h.wait);
+  await wait(true);
+  h = await ctl(gid, 'restart');
+  check('restart takes the closing screen down', !h.wait && h.game.status === 'live', h.wait);
 }
 
 (async () => {

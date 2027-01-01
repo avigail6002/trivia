@@ -1043,7 +1043,7 @@ function snapshot(id, { host = false } = {}) {
     avatarPick: Boolean(avatarPick.get(id)),
     media_after: Boolean(mediaFor(item, 'after')),
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
-    wait: waitPage.has(id) ? { kind: ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,   // הטקסטים: settings.wait
+    wait: waitPage.has(id) ? { kind: g.status === 'ended' ? 'end' : ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,   // הטקסטים: settings.wait
     all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
@@ -1136,7 +1136,8 @@ function resume(id) {
 
 // ---------- דף ההמתנה ----------
 // מכסה את מסך ההקרנה בזמן ההתארגנות או בעצירה. באמצע פרק הוא גם מקפיא את המשחק, וכשהוא יורד ממשיכים מאותה נקודה.
-// לפני פרק 1 אין מה להקפיא: השחקנים ממשיכים להצטרף מאחוריו. משחק שהוקפא קודם נשאר מוקפא גם אחריו
+// לפני פרק 1 אין מה להקפיא: השחקנים ממשיכים להצטרף מאחוריו. משחק שהוקפא קודם נשאר מוקפא גם אחריו.
+// אחרי סוף המשחק אותו דף הוא מסך הסיום ("תודה שהייתם איתנו"), במקום הפודיום
 function showWait(id, show) {
   const g = mustGame(id);
   const shown = waitPage.get(id);
@@ -1147,18 +1148,17 @@ function showWait(id, show) {
     else notify(id);
     return;
   }
-  if (g.status === 'ended') throw new GameError('המשחק הסתיים');
   const froze = g.status === 'live' && Boolean(currentChapter(g)) && !paused.has(id);
   waitPage.set(id, { froze });
   if (froze) pause(id);
   else notify(id);
 }
 
-// הטקסטים של הדף (settings.wait): { before, break: { title, text }, join }. כותרת ריקה = ברירת המחדל (shared/wait-page.json)
+// הטקסטים של הדף (settings.wait): { before, break, end: { title, text }, join, site }. כותרת ריקה = ברירת המחדל (shared/wait-page.json)
 function readWait(v) {
   const line = (x, max) => String(x ?? '').trim().slice(0, max);
   const part = (p) => ({ title: line(p?.title, WAIT_PAGE.title_max), text: line(p?.text, WAIT_PAGE.text_max) });
-  return { before: part(v?.before), break: part(v?.break), join: v?.join !== false };
+  return { before: part(v?.before), break: part(v?.break), end: part(v?.end), join: v?.join !== false, site: v?.site !== false };
 }
 // בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
 function saveWait(id, page) {

@@ -16,6 +16,7 @@
 .wt-join { display: flex; gap: 5cqw; margin: 2.4cqh 0 0; }
 .wt-join dt { font-size: min(1.8cqw, 3.4cqh); color: #C6D2EE; }
 .wt-join dd { margin: 0; font-size: min(3.8cqw, 7cqh); font-weight: 900; line-height: 1.2; color: #FFD978; font-variant-numeric: tabular-nums; }
+.wt-site { position: absolute; bottom: 9cqh; left: 0; right: 0; text-align: center; font-size: min(1.5cqw, 2.8cqh); font-weight: 500; letter-spacing: .06em; color: rgba(220, 228, 247, .6); }
 .wt .game-logo.wt-own { position: absolute; top: 4cqh; left: 3cqw; width: 11cqw; height: 11cqw; }
 
 @media (prefers-reduced-motion: reduce) { .wt, .wt-bg { animation: none !important; } }

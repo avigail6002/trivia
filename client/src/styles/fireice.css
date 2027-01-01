@@ -217,8 +217,8 @@
 .fi-rules q { quotes: '«' '»'; font-weight: 900; }
 .fi-rules li.is-fire b, .fi-rules li.is-fire q { color: #FF9A1F; text-shadow: 0 0 1.2rem rgba(255,122,0,.7); }
 .fi-rules li.is-ice b, .fi-rules li.is-ice q { color: #7FD6FF; text-shadow: 0 0 1.2rem rgba(62,197,255,.7); }
-/* כרטיס הסבב נגמר מעל גלולת הטיימר שבתחתית (PreDock – כמו בשאר המשחק); שאלה ארוכה מוקטנת (useAutoFit) */
-.fi-round { bottom: 12.8rem; justify-content: safe center; }
+/* כרטיס הסבב מתחיל מתחת לגלולת הטיימר (PreDock – כמו בשאר המשחק); שאלה ארוכה מוקטנת (useAutoFit) */
+.fi-round { top: calc(var(--notice) + 7.6rem); bottom: 4rem; justify-content: safe center; }
 .fi-round-body { display: flex; flex-direction: column; align-items: center; gap: .6rem; width: 100%; }
 .fi-round .sx-qtext { max-width: 62rem; margin: .6rem 0 .4rem; }
 .fi-round .sx-qtext.sx-l1, .fi-round .sx-qtext.sx-l2 { font-size: 5.4rem; }

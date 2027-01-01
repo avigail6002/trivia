@@ -229,13 +229,12 @@ export default function Host() {
         if (onButton) return; // Enter/רווח על כפתור מסומן – לוחץ עליו
         e.preventDefault();
         if (isPaused) { togglePause(); break; }
-        if (primary && primary.action && !primary.disabled) act(primary.action, undefined, primary.confirm);
+        if (primary && primary.action && !primary.disabled) act(primary.action, primary.body, primary.confirm);
         break;
       case 'KeyF':
         if (state.game.status !== 'live') return;
         e.preventDefault(); togglePause(); break;
       case 'KeyW':
-        if (state.game.status === 'ended') return;
         e.preventDefault(); toggleWait(); break;
       case 'KeyV':
         if (!state.question?.can_replay || isPaused) return;
@@ -455,7 +454,7 @@ export default function Host() {
                   type="button"
                   className={`btn btn-primary btn-xl action-${primary.action || 'none'} ${primary.cls || ''}`}
                   disabled={busy || primary.disabled}
-                  onClick={() => act(primary.action, undefined, primary.confirm)}
+                  onClick={() => act(primary.action, primary.body, primary.confirm)}
                 >
                   <span className="ab-icon">{primary.icon}</span> {primary.label}
                   {primary.action && <kbd>רווח</kbd>}
@@ -556,7 +555,7 @@ export default function Host() {
               </label>
             </div>
 
-            {game.status !== 'ended' && <WaitBar state={state} busy={busy} act={act} hotkey />}
+            <WaitBar state={state} busy={busy} act={act} hotkey />
 
             <div className="hc-more">
               <span className="hc-more-label">ניהול הערב:</span>

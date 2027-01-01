@@ -193,7 +193,7 @@ router.post('/:id/leaderboard', handle((req) => {
   return hostSnapshot(req);
 }));
 
-// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break: { title, text }, join } }.
+// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break, end: { title, text }, join, site } }.
 // בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
 router.post('/:id/wait', handle((req) => {
   const { show, page } = req.body || {};

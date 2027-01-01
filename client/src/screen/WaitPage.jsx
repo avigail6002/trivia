@@ -10,7 +10,7 @@ export function waitText(page, kind) {
   return own?.title || own?.text ? { title: own.title || WAIT_PAGE[kind].title, text: own.text } : WAIT_PAGE[kind];
 }
 
-// דף ההמתנה: מכסה את מסך ההקרנה בזמן ההתארגנות (kind: before) או בעצירה באמצע (break).
+// דף ההמתנה: מכסה את מסך ההקרנה בזמן ההתארגנות (kind: before), בעצירה באמצע (break), ומסך הסיום אחרי המנצחים (end).
 // כל המידות יחסיות לרוחב הדף עצמו, ולכן אותו רכיב משמש גם לתצוגה המקדימה בעריכה (components/WaitBar.jsx)
 export default function WaitPage({ kind, settings, phone, code }) {
   const page = settings?.wait;
@@ -30,6 +30,7 @@ export default function WaitPage({ kind, settings, phone, code }) {
           </dl>
         )}
       </div>
+      {kind === 'end' && page?.site !== false && <div className="wt-site" dir="ltr">{WAIT_PAGE.site}</div>}
       {settings?.logo && <GameLogo file={settings.logo} view={settings.logo_view} className="wt-own" alt="הלוגו של המשחק" />}
     </div>
   );

@@ -13,7 +13,7 @@ export const hasPreTimer = (state) => ['show', 'options', 'est_show'].includes(s
   && ['open', 'est_open', 'boom', 'team'].includes(state.pre?.next);
 
 // הנחיית ההקשה: בשלבי ההכנה – "עוד רגע" (מעומעם), בזמן המענה – "מקישים עכשיו" (ירוק ובולט).
-// תופסת אותו מקום בכל השלבים, כדי שהשאלה לא תקפוץ במעבר. משותפת לשאלה הרגילה ולכרטיס הסבב הקבוצתי
+// בשאלה הרגילה היא יושבת למעלה, מתחת לסרגל (sx-notice), ולפני המענה ההנחיה כתובת בגלולת הטיימר (PreDock). משותפת לכרטיס הסבב הקבוצתי
 export function KeyHint({ stage, what, className = '' }) {
   const pre = PRE_STAGES.includes(stage);
   const live = TIMED.includes(stage);
@@ -60,12 +60,12 @@ export function PreRing({ clock }) {
   );
 }
 
-// מתחת לשאלה (במקום מגש העונים): טיימר קטן ועדין + האזהרה מהשרת + רמז לשלב הבא
-export function PreDock({ state, serverNow }) {
+// מעל השאלה, מתחת לסרגל העליון: טיימר קטן ועדין + האזהרה מהשרת + מה יקישו (what), או רמז לשלב הבא
+export function PreDock({ state, serverNow, what = null }) {
   const pre = state.pre || {};
   const clock = usePreClock(state.pre, serverNow);
   const next = pre.next;
-  const hint = next === 'open' || next === 'est_open' || next === 'team' ? 'עוד רגע – מקישים!'
+  const hint = next === 'open' || next === 'est_open' || next === 'team' ? (what ? <>עוד רגע מקישים: {what}</> : 'עוד רגע – מקישים!')
     : next === 'boom' ? (state.question?.type === 'mines' ? 'עוד רגע – נכנסים לשדה!' : 'עוד רגע – מתחילים לנחש!') : null;
   return (
     <div className={`sx-pre ${clock && !clock.manual && clock.ms > 0 && clock.sec <= 3 ? 'is-urgent' : ''}`}>
