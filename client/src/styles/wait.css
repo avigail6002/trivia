@@ -3,6 +3,8 @@
 .sx-root > .wt { z-index: 85; animation: wt-show .6s ease-out both; }
 .sx-root.is-paused .wt, .sx-root.is-paused .wt * { animation-play-state: running !important; }
 @keyframes wt-show { from { opacity: 0; } }
+/* הקונפטי שייך למנצחים: נעלם כשהדף מכסה אותם */
+.sx-confetti { transition: opacity .4s; } body:has(.sx-root > .wt) .sx-confetti { opacity: 0; }
 
 .wt-bg { position: absolute; inset: -4%; background: center / cover; animation: wt-drift 24s ease-in-out infinite alternate; }
 .wt-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 48%, rgba(8, 12, 32, .82), rgba(8, 12, 32, .5) 62%, rgba(8, 12, 32, .3)); }
