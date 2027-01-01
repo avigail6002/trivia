@@ -59,6 +59,22 @@ function headFor(pathname, base = '') {
         ],
       };
     }
+    // עמוד המחירים: השירות וההצעות שלו – אותן חבילות שמוצגות בדף
+    if (page.id === 'pricing') {
+      const url = `${base}/pricing`;
+      const list = [
+        ...(c.trial > 0 && c.show('pricing.trial') ? [{ name: c.t('pricing.trial', 'title'), description: c.t('pricing.trial', 'text'), max_players: c.trial, price_agorot: 0 }] : []),
+        ...products.publicOffers(),
+      ];
+      head.jsonLd = {
+        '@context': 'https://schema.org', '@type': 'Service', name: head.title.split(' | ')[0], serviceType: 'משחק טריוויה לאירועים', url,
+        description: head.description, provider: blog.orgNode(base),
+        offers: list.map((p) => ({
+          '@type': 'Offer', name: p.name, ...(p.description || p.per ? { description: [p.description, p.per].filter(Boolean).join(', ') } : {}), price: (p.price_agorot / 100).toFixed(2), priceCurrency: 'ILS', url,
+          ...(p.max_players ? { eligibleQuantity: { '@type': 'QuantitativeValue', maxValue: p.max_players, unitText: 'משתתפים' } } : {}),
+        })),
+      };
+    }
     if (page.id === 'faq') {
       head.jsonLd = {
         '@context': 'https://schema.org',
@@ -192,6 +208,7 @@ function llms(base) {
     '',
     ...facts(c).map((f) => `- ${f}`),
     '',
+    ...priceLines(c, base),
     '## דפים',
     '',
     `- [דף הבית](${base}/): ${c.t('meta', 'description')}`,
@@ -209,6 +226,16 @@ function llms(base) {
     `- [הצהרת נגישות](${base}/accessibility)`,
     '',
   ].join('\n');
+}
+
+// המחירים ל-llms.txt – רק כשעמוד המחירים מוצג
+function priceLines(c, base) {
+  if (!c.pageShown('pricing')) return [];
+  const list = products.publicOffers();
+  const line = (p) => `- ${p.name}: ${p.price} ₪${p.per ? ` ${p.per}` : ''}${p.max_players ? `, עד ${p.max_players} משתתפים` : ''}`;
+  const trial = c.trial > 0 && c.show('pricing.trial') ? [line({ name: c.t('pricing.trial', 'title'), price: '0', max_players: c.trial })] : [];
+  if (!trial.length && !list.length) return [];
+  return ['## מחירים', '', ...trial, ...list.map(line), ...(c.show('pricing.note') ? ['', c.t('pricing.note').replace(/\s+/g, ' ')] : []), '', `המחירים המעודכנים: ${base}/pricing`, ''];
 }
 
 // עובדות קצרות ל-llms.txt – מתוך ההגדרות והמוצרים הפעילים, כך שהן תמיד נכונות

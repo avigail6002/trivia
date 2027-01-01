@@ -89,7 +89,7 @@ function content(view = publicView()) {
     if (s.needs === 'promos' && !view.has_promos) return false;   // דף המשחקים המוכנים – רק כשיש משחק מפורסם
     return !s.pageItems || items(id, s.pageItems === true ? null : s.pageItems).length > 0;
   };
-  return { t, show, section, items, pageShown };
+  return { t, show, section, items, pageShown, trial: Number(view.trial_players) || 0 };
 }
 
 // הדפים הנפרדים (אזור עם "page" ב-landing-content.json): { id, path, explore } (explore: false – בלי כרטיס בדף הבית)

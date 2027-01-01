@@ -5,6 +5,7 @@
 const landing = require('./landing');
 const legal = require('./legal');
 const blog = require('./blog');
+const products = require('./products');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const LEGAL_PATHS = { '/terms': 'terms', '/privacy': 'privacy', '/accessibility': 'accessibility' };
@@ -62,6 +63,21 @@ function home(c) {
   return hero + promo + unique + features + explore + blogTeaser();
 }
 
+// החבילות והמחירים: מהמוצרים הפעילים בכל בקשה, ולכן שינוי מחיר בניהול מופיע כאן מיד. אותו מבנה כמו Pricing ב-Landing.jsx
+function pricing(c) {
+  const list = products.publicOffers();
+  const card = (kind, players, name, price, per, text, href, cta) => `<article class="ln-price-card ln-price-${esc(kind)}"><h2 class="ln-price-head">${players ? `<span class="ln-price-players">${esc(players)}</span> ` : ''}<span class="ln-price-name">${esc(name)}</span></h2>`
+    + `<p class="ln-price"><span class="ln-price-num">${esc(price)}</span> ₪${per ? `<span class="ln-price-per"> ${esc(per)}</span>` : ''}</p>${text ? `<p class="ln-price-desc">${esc(text)}</p>` : ''}<a href="${esc(href)}"${href === '/signup' ? '' : ' rel="nofollow"'}>${esc(cta)}</a></article>`;
+  const trial = c.trial > 0 && c.show('pricing.trial')
+    ? card('trial', c.t('pricing.trial', 'meta'), c.t('pricing.trial', 'title'), '0', '', c.t('pricing.trial', 'text'), '/signup', c.t('pricing.trial', 'cta')) : '';
+  return sec('pricing', `<h1 class="ln-h2 ln-page-title">${esc(c.t('pricing.title'))}</h1>`, lead(c, 'pricing.lead')
+    + `<div class="ln-price-grid">${trial}${list.map((p) => card(p.kind, p.max_players ? c.t('pricing.cta', 'players').replaceAll('{players}', String(p.max_players)) : '', p.name, p.price, p.per, p.description,
+      `/account?${p.coupon_only ? 'request' : 'buy'}=${p.id}`, c.t('pricing.cta'))).join('')}</div>`
+    + (list.some((p) => p.coupon_only) ? `<p class="ln-pay-line">${esc(c.t('pricing.transfer', 'note'))}</p>` : '')
+    + (c.show('pricing.org') ? `<p class="ln-price-org">${esc(c.t('pricing.org'))} ${esc(c.t('pricing.org', 'after'))} <a href="/contact?topic=org">${esc(c.t('pricing.org', 'link'))}</a></p>` : '')
+    + (c.show('pricing.note') ? `<p class="ln-small">${esc(c.t('pricing.note'))}</p>` : ''));
+}
+
 const PAGE = {
   how: (c) => sec('how', `<h1 class="ln-h2 ln-page-title">${esc(c.t('how.title'))}</h1>`, lead(c, 'how.lead')
     + `<ol class="ln-steps">${c.items('how').map((k) => `<li class="ln-step"><h2>${esc(c.t(k, 'title'))}</h2><p>${esc(c.t(k, 'text'))}</p></li>`).join('')}</ol>`),
@@ -84,7 +100,7 @@ const PAGE = {
   },
   faq: (c) => sec('faq', `<h1 class="ln-h2 ln-page-title">${esc(c.t('faq.title'))}</h1>`,
     `<div class="ln-faq">${c.items('faq', 'q').map((k) => `<div class="ln-faq-item"><h2 class="ln-faq-q">${esc(c.t(k, 'q'))}</h2><p>${blog.inlineHtml(c.t(k, 'a'))}</p></div>`).join('')}</div>`, true),
-  pricing: (c) => sec('pricing', `<h1 class="ln-h2 ln-page-title">${esc(c.t('pricing.title'))}</h1>`, lead(c, 'pricing.lead') + (c.show('pricing.note') ? `<p class="ln-small">${esc(c.t('pricing.note'))}</p>` : '')),
+  pricing,
   contact: (c) => sec('contact', `<h1 class="ln-h2 ln-page-title">${esc(c.t('contact.title'))}</h1>`, lead(c, 'contact.lead')),
 };
 

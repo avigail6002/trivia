@@ -11,7 +11,7 @@
 //
 // מספר (שאלה מספרית / הערכה בסקר): max=9, min=1, בלי חסימת אפס. המתקשר מסיים בסולמית (#) –
 // זו ההתנהגות הרגילה של read בימות: ההקשה נגמרת ב-# או כשמגיעים למקסימום הספרות.
-// מי ששכח סולמית: ימות שולחת את המספר כשחלון ההקשה נגמר (YEMOT_NUM_SEC, ברירת מחדל 5 שניות), ולא רק בסוף זמן השאלה.
+// מי ששכח סולמית: ימות שולחת את המספר כשחלון ההקשה נגמר (YEMOT_NUM_WIN_SEC, ברירת מחדל 15 שניות).
 // בום: max = מספר הספרות של המספר הסודי, min=1 (פחות ספרות – מסיימים בסולמית). ערך ריק (None) = הדחה.
 // שדה מוקשים: רק מי שבתור מתבקש להקיש – ספרה אחת 1–9 (המשבצת בלוח). ערך ריק (None) = לא הקיש בזמן – קופא.
 // שאלה קבוצתית ("אש נגד קרח", docs/SPEC-teams.md סעיף 8): כל משתתף מנחש שוב ושוב עד ההכרעה. מספר – max = מספר הספרות של התשובה
@@ -50,6 +50,9 @@ const WAIT_REPEAT = process.env.YEMOT_WAIT_REPEAT || 't-ממתינים';   // ה
 // אם ייתכן שהחלון נגמר באמצע ההקשה – מחכים עוד MORE_SEC שניות לספרות נוספות לפני שקולטים (ראו maybeCut)
 const NUM_SEC = Number(process.env.YEMOT_NUM_SEC) || 5;
 const MORE_SEC = 2;
+// בשאלה עצמה: חלון הקשה אחד ארוך. מה שמגיע לפני סוף החלון הסתיים בוודאי בסולמית, ולכן נקלט מיד (ראו maybeCut).
+// לא עד סוף שאלה ארוכה: כשהמנחה סוגר שאלה מוקדם, טלפון שלא ענה נשאר בחלון שלו עד סופו
+const NUM_WIN_SEC = Number(process.env.YEMOT_NUM_WIN_SEC) || 15;
 const MINES_POLL_SEC = 2;   // שדה מוקשים: כל כמה שניות טלפון של מתמודד שממתין לתורו פונה שוב (כדי להיות מוכן בזמן)
 // סבב קבוצתי: אורך חלון הקשה אחד. בסופו (גם בלי הקשה) הטלפון פונה שוב – וכך מי שלא מקיש שומע בזמן שהסבב הוכרע
 const TEAM_SEC = Number(process.env.YEMOT_TEAM_SEC) || 8;
@@ -445,18 +448,12 @@ function maybeCut(expected) {
   return Boolean(expected.spoken) || ms % win < CUT_EDGE_MS;   // הושמעה הודעה לפני החלון – לא ידוע מתי הוא התחיל
 }
 
-// מספר שאולי נקטע: נקלט מיד (מי שהקיש סולמית לא מחכה), ועוד רגע ממתינים לספרות נוספות שישלימו אותו (game.amend).
-// false = אין למה או אין זמן לחכות – קליטה רגילה
-const MORE_MS = (MORE_SEC + 4) * 1000;   // כולל השמעת "נקלט" והרשת
-function takeCut(st, g, q, kind, digits, out) {
+// שומר מספר שאולי נקטע, כדי לחכות עוד רגע לספרות נוספות. false = אין זמן לחכות (השאלה עומדת להיסגר) – קולטים מיד
+function holdNumber(st, g, q, kind, digits) {
   const left = g.q_opened_at + q.time_limit_sec * 1000 - Date.now();
   if (left < (MORE_SEC + 2) * 1000 || digits.length >= 9) return false;
-  // יש בו כבר לפחות כמו ספרות התשובה: כמעט בוודאי שלם, ולכן לא מעכב את סגירת השאלה
-  const full = kind === 'number' ? digits.length >= String(Math.trunc(Number(q.answer_value) || 0)).length : digits.length >= 2;
-  const r = game.submit(g.id, st.playerId, q.id, kind === 'number' ? 'answer' : 'estimate', Number(digits), { moreMs: MORE_MS, full });
-  st.note = `submit ${kind} ${Number(digits)}: ${r.status}`;
-  if (r.status === 'ok') st.held = { qid: q.id, kind, digits };
-  out.push(QUIET ? quietReceipt('number', r) : t(receipt('number', r, Number(digits))));
+  st.held = { qid: q.id, kind, digits, at: Date.now() };
+  st.note = `number "${digits}" without # – waiting for more digits`;
   return true;
 }
 
@@ -542,7 +539,7 @@ function earlyPress(st, g, digits, out, { whole = false, cut = false } = {}) {
       return;
     }
     if (cut) {
-      if (takeCut(st, g, q, kind, digits, out)) return;    // אין זמן לחכות – ממשיכים לקליטה
+      if (holdNumber(st, g, q, kind, digits)) return;    // אין זמן לחכות – ממשיכים לקליטה
     } else {
       st.numPrefix = { qid: q.id, kind, digits, at: Date.now() };
       st.note = `early press "${digits}" on number question – kept as prefix`;
@@ -917,7 +914,7 @@ function handleInput(st, g, expected, value, out) {
     st.note = `(asked for ${expected.name}) ${st.note}`;
     return;
   }
-  // המשך של מספר שהגיע בלי סולמית (ראו takeCut): הספרות הנוספות מתקנות את התשובה; בלי ספרות נוספות – היא נשארת כמו שנקלטה.
+  // המשך של מספר שהגיע בלי סולמית (ראו holdNumber): הספרות הנוספות מצטרפות; בלי ספרות נוספות – המספר כמו שהוא.
   // מי שהקיש הכול מחדש (המספר החדש מתחיל באותן ספרות) – נקלט מה שהוקש מחדש
   const held = st.held;
   st.held = null;
@@ -929,14 +926,6 @@ function handleInput(st, g, expected, value, out) {
     const pre = st.numPrefix;
     st.numPrefix = null;
     if (pre && pre.qid === expected.qid && pre.kind === expected.kind && Date.now() - pre.at <= PREFIX_JOIN_MS) prefix = pre.digits;
-  }
-  if (more) {
-    if (empty || !typed) { game.settle(g.id, st.playerId); st.note = `number ${held.digits}: complete`; return; }
-    const full = Number(prefix + typed);
-    const r = game.amend(g.id, st.playerId, expected.qid, expected.kind, full);
-    st.note = `submit ${expected.kind} ${full}: ${r.status} (was ${held.digits})`;
-    out.push(QUIET ? quietReceipt('number', r) : t(receipt('number', r, full)));
-    return;
   }
   if (empty && !prefix) { st.note = 'empty (timeout / # only)'; return; }
   if (expected.kind === 'answer' || expected.kind === 'vote') {
@@ -955,10 +944,11 @@ function handleInput(st, g, expected, value, out) {
   // "None" (רק סולמית / נגמר הזמן) אחרי ספרה מוקדמת: המספר הוא הספרה המוקדמת עצמה
   const digits = prefix + typed;
   const stillOpen = curQ && curQ.id === expected.qid && curKind === expected.kind;   // נסגרה – אין למה לחכות, עונים לו מיד
-  if (digits && !prefix && stillOpen && maybeCut(expected) && takeCut(st, g, curQ, expected.kind, digits, out)) return;
+  if (digits && !more && !prefix && stillOpen && maybeCut(expected) && holdNumber(st, g, curQ, expected.kind, digits)) return;
   if (!digits) { st.note = `invalid number "${value}" – asked again`; out.push(QUIET ? NACK : t('יש להקיש מספר')); return; }
   const n = Number(digits);
-  const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
+  const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n,
+    more && empty ? { at: held.at } : {});   // לא הגיעו עוד ספרות: זמן התגובה הוא הרגע שבו המספר הגיע, בלי ההמתנה שלנו
   st.note = `submit ${expected.kind} ${n}: ${r.status}${prefix ? ` (joined early "${prefix}")` : ''}`;
   out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
 }
@@ -1219,13 +1209,6 @@ function step(st, value) {
         : q.type === 'poll' ? 'vote' : q.type === 'number' ? 'number' : q.type === 'word' ? 'word' : 'answer';
       const storedKinds = kind === 'vote' ? ['vote'] : status === 'gallery' ? ['gallery']
         : [kind === 'number' || kind === 'word' ? 'answer' : kind];
-      // המספר נקלט אבל אולי נקטע: עוד רגע לספרות נוספות. "נקלט" בתוך ה-read – אפשר להמשיך להקיש בזמן ההשמעה
-      const held = st.held;
-      if (held && held.qid === q.id && held.kind === kind) {
-        const name = `${KINDS[kind].prefix}_${q.id}_${++st.seq}`;
-        st.expect = { kind, name, qid: q.id, more: true };
-        return read(msgs(...(out.length ? out : [SILENCE])), name, { max: Math.max(1, 9 - held.digits.length), min: 1, sec: MORE_SEC, blockZero: false, tries: 1 });
-      }
       const answered = storedKinds.some((k) => game.getAnswer(g.id, q.id, st.playerId, k));
       if (!answered) {
         const remaining = Math.ceil((g.q_opened_at + q.time_limit_sec * 1000 - Date.now()) / 1000);
@@ -1249,10 +1232,16 @@ function step(st, value) {
             return say(out) + read(prompt, name, { max: n, min: 1, sec, blockZero: false, tries: 1 });
           }
 
-          // מספר: חלונות קצרים עד סוף זמן השאלה, כדי שגם מי שלא מקיש סולמית ייקלט בזמן
-          const win = Math.min(sec, NUM_SEC);
+          // מספר שהגיע בלי סולמית: מחכים עוד רגע לספרות נוספות
+          const held = st.held;
+          if (held && held.qid === q.id && held.kind === kind) {
+            st.expect = { kind, name, qid: q.id, more: true };
+            return say(out) + read(SILENCE, name, { max: 9 - held.digits.length, min: 1, sec: MORE_SEC, blockZero: false, tries: 1 });
+          }
+          // מספר: חלון אחד בכל בקשה, כך שידוע מתי הוא התחיל ומתי הוא נגמר
+          const win = Math.min(sec, NUM_WIN_SEC);
           st.expect = { kind, name, qid: q.id, sec: win, at: Date.now(), spoken: out.length > 0 || !QUIET };
-          return say(out) + read(prompt, name, { max: 9, min: 1, sec: win, blockZero: false, tries: Math.min(MAX_TRIES, Math.ceil(sec / win)) });
+          return say(out) + read(prompt, name, { max: 9, min: 1, sec: win, blockZero: false, tries: 1 });
         }
       }
     }

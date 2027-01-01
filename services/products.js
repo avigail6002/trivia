@@ -1,6 +1,7 @@
 // מוצרים: כרטיסי אירוע ומנויים. המחירים באגורות
 // coupon_only – תשלום בהעברה: הלקוח שולח בקשה (פנייה), מעביר את הכסף ומצרף אסמכתא,
 // ואחרי אישור התשלום המנהלת יוצרת לו קופון אישי שמממש את החבילה. בלי קופון כזה אי אפשר לרכוש אותה
+const pricing = require('../shared/pricing.mjs');
 const { db } = require('../db');
 const { MAX_PLAYERS, clamp, TOO_MANY } = require('./playerCap');
 
@@ -19,6 +20,9 @@ const publicView = ({ id, kind, name, description, max_players, price_agorot, va
 const get = (id) => toProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(Number(id)));
 const list = () => db.prepare('SELECT * FROM products ORDER BY sort, id').all().map(toProduct);
 const listActive = () => db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY sort, id').all().map(toProduct);
+
+// מה שמוצג לציבור בעמוד המחירים, באותו סדר ובאותם טקסטים כמו בדפדפן (shared/pricing.mjs)
+const publicOffers = () => pricing.sortProducts(listActive().map(publicView)).map((p) => ({ ...p, price: pricing.formatPrice(p.price_agorot), per: pricing.validityText(p) }));
 
 function validate(body = {}, current = null) {
   const pick = (k, d) => (body[k] !== undefined ? body[k] : current ? current[k] : d);
@@ -65,4 +69,4 @@ function remove(id, by = null) {
   return { archived: Boolean(archiveId), archive_id: archiveId };
 }
 
-module.exports = { KINDS, get, list, listActive, validate, create, update, remove, toProduct, publicView };
+module.exports = { publicOffers, KINDS, get, list, listActive, validate, create, update, remove, toProduct, publicView };
