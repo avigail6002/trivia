@@ -194,10 +194,10 @@ router.post('/:id/leaderboard', handle((req) => {
 }));
 
 // דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break, end: { title, text }, join, site } }.
-// בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
+// site (כתובת האתר במסך הסיום) – רק המנהלת משנה. בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
 router.post('/:id/wait', handle((req) => {
   const { show, page } = req.body || {};
-  if (page) game.saveWait(gameId(req), page);
+  if (page) game.saveWait(gameId(req), page, { admin: isAdmin(req) });
   if (show !== undefined) game.showWait(gameId(req), show);
   return hostSnapshot(req);
 }));

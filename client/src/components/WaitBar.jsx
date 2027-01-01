@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../auth.jsx';
 import Modal from './Modal.jsx';
 import WaitPage, { waitText } from '../screen/WaitPage.jsx';
 import WAIT_PAGE from '../../../shared/wait-page.json';
@@ -10,6 +11,7 @@ const KINDS = [['before', 'לפני ההתחלה'], ['break', 'עצירה באמ
 export default function WaitBar({ state, busy, act, hotkey = false }) {
   const [form, setForm] = useState(null);   // null = העריכה סגורה
   const [kind, setKind] = useState('before');
+  const { isAdmin } = useAuth();
   const { game, wait } = state;
   const now = game.status === 'ended' ? 'end' : state.chapter ? 'break' : 'before';
   const name = now === 'end' ? 'מסך סיום' : 'דף המתנה';
@@ -52,7 +54,7 @@ export default function WaitBar({ state, busy, act, hotkey = false }) {
               <label className="field"><span>כותרת</span><input type="text" maxLength={WAIT_PAGE.title_max} value={form[kind].title} placeholder={WAIT_PAGE[kind].title} onChange={put('title')} /></label>
               <label className="field"><span>טקסט</span><textarea rows={2} maxLength={WAIT_PAGE.text_max} value={form[kind].text} onChange={put('text')} /></label>
               {kind === 'before' && <label className="check-line"><input type="checkbox" checked={form.join} onChange={(e) => setForm({ ...form, join: e.target.checked })} /> להציג את הטלפון והקוד להצטרפות</label>}
-              {kind === 'end' && <label className="check-line"><input type="checkbox" checked={form.site} onChange={(e) => setForm({ ...form, site: e.target.checked })} /> להציג בקטנה את כתובת האתר</label>}
+              {kind === 'end' && isAdmin && <label className="check-line"><input type="checkbox" checked={form.site} onChange={(e) => setForm({ ...form, site: e.target.checked })} /> להציג בקטנה את כתובת האתר</label>}
             </div>
           </div>
         )}

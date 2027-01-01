@@ -142,6 +142,29 @@ async function run() {
   await wait(true);
   h = await ctl(gid, 'restart');
   check('restart takes the closing screen down', !h.wait && h.game.status === 'live', h.wait);
+
+  // ---------- כתובת האתר במסך הסיום: רק המנהלת מסתירה ----------
+  const admin = cookie;
+  cookie = '';
+  const up = await api('POST', '/api/signup', { name: 'לקוח', email: 'c@test.local', password: 'password1', accept: true });
+  const end = { title: 'תודה רבה', text: '' };
+  const made = await api('POST', '/api/games', { name: 'mine', settings: { wait: { end, site: false } } });
+  const mine = made.data.id;
+  check('customer: a new game always shows the address', made.data.settings?.wait?.site === true && made.data.settings.wait.end.title === 'תודה רבה', [up.status, made]);
+  const siteOf = async () => (await host(mine)).game.settings.wait;
+  await api('POST', `/api/games/${mine}/wait`, { page: { end: { title: 'להתראות', text: '' }, site: false } });
+  let st = await siteOf();
+  check('customer: the texts change, the address stays', st.end.title === 'להתראות' && st.site === true, st);
+  await api('PUT', `/api/games/${mine}`, { name: 'mine', settings: { wait: { end, site: false } } });
+  st = await siteOf();
+  check('customer: not through the game settings either', st.end.title === 'תודה רבה' && st.site === true, st);
+  const customer = cookie;
+  cookie = admin;
+  await api('POST', `/api/games/${mine}/wait`, { page: { end, site: false } });
+  check('the manager hides it', (await siteOf()).site === false);
+  cookie = customer;
+  await api('POST', `/api/games/${mine}/wait`, { page: { end, site: true } });
+  check('and the customer does not bring it back', (await siteOf()).site === false);
 }
 
 (async () => {

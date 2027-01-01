@@ -1160,10 +1160,13 @@ function readWait(v) {
   const part = (p) => ({ title: line(p?.title, WAIT_PAGE.title_max), text: line(p?.text, WAIT_PAGE.text_max) });
   return { before: part(v?.before), break: part(v?.break), end: part(v?.end), join: v?.join !== false, site: v?.site !== false };
 }
+// כתובת האתר במסך הסיום: רק המנהלת מסתירה. אצל כל מי שאינו מנהלת נשאר מה שהיה במשחק (current), ובמשחק חדש – מוצגת
+const keepSite = (wait, current) => ({ ...wait, site: parseJson(current?.settings, {}).wait?.site !== false });
 // בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
-function saveWait(id, page) {
+function saveWait(id, page, { admin = false } = {}) {
   const g = mustGame(id);
-  db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait: readWait(page) }), id);
+  const wait = admin ? readWait(page) : keepSite(readWait(page), g);
+  db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait }), id);
   notify(id);
 }
 
@@ -3453,6 +3456,7 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false, bankId = 
   if (!name) throw new GameError('חסר שם למשחק');
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
+  if (checkOwner && set.wait) set.wait = keepSite(set.wait, current);
   const titles = readChapters(body, current);
   const newItems = readItems(body, checkOwner ? bankId ?? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0, new Set(current ? items(id).map((it) => Number(it.question_id)) : []));
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת
