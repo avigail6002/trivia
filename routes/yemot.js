@@ -440,11 +440,20 @@ function openKind(g, q) {
 // מספר שהגיע מהטלפון: האם ייתכן שחלון ההקשה נגמר באמצע (בלי סולמית), כך שאולי חסרות בו ספרות.
 // ימות שולחת את מה שהוקש בסוף חלון של expected.sec שניות. ערך שהגיע לפני סוף החלון הראשון – בוודאי הסתיים בסולמית;
 // ערך שלא הגיע סמוך לסוף של חלון – הסתיים בסולמית או אחרי הפסקה מלאה בהקשה
+const LAG_SLACK_MS = 200;
+// חלון שקט שנגמר בלי הקשה מלמד כמה זמן עובר אצל המתקשר הזה מעבר לחלון עצמו. שומרים את הקצר ביותר (הבטוח)
+function learnLag(st, expected) {
+  if (!expected || !expected.once || !expected.at) return;
+  const lag = Date.now() - expected.at - expected.sec * 1000;
+  if (lag >= 0 && lag < 3000) st.lag = Math.min(st.lag ?? lag, lag);
+}
 function maybeCut(expected) {
   if (!expected.at || !expected.sec) return true;        // המצב שוחזר אחרי אתחול השרת – לא ידוע
   const ms = Date.now() - expected.at;
   const win = expected.sec * 1000;
-  if (ms < win) return false;
+  // ההודעה השקטה והרשת מוסיפות לכל חלון זמן קבוע כמעט (expected.lag, נמדד בשיחה הזו – ראו learnLag),
+  // ולכן גם מה שהגיע מעט אחרי סוף החלון, אבל לפני הזמן הזה, הסתיים בסולמית
+  if (ms < win + Math.max(0, (expected.lag || 0) - LAG_SLACK_MS)) return false;
   return Boolean(expected.spoken) || ms % win < CUT_EDGE_MS;   // הושמעה הודעה לפני החלון – לא ידוע מתי הוא התחיל
 }
 
@@ -1003,6 +1012,7 @@ function askGroup(st, g, expected, value, out) {
 function step(st, value) {
   let expected = st.expect;
   st.expect = null;
+  if (!value || value === EMPTY) learnLag(st, expected);
   const out = [];
 
   // 1. הצטרפות בקוד משחק
@@ -1240,7 +1250,7 @@ function step(st, value) {
           }
           // מספר: חלון אחד בכל בקשה, כך שידוע מתי הוא התחיל ומתי הוא נגמר
           const win = Math.min(sec, NUM_WIN_SEC);
-          st.expect = { kind, name, qid: q.id, sec: win, at: Date.now(), spoken: out.length > 0 || !QUIET };
+          st.expect = { kind, name, qid: q.id, sec: win, at: Date.now(), spoken: out.length > 0 || !QUIET, once: !out.length && QUIET, lag: st.lag };
           return say(out) + read(prompt, name, { max: 9, min: 1, sec: win, blockZero: false, tries: 1 });
         }
       }
@@ -1277,6 +1287,8 @@ function step(st, value) {
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
   st.expect.spoken = out.length > 0 || !QUIET || waitText !== SILENCE;
+  st.expect.once = align && !st.expect.spoken;
+  st.expect.lag = align ? st.lag : 0;
   return say(out) + read(waitText, st.expect.name, { ...(num ? { max: num, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
 }
 

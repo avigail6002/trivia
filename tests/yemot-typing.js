@@ -218,8 +218,8 @@ async function typingAndSounds() {
   })).data;
   const gid = g.id;
   await ctl(gid, 'start');
-  const [D, E, F, H] = ['1', '2', '3', '4'].map((n) => new Phone(`054200000${n}`, `t2-${n}`));
-  for (const ph of [D, E, F, H]) { await ph.send(); await ph.press(String(g.join_code)); }
+  const [D, E, F, H, J] = ['1', '2', '3', '4', '5'].map((n) => new Phone(`054200000${n}`, `t2-${n}`));
+  for (const ph of [D, E, F, H, J]) { await ph.send(); await ph.press(String(g.join_code)); }
   let s;
   const pid = (ph) => s.players.find((p) => String(p.phone || '').endsWith(ph.phone.slice(-4)))?.id;
   const got = async (ph, kind) => { s = await host(gid); return s.responses.find((r) => r.player_id === pid(ph) && r.kind === kind); };
@@ -276,6 +276,13 @@ async function typingAndSounds() {
   r = await D.press('None');
   check('number without # (no more digits) is recorded, with the "received" beep', waits && one(r) && Number((await got(D, 'answer'))?.value) === 150, [r, s.responses]);
   check('…and our own wait does not count as the player\'s time', Math.abs((await got(D, 'answer')).ms - (arrived - h0.at) - h0.ms) < 400, [(await got(D, 'answer')).ms, arrived - h0.at, h0.ms]);
+  // J: החלון הקודם נגמר 500 מ"ש אחרי הזמן שלו – אז מה שמגיע 100 מ"ש אחרי סוף חלון הוא עוד סולמית, ולא מספר שנקטע
+  await J.press('None');
+  await sleep(2500);
+  await J.press('None');
+  await sleep(2100);
+  await J.press('95');
+  check('# at the very end of a window → recorded at once', one(J.last) && Number((await got(J, 'answer'))?.value) === 95, [J.last, J.lastVar]);
   // F: בלי סולמית, ואז מקיש הכול מחדש – לא 1515 ולא 15150
   await F.press('None');
   await F.press('None');

@@ -150,17 +150,21 @@ function tx(fn) {
 // מודיע למסכים (הקרנה ומנחה) שהמצב השתנה. הם טוענים את המצב החדש מהשרת
 // slow: שינוי קטן שמגיע מכל טלפון (הצטרפות, תשובה, חיבור). במשחק מורחב מאות כאלה מגיעים יחד, ולכן הם מתאספים לשידור אחד.
 // מעבר שלב משודר תמיד מיד, גם אם כבר מחכה שידור איטי
-const SLOW_MS = 700;
+const SLOW_MS = 400;
+const sentAt = new Map();   // משחק → מתי שודר לאחרונה
 function notify(gameId, slow = false) {
   if (!io) return;
-  const at = Date.now() + (slow && squads.count(gameId) ? SLOW_MS : 150);
+  const now = Date.now();
+  // הראשון אחרי רגע שקט משודר מיד, וכך מי שענה רואה את עצמו ישר. בגל של תשובות – לכל היותר שידור אחד ב-SLOW_MS
+  const at = Math.max(now + 150, slow && squads.count(gameId) ? (sentAt.get(gameId) || 0) + SLOW_MS : 0);
   const cur = pending.get(gameId);
   if (cur && cur.at <= at) return;
   if (cur) clearTimeout(cur.timer);
   pending.set(gameId, { at, timer: setTimeout(() => {
     pending.delete(gameId);
+    sentAt.set(gameId, Date.now());
     io.to('game:' + gameId).emit('changed');
-  }, at - Date.now()) });
+  }, at - now) });
 }
 
 // ---------- מי מחובר כרגע בטלפון ----------
