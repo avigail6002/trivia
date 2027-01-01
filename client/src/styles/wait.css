@@ -21,7 +21,7 @@
 
 @media (prefers-reduced-motion: reduce) { .wt, .wt-bg { animation: none !important; } }
 
-/* בלוח ההפעלה (components/WaitBar.jsx) */
+/* בלוח ההפעלה (components/WaitBar.jsx) ובנוסח הכללי (manage/WaitPages.jsx) */
 .wait-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; padding: 10px 14px; border: 1px solid var(--line, #D5DBE7); border-radius: 14px; text-align: start; }
 .wait-bar.is-on { border-color: var(--gold); background: var(--gold-pale); }
 .wait-bar > div { flex: 1 1 220px; min-width: 0; }
@@ -29,7 +29,8 @@
 .wait-bar b { color: var(--navy); }
 .wait-bar small { color: var(--muted); line-height: 1.4; }
 .wait-edit { display: grid; gap: 14px; }
-.wait-edit .seg { justify-self: start; }
+.wait-edit .seg { justify-self: start; max-width: 100%; }
+@media (max-width: 480px) { .wait-edit .seg button { padding-inline: 9px; font-size: .84rem; } }
 .wait-fields { display: grid; gap: 14px; align-content: start; }
 @media (min-width: 760px) { .wait-edit { grid-template-columns: 3fr 2fr; gap: 16px 20px; } .wait-edit .seg { grid-column: 1 / -1; } }
 .wait-edit .field { margin: 0; }

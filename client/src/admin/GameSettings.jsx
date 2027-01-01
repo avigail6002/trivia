@@ -39,13 +39,14 @@ export function sharedError(body) {
   return '';
 }
 
-// more – רקעים שהועלו: [{ k, label, desc, url, onRemove }]; children – כרטיס ההעלאה (big/Backdrops.jsx)
-export function BackdropPick({ value, onChange, more = [], children }) {
+// label, first – לבחירה אחרת (manage/WaitPages.jsx). more – רקעים שהועלו: [{ k, label, desc, url, onRemove }]; children – כרטיס ההעלאה (big/Backdrops.jsx)
+const GAME_BACK = { k: '', url: FIRE_ICE, label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' };
+export function BackdropPick({ value, onChange, label = 'הרקע של מסך ההקרנה', first = [GAME_BACK], more = [], children }) {
   return (
     <div className="field">
-      <label>הרקע של מסך ההקרנה</label>
-      <div className="choice-cards backdrop-cards" role="radiogroup" aria-label="הרקע של מסך ההקרנה">
-        {[{ k: '', url: FIRE_ICE, label: 'אש וקרח', desc: 'הרקע הרגיל של 7 בום' }, ...BACKDROPS, ...more].map((b) => (
+      <label>{label}</label>
+      <div className="choice-cards backdrop-cards" role="radiogroup" aria-label={label}>
+        {[...first, ...BACKDROPS, ...more].map((b) => (
           <label key={b.k} className={`choice ${value === b.k ? 'on' : ''}`}>
             <input type="radio" name="backdrop" checked={value === b.k} onChange={() => onChange(b.k)} />
             <i className="backdrop-thumb" style={b.url ? { backgroundImage: `url(${b.url})` } : undefined} aria-hidden="true" />

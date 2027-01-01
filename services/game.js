@@ -35,7 +35,7 @@ const { avatarOf, seenBy, setLook, ensureOwn, autoName, byName } = require('./pl
 const questionFlow = require('./questionFlow');
 const ICONS = require('../shared/icons.json');
 const BACKDROPS = require('../shared/backdrops.json');
-const WAIT_PAGE = require('../shared/wait-page.json');
+const waitPages = require('./waitPages');
 
 const GRACE_MS = 1500;            // זמן חסד לעיכוב של ימות המשיח אחרי שהשעון על המסך הגיע לאפס
 // כולם ענו: השאלה נסגרת בלי לחכות לסוף הטיימר – אחרי רגע קצר, שבו רואים במסך את התשובה האחרונה נכנסת
@@ -1047,7 +1047,9 @@ function snapshot(id, { host = false } = {}) {
     avatarPick: Boolean(avatarPick.get(id)),
     media_after: Boolean(mediaFor(item, 'after')),
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
-    wait: waitPage.has(id) ? { kind: g.status === 'ended' ? 'end' : ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,   // הטקסטים: settings.wait
+    wait: waitPage.has(id) ? { kind: g.status === 'ended' ? 'end' : ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,
+    wait_page: host || waitPage.has(id) ? waitPages.resolve(s.wait) : undefined,
+    wait_base: host ? waitPages.base() : undefined,
     all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
@@ -1158,21 +1160,19 @@ function showWait(id, show) {
   else notify(id);
 }
 
-// הטקסטים של הדף (settings.wait): { before, break, end: { title, text }, join, site }. כותרת ריקה = ברירת המחדל (shared/wait-page.json)
-function readWait(v) {
-  const line = (x, max) => String(x ?? '').trim().slice(0, max);
-  const part = (p) => ({ title: line(p?.title, WAIT_PAGE.title_max), text: line(p?.text, WAIT_PAGE.text_max) });
-  return { before: part(v?.before), break: part(v?.break), end: part(v?.end), join: v?.join !== false, site: v?.site !== false };
-}
-// כתובת האתר במסך הסיום: רק המנהלת מסתירה. אצל כל מי שאינו מנהלת נשאר מה שהיה במשחק (current), ובמשחק חדש – מוצגת
-const keepSite = (wait, current) => ({ ...wait, site: parseJson(current?.settings, {}).wait?.site !== false });
+// הטקסטים של הדף: settings.wait על גבי הנוסח הכללי (services/waitPages.js).
+// כתובת האתר במסך הסיום: רק המנהלת משנה. אצל כל מי שאינו מנהלת נשאר מה שהיה במשחק (current), ובמשחק חדש – לפי הכללי
+const keepSite = (wait, current) => ({ ...wait, site: parseJson(current?.settings, {}).wait?.site ?? null });
 // בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
 function saveWait(id, page, { admin = false } = {}) {
   const g = mustGame(id);
-  const wait = admin ? readWait(page) : keepSite(readWait(page), g);
+  const wait = admin ? waitPages.own(page) : keepSite(waitPages.own(page), g);
   db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait }), id);
   notify(id);
 }
+
+// הנוסח הכללי השתנה: מסכים שהדף מוצג בהם עכשיו מתעדכנים
+const refreshWait = () => { for (const id of waitPage.keys()) notify(id); };
 
 // ---------- ריצה אוטומטית ----------
 function clearAuto(id) {
@@ -3280,7 +3280,7 @@ function readSettings(body, current) {
     options_sec: preSec('options_sec', 'זמן הצגת האפשרויות'),
     stops: [...new Set((Array.isArray(pick('stops')) ? pick('stops') : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))],
     backdrop: s.backdrop === undefined ? base.backdrop || '' : readBackdrop(s.backdrop, base.backdrop, current?.id),
-    wait: s.wait === undefined ? base.wait : readWait(s.wait),
+    wait: s.wait === undefined ? base.wait : waitPages.own(s.wait),
     rep_pick: String(pick('rep_pick')),
     rep_once: Boolean(pick('rep_once')),
     // שאלות קבוצתיות: אופן החלוקה לקבוצות ומי משחק
@@ -3768,7 +3768,7 @@ module.exports = {
   pollResult, chapterScores,
   boomWinner: (g0, item, ch, s) => boomWinnerOf(g0, item, ch, s, items(g0.id)),
   start, unfinished, dropUnfinished, openChapter, next, replayOptions, close, openEstimate, reveal, toggleLeaderboard, end, reset, forget, claimCode, restart, back, jump, resetPoints,
-  pause, resume, isPaused, showWait, saveWait, isWaitPage: (id) => waitPage.has(id), setAutoRun,
+  pause, resume, isPaused, showWait, saveWait, refreshWait, isWaitPage: (id) => waitPage.has(id), setAutoRun,
   changed: (id) => notify(id, true),
   toggleAvatarPick, isAvatarPick, pickIcon, ICONS,
   boomGuess, boomPrompted, boomTimeout, forceBoomEnd, boomDigits, boomHoldMs, boomShowLeft,

@@ -58,6 +58,7 @@ const MailEditor = lazyPage(() => import('./manage/MailEditor.jsx'));
 const MailLog = lazyPage(() => import('./manage/MailLog.jsx'));
 const Archive = lazyPage(() => import('./manage/Archive.jsx'));
 const QuestionFlow = lazyPage(() => import('./manage/QuestionFlow.jsx'));
+const WaitPages = lazyPage(() => import('./manage/WaitPages.jsx'));
 const AllGames = lazyPage(() => import('./manage/AllGames.jsx'));
 const LoadTest = lazyPage(() => import('./manage/LoadTest.jsx'));
 const AuthLog = lazyPage(() => import('./manage/AuthLog.jsx'));
@@ -120,6 +121,7 @@ export default function App() {
             <Route path="tickets/:id" element={<TicketDetail />} />
             <Route path="landing" element={<LandingEditor />} />
             <Route path="flow" element={<QuestionFlow />} />
+            <Route path="wait" element={<WaitPages />} />
             <Route path="load" element={<LoadTest />} />
             <Route path="mail" element={<MailEditor />} />
             <Route path="mail-log" element={<MailLog />} />

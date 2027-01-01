@@ -22,6 +22,7 @@ const coupons = require('../services/coupons');
 const purchases = require('../services/purchases');
 const settings = require('../services/settings');
 const questionFlow = require('../services/questionFlow');
+const waitPages = require('../services/waitPages');
 const ideas = require('../services/ideas');
 const tickets = require('../services/tickets');
 const ticketFiles = require('../services/ticketFiles');
@@ -327,6 +328,16 @@ router.put('/question-flow', handle((req) => {
   const after = questionFlow.save(req.body || {});
   log(req, 'question_flow_update', 'question_flow', { before, after });
   return { ...after, defaults: questionFlow.DEFAULTS };
+}));
+
+// ---------- דף ההמתנה ומסך הסיום: הנוסח הכללי לכל המשחקים ----------
+router.get('/wait-page', handle(() => ({ page: waitPages.base(), defaults: waitPages.DEFAULTS })));
+router.put('/wait-page', handle((req) => {
+  const before = waitPages.base();
+  const after = waitPages.save(req.body || {});
+  log(req, 'wait_page_update', 'wait_page', { before, after });
+  game.refreshWait();
+  return { page: after, defaults: waitPages.DEFAULTS };
 }));
 
 // ---------- דף הנחיתה ----------

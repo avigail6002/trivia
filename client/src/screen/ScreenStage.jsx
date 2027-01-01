@@ -222,7 +222,7 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
         <JoinToasts players={state.players} lobby={scene === 'lobby' || !!state.squads} />
         {!picker && <OwnLogo className={`is-corner ${bigLogo ? 'is-big' : ''} ${showScene === 'lobby' ? 'is-lobby' : ''}`} />}
         {state.paused && !state.wait && <PausedOverlay />}
-        {state.wait && <WaitPage kind={state.wait.kind} settings={state.game.settings} phone={state.yemotPhone} code={state.game.join_code} />}
+        {state.wait && <WaitPage kind={state.wait.kind} page={state.wait_page} settings={state.game.settings} phone={state.yemotPhone} code={state.game.join_code} />}
         {!state.wait && <InfoStrip state={state} />}
         <SoundControls />
         {overlay}

@@ -4,21 +4,16 @@ import { FIRE_ICE, backdropUrl } from './backdrops.js';
 import WAIT_PAGE from '../../../shared/wait-page.json';
 import '../styles/wait.css';
 
-// הטקסטים של דף ההמתנה: מה שנכתב למשחק (settings.wait), או ברירת המחדל
-export function waitText(page, kind) {
-  const own = page?.[kind];
-  return own?.title || own?.text ? { title: own.title || WAIT_PAGE[kind].title, text: own.text } : WAIT_PAGE[kind];
-}
-
 // דף ההמתנה: מכסה את מסך ההקרנה בזמן ההתארגנות (kind: before), בעצירה באמצע (break), ומסך הסיום אחרי המנצחים (end).
-// כל המידות יחסיות לרוחב הדף עצמו, ולכן אותו רכיב משמש גם לתצוגה המקדימה בעריכה (components/WaitBar.jsx)
-export default function WaitPage({ kind, settings, phone, code }) {
-  const page = settings?.wait;
-  const { title, text } = waitText(page, kind);
-  const join = kind === 'before' && page?.join !== false && phone && code;
+// page – הטקסטים המלאים (state.wait_page, מהשרת: נוסח המשחק על גבי הנוסח הכללי).
+// כל המידות יחסיות לרוחב הדף עצמו, ולכן אותו רכיב משמש גם לתצוגה המקדימה בעריכה (components/WaitEdit.jsx)
+export default function WaitPage({ kind, page, settings, phone, code }) {
+  const { title, text } = page[kind];
+  const join = kind === 'before' && page.join && phone && code;
+  const back = page.backdrop || settings?.backdrop || '';
   return (
     <div className="wt" role="status">
-      <div className="wt-bg" style={{ backgroundImage: `url(${backdropUrl(settings?.backdrop || '') || FIRE_ICE})` }} aria-hidden />
+      <div className="wt-bg" style={{ backgroundImage: `url(${backdropUrl(back) || FIRE_ICE})` }} aria-hidden />
       <div className="wt-in">
         <div className="wt-logo"><Logo7Boom animated="loop" rest={4000} height={300} /></div>
         <h1>{title}</h1>
@@ -30,7 +25,7 @@ export default function WaitPage({ kind, settings, phone, code }) {
           </dl>
         )}
       </div>
-      {kind === 'end' && page?.site !== false && <div className="wt-site" dir="ltr">{WAIT_PAGE.site}</div>}
+      {kind === 'end' && page.site && <div className="wt-site" dir="ltr">{WAIT_PAGE.site}</div>}
       {settings?.logo && <GameLogo file={settings.logo} view={settings.logo_view} className="wt-own" alt="הלוגו של המשחק" />}
     </div>
   );

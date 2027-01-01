@@ -1,5 +1,5 @@
 // דף ההמתנה (POST /api/games/:id/wait { show, page }): לפני ההתחלה לא מקפיא כלום; באמצע שאלה מקפיא וממשיך עם אותו זמן בדיוק;
-// משחק שהוקפא קודם נשאר מוקפא; הטקסטים נשמרים עם המשחק. מסד זמני ופורט 4021. הפעלה: node tests/wait-page.js
+// משחק שהוקפא קודם נשאר מוקפא; הטקסטים נשמרים עם המשחק, על גבי הנוסח הכללי (/api/admin/wait-page). מסד זמני ופורט 4021. הפעלה: node tests/wait-page.js
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -150,8 +150,8 @@ async function run() {
   const end = { title: 'תודה רבה', text: '' };
   const made = await api('POST', '/api/games', { name: 'mine', settings: { wait: { end, site: false } } });
   const mine = made.data.id;
-  check('customer: a new game always shows the address', made.data.settings?.wait?.site === true && made.data.settings.wait.end.title === 'תודה רבה', [up.status, made]);
-  const siteOf = async () => (await host(mine)).game.settings.wait;
+  check('customer: a new game always shows the address', made.data.settings?.wait?.site !== false && made.data.settings.wait.end.title === 'תודה רבה', [up.status, made]);
+  const siteOf = async () => (await host(mine)).wait_page;
   await api('POST', `/api/games/${mine}/wait`, { page: { end: { title: 'להתראות', text: '' }, site: false } });
   let st = await siteOf();
   check('customer: the texts change, the address stays', st.end.title === 'להתראות' && st.site === true, st);
@@ -165,6 +165,24 @@ async function run() {
   cookie = customer;
   await api('POST', `/api/games/${mine}/wait`, { page: { end, site: true } });
   check('and the customer does not bring it back', (await siteOf()).site === false);
+
+  // ---------- הנוסח הכללי לכל המשחקים ----------
+  check('customer: no access to the general texts', (await api('GET', '/api/admin/wait-page')).status === 403 && (await api('PUT', '/api/admin/wait-page', {})).status === 403);
+  cookie = admin;
+  const fresh = (await api('POST', '/api/games', { name: 'fresh' })).data.id;
+  const pageOf = async (id) => (await host(id)).wait_page;
+  const def = (await api('GET', '/api/admin/wait-page')).data.page;
+  // נוסח שנשמר במשחק בלי שינוי (כמו בגרסה הקודמת, כשנשמר הכול) לא נחשב נוסח משלו
+  await api('POST', `/api/games/${fresh}/wait`, { page: { ...def, before: { title: 'רק כאן', text: '' } } });
+  const put2 = await api('PUT', '/api/admin/wait-page', { ...def, end: { title: 'תודה לכולם', text: 'שבת שלום' }, join: false, backdrop: 'silk' });
+  check('general texts saved', put2.status === 200 && put2.data.page.end.title === 'תודה לכולם' && put2.data.page.join === false && put2.data.page.backdrop === 'silk', put2);
+  st = await pageOf(fresh);
+  check('they reach every game that has none of its own', st.end.title === 'תודה לכולם' && st.end.text === 'שבת שלום' && st.join === false && st.backdrop === 'silk', st);
+  check('what was written for one game stays', st.before.title === 'רק כאן' && (await pageOf(mine)).end.title === 'תודה רבה', st);
+  await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, before: def.before } });
+  await api('PUT', '/api/admin/wait-page', { ...def, before: { title: 'מיד', text: '' }, backdrop: 'nope' });
+  st = await pageOf(fresh);
+  check('back to the general text: follows it again; an unknown background is ignored', st.before.title === 'מיד' && st.end.title === def.end.title && st.backdrop === '', st);
 }
 
 (async () => {

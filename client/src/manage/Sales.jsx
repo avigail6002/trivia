@@ -72,7 +72,7 @@ const ACTION_LABEL = {
   ticket_coupon: 'קופון לבקשת רכישה', ticket_payment: 'תשלום בהעברה (מפנייה)', ticket_request: 'פנייה → בקשת רכישה',
   ticket_ignore: 'התעלמות מבקשת תשלום', ticket_unignore: 'החזרת בקשת תשלום',
   account_update: 'עדכון פרטי לקוח', account_password: 'קביעת סיסמה ללקוח', account_delete: 'מחיקת חשבון',
-  landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
+  landing_update: 'עדכון דף הנחיתה', question_flow_update: 'עדכון מהלך הצגת השאלות', wait_page_update: 'עדכון דף ההמתנה ומסך הסיום', legal_update: 'עדכון מסמכים משפטיים', mail_templates_update: 'עדכון נוסח המיילים',
   manual_payment: 'רישום תשלום ידני', purchase_link_game: 'קישור רכישה למשחק', purchase_receipt: 'צירוף אסמכתא',
   mail_header_update: 'עדכון ראש המייל', mail_resend: 'שליחה חוזרת של מייל', mail_logo_upload: 'העלאת לוגו למיילים', idea_questions_bulk: 'עריכה מרוכזת ברשימה',
   archive_restore: 'שחזור מהארכיון', archive_purge: 'מחיקה לצמיתות מהארכיון',

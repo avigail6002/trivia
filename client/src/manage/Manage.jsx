@@ -26,6 +26,7 @@ const GROUPS = [
       { to: '/admin/big', label: 'מוסדות' },
       { to: '/admin/games', label: 'משחקי לקוחות' },
       { to: '/admin/flow', label: 'מהלך השאלות' },
+      { to: '/admin/wait', label: 'המתנה וסיום' },
       // דף מחוץ לאזור הניהול (מסך מלא) – נפתח בלשונית חדשה. ההדמיות החדשות פתוחות למנהלת בלבד (Screen.jsx)
       { href: '/screen/demos', label: 'הדמיות מסך ↗' },
     ],
