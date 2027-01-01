@@ -197,11 +197,11 @@ router.post('/:id/leaderboard', handle((req) => {
 // לעריכת דף ההמתנה: הנוסח הכללי, והרקעים שהועלו ואפשר לבחור במשחק הזה
 router.get('/:id/wait', handle((req) => ({ base: waitPages.base(), uploads: waitPages.uploads(gameId(req)) })));
 
-// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break, end: { title, text, backdrop }, join, site } }.
-// site (כתובת האתר במסך הסיום) – רק המנהלת משנה. בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
+// דף ההמתנה במסך ההקרנה: { show?: true/false, page?: { before, break: { title, text, backdrop }, join } }.
+// אחרי סוף המשחק: show = מסך הסיום / חזרה למנצחים. בלי בדיקת זכאות: הדף רק מכסה את המסך, וההקפאה שהוא משחרר היא שלו
 router.post('/:id/wait', handle((req) => {
   const { show, page } = req.body || {};
-  if (page) game.saveWait(gameId(req), page, { admin: isAdmin(req) });
+  if (page) game.saveWait(gameId(req), page);
   if (show !== undefined) game.showWait(gameId(req), show);
   return hostSnapshot(req);
 }));

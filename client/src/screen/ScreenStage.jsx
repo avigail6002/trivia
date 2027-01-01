@@ -109,7 +109,10 @@ export default function ScreenStage({ state: raw, left, serverNow, demoBar, over
   const goFx = useGoFlash(state);
   const preOn = PRE_STAGES.includes(stage) && (scene === 'intro' || scene === 'question');
 
-  const showScene = finale ? (finale.mines ? 'mines' : finale.word ? 'wordboom' : 'boom') : scene;
+  // מסך שנפתח כשמסך הסיום כבר מוצג: המנצחים (והתרועה שלהם) מחכים עד שחוזרים אליהם
+  const endFirst = useRef(state.wait?.kind === 'end');
+  if (!state.wait) endFirst.current = false;
+  const showScene = endFirst.current ? 'none' : finale ? (finale.mines ? 'mines' : finale.word ? 'wordboom' : 'boom') : scene;
   const boomLike = showScene === 'boom' || showScene === 'mines' || showScene === 'wordboom';
   const teamScene = showScene === 'team' || showScene === 'teams';
   const showLB = !!state.showLeaderboard && !NO_BOARD.includes(stage) && ['question', 'chapterIntro', 'wait'].includes(scene);

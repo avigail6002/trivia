@@ -5,7 +5,9 @@ import { useUnsaved } from '../components/useUnsaved.js';
 import Loading from '../components/Loading.jsx';
 import WaitEdit from '../components/WaitEdit.jsx';
 
-// הנוסח הכללי של דף ההמתנה ומסך הסיום, לכל המשחקים והמוסדות. משחק שכתבו לו נוסח משלו לא משתנה
+const KINDS = ['end', 'before', 'break'];
+
+// הנוסח הכללי של דף ההמתנה ומסך הסיום, לכל המשחקים והמוסדות. דף המתנה שכתבו לו נוסח במשחק לא משתנה
 export default function WaitPages() {
   const toast = useToast();
   const [data, setData] = useState(null);   // { page, defaults, uploads }
@@ -38,7 +40,7 @@ export default function WaitPages() {
       <div className="page-head">
         <div>
           <h1>דף ההמתנה ומסך הסיום</h1>
-          <p className="subtitle">הבסיס לכל המשחקים, רגילים ומוסדות. משחק שכתבו לו נוסח משלו בלוח המנחה נשאר עם הנוסח שלו.</p>
+          <p className="subtitle">לכל המשחקים, רגילים ומוסדות. מסך הסיום עולה לבד אחרי המנצחים, ורק כאן אפשר לשנות אותו. את דפי ההמתנה אפשר להתאים גם למשחק מסוים.</p>
         </div>
         <div className="actions">
           {dirty && <button type="button" className="btn btn-ghost" onClick={() => setForm(data.page)}>ביטול השינויים</button>}
@@ -46,7 +48,7 @@ export default function WaitPages() {
         </div>
       </div>
       <section className="card le-section">
-        <WaitEdit form={form} onChange={setForm} kind={kind} onKind={setKind} base={data.defaults} baseName="לנוסח המקורי" uploads={data.uploads} phone="077-0000000" code="1234" site />
+        <WaitEdit kinds={KINDS} form={form} onChange={setForm} kind={kind} onKind={setKind} base={data.defaults} baseName="לנוסח המקורי" uploads={data.uploads} phone="077-0000000" code="1234" />
       </section>
     </form>
   );

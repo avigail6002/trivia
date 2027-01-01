@@ -97,6 +97,7 @@ const avatarPick = new Map();    // gameId → האם מסך בחירת האיי
 const pending = new Map();       // gameId → השהיית שידור קצרה, כדי לא לשדר על כל הקשה בנפרד
 const paused = new Map();        // gameId → { at } – המשחק מוקפא (שעונים עומדים, לא קולטים הקשות)
 const waitPage = new Map();      // gameId → { froze } – דף ההמתנה מוצג במסך. froze: ההקפאה שלו, וירד יחד איתו
+const endPage = new Map();       // gameId → { at, timer } – מתי מסך הסיום מחליף את המנצחים (Infinity: חזרו למנצחים). אין רשומה (השרת עלה מחדש) = מוצג
 const autoRun = new Map();       // gameId → true/false – הפעלה/עצירה של הריצה האוטומטית מלוח המנחה (גובר על ההגדרה)
 const autoTimers = new Map();    // gameId → טיימר הצעד האוטומטי הבא
 const autoInfo = new Map();      // gameId → { at, label } או { hold } – לתצוגה בלוח המנחה
@@ -1047,8 +1048,8 @@ function snapshot(id, { host = false } = {}) {
     avatarPick: Boolean(avatarPick.get(id)),
     media_after: Boolean(mediaFor(item, 'after')),
     paused: paused.has(id) ? { at: paused.get(id).at } : null,
-    wait: waitPage.has(id) ? { kind: g.status === 'ended' ? 'end' : ch ? 'break' : 'before', froze: waitPage.get(id).froze } : null,
-    wait_page: host || waitPage.has(id) ? waitPages.resolve(s.wait) : undefined,
+    wait: waitOf(g, ch),
+    wait_page: host || waitOf(g, ch) ? waitPages.resolve(s.wait) : undefined,
     all_answered: allDone.get(id) === stageKey(g),   // השאלה נסגרה לפני סוף הטיימר כי כולם ענו
     auto: {
       on: autoOn(id, s),
@@ -1142,9 +1143,30 @@ function resume(id) {
 // ---------- דף ההמתנה ----------
 // מכסה את מסך ההקרנה בזמן ההתארגנות או בעצירה. באמצע פרק הוא גם מקפיא את המשחק, וכשהוא יורד ממשיכים מאותה נקודה.
 // לפני פרק 1 אין מה להקפיא: השחקנים ממשיכים להצטרף מאחוריו. משחק שהוקפא קודם נשאר מוקפא גם אחריו.
-// אחרי סוף המשחק אותו דף הוא מסך הסיום ("תודה שהייתם איתנו"), במקום הפודיום
+// אחרי סוף המשחק: מסך הסיום ("תודה שהייתם איתנו"). הוא מחליף את המנצחים לבד אחרי end_sec שניות ונשאר; אפשר להקדים אותו, או לחזור למנצחים
+const endShown = (id) => !endPage.has(id) || Date.now() >= endPage.get(id).at;
+function waitOf(g, ch) {
+  if (g.status === 'ended') return endShown(g.id) ? { kind: 'end', froze: false } : null;
+  return waitPage.has(g.id) ? { kind: ch ? 'break' : 'before', froze: waitPage.get(g.id).froze } : null;
+}
+function endAt(id, at) {
+  clearEnd(id);
+  const ms = at - Date.now();
+  const timer = ms > 0 && at !== Infinity ? setTimeout(() => notify(id), ms + 20) : null;
+  timer?.unref();
+  endPage.set(id, { at, timer });
+}
+function clearEnd(id) {
+  clearTimeout(endPage.get(id)?.timer);
+  endPage.delete(id);
+}
 function showWait(id, show) {
   const g = mustGame(id);
+  if (g.status === 'ended') {
+    endAt(id, show ? 0 : Infinity);
+    notify(id);
+    return;
+  }
   const shown = waitPage.get(id);
   if (Boolean(show) === Boolean(shown)) return;
   if (!show) {
@@ -1159,21 +1181,18 @@ function showWait(id, show) {
   else notify(id);
 }
 
-// הטקסטים של הדף: settings.wait על גבי הנוסח הכללי (services/waitPages.js).
-// כתובת האתר במסך הסיום: רק המנהלת משנה. אצל כל מי שאינו מנהלת נשאר מה שהיה במשחק (current), ובמשחק חדש – לפי הכללי
-const keepSite = (wait, current) => ({ ...wait, site: parseJson(current?.settings, {}).wait?.site ?? null });
+// הטקסטים של דף ההמתנה: settings.wait על גבי הנוסח הכללי (services/waitPages.js). מסך הסיום – רק כללי
 const ownWait = (v, g) => waitPages.own(v, { gameId: g?.id, before: parseJson(g?.settings, {}).wait });
 // בלי update(): עריכת הטקסט לא נוגעת בתזמון של המשחק
-function saveWait(id, page, { admin = false } = {}) {
+function saveWait(id, page) {
   const g = mustGame(id);
-  const own = ownWait(page, g);
-  const wait = admin ? own : keepSite(own, g);
+  const wait = ownWait(page, g);
   db.prepare('UPDATE games SET settings = ? WHERE id = ?').run(JSON.stringify({ ...parseJson(g.settings, {}), wait }), id);
   notify(id);
 }
 
 // הנוסח הכללי השתנה: מסכים שהדף מוצג בהם עכשיו מתעדכנים
-const refreshWait = () => { for (const id of waitPage.keys()) notify(id); };
+const refreshWait = () => { for (const id of [...waitPage.keys(), ...endPage.keys()]) notify(id); };
 
 // ---------- ריצה אוטומטית ----------
 function clearAuto(id) {
@@ -1770,6 +1789,7 @@ function end(id) {
   clearTimer(id);
   stopBoomTicker(id);
   boardShown.delete(id);
+  endAt(id, Date.now() + waitPages.base().end_sec * 1000);
   update(id, { status: 'ended' });
 }
 
@@ -1777,6 +1797,7 @@ function end(id) {
 function forget(id) {
   paused.delete(id);
   waitPage.delete(id);
+  clearEnd(id);
   autoRun.delete(id);
   clearAuto(id);
   clearTimer(id);
@@ -1820,6 +1841,7 @@ function restart(id, by = null) {
   mustFinished(id);
   paused.delete(id);
   waitPage.delete(id);
+  clearEnd(id);
   clearAuto(id);
   clearTimer(id);
   stopBoomTicker(id);
@@ -3461,7 +3483,6 @@ function saveGame(id, body = {}, { ownerId = null, checkOwner = false, bankId = 
   if (!name) throw new GameError('חסר שם למשחק');
   const current = id ? mustGame(id) : null;
   const set = readSettings(body, current);
-  if (checkOwner && set.wait) set.wait = keepSite(set.wait, current);
   const titles = readChapters(body, current);
   const newItems = readItems(body, checkOwner ? bankId ?? (current ? current.owner_id : ownerId) : null, foreignTo(current), current ? items(id).length : 0, new Set(current ? items(id).map((it) => Number(it.question_id)) : []));
   // שאלה קבוצתית מסוג ישן (ייבוא / חבילת רעיונות / API ישן) – המשחק נעשה משחק עם קבוצות, אלא אם נשלח במפורש אחרת

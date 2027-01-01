@@ -111,7 +111,7 @@ export default function BigHost() {
       <section className="card bh-now">
         <div className="bh-what">
           <small>{phase === 'draft' ? 'עוד לא התחיל' : phase === 'ended' ? 'המשחק הסתיים' : phase === 'lobby' ? 'השחקנים מצטרפים' : `${where} · ${paused ? 'המשחק מוקפא' : STAGE[stage] || ''}`}</small>
-          <h2>{phase === 'draft' ? 'השחקנים כבר יכולים להתקשר' : phase === 'lobby' ? 'מתחילים כשכולם בפנים' : phase === 'ended' ? 'הקבוצה המנצחת על המסך' : q?.text}</h2>
+          <h2>{phase === 'draft' ? 'השחקנים כבר יכולים להתקשר' : phase === 'lobby' ? 'מתחילים כשכולם בפנים' : phase === 'ended' ? (state.wait ? 'מסך הסיום על המסך' : 'הקבוצה המנצחת על המסך') : q?.text}</h2>
         </div>
         <dl>
           <div><dt>מחוברים</dt><dd>{counts.online}<small> מתוך {state.players.length + state.waiting.length}</small></dd></div>
@@ -121,7 +121,7 @@ export default function BigHost() {
         {primary && <button type="button" className="btn btn-primary btn-lg bh-go" disabled={busy || primary.disabled || !primary.action} onClick={() => act(primary.action, primary.body)}>{label}</button>}
         {state.wait && <p className="hint"><WaitNote wait={state.wait} /></p>}
         {!draft && !state.total && <p className="hint">עוד אין שאלות במשחק. {canEdit && <Link to={`/games/${id}/edit`}>לבחירת שאלות</Link>}</p>}
-        <WaitBar state={state} busy={busy} act={act} />
+        {phase !== 'ended' && <WaitBar state={state} busy={busy} act={act} />}
         {live && (
           <div className="bh-more">
             {secondary && <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => act(secondary.action, undefined, secondary.confirm ? { title: `${secondary.label}?`, text: secondary.action === 'end' ? 'הקבוצה המנצחת תוצג על המסך.' : '' } : null)}>{secondary.label}</button>}

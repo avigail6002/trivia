@@ -555,7 +555,7 @@ export default function Host() {
               </label>
             </div>
 
-            <WaitBar state={state} busy={busy} act={act} hotkey />
+            {game.status !== 'ended' && <WaitBar state={state} busy={busy} act={act} hotkey />}
 
             <div className="hc-more">
               <span className="hc-more-label">ניהול הערב:</span>

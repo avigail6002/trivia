@@ -54,3 +54,4 @@
 .wait-back:focus-within:has(:focus-visible) { outline: 3px solid var(--navy); outline-offset: 5px; }
 @media (min-width: 760px) { .wait-edit .wait-backs { grid-column: 1 / -1; } .landing-editor .wait-edit { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .wait-backs-in { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wait-sec input { width: 110px; margin-inline-start: 10px; }

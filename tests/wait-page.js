@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
+const WAIT = require('../shared/wait-page.json');
 const ROOT = path.join(__dirname, '..');
 const PORT = 4021;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -132,45 +133,59 @@ async function run() {
   check('resume also takes the page down', !h.wait && !h.paused, [h.wait, h.paused]);
 
   // ---------- סיום ----------
+  const general = (await api('GET', '/api/admin/wait-page')).data.page;
+  await api('PUT', '/api/admin/wait-page', { ...general, end_sec: 5 });
   await wait(true);
   h = await ctl(gid, 'end');
   check('ending takes the page down', !h.wait && h.game.status === 'ended', h.wait);
-  h = (await wait(true, { ...page, end: { title: 'להתראות', text: '' }, site: false })).data;
-  check('after the end it is the closing screen, and nothing is frozen', h.wait?.kind === 'end' && !h.paused && h.game.settings.wait.end.title === 'להתראות' && h.game.settings.wait.site === false, h.wait);
+  const shown = h.server_now;
+  check('the winners are shown first', !(await screen()).wait);
+  while (!(await host(gid)).wait && Date.now() - shown < 9000) await sleep(200);
+  h = await host(gid);
+  const took = h.server_now - shown;
+  check('then the closing screen comes up by itself, after the time that was set', h.wait?.kind === 'end' && !h.paused && took >= 4800 && took < 6500, [h.wait, took]);
+  check('the screen gets it', (await screen()).wait?.kind === 'end' && (await screen()).wait_page?.end.title === WAIT.end.title);
   h = (await wait(false)).data;
-  check('closing screen hidden: back to the winners', !h.wait && h.game.status === 'ended', h.wait);
-  await wait(true);
+  check('back to the winners', !h.wait && h.game.status === 'ended', h.wait);
+  await sleep(5500);
+  check('and they stay until asked otherwise', !(await host(gid)).wait);
+  check('shown again on request', (await wait(true)).data.wait?.kind === 'end');
+  await wait(false);
+  child.kill();
+  await new Promise((ok) => { child.once('exit', ok); });
+  await startServer();
+  check('an ended game after a server restart: the closing screen', (await screen()).wait?.kind === 'end');
   h = await ctl(gid, 'restart');
   check('restart takes the closing screen down', !h.wait && h.game.status === 'live', h.wait);
 
-  // ---------- כתובת האתר במסך הסיום: רק המנהלת מסתירה ----------
+  // ---------- מסך הסיום: אף אחד לא משנה אותו במשחק ----------
   const admin = cookie;
   cookie = '';
   const up = await api('POST', '/api/signup', { name: 'לקוח', email: 'c@test.local', password: 'password1', accept: true });
-  const end = { title: 'תודה רבה', text: '' };
-  const made = await api('POST', '/api/games', { name: 'mine', settings: { wait: { end, site: false } } });
+  const mineToo = { before: { title: 'שלנו', text: '' }, end: { title: 'אחר', text: '', backdrop: 'hall' }, site: false, end_sec: 600 };
+  const made = await api('POST', '/api/games', { name: 'mine', settings: { wait: mineToo } });
   const mine = made.data.id;
-  check('customer: a new game always shows the address', made.data.settings?.wait?.site !== false && made.data.settings.wait.end.title === 'תודה רבה', [up.status, made]);
-  const siteOf = async () => (await host(mine)).wait_page;
-  await api('POST', `/api/games/${mine}/wait`, { page: { end: { title: 'להתראות', text: '' }, site: false } });
-  let st = await siteOf();
-  check('customer: the texts change, the address stays', st.end.title === 'להתראות' && st.site === true, st);
-  await api('PUT', `/api/games/${mine}`, { name: 'mine', settings: { wait: { end, site: false } } });
-  st = await siteOf();
-  check('customer: not through the game settings either', st.end.title === 'תודה רבה' && st.site === true, st);
+  const pageOf = async (id) => (await host(id)).wait_page;
+  const same = (p) => p.before.title === 'שלנו' && p.end.title === WAIT.end.title && p.end.backdrop === '' && p.site === true && p.end_sec === 5;
+  let st = await pageOf(mine);
+  check('customer: a new game keeps only its waiting pages', same(st), [up.status, st]);
+  await api('POST', `/api/games/${mine}/wait`, { page: mineToo });
+  st = await pageOf(mine);
+  check('customer: not through the page editor', same(st), st);
+  await api('PUT', `/api/games/${mine}`, { name: 'mine', settings: { wait: mineToo } });
+  st = await pageOf(mine);
+  check('customer: not through the game settings', same(st), st);
   const customer = cookie;
   cookie = admin;
-  await api('POST', `/api/games/${mine}/wait`, { page: { end, site: false } });
-  check('the manager hides it', (await siteOf()).site === false);
+  await api('POST', `/api/games/${mine}/wait`, { page: mineToo });
+  st = await pageOf(mine);
+  check('not even the manager, in a single game', same(st), st);
   cookie = customer;
-  await api('POST', `/api/games/${mine}/wait`, { page: { end, site: true } });
-  check('and the customer does not bring it back', (await siteOf()).site === false);
 
   // ---------- הנוסח הכללי לכל המשחקים ----------
   check('customer: no access to the general texts', (await api('GET', '/api/admin/wait-page')).status === 403 && (await api('PUT', '/api/admin/wait-page', {})).status === 403);
   cookie = admin;
   const fresh = (await api('POST', '/api/games', { name: 'fresh' })).data.id;
-  const pageOf = async (id) => (await host(id)).wait_page;
   const def = (await api('GET', '/api/admin/wait-page')).data.page;
   // נוסח שנשמר במשחק בלי שינוי (כמו בגרסה הקודמת, כשנשמר הכול) לא נחשב נוסח משלו
   await api('POST', `/api/games/${fresh}/wait`, { page: { ...def, before: { title: 'רק כאן', text: '' } } });
@@ -178,17 +193,17 @@ async function run() {
   check('general texts saved', put2.status === 200 && put2.data.page.end.title === 'תודה לכולם' && put2.data.page.join === false && put2.data.page.end.backdrop === 'silk', put2);
   st = await pageOf(fresh);
   check('they reach every game that has none of its own', st.end.title === 'תודה לכולם' && st.end.text === 'שבת שלום' && st.join === false && st.end.backdrop === 'silk' && st.before.backdrop === '', st);
-  check('what was written for one game stays', st.before.title === 'רק כאן' && (await pageOf(mine)).end.title === 'תודה רבה', st);
+  check('what was written for one game stays', st.before.title === 'רק כאן' && (await pageOf(mine)).before.title === 'שלנו' && (await pageOf(mine)).end.title === 'תודה לכולם', st);
   await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, before: def.before } });
   await api('PUT', '/api/admin/wait-page', { ...def, before: { title: 'מיד', text: '', backdrop: 'nope' } });
   st = await pageOf(fresh);
   check('back to the general text: follows it again; an unknown background is ignored', st.before.title === 'מיד' && st.end.title === def.end.title && st.before.backdrop === '', st);
-  await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, end: { ...st.end, backdrop: 'hall' }, break: { ...st.break, backdrop: 'backdrop-aa.jpg' } } });
-  await api('PUT', '/api/admin/wait-page', { ...def, end: { title: 'ביי', text: '', backdrop: 'dusk' } });
+  await api('POST', `/api/games/${fresh}/wait`, { page: { ...st, before: { ...st.before, backdrop: 'hall' }, break: { ...st.break, backdrop: 'backdrop-aa.jpg' } } });
+  await api('PUT', '/api/admin/wait-page', { ...def, before: { title: 'ביי', text: '', backdrop: 'dusk' } });
   st = await pageOf(fresh);
-  check('a background of one game stays, and its text still follows the general one', st.end.backdrop === 'hall' && st.end.title === 'ביי' && st.break.backdrop === '', st);
+  check('a background of one game stays, and its text still follows the general one', st.before.backdrop === 'hall' && st.before.title === 'ביי' && st.break.backdrop === '', st);
   const opt = (await api('GET', `/api/games/${fresh}/wait`)).data;
-  check('the editor gets the general page and the uploaded backgrounds', opt.base?.end.title === 'ביי' && Array.isArray(opt.uploads), opt);
+  check('the editor gets the general page and the uploaded backgrounds', opt.base?.before.title === 'ביי' && Array.isArray(opt.uploads), opt);
   cookie = customer;
   check('customer: not of someone else\'s game', (await api('GET', `/api/games/${fresh}/wait`)).status === 404);
 }

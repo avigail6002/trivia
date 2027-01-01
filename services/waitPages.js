@@ -1,15 +1,18 @@
 // דף ההמתנה ומסך הסיום (client/src/screen/WaitPage.jsx): הנוסח הכללי לכל המשחקים, שעורכת המנהלת (app_settings.wait_page).
-// במשחק (settings.wait) נשמר רק מה ששונה מהכללי: כותרת וטקסט ריקים / backdrop, join, site = null – לפי הכללי.
-// לכן שינוי בכללי מגיע לכל משחק שלא כתבו לו נוסח משלו
+// מסך הסיום (end, site, end_sec) – רק כללי: אותו מסך בכל המשחקים, ואי אפשר לשנות אותו במשחק.
+// בדפי ההמתנה (before, break) אפשר לכתוב נוסח למשחק. ב-settings.wait נשמר רק מה ששונה מהכללי: כותרת וטקסט ריקים /
+// backdrop, join = null – לפי הכללי. לכן שינוי בכללי מגיע לכל משחק שלא כתבו לו נוסח משלו
 const { db } = require('../db');
 const settings = require('./settings');
 const WAIT_PAGE = require('../shared/wait-page.json');
 const BACKDROPS = require('../shared/backdrops.json');
 
 const KEY = 'wait_page';
-const KINDS = ['before', 'break', 'end'];
+const OWN = ['before', 'break'];   // מה שאפשר לשנות במשחק
+const KINDS = [...OWN, 'end'];
+const END_SEC = { min: 5, max: 600 };
 // backdrop של כל דף: '' = הרקע של המשחק, fire-ice = אש וקרח, אחד מ-shared/backdrops.json, או קובץ שהועלה למוסדות (big_backdrops)
-const DEFAULTS = Object.freeze({ ...Object.fromEntries(KINDS.map((k) => [k, { ...WAIT_PAGE[k], backdrop: '' }])), join: true, site: true });
+const DEFAULTS = Object.freeze({ ...Object.fromEntries(KINDS.map((k) => [k, { ...WAIT_PAGE[k], backdrop: '' }])), join: true, site: true, end_sec: 30 });   // end_sec: כמה שניות המנצחים על המסך לפני מסך הסיום
 const FIXED = new Set(['', 'fire-ice', ...BACKDROPS.map((b) => b.k)]);
 
 // הרקעים שהועלו ואפשר לבחור: בכללי – המשותפים לכל המוסדות; במשחק של מוסד – גם שלו; במשחק רגיל אין
@@ -34,31 +37,31 @@ function base() {
 // מה שנשמר במשחק: רק מה ששונה מהכללי. before – מה ששמור בו עכשיו
 function own(v, { gameId = null, before = null, from = base() } = {}) {
   const out = {};
-  for (const k of KINDS) {
+  for (const k of OWN) {
     const p = part(v?.[k]);
     const back = backOf(v?.[k]?.backdrop, gameId, before?.[k]?.backdrop ?? from[k].backdrop);
     out[k] = { ...(p.title === from[k].title && p.text === from[k].text ? { title: '', text: '' } : p), backdrop: back === from[k].backdrop ? null : back };
   }
-  for (const k of ['join', 'site']) out[k] = flag(v?.[k]) === from[k] ? null : flag(v?.[k]);
+  out.join = flag(v?.join) === from.join ? null : flag(v?.join);
   return out;
 }
 
 // מה שמוצג במשחק: הנוסח שלו, ומה שחסר – מהכללי
 function resolve(v) {
   const b = base();
-  const out = {};
-  for (const k of KINDS) {
+  const out = { ...b, join: v?.join ?? b.join };
+  for (const k of OWN) {
     const p = v?.[k];
     out[k] = { ...(p?.title || p?.text ? { title: p.title || b[k].title, text: p.text } : { title: b[k].title, text: b[k].text }), backdrop: p?.backdrop ?? b[k].backdrop };
   }
-  for (const k of ['join', 'site']) out[k] = v?.[k] ?? b[k];
   return out;
 }
 
 // שמירה מאזור הניהול. משחק שהנוסח שלו היה זהה לכללי הקודם ממשיך ללכת אחרי הכללי
 function save(input) {
   const before = base();
-  const next = { join: input?.join !== false, site: input?.site !== false };
+  const sec = Math.round(Number(input?.end_sec)) || DEFAULTS.end_sec;
+  const next = { end_sec: Math.min(END_SEC.max, Math.max(END_SEC.min, sec)), join: input?.join !== false, site: input?.site !== false };
   for (const k of KINDS) {
     const p = part(input?.[k]);
     next[k] = { title: p.title || DEFAULTS[k].title, text: p.text, backdrop: backOf(input?.[k]?.backdrop, null, before[k].backdrop) ?? '' };
