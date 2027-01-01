@@ -11,7 +11,7 @@
 //
 // מספר (שאלה מספרית / הערכה בסקר): max=9, min=1, בלי חסימת אפס. המתקשר מסיים בסולמית (#) –
 // זו ההתנהגות הרגילה של read בימות: ההקשה נגמרת ב-# או כשמגיעים למקסימום הספרות.
-// מי ששכח סולמית: ימות שולחת את המספר כשחלון ההקשה נגמר (YEMOT_NUM_SEC, ברירת מחדל 5 שניות), ולא רק בסוף זמן השאלה.
+// מי ששכח סולמית: ימות שולחת את המספר כשחלון ההקשה נגמר (YEMOT_NUM_WIN_SEC, ברירת מחדל 15 שניות).
 // בום: max = מספר הספרות של המספר הסודי, min=1 (פחות ספרות – מסיימים בסולמית). ערך ריק (None) = הדחה.
 // שדה מוקשים: רק מי שבתור מתבקש להקיש – ספרה אחת 1–9 (המשבצת בלוח). ערך ריק (None) = לא הקיש בזמן – קופא.
 // שאלה קבוצתית ("אש נגד קרח", docs/SPEC-teams.md סעיף 8): כל משתתף מנחש שוב ושוב עד ההכרעה. מספר – max = מספר הספרות של התשובה
@@ -50,6 +50,9 @@ const WAIT_REPEAT = process.env.YEMOT_WAIT_REPEAT || 't-ממתינים';   // ה
 // אם ייתכן שהחלון נגמר באמצע ההקשה – מחכים עוד MORE_SEC שניות לספרות נוספות לפני שקולטים (ראו maybeCut)
 const NUM_SEC = Number(process.env.YEMOT_NUM_SEC) || 5;
 const MORE_SEC = 2;
+// בשאלה עצמה: חלון הקשה אחד ארוך. מה שמגיע לפני סוף החלון הסתיים בוודאי בסולמית, ולכן נקלט מיד (ראו maybeCut).
+// לא עד סוף שאלה ארוכה: כשהמנחה סוגר שאלה מוקדם, טלפון שלא ענה נשאר בחלון שלו עד סופו
+const NUM_WIN_SEC = Number(process.env.YEMOT_NUM_WIN_SEC) || 15;
 const MINES_POLL_SEC = 2;   // שדה מוקשים: כל כמה שניות טלפון של מתמודד שממתין לתורו פונה שוב (כדי להיות מוכן בזמן)
 // סבב קבוצתי: אורך חלון הקשה אחד. בסופו (גם בלי הקשה) הטלפון פונה שוב – וכך מי שלא מקיש שומע בזמן שהסבב הוכרע
 const TEAM_SEC = Number(process.env.YEMOT_TEAM_SEC) || 8;
@@ -437,11 +440,20 @@ function openKind(g, q) {
 // מספר שהגיע מהטלפון: האם ייתכן שחלון ההקשה נגמר באמצע (בלי סולמית), כך שאולי חסרות בו ספרות.
 // ימות שולחת את מה שהוקש בסוף חלון של expected.sec שניות. ערך שהגיע לפני סוף החלון הראשון – בוודאי הסתיים בסולמית;
 // ערך שלא הגיע סמוך לסוף של חלון – הסתיים בסולמית או אחרי הפסקה מלאה בהקשה
+const LAG_SLACK_MS = 200;
+// חלון שקט שנגמר בלי הקשה מלמד כמה זמן עובר אצל המתקשר הזה מעבר לחלון עצמו. שומרים את הקצר ביותר (הבטוח)
+function learnLag(st, expected) {
+  if (!expected || !expected.once || !expected.at) return;
+  const lag = Date.now() - expected.at - expected.sec * 1000;
+  if (lag >= 0 && lag < 3000) st.lag = Math.min(st.lag ?? lag, lag);
+}
 function maybeCut(expected) {
   if (!expected.at || !expected.sec) return true;        // המצב שוחזר אחרי אתחול השרת – לא ידוע
   const ms = Date.now() - expected.at;
   const win = expected.sec * 1000;
-  if (ms < win) return false;
+  // ההודעה השקטה והרשת מוסיפות לכל חלון זמן קבוע כמעט (expected.lag, נמדד בשיחה הזו – ראו learnLag),
+  // ולכן גם מה שהגיע מעט אחרי סוף החלון, אבל לפני הזמן הזה, הסתיים בסולמית
+  if (ms < win + Math.max(0, (expected.lag || 0) - LAG_SLACK_MS)) return false;
   return Boolean(expected.spoken) || ms % win < CUT_EDGE_MS;   // הושמעה הודעה לפני החלון – לא ידוע מתי הוא התחיל
 }
 
@@ -449,7 +461,7 @@ function maybeCut(expected) {
 function holdNumber(st, g, q, kind, digits) {
   const left = g.q_opened_at + q.time_limit_sec * 1000 - Date.now();
   if (left < (MORE_SEC + 2) * 1000 || digits.length >= 9) return false;
-  st.held = { qid: q.id, kind, digits };
+  st.held = { qid: q.id, kind, digits, at: Date.now() };
   st.note = `number "${digits}" without # – waiting for more digits`;
   return true;
 }
@@ -944,7 +956,8 @@ function handleInput(st, g, expected, value, out) {
   if (digits && !more && !prefix && stillOpen && maybeCut(expected) && holdNumber(st, g, curQ, expected.kind, digits)) return;
   if (!digits) { st.note = `invalid number "${value}" – asked again`; out.push(QUIET ? NACK : t('יש להקיש מספר')); return; }
   const n = Number(digits);
-  const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n);
+  const r = game.submit(g.id, st.playerId, expected.qid, expected.kind === 'number' ? 'answer' : 'estimate', n,
+    more && empty ? { at: held.at } : {});   // לא הגיעו עוד ספרות: זמן התגובה הוא הרגע שבו המספר הגיע, בלי ההמתנה שלנו
   st.note = `submit ${expected.kind} ${n}: ${r.status}${prefix ? ` (joined early "${prefix}")` : ''}`;
   out.push(QUIET ? quietReceipt('number', r, n) : t(receipt('number', r, n)));
 }
@@ -999,6 +1012,7 @@ function askGroup(st, g, expected, value, out) {
 function step(st, value) {
   let expected = st.expect;
   st.expect = null;
+  if (!value || value === EMPTY) learnLag(st, expected);
   const out = [];
 
   // 1. הצטרפות בקוד משחק
@@ -1234,10 +1248,10 @@ function step(st, value) {
             st.expect = { kind, name, qid: q.id, more: true };
             return say(out) + read(SILENCE, name, { max: 9 - held.digits.length, min: 1, sec: MORE_SEC, blockZero: false, tries: 1 });
           }
-          // מספר: חלונות קצרים עד סוף זמן השאלה, כדי שגם מי שלא מקיש סולמית ייקלט בזמן
-          const win = Math.min(sec, NUM_SEC);
-          st.expect = { kind, name, qid: q.id, sec: win, at: Date.now(), spoken: out.length > 0 || !QUIET };
-          return say(out) + read(prompt, name, { max: 9, min: 1, sec: win, blockZero: false, tries: Math.min(MAX_TRIES, Math.ceil(sec / win)) });
+          // מספר: חלון אחד בכל בקשה, כך שידוע מתי הוא התחיל ומתי הוא נגמר
+          const win = Math.min(sec, NUM_WIN_SEC);
+          st.expect = { kind, name, qid: q.id, sec: win, at: Date.now(), spoken: out.length > 0 || !QUIET, once: !out.length && QUIET, lag: st.lag };
+          return say(out) + read(prompt, name, { max: 9, min: 1, sec: win, blockZero: false, tries: 1 });
         }
       }
     }
@@ -1273,6 +1287,8 @@ function step(st, value) {
   else if (!ch && !st.told.has('lobby')) { st.told.add('lobby'); waitText = t('המתינו לתחילת הפרק'); }
   else waitText = firstWait && status !== 'eliminated' ? t('המתינו לשאלה הבאה') : WAIT_REPEAT;
   st.expect.spoken = out.length > 0 || !QUIET || waitText !== SILENCE;
+  st.expect.once = align && !st.expect.spoken;
+  st.expect.lag = align ? st.lag : 0;
   return say(out) + read(waitText, st.expect.name, { ...(num ? { max: num, min: 1 } : {}), sec: waitSec, tries: align ? 1 : 3 });
 }
 

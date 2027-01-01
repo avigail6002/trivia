@@ -199,6 +199,29 @@ async function run() {
   r = await anon.get('/admin/games');
   check('admin page: index.html head unchanged', !r.data.includes('rel="canonical"') && r.status === 200);
   r = await anon.get('/terms');
+  // ---------- עמוד המחירים בלי JavaScript: מה שהמנהלת שמרה, ולא ברירות המחדל ----------
+  const all = (await admin.get('/api/admin/products')).data;
+  for (const p of all) await admin.api('PUT', `/api/admin/products/${p.id}`, { active: false });
+  const big = (await admin.api('POST', '/api/admin/products', { kind: 'event', name: 'ערב <גדול>', description: 'תיאור שלי', max_players: 77, price_agorot: 12345, valid_hours: 72, coupon_only: true })).data;
+  await admin.api('POST', '/api/admin/products', { kind: 'event', name: 'ערב קטן', description: '', max_players: 20, price_agorot: 3000, valid_hours: 24 });
+  await admin.api('PUT', '/api/admin/landing', { sections: { pricing: true }, text: { 'pricing.title.text': 'כמה זה עולה אצלנו', 'pricing.note.text': 'הערה שכתבתי', 'pricing.cta.players': 'לכל היותר {players} אורחים' } });
+  const body = (h) => String(h).slice(String(h).indexOf('<div id="root">')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  r = await anon.get('/pricing');
+  let text = body(r.data);
+  check('pricing without JS: names, prices, players, validity – as edited', r.status === 200 && ['כמה זה עולה אצלנו', 'ערב &lt;גדול&gt;', '123.45 ₪ למשך 3 ימים', 'תיאור שלי', 'לכל היותר 77 אורחים', 'ערב קטן', '30 ₪ למשך יממה', 'לכל היותר 20 אורחים', 'הערה שכתבתי'].every((x) => text.includes(x)), text);
+  check('…and none of the defaults that were replaced', !text.includes(def('pricing.note', 'text')) && !text.includes('עד 77 משתתפים'), text);
+  check('…cheapest first, hidden packages are not there', text.indexOf('ערב קטן') < text.indexOf('ערב &lt;גדול') && all.every((p) => !text.includes(`₪ ${p.name}`) && !r.data.slice(r.data.indexOf('<div id="root">')).includes(`=${p.id}"`)), all.map((p) => p.name));
+  const offer = JSON.parse(tag(r.data, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || '{}');
+  check('…structured data: the same offers', offer['@type'] === 'Service' && offer.offers.map((o) => `${o.name}:${o.price}`).join() === 'ערב קטן:30.00,ערב <גדול>:123.45', offer);
+  await admin.api('PUT', `/api/admin/products/${big.id}`, { price_agorot: 9900 });
+  text = body((await anon.get('/pricing')).data);
+  check('a changed price is there on the next request', text.includes('99 ₪') && !text.includes('123.45'), text);
+  r = await anon.get('/llms.txt');
+  check('llms.txt: the same prices', r.data.includes('- ערב קטן: 30 ₪ למשך יממה, עד 20 משתתפים') && r.data.includes('99 ₪') && r.data.includes('הערה שכתבתי'), r.data.slice(0, 1500));
+  await admin.api('PUT', '/api/admin/landing', { sections: { pricing: false } });
+  r = await anon.get('/llms.txt');
+  check('prices hidden in the editor → not in llms.txt, page is 404 without them', !r.data.includes('99 ₪') && (await anon.get('/pricing')).status === 404, r.data.slice(0, 900));
+  r = await anon.get('/terms');
   check('legal page: its own title', / – 7-בום<\/title>/.test(r.data) && r.data.includes('<link rel="canonical" href="http://app.test/terms">'), tag(r.data, /<title>([^<]*)<\/title>/));
   // קובץ מגרסה קודמת – 404 שלא נשמר, ולא דף HTML (client/src/lazyPage.jsx)
   r = await fetch(`${BASE}/assets/Games-old.js`);

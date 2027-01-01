@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import '../styles/landing.css';
 import Loading from '../components/Loading.jsx';
 import { useNavType } from '../navType.js';
+import { formatPrice, sortProducts, validityText } from '../../../shared/pricing.mjs';
 
 // האתר הציבורי של 7-בום, מפוצל לדפים – כך שלכל נושא יש בגוגל כתובת, כותרת ותיאור משלו:
 //   /              – פתיחה (עם הדמיית המסך – ReelShowcase), השאלות המיוחדות בקצרה (UniqueStrip), "למה 7-בום", קישורים לדפים, וסיום
@@ -36,29 +37,6 @@ import { useNavType } from '../navType.js';
 // לחיצה על חבילה מובילה ל"החשבון שלי" עם ?buy= / ?request= – מי שלא מחובר עובר קודם לכניסה (RequireAuth) וחוזר ישר לרכישה
 
 export const LANDING_PAGES = PAGES;
-
-function formatPrice(agorot) {
-  const shekels = (Number(agorot) || 0) / 100;
-  return shekels.toLocaleString('he-IL', { minimumFractionDigits: Number.isInteger(shekels) ? 0 : 2, maximumFractionDigits: 2 });
-}
-
-function validityText(p) {
-  if (p.kind === 'subscription' && p.period_days) {
-    if (p.period_days === 30 || p.period_days === 31) return 'לחודש';
-    if (p.period_days === 365) return 'לשנה';
-    return `ל־${p.period_days} ימים`;
-  }
-  if (p.kind === 'event' && p.valid_hours) {
-    if (p.valid_hours % 24 === 0) {
-      const days = p.valid_hours / 24;
-      return days === 1 ? 'למשך יממה' : `למשך ${days} ימים`;
-    }
-    return `למשך ${p.valid_hours} שעות`;
-  }
-  return '';
-}
-
-const KIND_ORDER = { event: 0, subscription: 1 };
 
 // הכותרת, התיאור והכתובת הקנונית של הדף – במעבר בין דפים בתוך האתר (בטעינה הם כבר בתוך ה-HTML)
 export function usePageMeta(title, description, path) {
@@ -240,9 +218,7 @@ function Pricing({ c, trial }) {
   const state = useMemo(() => {
     if (data === undefined) return { status: 'loading', products: [] };
     if (data === null) return { status: 'error', products: [] };
-    const list = [...(Array.isArray(data) ? data : data.products || [])]
-      .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || (a.price_agorot || 0) - (b.price_agorot || 0));
-    return { status: 'ready', products: list };
+    return { status: 'ready', products: sortProducts(Array.isArray(data) ? data : data.products || []) };
   }, [data]);
 
   return (

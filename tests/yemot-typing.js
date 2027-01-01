@@ -23,7 +23,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trivia-typing-'));
 const ENV = {
   ...process.env, PORT: String(PORT), PASSWORD_POLICY: 'test', QUESTION_FLOW: 'off', DB_FILE: path.join(TMP, 't.db'), ADMIN_PASSWORD: 'pw', SESSION_SECRET: 's',
-  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '2', YEMOT_NUM_SEC: '2', YEMOT_QUIET: '1',
+  YEMOT_TOKEN: 'tok', YEMOT_WAIT_SEC: '2', YEMOT_NUM_SEC: '2', YEMOT_NUM_WIN_SEC: '2', YEMOT_QUIET: '1',
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -218,8 +218,8 @@ async function typingAndSounds() {
   })).data;
   const gid = g.id;
   await ctl(gid, 'start');
-  const [D, E, F, H] = ['1', '2', '3', '4'].map((n) => new Phone(`054200000${n}`, `t2-${n}`));
-  for (const ph of [D, E, F, H]) { await ph.send(); await ph.press(String(g.join_code)); }
+  const [D, E, F, H, J] = ['1', '2', '3', '4', '5'].map((n) => new Phone(`054200000${n}`, `t2-${n}`));
+  for (const ph of [D, E, F, H, J]) { await ph.send(); await ph.press(String(g.join_code)); }
   let s;
   const pid = (ph) => s.players.find((p) => String(p.phone || '').endsWith(ph.phone.slice(-4)))?.id;
   const got = async (ph, kind) => { s = await host(gid); return s.responses.find((r) => r.player_id === pid(ph) && r.kind === kind); };
@@ -253,15 +253,16 @@ async function typingAndSounds() {
   // שאלה מספרית
   await ctl(gid, 'next');
   await D.press('None');                                // D עבר לשאלה ולא ענה
-  check('phone that polls during the question gets the number prompt, in short windows until its end', D.lastVar.startsWith('num_') && D.wait.max === '9' && D.wait.sec === '2' && D.wait.tries === '10', [D.lastVar, D.wait]);
+  check('phone that polls during the question gets the number prompt, one window at a time', D.lastVar.startsWith('num_') && D.wait.max === '9' && D.wait.sec === '2' && D.wait.tries === '1', [D.lastVar, D.wait]);
   r = await H.press('137');
+  const h0 = { at: Date.now(), ms: (await got(H, 'answer'))?.ms };
   check('number typed while waiting is recorded whole, at once', one(r) && Number((await got(H, 'answer'))?.value) === 137, [r, s.responses]);
   r = await H.press('5');
   check('answering again → "כבר ענית"', r.includes('כבר ענית'), r);
   // E: חלון ההקשה נגמר באמצע (בלי סולמית) – הספרה הראשונה לבד לא נקלטת, וההמשך משלים אותה
   await sleep(2200);
   await E.press('1');
-  const isMore = (ph) => /^(num|est)_/.test(ph.lastVar || '') && ph.wait.tries === '1' && ph.wait.sec === '2';
+  const isMore = (ph) => /^(num|est)_/.test(ph.lastVar || '') && ph.wait.tries === '1' && ph.wait.sec === '2' && Number(ph.wait.max) < 9;
   check('number cut by the end of the window is not recorded yet, the phone waits for more digits', isMore(E) && !(await got(E, 'answer')), [E.lastVar, E.wait, s.responses]);
   await E.press('37');
   check('…and the rest of the number completes it (137)', Number((await got(E, 'answer'))?.value) === 137, s.responses);
@@ -270,8 +271,18 @@ async function typingAndSounds() {
   await sleep(2200);
   await D.press('150');
   const waits = isMore(D) && !(await got(D, 'answer'));
+  const arrived = Date.now();
+  await sleep(900);
   r = await D.press('None');
   check('number without # (no more digits) is recorded, with the "received" beep', waits && one(r) && Number((await got(D, 'answer'))?.value) === 150, [r, s.responses]);
+  check('…and our own wait does not count as the player\'s time', Math.abs((await got(D, 'answer')).ms - (arrived - h0.at) - h0.ms) < 400, [(await got(D, 'answer')).ms, arrived - h0.at, h0.ms]);
+  // J: החלון הקודם נגמר 500 מ"ש אחרי הזמן שלו – אז מה שמגיע 100 מ"ש אחרי סוף חלון הוא עוד סולמית, ולא מספר שנקטע
+  await J.press('None');
+  await sleep(2500);
+  await J.press('None');
+  await sleep(2100);
+  await J.press('95');
+  check('# at the very end of a window → recorded at once', one(J.last) && Number((await got(J, 'answer'))?.value) === 95, [J.last, J.lastVar]);
   // F: בלי סולמית, ואז מקיש הכול מחדש – לא 1515 ולא 15150
   await F.press('None');
   await F.press('None');

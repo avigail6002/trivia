@@ -150,17 +150,21 @@ function tx(fn) {
 // מודיע למסכים (הקרנה ומנחה) שהמצב השתנה. הם טוענים את המצב החדש מהשרת
 // slow: שינוי קטן שמגיע מכל טלפון (הצטרפות, תשובה, חיבור). במשחק מורחב מאות כאלה מגיעים יחד, ולכן הם מתאספים לשידור אחד.
 // מעבר שלב משודר תמיד מיד, גם אם כבר מחכה שידור איטי
-const SLOW_MS = 700;
+const SLOW_MS = 400;
+const sentAt = new Map();   // משחק → מתי שודר לאחרונה
 function notify(gameId, slow = false) {
   if (!io) return;
-  const at = Date.now() + (slow && squads.count(gameId) ? SLOW_MS : 150);
+  const now = Date.now();
+  // הראשון אחרי רגע שקט משודר מיד, וכך מי שענה רואה את עצמו ישר. בגל של תשובות – לכל היותר שידור אחד ב-SLOW_MS
+  const at = Math.max(now + 150, slow && squads.count(gameId) ? (sentAt.get(gameId) || 0) + SLOW_MS : 0);
   const cur = pending.get(gameId);
   if (cur && cur.at <= at) return;
   if (cur) clearTimeout(cur.timer);
   pending.set(gameId, { at, timer: setTimeout(() => {
     pending.delete(gameId);
+    sentAt.set(gameId, Date.now());
     io.to('game:' + gameId).emit('changed');
-  }, at - Date.now()) });
+  }, at - now) });
 }
 
 // ---------- מי מחובר כרגע בטלפון ----------
@@ -3687,7 +3691,8 @@ function playerStatus(g, playerId) {
 // מילה: value = הספרות שהוקשו (בדיוק אורך המילה, כל ספרה 1–9 – אות מהלוח); נשמר כמספר. תשובה אחת לשחקן (INSERT OR IGNORE).
 // שחקן ביציע: התשובה נשמרת כ-gallery (הצבעה בסקר נשארת vote).
 // מחזיר status: ok | duplicate | closed | eliminated | spectator | invalid
-function submit(gameId, playerId, questionId, kind, value) {
+// at: הרגע שבו התשובה הגיעה, כשהיא נקלטת קצת אחר כך
+function submit(gameId, playerId, questionId, kind, value, { at } = {}) {
   const g = phoneView(getGame(gameId));
   if (!g || g.status !== 'live' || paused.has(gameId)) return { status: 'closed' };
   const item = currentItem(g);
@@ -3714,7 +3719,7 @@ function submit(gameId, playerId, questionId, kind, value) {
   if (isDigit && (!Number.isInteger(v) || v < 1 || v > q.options.length)) return { status: 'invalid' };
   if (!isDigit && (!Number.isFinite(v) || v < 0)) return { status: 'invalid' };
 
-  const ms = Math.min(Math.max(elapsed, 0), limitMs);
+  const ms = Math.min(Math.max(at ? at - g.q_opened_at : elapsed, 0), limitMs);
   let acc = null;
   let pts = 0;
   if (w) {
